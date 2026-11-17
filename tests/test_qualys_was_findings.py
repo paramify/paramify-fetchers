@@ -1,0 +1,217 @@
+"""Synthetic HTTP-boundary tests for qualys_was_findings."""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import sys
+from pathlib import Path
+
+import pytest
+import requests
+
+ROOT = Path(__file__).resolve().parents[1]
+QUALYS = ROOT / "fetchers/qualys"
+sys.path.insert(0, str(QUALYS / "_shared"))
+from qualys_client import QualysError  # noqa: E402
+
+spec = importlib.util.spec_from_file_location("qualys_was_findings_test", QUALYS / "was_findings/fetcher.py")
+was = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(was)
+
+BASE = "https://qualysapi.qualys.com"
+FILTERS = was.criteria(["ACTIVE", "NEW"], ["VULNERABILITY"], [])
+
+
+def finding(fid, status="ACTIVE", ignored=False):
+    return {"Finding": {"id": fid, "qid": 150001, "status": status, "severity": 5, "isIgnored": ignored,
+                        "url": f"https://app.example.com/{fid}", "webApp": {"id": 7, "name": "Example"}}}
+
+
+class Resp:
+    def __init__(self, status=200, body=None, headers=None):
+        self.status_code = status
+        self.headers = headers or {}
+        self._raw = body if isinstance(body, bytes) else json.dumps(body or {}).encode()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def iter_content(self, _size):
+        yield self._raw
+
+
+class Session:
+    def __init__(self, responses):
+        self.responses = list(responses)
+        self.calls = []
+        self.headers = {}
+        self.auth = None
+
+    def post(self, url, data, **_kw):
+        self.calls.append((url, json.loads(data)))
+        nxt = self.responses.pop(0)
+        if isinstance(nxt, Exception):
+            raise nxt
+        return nxt
+
+    def close(self):
+        pass
+
+
+def ok(**fields):
+    return Resp(body={"ServiceResponse": {"responseCode": "SUCCESS", **fields}})
+
+
+def client(responses, sleeps=None):
+    session = Session(responses)
+    c = was.WasClient(BASE, "user", "pass", session=session, retries=2, interval=0,
+                      sleep=(sleeps.append if sleeps is not None else lambda _s: None))
+    return c, session
+
+
+def test_collects_every_page_and_sorts_by_id():
+    c, session = client([
+        ok(count=3),
+        ok(count=2, hasMoreRecords="true", lastId=20, data=[finding(20), finding(10)]),
+        ok(count=1, hasMoreRecords="false", data=[finding(30)]),
+    ])
+    findings, expected = was.collect(c, FILTERS, 2, 10, 100)
+    assert expected == 3
+    assert [f["Finding"]["id"] for f in findings] == [10, 20, 30]
+    assert session.calls[0][0].endswith(was.COUNT)
+    page2 = session.calls[2][1]["ServiceRequest"]["filters"]["Criteria"]
+    assert {"field": "id", "operator": "GREATER", "value": "20"} in page2
+    assert session.calls[1][1]["ServiceRequest"]["preferences"]["limitResults"] == "2"
+
+
+def test_count_mismatch_fails():
+    c, _ = client([ok(count=2), ok(count=1, hasMoreRecords="false", data=[finding(1)])])
+    with pytest.raises(QualysError, match="counted 2"):
+        was.collect(c, FILTERS, 10, 10, 100)
+
+
+def test_cursor_must_advance():
+    c, _ = client([ok(count=4), ok(hasMoreRecords="true", lastId=5, data=[finding(5)]),
+                   ok(hasMoreRecords="true", lastId=5, data=[finding(6)])])
+    with pytest.raises(QualysError, match="did not advance"):
+        was.collect(c, FILTERS, 1, 10, 100)
+
+
+def test_duplicate_finding_fails():
+    c, _ = client([ok(count=2), ok(hasMoreRecords="true", lastId=5, data=[finding(5)]),
+                   ok(hasMoreRecords="false", data=[finding(5)])])
+    with pytest.raises(QualysError, match="twice"):
+        was.collect(c, FILTERS, 1, 10, 100)
+
+
+def test_page_limit_writes_nothing():
+    c, _ = client([ok(count=9), ok(hasMoreRecords="true", lastId=1, data=[finding(1)])])
+    with pytest.raises(QualysError, match="page limit"):
+        was.collect(c, FILTERS, 1, 1, 100)
+
+
+def test_rate_limit_waits_for_qualys_hint():
+    sleeps = []
+    c, _ = client([Resp(409, headers={"X-RateLimit-ToWait-Sec": "17"}), ok(count=0)], sleeps)
+    assert c.post(was.COUNT, {})["count"] == 0
+    assert 17 in sleeps
+
+
+def test_long_rate_limit_fails_for_a_later_run():
+    c, _ = client([Resp(409, headers={"X-RateLimit-ToWait-Sec": "600"})])
+    with pytest.raises(QualysError, match="exceeds 60"):
+        c.post(was.COUNT, {})
+
+
+@pytest.mark.parametrize("code,status", [("INVALID_CREDENTIALS", "auth_failed"),
+                                         ("UNAUTHORIZED", "not_authorized"),
+                                         ("INVALID_REQUEST", "bad_config")])
+def test_response_codes_map_to_statuses(code, status):
+    c, _ = client([Resp(body={"ServiceResponse": {"responseCode": code}})])
+    with pytest.raises(QualysError) as err:
+        c.post(was.COUNT, {})
+    assert err.value.code == status
+
+
+def test_network_errors_retry_then_fail():
+    c, session = client([requests.ConnectionError("boom")] * 3)
+    with pytest.raises(QualysError) as err:
+        c.post(was.COUNT, {})
+    assert err.value.code == "target_unreachable"
+    assert len(session.calls) == 3
+
+
+def test_non_json_response_fails():
+    c, _ = client([Resp(body=b"<html>login</html>")])
+    with pytest.raises(QualysError, match="not ServiceResponse JSON"):
+        c.post(was.COUNT, {})
+
+
+def test_web_ui_and_foreign_hosts_are_refused_before_credentials_leave():
+    for url in ("https://qualysguard.qualys.com", "https://example.com", "http://qualysapi.qualys.com"):
+        with pytest.raises(QualysError):
+            was.WasClient(url, "u", "p", session=Session([]))
+
+
+def test_report_keeps_the_api_shape_and_is_stable(tmp_path):
+    dest = tmp_path / was.OUTPUT
+    was.write_report(dest, [finding(1), finding(2)], allow_empty=False)
+    body = json.loads(dest.read_text())
+    assert body["ServiceResponse"]["count"] == 2
+    assert body["ServiceResponse"]["hasMoreRecords"] == "false"
+    assert body["ServiceResponse"]["data"][0]["Finding"]["id"] == 1
+    again = tmp_path / "again" / was.OUTPUT
+    again.parent.mkdir()
+    was.write_report(again, [finding(1), finding(2)], allow_empty=False)
+    assert again.read_bytes() == dest.read_bytes()
+    assert not list(tmp_path.glob(".*.part"))
+
+
+def test_empty_report_refused_unless_allowed(tmp_path):
+    with pytest.raises(QualysError, match="no findings"):
+        was.write_report(tmp_path / was.OUTPUT, [], allow_empty=False)
+    assert not (tmp_path / was.OUTPUT).exists()
+    was.write_report(tmp_path / was.OUTPUT, [], allow_empty=True)
+    assert json.loads((tmp_path / was.OUTPUT).read_text())["ServiceResponse"]["count"] == 0
+
+
+def test_existing_report_is_never_overwritten(tmp_path):
+    (tmp_path / was.OUTPUT).write_text("old")
+    with pytest.raises(QualysError, match="already exists"):
+        was.write_report(tmp_path / was.OUTPUT, [finding(1)], allow_empty=False)
+    assert (tmp_path / was.OUTPUT).read_text() == "old"
+
+
+def test_config_validation():
+    with pytest.raises(QualysError):
+        was.keyword_list("S", "ACTIVE,BOGUS", was.STATUSES)
+    with pytest.raises(QualysError):
+        was.tag_list("1,x")
+    assert was.keyword_list("S", "new, active", was.STATUSES) == ["ACTIVE", "NEW"]
+    assert was.criteria(["ACTIVE"], ["VULNERABILITY"], ["4"])[-1]["field"] == "webApp.tags.id"
+
+
+def test_main_end_to_end_without_ignored(tmp_path, monkeypatch):
+    session = Session([ok(count=2), ok(hasMoreRecords="false", data=[finding(1), finding(2, ignored=True)])])
+    monkeypatch.setattr(was.requests, "Session", lambda: session)
+    for key, val in {"QUALYS_API_URL": BASE, "QUALYS_USERNAME": "u", "QUALYS_PASSWORD": "p",
+                     "EVIDENCE_DIR": str(tmp_path), "QUALYS_WAS_INCLUDE_IGNORED": "false",
+                     "QUALYS_MIN_REQUEST_INTERVAL": "0"}.items():
+        monkeypatch.setenv(key, val)
+    assert was.main() == 0
+    body = json.loads((tmp_path / was.OUTPUT).read_text())
+    assert [d["Finding"]["id"] for d in body["ServiceResponse"]["data"]] == [1]
+
+
+def test_main_failure_writes_no_file(tmp_path, monkeypatch):
+    session = Session([Resp(body={"ServiceResponse": {"responseCode": "UNAUTHORIZED"}})])
+    monkeypatch.setattr(was.requests, "Session", lambda: session)
+    for key, val in {"QUALYS_API_URL": BASE, "QUALYS_USERNAME": "u", "QUALYS_PASSWORD": "p",
+                     "EVIDENCE_DIR": str(tmp_path)}.items():
+        monkeypatch.setenv(key, val)
+    assert was.main() == 1
+    assert not list(tmp_path.iterdir())

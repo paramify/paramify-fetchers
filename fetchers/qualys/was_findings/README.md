@@ -1,0 +1,48 @@
+# qualys_was_findings
+
+Every Qualys Web Application Scanning (WAS) finding in the API user's scope, read
+with the Search Findings API and written as one JSON in that API's own
+`ServiceResponse` shape. It feeds a Paramify VULNERABILITY assessment whose file
+intake preset reads `ServiceResponse.data.Finding.*`. Send it with
+`paramify issues upload` ([guide](../../../docs/pipelines_guide.md)).
+
+Output: `qualys_was_findings.json`. This is an API-built report: the pages are
+merged into one response, sorted by finding id, with `count` set to the total and
+`hasMoreRecords` set to `false`. Each `Finding` is kept as Qualys returned it.
+
+## Calls
+
+| Call | Why |
+| --- | --- |
+| `POST /qps/rest/3.0/count/was/finding` | The number of findings the filters match, so a short read fails instead of writing a partial report. |
+| `POST /qps/rest/3.0/search/was/finding` | The findings, `verbose` on, up to 1,000 per page, paged with `id GREATER lastId`. |
+
+Both send `Accept: application/json` and basic auth. The user needs the WAS
+module and the API Access permission; findings outside the user's scope are not
+returned.
+
+## Lifecycle
+
+The default `statuses` is `NEW,ACTIVE,REOPENED,PROTECTED`: open findings only. A
+fixed finding leaves the report, and with `close_cycle: after_run` the cycle
+close resolves its issue. Add `FIXED` only when the preset maps a closed date
+from a field that is set only on fixed findings.
+
+Keep `close_cycle: after_run` only when this one report covers everything the
+assessment tracks. A failed, short or changed-scope read writes no file, so it
+never stands in for resolved findings.
+
+## Failure behaviour
+
+- The count and the collected total must match; a scan that finishes mid-run
+  fails the run, and the next run retries.
+- Repeated finding ids, a cursor that does not advance, the page cap and the
+  record cap all fail the run.
+- HTTP 409, 429 and 5xx are retried, honouring `X-RateLimit-ToWait-Sec` and
+  `Retry-After` up to 60 seconds. A longer wait fails the run for a later retry.
+- No findings fails unless `allow_empty` is true, because an empty report
+  resolves every open issue at the cycle close.
+- The report is written to a temporary name and renamed; an existing report is
+  never overwritten.
+
+Only synthetic fixtures belong in this repository.
