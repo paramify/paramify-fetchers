@@ -1,4 +1,4 @@
-key: azure_frontdoor_no_certificates_expiring_soon
+key: azure_frontdoor_certificates_not_expiring_30_days
 name: Front Door Served Domain Certificates Not Expiring Within 30 Days
 type: AUTOMATED
 role: configuration

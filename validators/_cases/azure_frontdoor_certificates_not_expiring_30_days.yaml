@@ -1,4 +1,4 @@
-validator: azure_frontdoor_no_certificates_expiring_soon
+validator: azure_frontdoor_certificates_not_expiring_30_days
 cases:
   - name: compliant
     expect: PASS
