@@ -12,6 +12,17 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Changed
 
+- **`azure_devops_work_items` 0.5.0: security work by area or iteration path and type, with an age-based SLA and
+  staleness.** `security_area_paths` and `security_iteration_paths` (full paths from the project name, `\` or `/`,
+  spaces allowed, each taking in the paths under it without regard to case) select security work of any type, and the
+  query adds `UNDER` each path; a path that selects no item is listed in `security_paths_unmatched`.
+  `security_types` makes every item of the named types security work whatever its tags. Each item now records its
+  age, its last state move and the days since, and whether it is security work. `security_sla_days` (value=days pairs
+  read from `security_sla_field`, priority by default, or severity) adds the open and finished items past their SLA
+  and the open items no pair matches. `security_stale_days` lists open security items with no state change for longer,
+  for work not planned in dated sprints, and reads null when a needed state history couldn't be read. The `security_*`
+  summary fields cover tagged, typed and path-selected items together; the `tagged_items_*` fields are unchanged.
+
 - **`jira_change_requests` 0.3.0: who approved, emergency approval exemption, and linked notification tickets.**
   `approved_by` names the approver, for a status-based approval whoever made the approving move.
   `emergency_approval_exempt` records the approval findings of emergency changes under `exempted`, not `findings`.
