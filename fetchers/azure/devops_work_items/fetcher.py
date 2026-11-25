@@ -58,6 +58,7 @@ SECURITY_ITERATIONS_ENV = "AZURE_DEVOPS_SECURITY_ITERATION_PATHS"
 SLA_FIELD_ENV = "AZURE_DEVOPS_SECURITY_SLA_FIELD"
 SLA_DAYS_ENV = "AZURE_DEVOPS_SECURITY_SLA_DAYS"
 STALE_DAYS_ENV = "AZURE_DEVOPS_SECURITY_STALE_DAYS"
+EMERGENCY_DAYS_ENV = "AZURE_DEVOPS_EMERGENCY_APPROVAL_DAYS"
 SLA_FIELDS = {"priority": "Microsoft.VSTS.Common.Priority", "severity": "Microsoft.VSTS.Common.Severity"}
 # Work item fields a security path setting matches, with the WIQL field each one queries.
 PATH_FIELDS = {"area": "System.AreaPath", "iteration": "System.IterationPath"}
@@ -228,13 +229,17 @@ def sla_days() -> Dict[str, int]:
     return out
 
 
-def stale_days() -> Optional[int]:
-    raw = (os.environ.get(STALE_DAYS_ENV) or "").strip()
+def whole_days(env: str) -> Optional[int]:
+    raw = (os.environ.get(env) or "").strip()
     if not raw:
         return None
     if not raw.isdigit() or int(raw) < 1:
-        raise ValueError(f"{STALE_DAYS_ENV} must be a whole number of days, at least 1, got {raw!r}")
+        raise ValueError(f"{env} must be a whole number of days, at least 1, got {raw!r}")
     return int(raw)
+
+
+def stale_days() -> Optional[int]:
+    return whole_days(STALE_DAYS_ENV)
 
 
 def sla_for(value: Any, days: Dict[str, int]) -> Optional[int]:
@@ -655,6 +660,7 @@ class Selection(NamedTuple):
     sla_field: str = "priority"
     sla_days: Dict[str, int] = {}
     stale_days: Optional[int] = None
+    emergency_days: Optional[int] = None
 
 
 def project_paths(selection: Selection, pname: str) -> Dict[str, List[str]]:
@@ -867,7 +873,8 @@ def read_changesets(client: DevOpsClient, collector: DevOpsCollector, ids: Itera
 
 
 def link_changes(item: Dict[str, Any], changesets: Dict[int, Optional[Dict[str, Any]]],
-                 left_out: Optional[Dict[int, str]] = None) -> None:
+                 left_out: Optional[Dict[int, str]] = None, emergency_days: Optional[int] = None,
+                 now: Optional[datetime] = None) -> None:
     """When the item's in-scope linked changesets were made, against when it was approved and by whom."""
     ids = [c for c in item["links"]["changesets"] if c not in (left_out or {})]
     linked = [changesets.get(c) for c in ids if isinstance(c, int)]
@@ -881,9 +888,24 @@ def link_changes(item: Dict[str, Any], changesets: Dict[int, Optional[Dict[str, 
         bool(c["created_date"]) and c["created_date"] < approval["at"] for c in known)
     item["approved_by_change_author"] = None if not approval or not complete else any(
         same_person(approval["by"], c["author"]) or same_person(approval["by"], c["checked_in_by"]) for c in known)
+    item["emergency_approval_late"] = emergency_late(item, complete, emergency_days, now)
     # The checks above can't see a refused changeset, so the item says it links one.
     item["unreadable_linked_changesets"] = None if left_out is None else any(
         left_out.get(c) == NOT_READABLE for c in item["links"]["changesets"])
+
+
+def emergency_late(item: Dict[str, Any], complete: bool, days: Optional[int],
+                   now: Optional[datetime]) -> Optional[bool]:
+    """An emergency item approved more than days after its first linked change, or still unapproved past then."""
+    first = when(item["first_linked_change"])
+    if days is None or now is None or not item["emergency_type"] or not complete or not first:
+        return None
+    due = first + timedelta(days=days)
+    approval = item["approval"]
+    if not approval:
+        return now > due
+    at = when(approval["at"])
+    return None if not at else at > due
 
 
 def undefined_states(items: Iterable[Dict[str, Any]]) -> List[str]:
@@ -933,6 +955,9 @@ def summarize(items: List[Dict[str, Any]], projects: List[Dict[str, Any]], liste
     every = history and len(checked) == len(linked)
     field_missing = [p.get("approval_field_types_missing") for p in projects]
     field_approved = [i for i in change if (i["approval"] or {}).get("source") == FIELD]
+    change_open = [i for i in change if i["open"]]
+    # Emergency items with in-scope linked changes whose approval is read (not left out by approval_before_field).
+    emergency = [i for i in change if i["emergency_type"] and has_change(i, left_out) and i["approval_route"] != EXCLUDE]
     security = [i for i in items if i["security"]]
     security_open = [i for i in security if i["open"]]
     sla = bool(selection.sla_days)
@@ -949,6 +974,7 @@ def summarize(items: List[Dict[str, Any]], projects: List[Dict[str, Any]], liste
         "approval_field_from": iso(selection.field_from),
         "approval_before_field": selection.before_field if selection.field_from else None,
         "emergency_types": list(selection.emergency_types),
+        "emergency_approval_days": selection.emergency_days,
         "changeset_inclusion_patterns": list(selection.changeset_inclusions),
         "projects_collected": sum(1 for p in projects if p["work_items"] is not None),
         "work_item_types_missing": known(sorted({t for p in projects for t in p["work_item_types_missing"] or []})),
@@ -960,6 +986,9 @@ def summarize(items: List[Dict[str, Any]], projects: List[Dict[str, Any]], liste
         "approval_history_collected": queried and all(i["approval_read"] for i in items),
         "change_items": known(len(change)),
         "change_items_finished": known(len(finished)),
+        "change_items_open": known(len(change_open)),
+        "change_items_open_unassigned": known(ids_of(i for i in change_open if not i["assigned_to"])),
+        "change_items_overdue": known(ids_of(i for i in change_open if i["overdue"])),
         "change_items_approved": known(sum(1 for i in change if i["approval"]), history),
         "change_items_approved_by_field": known(sum(1 for i in change if (i["approval"] or {}).get("source") == FIELD),
                                                 history),
@@ -988,6 +1017,10 @@ def summarize(items: List[Dict[str, Any]], projects: List[Dict[str, Any]], liste
             ids_of(i for i in change if i["changed_before_approval"] and not i["emergency_type"]), every),
         "emergency_items_approved_after_change": known(
             ids_of(i for i in change if i["changed_before_approval"] and i["emergency_type"]), every),
+        "emergency_items_approval_late": known(
+            ids_of(i for i in emergency if i["emergency_approval_late"]),
+            history and selection.emergency_days is not None
+            and all(i["emergency_approval_late"] is not None for i in emergency)),
         "change_items_approved_by_change_author": known(
             ids_of(i for i in change if i["approved_by_change_author"]), every),
         "change_items_with_unreadable_changesets": known(
@@ -1032,7 +1065,7 @@ def collect(client: DevOpsClient, collector: DevOpsCollector) -> Tuple[Dict[str,
                           security_paths={"area": security_paths(SECURITY_AREAS_ENV),
                                           "iteration": security_paths(SECURITY_ITERATIONS_ENV)},
                           sla_field=choice(SLA_FIELD_ENV, tuple(SLA_FIELDS)), sla_days=sla_days(),
-                          stale_days=stale_days())
+                          stale_days=stale_days(), emergency_days=whole_days(EMERGENCY_DAYS_ENV))
     if not selection.types and not selection.tags and not any(selection.security_paths.values()):
         raise ValueError(f"{TYPES_ENV}, {TAGS_ENV} and the security paths are all empty, so no work item is selected")
     scope = ChangesetScope.from_env()
@@ -1069,7 +1102,7 @@ def collect(client: DevOpsClient, collector: DevOpsCollector) -> Tuple[Dict[str,
                                "lost access")
             return {}, {}
     for item in items:
-        link_changes(item, changesets, left_out if scope else None)
+        link_changes(item, changesets, left_out if scope else None, selection.emergency_days, now)
     items.sort(key=lambda i: (str(i["project"]), str(i["id"]).zfill(12)))
     excluded = [excluded_item("changeset", None, None, reason, id=cid,
                               work_items=ids_of(i for i in items if cid in i["links"]["changesets"]),
@@ -1084,6 +1117,7 @@ def collect(client: DevOpsClient, collector: DevOpsCollector) -> Tuple[Dict[str,
                       "approval_field_from": iso(selection.field_from),
                       "approval_before_field": selection.before_field if selection.field_from else None,
                       "emergency_types": list(selection.emergency_types),
+                      "emergency_approval_days": selection.emergency_days,
                       "changeset_inclusions": list(selection.changeset_inclusions),
                       "security_types": list(selection.security_types),
                       "security_area_paths": list(selection.security_paths["area"]),
