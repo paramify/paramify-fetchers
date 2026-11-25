@@ -4,13 +4,15 @@ type: AUTOMATED
 role: configuration
 statement: >
   No Key Vault certificate in the in-scope vaults that has not yet expired expires within 30 days
-  of the run (0 to 30 whole days left). Certificates with no expiry date are not counted, and with
-  no Key Vault certificates it passes. Does not assert certificates already expired, App Service
-  certificates, auto-renew policy, or whether the collection run succeeded. Fails when the count is
-  above 0, or is null because any in-scope vault's certificates couldn't be listed. Supports
-  KSI-SVC-ASM.
+  of the run (0 to 30 whole days left), and the vault list was read. Certificates with no expiry
+  date are not counted, and with no Key Vault certificates it passes. Does not assert certificates
+  already expired, App Service certificates, auto-renew policy, or whether the collection run
+  succeeded. Fails when the count is above 0, or is null because any in-scope vault's certificates
+  couldn't be listed, or when the vault list couldn't be read (in_scope_certificates is null; the
+  count itself reads 0 then). Supports KSI-SVC-ASM.
 
-regex: '"certificates_expiring_within_30_days":\s*(?<certificates_expiring_within_30_days>\d+)'
+# in_scope_certificates is the precondition: it is null when the vault list wasn't read.
+regex: '"certificates_expiring_within_30_days":\s*(?<certificates_expiring_within_30_days>\d+)[\s\S]*?"in_scope_certificates":\s*\d+'
 rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
 validation_rules:
   - regexOperation: { type: MATCH_COUNT }
