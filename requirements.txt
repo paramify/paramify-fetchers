@@ -1,6 +1,7 @@
 # Runtime deps for fetchers + framework runner
 python-dotenv
 requests
+nessus-file-reader
 pyyaml
 jsonschema
 # `paramify doctor` compares installed distribution versions against the pins in

@@ -20,6 +20,7 @@ Every request retries HTTP 429, 502, 503 and 504.
 """
 from __future__ import annotations
 
+import csv
 import logging
 import os
 import re
@@ -33,6 +34,7 @@ from typing import Any, Dict, Optional
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+import nessus_file_reader as nfr
 import requests
 from dotenv import load_dotenv
 
@@ -400,6 +402,72 @@ def download(api: str, headers: Dict[str, str], scan_id: str, file_id: str,
         raise
 
 
+# ----------------------------------------------------------------------- csv
+
+CSV_COLUMNS = [
+    "host", "ip", "fqdn", "os",
+    "port", "protocol", "svc_name",
+    "plugin_id", "plugin_name",
+    "severity", "risk_factor",
+    "cvss2_score", "cvss3_score",
+    "cve", "synopsis", "description", "solution", "plugin_output",
+]
+
+
+def nessus_to_csv(nessus_path: Path) -> Path:
+    """Convert a .nessus file to a CSV alongside it. Returns the CSV path."""
+    csv_path = nessus_path.with_suffix(".csv")
+    root = nfr.file.nessus_scan_file_root_element(str(nessus_path))
+    hosts = nfr.scan.report_hosts(root)
+
+    def _v(item: Any, field: str) -> str:
+        try:
+            val = nfr.plugin.report_item_value(item, field)
+            return "" if val is None else str(val)
+        except Exception:  # noqa: BLE001
+            return ""
+
+    rows_written = 0
+    with csv_path.open("w", newline="", encoding="utf-8") as fh:
+        writer = csv.DictWriter(fh, fieldnames=CSV_COLUMNS)
+        writer.writeheader()
+        for host in hosts:
+            host_name = nfr.host.report_host_name(host) or ""
+            ip = nfr.host.resolved_ip(host) or ""
+            fqdn = nfr.host.resolved_fqdn(host) or ""
+            os_name = nfr.host.detected_os(host) or ""
+            for item in nfr.host.report_items(host):
+                severity_num = _v(item, "severity")
+                try:
+                    severity_label = nfr.plugin.severity_number_to_label(int(severity_num))
+                except (ValueError, TypeError):
+                    severity_label = severity_num
+                writer.writerow({
+                    "host": host_name,
+                    "ip": ip,
+                    "fqdn": fqdn,
+                    "os": os_name,
+                    "port": _v(item, "port"),
+                    "protocol": _v(item, "protocol"),
+                    "svc_name": _v(item, "svc_name"),
+                    "plugin_id": _v(item, "pluginID"),
+                    "plugin_name": _v(item, "pluginName"),
+                    "severity": severity_label,
+                    "risk_factor": _v(item, "risk_factor"),
+                    "cvss2_score": _v(item, "cvss_base_score"),
+                    "cvss3_score": _v(item, "cvss3_base_score"),
+                    "cve": _v(item, "cve"),
+                    "synopsis": _v(item, "synopsis"),
+                    "description": _v(item, "description"),
+                    "solution": _v(item, "solution"),
+                    "plugin_output": _v(item, "plugin_output"),
+                })
+                rows_written += 1
+
+    logger.info("CSV saved to %s (%d rows)", csv_path, rows_written)
+    return csv_path
+
+
 # ----------------------------------------------------------------------- main
 
 def _stop_on_sigterm(signum: int, frame: Any) -> None:
@@ -470,6 +538,7 @@ def collect(output_dir: Path) -> Path:
 
     logger.info("Report saved to %s (%d bytes) from scan %s run %s",
                 dest, size, scan_id, run["id"])
+    nessus_to_csv(dest)
     return dest
 
 
