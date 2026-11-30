@@ -328,7 +328,7 @@ evidence_set:
     - GET _apis/connectionData — identifies the signed-in user
     - GET _apis/projects — lists projects
     - GET {project}/_apis/wit/workitemtypes (per project) — the project's work item types, their states and which states are finished, and which types define approval_field
-    - POST {project}/_apis/wit/wiql (per project) — a read-only query for the selected types, the security types, tags, and security area and iteration paths (UNDER each path), changed in the window or still open
+    - POST {project}/_apis/wit/wiql (per project) — a read-only query for the selected types and tags, and security area and iteration paths (UNDER each path), changed in the window or still open
     - POST {project}/_apis/wit/workitemsbatch (200 at a time) — each item's fields, approval_field among them, and links; an item the query listed but this doesn't return is a failure
     - GET {project}/_apis/wit/workItems/{id}/updates (per item) — its state history and when approval_field was set to a person or cleared, to see when and by whom it was approved and whether that approval was withdrawn
     - GET {project}/_apis/wit/workItems/{id}/comments (per item) — who commented when, and whether a comment, quoted text left out (and leading @mentions, if approval_mentions is on), matches the approval pattern; the text is not kept
@@ -387,7 +387,7 @@ evidence_set:
     - change_items_linked_changes_checked — Number of approved change items with in-scope linked changes that the three checks below cover: every in-scope linked change is a TFVC changeset that was read, and the approval's time is known. An item linked to a Git commit or pull request isn't covered, as their dates and authors aren't read; an item whose linked changesets were all left out of scope has none to check and isn't counted; null if the project list, a project's items or a change item's history or comments couldn't be read
     - change_items_changed_before_approval — List of change items (by id), other than those of emergency_types, with an in-scope linked changeset made before the item's approval in effect; not_readable changesets aren't covered (change_items_with_unreadable_changesets); null if the project list, a project's items or a change item's history or comments couldn't be read, or if any approved change item with in-scope linked changes isn't covered by change_items_linked_changes_checked
     - emergency_items_approved_after_change — List of change items (by id) of emergency_types with an in-scope linked changeset made before the item's approval in effect, which these types allow; not_readable changesets aren't covered (change_items_with_unreadable_changesets); null if the project list, a project's items or a change item's history or comments couldn't be read, or if any approved change item with in-scope linked changes isn't covered by change_items_linked_changes_checked
-    - emergency_items_approval_late — List of emergency_types items (by id) approved more than emergency_approval_days after their first in-scope linked changeset, or still unapproved after that; items left out by approval_before_field aren't judged; null if emergency_approval_days isn't set, an item's history or comments couldn't be read, or any such item's linked changes or approval time aren't all known
+    - emergency_items_approval_late — List of emergency_types items (by id) approved more than emergency_approval_days after their first in-scope linked changeset, or still unapproved after that; items left out by approval_before_field aren't judged; null if emergency_approval_days isn't set, an item's history or comments couldn't be read, or any such item's linked change dates or approval time aren't all known
     - change_items_approved_by_change_author — List of change items (by id) approved by the person who made or checked in an in-scope linked changeset; not_readable changesets aren't covered (change_items_with_unreadable_changesets); null if the project list, a project's items or a change item's history or comments couldn't be read, or if any approved change item with in-scope linked changes isn't covered by change_items_linked_changes_checked
     - change_items_with_unreadable_changesets — List of change items (by id) linked to a changeset left out as not_readable (unreadable_linked_changesets on the item), whose change order and author the three lists above don't cover, as the changeset may be in a sub-folder of an included path that the identity can't read; null if changeset_inclusions isn't set, or the project list or a project's items couldn't be read
 
@@ -400,12 +400,12 @@ evidence_set:
     - tagged_items_open_without_planned_date — Number of open tagged items with no due, target or finish date; null if the project list or a project's items couldn't be read
 
     Is security work assigned, moving and within its SLA?
-    - security_types — List of work item types counted as security work, as configured
-    - security_types_missing — List of configured security_types that at least one collected project doesn't define; null if the project list or a project's items couldn't be read
-    - security_area_paths — List of area paths whose items are security work, as configured
-    - security_iteration_paths — List of iteration paths whose items are security work, as configured
+    - security_types — The security_types setting
+    - security_types_missing — List of security_types that a collected project doesn't define; null if the project list or a project's items couldn't be read
+    - security_area_paths — The security_area_paths setting
+    - security_iteration_paths — The security_iteration_paths setting
     - security_paths_unmatched — List of configured area and iteration paths that selected no collected item; null if the project list or a project's items couldn't be read
-    - security_items — Number of security items: items with a configured tag, of a security_types type, or under a configured area or iteration path; null if the project list or a project's items couldn't be read
+    - security_items — Number of security items: tagged, of a security_types type, or under a security area or iteration path; null if the project list or a project's items couldn't be read
     - security_items_open — Number of open security items; null if the project list or a project's items couldn't be read
     - security_items_open_unassigned — List of open security items (by id) assigned to no one; null if the project list or a project's items couldn't be read
     - security_items_overdue — List of open security items (by id) past their planned date (as tagged_items_overdue reads it); null if the project list or a project's items couldn't be read
@@ -413,7 +413,7 @@ evidence_set:
     - security_sla_days — The security_sla_days setting, by value; null when not set
     - security_items_open_without_sla — Number of open security items whose security_sla_field value matches no configured value; null when security_sla_days isn't set, or if the project list or a project's items couldn't be read
     - security_items_open_past_sla — List of open security items (by id) older than their SLA days; null when security_sla_days isn't set, or if the project list or a project's items couldn't be read
-    - security_items_finished_past_sla — List of finished security items in the window (by id) that took longer than their SLA days from creation to finishing; null when security_sla_days isn't set, or if the project list or a project's items couldn't be read
+    - security_items_finished_past_sla — List of finished security items in the window (by id) that took longer than their SLA days to finish; null when security_sla_days isn't set, or if the project list or a project's items couldn't be read
     - security_stale_days — The security_stale_days setting; null when not set
     - security_items_open_stale — List of open security items (by id) with no state change for more than security_stale_days days, counted from creation if never moved; null when security_stale_days isn't set, if an open security item's state history couldn't be read, or if the project list or a project's items couldn't be read
 

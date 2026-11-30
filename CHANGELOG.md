@@ -17,7 +17,7 @@ schemas and the `paramify` CLI — not the internal code.
   `tagged_items_*` fields do for security work. `emergency_approval_days` sets the days after an emergency item's first
   in-scope linked changeset by which its approval must be in effect: `emergency_items_approval_late` lists the items
   approved later, or still unapproved once the days have passed. It reads null when the setting is unset, or when an
-  emergency item's linked changes or approval time aren't all known. Four validators read these:
+  emergency item's linked changes, their dates or its approval time aren't all known. Four validators read these:
   `azure_devops_open_changes_assigned`, `azure_devops_open_changes_not_overdue`,
   `azure_devops_changes_not_approved_by_change_author` (on the existing `change_items_approved_by_change_author`) and
   `azure_devops_emergency_changes_approved_in_window`.

@@ -901,7 +901,9 @@ def link_changes(item: Dict[str, Any], changesets: Dict[int, Optional[Dict[str, 
         bool(c["created_date"]) and c["created_date"] < approval["at"] for c in known)
     item["approved_by_change_author"] = None if not approval or not complete else any(
         same_person(approval["by"], c["author"]) or same_person(approval["by"], c["checked_in_by"]) for c in known)
-    item["emergency_approval_late"] = emergency_late(item, complete, emergency_days, now)
+    # An undated changeset could be the first, so the window's start is known only when every one is dated.
+    item["emergency_approval_late"] = emergency_late(item, complete and all(c["created_date"] for c in known),
+                                                     emergency_days, now)
     # The checks above can't see a refused changeset, so the item says it links one.
     item["unreadable_linked_changesets"] = None if left_out is None else any(
         left_out.get(c) == NOT_READABLE for c in item["links"]["changesets"])

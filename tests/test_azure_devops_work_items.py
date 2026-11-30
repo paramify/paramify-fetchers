@@ -1642,6 +1642,20 @@ def test_open_change_items_without_an_owner_or_past_their_date_are_listed(tmp_pa
     assert s["tagged_items_open_unassigned"] == [201]
 
 
+def test_an_open_overdue_unassigned_security_type_item_stays_out_of_the_change_lists(tmp_path, monkeypatch):
+    # 201 is an open Bug, unassigned and past its due date.
+    monkeypatch.setenv(mod.SECURITY_TYPES_ENV, "Bug")
+    _, evidence, _, _, _ = run(tmp_path)
+    s = evidence["summary"]
+    assert (s["change_items_open"], s["change_items_open_unassigned"], s["change_items_overdue"]) == (1, [], [])
+    assert s["security_items_open_unassigned"] == [201] and s["security_items_overdue"] == [201]
+    # Named in work_item_types as well, the Bug is a change item by choice.
+    monkeypatch.setenv(mod.TYPES_ENV, "Change Request,Bug")
+    _, evidence, _, _, _ = run(tmp_path)
+    s = evidence["summary"]
+    assert (s["change_items_open"], s["change_items_open_unassigned"], s["change_items_overdue"]) == (2, [201], [201])
+
+
 def test_change_item_ownership_reads_null_when_items_couldnt_be_listed(tmp_path):
     fake = FakeADO()
     fake.routes[("POST", f"/contoso/{P}/_apis/wit/wiql")] = err(500, "boom")
@@ -1694,6 +1708,27 @@ def test_emergency_lateness_is_unknown_when_a_linked_change_isnt_read(tmp_path, 
         "changesetId": 504, "author": who("dave@example.com"), "checkedInBy": who("dave@example.com")})
     _, evidence, _, _, _ = run(tmp_path, fake)
     assert work_item(evidence, 105)["emergency_approval_late"] is None
+    assert evidence["summary"]["emergency_items_approval_late"] is None
+
+
+def test_emergency_lateness_is_unknown_when_a_linked_change_has_no_date(tmp_path, monkeypatch):
+    monkeypatch.setenv(mod.TYPES_ENV, "Change Request, Emergency Change")
+    monkeypatch.setenv(mod.EMERGENCY_TYPES_ENV, "Emergency Change")
+    monkeypatch.setenv(mod.EMERGENCY_DAYS_ENV, "5")
+    fake = emergency_fake()
+    # 104 also links 505, read without a date, which may be older than 503 and start the window earlier.
+    fake.routes[("GET", "/contoso/_apis/tfvc/changesets/505")] = Resp(body={
+        "changesetId": 505, "author": who("dave@example.com"), "checkedInBy": who("dave@example.com")})
+    raw = fake.routes[("POST", f"/contoso/{P}/_apis/wit/workitemsbatch")]
+    undated = artifact("vstfs:///VersionControl/Changeset/505", "Fixed in Changeset")
+    fake.routes[("POST", f"/contoso/{P}/_apis/wit/workitemsbatch")] = lambda params, body: Resp(body={"value": [
+        {**w, "relations": w["relations"] + [undated]} if w["id"] == 104 else w
+        for w in raw(params, body).json()["value"]]})
+    _, evidence, _, _, _ = run(tmp_path, fake)
+    assert work_item(evidence, 104)["links"]["changesets"] == [503, 505]
+    assert work_item(evidence, 104)["first_linked_change"] is not None
+    assert work_item(evidence, 104)["emergency_approval_late"] is None
+    assert work_item(evidence, 105)["emergency_approval_late"] is True
     assert evidence["summary"]["emergency_items_approval_late"] is None
 
 
