@@ -64,7 +64,7 @@ def rule_record(rule: Dict[str, Any], threat_intel_visible: bool) -> Dict[str, A
         "enabled": (props.get("dnsSecurityRuleState") or "Enabled") == "Enabled",
         "domain_list_ids": sorted(d.get("id") for d in props.get("dnsResolverDomainLists") or [] if d.get("id")),
         "managed_domain_lists": sorted(managed or []) if threat_intel_visible else None,
-        # Set for enabled Block rules only: whether a higher-priority Allow rule might override it.
+        # Set for enabled Block rules only: whether higher-priority Allow or Alert rules might let all its domains through.
         "takes_effect": None,
         "possibly_overridden_by": None,
     }
@@ -90,14 +90,14 @@ def _domain(name: str) -> str:
     return name if name.endswith(".") else name + "."
 
 
+def _under(domain: str, parent: str) -> bool:
+    """Whether a rule on `parent` matches `domain`: the same domain, one under it, or the root "." that matches all."""
+    return parent == "." or domain == parent or domain.endswith("." + parent)
+
+
 def _overlap(allow: Set[str], block: Set[str]) -> bool:
-    """Whether an Allow rule's domains reach any domain a Block rule's domains cover: the same domain, either one under
-    the other, or the root "." that matches everything."""
-    for a in allow:
-        for b in block:
-            if a == "." or b == "." or a == b or a.endswith("." + b) or b.endswith("." + a):
-                return True
-    return False
+    """Whether an Allow rule's domains reach any domain a Block rule's domains cover: either one under the other."""
+    return any(_under(a, b) or _under(b, a) for a in allow for b in block)
 
 
 def rule_domains(rule: Dict[str, Any], domains_by_list: Dict[str, Optional[List[str]]]) -> Optional[Set[str]]:
@@ -114,24 +114,43 @@ def rule_domains(rule: Dict[str, Any], domains_by_list: Dict[str, Optional[List[
     return found
 
 
+# Actions that let a matching query through. Alert permits the query and logs it; Azure doesn't document that
+# evaluation goes on to lower-priority rules after an Alert match, so an Alert rule is taken to stop it as Allow does.
+PERMITTING_ACTIONS = ("Allow", "Alert")
+
+
 def block_effect(rule: Dict[str, Any], rules: List[Dict[str, Any]], domains_by_list: Dict[str, Optional[List[str]]],
                  managed_unknown: bool) -> Tuple[Optional[bool], List[str]]:
-    """Whether an enabled Block rule takes effect: rules run in priority order (lowest number first) and the first match
-    wins, so an enabled Allow rule of higher priority whose domains reach this rule's overrides it there. (True, [])
-    when no higher-priority Allow can reach it; (None, names) when one might, or the order or domains can't be told."""
+    """Whether an enabled Block rule takes effect. Rules run in priority order (lowest number first) and the first match
+    wins, so an enabled Allow or Alert rule of higher priority (or of unknown priority) lets through the domains it
+    shares with this rule. Returns the verdict and the names of the permitting rules that may let any of this rule's
+    domains through.
+
+    The verdict is null only when those rules might let through every domain this rule blocks: one of them matches the
+    root ".", one's domains can't be seen, or this rule's domains are all known and their known domains cover each one.
+    A Block rule with domains that can't be seen (a managed list such as threat intelligence) can be covered only by
+    the root or by unseen domains, since a known list of named domains can't cover a list whose domains are unknown.
+    A rule that overlaps only part of the domains is named, but the Block rule still takes effect for the rest."""
     if rule["priority"] is None:
         return None, []
-    allows = [r for r in rules if r["enabled"] and r["action"] == "Allow" and (r["priority"] is None or r["priority"] < rule["priority"])]
-    if not allows:
+    earlier = [r for r in rules if r["enabled"] and r["action"] in PERMITTING_ACTIONS
+               and (r["priority"] is None or r["priority"] < rule["priority"])]
+    if not earlier:
         return True, []
-    block = None if managed_unknown or rule["managed_domain_lists"] else rule_domains(rule, domains_by_list)
-    reaching = []
-    for a in allows:
-        # Without the preview API an Allow rule's managed lists can't be seen, so what it allows is unknown.
+    # Without the preview API a rule's managed lists can't be seen, so neither rule's domains are fully known.
+    block = None if managed_unknown else rule_domains(rule, domains_by_list)
+    names, known, covers_all = [], set(), False
+    for a in earlier:
         allow = None if managed_unknown else rule_domains(a, domains_by_list)
-        if allow is None or block is None or a["priority"] is None or _overlap(allow, block):
-            reaching.append(a["name"])
-    return (None, sorted(reaching)) if reaching else (True, [])
+        if allow is None or "." in allow:
+            names.append(a["name"])
+            covers_all = True
+        elif allow and (block is None or _overlap(allow, block)):
+            names.append(a["name"])
+            known |= allow
+    if not covers_all and block:
+        covers_all = all(any(_under(b, a) for a in known) for b in block)
+    return (None if covers_all else True), sorted(names)
 
 
 def policy_record(policy: Dict[str, Any], rules: Optional[List[Dict[str, Any]]], links: Optional[List[Dict[str, Any]]],
@@ -155,8 +174,8 @@ def policy_record(policy: Dict[str, Any], rules: Optional[List[Dict[str, Any]]],
         "location": policy.get("location"),
         "resource_group": resource_group_from_id(policy.get("id")),
         "security_rules": sorted(rs, key=lambda r: (r["priority"] is None, r["priority"])) if rs is not None else None,
-        # True when an enabled Block rule takes effect; null when every Block rule might be overridden by a higher-
-        # priority Allow; false when there is no enabled Block rule.
+        # True when an enabled Block rule takes effect; null when every Block rule might have all its domains let
+        # through by higher-priority Allow or Alert rules; false when there is no enabled Block rule.
         "blocks": (True if effective else None if blocking else False) if rs is not None else None,
         "blocks_threat_intel": ((True if any(r["takes_effect"] is True for r in threat_intel) else None if threat_intel
                                  else False) if rs is not None and threat_intel_visible else None),
@@ -256,7 +275,7 @@ def collect(client, subscription_id: str, collector: Collector):
         "dnsResolverDomainLists.list",
         lambda: list_all(client, f"/subscriptions/{subscription_id}/providers/Microsoft.Network/dnsResolverDomainLists",
                          api or GA_API)["items"])
-    # Domains are read only to tell whether an Allow rule reaches a Block rule's domains; they are never copied.
+    # Domains are read only to tell whether an Allow or Alert rule reaches a Block rule's domains; they are never copied.
     domains_by_list = {arm_id_key(d.get("id")): ((d.get("properties") or {}).get("domains")
                                                   if isinstance((d.get("properties") or {}).get("domains"), list) else None)
                        for d in domain_lists or []}

@@ -58,6 +58,12 @@ target_schema:
 
 secrets: []          # DefaultAzureCredential only — no handed-over secret (see _categories/azure.yaml)
 
+# Blocking DNS queries to listed and threat-intelligence domains restricts outbound traffic; query log export records
+# DNS events. No KSI-SVC-VCM: unlike Route 53 Resolver, a DNS security policy does no DNSSEC validation.
+ksis:
+  - KSI-CNA-RNT
+  - KSI-MLA-LET
+
 evidence_set:
   reference_id: EVD-AZURE-DNS-RESOLVER-POLICY
   name: Azure DNS Security Policy
@@ -76,10 +82,10 @@ evidence_set:
     - GET {policy}/dnsSecurityRules — each policy's rules: priority, action, state and domain lists
     - GET {policy}/virtualNetworkLinks — the virtual networks each policy applies to; only links whose provisioningState is Succeeded count, and the rest are listed under links_not_provisioned
     - GET {policy}/providers/Microsoft.Insights/diagnosticSettings — whether the policy's DNS query logs are sent anywhere
-    - GET /subscriptions/{id}/providers/Microsoft.Network/dnsResolverDomainLists — the domain lists the rules use, counted, not copied; their domains are compared only to tell whether a higher-priority Allow rule reaches a Block rule's domains
+    - GET /subscriptions/{id}/providers/Microsoft.Network/dnsResolverDomainLists — the domain lists the rules use, counted, not copied; their domains are compared only to tell whether a higher-priority Allow or Alert rule reaches a Block rule's domains
     - GET /subscriptions/{id}/providers/Microsoft.Network/virtualNetworks — every virtual network, to show those no policy covers
 
-    Output: azure_dns_resolver_policy_<subscription>.json — each policy with its rules, provisioned and unprovisioned virtual network links and log destinations; each virtual network with the policies linked to it and whether one blocks; each domain list with its domain count; and the resources left out and why. Rules run in priority order (lowest number first) and the first match wins, so each enabled Block rule shows takes_effect: true when no enabled Allow rule of higher priority can reach its domains, or null with possibly_overridden_by naming the Allow rules that might (one whose domains overlap, or whose or the Block rule's domains can't be seen, such as a managed threat-intelligence list). A policy blocks only through a Block rule that takes effect; with the policy list unread, each virtual network's coverage is null, not false. A blocking rule shows queries for listed domains are refused by configuration, not that any were.
+    Output: azure_dns_resolver_policy_<subscription>.json — each policy with its rules, provisioned and unprovisioned virtual network links and log destinations; each virtual network with the policies linked to it and whether one blocks; each domain list with its domain count; and the resources left out and why. Rules run in priority order (lowest number first) and the first match wins, and both Allow and Alert let a matching query through, so an enabled Allow or Alert rule of higher priority exempts the domains it shares with a Block rule. Each enabled Block rule lists those rules in possibly_overridden_by: one whose domains overlap the Block rule's, or whose or the Block rule's domains can't be seen. Its takes_effect is null only when they might let through every domain it blocks: one of them matches the root ".", one's domains can't be seen, or the Block rule's domains are all known and theirs cover each one. A known list of named domains can't cover a managed list such as threat intelligence, so an Allow rule for internal domains above it leaves takes_effect true. Otherwise takes_effect is true, even when a listed rule exempts some of its domains. A policy blocks only through a Block rule that takes effect; with the policy list unread, each virtual network's coverage is null, not false. A blocking rule shows queries for listed domains are refused by configuration, not that any were.
 
     Summary fields:
 
@@ -90,9 +96,9 @@ evidence_set:
     What do the policies enforce?
     - security_rules — Number of security rules across the in-scope policies; null if any policy's rules could not be read, as are the two fields below
     - security_rules_enabled — Number of those rules that are enabled
-    - enabled_rules_by_action — Number of enabled rules for each action: Allow, Alert (log only) and Block
-    - policies_blocking — Number of in-scope policies with at least one enabled Block rule that takes effect (no higher-priority Allow rule can override it); null if any policy's rules could not be read, or any policy's only Block rules might be overridden
-    - policies_block_possibly_overridden — Number of in-scope policies whose enabled Block rules might all be overridden by a higher-priority Allow rule; null if any policy's rules could not be read
+    - enabled_rules_by_action — Number of enabled rules for each action: Allow, Alert (let through and logged) and Block
+    - policies_blocking — Number of in-scope policies with at least one enabled Block rule that takes effect (higher-priority Allow or Alert rules can't let all its domains through); null if any policy's rules could not be read, or any policy's only Block rules might be overridden
+    - policies_block_possibly_overridden — Number of in-scope policies whose enabled Block rules might each have all their domains let through by higher-priority Allow or Alert rules; null if any policy's rules could not be read
     - policies_blocking_threat_intel — Number of in-scope policies with an enabled Block rule on Azure's threat-intelligence list that takes effect; null unless threat_intel_visible is true, or when any such rule might be overridden
     - domain_lists — Number of DNS domain lists in the subscription; null if they could not be read
 

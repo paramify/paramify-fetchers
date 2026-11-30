@@ -239,11 +239,83 @@ def test_a_higher_priority_allow_whose_domains_are_unseen_also_makes_it_only_pos
     assert code == 0 and core["blocks"] is None
 
 
-def test_a_threat_intel_block_with_an_earlier_allow_is_never_sure(run):
-    # The threat-intelligence list's domains aren't visible, so even a narrow earlier Allow might reach them.
-    code, ev, _ = run(overrides=_core_rules(50, allow_domains=["corp.example."]))
-    core = next(p for p in ev["results"]["dns_resolver_policies"] if p["name"] == "policy-core")
-    assert code == 0 and core["blocks_threat_intel"] is None
+def _core(ev):
+    return next(p for p in ev["results"]["dns_resolver_policies"] if p["name"] == "policy-core")
+
+
+def _custom_rules(rules, **domains):
+    """policy-core's rules replaced by `rules`, with the named domain lists (blocked, internal) holding `domains`."""
+    lists = json.loads(json.dumps(PREVIEW[f"{SUB}/providers/Microsoft.Network/dnsResolverDomainLists"]))
+    by_name = {"blocked": lists[0], "internal": lists[1]}
+    for name, values in domains.items():
+        by_name[name]["properties"]["domains"] = values
+    return {f"{CORE}/dnsSecurityRules": rules, f"{SUB}/providers/Microsoft.Network/dnsResolverDomainLists": lists}
+
+
+def test_a_known_allow_above_a_threat_intel_block_leaves_it_in_effect(run, assert_summary_documented):
+    # allow-internal exempts corp.internal. only: named domains can't cover a managed list whose domains are unseen,
+    # so the threat-intelligence Block still takes effect, with the Allow named as possibly exempting some of it.
+    code, ev, _ = run(overrides=_custom_rules([rule("allow-internal", 100, "Allow", [LIST_ALLOW], []),
+                                               rule("block-ti", 200, "Block", [], ["AzureDnsThreatIntel"])],
+                                              internal=["corp.internal."]))
+    core = _core(ev)
+    block = next(r for r in core["security_rules"] if r["name"] == "block-ti")
+    assert code == 0 and (block["takes_effect"], block["possibly_overridden_by"]) == (True, ["allow-internal"])
+    assert (core["blocks"], core["blocks_threat_intel"]) == (True, True)
+    s = ev["summary"]
+    assert (s["policies_blocking"], s["policies_blocking_threat_intel"], s["policies_block_possibly_overridden"]) == (1, 1, 0)
+    vnets = {v["name"]: v for v in ev["results"]["virtual_networks"]}
+    assert vnets["vnet-hub"]["covered_by_threat_intel_block"] is True
+    assert_summary_documented("azure/dns_resolver_policy", s)
+
+
+def test_an_allow_whose_domains_are_unseen_above_a_threat_intel_block_is_never_sure(run):
+    code, ev, _ = run(overrides=_custom_rules([rule("allow-internal", 100, "Allow", [LIST_ALLOW], []),
+                                               rule("block-ti", 200, "Block", [], ["AzureDnsThreatIntel"])]))
+    core = _core(ev)
+    assert code == 0 and (core["blocks"], core["blocks_threat_intel"]) == (None, None)
+
+
+def test_an_earlier_alert_on_the_same_domains_overrides_like_an_allow(run):
+    # Alert lets the query through and logs it, so alert-bad answers bad.example. before block-bad can refuse it.
+    code, ev, _ = run(overrides=_custom_rules([rule("alert-bad", 100, "Alert", [LIST_BLOCK], []),
+                                               rule("block-bad", 200, "Block", [LIST_BLOCK], [])],
+                                              blocked=["bad.example."]))
+    core = _core(ev)
+    block = next(r for r in core["security_rules"] if r["name"] == "block-bad")
+    assert code == 0 and (block["takes_effect"], block["possibly_overridden_by"]) == (None, ["alert-bad"])
+    assert core["blocks"] is None and ev["summary"]["policies_blocking"] is None
+
+
+def test_an_earlier_allow_on_part_of_the_domains_is_named_but_the_block_takes_effect(run):
+    code, ev, _ = run(overrides=_custom_rules([rule("allow-sub", 100, "Allow", [LIST_ALLOW], []),
+                                               rule("block-bad", 200, "Block", [LIST_BLOCK], [])],
+                                              internal=["sub.bad.example."], blocked=["bad.example."]))
+    core = _core(ev)
+    block = next(r for r in core["security_rules"] if r["name"] == "block-bad")
+    assert code == 0 and (block["takes_effect"], block["possibly_overridden_by"]) == (True, ["allow-sub"])
+    assert core["blocks"] is True and ev["summary"]["policies_blocking"] == 1
+
+
+def test_earlier_allows_that_together_cover_every_blocked_domain_override(run):
+    lists = _custom_rules([], internal=["bad.example."], blocked=["bad.example.", "worse.example."])
+    other = f"{NET}/dnsResolverDomainLists/other"
+    lists[f"{SUB}/providers/Microsoft.Network/dnsResolverDomainLists"].append(
+        {"id": other, "name": "other", "location": "eastus2", "properties": {"domains": ["worse.example."]}})
+    lists[f"{CORE}/dnsSecurityRules"] = [rule("allow-bad", 100, "Allow", [LIST_ALLOW], []),
+                                         rule("alert-worse", 150, "Alert", [other], []),
+                                         rule("block-both", 200, "Block", [LIST_BLOCK], [])]
+    code, ev, _ = run(overrides=lists)
+    block = next(r for r in _core(ev)["security_rules"] if r["name"] == "block-both")
+    assert code == 0 and (block["takes_effect"], block["possibly_overridden_by"]) == (None, ["alert-worse", "allow-bad"])
+
+
+def test_a_disabled_or_later_alert_never_overrides(run):
+    code, ev, _ = run(overrides=_custom_rules([rule("alert-off", 100, "Alert", [LIST_BLOCK], [], state="Disabled"),
+                                               rule("block-bad", 200, "Block", [LIST_BLOCK], []),
+                                               rule("alert-later", 300, "Alert", [LIST_BLOCK], [])]))
+    block = next(r for r in _core(ev)["security_rules"] if r["name"] == "block-bad")
+    assert code == 0 and (block["takes_effect"], block["possibly_overridden_by"]) == (True, [])
 
 
 def test_an_earlier_allow_on_unrelated_domains_leaves_a_custom_block_in_effect(run):
