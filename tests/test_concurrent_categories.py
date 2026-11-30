@@ -11,9 +11,12 @@ categories.
 from __future__ import annotations
 
 import json
+import os
 import shutil
+import signal
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -33,7 +36,9 @@ TIMED = (
     "time.sleep(float(os.environ['PAUSE']))\n"
     "body = {'metadata': {'partial_failure': False, 'api_failures': []},\n"
     "        'results': [{'start': start, 'end': time.time(), 'by': os.environ['WHO']}]}\n"
-    "open(os.path.join(os.environ['EVIDENCE_DIR'], os.environ['FILE']), 'w').write(json.dumps(body))\n"
+    "path = os.path.join(os.environ['EVIDENCE_DIR'], os.environ['FILE'])\n"
+    "os.makedirs(os.path.dirname(path), exist_ok=True)\n"
+    "open(path, 'w').write(json.dumps(body))\n"
 )
 
 
@@ -177,6 +182,22 @@ def test_a_file_name_two_categories_share_fails_the_later_entry_even_if_it_finis
     assert summary["ok"] is False
 
 
+def test_a_directory_two_categories_share_is_not_a_new_output_of_the_later_entry(repo):
+    earlier = _fetcher(repo, "alpha", "earlier", pause=0.4, file="shared/earlier.json")
+    later = _fetcher(repo, "beta", "later", pause=0.0, file="shared/later.json")
+    uses = [earlier, later]
+
+    serial, _ = _run(repo, _manifest(repo, uses, concurrent=1))
+    parallel, parallel_events = _run(repo, _manifest(repo, uses))
+
+    for summary in (serial, parallel):
+        assert [(i["fetcher_name"], i["exit_code"], i["outputs"]) for i in summary["invocations"]] == [
+            (earlier, 0, ["shared"]), (later, 0, [])]
+    assert [e["outputs"] for e in parallel_events if e["event"] == "fetcher_result"] == [["shared"], []]
+    shared = Path(parallel["run_dir"]) / "shared"
+    assert sorted(p.name for p in shared.iterdir()) == ["earlier.json", "later.json"]
+
+
 def test_issue_reports_land_in_the_run_dirs_subdir(repo):
     report = _fetcher(repo, "alpha", "report", pause=0.0, file="report.csv", kind="issue_report",
                       output_type="csv",
@@ -205,6 +226,29 @@ def test_the_head_entry_streams_its_lines_live(repo):
     assert line_at < _times(Path(summary["run_dir"]), "slow.json")["end"]
     assert [(ev, f) for ev, f, _ in seen if ev in ("fetcher_start", "fetcher_result")] == [
         ("fetcher_start", slow), ("fetcher_result", slow), ("fetcher_start", fast), ("fetcher_result", fast)]
+
+
+def test_an_interrupt_stops_the_fetchers_in_every_category(repo):
+    slow = _fetcher(repo, "alpha", "slow", pause=30)
+    other = _fetcher(repo, "beta", "other", pause=30)
+    interrupt = None
+
+    def on_event(e):
+        nonlocal interrupt
+        # The head entry streams live; by its first line both categories have started.
+        if e["event"] == "log_line" and interrupt is None:
+            interrupt = threading.Timer(0.5, os.kill, (os.getpid(), signal.SIGINT))
+            interrupt.start()
+
+    started = time.monotonic()
+    with pytest.raises(KeyboardInterrupt):
+        api.run(_manifest(repo, [slow, other]), repo, on_event=on_event)
+
+    # Neither 30s fetcher ran to the end, and no staging dir was left behind.
+    assert time.monotonic() - started < 15
+    run_dirs = list((repo / "out").iterdir())
+    assert len(run_dirs) == 1
+    assert list(run_dirs[0].iterdir()) == []
 
 
 @pytest.mark.parametrize("value, ok", [(1, True), (3, True), (32, True), (0, False), (33, False), (True, False), ("2", False)])

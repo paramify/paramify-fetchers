@@ -1132,7 +1132,9 @@ def _run_concurrently(fetcher, entry, output_dir, inv_dir, setup, on_line,
                         results.append(item)
                         continue
                     result = item.result()
-                    _merge_staged(result, stage, inv_dir, rel)
+                    names = [(f"{rel}/{src.name}" if rel else src.name, src, inv_dir / src.name)
+                             for src in sorted(stage.iterdir())]
+                    _merge_staged(result, names)
                     results.append(result)
             except BaseException:
                 pool.shutdown(wait=False, cancel_futures=True)
@@ -1143,37 +1145,40 @@ def _run_concurrently(fetcher, entry, output_dir, inv_dir, setup, on_line,
     return results
 
 
-def _merge_staged(result: InvocationResult, stage: Path, inv_dir: Path, rel: Optional[Path]) -> None:
-    """Move what one concurrent invocation wrote into the invocation dir, and set its outputs.
+def _merge_staged(result: InvocationResult, names: List[Tuple[str, Path, Path]]) -> None:
+    """Move what one staged invocation wrote into place, and set its outputs.
 
-    A name already in the invocation dir came from an earlier entry or target, as
+    `names` is (output name, staged path, destination) for each thing it wrote.
+    A destination that already exists came from an earlier entry or target, as
     in a serial run: a file is replaced and the invocation fails for overwriting
-    it; a directory is merged into; a file and a directory of one name are left
-    as they were, and the invocation fails.
+    it; a directory is merged into and is not one of its outputs; a file and a
+    directory of one name are left as they were, and the invocation fails.
+    A staged path that is gone was removed by a later target of the same entry,
+    so it stays an output, as in a serial run.
     """
-    def named(name: str) -> str:
-        return f"{rel}/{name}" if rel else name
-
     outputs, overwritten, conflicts = [], [], []
-    for src in sorted(stage.iterdir()):
-        dest = inv_dir / src.name
+    for name, src, dest in names:
+        if not src.exists() and not src.is_symlink():
+            outputs.append(name)
+            continue
+        dest.parent.mkdir(parents=True, exist_ok=True)
         if not dest.exists() and not dest.is_symlink():
             os.replace(src, dest)
-            outputs.append(src.name)
+            outputs.append(name)
         elif src.is_dir() and not src.is_symlink() and dest.is_dir() and not dest.is_symlink():
-            conflicts.extend(_merge_dir(src, dest, src.name))
+            conflicts.extend(_merge_dir(src, dest, name))
         elif dest.is_file() and not src.is_dir():
             os.replace(src, dest)
-            overwritten.append(src.name)
+            overwritten.append(name)
         else:
-            conflicts.append(src.name)
-    result.outputs = sorted(named(n) for n in outputs)
+            conflicts.append(name)
+    result.outputs = sorted(outputs)
     clobber = _clobber_reason(overwritten, [])
     if conflicts:
         both = (f"wrote {', '.join(conflicts)}, which an earlier entry or target wrote in this run "
                 f"as a different kind of file; kept the earlier one")
         clobber = f"{clobber}; {both}" if clobber else both
-    _fail_for_clobber(result, [named(n) for n in overwritten], clobber)
+    _fail_for_clobber(result, list(result.overwritten or []) + overwritten, clobber)
 
 
 def _merge_dir(src: Path, dest: Path, name: str) -> List[str]:
@@ -1216,38 +1221,11 @@ def entry_staging_dir(run_dir: Path, index: int) -> Path:
 def merge_staged_entry(results: List[InvocationResult], stage: Path, run_dir: Path) -> None:
     """Move what one staged entry wrote into the run dir, in result order, then remove the stage.
 
-    Called in manifest order, so the run dir ends as a serial run leaves it: a
-    file name an earlier entry already wrote is replaced, and the invocation
-    that wrote it fails for overwriting it (see _fail_for_clobber); a directory
-    is merged into; a file and a directory of one name keep the earlier one and
-    fail the invocation. Outputs are already named relative to the run dir.
+    Called in manifest order, so the run dir ends as a serial run leaves it (see
+    _merge_staged). Outputs are already named relative to the run dir.
     """
     try:
         for result in results:
-            overwritten, conflicts = [], []
-            for name in result.outputs:
-                src, dest = stage / name, run_dir / name
-                if not src.exists() and not src.is_symlink():
-                    continue
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                if not dest.exists() and not dest.is_symlink():
-                    os.replace(src, dest)
-                elif src.is_dir() and not src.is_symlink() and dest.is_dir() and not dest.is_symlink():
-                    conflicts.extend(_merge_dir(src, dest, name))
-                elif dest.is_file() and not src.is_dir():
-                    os.replace(src, dest)
-                    overwritten.append(name)
-                else:
-                    conflicts.append(name)
-            if not overwritten and not conflicts:
-                continue
-            # A name this run already had is not one of the invocation's outputs, as in a serial run.
-            result.outputs = [n for n in result.outputs if n not in overwritten and n not in conflicts]
-            clobber = _clobber_reason(overwritten, [])
-            if conflicts:
-                both = (f"wrote {', '.join(conflicts)}, which an earlier entry or target wrote in this run "
-                        f"as a different kind of file; kept the earlier one")
-                clobber = f"{clobber}; {both}" if clobber else both
-            _fail_for_clobber(result, list(result.overwritten or []) + overwritten, clobber)
+            _merge_staged(result, [(name, stage / name, run_dir / name) for name in result.outputs])
     finally:
         shutil.rmtree(stage, ignore_errors=True)

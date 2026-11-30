@@ -27,7 +27,7 @@ import shutil
 import sys
 import tempfile
 import threading
-from concurrent.futures import Future
+from concurrent.futures import Future, ThreadPoolExecutor
 from datetime import datetime, timezone
 from functools import partial
 from importlib.metadata import PackageNotFoundError
@@ -1622,11 +1622,6 @@ def _metadata_inputs(fetcher, run_id: str, collected: dict) -> List[dict]:
     return rows
 
 
-#: Ceiling on waiting for a category's thread after the run stopped. Its fetchers
-#: were killed, so it is only finishing an entry's bookkeeping.
-_LANE_JOIN_TIMEOUT = 10.0
-
-
 class _OrderedSends:
     """Deliver each entry's events in manifest order while entries run at once.
 
@@ -1802,12 +1797,18 @@ def run(
             return None, e, assessment
         return results, None, assessment
 
-    def finish(entry, key: str, results, error, assessment) -> None:
-        """Record one entry's outcome, once its files are in the run dir: envelopes, sidecars, result events."""
+    def finish(entry, key: str, results, error, assessment,
+               send: Callable[[Callable[[], None]], None]) -> None:
+        """Record one entry's outcome, once its files are in the run dir: envelopes, sidecars, result events.
+
+        Only the events go through `send`, so the files are written without
+        holding up other categories' log lines.
+        """
         nonlocal overall_ok
         fetcher = fetchers[entry.use]
         if error is not None:
-            emit({"event": "fetcher_error", "fetcher": entry.use, "error": str(error)})
+            event = {"event": "fetcher_error", "fetcher": entry.use, "error": str(error)}
+            send(lambda: emit(event))
             setup_errors.append({"entry_key": key, "fetcher": entry.use, "error": str(error)})
             overall_ok = False
             collected.setdefault(entry.use, []).append(_setup_failure_record(str(error)))
@@ -1847,7 +1848,7 @@ def run(
                     result_event["error"] = reason
                 if r.error_code:
                     result_event["error_code"] = r.error_code
-            emit(result_event)
+            send(partial(emit, result_event))
         all_results.extend(results)
 
     def now(fn: Callable[[], None]) -> None:
@@ -1860,7 +1861,7 @@ def run(
             if reason:
                 skip(entry, key, reason)
                 continue
-            finish(entry, key, *execute(entry, key, run_dir, now))
+            finish(entry, key, *execute(entry, key, run_dir, now), now)
 
     def run_by_category(batch) -> None:
         """Run each category's entries one after another, and up to
@@ -1897,44 +1898,36 @@ def run(
                 except BaseException as e:  # noqa: BLE001 — re-raised on the run's thread, in order
                     future.set_exception(e)
 
-        # A worker never waits on the run's thread (held events are buffered, not
-        # blocked on), so capping the workers cannot deadlock the in-order merge.
-        queued = iter(list(lanes.values()))
-        take = threading.Lock()
-
-        def worker() -> None:
-            while True:
-                with take:
-                    indexes = next(queued, None)
-                if indexes is None:
-                    return
-                lane(indexes)
-
-        threads = [threading.Thread(target=worker, name=f"paramify-run-{n}", daemon=True)
-                   for n in range(min(parsed.concurrent_categories, len(lanes)))]
         try:
-            for t in threads:
-                t.start()
-            for i, entry in enumerate(batch):
-                key = keys[id(entry)]
-                gate.advance(i)
-                reason = skip_reason(entry)
-                if reason:
-                    skip(entry, key, reason)
-                    continue
-                results, error, assessment = futures[i].result()
-                if results is not None:
-                    merge_staged_entry(results, stages[i], run_dir)
-                gate.send(i, lambda: finish(entry, key, results, error, assessment))
-        except BaseException:
-            # Ctrl-C, a SIGTERM turned into SystemExit, or a runner bug: start no
-            # more entries and stop every fetcher still running in any category.
-            stop.set()
-            group.stop()
-            raise
+            # A worker never waits on the run's thread (held events are buffered,
+            # not blocked on), so capping the workers cannot deadlock the in-order
+            # merge. The pool starts lanes in the order they are submitted.
+            with ThreadPoolExecutor(max_workers=max(1, min(parsed.concurrent_categories, len(lanes))),
+                                    thread_name_prefix="paramify-run") as pool:
+                for indexes in lanes.values():
+                    pool.submit(lane, indexes)
+                try:
+                    for i, entry in enumerate(batch):
+                        key = keys[id(entry)]
+                        gate.advance(i)
+                        reason = skip_reason(entry)
+                        if reason:
+                            skip(entry, key, reason)
+                            continue
+                        results, error, assessment = futures[i].result()
+                        if results is not None:
+                            merge_staged_entry(results, stages[i], run_dir)
+                        finish(entry, key, results, error, assessment, partial(gate.send, i))
+                except BaseException:
+                    # Ctrl-C, a SIGTERM turned into SystemExit, or a runner bug: start
+                    # no more entries and stop every fetcher still running in any
+                    # category. Leaving the pool then waits for the lanes, whose
+                    # fetchers are now killed.
+                    stop.set()
+                    pool.shutdown(wait=False, cancel_futures=True)
+                    group.stop()
+                    raise
         finally:
-            for t in threads:
-                t.join(timeout=_LANE_JOIN_TIMEOUT)
             for stage in stages.values():
                 shutil.rmtree(stage, ignore_errors=True)
 
