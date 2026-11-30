@@ -736,7 +736,7 @@ def timing(item: Dict[str, Any], now: datetime) -> None:
     end = now if item["open"] else finished_at(item) if item["open"] is False else None
     item["age_days"] = (end - created).days if created and end else None
     history = item["state_history"]
-    moves = [when(h["at"]) for h in history or [] if h["at"]]
+    moves = [t for t in (when(h["at"]) for h in history or []) if t]
     # An item never moved has been in its first state since it was created.
     last = None if history is None or len(moves) < len(history) else max(moves, default=created)
     item["last_state_change"] = iso(last)
@@ -1013,7 +1013,7 @@ def summarize(items: List[Dict[str, Any]], projects: List[Dict[str, Any]], liste
         "security_items_open_without_sla": known(sum(1 for i in security_open if i["sla_days"] is None), sla),
         "security_items_open_past_sla": known(ids_of(i for i in security_open if i["past_sla"]), sla),
         "security_items_finished_past_sla": known(
-            ids_of(i for i in security if i["open"] is False and i["past_sla"]), sla),
+            ids_of(i for i in security if str(i["state_category"] or "").lower() == "completed" and i["past_sla"]), sla),
         "security_stale_days": selection.stale_days,
         "security_items_open_stale": known(
             ids_of(i for i in security_open if i["days_since_state_change"] > selection.stale_days) if stale else None,
