@@ -224,11 +224,13 @@ config_schema:
     required: false
     env: AZURE_DEVOPS_SECURITY_TYPES
     description: >
-      Comma-separated work item types, from work_item_types, whose items are
-      security work whatever their tags, such as Vulnerability; matched without
-      regard to case. Their items still count as change items too. Empty or
-      "none", as by default, names no type. A name that isn't in
-      work_item_types is bad_config.
+      Comma-separated work item types whose items are security work whatever
+      their tags, such as Bug or Vulnerability; matched without regard to case.
+      They need not be in work_item_types: each project is queried for them in
+      a clause of their own, so their items enter no change figure unless
+      work_item_types names the type too. A type a project doesn't define is
+      listed in security_types_missing. Empty or "none", as by default, names
+      no type.
   security_area_paths:
     type: string
     required: false
@@ -302,6 +304,7 @@ secrets:
 ksis:
   - KSI-CMT-LMC      # change records: approval, planned date, status and the changes linked to them
   - KSI-PIY-RES      # security backlog: owner, priority, due date and status
+  - KSI-CMT-RVP      # how change procedure is followed: approval share, self-approvals, changes before approval
 
 evidence_set:
   reference_id: EVD-AZURE-DEVOPS-WORK-ITEMS
@@ -315,7 +318,7 @@ evidence_set:
     - GET _apis/connectionData — identifies the signed-in user
     - GET _apis/projects — lists projects
     - GET {project}/_apis/wit/workitemtypes (per project) — the project's work item types, their states and which states are finished, and which types define approval_field
-    - POST {project}/_apis/wit/wiql (per project) — a read-only query for the selected types, tags, and security area and iteration paths (UNDER each path), changed in the window or still open
+    - POST {project}/_apis/wit/wiql (per project) — a read-only query for the selected types, the security types, tags, and security area and iteration paths (UNDER each path), changed in the window or still open
     - POST {project}/_apis/wit/workitemsbatch (200 at a time) — each item's fields, approval_field among them, and links; an item the query listed but this doesn't return is a failure
     - GET {project}/_apis/wit/workItems/{id}/updates (per item) — its state history and when approval_field was set to a person or cleared, to see when and by whom it was approved and whether that approval was withdrawn
     - GET {project}/_apis/wit/workItems/{id}/comments (per item) — who commented when, and whether a comment, quoted text left out (and leading @mentions, if approval_mentions is on), matches the approval pattern; the text is not kept
@@ -383,6 +386,7 @@ evidence_set:
 
     Is security work assigned, moving and within its SLA?
     - security_types — List of work item types counted as security work, as configured
+    - security_types_missing — List of configured security_types that at least one collected project doesn't define; null if the project list or a project's items couldn't be read
     - security_area_paths — List of area paths whose items are security work, as configured
     - security_iteration_paths — List of iteration paths whose items are security work, as configured
     - security_paths_unmatched — List of configured area and iteration paths that selected no collected item, such as a path naming another project or a mistyped project name; null if the project list or a project's items couldn't be read
