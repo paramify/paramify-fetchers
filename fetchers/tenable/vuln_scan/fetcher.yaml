@@ -1,6 +1,6 @@
 name: tenable_vuln_scan
-version: 0.2.0
-description: Exports the newest completed run of one Tenable.io scan as an unmodified .nessus file for Paramify assessment intake.
+version: 0.3.0
+description: Exports the most recent completed scan run as an unmodified .nessus file, preferring a run that ended today and falling back to the newest completed run before now.
 category: tenable
 
 kind: issue_report
@@ -13,13 +13,13 @@ target_schema:
     required: true
     env: TENABLE_SCAN_ID
     description: >-
-      Numeric Tenable.io scan ID to export, e.g. "12345". The fetcher refuses
-      any other value before it sends a request.
+      Numeric Tenable VM scan ID to export, e.g. "12345". The fetcher validates
+      this is a positive integer before sending any request.
 
 runtime:
   type: python
   entry: fetcher.py
-  # export_wait_seconds is at most 2400; the rest is for history, retries and the download.
+  # export_timeout_seconds is at most 2400; the rest is for history, retries and the download.
   timeout: 3600
 
 output:
@@ -29,37 +29,72 @@ output:
 secrets:
   - name: access_key
     env: TENABLE_ACCESS_KEY
-    description: Tenable.io API access key of a user with at least Can View on the scans.
+    description: Tenable VM API access key of a user with at least Can View on the scans.
   - name: secret_key
     env: TENABLE_SECRET_KEY
-    description: The matching Tenable.io API secret key.
+    description: The matching Tenable VM API secret key.
 
 config_schema:
-  api_base_url:
+  vm_url:
     type: string
     required: false
-    env: TENABLE_API_BASE_URL
-    default: "https://cloud.tenable.com"
+    env: TENABLE_VM_URL
+    default: "https://fedcloud.tenable.com"
     description: >-
-      Tenable Vulnerability Management (Tenable.io) API base URL. Must be
-      https://. Tenable.sc (Security Center) has a different API and is not
-      supported.
+      Tenable Vulnerability Management API base URL. Must be https://. Defaults
+      to the FedRAMP endpoint (fedcloud.tenable.com); set to
+      https://cloud.tenable.com for the commercial endpoint.
+  time_zone:
+    type: string
+    required: false
+    env: TENABLE_TIME_ZONE
+    description: >-
+      IANA time-zone name used to decide what "today" means when selecting the
+      most recent scan run, e.g. "America/New_York". Defaults to the host's
+      local time zone. Only needed when the fetcher runs in a different zone
+      than the team that schedules scans.
+  history_today_only:
+    type: string
+    required: false
+    env: TENABLE_HISTORY_TODAY_ONLY
+    default: "false"
+    description: >-
+      "true" to fail if no completed scan run ended on today's date in the
+      configured time zone. By default the fetcher falls back to the most recent
+      completed run before now when today has no run yet.
+  ssl_verify:
+    type: string
+    required: false
+    env: TENABLE_SSL_VERIFY
+    default: "true"
+    description: >-
+      "true" (default) to verify the Tenable TLS certificate. "false" to
+      disable verification (not recommended). Can also be a path to a CA bundle
+      file for environments with a custom PKI.
   max_scan_age_days:
     type: string
     required: false
     env: TENABLE_MAX_SCAN_AGE_DAYS
     default: "35"
     description: >-
-      Fail if the scan's newest completed run ended more than this many days
-      ago. The default suits a monthly scan; set it lower for a weekly one.
-  export_wait_seconds:
+      Fail if the selected completed run ended more than this many days ago.
+      The default suits a monthly scan; set it lower for a weekly one.
+  export_timeout_seconds:
     type: string
     required: false
-    env: TENABLE_EXPORT_WAIT_SECONDS
-    default: "600"
+    env: TENABLE_EXPORT_TIMEOUT_SECONDS
+    default: "900"
     description: >-
-      How long to wait for Tenable to prepare the export, at most 2400. Raise
-      it for very large scans.
+      How long (in seconds) to wait for Tenable to prepare the export, at most
+      2400. Raise it for very large scans.
+  export_poll_seconds:
+    type: string
+    required: false
+    env: TENABLE_EXPORT_POLL_SECONDS
+    default: "5"
+    description: >-
+      How often (in seconds) to check export status while waiting. Defaults to
+      5; raise it for environments with strict API rate limits.
   allow_empty:
     type: string
     required: false
