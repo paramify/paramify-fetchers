@@ -9,6 +9,16 @@ is the public API surface — the `fetcher.yaml` / category / manifest / envelop
 schemas and the `paramify` CLI — not the internal code.
 
 ## [Unreleased]
+### Added
+
+- **`azure_attack_simulation_training` 0.1.0: phishing simulations and the training they assign.** Reads Defender
+  for Office 365 Attack Simulation Training through Microsoft Graph (`AttackSimulation.Read.All`): every simulation,
+  the users of each simulation in the lookback (92 days by default), and the simulation coverage, training coverage
+  and repeat offenders reports. The summary shows whether a simulation completed recently, what share of users the
+  simulations reached, and whether the training they assigned was completed. Up to 1000 each of the users not
+  simulated in the lookback and the users with overdue training are listed by user id only, with no names or emails;
+  repeat offenders are only counted. A tenant without Defender for Office 365 Plan 2 or Microsoft 365 E5 reads
+  `not_licensed` and the run succeeds.
 
 ## [0.8.0-beta] - 2026-11-30
 ### Changed
