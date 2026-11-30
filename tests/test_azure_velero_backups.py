@@ -653,3 +653,83 @@ def test_a_prefix_can_span_several_path_segments():
     expected, invalid = vb.parse_expected(f"nightly:24@BackupSA/velero/{prefix}/")
     assert expected == [{"name": "nightly", "interval_hours": 24, "location": f"backupsa/velero/{prefix}"}] and invalid == []
     assert expected[0]["location"] == vb.location_key("backupsa", "velero", prefix)
+
+
+# --- review round 2: no location found, overlapping entries, unread storage ---
+
+def test_an_unbound_schedule_with_no_location_found_still_counts_as_missing():
+    # Storage accounts were listed, but no Velero container exists: the expectation must not vanish.
+    settings = {**SETTINGS, "expected_schedules": vb.parse_expected("daily:24")[0], "rpo_hours": 30}
+    s = vb.summarize([], settings, NOW)
+    assert (s["expected_schedules"], s["expected_schedules_without_backups"], s["missed_scheduled_runs"],
+            s["schedules_exceeding_rpo"]) == (1, 1, 7, 1)
+    assert s["expected_schedules_without_backups_names"] == ["daily@none-found"]
+    [c] = vb.schedule_checks([], settings, NOW)
+    assert (c["id"], c["location_found"], c["backups"], c["exceeds_rpo"]) == ("daily@none-found", False, 0, True)
+
+
+@pytest.mark.parametrize("value", ["daily:24,daily:168@backupsa/velero", "daily:168@backupsa/velero,daily:24",
+                                   "daily:24,daily:168", "daily:24@backupsa/velero,daily:168@BackupSA/velero/"])
+def test_an_overlapping_entry_with_another_interval_is_invalid_in_either_order(value):
+    expected, invalid = vb.parse_expected(value)
+    assert len(expected) == 1 and invalid == [value.split(",")[1]]
+
+
+@pytest.mark.parametrize("value", ["daily:24,daily:168@backupsa/velero", "daily:168@backupsa/velero,daily:24"])
+def test_an_overlapping_entry_fails_the_run_as_bad_config_and_leaves_the_verdict_unknown(azure, tmp_path, monkeypatch, value):
+    monkeypatch.setenv(vb.EXPECTED_ENV, value)
+    monkeypatch.setenv(vb.RPO_ENV, "30")
+    azure()
+    assert vb.main() != 0
+    ev = _evidence(tmp_path)
+    s = ev["summary"]
+    assert (s["expected_schedules"], s["expected_schedules_without_backups"], s["missed_scheduled_runs"]) == (None, None, None)
+    status = (tmp_path / "status.json").read_text()
+    assert "bad_config" in status and "one interval per schedule and location" in status
+    assert len({c["id"] for c in ev["results"]["schedules"]}) == len(ev["results"]["schedules"])
+
+
+def test_identical_repeats_give_one_check_per_schedule_and_location():
+    assert vb.parse_expected("daily:24, daily:24") == ([{"name": "daily", "interval_hours": 24, "location": None}], [])
+    expected, invalid = vb.parse_expected("daily:24,daily:24@BackupSA/velero")
+    assert invalid == [] and len(expected) == 2
+    settings = {**SETTINGS, "expected_schedules": expected, "rpo_hours": 168}
+    [c] = vb.schedule_checks([location(_daily_runs([2]))], settings, NOW)
+    assert c["id"] == "daily@backupsa/velero"
+    s = vb.summarize([location(_daily_runs([2]))], settings, NOW)
+    assert (s["expected_schedules"], s["schedules_exceeding_rpo"]) == (1, 0)
+    # With no location at all, the bound entry's not-found check stands for the schedule; it isn't counted twice.
+    assert [c["id"] for c in vb.schedule_checks([], settings, NOW)] == ["daily@backupsa/velero"]
+
+
+def test_different_bound_locations_may_have_different_intervals():
+    expected, invalid = vb.parse_expected("daily:24@backupsa/velero/cluster-a,daily:168@backupsa/velero/cluster-b")
+    assert invalid == [] and len(expected) == 2
+    stopped, current = _two_clusters()
+    checks = vb.schedule_checks([stopped, current], {**SETTINGS, "expected_schedules": expected}, NOW)
+    assert {c["id"]: c["expected_interval_hours"] for c in checks} == {
+        "daily@backupsa/velero/cluster-a": 24, "daily@backupsa/velero/cluster-b": 168}
+
+
+def test_an_unread_location_keeps_expected_schedules_visible_as_unknown():
+    settings = {**SETTINGS, "expected_schedules": vb.parse_expected("daily:24")[0], "rpo_hours": 30}
+    unread = location(read=False, restores_read=False)
+    [c] = vb.schedule_checks([unread], settings, NOW)
+    assert (c["id"], c["location_found"], c["backups_read"]) == ("daily@backupsa/velero", True, False)
+    assert (c["backups"], c["missed_runs"], c["exceeds_rpo"], c["success_within_window"]) == (None, None, None, None)
+    s = vb.summarize([unread], settings, NOW)
+    assert s["expected_schedules"] == 1
+    assert (s["expected_schedules_without_backups"], s["missed_scheduled_runs"], s["schedules_exceeding_rpo"]) == (None, None, None)
+
+
+def test_undiscovered_storage_is_unknown_not_empty():
+    settings = {**SETTINGS, "expected_schedules": vb.parse_expected("daily:24,weekly:168@backupsa/velero/cluster-c")[0],
+                "rpo_hours": 30}
+    stopped, current = _two_clusters()
+    checks = {c["id"]: c for c in vb.schedule_checks([stopped, current], settings, NOW, discovered=False)}
+    missing = checks["weekly@backupsa/velero/cluster-c"]
+    assert (missing["location_found"], missing["backups"], missing["exceeds_rpo"]) == (None, None, None)
+    [c] = vb.schedule_checks([], {**settings, "expected_schedules": vb.parse_expected("daily:24")[0]}, NOW, discovered=False)
+    assert (c["id"], c["location_found"], c["backups"], c["exceeds_rpo"]) == ("daily@not-discovered", None, None, None)
+    s = vb.summarize([stopped, current], settings, NOW, discovered=False)
+    assert (s["expected_schedules_without_backups"], s["missed_scheduled_runs"], s["schedules_exceeding_rpo"]) == (None, None, None)

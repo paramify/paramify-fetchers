@@ -96,7 +96,12 @@ def location_key(account: str, container: str, prefix: Optional[str]) -> str:
 
 def parse_expected(value: Optional[str]) -> Tuple[Optional[List[Dict[str, Any]]], List[str]]:
     """`name:hours` or `name:hours@account/container[/prefix]` entries: the schedule, how often it should produce a
-    backup, and optionally the one storage location it must run in. None when unset."""
+    backup, and optionally the one storage location it must run in. None when unset.
+
+    Each schedule has one interval per location: an entry that overlaps an earlier one (same name, and the same
+    location or either unbound) with a different interval is invalid, whatever the order. An identical repeat is
+    dropped, so no schedule is checked twice in one location.
+    """
     if not (value or "").strip():
         return None, []
     expected, invalid = [], []
@@ -107,8 +112,14 @@ def parse_expected(value: Optional[str]) -> Tuple[Optional[List[Dict[str, Any]]]
         bound, bad = parse_locations(where) if at and "@" not in where else ([], [where] if at else [])
         if name and hours.isdigit() and int(hours) > 0 and not bad and (not at or len(bound) == 1):
             loc = bound[0] if bound else None
-            expected.append({"name": name, "interval_hours": int(hours),
-                             "location": location_key(loc["account"], loc["container"], loc["prefix"]) if loc else None})
+            candidate = {"name": name, "interval_hours": int(hours),
+                         "location": location_key(loc["account"], loc["container"], loc["prefix"]) if loc else None}
+            overlaps = [e for e in expected if e["name"] == name and
+                        (e["location"] is None or candidate["location"] is None or e["location"] == candidate["location"])]
+            if any(e["interval_hours"] != candidate["interval_hours"] for e in overlaps):
+                invalid.append(entry)
+            elif candidate not in expected:
+                expected.append(candidate)
         else:
             invalid.append(entry)
     return expected, invalid
@@ -185,30 +196,61 @@ def _key(loc: Dict[str, Any]) -> str:
     return location_key(loc["storage_account"], loc["container"], loc["prefix"])
 
 
-def schedule_checks(locations: List[Dict[str, Any]], settings: Dict[str, Any], now: datetime) -> List[Dict[str, Any]]:
+def unknown_check(name: str, interval_hours: Optional[int], settings: Dict[str, Any]) -> Dict[str, Any]:
+    """An expected schedule whose storage could not be read: every observation is null (unknown), never 0 or a breach."""
+    return {"name": name, "expected_interval_hours": interval_hours, "backups": None, "backups_completed": None,
+            "newest_success": None, "hours_since_success": None,
+            "success_window_hours": success_window_hours(interval_hours, settings), "success_within_window": None,
+            "retention_hours": None, "hours_checked_for_missed_runs": None, "periods_checked": None, "missed_runs": None,
+            "exceeds_rpo": None}
+
+
+def schedule_checks(locations: List[Dict[str, Any]], settings: Dict[str, Any], now: datetime,
+                    discovered: bool = True) -> List[Dict[str, Any]]:
     """Each schedule judged in its own storage location, so one location's backups never cover another's.
 
-    With expected_schedules listed, a bound entry is checked only in its location (and as having no backups when that
-    location wasn't found), and an unbound entry in every location read. Otherwise every schedule a backup names, per
-    location. Each check names its location; `id` is `schedule@location`.
+    With expected_schedules listed, a bound entry is checked only in its location, and an unbound entry in every
+    location found. An entry whose location was confirmed absent (discovery finished and it wasn't there) is checked
+    as having no backups; an unbound entry when no location was found at all is checked once, at `none-found`
+    (`not-discovered` when discovery was incomplete). An entry whose storage wasn't read (a location listed but
+    unread, or discovery incomplete) stays visible with its observations null (unknown), not as empty storage.
+    Without expected_schedules, every schedule a backup names, per location read. Each check names its location;
+    `id` is `schedule@location`, and `backups_read` says whether its observations are known.
     """
-    read = [loc for loc in locations if loc["backups_read"]]
     out = []
 
     def check(name, interval, backups, key, found=True):
         return {**schedule_check(name, interval, backups, settings, now), "location": key, "id": f"{name}@{key}",
-                "location_found": found}
+                "location_found": found, "backups_read": True}
+
+    def unknown(name, interval, key, found):
+        return {**unknown_check(name, interval, settings), "location": key, "id": f"{name}@{key}",
+                "location_found": found, "backups_read": False}
 
     expected = settings["expected_schedules"]
-    for loc in read:
+    for loc in locations:
         key = _key(loc)
         if expected is not None:
-            out += [check(e["name"], e["interval_hours"], loc["backups"], key) for e in expected if e["location"] in (None, key)]
-        else:
+            # Overlapping entries share one interval (parse_expected), so one check per schedule here.
+            matching = {e["name"]: e["interval_hours"] for e in expected if e["location"] in (None, key)}
+            if loc["backups_read"]:
+                out += [check(n, hours, loc["backups"], key) for n, hours in matching.items()]
+            else:
+                out += [unknown(n, hours, key, True) for n, hours in matching.items()]
+        elif loc["backups_read"]:
             out += [check(n, None, loc["backups"], key) for n in sorted({b["schedule"] for b in loc["backups"] if b["schedule"]})]
     seen = {_key(loc) for loc in locations}
-    out += [check(e["name"], e["interval_hours"], [], e["location"], found=False)
-            for e in expected or [] if e["location"] and e["location"] not in seen]
+    for e in expected or []:
+        if e["location"] and e["location"] not in seen:
+            out.append(check(e["name"], e["interval_hours"], [], e["location"], found=False) if discovered
+                       else unknown(e["name"], e["interval_hours"], e["location"], None))
+    if not locations:
+        # An unbound entry has nowhere to be checked; keep it visible. Skip a name already checked in a bound location.
+        bound = {e["name"] for e in expected or [] if e["location"]}
+        for e in expected or []:
+            if e["location"] is None and e["name"] not in bound:
+                out.append(check(e["name"], e["interval_hours"], [], "none-found", found=False) if discovered
+                           else unknown(e["name"], e["interval_hours"], "not-discovered", None))
     return out
 
 
@@ -367,7 +409,7 @@ def summarize(locations: List[Dict[str, Any]], settings: Dict[str, Any], now: da
     recent = [s for s in schedules if s in hours and hours[s] <= window(s)]
     clean_times = [parse_time(r["results_written"]) for r in restores if r["clean"]]
     clean_times = [t for t in clean_times if t]
-    checks = schedule_checks(locations, settings, now)
+    checks = schedule_checks(locations, settings, now, discovered)
 
     def known(value):
         return value if complete else None
@@ -396,7 +438,7 @@ def summarize(locations: List[Dict[str, Any]], settings: Dict[str, Any], now: da
         "expected_schedules": len(checks) if expected is not None else None,
         "expected_schedules_without_backups": known(sum(1 for c in checks if c["backups"] == 0)) if expected is not None else None,
         "expected_schedules_without_backups_names": known(sorted(c["id"] for c in checks if c["backups"] == 0)) if expected is not None else None,
-        "missed_scheduled_runs": known(sum(c["missed_runs"] for c in checks)) if expected is not None else None,
+        "missed_scheduled_runs": known(sum(c["missed_runs"] or 0 for c in checks)) if expected is not None else None,
         "schedules_with_missed_runs": known(sum(1 for c in checks if c["missed_runs"])) if expected is not None else None,
         "missed_run_lookback_days": settings["missed_run_lookback_days"],
         "rpo_hours": settings["rpo_hours"],
@@ -432,7 +474,9 @@ def settings_from_env(collector: Optional[Collector] = None) -> Dict[str, Any]:
         collector.record(f"config {INTERVAL_ENV}", ValueError(f"{INTERVAL_ENV}={raw!r} is not a whole number above 0; left unset"))
     expected, bad = parse_expected(os.environ.get(EXPECTED_ENV))
     if collector is not None and bad:
-        collector.record(f"config {EXPECTED_ENV}", ValueError(f"{EXPECTED_ENV} entries must be schedule:hours: {bad!r}"))
+        collector.record(f"config {EXPECTED_ENV}", ValueError(
+            f"invalid setting {EXPECTED_ENV}: entries must be schedule:hours[@account/container[/prefix]], "
+            f"with one interval per schedule and location: {bad!r}"))
         expected = None  # a malformed list is unknown, never an empty one that reads as nothing expected
     raw_rpo = (os.environ.get(RPO_ENV) or "").strip()
     rpo = int(raw_rpo) if raw_rpo.isdigit() and int(raw_rpo) > 0 else None  # unset until the offering's objective is configured
@@ -627,7 +671,7 @@ def collect(client, subscription_id: str, collector: Collector, exclusions: Opti
         exclusions.mark_unread()
     exclusions.warn_unmatched(logger)
     results = {"backup_locations": locations, "evaluated_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
-               "schedules": schedule_checks(locations, settings, now),
+               "schedules": schedule_checks(locations, settings, now, discovered),
                "container_names": settings["container_names"], "explicit_locations": settings["explicit_locations"],
                "excluded": sorted(excluded, key=lambda e: arm_id_key(e.get("id")))}
     summary = {**summarize(locations, settings, now, discovered),
