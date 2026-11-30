@@ -1,0 +1,97 @@
+validator: azure_container_images_pinned_by_digest
+cases:
+  - name: compliant
+    expect: PASS
+    artifact: '{"metadata": {"evidence_set": {"reference_id": "EVD-AZURE-CONTAINER-WORKLOADS-CONFIG"}, "exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"container_apps": [{"containers": [{"image": "example.azurecr.io/app@sha256:0000000000000000000000000000000000000000000000000000000000000000", "image_pinned_by_digest": true, "image_tag": null, "image_tag_mutable": false, "name": "app"}], "name": "example-app"}]}, "summary": {"container_apps_internet_facing": 1, "containers_image_pinned_by_digest": 4, "containers_with_mutable_image_tag": 0, "image_registries": ["example.azurecr.io"], "total_container_apps": 2, "total_container_groups": 1, "total_containers": 4, "total_environments": 1, "total_jobs": 1}}, "schema_version": "1.0"}'
+
+  - name: compliant_pretty
+    expect: PASS
+    artifact: |
+      {
+        "metadata": {
+          "evidence_set": {
+            "reference_id": "EVD-AZURE-CONTAINER-WORKLOADS-CONFIG"
+          },
+          "exit_code": 0,
+          "status": "success"
+        },
+        "payload": {
+          "metadata": {
+            "api_failures": [],
+            "partial_failure": false,
+            "subscription_id": "00000000-0000-0000-0000-000000000000"
+          },
+          "results": {
+            "container_apps": [
+              {
+                "containers": [
+                  {
+                    "image": "example.azurecr.io/app@sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                    "image_pinned_by_digest": true,
+                    "image_tag": null,
+                    "image_tag_mutable": false,
+                    "name": "app"
+                  }
+                ],
+                "name": "example-app"
+              }
+            ]
+          },
+          "summary": {
+            "container_apps_internet_facing": 1,
+            "containers_image_pinned_by_digest": 4,
+            "containers_with_mutable_image_tag": 0,
+            "image_registries": [
+              "example.azurecr.io"
+            ],
+            "total_container_apps": 2,
+            "total_container_groups": 1,
+            "total_containers": 4,
+            "total_environments": 1,
+            "total_jobs": 1
+          }
+        },
+        "schema_version": "1.0"
+      }
+
+  - name: one_not_pinned
+    expect: FAIL
+    note: One container names its image by tag, not digest.
+    artifact: '{"metadata": {"evidence_set": {"reference_id": "EVD-AZURE-CONTAINER-WORKLOADS-CONFIG"}, "exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"container_apps": [{"containers": [{"image": "example.azurecr.io/app@sha256:0000000000000000000000000000000000000000000000000000000000000000", "image_pinned_by_digest": true, "image_tag": null, "image_tag_mutable": false, "name": "app"}], "name": "example-app"}]}, "summary": {"container_apps_internet_facing": 1, "containers_image_pinned_by_digest": 3, "containers_with_mutable_image_tag": 0, "image_registries": ["example.azurecr.io"], "total_container_apps": 2, "total_container_groups": 1, "total_containers": 4, "total_environments": 1, "total_jobs": 1}}, "schema_version": "1.0"}'
+
+  - name: latest_tag
+    expect: FAIL
+    note: A container runs the mutable latest tag.
+    artifact: '{"metadata": {"evidence_set": {"reference_id": "EVD-AZURE-CONTAINER-WORKLOADS-CONFIG"}, "exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"container_apps": [{"containers": [{"image": "example.azurecr.io/app@sha256:0000000000000000000000000000000000000000000000000000000000000000", "image_pinned_by_digest": true, "image_tag": null, "image_tag_mutable": false, "name": "app"}], "name": "example-app"}]}, "summary": {"container_apps_internet_facing": 1, "containers_image_pinned_by_digest": 3, "containers_with_mutable_image_tag": 1, "image_registries": ["example.azurecr.io"], "total_container_apps": 2, "total_container_groups": 1, "total_containers": 4, "total_environments": 1, "total_jobs": 1}}, "schema_version": "1.0"}'
+
+  - name: unknown
+    expect: FAIL
+    note: The count is null, so nothing can be compared.
+    artifact: '{"metadata": {"evidence_set": {"reference_id": "EVD-AZURE-CONTAINER-WORKLOADS-CONFIG"}, "exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"container_apps": [{"containers": [{"image": "example.azurecr.io/app@sha256:0000000000000000000000000000000000000000000000000000000000000000", "image_pinned_by_digest": true, "image_tag": null, "image_tag_mutable": false, "name": "app"}], "name": "example-app"}]}, "summary": {"container_apps_internet_facing": 1, "containers_image_pinned_by_digest": null, "containers_with_mutable_image_tag": 0, "image_registries": ["example.azurecr.io"], "total_container_apps": 2, "total_container_groups": 1, "total_containers": 4, "total_environments": 1, "total_jobs": 1}}, "schema_version": "1.0"}'
+
+  - name: key_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"evidence_set": {"reference_id": "EVD-AZURE-CONTAINER-WORKLOADS-CONFIG"}, "exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"container_apps": [{"containers": [{"image": "example.azurecr.io/app@sha256:0000000000000000000000000000000000000000000000000000000000000000", "image_pinned_by_digest": true, "image_tag": null, "image_tag_mutable": false, "name": "app"}], "name": "example-app"}]}, "summary": {"container_apps_internet_facing": 1, "containers_pinned_by_digest": 4, "containers_with_mutable_image_tag": 0, "image_registries": ["example.azurecr.io"], "total_container_apps": 2, "total_container_groups": 1, "total_containers": 4, "total_environments": 1, "total_jobs": 1}}, "schema_version": "1.0"}'
+
+  - name: total_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"evidence_set": {"reference_id": "EVD-AZURE-CONTAINER-WORKLOADS-CONFIG"}, "exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"container_apps": [{"containers": [{"image": "example.azurecr.io/app@sha256:0000000000000000000000000000000000000000000000000000000000000000", "image_pinned_by_digest": true, "image_tag": null, "image_tag_mutable": false, "name": "app"}], "name": "example-app"}]}, "summary": {"container_apps_internet_facing": 1, "containers_image_pinned_by_digest": 4, "containers_total": 4, "containers_with_mutable_image_tag": 0, "image_registries": ["example.azurecr.io"], "total_container_apps": 2, "total_container_groups": 1, "total_environments": 1, "total_jobs": 1}}, "schema_version": "1.0"}'
+
+  - name: scaled_compliant
+    expect: PASS
+    note: Ten times the population, still compliant.
+    artifact: '{"metadata": {"evidence_set": {"reference_id": "EVD-AZURE-CONTAINER-WORKLOADS-CONFIG"}, "exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"container_apps": [{"containers": [{"image": "example.azurecr.io/app@sha256:0000000000000000000000000000000000000000000000000000000000000000", "image_pinned_by_digest": true, "image_tag": null, "image_tag_mutable": false, "name": "app"}], "name": "example-app"}]}, "summary": {"container_apps_internet_facing": 1, "containers_image_pinned_by_digest": 40, "containers_with_mutable_image_tag": 0, "image_registries": ["example.azurecr.io"], "total_container_apps": 2, "total_container_groups": 1, "total_containers": 40, "total_environments": 1, "total_jobs": 1}}, "schema_version": "1.0"}'
+
+  - name: scaled_one_violation
+    expect: FAIL
+    artifact: '{"metadata": {"evidence_set": {"reference_id": "EVD-AZURE-CONTAINER-WORKLOADS-CONFIG"}, "exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"container_apps": [{"containers": [{"image": "example.azurecr.io/app@sha256:0000000000000000000000000000000000000000000000000000000000000000", "image_pinned_by_digest": true, "image_tag": null, "image_tag_mutable": false, "name": "app"}], "name": "example-app"}]}, "summary": {"container_apps_internet_facing": 1, "containers_image_pinned_by_digest": 39, "containers_with_mutable_image_tag": 0, "image_registries": ["example.azurecr.io"], "total_container_apps": 2, "total_container_groups": 1, "total_containers": 40, "total_environments": 1, "total_jobs": 1}}, "schema_version": "1.0"}'
+
+  - name: pinned_prefix_of_total
+    expect: FAIL
+    note: 4 pinned of 40 must not read as equal.
+    artifact: '{"metadata": {"evidence_set": {"reference_id": "EVD-AZURE-CONTAINER-WORKLOADS-CONFIG"}, "exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"container_apps": [{"containers": [{"image": "example.azurecr.io/app@sha256:0000000000000000000000000000000000000000000000000000000000000000", "image_pinned_by_digest": true, "image_tag": null, "image_tag_mutable": false, "name": "app"}], "name": "example-app"}]}, "summary": {"container_apps_internet_facing": 1, "containers_image_pinned_by_digest": 4, "containers_with_mutable_image_tag": 0, "image_registries": ["example.azurecr.io"], "total_container_apps": 2, "total_container_groups": 1, "total_containers": 40, "total_environments": 1, "total_jobs": 1}}, "schema_version": "1.0"}'
+
+  - name: empty_population
+    expect: FAIL
+    note: No containers were collected, so there is nothing to judge.
+    artifact: '{"metadata": {"evidence_set": {"reference_id": "EVD-AZURE-CONTAINER-WORKLOADS-CONFIG"}, "exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"container_apps": [{"containers": [{"image": "example.azurecr.io/app@sha256:0000000000000000000000000000000000000000000000000000000000000000", "image_pinned_by_digest": true, "image_tag": null, "image_tag_mutable": false, "name": "app"}], "name": "example-app"}]}, "summary": {"container_apps_internet_facing": 1, "containers_image_pinned_by_digest": 0, "containers_with_mutable_image_tag": 0, "image_registries": ["example.azurecr.io"], "total_container_apps": 2, "total_container_groups": 1, "total_containers": 0, "total_environments": 1, "total_jobs": 1}}, "schema_version": "1.0"}'
