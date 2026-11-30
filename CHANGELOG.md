@@ -10,7 +10,70 @@ schemas and the `paramify` CLI — not the internal code.
 
 ## [Unreleased]
 
+### Changed
+
+- **`aws_config_conformance_packs` 0.6.0 runs on boto3.** One Python process with one Config client replaces a shell
+  script that started the AWS CLI and `jq` for every API page. Resource evaluations are still requested one rule at a
+  time, but eight rules are read at once, so a pack with a hundred or more rules no longer spends most of its time
+  starting processes. The output, its file name, the IAM actions and the failure codes are unchanged, except that an
+  unknown `fedramp_pack` now reports `bad_config`. It needs the `aws` extra (boto3), which the Docker image already
+  installs.
+
+## [0.8.0-beta] - 2026-11-30
+### Changed
+
+- **`azure_defender_sql_vulnerability_report` 0.2.0: baselined and exempted findings are rows, and every database
+  must be scanned.** Baselined (`Healthy`, `PassPerBaseline`) and exempted (`NotApplicable`, `Exempt`) results are now
+  rows beside the open ones, with new `Status` and `Status Cause` columns that carry Defender's values unchanged, so
+  the intake preset decides whether they are skipped like fixed findings or mapped as risk-accepted. A database with
+  vulnerability assessment results but none Healthy or Unhealthy fails the run, as an instance with none already did.
+  The collection code is now shared with `azure_defender_assessments` through `_shared/defender.py` instead of loading
+  that fetcher's script.
+
+- **`azure_defender_assessments` 0.4.3: collection code moved to `_shared/defender.py`.** The recommendation list,
+  catalogue and severity reads and the record projection now live in a shared module that
+  `azure_defender_sql_vulnerability_report` also imports. The evidence it writes is unchanged.
+
+- **`jira_change_requests` 0.3.0: who approved, emergency approval exemption, and linked notification tickets.**
+  `approved_by` names the approver, for a status-based approval whoever made the approving move.
+  `emergency_approval_exempt` records the approval findings of emergency changes under `exempted`, not `findings`.
+  `notification_issue_types` reads the notification tickets linked to each change (sent, sent time, and with the
+  `notification_due` and `notification_sent` field roles due, overdue and sent late) and replaces the
+  comments-and-watchers check; `notification_required_change_types` flags a deployed change of those types with none
+  linked. A linked ticket that could not be read is unknown and makes the run partial, never a missing notification.
+
+- **`jira_change_requests` 0.2.0: deployment by status, and emergency changes summarized on their own.**
+  `deployed_statuses` names the statuses that mean deployed for workflows that deploy before closing: deployment is
+  then the first move into one of them, a ticket closed without entering them is counted in
+  `changes_closed_without_deployment`, and a name that is no status on the site fails the run as partial. The optional
+  `emergency` field role with `emergency_values` flags emergency changes and adds `summary.emergency`. `changes_open`
+  no longer counts a done ticket.
+
+- **`jira_site_inventory` 0.3.0: service desks outside the collection are shown as left out or out of scope, not
+  absent.** A `JIRA_PROJECTS` selection with no service desk in it no longer reports the site as having no Jira
+  Service Management: service desks outside the selection are counted in `service_management.service_desks_left_out`.
+  `service_management.basis` says how availability was decided. `out_of_scope_service_desks` names service desks that
+  exist and are deliberately not collected; they are listed under `declared_out_of_scope` as stated in configuration,
+  each with whether the account can see it, and when one is not visible `available` is null, not false.
+
+- **`jira_remediation_items` 0.2.0: configurable due-date field and risk-accepted tickets counted apart.**
+  `due_date_field` names the field that holds the due date for projects that do not use the built-in Due date;
+  when it cannot be resolved the run is partial and the due-date counts are null. `risk_accepted_statuses` and
+  `risk_accepted_resolutions` flag tickets closed by accepting the risk and add `risk_accepted`,
+  `closed_risk_accepted` and `closed_excluding_risk_accepted` to the summary. A date-only due date now counts as
+  passed once its day is over in the collector's timezone, not in UTC.
+
 ### Added
+
+- **`azure_defender_sql_vulnerability_report` 0.1.0: Defender for SQL vulnerability findings as an issue report.**
+  Writes every open SQL vulnerability assessment rule on each SQL managed instance database (`master` included) as one
+  CSV row for a Paramify VULNERABILITY assessment, keyed by the lowercased database id and the recommendation's key.
+  It reads the same recommendations, catalogue and severities as `azure_defender_assessments`, through that fetcher's
+  own code, and keeps only `BuiltIn` recommendations on databases. It writes no file when any read fails, Defender
+  for Cloud is not registered, no instance is in scope, an in-scope instance has no Healthy or Unhealthy vulnerability
+  assessment result, or an open recommendation has no type. Baselined and exempted findings leave the CSV like fixed
+  ones; the log counts them. A warning names any in-scope instance whose Defender for SQL or vulnerability
+  assessment configuration recommendation is Unhealthy. The README holds the columns and the intake preset mapping.
 
 - **`keycloak_service_accounts` fetcher.** Lists every Keycloak client with a service account, GET only with
   view-clients and view-users: its authenticator (shared secret or signed key and certificate), the secret's age,
@@ -109,12 +172,18 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Changed
 
-- **`aws_config_conformance_packs` 0.6.0 runs on boto3.** One Python process with one Config client replaces a shell
-  script that started the AWS CLI and `jq` for every API page. Resource evaluations are still requested one rule at a
-  time, but eight rules are read at once, so a pack with a hundred or more rules no longer spends most of its time
-  starting processes. The output, its file name, the IAM actions and the failure codes are unchanged, except that an
-  unknown `fedramp_pack` now reports `bad_config`. It needs the `aws` extra (boto3), which the Docker image already
-  installs.
+- **`jira_incident_postmortems` 0.2.0: report deadlines from due-date fields, a post-mortem field, linked action
+  items.** New optional roles in `JIRA_INCIDENT_FIELDS`, all off unless named. With `initial_report_due`, the initial
+  report is judged against that due time instead of `report_minutes` after detection, and only the `reported_at`
+  field's own value counts as the report, never the ticket's created time. `next_update_due` and `final_report_due`
+  (with `last_report_sent`) add `update_overdue`, `no_report_by_final_due` and `last_report_after_final_due`.
+  `reportable` with `JIRA_INCIDENT_REPORTABLE_VALUES` limits every reporting check to incidents that must be reported.
+  `postmortem` names a text field on the incident that holds the post-mortem; only whether it is filled in is
+  recorded. `JIRA_ACTION_ITEM_ISSUE_TYPES` counts issues linked straight to an incident as action items. `phase` may
+  name the built-in Status field. Settings that contradict each other are refused as `bad_config`, and a configured
+  field that cannot be resolved runs none of its checks. A site that sets none of these gets the same findings as
+  before; each action item gains a `source` and each incident the new fields.
+
 - **`azure_entra_sign_in_logs` 0.4.0: 50053 sign-in rejections.** `sign_ins_rejected_50053` counts interactive
   sign-ins Entra rejected with ResultType 50053, and `users_rejected_50053` counts the users they belong to. Entra logs
   both smart lockout and sign-ins from a malicious IP address under that code, so the counts are evidence, not a
@@ -141,6 +210,11 @@ schemas and the `paramify` CLI — not the internal code.
   Unset, the fields stay null.
 
 ### Fixed
+
+- **`jira_incident_postmortems` 0.2.1: `report_minutes` no longer has a default in `fetcher.yaml`.** A run exports
+  every declared default, so the 60-minute default counted as "set" and every manifest that turned `detected_at` off,
+  or named an `initial_report_due` field, was refused as `bad_config`. The window is still 60 minutes when the setting
+  is absent.
 
 - **Front Door counts and verdicts read null when a list they're built from wasn't read.** Before, a refused list
   inside one profile (endpoints, routes, custom domains, rule sets, secrets, security policies, diagnostic settings,
@@ -233,6 +307,54 @@ schemas and the `paramify` CLI — not the internal code.
     `non_compliant_states_truncated` reads null when the non-compliant states
     query failed, and `remediation_deployments_truncated` reads null when the
     task list or a task's deployment list was not read, not false.
+
+- **Four Azure monitoring fetchers give null counts, not 0 or false, when a
+  list could not be read.** The run still exits 1 as `partial_failure`.
+  - `azure_activity_log_alerts` 0.5.0: when the alert rule list is not read,
+    every alert count, both coverage maps and every coverage verdict
+    (`all_monitored_operations_covered`, `service_health_alert_configured`,
+    `all_change_operations_covered`) are null. Before they read 0 and false.
+    The two operation totals stay 12 and 4. When the processing rule list is
+    not read, `suppressed` and `reaches_human` are null per alert, and
+    `alerts_suppressed`, `alerts_possibly_suppressed`, `alerts_reaching_human`,
+    the change coverage fields and `monitored_operation_coverage_reaching_human`
+    are null. Before they read as if no rule suppressed anything. An enabled
+    alert with no deliverable action group of its own is unknown too, since a
+    processing rule may add one: `routes_to_enabled_receiver` and
+    `routes_to_person` read null, not false, so `reaches_human` is null and the
+    alert counts in `alerts_routing_unknown` and `alerts_reaching_human_unknown`.
+    `processing_rule_matches` and `suppressed_by_processing_rules` are null, not
+    `[]`.
+  - `azure_diagnostic_settings` 0.2.0: when the settings are not read,
+    `activity_log_exported`, the counts, the coverage map and the required
+    category verdicts are null. Before, `activity_log_exported` read false.
+  - `azure_resource_diagnostic_settings` 0.5.0: when Resource Graph is not
+    read, the resource, coverage and ingestion counts and verdicts and the
+    destination counts are null. Before they read 0.
+  - `azure_log_analytics_workspaces` 0.4.0: when the workspace list is not
+    read, every count is null. A workspace whose tables or data exports are
+    not read makes `total_tables`, `min_table_total_retention_in_days` and the
+    data export counts null. `sentinel_onboarded_workspaces` is null while any workspace's
+    solutions are unread, and `sentinel_onboarded` is null while any are unread
+    and none is known to have Sentinel; before, it read false.
+
+- **`azure_alert_rules` 0.4.0: suppression fields are null when the alert
+  processing rule list could not be read.** The run still exits 1 as
+  `partial_failure`. Before, the refused list read as empty, so every rule showed
+  `suppressed: false` and counted as reaching a person. Now each enabled rule's
+  `suppressed` and `reaches_human` are null, and `enabled_rules_suppressed`,
+  `enabled_rules_possibly_suppressed`, `enabled_rules_reaching_human`,
+  `enabled_rules_reaching_human_unknown`, `enabled_rules_not_reaching_human`,
+  `reaching_human_percentage`, `all_enabled_rules_reach_human`,
+  `suppressing_processing_rules_active` and `processing_rules` are null. A
+  list that was read and is empty still gives 0 and false. An enabled rule
+  with no deliverable action group of its own is unknown too, since a
+  processing rule may add one:
+  `routes_to_enabled_receiver` and `routes_to_person` read null, not false, so
+  `reaches_human` is null and the rule counts in
+  `enabled_rules_routing_unknown`. `processing_rule_matches` and
+  `suppressed_by_processing_rules` are null, not `[]`, and
+  `enabled_rules_without_action_groups` is null.
 
 ## [0.7.0-beta] - 2026-11-24
 ### Breaking
@@ -6394,7 +6516,8 @@ change before 1.0 (see [`docs/versioning.md`](https://github.com/paramify/parami
 - TUI restyled — border titles, status pills, denser controls, and hatched empty
   states.
 
-[Unreleased]: https://github.com/paramify/paramify-fetchers/compare/v0.7.0-beta...HEAD
+[Unreleased]: https://github.com/paramify/paramify-fetchers/compare/v0.8.0-beta...HEAD
+[0.8.0-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.7.0-beta...v0.8.0-beta
 [0.7.0-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.6.0-beta...v0.7.0-beta
 [0.6.0-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.5.1-beta...v0.6.0-beta
 [0.5.1-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.5.0-beta...v0.5.1-beta
