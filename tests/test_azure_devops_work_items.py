@@ -13,7 +13,7 @@ import json
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 import pytest
 import yaml
@@ -154,6 +154,9 @@ class FakeADO:
 
     def __init__(self):
         self.calls = []
+        # Classification nodes the project has, below its root area and iteration.
+        self.nodes = {"areas", "iterations", "iterations/security and compliance",
+                      "iterations/security and compliance/sc sprint 9"}
         self.routes = {
             ("GET", "/contoso/_apis/connectionData"): Resp(body={"authenticatedUser": {
                 "id": "u0", "providerDisplayName": "Evidence Reader",
@@ -181,6 +184,10 @@ class FakeADO:
         assert parts.netloc == "dev.azure.com", url
         self.calls.append((method, parts.path, params, json))
         route = self.routes.get((method, parts.path))
+        if route is None and "/_apis/wit/classificationnodes/" in parts.path:
+            node = unquote(parts.path.split("/classificationnodes/")[1]).lower()
+            return Resp(body={"name": node}) if node in self.nodes else \
+                err(404, "VS402485: The node name or path does not exist.")
         if route is None:
             raise AssertionError(f"unexpected request {method} {parts.path} {params}")
         return route(params, json) if callable(route) else route
@@ -1501,6 +1508,35 @@ def test_paths_alone_select_work_items(tmp_path, monkeypatch):
     code, evidence, _, fake, _ = run(tmp_path, with_items(FakeADO(), SECURITY_SPRINT))
     wiql = next(body["query"] for _, path, _, body in fake.calls if path.endswith("/wiql"))
     assert code == 0 and "WorkItemType" not in wiql and "Tags" not in wiql and "IterationPath] UNDER" in wiql
+
+
+def test_a_path_the_project_doesnt_have_is_left_out_and_listed_unmatched(tmp_path, monkeypatch):
+    _, before, _, _, _ = run(tmp_path)
+    monkeypatch.setenv(mod.SECURITY_ITERATIONS_ENV, "Web\\Security and Compliance, Web\\No Such Sprint")
+    fake = with_items(FakeADO(), SECURITY_SPRINT)
+    listed = fake.routes[("POST", f"/contoso/{P}/_apis/wit/wiql")]
+    # As ADO does, a query naming a path the project doesn't have fails.
+    fake.routes[("POST", f"/contoso/{P}/_apis/wit/wiql")] = lambda params, body: err(
+        400, "TF51011: The specified iteration path does not exist.") if "No Such Sprint" in body["query"] else listed
+    code, evidence, _, fake, _ = run(tmp_path, fake)
+    wiql = next(body["query"] for _, path, _, body in fake.calls if path.endswith("/wiql"))
+    assert code == 0 and "UNDER 'Web\\Security and Compliance'" in wiql and "No Such Sprint" not in wiql
+    assert any(path.endswith("/classificationnodes/Iterations/No%20Such%20Sprint") for _, path, _, _ in fake.calls)
+    s = evidence["summary"]
+    assert s["security_paths_unmatched"] == ["Web\\No Such Sprint"] and evidence["metadata"]["api_failures"] == []
+    assert [s[k] for k in CHANGE_FIGURES] == [before["summary"][k] for k in CHANGE_FIGURES] == [3, 50, [103], [103]]
+    # Security work from the good path (301, 302) and the tags (201, 202, 203) only.
+    assert s["security_items"] == 5 and s["security_items_open_unassigned"] == [201, 301, 302]
+
+
+def test_a_path_check_that_fails_keeps_the_path_in_the_query(tmp_path, monkeypatch):
+    monkeypatch.setenv(mod.SECURITY_AREAS_ENV, "Web\\Ops")
+    fake = FakeADO()
+    fake.routes[("GET", f"/contoso/{P}/_apis/wit/classificationnodes/Areas/Ops")] = err(500, "boom")
+    _, evidence, _, fake, _ = run(tmp_path, fake)
+    wiql = next(body["query"] for _, path, _, body in fake.calls if path.endswith("/wiql"))
+    assert "[System.AreaPath] UNDER 'Web\\Ops'" in wiql
+    assert [f["operation"] for f in evidence["metadata"]["api_failures"]] == ["wit.classificationnodes(Web\\Ops)"]
 
 
 def test_a_security_type_makes_its_items_security_work(tmp_path, monkeypatch):

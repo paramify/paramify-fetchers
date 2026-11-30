@@ -242,9 +242,10 @@ config_schema:
       in single quotes, since YAML double quotes read \ as an escape). A path
       takes in the paths under it, compared without regard to case, and may
       hold spaces. Each project is queried only for the paths that start with
-      its name. A path the project doesn't have fails that project's query, so
-      its counts read null. Empty, as by default, selects by tag and type
-      only.
+      its name, and each path is first read from the project: one it doesn't
+      have is left out of its query and listed in security_paths_unmatched,
+      so the project's other figures still read. Empty, as by default,
+      selects by tag and type only.
   security_iteration_paths:
     type: string
     required: false
@@ -318,7 +319,8 @@ evidence_set:
     - GET _apis/connectionData — identifies the signed-in user
     - GET _apis/projects — lists projects
     - GET {project}/_apis/wit/workitemtypes (per project) — the project's work item types, their states and which states are finished, and which types define approval_field
-    - POST {project}/_apis/wit/wiql (per project) — a read-only query for the selected types, the security types, tags, and security area and iteration paths (UNDER each path), changed in the window or still open
+    - GET {project}/_apis/wit/classificationnodes/{Areas|Iterations}/{path} (per security path) — whether the project has it; one it doesn't (404) is left out of the query
+    - POST {project}/_apis/wit/wiql (per project) — a read-only query for the selected types and tags, and security area and iteration paths (UNDER each path), changed in the window or still open
     - POST {project}/_apis/wit/workitemsbatch (200 at a time) — each item's fields, approval_field among them, and links; an item the query listed but this doesn't return is a failure
     - GET {project}/_apis/wit/workItems/{id}/updates (per item) — its state history and when approval_field was set to a person or cleared, to see when and by whom it was approved and whether that approval was withdrawn
     - GET {project}/_apis/wit/workItems/{id}/comments (per item) — who commented when, and whether a comment, quoted text left out (and leading @mentions, if approval_mentions is on), matches the approval pattern; the text is not kept
@@ -385,12 +387,12 @@ evidence_set:
     - tagged_items_open_without_planned_date — Number of open tagged items with no due, target or finish date; null if the project list or a project's items couldn't be read
 
     Is security work assigned, moving and within its SLA?
-    - security_types — List of work item types counted as security work, as configured
-    - security_types_missing — List of configured security_types that at least one collected project doesn't define; null if the project list or a project's items couldn't be read
-    - security_area_paths — List of area paths whose items are security work, as configured
-    - security_iteration_paths — List of iteration paths whose items are security work, as configured
-    - security_paths_unmatched — List of configured area and iteration paths that selected no collected item, such as a path naming another project or a mistyped project name; null if the project list or a project's items couldn't be read
-    - security_items — Number of security items: items with a configured tag, of a security_types type, or under a configured area or iteration path; null if the project list or a project's items couldn't be read
+    - security_types — The security_types setting
+    - security_types_missing — List of security_types that a collected project doesn't define; null if the project list or a project's items couldn't be read
+    - security_area_paths — The security_area_paths setting
+    - security_iteration_paths — The security_iteration_paths setting
+    - security_paths_unmatched — List of configured area and iteration paths that selected no collected item, such as one the project doesn't have or naming no collected project; null if the project list or a project's items couldn't be read
+    - security_items — Number of security items: tagged, of a security_types type, or under a security area or iteration path; null if the project list or a project's items couldn't be read
     - security_items_open — Number of open security items; null if the project list or a project's items couldn't be read
     - security_items_open_unassigned — List of open security items (by id) assigned to no one; null if the project list or a project's items couldn't be read
     - security_items_overdue — List of open security items (by id) whose planned date (due, target or finish date, the first one set) has passed; null if the project list or a project's items couldn't be read
