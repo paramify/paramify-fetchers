@@ -55,6 +55,13 @@ schemas and the `paramify` CLI — not the internal code.
   (`azure_devops_audit_streams`), so a failed run of any of these fetchers fails its evidence set. Its regex,
   statement and rules are unchanged.
 
+### Fixed
+
+- **`azure_container_workloads_configuration` 0.2.2: container counts read null when a workload list wasn't read.**
+  Before, a refused Container Apps, jobs or container groups list read as empty, so `total_containers` and
+  `containers_image_pinned_by_digest` counted only the lists that were read and could still match. Both now read null
+  when any of the three lists is unread. The fetcher also maps to KSI-SVC-VRI.
+
 ## [0.8.0-beta] - 2026-11-30
 ### Changed
 
