@@ -20,6 +20,16 @@ schemas and the `paramify` CLI — not the internal code.
   repeat offenders are only counted. A tenant without Defender for Office 365 Plan 2 or Microsoft 365 E5 reads
   `not_licensed` and the run succeeds.
 
+### Added
+
+- **Four validators on the `azure_devops_work_items` security-work fields.** Each needs at least one security item
+  collected and reads null as a failure: `azure_devops_open_security_work_not_stale` (`security_items_open_stale` is
+  empty), `azure_devops_open_security_work_within_sla` (`security_items_open_past_sla` is empty),
+  `azure_devops_finished_security_work_within_sla` (`security_items_finished_past_sla` is empty) and
+  `azure_devops_open_security_work_has_sla` (`security_items_open_without_sla` is 0). They cover items
+  selected by type or path as well as by tag; `azure_devops_security_work_owned_not_overdue` reads only the
+  `tagged_items_*` fields.
+
 ### Changed
 
 - **`azure_devops_work_items` 0.6.0: change items' owners and dates, and an approval window for emergency changes.**
