@@ -277,6 +277,8 @@ def build(raw_gateways: list | None, collector: Collector, subscription_id, cred
     # The completeness check already ran against the full list; listeners follow their gateway.
     exclusions = ResourceExclusions.from_env()
     exclusions.record_invalid(collector)
+    # expected_listeners is a target field: the runner sets it per subscription target, so each run checks only
+    # the listeners its own target lists against its own subscription's gateways.
     patterns, invalid = expected_listener_patterns(os.environ.get(EXPECTED_ENV))
     for entry in invalid:
         collector.record(f"config {EXPECTED_ENV}", ValueError(

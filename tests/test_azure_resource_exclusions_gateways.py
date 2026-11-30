@@ -881,3 +881,46 @@ def test_invalid_expected_listener_entry_fails_the_run_and_leaves_missing_null(m
         "'host:' is not name:<listener name glob> or host:<host name glob>",
         "'sso-https' is not name:<listener name glob> or host:<host name glob>",
     ]
+
+
+def test_expected_listeners_is_a_target_field():
+    from framework.config_loader import discover_fetchers
+
+    fetcher = discover_fetchers(REPO_ROOT)["azure_app_gateway_tls_listeners"]
+    assert "expected_listeners" in fetcher.target_schema
+    assert "expected_listeners" not in fetcher.config_schema
+    assert fetcher.target_schema["expected_listeners"].env == listeners.EXPECTED_ENV
+
+
+def test_expected_listeners_are_checked_per_target(monkeypatch, tmp_path):
+    """sub-hub holds sso-https and lists it; sub-app has no gateway and expects none, so neither reports a miss."""
+    from framework.config_loader import discover_fetchers
+    from framework.contract import ManifestEntry, TargetInstance
+    from framework.runner.executor import _build_env
+
+    fetcher = discover_fetchers(REPO_ROOT)["azure_app_gateway_tls_listeners"]
+    entry = ManifestEntry(use=fetcher.name, targets=[
+        TargetInstance(values={"subscription_id": "sub-hub", "expected_listeners": "name:sso-https"}, secrets={}),
+        TargetInstance(values={"subscription_id": "sub-app"}, secrets={}),
+    ])
+    by_subscription = {"sub-hub": [_gateway("agw-hub", NET_IN, "regionwest", "Https", listener_names=("sso-https",))],
+                       "sub-app": []}
+    summaries = {}
+    for target in entry.targets:
+        # The runner's own per-target environment decides what each run sees.
+        env = _build_env(fetcher, entry, target, tmp_path)
+        sub = env["AZURE_SUBSCRIPTION_ID"]
+        _environment(ag, monkeypatch, tmp_path, None)
+        monkeypatch.setattr(ag, "resolve_subscription",
+                            lambda c, s=sub: {"subscription_id": s, "subscription_source": "target"})
+        if listeners.EXPECTED_ENV in env:
+            monkeypatch.setenv(listeners.EXPECTED_ENV, env[listeners.EXPECTED_ENV])
+        gateways = by_subscription[sub]
+        monkeypatch.setattr(ag, "list_gateways", lambda *a, g=gateways: g)
+        monkeypatch.setattr(ag, "resource_graph_gateway_count", lambda *a, g=gateways: len(g))
+        assert listeners.run_fetcher(fetcher.name, listeners.logger, listeners.build) == 0
+        summaries[sub] = json.loads((tmp_path / f"{fetcher.name}_{sub}.json").read_text())["summary"]
+
+    hub, app = summaries["sub-hub"], summaries["sub-app"]
+    assert (hub["expected_listeners"], hub["expected_listeners_missing"]) == (["name:sso-https"], 0)
+    assert (app["expected_listeners"], app["expected_listeners_missing"]) == (None, None)

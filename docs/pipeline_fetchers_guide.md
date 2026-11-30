@@ -102,7 +102,7 @@ Inventory`. The uploader cannot see the pipeline itself, so check Inventory.
    - `-f manifest.yaml` reads the runs from that manifest's `run.output_dir`.
    - `-o DIR` / `--output-dir DIR` finds the newest run in `DIR` instead.
    - `--json` prints the same settings as data.
-   - In the TUI, press `P` on the **Manifest** tab to open the same sheet.
+   - In the TUI, select the entry in the manifest list on the **Fetchers** tab and press `P` to open the same sheet.
 4. Run `paramify validate`, then `paramify upload --plan`.
 
 <details><summary>Copy the commands</summary>
@@ -127,7 +127,7 @@ in the same change.
 | `github-repository-url` | The repository's REST URL, built from its numeric id | `github_repository_inventory` |
 | `sophos-endpoint-id` | The Sophos Central endpoint id | `sophos_endpoint_inventory` |
 | `aws-arn` | The resource's ARN. A Config resource type with no ARN gets `aws-config:<partition>:<account>:<region>:<type>:<resource id>` instead, which matches no other fetcher | `aws_config_inventory` |
-| `azure-resource-id` | The Azure resource id | no fetcher yet |
+| `azure-resource-id` | The Azure resource id, in lower case: Azure returns one resource's id in more than one case | `azure_defender_sql_vulnerability_report` (`Asset ID`) |
 | `wiz-resource-id` | The Wiz resource id (`cloudResourcesV2` `id`), one format on every cloud. A Wiz vulnerability finding carries the same id as `vulnerableAsset.id`, the `Asset ID` column of `wiz_vulnerability_findings` | `wiz_inventory` |
 | `hostname` | The host's name | no fetcher yet |
 

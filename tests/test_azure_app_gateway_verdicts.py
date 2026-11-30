@@ -389,6 +389,45 @@ def test_unreadable_cross_subscription_policy_does_not_fail_the_run(monkeypatch,
     assert (policy["resolved"], policy["read_status"]) == (False, read_status)
     assert results["listeners"][0]["waf_enforcing"] is None
     assert summary["unreadable_waf_policies"] == 1
+    # The mode is unknown, so the listener is not in Detection mode as far as the evidence shows, but it is not
+    # confirmed enforcing either: it counts as not enforcing.
+    assert (summary["listeners_waf_detection_only"], summary["listeners_waf_not_enforcing"]) == (0, 1)
+
+
+def test_policy_outside_the_target_subscription_counts_as_not_enforcing(monkeypatch):
+    monkeypatch.setenv("AZURE_TARGET_SUBSCRIPTION_ONLY", "true")
+    monkeypatch.setenv("AZURE_SUBSCRIPTION_ID", "s")
+    fake_network(monkeypatch, AssertionError("a policy outside the target subscription must not be read"))
+    collector = Collector(logging.getLogger("test"))
+    results, summary = waf.build([cross_subscription_gateway()], collector, "s", object())
+    assert collector.ok
+    assert results["waf_policies"][0]["read_status"] == "outside_read_scope"
+    assert (summary["listeners_waf_detection_only"], summary["listeners_waf_not_enforcing"]) == (0, 1)
+
+
+def test_listeners_waf_not_enforcing_counts_every_listener_with_a_waf_not_confirmed_enforcing():
+    gw = gateway(
+        http_listeners=[
+            http_listener("prevent", "Https", firewall_policy=policy_ref("prevent")),
+            http_listener("detect", "Https", firewall_policy=policy_ref("detect")),
+            http_listener("pathDetect", "Https", firewall_policy=policy_ref("prevent")),
+            http_listener("unread", "Https", firewall_policy=policy_ref("gone")),
+            http_listener("disabled", "Https", firewall_policy=policy_ref("off")),
+        ],
+        url_path_maps=[ns(id=child("urlPathMaps", "m"), path_rules=[ns(name="api", firewall_policy=policy_ref("detect"))])],
+        request_routing_rules=[path_rule_routing("r", "pathDetect", "m")],
+    )
+    known = policies(waf_policy("prevent"), waf_policy("detect", mode="Detection"),
+                     waf_policy("off", state="Disabled"))  # "gone" is not known: unresolved
+    records = waf.listener_waf_records(gw, known)
+    records += waf.listener_waf_records(gateway(sku=ns(name="Standard_v2", tier="Standard_v2"),
+                                                http_listeners=[http_listener("noWaf", "Http")]), {})
+    summary = waf.summarize([], records, [])
+    # detect, pathDetect (a Prevention listener routing through a Detection path rule) and unread (mode unknown);
+    # not the disabled WAF or the listener with none, which other counts cover.
+    assert summary["listeners_waf_not_enforcing"] == 3
+    assert summary["listeners_waf_detection_only"] == 1
+    assert (summary["listeners_waf_disabled"], summary["listeners_without_waf"]) == (1, 1)
 
 
 def test_other_errors_reading_a_policy_still_fail_the_run(monkeypatch):
