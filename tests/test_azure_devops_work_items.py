@@ -13,7 +13,7 @@ import json
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 import pytest
 import yaml
@@ -154,6 +154,9 @@ class FakeADO:
 
     def __init__(self):
         self.calls = []
+        # Classification nodes the project has, below its root area and iteration.
+        self.nodes = {"areas", "iterations", "iterations/security and compliance",
+                      "iterations/security and compliance/sc sprint 9"}
         self.routes = {
             ("GET", "/contoso/_apis/connectionData"): Resp(body={"authenticatedUser": {
                 "id": "u0", "providerDisplayName": "Evidence Reader",
@@ -181,6 +184,10 @@ class FakeADO:
         assert parts.netloc == "dev.azure.com", url
         self.calls.append((method, parts.path, params, json))
         route = self.routes.get((method, parts.path))
+        if route is None and "/_apis/wit/classificationnodes/" in parts.path:
+            node = unquote(parts.path.split("/classificationnodes/")[1]).lower()
+            return Resp(body={"name": node}) if node in self.nodes else \
+                err(404, "VS402485: The node name or path does not exist.")
         if route is None:
             raise AssertionError(f"unexpected request {method} {parts.path} {params}")
         return route(params, json) if callable(route) else route
@@ -191,7 +198,8 @@ def env(monkeypatch, tmp_path):
     for name in (mod.TYPES_ENV, mod.TAGS_ENV, mod.LOOKBACK_ENV, mod.APPROVAL_STATES_ENV, mod.APPROVAL_PATTERN_ENV,
                  mod.APPROVAL_TYPES_ENV, mod.APPROVAL_MENTIONS_ENV, mod.APPROVAL_FIELD_ENV, mod.APPROVAL_SOURCE_ENV,
                  mod.APPROVAL_FIELD_FROM_ENV, mod.APPROVAL_BEFORE_FIELD_ENV, mod.EMERGENCY_TYPES_ENV,
-                 mod.INCLUSIONS_ENV, "AZURE_DEVOPS_PROJECTS"):
+                 mod.INCLUSIONS_ENV, mod.SECURITY_TYPES_ENV, mod.SECURITY_AREAS_ENV, mod.SECURITY_ITERATIONS_ENV,
+                 mod.SLA_FIELD_ENV, mod.SLA_DAYS_ENV, mod.STALE_DAYS_ENV, "AZURE_DEVOPS_PROJECTS"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("AZURE_DEVOPS_ORG_URL", ORG)
     monkeypatch.setenv("AZURE_DEVOPS_PAT", "pat-do-not-write")
@@ -228,8 +236,8 @@ def with_items(fake, extra, updates=None, comments=None):
 
 def test_fetcher_yaml_follows_the_shape():
     spec_ = yaml.safe_load((FETCHER_DIR / "fetcher.yaml").read_text())
-    assert spec_["name"] == mod.NAME and spec_["version"] == "0.4.0" and spec_["category"] == "azure"
-    assert spec_["ksis"] == ["KSI-CMT-LMC", "KSI-PIY-RES"]
+    assert spec_["name"] == mod.NAME and spec_["version"] == "0.5.0" and spec_["category"] == "azure"
+    assert spec_["ksis"] == ["KSI-CMT-LMC", "KSI-PIY-RES", "KSI-CMT-RVP"]
     assert spec_["evidence_set"]["reference_id"] == "EVD-AZURE-DEVOPS-WORK-ITEMS"
     config = spec_["config_schema"]
     assert {k: v["env"] for k, v in config.items()} == {
@@ -238,7 +246,14 @@ def test_fetcher_yaml_follows_the_shape():
         "approval_types": mod.APPROVAL_TYPES_ENV, "approval_mentions": mod.APPROVAL_MENTIONS_ENV,
         "approval_field": mod.APPROVAL_FIELD_ENV, "approval_source": mod.APPROVAL_SOURCE_ENV,
         "approval_field_from": mod.APPROVAL_FIELD_FROM_ENV, "approval_before_field": mod.APPROVAL_BEFORE_FIELD_ENV,
-        "emergency_types": mod.EMERGENCY_TYPES_ENV, "changeset_inclusions": mod.INCLUSIONS_ENV}
+        "emergency_types": mod.EMERGENCY_TYPES_ENV, "changeset_inclusions": mod.INCLUSIONS_ENV,
+        "security_types": mod.SECURITY_TYPES_ENV, "security_area_paths": mod.SECURITY_AREAS_ENV,
+        "security_iteration_paths": mod.SECURITY_ITERATIONS_ENV, "security_sla_field": mod.SLA_FIELD_ENV,
+        "security_sla_days": mod.SLA_DAYS_ENV, "security_stale_days": mod.STALE_DAYS_ENV}
+    assert config["security_sla_field"]["default"] == "priority" and config["security_stale_days"]["type"] == "integer"
+    assert all("default" not in config[k] for k in ("security_types", "security_area_paths",
+                                                     "security_iteration_paths", "security_sla_days",
+                                                     "security_stale_days"))
     inclusions = config["changeset_inclusions"]
     assert (inclusions["type"], inclusions["prefixes"], inclusions["bare"], inclusions["globs"],
             inclusions["exclusion"]) == ("patterns", ["path"], False, False, False) and "default" not in inclusions
@@ -1447,3 +1462,201 @@ def test_a_rename_counts_its_source_path():
     renamed = [change("$/ProjectB/Archive/app.cs", source=f"{INCLUDED}/app.cs")]
     assert mod.changed_paths(renamed) == ["$/ProjectB/Archive/app.cs", f"{INCLUDED}/app.cs"]
     assert any(mod.ChangesetScope([f"path:{INCLUDED}"]).includes(p) for p in mod.changed_paths(renamed))
+
+
+SECURITY_SPRINT = {
+    # Security work in an iteration and its sprint, without a tag; 302 has a space in its path.
+    301: item(301, "Task", "Doing", **{"System.IterationPath": "Web\\Security and Compliance\\SC Sprint 9"}),
+    302: item(302, "Bug", "New", **{"System.IterationPath": "web\\security and compliance",
+                                    "Microsoft.VSTS.Common.Priority": 2}),
+    # A sibling iteration whose name starts the same isn't under the path.
+    303: item(303, "Task", "Doing", **{"System.IterationPath": "Web\\Security and Compliance Archive"}),
+}
+
+
+def test_an_iteration_path_selects_its_items_and_the_sprints_under_it(tmp_path, monkeypatch):
+    monkeypatch.setenv(mod.SECURITY_ITERATIONS_ENV, "Web/Security and Compliance, Other\\Sec")
+    fake = with_items(FakeADO(), SECURITY_SPRINT)
+    _, evidence, _, fake, _ = run(tmp_path, fake)
+    wiql = next(body["query"] for _, path, _, body in fake.calls if path.endswith("/wiql"))
+    assert "[System.IterationPath] UNDER 'Web\\Security and Compliance'" in wiql and "Other" not in wiql
+    assert work_item(evidence, 301)["selected_by"] == ["iteration"] and work_item(evidence, 301)["security"] is True
+    assert work_item(evidence, 302)["security"] is True and work_item(evidence, 303)["security"] is False
+    s = evidence["summary"]
+    assert s["security_iteration_paths"] == ["Web\\Security and Compliance", "Other\\Sec"]
+    assert s["security_paths_unmatched"] == ["Other\\Sec"]
+    # The tagged items count too: 201, 202 and 203 by tag, 301 and 302 by iteration.
+    assert s["security_items"] == 5 and s["security_items_open"] == 4
+    assert s["security_items_open_unassigned"] == [201, 301, 302] and s["security_items_overdue"] == [201]
+    assert s["tagged_items_open"] == 2
+    assert evidence["results"]["selection"]["security_iteration_paths"] == s["security_iteration_paths"]
+
+
+def test_an_area_path_selects_items_of_any_type(tmp_path, monkeypatch):
+    monkeypatch.setenv(mod.SECURITY_AREAS_ENV, "Web")
+    _, evidence, _, fake, _ = run(tmp_path)
+    wiql = next(body["query"] for _, path, _, body in fake.calls if path.endswith("/wiql"))
+    assert "[System.AreaPath] UNDER 'Web'" in wiql
+    assert evidence["summary"]["security_items"] == 6 and evidence["summary"]["security_paths_unmatched"] == []
+    assert work_item(evidence, 101)["selected_by"] == ["type", "area"]
+
+
+def test_paths_alone_select_work_items(tmp_path, monkeypatch):
+    monkeypatch.setenv(mod.TYPES_ENV, "none")
+    monkeypatch.setenv(mod.TAGS_ENV, "none")
+    monkeypatch.setenv(mod.SECURITY_ITERATIONS_ENV, "Web\\Security and Compliance")
+    code, evidence, _, fake, _ = run(tmp_path, with_items(FakeADO(), SECURITY_SPRINT))
+    wiql = next(body["query"] for _, path, _, body in fake.calls if path.endswith("/wiql"))
+    assert code == 0 and "WorkItemType" not in wiql and "Tags" not in wiql and "IterationPath] UNDER" in wiql
+
+
+def test_a_path_the_project_doesnt_have_is_left_out_and_listed_unmatched(tmp_path, monkeypatch):
+    _, before, _, _, _ = run(tmp_path)
+    monkeypatch.setenv(mod.SECURITY_ITERATIONS_ENV, "Web\\Security and Compliance, Web\\No Such Sprint")
+    fake = with_items(FakeADO(), SECURITY_SPRINT)
+    listed = fake.routes[("POST", f"/contoso/{P}/_apis/wit/wiql")]
+    # As ADO does, a query naming a path the project doesn't have fails.
+    fake.routes[("POST", f"/contoso/{P}/_apis/wit/wiql")] = lambda params, body: err(
+        400, "TF51011: The specified iteration path does not exist.") if "No Such Sprint" in body["query"] else listed
+    code, evidence, _, fake, _ = run(tmp_path, fake)
+    wiql = next(body["query"] for _, path, _, body in fake.calls if path.endswith("/wiql"))
+    assert code == 0 and "UNDER 'Web\\Security and Compliance'" in wiql and "No Such Sprint" not in wiql
+    assert any(path.endswith("/classificationnodes/Iterations/No%20Such%20Sprint") for _, path, _, _ in fake.calls)
+    s = evidence["summary"]
+    assert s["security_paths_unmatched"] == ["Web\\No Such Sprint"] and evidence["metadata"]["api_failures"] == []
+    assert [s[k] for k in CHANGE_FIGURES] == [before["summary"][k] for k in CHANGE_FIGURES] == [3, 50, [103], [103]]
+    # Security work from the good path (301, 302) and the tags (201, 202, 203) only.
+    assert s["security_items"] == 5 and s["security_items_open_unassigned"] == [201, 301, 302]
+
+
+def test_a_path_check_that_fails_keeps_the_path_in_the_query(tmp_path, monkeypatch):
+    monkeypatch.setenv(mod.SECURITY_AREAS_ENV, "Web\\Ops")
+    fake = FakeADO()
+    fake.routes[("GET", f"/contoso/{P}/_apis/wit/classificationnodes/Areas/Ops")] = err(500, "boom")
+    _, evidence, _, fake, _ = run(tmp_path, fake)
+    wiql = next(body["query"] for _, path, _, body in fake.calls if path.endswith("/wiql"))
+    assert "[System.AreaPath] UNDER 'Web\\Ops'" in wiql
+    assert [f["operation"] for f in evidence["metadata"]["api_failures"]] == ["wit.classificationnodes(Web\\Ops)"]
+
+
+def test_a_security_type_makes_its_items_security_work(tmp_path, monkeypatch):
+    monkeypatch.setenv(mod.SECURITY_TYPES_ENV, "bug")
+    monkeypatch.setenv(mod.TAGS_ENV, "none")
+    _, evidence, _, fake, _ = run(tmp_path)
+    wiql = next(body["query"] for _, path, _, body in fake.calls if path.endswith("/wiql"))
+    assert "[System.WorkItemType] IN ('Change Request') OR [System.WorkItemType] IN ('Bug')" in wiql
+    s = evidence["summary"]
+    assert s["security_types"] == ["bug"] and s["security_types_missing"] == []
+    assert s["security_items"] == 2 and s["tagged_items_open"] == 0 and s["change_items"] == 3
+    assert work_item(evidence, 201)["selected_by"] == ["security_type"] and work_item(evidence, 201)["security"]
+    assert not work_item(evidence, 101)["security"]
+
+
+CHANGE_FIGURES = ("change_items", "finished_change_items_approved_percentage",
+                  "finished_change_items_without_approval", "finished_change_items_without_linked_change")
+
+
+def test_a_security_type_outside_the_change_types_enters_no_change_figure(tmp_path, monkeypatch):
+    _, before, _, _, _ = run(tmp_path)
+    monkeypatch.setenv(mod.SECURITY_TYPES_ENV, "Bug")
+    _, after, _, _, _ = run(tmp_path)
+    assert [after["summary"][k] for k in CHANGE_FIGURES] == [3, 50, [103], [103]]
+    assert [before["summary"][k] for k in CHANGE_FIGURES] == [3, 50, [103], [103]]
+    assert work_item(after, 203)["selected_by"] == ["tag", "security_type"]
+    assert not work_item(after, 203)["approval_required"]
+
+
+def test_a_type_named_in_both_settings_is_change_and_security_work(tmp_path, monkeypatch):
+    monkeypatch.setenv(mod.TYPES_ENV, "Change Request,Bug")
+    monkeypatch.setenv(mod.SECURITY_TYPES_ENV, "Bug")
+    _, evidence, _, _, _ = run(tmp_path)
+    assert work_item(evidence, 203)["selected_by"] == ["type", "tag", "security_type"]
+    assert evidence["summary"]["change_items"] == 5
+
+
+def test_a_security_type_no_project_defines_is_listed_not_bad_config(tmp_path, monkeypatch):
+    monkeypatch.setenv(mod.TYPES_ENV, "none")
+    monkeypatch.setenv(mod.TAGS_ENV, "none")
+    monkeypatch.setenv(mod.SECURITY_TYPES_ENV, "Vulnerability, Bug")
+    code, evidence, _, fake, _ = run(tmp_path)
+    wiql = next(body["query"] for _, path, _, body in fake.calls if path.endswith("/wiql"))
+    assert code == 0 and "[System.WorkItemType] IN ('Bug')" in wiql and "Vulnerability" not in wiql
+    assert evidence["summary"]["security_types_missing"] == ["Vulnerability"]
+    assert evidence["summary"]["change_items"] == 0 and evidence["summary"]["security_items"] == 2
+
+
+def test_selection_defaults_are_not_shared():
+    one, two = (mod.Selection([], [], [], mod.approval_pattern(), [], False) for _ in range(2))
+    assert one.sla_days is not two.sla_days and one.security_paths is not two.security_paths
+
+
+def test_age_based_sla_by_priority(tmp_path, monkeypatch):
+    monkeypatch.setenv(mod.SLA_DAYS_ENV, "1=10, 3=30")
+    _, evidence, _, _, _ = run(tmp_path)
+    s = evidence["summary"]
+    assert (s["security_sla_field"], s["security_sla_days"]) == ("priority", {"1": 10, "3": 30})
+    # 201: priority 3, open 40 days. 202: no priority. 203: priority 1, closed 15 days after it was created.
+    assert s["security_items_open_past_sla"] == [201] and s["security_items_open_without_sla"] == 1
+    assert s["security_items_finished_past_sla"] == [203]
+    assert (work_item(evidence, 201)["age_days"], work_item(evidence, 201)["sla_days"]) == (40, 30)
+    assert work_item(evidence, 203)["age_days"] == 15 and work_item(evidence, 203)["past_sla"] is True
+    # A change item outside the security work gets no SLA.
+    assert work_item(evidence, 101)["sla_days"] is None and work_item(evidence, 101)["past_sla"] is None
+
+
+def test_a_removed_security_item_is_not_finished_past_its_sla(tmp_path, monkeypatch):
+    monkeypatch.setenv(mod.SLA_DAYS_ENV, "1=10, 3=30")
+    removed = item(204, "Bug", "Removed", tags="Security", **{"Microsoft.VSTS.Common.Priority": 1})
+    _, evidence, _, _, _ = run(tmp_path, with_items(FakeADO(), {204: removed}, {204: [update(1, "New", "Removed", ago(days=5))]}))
+    s = evidence["summary"]
+    # 204 is a Removed bug aged past its SLA: cancelled, not finished.
+    assert work_item(evidence, 204)["past_sla"] is True and s["security_items_finished_past_sla"] == [203]
+
+
+def test_age_based_sla_by_severity_matches_the_leading_number_or_the_whole_value(tmp_path, monkeypatch):
+    monkeypatch.setenv(mod.SLA_FIELD_ENV, "Severity")
+    monkeypatch.setenv(mod.SLA_DAYS_ENV, "2=60")
+    _, evidence, _, _, _ = run(tmp_path)
+    assert work_item(evidence, 201)["sla_days"] == 60 and evidence["summary"]["security_items_open_past_sla"] == []
+    assert mod.sla_for("High", {"high": 5}) == 5 and mod.sla_for("2 - High", {"2": 9}) == 9
+    assert mod.sla_for("4 - Low", {"2": 9}) is None and mod.sla_for(None, {"2": 9}) is None
+
+
+def test_without_sla_days_the_sla_fields_read_null(tmp_path):
+    _, evidence, _, _, _ = run(tmp_path)
+    s = evidence["summary"]
+    assert s["security_sla_field"] is s["security_sla_days"] is s["security_items_open_past_sla"] is None
+    assert s["security_items_finished_past_sla"] is s["security_items_open_without_sla"] is None
+    assert s["security_stale_days"] is s["security_items_open_stale"] is None
+
+
+@pytest.mark.parametrize("days, stale", [("35", [202]), ("25", [201, 202])])
+def test_stale_items_go_without_a_state_change_and_never_moved_counts_from_creation(tmp_path, monkeypatch, days,
+                                                                                     stale):
+    monkeypatch.setenv(mod.STALE_DAYS_ENV, days)
+    _, evidence, _, _, _ = run(tmp_path)
+    # 201 last moved 30 days ago; 202 never moved and was created 40 days ago.
+    assert evidence["summary"]["security_items_open_stale"] == stale
+    assert work_item(evidence, 202)["days_since_state_change"] == 40
+    assert work_item(evidence, 201)["days_since_state_change"] == 30
+
+
+def test_an_unread_history_leaves_stale_unknown(tmp_path, monkeypatch):
+    monkeypatch.setenv(mod.STALE_DAYS_ENV, "10")
+    fake = FakeADO()
+    fake.routes[("GET", f"/contoso/{P}/_apis/wit/workItems/201/updates")] = err(500, "boom")
+    _, evidence, _, _, _ = run(tmp_path, fake)
+    assert work_item(evidence, 201)["last_state_change"] is None
+    assert evidence["summary"]["security_items_open_stale"] is None
+
+
+@pytest.mark.parametrize("settings", [
+    {mod.SLA_DAYS_ENV: "1:30"}, {mod.SLA_DAYS_ENV: "1=0"}, {mod.SLA_DAYS_ENV: "=30"},
+    {mod.SLA_FIELD_ENV: "risk", mod.SLA_DAYS_ENV: "1=30"}, {mod.STALE_DAYS_ENV: "0"}, {mod.STALE_DAYS_ENV: "soon"},
+    {mod.SECURITY_ITERATIONS_ENV: "Web\\\\Security"},
+])
+def test_bad_security_settings_fail_with_bad_config(tmp_path, monkeypatch, settings):
+    for name, value in settings.items():
+        monkeypatch.setenv(name, value)
+    code, _, status, _, _ = run(tmp_path)
+    assert code == 1 and status["code"] == "bad_config"

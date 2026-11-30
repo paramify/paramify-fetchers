@@ -20,6 +20,24 @@ schemas and the `paramify` CLI — not the internal code.
   repeat offenders are only counted. A tenant without Defender for Office 365 Plan 2 or Microsoft 365 E5 reads
   `not_licensed` and the run succeeds.
 
+### Changed
+
+- **`azure_devops_work_items` 0.5.0: security work by area or iteration path and type, with an age-based SLA and
+  staleness.** `security_area_paths` and `security_iteration_paths` (full paths from the project name, `\` or `/`,
+  spaces allowed, each taking in the paths under it without regard to case) select security work of any type, and the
+  query adds `UNDER` each path; a path that selects no item is listed in `security_paths_unmatched`. Each path is first
+  read from its project, and one the project doesn't have is left out of the query, so it can't null the project's
+  figures.
+  `security_types` makes every item of the named types security work whatever its tags; the types are queried in a
+  clause of their own, need not be in `work_item_types` and enter no change figure unless it names them too, and a
+  type a project doesn't define is listed in `security_types_missing`. Each item now records its
+  age, its last state move and the days since, and whether it is security work. `security_sla_days` (value=days pairs
+  read from `security_sla_field`, priority by default, or severity) adds the open and finished items past their SLA
+  and the open items no pair matches. `security_stale_days` lists open security items with no state change for longer,
+  for work not planned in dated sprints, and reads null when a needed state history couldn't be read. The `security_*`
+  summary fields cover tagged, typed and path-selected items together; the `tagged_items_*` fields are unchanged.
+  The fetcher now also maps to KSI-CMT-RVP.
+
 ## [0.8.0-beta] - 2026-11-30
 ### Changed
 
