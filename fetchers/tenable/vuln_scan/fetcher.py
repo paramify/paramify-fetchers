@@ -27,6 +27,7 @@ import re
 import signal
 import sys
 import time
+import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
@@ -34,7 +35,6 @@ from typing import Any, Dict, Optional
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-import nessus_file_reader as nfr
 import requests
 from dotenv import load_dotenv
 
@@ -413,57 +413,50 @@ CSV_COLUMNS = [
     "cve", "synopsis", "description", "solution", "plugin_output",
 ]
 
+_SEVERITY_LABELS = {0: "Info", 1: "Low", 2: "Medium", 3: "High", 4: "Critical"}
+
+
+def _host_tag(host: ET.Element, name: str) -> str:
+    el = host.find(f"HostProperties/tag[@name='{name}']")
+    return (el.text or "") if el is not None else ""
+
 
 def nessus_to_csv(nessus_path: Path) -> Path:
     """Convert a .nessus file to a CSV alongside it. Returns the CSV path."""
     csv_path = nessus_path.with_suffix(".csv")
-    root = nfr.file.nessus_scan_file_root_element(str(nessus_path))
-    hosts = nfr.scan.report_hosts(root)
-
-    def _v(item: Any, field: str) -> str:
-        try:
-            val = nfr.plugin.report_item_value(item, field)
-            return "" if val is None else str(val)
-        except Exception:  # noqa: BLE001
-            return ""
-
+    tree = ET.parse(str(nessus_path))
     rows_written = 0
     with csv_path.open("w", newline="", encoding="utf-8") as fh:
         writer = csv.DictWriter(fh, fieldnames=CSV_COLUMNS)
         writer.writeheader()
-        for host in hosts:
-            host_name = nfr.host.report_host_name(host) or ""
-            ip = nfr.host.resolved_ip(host) or ""
-            fqdn = nfr.host.resolved_fqdn(host) or ""
-            os_name = nfr.host.detected_os(host) or ""
-            for item in nfr.host.report_items(host):
-                severity_num = _v(item, "severity")
-                try:
-                    severity_label = nfr.plugin.severity_number_to_label(int(severity_num))
-                except (ValueError, TypeError):
-                    severity_label = severity_num
+        for host in tree.findall(".//ReportHost"):
+            host_name = host.attrib.get("name", "")
+            ip = _host_tag(host, "host-ip")
+            fqdn = _host_tag(host, "host-fqdn")
+            os_name = _host_tag(host, "operating-system")
+            for item in host.findall("ReportItem"):
+                sev = int(item.attrib.get("severity", 0))
                 writer.writerow({
-                    "host": host_name,
-                    "ip": ip,
-                    "fqdn": fqdn,
-                    "os": os_name,
-                    "port": _v(item, "port"),
-                    "protocol": _v(item, "protocol"),
-                    "svc_name": _v(item, "svc_name"),
-                    "plugin_id": _v(item, "pluginID"),
-                    "plugin_name": _v(item, "pluginName"),
-                    "severity": severity_label,
-                    "risk_factor": _v(item, "risk_factor"),
-                    "cvss2_score": _v(item, "cvss_base_score"),
-                    "cvss3_score": _v(item, "cvss3_base_score"),
-                    "cve": _v(item, "cve"),
-                    "synopsis": _v(item, "synopsis"),
-                    "description": _v(item, "description"),
-                    "solution": _v(item, "solution"),
-                    "plugin_output": _v(item, "plugin_output"),
+                    "host":         host_name,
+                    "ip":           ip,
+                    "fqdn":         fqdn,
+                    "os":           os_name,
+                    "port":         item.attrib.get("port", ""),
+                    "protocol":     item.attrib.get("protocol", ""),
+                    "svc_name":     item.attrib.get("svc_name", ""),
+                    "plugin_id":    item.attrib.get("pluginID", ""),
+                    "plugin_name":  item.attrib.get("pluginName", ""),
+                    "severity":     _SEVERITY_LABELS.get(sev, str(sev)),
+                    "risk_factor":  item.findtext("risk_factor") or "",
+                    "cvss2_score":  item.findtext("cvss_base_score") or "",
+                    "cvss3_score":  item.findtext("cvss3_base_score") or "",
+                    "cve":          item.findtext("cve") or "",
+                    "synopsis":     item.findtext("synopsis") or "",
+                    "description":  item.findtext("description") or "",
+                    "solution":     item.findtext("solution") or "",
+                    "plugin_output": item.findtext("plugin_output") or "",
                 })
                 rows_written += 1
-
     logger.info("CSV saved to %s (%d rows)", csv_path, rows_written)
     return csv_path
 

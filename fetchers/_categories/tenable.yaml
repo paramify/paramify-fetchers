@@ -7,4 +7,3 @@ requires:
   python_packages:
     - requests
     - python-dotenv
-    - nessus-file-reader
