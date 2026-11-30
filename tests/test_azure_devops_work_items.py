@@ -199,7 +199,8 @@ def env(monkeypatch, tmp_path):
                  mod.APPROVAL_TYPES_ENV, mod.APPROVAL_MENTIONS_ENV, mod.APPROVAL_FIELD_ENV, mod.APPROVAL_SOURCE_ENV,
                  mod.APPROVAL_FIELD_FROM_ENV, mod.APPROVAL_BEFORE_FIELD_ENV, mod.EMERGENCY_TYPES_ENV,
                  mod.INCLUSIONS_ENV, mod.SECURITY_TYPES_ENV, mod.SECURITY_AREAS_ENV, mod.SECURITY_ITERATIONS_ENV,
-                 mod.SLA_FIELD_ENV, mod.SLA_DAYS_ENV, mod.STALE_DAYS_ENV, "AZURE_DEVOPS_PROJECTS"):
+                 mod.SLA_FIELD_ENV, mod.SLA_DAYS_ENV, mod.STALE_DAYS_ENV, mod.EMERGENCY_DAYS_ENV,
+                 "AZURE_DEVOPS_PROJECTS"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("AZURE_DEVOPS_ORG_URL", ORG)
     monkeypatch.setenv("AZURE_DEVOPS_PAT", "pat-do-not-write")
@@ -236,7 +237,7 @@ def with_items(fake, extra, updates=None, comments=None):
 
 def test_fetcher_yaml_follows_the_shape():
     spec_ = yaml.safe_load((FETCHER_DIR / "fetcher.yaml").read_text())
-    assert spec_["name"] == mod.NAME and spec_["version"] == "0.5.0" and spec_["category"] == "azure"
+    assert spec_["name"] == mod.NAME and spec_["version"] == "0.6.0" and spec_["category"] == "azure"
     assert spec_["ksis"] == ["KSI-CMT-LMC", "KSI-PIY-RES", "KSI-CMT-RVP"]
     assert spec_["evidence_set"]["reference_id"] == "EVD-AZURE-DEVOPS-WORK-ITEMS"
     config = spec_["config_schema"]
@@ -246,8 +247,8 @@ def test_fetcher_yaml_follows_the_shape():
         "approval_types": mod.APPROVAL_TYPES_ENV, "approval_mentions": mod.APPROVAL_MENTIONS_ENV,
         "approval_field": mod.APPROVAL_FIELD_ENV, "approval_source": mod.APPROVAL_SOURCE_ENV,
         "approval_field_from": mod.APPROVAL_FIELD_FROM_ENV, "approval_before_field": mod.APPROVAL_BEFORE_FIELD_ENV,
-        "emergency_types": mod.EMERGENCY_TYPES_ENV, "changeset_inclusions": mod.INCLUSIONS_ENV,
-        "security_types": mod.SECURITY_TYPES_ENV, "security_area_paths": mod.SECURITY_AREAS_ENV,
+        "emergency_types": mod.EMERGENCY_TYPES_ENV, "emergency_approval_days": mod.EMERGENCY_DAYS_ENV,
+        "changeset_inclusions": mod.INCLUSIONS_ENV, "security_types": mod.SECURITY_TYPES_ENV, "security_area_paths": mod.SECURITY_AREAS_ENV,
         "security_iteration_paths": mod.SECURITY_ITERATIONS_ENV, "security_sla_field": mod.SLA_FIELD_ENV,
         "security_sla_days": mod.SLA_DAYS_ENV, "security_stale_days": mod.STALE_DAYS_ENV}
     assert config["security_sla_field"]["default"] == "priority" and config["security_stale_days"]["type"] == "integer"
@@ -1653,6 +1654,7 @@ def test_an_unread_history_leaves_stale_unknown(tmp_path, monkeypatch):
 @pytest.mark.parametrize("settings", [
     {mod.SLA_DAYS_ENV: "1:30"}, {mod.SLA_DAYS_ENV: "1=0"}, {mod.SLA_DAYS_ENV: "=30"},
     {mod.SLA_FIELD_ENV: "risk", mod.SLA_DAYS_ENV: "1=30"}, {mod.STALE_DAYS_ENV: "0"}, {mod.STALE_DAYS_ENV: "soon"},
+    {mod.EMERGENCY_DAYS_ENV: "0"}, {mod.EMERGENCY_DAYS_ENV: "2.5"},
     {mod.SECURITY_ITERATIONS_ENV: "Web\\\\Security"},
 ])
 def test_bad_security_settings_fail_with_bad_config(tmp_path, monkeypatch, settings):
@@ -1660,3 +1662,115 @@ def test_bad_security_settings_fail_with_bad_config(tmp_path, monkeypatch, setti
         monkeypatch.setenv(name, value)
     code, _, status, _, _ = run(tmp_path)
     assert code == 1 and status["code"] == "bad_config"
+
+
+def test_open_change_items_without_an_owner_or_past_their_date_are_listed(tmp_path):
+    _, evidence, _, _, _ = run(tmp_path)
+    s = evidence["summary"]
+    assert (s["change_items_open"], s["change_items_open_unassigned"], s["change_items_overdue"]) == (1, [], [])
+    fake = with_items(FakeADO(), {
+        104: item(104, "Change Request", "Active", **{"Microsoft.VSTS.Scheduling.DueDate": ago(days=2)}),
+        105: item(105, "Change Request", "Closed", **{"Microsoft.VSTS.Scheduling.DueDate": ago(days=9)})})
+    _, evidence, _, _, _ = run(tmp_path, fake)
+    s = evidence["summary"]
+    # A finished item past its date isn't overdue, and the security lists keep to security items.
+    assert (s["change_items_open"], s["change_items_open_unassigned"], s["change_items_overdue"]) == (2, [104], [104])
+    assert s["tagged_items_open_unassigned"] == [201]
+
+
+def test_an_open_overdue_unassigned_security_type_item_stays_out_of_the_change_lists(tmp_path, monkeypatch):
+    # 201 is an open Bug, unassigned and past its due date.
+    monkeypatch.setenv(mod.SECURITY_TYPES_ENV, "Bug")
+    _, evidence, _, _, _ = run(tmp_path)
+    s = evidence["summary"]
+    assert (s["change_items_open"], s["change_items_open_unassigned"], s["change_items_overdue"]) == (1, [], [])
+    assert s["security_items_open_unassigned"] == [201] and s["security_items_overdue"] == [201]
+    # Named in work_item_types as well, the Bug is a change item by choice.
+    monkeypatch.setenv(mod.TYPES_ENV, "Change Request,Bug")
+    _, evidence, _, _, _ = run(tmp_path)
+    s = evidence["summary"]
+    assert (s["change_items_open"], s["change_items_open_unassigned"], s["change_items_overdue"]) == (2, [201], [201])
+
+
+def test_change_item_ownership_reads_null_when_items_couldnt_be_listed(tmp_path):
+    fake = FakeADO()
+    fake.routes[("POST", f"/contoso/{P}/_apis/wit/wiql")] = err(500, "boom")
+    _, evidence, _, _, _ = run(tmp_path, fake)
+    s = evidence["summary"]
+    assert s["change_items_open"] is None and s["change_items_open_unassigned"] is None
+    assert s["change_items_overdue"] is None
+
+
+def emergency_fake():
+    """104 approved 3 days after its changeset of 6 days ago; 105 never approved, its changeset 10 days old."""
+    fake = with_items(FakeADO(), {
+        104: item(104, "Emergency Change", "Closed", relations=[
+            artifact("vstfs:///VersionControl/Changeset/503", "Fixed in Changeset")]),
+        105: item(105, "Emergency Change", "Active", relations=[
+            artifact("vstfs:///VersionControl/Changeset/504", "Fixed in Changeset")])},
+        updates={104: [update(1, "Proposed", "Approved", ago(days=3))]})
+    fake.routes[("GET", f"/contoso/{P}/_apis/wit/workitemtypes")] = Resp(body={
+        "value": TYPES + [{"name": "Emergency Change", "states": TYPES[0]["states"]}]})
+    for cid, days in ((503, 6), (504, 10)):
+        fake.routes[("GET", f"/contoso/_apis/tfvc/changesets/{cid}")] = Resp(body={
+            "changesetId": cid, "author": who("dave@example.com"), "checkedInBy": who("dave@example.com"),
+            "createdDate": ago(days=days)})
+    return fake
+
+
+@pytest.mark.parametrize("days, late", [(None, None), ("2", [104, 105]), ("5", [105]), ("20", [])])
+def test_emergency_items_approved_late_or_unapproved_past_the_window_are_listed(tmp_path, monkeypatch, days, late):
+    monkeypatch.setenv(mod.TYPES_ENV, "Change Request, Emergency Change")
+    monkeypatch.setenv(mod.EMERGENCY_TYPES_ENV, "Emergency Change")
+    if days:
+        monkeypatch.setenv(mod.EMERGENCY_DAYS_ENV, days)
+    code, evidence, _, _, _ = run(tmp_path, emergency_fake())
+    s = evidence["summary"]
+    assert code == 0 and s["emergency_approval_days"] == (int(days) if days else None)
+    assert evidence["results"]["selection"]["emergency_approval_days"] == s["emergency_approval_days"]
+    assert s["emergency_items_approval_late"] == late
+    assert work_item(evidence, 105)["emergency_approval_late"] is (None if late is None else 105 in late)
+    # Other types are never judged.
+    assert work_item(evidence, 101)["emergency_approval_late"] is None
+    assert s["emergency_items_approved_after_change"] == [104]
+
+
+def test_emergency_lateness_is_unknown_when_a_linked_change_isnt_read(tmp_path, monkeypatch):
+    monkeypatch.setenv(mod.TYPES_ENV, "Change Request, Emergency Change")
+    monkeypatch.setenv(mod.EMERGENCY_TYPES_ENV, "Emergency Change")
+    monkeypatch.setenv(mod.EMERGENCY_DAYS_ENV, "5")
+    fake = emergency_fake()
+    fake.routes[("GET", "/contoso/_apis/tfvc/changesets/504")] = Resp(body={
+        "changesetId": 504, "author": who("dave@example.com"), "checkedInBy": who("dave@example.com")})
+    _, evidence, _, _, _ = run(tmp_path, fake)
+    assert work_item(evidence, 105)["emergency_approval_late"] is None
+    assert evidence["summary"]["emergency_items_approval_late"] is None
+
+
+def test_emergency_lateness_is_unknown_when_a_linked_change_has_no_date(tmp_path, monkeypatch):
+    monkeypatch.setenv(mod.TYPES_ENV, "Change Request, Emergency Change")
+    monkeypatch.setenv(mod.EMERGENCY_TYPES_ENV, "Emergency Change")
+    monkeypatch.setenv(mod.EMERGENCY_DAYS_ENV, "5")
+    fake = emergency_fake()
+    # 104 also links 505, read without a date, which may be older than 503 and start the window earlier.
+    fake.routes[("GET", "/contoso/_apis/tfvc/changesets/505")] = Resp(body={
+        "changesetId": 505, "author": who("dave@example.com"), "checkedInBy": who("dave@example.com")})
+    raw = fake.routes[("POST", f"/contoso/{P}/_apis/wit/workitemsbatch")]
+    undated = artifact("vstfs:///VersionControl/Changeset/505", "Fixed in Changeset")
+    fake.routes[("POST", f"/contoso/{P}/_apis/wit/workitemsbatch")] = lambda params, body: Resp(body={"value": [
+        {**w, "relations": w["relations"] + [undated]} if w["id"] == 104 else w
+        for w in raw(params, body).json()["value"]]})
+    _, evidence, _, _, _ = run(tmp_path, fake)
+    assert work_item(evidence, 104)["links"]["changesets"] == [503, 505]
+    assert work_item(evidence, 104)["first_linked_change"] is not None
+    assert work_item(evidence, 104)["emergency_approval_late"] is None
+    assert work_item(evidence, 105)["emergency_approval_late"] is True
+    assert evidence["summary"]["emergency_items_approval_late"] is None
+
+
+def test_without_emergency_types_the_window_lists_nothing(tmp_path, monkeypatch):
+    monkeypatch.setenv(mod.EMERGENCY_DAYS_ENV, "5")
+    _, evidence, _, _, _ = run(tmp_path)
+    s = evidence["summary"]
+    assert s["emergency_types"] == [] and s["emergency_approval_days"] == 5
+    assert s["emergency_items_approval_late"] == []
