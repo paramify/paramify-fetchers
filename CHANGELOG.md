@@ -18,7 +18,12 @@ schemas and the `paramify` CLI — not the internal code.
   missing samples apart from the averages, and `measurement_window_complete` says whether every expected endpoint
   (or every enabled test) was measured for the whole lookback. Unset, the expected-endpoint counts stay null. An entry
   can add the response a test must expect, as `URL@status` (such as `@401` for an endpoint that requires
-  credentials); `expected_responses_unchecked` counts expected responses that no test requesting that URL checks for.
+  credentials); `expected_responses_unchecked` counts expected responses that no test requesting that URL checks for,
+  and a test with `IgnoreHttpStatusCode` set does not check one. URLs match after the scheme and host are lowercased
+  and the default port (`:443`, `:80`) and a trailing slash are removed. Any invalid entry, or a value of only commas,
+  fails the run as bad_config and makes the whole setting unusable, so the expected-endpoint counts and
+  `measurement_window_complete` are null instead of judged on the entries that remain. The results list each expected
+  endpoint with the tests that request it, whether it was fully measured and whether its expected response is checked.
 
 ## [0.8.0-beta] - 2026-11-30
 ### Changed

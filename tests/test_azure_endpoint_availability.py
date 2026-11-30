@@ -362,12 +362,75 @@ def test_unread_results_leave_the_window_unknown():
     assert s["expected_endpoints_untested"] == 0  # the test exists; only its results are unknown
 
 
-def test_an_expected_endpoint_that_is_not_a_url_fails_the_run(arm, tmp_path, monkeypatch):
+def test_an_expected_endpoint_that_is_not_a_url_makes_the_whole_setting_unusable(monkeypatch):
     monkeypatch.setenv(ea.EXPECTED_ENV, "https://app.example.com, not-a-url")
     collector = ea.Collector(logging.getLogger("test"))
     settings = ea.settings_from_env(collector)
-    assert settings["expected_endpoints"] == ["https://app.example.com"]
+    # The valid entry is not kept on its own: the population it lists would be smaller than the one meant.
+    assert (settings["expected_endpoints"], settings["expected_status_codes"], settings["expected_endpoints_valid"]) == (None, {}, False)
     assert [f["operation"] for f in collector.failures] == [f"config {ea.EXPECTED_ENV}"] and "not-a-url" in collector.failures[0]["message"]
+
+
+def test_default_ports_are_dropped_when_urls_are_matched():
+    assert ea.normalize_url("https://App.example.com:443/health") == "https://app.example.com/health"
+    assert ea.normalize_url("http://app.example.com:80/") == "http://app.example.com"
+    assert ea.normalize_url("https://app.example.com:8443/") == "https://app.example.com:8443"
+    assert ea.normalize_url("http://app.example.com:443") == "http://app.example.com:443"  # 443 is not http's default
+    assert ea.normalize_url("https://[2001:db8::1]:443/x") == "https://[2001:db8::1]/x"
+    assert ea.normalize_url("https://[::1/health") is None and ea.normalize_url("https://app.example.com:99999") is None
+    s = ea.summarize([_day_test("https://app.example.com/health")], [], _settings("https://app.example.com:443/health"))
+    assert (s["expected_endpoints_untested"], s["measurement_window_complete"]) == (0, True)
+
+
+@pytest.mark.parametrize("value", [
+    "app.example.com",                                            # invalid only: no scheme
+    "https://app.example.com/health, https//api.example.com",     # mixed valid and invalid
+    "https://app.example.com/health@200, https://app.example.com/health/@503",  # conflicting codes
+    "https://api.example.com/v2@999",                             # a code outside 100 to 599 is not a code
+    ",",                                                          # commas only
+    " , ,",
+    "https://app.example.com/health, https://[::1/health",        # malformed bracket
+])
+def test_an_unusable_expected_endpoints_setting_leaves_the_counts_and_window_null(arm, tmp_path, monkeypatch, value):
+    monkeypatch.setenv(ea.LOOKBACK_ENV, "1")
+    monkeypatch.setenv(ea.EXPECTED_ENV, value)
+    arm()
+    assert ea.main() != 0
+    assert json.loads((tmp_path / "status.json").read_text())["code"] == "bad_config"
+    evidence = _evidence(tmp_path)
+    s = evidence["summary"]
+    assert (s["expected_endpoints"], s["expected_endpoints_untested"], s["expected_endpoints_untested_names"],
+            s["expected_endpoints_fully_measured"]) == (None, None, None, None)
+    assert (s["expected_responses"], s["expected_responses_unchecked"], s["measurement_window_complete"]) == (None, None, None)
+    assert evidence["results"]["expected_endpoints"] is None
+    assert s["availability_tests_with_missing_measurements"] == 0  # the test itself was fully measured
+
+
+def test_a_valid_setting_lists_each_expected_endpoint_in_the_results(arm, tmp_path, monkeypatch):
+    monkeypatch.setenv(ea.LOOKBACK_ENV, "1")
+    monkeypatch.setenv(ea.EXPECTED_ENV, "https://app.example.com:443/health/, https://api.example.com@401")
+    arm()
+    assert ea.main() == 0
+    evidence = _evidence(tmp_path)
+    assert evidence["results"]["expected_endpoints"] == [
+        {"url": "https://api.example.com", "tested": False, "tests": [], "fully_measured": False, "expected_status_code": 401,
+         "response_checked": False},
+        {"url": "https://app.example.com/health", "tested": True, "tests": ["home"], "fully_measured": True,
+         "expected_status_code": None, "response_checked": None}]
+    s = evidence["summary"]
+    assert (s["expected_endpoints"], s["expected_endpoints_fully_measured"], s["measurement_window_complete"]) == (2, 1, False)
+
+
+def test_an_endpoint_whose_test_results_were_not_read_is_not_known_to_be_fully_measured():
+    unread = ea.test_record(raw_test("app", url="https://app.example.com/health"))
+    unread.update(ea.judged([], ea.ERROR, 99.9, 24))
+    [record] = ea.expected_endpoint_records([unread], ["https://app.example.com/health"])
+    assert (record["tested"], record["fully_measured"]) == (True, None)
+
+
+def test_an_empty_expected_list_is_never_a_complete_window():
+    s = ea.summarize([_day_test("https://app.example.com/health")], [], {**_settings(), "expected_endpoints": []})
+    assert s["measurement_window_complete"] is False
 
 
 # --- expected responses ---
@@ -379,6 +442,19 @@ def _coded_test(url, code, name="t", classic=False):
         raw["properties"]["Configuration"] = {"WebTest": f'<WebTest><Items><Request Url="{url}" ExpectedHttpStatusCode="{code}" /></Items></WebTest>'}
     else:
         raw["properties"]["ValidationRules"] = {"ExpectedHttpStatusCode": code}
+    t = ea.test_record(raw)
+    t.update(ea.judged(list(FULL_DAY), ea.READ, 99.9, 24))
+    return t
+
+
+def _ignoring_test(url, code, classic=False):
+    raw = raw_test("ignores", url=url)
+    if classic:
+        raw["properties"].pop("Request")
+        raw["properties"]["Configuration"] = {"WebTest": f'<WebTest><Items><Request Url="{url}" ExpectedHttpStatusCode="{code}" '
+                                                         'IgnoreHttpStatusCode="True" /></Items></WebTest>'}
+    else:
+        raw["properties"]["ValidationRules"] = {"ExpectedHttpStatusCode": code, "IgnoreHttpStatusCode": True}
     t = ea.test_record(raw)
     t.update(ea.judged(list(FULL_DAY), ea.READ, 99.9, 24))
     return t
@@ -422,6 +498,31 @@ def test_a_test_expecting_the_listed_code_checks_the_response():
     assert (s["expected_responses"], s["expected_responses_unchecked"], s["expected_responses_unchecked_names"]) == (2, 0, [])
 
 
+@pytest.mark.parametrize("classic", [False, True])
+def test_a_401_test_that_checks_the_status_code_passes_the_expected_response(classic):
+    t = _coded_test("https://registry.example.com/v2/", 401, name="reg", classic=classic)
+    assert (t["checks_status_code"], t["expected_status_code"]) == (True, 401)
+    s = ea.summarize([t], [], _coded_settings("https://registry.example.com/v2@401"))
+    assert (s["expected_responses"], s["expected_responses_unchecked"], s["measurement_window_complete"]) == (1, 0, True)
+
+
+@pytest.mark.parametrize("classic", [False, True])
+def test_a_test_that_ignores_the_status_code_leaves_the_expected_response_unchecked(classic):
+    t = _ignoring_test("https://registry.example.com/v2/", 401, classic=classic)
+    # The stored code stays in the evidence, but Azure does not enforce it.
+    assert (t["checks_status_code"], t["expected_status_code"]) == (False, 401)
+    s = ea.summarize([t], [], _coded_settings("https://registry.example.com/v2@401"))
+    assert (s["expected_responses_unchecked"], s["expected_responses_unchecked_names"]) == (1, ["https://registry.example.com/v2@401"])
+    assert s["availability_tests_checking_application"] == 0
+
+
+def test_the_ignore_flag_is_read_from_the_request_element_only():
+    xml = ('<WebTest><Items><Request Url="https://app.example.com" ExpectedHttpStatusCode="401" IgnoreHttpStatusCode="False" />'
+           '</Items><Other IgnoreHttpStatusCode="true" /></WebTest>')
+    assert ea.validation({"Configuration": {"WebTest": xml}})["checks_status_code"] is True
+    assert ea.validation({"ValidationRules": {"ExpectedHttpStatusCode": 401, "IgnoreHttpStatusCode": False}})["checks_status_code"] is True
+
+
 def test_without_expected_responses_their_counts_are_null():
     s = ea.summarize([_coded_test("https://app.example.com", 200)], [], _coded_settings("https://app.example.com"))
     assert (s["expected_responses"], s["expected_responses_unchecked"], s["expected_responses_unchecked_names"]) == (0, None, None)
@@ -434,9 +535,17 @@ def test_unlisted_tests_leave_the_expected_responses_unknown():
     assert (s["expected_responses"], s["expected_responses_unchecked"], s["expected_responses_unchecked_names"]) == (1, None, None)
 
 
-def test_two_codes_for_one_url_fail_the_run(monkeypatch):
+def test_two_codes_for_one_url_make_the_setting_unusable(monkeypatch):
     monkeypatch.setenv(ea.EXPECTED_ENV, "https://app.example.com@200, https://app.example.com/@503")
     collector = ea.Collector(logging.getLogger("test"))
     settings = ea.settings_from_env(collector)
-    assert settings["expected_status_codes"] == {"https://app.example.com": 200}
+    # Neither code is kept: the first is not more likely to be the one meant.
+    assert (settings["expected_endpoints"], settings["expected_status_codes"], settings["expected_endpoints_valid"]) == (None, {}, False)
     assert [f["operation"] for f in collector.failures] == [f"config {ea.EXPECTED_ENV}"]
+    s = ea.summarize([_coded_test("https://app.example.com", 200)], [], {**SETTINGS, "lookback_days": 1, **settings})
+    assert (s["expected_endpoints"], s["expected_responses"], s["measurement_window_complete"]) == (None, None, None)
+
+
+def test_a_comma_only_or_malformed_bracket_entry_is_invalid():
+    assert ea.parse_expected_endpoints(" , , ") == ([], {}, [", ,"])
+    assert ea.parse_expected_endpoints("https://[::1/health@200")[2] == ["https://[::1/health@200"]
