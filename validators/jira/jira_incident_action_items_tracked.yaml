@@ -1,0 +1,21 @@
+key: jira_incident_action_items_tracked
+name: 'Jira Incidents: Post-mortem Action Items Assigned and On Time'
+type: AUTOMATED
+role: configuration
+source: paramify
+statement: >-
+  No incident has a post-mortem without action items, an open action item without an assignee, or
+  an action item past its due date, so lessons learned become owned, tracked work. Counts the
+  findings rollup, so it passes when no incident was collected; jira_incident_findings_rollup_present
+  proves the rollup was there to read.
+regex: '"(?<action_item_finding>postmortem_without_action_items|unassigned_action_items|overdue_action_items)":\s*[1-9]'
+rules_summary: MATCH_COUNT EQUALS 0
+validation_rules:
+- regexOperation:
+    type: MATCH_COUNT
+  criteria: EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+evidence_sets:
+- EVD-JIRA-INCIDENT-POSTMORTEMS

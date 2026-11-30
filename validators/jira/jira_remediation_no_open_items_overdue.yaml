@@ -1,0 +1,28 @@
+key: jira_remediation_no_open_items_overdue
+name: 'Jira Remediation: No Open Items Overdue'
+type: AUTOMATED
+role: configuration
+source: paramify
+statement: >-
+  At least one remediation item was selected and no open item is past its due date, so findings are
+  being resolved on schedule. Risk-accepted items that are closed are not open and do not count. An
+  empty selection fails. Fails when the summary counts are null (the search did not finish, hit the
+  cap, or the due-date field could not be resolved).
+regex: '"total":\s*(?<total>[1-9]\d*),\s*"open":\s*(?<open>\d+),\s*"closed":\s*(?<closed>\d+),\s*"open_overdue":\s*(?<open_overdue>\d+),\s*"open_unassigned":\s*(?<open_unassigned>\d+),\s*"open_without_due_date":\s*(?<open_without_due_date>\d+),\s*"open_due_date_unparseable":\s*(?<open_due_date_unparseable>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[4] EQUALS 0
+validation_rules:
+- regexOperation:
+    type: MATCH_COUNT
+  criteria: NOT_EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+- regexOperation:
+    type: MATCH_GROUP
+    groupNumber: 4
+  criteria: EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+evidence_sets:
+- EVD-JIRA-REMEDIATION-ITEMS

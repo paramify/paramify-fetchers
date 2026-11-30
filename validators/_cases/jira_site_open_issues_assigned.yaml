@@ -1,0 +1,17 @@
+validator: jira_site_open_issues_assigned
+cases:
+  - name: compliant
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"complete": true}, "summary": {"projects": {"total": 2, "by_type": {"software": 2}, "without_lead": 0}, "service_desks": 0, "issues": {"total": 5, "open": 2, "resolved": 3, "open_unassigned": 0, "by_project": {"OPS": 5}, "by_issue_type": {"Task": 5}, "by_status_category": {"done": 3, "new": 2}, "by_priority": {"Medium": 5}, "resolution_hours": {"overall": {"count": 3, "median": 4, "mean": 4, "max": 6}, "by_priority": {}}}}, "projects": [{"key": "OPS", "lead": "A Lead"}], "issues": []}}'
+  - name: no_issues_in_sample
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"complete": true}, "summary": {"projects": {"total": 2, "by_type": {"software": 2}, "without_lead": 0}, "service_desks": 0, "issues": {"total": 0, "open": 0, "resolved": 0, "open_unassigned": 0, "by_project": {"OPS": 5}, "by_issue_type": {"Task": 5}, "by_status_category": {"done": 3, "new": 2}, "by_priority": {"Medium": 5}, "resolution_hours": {"overall": {"count": 3, "median": 4, "mean": 4, "max": 6}, "by_priority": {}}}}, "projects": [{"key": "OPS", "lead": "A Lead"}], "issues": []}}'
+  - name: open_issue_unassigned
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"complete": true}, "summary": {"projects": {"total": 2, "by_type": {"software": 2}, "without_lead": 0}, "service_desks": 0, "issues": {"total": 5, "open": 2, "resolved": 3, "open_unassigned": 2, "by_project": {"OPS": 5}, "by_issue_type": {"Task": 5}, "by_status_category": {"done": 3, "new": 2}, "by_priority": {"Medium": 5}, "resolution_hours": {"overall": {"count": 3, "median": 4, "mean": 4, "max": 6}, "by_priority": {}}}}, "projects": [{"key": "OPS", "lead": "A Lead"}], "issues": []}}'
+  - name: issue_search_failed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"complete": true}, "summary": {"projects": {"total": 2, "by_type": {"software": 2}, "without_lead": 0}, "service_desks": 0, "issues": {"total": null, "open": null, "resolved": null, "open_unassigned": null, "by_project": null, "by_issue_type": null, "by_status_category": null, "by_priority": null, "resolution_hours": null}}, "projects": [{"key": "OPS", "lead": "A Lead"}], "issues": []}}'
+  - name: key_renamed_upstream
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"complete": true}, "summary": {"projects": {"total": 2, "by_type": {"software": 2}, "without_lead": 0}, "service_desks": 0, "issues": {"total": 5, "open": 2, "resolved": 3, "unassigned_open": 0, "by_project": {"OPS": 5}, "by_issue_type": {"Task": 5}, "by_status_category": {"done": 3, "new": 2}, "by_priority": {"Medium": 5}, "resolution_hours": {"overall": {"count": 3, "median": 4, "mean": 4, "max": 6}, "by_priority": {}}}}, "projects": [{"key": "OPS", "lead": "A Lead"}], "issues": []}}'

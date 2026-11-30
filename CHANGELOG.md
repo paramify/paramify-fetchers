@@ -11,6 +11,19 @@ schemas and the `paramify` CLI — not the internal code.
 ## [Unreleased]
 ### Added
 
+- **Fourteen validators for six evidence sets that had none.** Jira incident post-mortems:
+  `jira_incidents_resolved_have_postmortems`, `jira_incident_action_items_tracked`, `jira_incidents_reported_on_time`
+  and `jira_incident_findings_rollup_present`. Jira site inventory: `jira_site_projects_have_leads` and
+  `jira_site_open_issues_assigned`. Jira remediation items: `jira_remediation_open_items_owned_and_dated` and
+  `jira_remediation_no_open_items_overdue`, which fail on an empty selection. Entra sign-in logs:
+  `entra_sign_in_logs_all_successful_sign_ins_mfa` and `entra_sign_in_logs_service_principal_sign_ins_read`. Azure zone
+  redundancy: `azure_zone_redundancy_capable_resources_all_zone_redundant` and
+  `azure_zone_redundancy_resources_in_zone_regions`. GitHub access review:
+  `github_access_review_no_outside_collaborators_with_write` and `github_access_review_repository_admins_owners_only`.
+  `collection_succeeded` and `azure_collection_succeeded` now also cover these six sets.
+
+### Added
+
 - **`azure_attack_simulation_training` 0.1.0: phishing simulations and the training they assign.** Reads Defender
   for Office 365 Attack Simulation Training through Microsoft Graph (`AttackSimulation.Read.All`): every simulation,
   the users of each simulation in the lookback (92 days by default), and the simulation coverage, training coverage
