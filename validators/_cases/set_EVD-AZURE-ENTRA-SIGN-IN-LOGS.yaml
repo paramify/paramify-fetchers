@@ -1,0 +1,9 @@
+evidence_set: EVD-AZURE-ENTRA-SIGN-IN-LOGS
+cases:
+  - name: compliant
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"all_successful_sign_ins_multi_factor": true, "multi_factor_percentage": 100, "sign_in_logs_read": true, "sign_ins": 120, "sign_ins_failed": 10, "sign_ins_succeeded": 110, "succeeded_multi_factor": 110, "succeeded_single_factor": 0, "workspaces_collected": 1}}}'
+
+  - name: collection_failed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 1, "status": "failed"}, "payload": {}}'
