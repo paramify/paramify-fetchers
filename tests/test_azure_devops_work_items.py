@@ -1528,6 +1528,15 @@ def test_age_based_sla_by_priority(tmp_path, monkeypatch):
     assert work_item(evidence, 101)["sla_days"] is None and work_item(evidence, 101)["past_sla"] is None
 
 
+def test_a_removed_security_item_is_not_finished_past_its_sla(tmp_path, monkeypatch):
+    monkeypatch.setenv(mod.SLA_DAYS_ENV, "1=10, 3=30")
+    removed = item(204, "Bug", "Removed", tags="Security", **{"Microsoft.VSTS.Common.Priority": 1})
+    _, evidence, _, _, _ = run(tmp_path, with_items(FakeADO(), {204: removed}, {204: [update(1, "New", "Removed", ago(days=5))]}))
+    s = evidence["summary"]
+    # 204 is a Removed bug aged past its SLA: cancelled, not finished.
+    assert work_item(evidence, 204)["past_sla"] is True and s["security_items_finished_past_sla"] == [203]
+
+
 def test_age_based_sla_by_severity_matches_the_leading_number_or_the_whole_value(tmp_path, monkeypatch):
     monkeypatch.setenv(mod.SLA_FIELD_ENV, "Severity")
     monkeypatch.setenv(mod.SLA_DAYS_ENV, "2=60")
