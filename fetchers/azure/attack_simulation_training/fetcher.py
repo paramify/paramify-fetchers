@@ -183,7 +183,8 @@ def coverage(rows: Optional[List[Dict[str, Any]]], start: datetime) -> Tuple[Opt
         "users_simulated_in_lookback": simulated,
         "users_simulated_percentage": percentage(simulated, len(rows)),
         "users_not_simulated_in_lookback": len(missed),
-        "users_never_simulated": sum(1 for row in rows if not row.get("simulationCount")),
+        "users_never_simulated": sum(1 for row in rows if row.get("simulationCount") == 0 or (
+            row.get("simulationCount") is None and row.get("latestSimulationDateTime") is None)),
     }
 
 
@@ -213,11 +214,9 @@ def training(rows: Optional[List[Dict[str, Any]]]) -> Tuple[Optional[List[Dict[s
     }
 
 
-def offenders(rows: Optional[List[Dict[str, Any]]]) -> Tuple[Optional[List[Dict[str, Any]]], Dict[str, Any]]:
-    if rows is None:
-        return None, {"repeat_offenders": None}
-    listed = [{**user_of(row), "repeat_offence_count": row.get("repeatOffenceCount")} for row in rows]
-    return by_user(listed), {"repeat_offenders": len(listed)}
+def offenders(rows: Optional[List[Dict[str, Any]]]) -> Dict[str, Any]:
+    # Counted only: who fell for phishing repeatedly is staff-performance data the KSI doesn't need.
+    return {"repeat_offenders": None if rows is None else len(rows)}
 
 
 def collect(client: AzureRestClient, collector: Collector, now: Optional[datetime] = None) -> tuple:
@@ -255,7 +254,7 @@ def collect(client: AzureRestClient, collector: Collector, now: Optional[datetim
 
     not_simulated, coverage_summary = coverage(rows["simulation_coverage_report"], start)
     overdue, training_summary = training(rows["training_coverage_report"])
-    repeat, repeat_summary = offenders(rows["repeat_offenders_report"])
+    repeat_summary = offenders(rows["repeat_offenders_report"])
     summary = {
         "simulation_list": status,
         **statuses,
@@ -271,7 +270,6 @@ def collect(client: AzureRestClient, collector: Collector, now: Optional[datetim
         "simulations": sims,
         "users_not_simulated_in_lookback": not_simulated,
         "users_with_overdue_training": overdue,
-        "repeat_offenders": repeat,
     }
     logger.info("Read %s simulation(s); simulation list %s", len(sims) if sims is not None else "no", status)
     return results, summary

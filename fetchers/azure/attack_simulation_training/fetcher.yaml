@@ -75,9 +75,9 @@ evidence_set:
     - Microsoft Graph GET /security/attackSimulation/simulations/{id}/report/simulationUsers (per simulation in the lookback) — each targeted user's events (delivered, clicked and so on), whether they were compromised or reported the message, and their assigned and completed training
     - Microsoft Graph GET /reports/security/getAttackSimulationSimulationUserCoverage — per user, how many simulations they received and when the latest was
     - Microsoft Graph GET /reports/security/getAttackSimulationTrainingUserCoverage — per user, each training assigned with its status and dates
-    - Microsoft Graph GET /reports/security/getAttackSimulationRepeatOffenders — the users Microsoft counts as repeat offenders, with how many times each was compromised
+    - Microsoft Graph GET /reports/security/getAttackSimulationRepeatOffenders — how many users Microsoft counts as repeat offenders (counted only; no names are kept)
 
-    Output: azure_attack_simulation_training_<tenant>.json — every simulation, with user counts for those in the lookback, and up to 1000 each of the users not simulated in the lookback, the users with overdue training and the repeat offenders.
+    Output: azure_attack_simulation_training_<tenant>.json — every simulation, with user counts for those in the lookback, and up to 1000 each of the users not simulated in the lookback and the users with overdue training.
 
     Summary fields:
 
@@ -107,7 +107,7 @@ evidence_set:
     - users_simulated_in_lookback — Number of listed users whose latest simulation was at or after window_start; null unless simulation_coverage_report is read
     - users_simulated_percentage — Percentage of listed users simulated in the lookback = users_simulated_in_lookback / users_in_coverage_report × 100 (a whole number, 0–100); null when users_in_coverage_report is 0 or null
     - users_not_simulated_in_lookback — Number of listed users with no simulation at or after window_start, never-simulated users included; up to 1000 are listed; null unless simulation_coverage_report is read
-    - users_never_simulated — Number of listed users with no simulation at all; null unless simulation_coverage_report is read
+    - users_never_simulated — Number of listed users with no simulation at all: a simulation count of 0, or no count and no latest simulation; null unless simulation_coverage_report is read
 
     Was the assigned training completed?
     - simulation_users_assigned_training — Number of targeted users in the lookback's simulations who were assigned training, added up across simulations; null when simulation_users_targeted is null
@@ -123,4 +123,4 @@ evidence_set:
     - users_with_overdue_training — Number of users with at least one overdue training; up to 1000 are listed with the trainings' names; null unless training_coverage_report is read
 
     Who keeps falling for simulations?
-    - repeat_offenders — Number of users the repeat offenders report lists (compromised by simulations repeatedly, as Microsoft counts it); up to 1000 are listed with their repeat offence count; null unless repeat_offenders_report is read
+    - repeat_offenders — Number of users the repeat offenders report lists (compromised by simulations repeatedly, as Microsoft counts it); the users aren't listed, only counted; null unless repeat_offenders_report is read

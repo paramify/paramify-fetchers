@@ -210,7 +210,9 @@ def test_reads_every_report_and_answers_the_three_questions(graph, tmp_path, ass
     assert [u["user_id"] for u in results["users_not_simulated_in_lookback"]] == ["u3", "u5"]
     assert results["users_with_overdue_training"] == [
         {"user_id": "u3", "display_name": "User u3", "email": "u3@contoso.test", "overdue_trainings": ["Course 0"]}]
-    assert [(u["user_id"], u["repeat_offence_count"]) for u in results["repeat_offenders"]] == [("u1", 2), ("u3", 3)]
+    # Repeat offenders are counted only: no list, and no offender's name anywhere in the results.
+    assert set(results) == {"simulations", "users_not_simulated_in_lookback", "users_with_overdue_training"}
+    assert "repeatOffenceCount" not in json.dumps(evidence) and "repeat_offence_count" not in json.dumps(evidence)
 
 
 def test_every_collection_is_read_to_its_last_page(graph, tmp_path):
@@ -277,7 +279,7 @@ def test_an_empty_tenant_reads_real_zeros(graph, tmp_path):
         "users_simulated_percentage", "simulation_training_completion_percentage", "training_completion_percentage",
     }
     assert evidence["results"] == {"simulations": [], "users_not_simulated_in_lookback": [],
-                                   "users_with_overdue_training": [], "repeat_offenders": []}
+                                   "users_with_overdue_training": []}
 
 
 def test_a_failed_later_page_leaves_that_report_null_not_partial(graph, tmp_path):
@@ -357,9 +359,16 @@ def test_lookback_is_capped_and_a_bad_one_fails_the_run(graph, tmp_path, monkeyp
 def test_user_lists_are_capped_but_counted_in_full(graph, tmp_path, monkeypatch):
     monkeypatch.setattr(ast_fetcher, "USER_LIST_LIMIT", 1)
     _, evidence = run(tmp_path)
-    assert evidence["summary"]["repeat_offenders"] == 2 and len(evidence["results"]["repeat_offenders"]) == 1
     assert evidence["summary"]["users_not_simulated_in_lookback"] == 2
     assert len(evidence["results"]["users_not_simulated_in_lookback"]) == 1
+
+
+def test_a_missing_simulation_count_with_a_latest_simulation_is_not_never_simulated(graph, tmp_path):
+    graph.routes[SIM_COVERAGE] = [[coverage_row("u1", None, ago(2)), coverage_row("u2", None, None),
+                                   coverage_row("u3", 0, None)]]
+    _, evidence = run(tmp_path)
+    assert evidence["summary"]["users_never_simulated"] == 2
+    assert evidence["summary"]["users_simulated_in_lookback"] == 1
 
 
 @pytest.mark.parametrize("exc, refused", [
