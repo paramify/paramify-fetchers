@@ -58,6 +58,13 @@ schemas and the `paramify` CLI — not the internal code.
   summary fields cover tagged, typed and path-selected items together; the `tagged_items_*` fields are unchanged.
   The fetcher now also maps to KSI-CMT-RVP.
 
+- **`azure_collection_succeeded` now covers five more Azure evidence sets.** It is listed against
+  `EVD-AZURE-FUNCAPP-CONFIG` (`azure_function_app_configuration`), `EVD-AZURE-ZONE-REDUNDANCY`
+  (`azure_zone_redundancy`), `EVD-AZURE-DEFENDER-VULNERABILITY-FINDINGS` (`azure_defender_vulnerability_findings`),
+  `EVD-AZURE-ENTRA-SIGN-IN-LOGS` (`azure_entra_sign_in_logs`) and `EVD-AZURE-DEVOPS-AUDIT-STREAMS`
+  (`azure_devops_audit_streams`), so a failed run of any of these fetchers fails its evidence set. Its regex,
+  statement and rules are unchanged.
+
 ## [0.8.0-beta] - 2026-11-30
 ### Changed
 
