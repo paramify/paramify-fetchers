@@ -7,6 +7,7 @@ import os
 import re
 import sys
 from collections import Counter
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 from functools import partial
 from pathlib import Path
@@ -16,7 +17,6 @@ from typing import (
     Dict,
     Iterable,
     List,
-    NamedTuple,
     Optional,
     Pattern,
     Sequence,
@@ -191,9 +191,15 @@ def emergency_types(types: Sequence[str]) -> List[str]:
     return named_types(EMERGENCY_TYPES_ENV, types, "still need its approval before the change", none=True)
 
 
-def security_types(types: Sequence[str]) -> List[str]:
-    """Selected types whose items are security work, whatever their tags; none by default."""
-    return named_types(SECURITY_TYPES_ENV, types, "never count as security work", none=True)
+def security_types() -> List[str]:
+    """Types whose items are security work whatever their tags, as configured; none by default. They are queried on
+    their own, so naming one never makes it a change type."""
+    raw = (os.environ.get(SECURITY_TYPES_ENV) or "").strip()
+    named: Dict[str, str] = {}
+    for name in ([] if raw.lower() == "none" else raw.split(",")):
+        if name.strip():
+            named.setdefault(name.strip().lower(), name.strip())
+    return list(named.values())
 
 
 def security_paths(env: str) -> List[str]:
@@ -642,7 +648,8 @@ def project_types(client: DevOpsClient, pid: str) -> Dict[str, Dict[str, Any]]:
     return types
 
 
-class Selection(NamedTuple):
+@dataclass(frozen=True)
+class Selection:
     types: List[str]
     tags: List[str]
     approval_states: List[str]
@@ -656,9 +663,9 @@ class Selection(NamedTuple):
     emergency_types: Sequence[str] = ()
     changeset_inclusions: Sequence[str] = ()
     security_types: Sequence[str] = ()
-    security_paths: Dict[str, Sequence[str]] = {}
+    security_paths: Dict[str, Sequence[str]] = field(default_factory=dict)
     sla_field: str = "priority"
-    sla_days: Dict[str, int] = {}
+    sla_days: Dict[str, int] = field(default_factory=dict)
     stale_days: Optional[int] = None
     emergency_days: Optional[int] = None
 
@@ -672,6 +679,9 @@ def project_paths(selection: Selection, pname: str) -> Dict[str, List[str]]:
 def query(types: Dict[str, Dict[str, Any]], pname: str, selection: Selection, days: int) -> str:
     present = [types[t.lower()]["name"] for t in selection.types if t.lower() in types]
     chosen = [f"[System.WorkItemType] IN ({', '.join(wiql_text(t) for t in present)})"] if present else []
+    # Security types get their own clause, so their items are never selected as change items.
+    security = [types[t.lower()]["name"] for t in selection.security_types if t.lower() in types]
+    chosen += [f"[System.WorkItemType] IN ({', '.join(wiql_text(t) for t in security)})"] if security else []
     chosen += [f"[System.Tags] CONTAINS {wiql_text(t)}" for t in selection.tags]
     chosen += [f"[{PATH_FIELDS[kind]}] UNDER {wiql_text(p)}"
                for kind, paths in project_paths(selection, pname).items() for p in paths]
@@ -699,9 +709,9 @@ def item_record(raw: Dict[str, Any], pname: str, types: Dict[str, Dict[str, Any]
     tags = [t.strip() for t in str(fields.get("System.Tags") or "").split(";") if t.strip()]
     selected = (["type"] if str(kind).lower() in {t.lower() for t in selection.types} else []) + \
         (["tag"] if {t.lower() for t in tags} & {t.lower() for t in selection.tags} else []) + \
+        (["security_type"] if str(kind).lower() in {t.lower() for t in selection.security_types} else []) + \
         [k for k, ref in PATH_FIELDS.items() if any(under(fields.get(ref), p) for p in selection.security_paths.get(k, ()))]
-    security = any(k in selected for k in ("tag", *PATH_FIELDS)) or \
-        ("type" in selected and str(kind).lower() in {t.lower() for t in selection.security_types})
+    security = any(k in selected for k in ("tag", "security_type", *PATH_FIELDS))
     dates = {key: iso(when(fields.get(name))) for key, name in DATES.items()}
     planned = next((dates[k] for k in PLANNED if dates[k]), None)
     is_open = None if category is None else category.lower() not in DONE_CATEGORIES
@@ -754,18 +764,21 @@ def timing(item: Dict[str, Any], now: datetime) -> None:
 def collect_project(client: DevOpsClient, collector: DevOpsCollector, project: Dict[str, Any], selection: Selection,
                     days: int, now: datetime) -> Tuple[Dict[str, Any], List[Dict[str, Any]]]:
     pid, pname = project["id"], project["name"]
-    record: Dict[str, Any] = {"id": pid, "name": pname, "work_item_types_missing": None, "work_items": None,
-                              "states_by_type": None, "undefined_states": None, "approval_field_types_missing": None}
+    record: Dict[str, Any] = {"id": pid, "name": pname, "work_item_types_missing": None,
+                              "security_types_missing": None, "work_items": None, "states_by_type": None,
+                              "undefined_states": None, "approval_field_types_missing": None}
     types = call(collector, f"wit.workitemtypes.list({pname})", SCOPE_WORK, lambda: project_types(client, pid))
     if types is None:
         return record, []
     record["work_item_types_missing"] = [t for t in selection.types if t.lower() not in types]
+    record["security_types_missing"] = [t for t in selection.security_types if t.lower() not in types]
     if selection.approval_field:
         defined = [types[t.lower()] for t in selection.approval_types if t.lower() in types]
         record["approval_field_types_missing"] = None if any(t["fields"] is None for t in defined) else \
             [t["name"] for t in defined if selection.approval_field.lower() not in t["fields"]]
     if not selection.tags and not any(project_paths(selection, pname).values()) and \
-            len(record["work_item_types_missing"]) == len(selection.types):
+            len(record["work_item_types_missing"]) == len(selection.types) and \
+            len(record["security_types_missing"]) == len(selection.security_types):
         record.update(work_items=0, states_by_type={}, undefined_states=[])
         return record, []
     found = call(collector, f"wit.wiql({pname})", SCOPE_WORK, lambda: client.post(
@@ -1033,6 +1046,7 @@ def summarize(items: List[Dict[str, Any]], projects: List[Dict[str, Any]], liste
         "tagged_items_open_unassigned": known(ids_of(i for i in tagged_open if not i["assigned_to"])),
         "tagged_items_open_without_planned_date": known(sum(1 for i in tagged_open if not i["planned_date"])),
         "security_types": list(selection.security_types),
+        "security_types_missing": known(sorted({t for p in projects for t in p["security_types_missing"] or []})),
         "security_area_paths": list(selection.security_paths.get("area", ())),
         "security_iteration_paths": list(selection.security_paths.get("iteration", ())),
         "security_paths_unmatched": known([p for kind, paths in selection.security_paths.items() for p in paths
@@ -1061,15 +1075,17 @@ def collect(client: DevOpsClient, collector: DevOpsCollector) -> Tuple[Dict[str,
     selection = Selection(types, csv_config(TAGS_ENV, DEFAULT_TAGS),
                           csv_config(APPROVAL_STATES_ENV, DEFAULT_APPROVAL_STATES), approval_pattern(),
                           approval_types(types), approval_mentions(), *approval_field_settings(),
-                          emergency_types(types), security_types=security_types(types),
+                          emergency_types(types), security_types=security_types(),
                           security_paths={"area": security_paths(SECURITY_AREAS_ENV),
                                           "iteration": security_paths(SECURITY_ITERATIONS_ENV)},
                           sla_field=choice(SLA_FIELD_ENV, tuple(SLA_FIELDS)), sla_days=sla_days(),
                           stale_days=stale_days(), emergency_days=whole_days(EMERGENCY_DAYS_ENV))
-    if not selection.types and not selection.tags and not any(selection.security_paths.values()):
-        raise ValueError(f"{TYPES_ENV}, {TAGS_ENV} and the security paths are all empty, so no work item is selected")
+    if not selection.types and not selection.tags and not selection.security_types and \
+            not any(selection.security_paths.values()):
+        raise ValueError(f"{TYPES_ENV}, {TAGS_ENV} and the security types and paths are all empty, so no work item "
+                         "is selected")
     scope = ChangesetScope.from_env()
-    selection = selection._replace(changeset_inclusions=scope.patterns)
+    selection = replace(selection, changeset_inclusions=scope.patterns)
     checks = check_inclusions(client, collector, scope)
     if not all(c["readable"] for c in checks):
         # A refused changeset can't be told from lost access to included code, so nothing is judged.
@@ -1085,7 +1101,7 @@ def collect(client: DevOpsClient, collector: DevOpsCollector) -> Tuple[Dict[str,
                                partial(collect_project, client, collector, project, selection, days, now))
         if done is None:
             projects.append({"id": project.get("id"), "name": project.get("name"), "work_item_types_missing": None,
-                             "work_items": None, "states_by_type": None, "undefined_states": None,
+                             "security_types_missing": None, "work_items": None, "states_by_type": None, "undefined_states": None,
                              "approval_field_types_missing": None})
             continue
         projects.append(done[0])

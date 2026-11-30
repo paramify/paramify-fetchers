@@ -231,7 +231,7 @@ def with_items(fake, extra, updates=None, comments=None):
 def test_fetcher_yaml_follows_the_shape():
     spec_ = yaml.safe_load((FETCHER_DIR / "fetcher.yaml").read_text())
     assert spec_["name"] == mod.NAME and spec_["version"] == "0.6.0" and spec_["category"] == "azure"
-    assert spec_["ksis"] == ["KSI-CMT-LMC", "KSI-PIY-RES"]
+    assert spec_["ksis"] == ["KSI-CMT-LMC", "KSI-PIY-RES", "KSI-CMT-RVP"]
     assert spec_["evidence_set"]["reference_id"] == "EVD-AZURE-DEVOPS-WORK-ITEMS"
     config = spec_["config_schema"]
     assert {k: v["env"] for k, v in config.items()} == {
@@ -1505,13 +1505,54 @@ def test_paths_alone_select_work_items(tmp_path, monkeypatch):
 
 
 def test_a_security_type_makes_its_items_security_work(tmp_path, monkeypatch):
-    monkeypatch.setenv(mod.TYPES_ENV, "Change Request,Bug")
     monkeypatch.setenv(mod.SECURITY_TYPES_ENV, "bug")
     monkeypatch.setenv(mod.TAGS_ENV, "none")
-    _, evidence, _, _, _ = run(tmp_path)
+    _, evidence, _, fake, _ = run(tmp_path)
+    wiql = next(body["query"] for _, path, _, body in fake.calls if path.endswith("/wiql"))
+    assert "[System.WorkItemType] IN ('Change Request') OR [System.WorkItemType] IN ('Bug')" in wiql
     s = evidence["summary"]
-    assert s["security_types"] == ["Bug"] and s["security_items"] == 2 and s["tagged_items_open"] == 0
-    assert work_item(evidence, 201)["security"] and not work_item(evidence, 101)["security"]
+    assert s["security_types"] == ["bug"] and s["security_types_missing"] == []
+    assert s["security_items"] == 2 and s["tagged_items_open"] == 0 and s["change_items"] == 3
+    assert work_item(evidence, 201)["selected_by"] == ["security_type"] and work_item(evidence, 201)["security"]
+    assert not work_item(evidence, 101)["security"]
+
+
+CHANGE_FIGURES = ("change_items", "finished_change_items_approved_percentage",
+                  "finished_change_items_without_approval", "finished_change_items_without_linked_change")
+
+
+def test_a_security_type_outside_the_change_types_enters_no_change_figure(tmp_path, monkeypatch):
+    _, before, _, _, _ = run(tmp_path)
+    monkeypatch.setenv(mod.SECURITY_TYPES_ENV, "Bug")
+    _, after, _, _, _ = run(tmp_path)
+    assert [after["summary"][k] for k in CHANGE_FIGURES] == [3, 50, [103], [103]]
+    assert [before["summary"][k] for k in CHANGE_FIGURES] == [3, 50, [103], [103]]
+    assert work_item(after, 203)["selected_by"] == ["tag", "security_type"]
+    assert not work_item(after, 203)["approval_required"]
+
+
+def test_a_type_named_in_both_settings_is_change_and_security_work(tmp_path, monkeypatch):
+    monkeypatch.setenv(mod.TYPES_ENV, "Change Request,Bug")
+    monkeypatch.setenv(mod.SECURITY_TYPES_ENV, "Bug")
+    _, evidence, _, _, _ = run(tmp_path)
+    assert work_item(evidence, 203)["selected_by"] == ["type", "tag", "security_type"]
+    assert evidence["summary"]["change_items"] == 5
+
+
+def test_a_security_type_no_project_defines_is_listed_not_bad_config(tmp_path, monkeypatch):
+    monkeypatch.setenv(mod.TYPES_ENV, "none")
+    monkeypatch.setenv(mod.TAGS_ENV, "none")
+    monkeypatch.setenv(mod.SECURITY_TYPES_ENV, "Vulnerability, Bug")
+    code, evidence, _, fake, _ = run(tmp_path)
+    wiql = next(body["query"] for _, path, _, body in fake.calls if path.endswith("/wiql"))
+    assert code == 0 and "[System.WorkItemType] IN ('Bug')" in wiql and "Vulnerability" not in wiql
+    assert evidence["summary"]["security_types_missing"] == ["Vulnerability"]
+    assert evidence["summary"]["change_items"] == 0 and evidence["summary"]["security_items"] == 2
+
+
+def test_selection_defaults_are_not_shared():
+    one, two = (mod.Selection([], [], [], mod.approval_pattern(), [], False) for _ in range(2))
+    assert one.sla_days is not two.sla_days and one.security_paths is not two.security_paths
 
 
 def test_age_based_sla_by_priority(tmp_path, monkeypatch):
@@ -1578,7 +1619,7 @@ def test_an_unread_history_leaves_stale_unknown(tmp_path, monkeypatch):
     {mod.SLA_DAYS_ENV: "1:30"}, {mod.SLA_DAYS_ENV: "1=0"}, {mod.SLA_DAYS_ENV: "=30"},
     {mod.SLA_FIELD_ENV: "risk", mod.SLA_DAYS_ENV: "1=30"}, {mod.STALE_DAYS_ENV: "0"}, {mod.STALE_DAYS_ENV: "soon"},
     {mod.EMERGENCY_DAYS_ENV: "0"}, {mod.EMERGENCY_DAYS_ENV: "2.5"},
-    {mod.SECURITY_TYPES_ENV: "Vulnerability"}, {mod.SECURITY_ITERATIONS_ENV: "Web\\\\Security"},
+    {mod.SECURITY_ITERATIONS_ENV: "Web\\\\Security"},
 ])
 def test_bad_security_settings_fail_with_bad_config(tmp_path, monkeypatch, settings):
     for name, value in settings.items():
