@@ -18,6 +18,8 @@ schemas and the `paramify` CLI — not the internal code.
   starting processes. The output, its file name, the IAM actions and the failure codes are unchanged, except that an
   unknown `fedramp_pack` now reports `bad_config`. It needs the `aws` extra (boto3), which the Docker image already
   installs.
+- **`aws_config_conformance_packs` reads `FEDRAMP_PACK` from `.env`.** The shell script read it before loading `.env`,
+  so a value there was ignored; it now selects the pack. A value already set in the environment still wins.
 
 ## [0.8.0-beta] - 2026-11-30
 ### Changed

@@ -523,9 +523,11 @@ def session_and_client():
     # The runner maps target.region to AWS_DEFAULT_REGION; pin it so an ambient
     # AWS_REGION cannot override a manifest target.
     region = os.environ.get("AWS_DEFAULT_REGION") or os.environ.get("AWS_REGION") or session.region_name
+    # Adaptive: the RULE_WORKERS threads share this client, so its rate limiter slows them all
+    # when Config throttles, instead of each spending the retry quota until rules stop early.
     config = Config(
         region_name=region,
-        retries={"mode": "standard", "max_attempts": 8},
+        retries={"mode": "adaptive", "max_attempts": 8},
         connect_timeout=30,
         read_timeout=120,
         max_pool_connections=RULE_WORKERS + 2,
