@@ -1,6 +1,6 @@
 name: aws_secrets_manager_rotation
-version: 0.2.0
-description: For each Secrets Manager secret in the region, reports automatic rotation status, rotation interval in days, last-rotated date, and the KMS key used to encrypt the secret.
+version: 0.3.0
+description: For each Secrets Manager secret in the region, reports automatic rotation status, rotation interval in days, last-rotated date, last-changed and created dates, and the KMS key used to encrypt the secret. Last-changed is the only record of a manual rotation.
 category: aws
 
 supports_targets: true

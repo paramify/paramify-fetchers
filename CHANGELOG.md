@@ -9,6 +9,12 @@ is the public API surface — the `fetcher.yaml` / category / manifest / envelop
 schemas and the `paramify` CLI — not the internal code.
 
 ## [Unreleased]
+### Changed
+
+- **`aws_secrets_manager_rotation` 0.3.0: last-changed and created dates.** Each secret now carries
+  `last_changed_date` and `created_date`. `last_rotated_date` is only set by Secrets Manager automatic rotation, so
+  a secret rotated by hand reported `null` and read as never rotated; `last_changed_date` is the record of that
+  manual rotation. It also moves when tags or the description change, so it is the latest date the last rotation could have happened.
 
 ## [0.8.0-beta] - 2026-11-30
 ### Changed
