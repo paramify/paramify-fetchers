@@ -257,8 +257,13 @@ def wait_for_jobs(
 
     The same rules as wait_for_job, applied to every job in one poll loop: each
     round reads every unfinished job, then sleeps once. Waiting on N jobs takes
-    as long as the slowest, not their sum. `timeout` applies to each job, counted
-    from the start of the wait.
+    as long as the slowest, not their sum.
+
+    `timeout` applies to each job on its own clock, so a job is not timed out
+    for waiting in the server's queue behind ours. A job's clock starts when it
+    is first seen out of QUEUED, or when every job listed before it has left the
+    wait, whichever is first. The first job's starts with the wait, and no wait
+    lasts longer than one timeout per job.
 
     Returns {job_id: (last job seen, timed_out, error)}. A read that fails after
     the client's own retries ends the wait for that job only: it is reported as
@@ -267,9 +272,9 @@ def wait_for_jobs(
     job, timed_out, error)` fires as each job leaves the wait, in the order they
     leave it, so a caller can record each outcome as soon as it is known.
     """
-    deadline = pipelines.now() + timeout
     delay = _POLL_FIRST
     pending = list(dict.fromkeys(job_ids))
+    started: Dict[str, float] = {pending[0]: pipelines.now()} if pending else {}
     last_status: Dict[str, Any] = {}
     last_job: Dict[str, Dict[str, Any]] = {}
     results: Dict[str, Tuple[Optional[Dict[str, Any]], bool, Optional[PipelineError]]] = {}
@@ -296,12 +301,17 @@ def wait_for_jobs(
             if status in TERMINAL or is_blocked(job):
                 pending.remove(job_id)
                 finish(job_id, job, False, None)
+            elif status != JOB_QUEUED:
+                started.setdefault(job_id, pipelines.now())
+        now = pipelines.now()
+        # Timed out: the next poll would come after the job's deadline.
+        for job_id in [j for j in pending if j in started and now + delay > started[j] + timeout]:
+            pending.remove(job_id)
+            finish(job_id, last_job[job_id], True, None)
         if not pending:
             break
-        if pipelines.now() + delay > deadline:
-            for job_id in pending:
-                finish(job_id, last_job[job_id], True, None)
-            break
+        # Nothing of ours is ahead of the first unfinished job any more.
+        started.setdefault(pending[0], now)
         pipelines.sleep(delay)
         delay = min(delay * _POLL_BACKOFF, _POLL_MAX)
     return results

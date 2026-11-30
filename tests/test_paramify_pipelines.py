@@ -297,3 +297,21 @@ def test_wait_for_job_still_raises_a_failed_read():
     p = _Polls({"a": [pl.PipelineError("HTTP 500")]})
     with pytest.raises(pl.PipelineError):
         pl.wait_for_job(p, "a", timeout=300)
+
+
+def test_a_job_queued_behind_another_gets_its_own_timeout():
+    """If the server runs jobs one at a time, the second one's wait in the queue
+    does not count against it."""
+    p = _Polls({"a": ["RUNNING"] * 4 + ["COMPLETED"], "b": ["QUEUED"] * 5 + ["RUNNING", "COMPLETED"]})
+    results = pl.wait_for_jobs(p, ["a", "b"], timeout=60)
+    assert results["b"][0]["status"] == "COMPLETED" and results["b"][1] is False
+    # Longer than one timeout from the start of the wait.
+    assert p.clock > 60
+
+
+def test_a_job_stuck_in_the_queue_still_times_out():
+    """Its clock starts once nothing of ours is ahead of it, so the wait is bounded."""
+    p = _Polls({"a": ["RUNNING"], "b": ["QUEUED"]})
+    results = pl.wait_for_jobs(p, ["a", "b"], timeout=60)
+    assert results["a"][1] is True and results["b"][1] is True
+    assert p.clock <= 2 * 60

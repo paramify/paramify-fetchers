@@ -16,7 +16,9 @@ schemas and the `paramify` CLI — not the internal code.
   processing jobs queued first, then all the jobs are polled together. A run that sends to several assessments waits as
   long as its slowest job instead of the sum of them, and the next assessment's reports no longer wait on the previous
   job. Each job's outcome is still written to `_intake_log.json` as soon as it settles, and `--wait-timeout` still
-  applies to each job. Job status lines now follow all the upload lines instead of each assessment's own.
+  applies to each job: its clock starts once the job leaves the server's queue or every job before it has settled, so
+  a job is not timed out for waiting behind another of the run's jobs. A process reply with no job id is now recorded
+  as a failed job. Job status lines now follow all the upload lines instead of each assessment's own.
 
 ## [0.8.0-beta] - 2026-11-30
 ### Changed

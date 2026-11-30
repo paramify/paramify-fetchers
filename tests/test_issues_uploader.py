@@ -502,6 +502,65 @@ def test_jobs_already_queued_are_waited_on_after_a_halt(tmp_path):
     assert summary["assessments"][0]["job"]["status"] == "COMPLETED"
 
 
+def test_jobs_with_no_id_are_each_recorded_as_failed(tmp_path):
+    """A process reply that is not JSON leaves no job id; two of them must not
+    collapse into one entry and drop an assessment."""
+    class Bodyless(FakeClient):
+        def process(self, assessment_id, artifact_ids, operation):
+            super().process(assessment_id, artifact_ids, operation)
+            return {}
+
+    run_dir = make_run(tmp_path, [{"name": "a.csv"}, {"name": "b.csv", "assessment_id": OTHER}])
+    client = Bodyless()
+    events = []
+    summary = run_upload(run_dir, client, on_event=events.append)
+    assert summary["jobs_failed"] == 2 and not summary["ok"]
+    assert all("no job id" in a["job"]["poll_error"] for a in summary["assessments"])
+    assert sorted(e["assessment_id"] for e in events if e["event"] == "job_complete") == sorted([ASSESSMENT, OTHER])
+    assert client.polls == 0
+
+
+def test_a_job_still_running_at_the_timeout_fails_the_run(tmp_path):
+    run_dir = make_run(tmp_path, [{"name": "a.csv"}, {"name": "b.csv", "assessment_id": OTHER}])
+    client = PerJobClient({"job-1": ["IN_PROGRESS"], "job-2": ["COMPLETED"]})
+    summary = run_upload(run_dir, client, wait_timeout=60)
+    by_aid = {a["assessment_id"]: a["job"] for a in summary["assessments"]}
+    assert by_aid[ASSESSMENT]["timed_out"] is True and "timed_out" not in by_aid[OTHER]
+    assert summary["jobs_failed"] == 1 and not summary["ok"]
+
+
+def test_a_poll_error_marks_only_that_assessments_job(tmp_path):
+    class OneUnreadable(PerJobClient):
+        def get_job(self, job_id):
+            if job_id == "job-1":
+                raise uploader.PipelineError("read job failed (HTTP 500)")
+            return super().get_job(job_id)
+
+    run_dir = make_run(tmp_path, [{"name": "a.csv"}, {"name": "b.csv", "assessment_id": OTHER}])
+    summary = run_upload(run_dir, OneUnreadable({"job-2": ["IN_PROGRESS", "COMPLETED"]}))
+    by_aid = {a["assessment_id"]: a["job"] for a in summary["assessments"]}
+    assert "HTTP 500" in by_aid[ASSESSMENT]["poll_error"]
+    assert by_aid[OTHER]["status"] == "COMPLETED" and "poll_error" not in by_aid[OTHER]
+    assert summary["jobs_failed"] == 1
+
+
+def test_jobs_queued_before_a_crash_are_still_waited_on(tmp_path, monkeypatch):
+    run_dir = make_run(tmp_path, [{"name": "a.csv"}, {"name": "b.csv", "assessment_id": OTHER}])
+    client = PerJobClient({"job-1": ["IN_PROGRESS", "COMPLETED"]})
+    real, calls = uploader.close_decision, []
+
+    def close_decision(*args, **kw):
+        calls.append(1)
+        if len(calls) == 2:
+            raise RuntimeError("runner bug")
+        return real(*args, **kw)
+
+    monkeypatch.setattr(uploader, "close_decision", close_decision)
+    with pytest.raises(RuntimeError, match="runner bug"):
+        run_upload(run_dir, client)
+    assert read_log(run_dir)["jobs"][ASSESSMENT][-1]["status"] == "COMPLETED"
+
+
 # --------------------------------------------------------------------------- #
 # Dedup and resume — the only thing making a re-run safe
 # --------------------------------------------------------------------------- #

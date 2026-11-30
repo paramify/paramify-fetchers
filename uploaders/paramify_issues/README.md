@@ -168,7 +168,8 @@ paramify:
 # Skip reports whose collection failed. Default true — see below.
 skip_failed: true
 
-# How long to wait for each process job, in seconds.
+# How long to wait for each process job, in seconds, counted from when the job
+# leaves the queue or every job before it has settled.
 wait_timeout_sec: 900
 
 # Send one fetcher's reports to a different assessment, or with a different
