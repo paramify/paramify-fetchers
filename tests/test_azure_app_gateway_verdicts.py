@@ -398,6 +398,9 @@ def test_policy_outside_the_target_subscription_counts_as_not_enforcing(monkeypa
     monkeypatch.setenv("AZURE_TARGET_SUBSCRIPTION_ONLY", "true")
     monkeypatch.setenv("AZURE_SUBSCRIPTION_ID", "s")
     fake_network(monkeypatch, AssertionError("a policy outside the target subscription must not be read"))
+    # With a target scope set, the real arm_client_kwargs builds SDK pipeline policies from azure.core, which CI
+    # does not install; the fake client ignores the options anyway.
+    monkeypatch.setattr(waf, "arm_client_kwargs", lambda: {})
     collector = Collector(logging.getLogger("test"))
     results, summary = waf.build([cross_subscription_gateway()], collector, "s", object())
     assert collector.ok
