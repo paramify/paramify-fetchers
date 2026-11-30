@@ -65,12 +65,12 @@ def read(client: AzureRestClient, collector: Collector, operation: str, path: st
 
 
 def user_of(row: Dict[str, Any]) -> Dict[str, Any]:
-    user = row.get("attackSimulationUser") or {}
-    return {"user_id": user.get("userId"), "display_name": user.get("displayName"), "email": user.get("email")}
+    # Id only: names and emails beside missed simulations or overdue training are staff-performance data.
+    return {"user_id": (row.get("attackSimulationUser") or {}).get("userId")}
 
 
 def by_user(users: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    return sorted(users, key=lambda u: ((u["email"] or "").lower(), u["user_id"] or ""))[:USER_LIST_LIMIT]
+    return sorted(users, key=lambda u: u["user_id"] or "")[:USER_LIST_LIMIT]
 
 
 def percentage(part: Optional[int], whole: Optional[int]) -> Optional[int]:
