@@ -208,8 +208,11 @@ def test_reads_every_report_and_answers_the_three_questions(graph, tmp_path, ass
         assert by_id[sid]["in_lookback"] is False and by_id[sid]["users_read"] is None
         assert by_id[sid]["users_targeted"] is None
     assert [u["user_id"] for u in results["users_not_simulated_in_lookback"]] == ["u3", "u5"]
-    assert results["users_with_overdue_training"] == [
-        {"user_id": "u3", "display_name": "User u3", "email": "u3@contoso.test", "overdue_trainings": ["Course 0"]}]
+    assert set(results["users_not_simulated_in_lookback"][0]) == {
+        "user_id", "simulation_count", "latest_simulation_date_time"}
+    assert results["users_with_overdue_training"] == [{"user_id": "u3", "overdue_trainings": ["Course 0"]}]
+    # Users are listed by id only: no name or email anywhere in the evidence.
+    assert "User u" not in json.dumps(evidence) and "contoso.test" not in json.dumps(evidence)
     # Repeat offenders are counted only: no list, and no offender's name anywhere in the results.
     assert set(results) == {"simulations", "users_not_simulated_in_lookback", "users_with_overdue_training"}
     assert "repeatOffenceCount" not in json.dumps(evidence) and "repeat_offence_count" not in json.dumps(evidence)
