@@ -1,7 +1,7 @@
 # Azure
 
 Azure fetchers pull evidence from your Azure subscriptions, Microsoft Entra ID and
-Azure DevOps with Microsoft's Python SDKs and REST APIs. All 104 fetchers are
+Azure DevOps with Microsoft's Python SDKs and REST APIs. All 107 fetchers are
 read-only and sign in with azure-identity's `DefaultAzureCredential`, so no key file
 or stored secret is required. Install the SDKs with `pip install -e '.[azure]'` (see
 [Install](../../README.md#install)).
@@ -108,6 +108,7 @@ belongs to.
 | `AuditLog.Read.All` | `azure_entra_mfa_status` (sign-in activity and the registration report), `azure_entra_dormant_identities` (users' and service principals' sign-in activity), `azure_entra_sign_ins` (sign-in logs; the tenant also needs Entra ID P1 or P2, and without it `sign_in_logs` reads `not_licensed` and the run succeeds), `azure_entra_emergency_accounts` (emergency accounts' sign-in activity and the registration report) |
 | `GroupMember.Read.All` | `azure_entra_groups` (groups, members and owners). `Directory.Read.All` covers it and the fetcher's optional permissions below, except `Member.Read.Hidden` |
 | `AccessReview.Read.All` | `azure_entra_access_reviews` (review series, runs and decisions). The tenant needs Entra ID P2 or ID Governance; without it `access_reviews_available` reads false and the run succeeds |
+| `AttackSimulation.Read.All` | `azure_attack_simulation_training` (simulations, each recent simulation's users, and the three attack simulation reports). The tenant needs Defender for Office 365 Plan 2 or Microsoft 365 E5; without it `simulation_list` reads `not_licensed` and the run succeeds |
 | `Directory.Read.All` (optional) | `azure_log_analytics_deletion_rights`: principal names; without it the grants are listed by id |
 | `Application.Read.All` (optional) | `azure_managed_identity_configuration`: each identity's Graph app permissions; without it `graph_access` reads `not_authorized` and the run succeeds. `azure_entra_groups`: the account state of owners that are apps or managed identities; without it `groups_with_only_disabled_owners` reads null when any owner is one |
 | `DelegatedPermissionGrant.Read.All` (optional) | `azure_entra_service_principals`: delegated grants; without it the delegated grant fields read null and the run succeeds |
@@ -360,6 +361,7 @@ Defender for Cloud and Azure Policy:
 | `azure_defender_plans` | Defender for Cloud plans: tier, sub-plan, enablement and coverage |
 | `azure_defender_assessments` | Every Defender for Cloud assessment result per resource, with status and severity |
 | `azure_defender_vulnerability_findings` | Defender for Cloud CVE findings on each container image and server: open findings by severity, how many have a fix, latest scan, and per finding the CVE, CVSS score, package, fixed version and age since the CVE was published |
+| `azure_defender_sql_vulnerability_report` | Issue report, not evidence: every open Defender for Cloud SQL vulnerability assessment finding on SQL managed instance databases as a CSV for a Paramify vulnerability assessment, one row per rule on each database (see [its README](defender_sql_vulnerability_report/README.md)) |
 | `azure_defender_regulatory_compliance` | Regulatory compliance standards, their controls and assessments, with passed, failed and skipped counts |
 | `azure_policy_assignments` | Policy assignments in effect, own and inherited: enforcement mode, scope, exclusions, and whether each actually enforces |
 | `azure_policy_compliance` | Non-compliant resources and policies, evaluation details, and remediation tasks with their deployments |
