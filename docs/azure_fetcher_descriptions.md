@@ -49,6 +49,7 @@ What each Azure fetcher collects, the access it needs, the calls it makes, and w
 | Security posture, policy and backup | [azure_defender_assessments](#azure_defender_assessments) | `EVD-AZURE-DEFENDER-ASSESSMENTS` |
 | Security posture, policy and backup | [azure_defender_plans](#azure_defender_plans) | `EVD-AZURE-DEFENDER` |
 | Security posture, policy and backup | [azure_defender_regulatory_compliance](#azure_defender_regulatory_compliance) | `EVD-AZURE-DEFENDER-REG-COMPLIANCE` |
+| Security posture, policy and backup | [azure_defender_sql_vulnerability_report](#azure_defender_sql_vulnerability_report) | none: an issue report for a VULNERABILITY assessment |
 | Security posture, policy and backup | [azure_defender_vulnerability_findings](#azure_defender_vulnerability_findings) | `EVD-AZURE-DEFENDER-VULNERABILITY-FINDINGS` |
 | Security posture, policy and backup | [azure_disk_encryption_status](#azure_disk_encryption_status) | `EVD-AZURE-DISK-ENC` |
 | Security posture, policy and backup | [azure_endpoint_availability](#azure_endpoint_availability) | `EVD-AZURE-ENDPOINT-AVAILABILITY` |
@@ -2651,6 +2652,46 @@ Summary fields:
 - `mcsb_failed_controls` — Number of the benchmark's controls whose state is Failed
 - `mcsb_control_pass_percentage` — Percentage of the benchmark's graded controls that pass = `mcsb_passed_controls` / (`mcsb_passed_controls` + `mcsb_failed_controls`) × 100 (a whole number, 0–100); 0 when `mcsb_passed_controls` + `mcsb_failed_controls` is 0, including when the benchmark isn't listed. Skipped and Unsupported controls are left out of both
 - `mcsb_failed_control_names` — List of the names of the benchmark's controls whose state is Failed
+
+
+### azure_defender_sql_vulnerability_report
+Short Description: Lists every open, baselined or exempted Defender for SQL vulnerability assessment finding on SQL managed instance databases, as CSV rows a Paramify vulnerability assessment turns into issues.
+
+Script: fetchers/azure/defender_sql_vulnerability_report/fetcher.py (reads Defender through the shared fetchers/azure/_shared/defender.py)
+
+Access: Reader on the subscription.
+
+Commands Executed:
+- `subscriptions.list()` — picks a subscription when none is set
+- Resource Graph `Resources | where type =~ 'microsoft.sql/managedinstances'` — the SQL managed instances in the subscription
+- `assessments.list()` on the subscription — every Defender recommendation result, including each database's vulnerability assessment rules; a "not registered" answer stops the run, since Defender for Cloud is not in use
+- `assessments_metadata.list_by_subscription()` — each recommendation's type, which marks the vulnerability assessment rules (BuiltIn), and a fallback severity
+- Resource Graph `SecurityResources | where type =~ 'microsoft.security/assessments'` — each result's own severity, which the catalogue can rate lower
+
+Output: `azure_defender_sql_vulnerability_report_<subscription>.csv` — one row per open, baselined or exempted vulnerability assessment rule on each in-scope managed instance database, for a Paramify vulnerability assessment; no file is written when a read fails or an in-scope instance or database has no scan result, and the fields below are the CSV's columns.
+
+Summary fields:
+
+**Which finding is it?**
+- `ID` — For each row, the key that matches a finding between imports: the database's resource id and the rule's key, lowercased and joined by `|`. A row is a vulnerability assessment rule (a Defender recommendation of type BuiltIn on a managed instance database, master included) that is open (Unhealthy), baselined or exempted; rules that pass outright or are not applicable for another reason, and rules on excluded instances or databases, get no row, so their issues close as if fixed
+- `Finding Key` — For each row, the rule's key (the Defender recommendation name), lowercased
+- `Title` — For each row, the rule's display name in Defender for Cloud
+- `Severity` — One of High, Medium or Low: the result's own severity, or the recommendation catalogue's when the result has none; empty if neither is known
+- `Defender Assessment ID` — For each row, the resource id of the Defender recommendation result the row comes from
+
+**Where is it?**
+- `Asset ID` — For each row, the database's Azure resource id, lowercased; Paramify links the issue to this asset
+- `Instance` — For each row, the name of the SQL managed instance that holds the database
+- `Database` — For each row, the database's name, including system databases such as master
+- `Subscription ID` — For each row, the id of the subscription the run read
+
+**Is it open, baselined or exempted?**
+- `Status` — One of Unhealthy (open), Healthy (baselined: the rule still fails but matches a vulnerability assessment baseline someone approved) or NotApplicable (exempted in Defender), as Defender reports it
+- `Status Cause` — For each row, Defender's reason for the status, unchanged and in whatever letter case Defender returns: PassPerBaseline on a baselined row, Exempt on an exempted one
+
+**When did Defender evaluate it?**
+- `First Evaluated At` — Time of Defender's first evaluation of the rule on the database (UTC)
+- `Status Changed At` — Time of the last change in the rule's status on the database (UTC)
 
 
 ### azure_defender_vulnerability_findings
