@@ -1,0 +1,9 @@
+evidence_set: EVD-AZURE-DEVOPS-AUDIT-STREAMS
+cases:
+  - name: compliant
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"auditing_enabled": true, "azure_monitor_streams_missing_rows": 0, "azure_monitor_streams_with_rows": 1, "newest_audit_event": "2026-01-01T00:00:00Z", "streams": 1, "streams_by_target": {"Azure Monitor Logs": 1}, "streams_delivering": 1, "streams_not_delivering": []}}}'
+
+  - name: collection_failed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 1, "status": "failed"}, "payload": {}}'
