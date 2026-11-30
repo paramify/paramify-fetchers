@@ -106,19 +106,22 @@ USER_COUNTS = ("users_targeted", "users_delivered", "users_compromised", "users_
 def simulation_users(users: List[Dict[str, Any]]) -> Dict[str, Any]:
     """One simulation's users, counted: who it reached, who fell for it, who reported it, and their training."""
     events: Counter = Counter()
-    delivered = compromised = reported = assigned = completed = 0
+    delivered = reached = compromised = reported = assigned = completed = 0
     for user in users:
         names = {e.get("eventName") for e in user.get("simulationEvents") or [] if e.get("eventName")}
         events.update(names)
-        delivered += any(n.lower().startswith(DELIVERED_PREFIX) for n in names)
+        got = any(n.lower().startswith(DELIVERED_PREFIX) for n in names)
+        delivered += got
         compromised += bool(user.get("isCompromised"))
         reported += bool(user.get("reportedPhishDateTime"))
+        reached += got or bool(user.get("isCompromised")) or bool(user.get("reportedPhishDateTime"))
         owed = user.get("assignedTrainingsCount") or 0
         assigned += owed > 0
         completed += owed > 0 and (user.get("completedTrainingsCount") or 0) >= owed
     return {
         "users_targeted": len(users),
-        "users_delivered": delivered,
+        # No delivery event for anyone (a Teams or SMS payload, say) leaves reach unknown, not 0.
+        "users_delivered": reached if delivered or not users else None,
         "users_compromised": compromised,
         "users_reported": reported,
         "users_assigned_training": assigned,
@@ -149,7 +152,7 @@ def reach_summary(sims: Optional[List[Dict[str, Any]]]) -> Dict[str, Any]:
     if sims is None or any(s["users_read"] != READ for s in lookback):
         totals: Dict[str, Optional[int]] = dict.fromkeys(USER_COUNTS)
     else:
-        totals = {k: sum(s[k] for s in lookback) for k in USER_COUNTS}
+        totals = {k: None if any(s[k] is None for s in lookback) else sum(s[k] for s in lookback) for k in USER_COUNTS}
     return {
         "simulation_users_targeted": totals["users_targeted"],
         "simulation_users_delivered": totals["users_delivered"],

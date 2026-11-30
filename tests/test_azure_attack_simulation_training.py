@@ -307,6 +307,33 @@ def test_unread_simulation_users_leave_the_reach_figures_null(graph, tmp_path):
     assert summary["simulations_completed_in_lookback"] == 1
 
 
+def test_a_compromised_or_reporting_user_counts_as_reached_without_a_delivery_event(graph, tmp_path):
+    graph.routes[users_path("s-recent")] = [[
+        sim_user("u1", [DELIVERED]),
+        sim_user("u2", ["EmailLinkClicked"], compromised=True),
+        sim_user("u3", reported=ago(9)),
+        sim_user("u4"),
+    ]]
+    code, evidence = run(tmp_path)
+    recent = next(s for s in evidence["results"]["simulations"] if s["id"] == "s-recent")
+    assert code == 0 and recent["users_delivered"] == 3
+    # Plus the running simulation's one delivered user.
+    assert evidence["summary"]["simulation_users_delivered"] == 4
+    assert evidence["summary"]["simulation_users_delivered"] >= evidence["summary"]["simulation_users_compromised"]
+
+
+def test_a_simulation_with_no_delivery_event_reads_unknown_reach_not_zero(graph, tmp_path):
+    graph.routes[SIMS] = [[sim("s-teams", "succeeded", ago(20), ago(10)) | {"payloadDeliveryPlatform": "teams"}]]
+    graph.routes[users_path("s-teams")] = [[sim_user("u1", ["TeamsMessageSent"]), sim_user("u2")]]
+    code, evidence = run(tmp_path)
+    summary = evidence["summary"]
+    teams = evidence["results"]["simulations"][0]
+    assert code == 0
+    assert teams["users_delivered"] is None and teams["users_by_event"] == {"TeamsMessageSent": 1}
+    assert summary["simulation_users_delivered"] is None and summary["simulation_delivered_percentage"] is None
+    assert summary["simulation_users_targeted"] == 2  # the other figures still count
+
+
 def test_a_short_lookback_counts_no_recent_completion_but_keeps_the_last_one(graph, tmp_path, monkeypatch):
     monkeypatch.setenv("ATTACK_SIMULATION_LOOKBACK_DAYS", "5")
     code, evidence = run(tmp_path)
