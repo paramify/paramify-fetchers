@@ -20,8 +20,10 @@ schemas and the `paramify` CLI — not the internal code.
   `rules_not_reaching_automation` (enabled rules only) and `all_enabled_rules_reach_automation` summarize it. The
   counts are named outside the `enabled_rules_*` run of keys so validators that read those keys in order still match. A refused automation listing is noted and leaves them null. An automation rule that only closes the incident
   doesn't count, an alert trigger counts only for Scheduled, NRT and Microsoft security rules, and rule-id conditions
-  match the full rule id, workspace and subscription included (a bare name is only possible). Each rule lists the
-  matched automation rules' action types. The verdict is null when a failed read could have hidden rules.
+  match the full rule id, workspace and subscription included (a bare name is only possible). Fusion, Microsoft
+  security, ML behavior analytics and threat intelligence rules count as creating incidents. Each rule lists the
+  matched automation rules' action types in `automation_rule_actions`, a flat list of strings such as
+  `"SOC: RunPlaybook"`. The verdict is null when a failed read could have hidden rules.
 
 ## [0.8.0-beta] - 2026-11-30
 ### Changed

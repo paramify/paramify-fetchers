@@ -378,8 +378,10 @@ def is_fusion(rule: Dict[str, Any]) -> bool:
 
 # --- automation reach ---
 
-# Rule kinds that always raise incidents, whatever incidentConfiguration says.
-INCIDENT_KINDS = frozenset({"Fusion", INCIDENT_CREATION})
+# Rule kinds that always raise incidents, whatever incidentConfiguration says. ML behavior analytics and threat
+# intelligence rules have no incident setting: Microsoft Learn says these built-in rules "generate high fidelity alerts
+# and incidents", and the threat intelligence matching rule's alerts are grouped into incidents.
+INCIDENT_KINDS = frozenset({"Fusion", INCIDENT_CREATION, "MLBehaviorAnalytics", "ThreatIntelligence"})
 # Alert-triggered automation runs only for alerts from these kinds (Microsoft Learn: "Alert-triggered automation is
 # available only for alerts created by Scheduled, NRT, and Microsoft security analytics rules").
 ALERT_TRIGGER_KINDS = frozenset({"Scheduled", "NRT", INCIDENT_CREATION})
@@ -491,7 +493,11 @@ def automation_reach(rule: Dict[str, Any], automations: List[Dict[str, Any]]) ->
     return {"reaches_automation": True if sure else None if maybe else False,
             "automation_rules": sure, "automation_rules_possibly": maybe,
             # What each matched automation rule does, so a reader sees a playbook apart from a task or a property change.
-            "automation_rule_actions": {label(a): a["actions"] for a, v in verdicts if v is not False}}
+            # A flat list of "<automation rule>: <action>" strings, not an object: validators' lookaheads scan a rule
+            # record without crossing a brace, and two automation rules with the same name stay apart.
+            # Sorted by automation rule, each rule's actions in the order they run.
+            "automation_rule_actions": [f"{label(a)}: {act}" for a, v in sorted(verdicts, key=lambda av: label(av[0]))
+                                        if v is not False for act in a["actions"]]}
 
 
 def reach_summary(rules: List[Dict[str, Any]], automations_read: bool) -> Dict[str, Any]:

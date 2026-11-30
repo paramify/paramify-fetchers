@@ -3354,8 +3354,10 @@ SEVERITY = {"conditionType": "Property", "conditionProperties": {
     (_automation(on="Alerts"), _rule("m", kind="MicrosoftSecurityIncidentCreation", creates=None), True),
     (_automation(on="Alerts"), _rule("f", kind="Fusion", creates=None), False),
     (_automation(on="Alerts"), _rule("ml", kind="MLBehaviorAnalytics", creates=None), False),
-    # Fusion and Microsoft incident creation rules always raise incidents.
+    # Fusion, Microsoft incident creation, ML behavior analytics and threat intelligence rules always raise incidents.
     (_automation(), _rule("f", kind="Fusion", creates=None), True),
+    (_automation(), _rule("ml", kind="MLBehaviorAnalytics", creates=None), True),
+    (_automation(), _rule("ti", kind="ThreatIntelligence", creates=None), True),
     (_automation(), _rule(creates=None), None),
     # A rule-id condition settles it, by the rule's full id (workspace and subscription included), without case.
     (_automation(conditions=[_rule_ids("Contains", "r1", "r2")]), _rule("R1"), True),
@@ -3392,9 +3394,37 @@ def test_reach_takes_the_surest_automation_rule_and_names_them():
     closer = _automation("auto-close", actions=(CLOSE,))
     assert ar.automation_reach(rule, [maybe, closer]) == {
         "reaches_automation": None, "automation_rules": [], "automation_rules_possibly": ["by severity"],
-        "automation_rule_actions": {"by severity": ["RunPlaybook"]}}
+        "automation_rule_actions": ["by severity: RunPlaybook"]}
     assert ar.automation_reach(rule, [maybe, sure])["reaches_automation"] is True
     assert ar.automation_reach(rule, [])["reaches_automation"] is False
+
+
+def test_reach_lists_actions_as_flat_strings_and_keeps_same_named_automation_rules_apart():
+    ar = MODS["sentinel_analytics_rules"]
+    task = {"order": 2, "actionType": "AddIncidentTask", "actionConfiguration": {"title": "t"}}
+    soc_a = _automation("SOC", actions=(RUN_PLAYBOOK,))
+    soc_b = _automation("SOC", actions=({**RUN_PLAYBOOK, "order": 1}, task))
+    triage = _automation("triage", conditions=[SEVERITY], actions=(task,))
+    assert ar.automation_reach(_rule(), [triage, soc_a, soc_b])["automation_rule_actions"] == [
+        "SOC: RunPlaybook", "SOC: RunPlaybook", "SOC: AddIncidentTask", "triage: AddIncidentTask"]
+
+
+def _scalar(v):
+    return v is None or isinstance(v, (str, int, float, bool))
+
+
+def test_every_rule_record_value_is_a_scalar_or_a_list_of_scalars(azure, tmp_path):
+    # Validators read a rule record with lookaheads that can't cross a brace: a nested object in it breaks them.
+    azure.arm[(f"{SI_A}/automationRules", "2025-09-01")] = {"value": [
+        {"name": "soc", "properties": {"displayName": "SOC", "triggeringLogic": {
+            "isEnabled": True, "triggersOn": "Incidents", "triggersWhen": "Created", "conditions": []},
+            "actions": [RUN_PLAYBOOK, {"order": 2, "actionType": "AddIncidentTask", "actionConfiguration": {"title": "t"}}]}}]}
+    code, ev = run("sentinel_analytics_rules", tmp_path)
+    rules = ws_a(ev)["rules"]
+    assert code == 0 and rules and any(r["automation_rule_actions"] for r in rules)
+    for r in rules:
+        for k, v in r.items():
+            assert _scalar(v) or (isinstance(v, list) and all(_scalar(x) for x in v)), (r["name"], k, v)
 
 
 def test_reach_totals_and_verdict():
