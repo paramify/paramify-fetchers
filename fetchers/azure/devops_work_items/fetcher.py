@@ -62,6 +62,7 @@ EMERGENCY_DAYS_ENV = "AZURE_DEVOPS_EMERGENCY_APPROVAL_DAYS"
 SLA_FIELDS = {"priority": "Microsoft.VSTS.Common.Priority", "severity": "Microsoft.VSTS.Common.Severity"}
 # Work item fields a security path setting matches, with the WIQL field each one queries.
 PATH_FIELDS = {"area": "System.AreaPath", "iteration": "System.IterationPath"}
+NODE_GROUPS = {"area": "Areas", "iteration": "Iterations"}
 DEFAULT_TYPES = ("Change Request",)
 DEFAULT_TAGS = ("Security",)
 DEFAULT_LOOKBACK_DAYS = 90
@@ -676,7 +677,20 @@ def project_paths(selection: Selection, pname: str) -> Dict[str, List[str]]:
             for kind in PATH_FIELDS}
 
 
-def query(types: Dict[str, Dict[str, Any]], pname: str, selection: Selection, days: int) -> str:
+def path_exists(client: DevOpsClient, pid: str, kind: str, path: str) -> bool:
+    """Whether the project has the area or iteration path; ADO answers 404 for one it doesn't."""
+    node = "".join(f"/{quote(p)}" for p in path.split("\\")[1:])
+    try:
+        client.get(f"{pid}/_apis/wit/classificationnodes/{NODE_GROUPS[kind]}{node}")
+    except DevOpsError as exc:
+        if exc.status == 404:
+            return False
+        raise
+    return True
+
+
+def query(types: Dict[str, Dict[str, Any]], pname: str, selection: Selection, days: int,
+          paths: Dict[str, List[str]]) -> str:
     present = [types[t.lower()]["name"] for t in selection.types if t.lower() in types]
     chosen = [f"[System.WorkItemType] IN ({', '.join(wiql_text(t) for t in present)})"] if present else []
     # Security types get their own clause, so their items are never selected as change items.
@@ -684,7 +698,7 @@ def query(types: Dict[str, Dict[str, Any]], pname: str, selection: Selection, da
     chosen += [f"[System.WorkItemType] IN ({', '.join(wiql_text(t) for t in security)})"] if security else []
     chosen += [f"[System.Tags] CONTAINS {wiql_text(t)}" for t in selection.tags]
     chosen += [f"[{PATH_FIELDS[kind]}] UNDER {wiql_text(p)}"
-               for kind, paths in project_paths(selection, pname).items() for p in paths]
+               for kind, found in paths.items() for p in found]
     # A state open in any type is queried; each record's own type decides whether it is open.
     open_states = sorted({name for t in types.values() for name, cat in t["states"].items()
                           if cat.lower() not in DONE_CATEGORIES})
@@ -776,13 +790,18 @@ def collect_project(client: DevOpsClient, collector: DevOpsCollector, project: D
         defined = [types[t.lower()] for t in selection.approval_types if t.lower() in types]
         record["approval_field_types_missing"] = None if any(t["fields"] is None for t in defined) else \
             [t["name"] for t in defined if selection.approval_field.lower() not in t["fields"]]
-    if not selection.tags and not any(project_paths(selection, pname).values()) and \
+    # A path the project doesn't have would fail its whole query, so it is left out and reads as unmatched. One
+    # whose check failed is kept, as before the check.
+    paths = {kind: [p for p in found if call(collector, f"wit.classificationnodes({p})", SCOPE_WORK,
+                                             partial(path_exists, client, pid, kind, p)) is not False]
+             for kind, found in project_paths(selection, pname).items()}
+    if not selection.tags and not any(paths.values()) and \
             len(record["work_item_types_missing"]) == len(selection.types) and \
             len(record["security_types_missing"]) == len(selection.security_types):
         record.update(work_items=0, states_by_type={}, undefined_states=[])
         return record, []
     found = call(collector, f"wit.wiql({pname})", SCOPE_WORK, lambda: client.post(
-        f"{pid}/_apis/wit/wiql", {"query": query(types, pname, selection, days)}))
+        f"{pid}/_apis/wit/wiql", {"query": query(types, pname, selection, days, paths)}))
     if found is None:
         return record, []
     ids = [w["id"] for w in (found.get("workItems") or []) if isinstance(w, dict) and w.get("id") is not None]

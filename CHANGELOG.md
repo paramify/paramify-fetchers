@@ -25,7 +25,9 @@ schemas and the `paramify` CLI — not the internal code.
 - **`azure_devops_work_items` 0.5.0: security work by area or iteration path and type, with an age-based SLA and
   staleness.** `security_area_paths` and `security_iteration_paths` (full paths from the project name, `\` or `/`,
   spaces allowed, each taking in the paths under it without regard to case) select security work of any type, and the
-  query adds `UNDER` each path; a path that selects no item is listed in `security_paths_unmatched`.
+  query adds `UNDER` each path; a path that selects no item is listed in `security_paths_unmatched`. Each path is first
+  read from its project, and one the project doesn't have is left out of the query, so it can't null the project's
+  figures.
   `security_types` makes every item of the named types security work whatever its tags; the types are queried in a
   clause of their own, need not be in `work_item_types` and enter no change figure unless it names them too, and a
   type a project doesn't define is listed in `security_types_missing`. Each item now records its

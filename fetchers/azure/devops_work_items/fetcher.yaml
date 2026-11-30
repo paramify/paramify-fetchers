@@ -252,9 +252,10 @@ config_schema:
       in single quotes, since YAML double quotes read \ as an escape). A path
       takes in the paths under it, compared without regard to case, and may
       hold spaces. Each project is queried only for the paths that start with
-      its name. A path the project doesn't have fails that project's query, so
-      its counts read null. Empty, as by default, selects by tag and type
-      only.
+      its name, and each path is first read from the project: one it doesn't
+      have is left out of its query and listed in security_paths_unmatched,
+      so the project's other figures still read. Empty, as by default,
+      selects by tag and type only.
   security_iteration_paths:
     type: string
     required: false
@@ -328,6 +329,7 @@ evidence_set:
     - GET _apis/connectionData — identifies the signed-in user
     - GET _apis/projects — lists projects
     - GET {project}/_apis/wit/workitemtypes (per project) — the project's work item types, their states and which states are finished, and which types define approval_field
+    - GET {project}/_apis/wit/classificationnodes/{Areas|Iterations}/{path} (per security path) — whether the project has it; one it doesn't (404) is left out of the query
     - POST {project}/_apis/wit/wiql (per project) — a read-only query for the selected types and tags, and security area and iteration paths (UNDER each path), changed in the window or still open
     - POST {project}/_apis/wit/workitemsbatch (200 at a time) — each item's fields, approval_field among them, and links; an item the query listed but this doesn't return is a failure
     - GET {project}/_apis/wit/workItems/{id}/updates (per item) — its state history and when approval_field was set to a person or cleared, to see when and by whom it was approved and whether that approval was withdrawn
