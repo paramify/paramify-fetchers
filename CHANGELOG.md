@@ -22,6 +22,32 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Changed
 
+- **`azure_devops_work_items` 0.6.0: change items' owners and dates, and an approval window for emergency changes.**
+  `change_items_open`, `change_items_open_unassigned` and `change_items_overdue` do for every change item what the
+  `tagged_items_*` fields do for security work. `emergency_approval_days` sets the days after an emergency item's first
+  in-scope linked changeset by which its approval must be in effect: `emergency_items_approval_late` lists the items
+  approved later, or still unapproved once the days have passed. It reads null when the setting is unset, or when an
+  emergency item's linked changes, their dates or its approval time aren't all known. Four validators read these:
+  `azure_devops_open_changes_assigned`, `azure_devops_open_changes_not_overdue`,
+  `azure_devops_changes_not_approved_by_change_author` (on the existing `change_items_approved_by_change_author`) and
+  `azure_devops_emergency_changes_approved_in_window`.
+
+- **`azure_devops_work_items` 0.5.0: security work by area or iteration path and type, with an age-based SLA and
+  staleness.** `security_area_paths` and `security_iteration_paths` (full paths from the project name, `\` or `/`,
+  spaces allowed, each taking in the paths under it without regard to case) select security work of any type, and the
+  query adds `UNDER` each path; a path that selects no item is listed in `security_paths_unmatched`. Each path is first
+  read from its project, and one the project doesn't have is left out of the query, so it can't null the project's
+  figures.
+  `security_types` makes every item of the named types security work whatever its tags; the types are queried in a
+  clause of their own, need not be in `work_item_types` and enter no change figure unless it names them too, and a
+  type a project doesn't define is listed in `security_types_missing`. Each item now records its
+  age, its last state move and the days since, and whether it is security work. `security_sla_days` (value=days pairs
+  read from `security_sla_field`, priority by default, or severity) adds the open and finished items past their SLA
+  and the open items no pair matches. `security_stale_days` lists open security items with no state change for longer,
+  for work not planned in dated sprints, and reads null when a needed state history couldn't be read. The `security_*`
+  summary fields cover tagged, typed and path-selected items together; the `tagged_items_*` fields are unchanged.
+  The fetcher now also maps to KSI-CMT-RVP.
+
 - **`azure_collection_succeeded` now covers five more Azure evidence sets.** It is listed against
   `EVD-AZURE-FUNCAPP-CONFIG` (`azure_function_app_configuration`), `EVD-AZURE-ZONE-REDUNDANCY`
   (`azure_zone_redundancy`), `EVD-AZURE-DEFENDER-VULNERABILITY-FINDINGS` (`azure_defender_vulnerability_findings`),
