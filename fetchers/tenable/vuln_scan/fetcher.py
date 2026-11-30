@@ -351,7 +351,7 @@ def wait_until_ready(api: str, headers: Dict[str, str], scan_id: str, file_id: s
             return
         if status in {"error", "failed", "cancelled", "canceled"}:
             raise TenableError(
-                f"Tenable export {file_id} of scan {scan_id} has status {status!r}")
+                f"Tenable reported an error for export {file_id} of scan {scan_id} (status={status!r})")
         if status == "loading":
             logger.info("Export %s is loading; checking again in %ds", file_id, poll_seconds)
         else:
@@ -473,7 +473,7 @@ def collect(output_dir: Path) -> Path:
     scan_id = os.environ.get("TENABLE_SCAN_ID", "").strip()
 
     if not access_key or not secret_key:
-        raise TenableError("TENABLE_ACCESS_KEY and TENABLE_SECRET_KEY must both be set", "auth_failed")
+        raise TenableError("TENABLE_ACCESS_KEY and TENABLE_SECRET_KEY must both be set", "bad_config")
     if not scan_id:
         raise TenableError("TENABLE_SCAN_ID is not set — add it as a target in your manifest", "bad_config")
     if not re.fullmatch(r"[1-9]\d{0,18}", scan_id):
@@ -490,11 +490,8 @@ def collect(output_dir: Path) -> Path:
     empty_ok = allow_empty()
 
     if verify is False:
-        try:
-            import urllib3
-            urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
-        except ImportError:
-            pass
+        import warnings
+        warnings.filterwarnings("ignore", message="Unverified HTTPS request")
 
     headers = {
         "X-ApiKeys": f"accessKey={access_key}; secretKey={secret_key}",
