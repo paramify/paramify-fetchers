@@ -1861,7 +1861,8 @@ def run(
             if reason:
                 skip(entry, key, reason)
                 continue
-            finish(entry, key, *execute(entry, key, run_dir, now), now)
+            results, error, assessment = execute(entry, key, run_dir, now)
+            finish(entry, key, results, error, assessment, now)
 
     def run_by_category(batch) -> None:
         """Run each category's entries one after another, and up to
