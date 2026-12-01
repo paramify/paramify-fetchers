@@ -141,6 +141,17 @@ schemas and the `paramify` CLI — not the internal code.
   location or either unbound) with different intervals fail the run as `bad_config` in either order; bound entries
   for different locations may use different intervals. Schedule name lists now give `schedule@location`.
 
+### Changed
+
+- **`aws_config_conformance_packs` 0.6.0 runs on boto3.** One Python process with one Config client replaces a shell
+  script that started the AWS CLI and `jq` for every API page. Resource evaluations are still requested one rule at a
+  time, but eight rules are read at once, so a pack with a hundred or more rules no longer spends most of its time
+  starting processes. The output, its file name, the IAM actions and the failure codes are unchanged, except that an
+  unknown `fedramp_pack` now reports `bad_config`. It needs the `aws` extra (boto3), which the Docker image already
+  installs.
+- **`aws_config_conformance_packs` reads `FEDRAMP_PACK` from `.env`.** The shell script read it before loading `.env`,
+  so a value there was ignored; it now selects the pack. A value already set in the environment still wins.
+
 ## [0.8.0-beta] - 2026-11-30
 ### Changed
 
