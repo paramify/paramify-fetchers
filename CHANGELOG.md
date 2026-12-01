@@ -128,6 +128,19 @@ schemas and the `paramify` CLI — not the internal code.
   `measurement_window_complete` are null instead of judged on the entries that remain. The results list each expected
   endpoint with the tests that request it, whether it was fully measured and whether its expected response is checked.
 
+### Changed
+
+- **`azure_velero_backups` 0.2.0: schedule checks per storage location.** Freshness, missed runs, the RPO and expected
+  schedules are judged per account/container/prefix, so one location's backups no longer hide another's missed run.
+  `expected_schedules` entries can be bound to one location (`schedule:hours@account/container[/prefix]`); an unbound
+  entry is checked in every location found, and when no location is found at all it is still checked once, as
+  `schedule@none-found` with no backups, so the expectation counts as missing rather than disappearing. An expected
+  schedule whose storage could not be read, or whose location discovery did not finish, stays listed in
+  `results.schedules` with its backups, missed runs and RPO verdict null (unknown), never 0. Each schedule has one
+  interval per location: an identical repeated entry is checked once, and overlapping entries (same schedule, same
+  location or either unbound) with different intervals fail the run as `bad_config` in either order; bound entries
+  for different locations may use different intervals. Schedule name lists now give `schedule@location`.
+
 ## [0.8.0-beta] - 2026-11-30
 ### Changed
 
