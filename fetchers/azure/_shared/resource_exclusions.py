@@ -10,7 +10,7 @@ from fnmatch import fnmatchcase
 from typing import Any, Callable, Iterable, Optional
 
 from azure_common import resource_group_from_id, subscription_of
-from scope_exclusions import excluded_item, parse_patterns
+from scope_exclusions import excluded_item, parse_patterns, plural
 
 ENV = "AZURE_RESOURCE_EXCLUSIONS"
 INCLUSIONS_ENV = "AZURE_RESOURCE_INCLUSIONS"
@@ -82,10 +82,6 @@ def _split(pattern: str) -> tuple[Optional[str], Any]:
     if kind == "tag":
         return kind, _tag_key(glob)
     return kind, _key(kind, glob.replace('"', ""))
-
-
-def plural(kind: str) -> str:
-    return kind[:-1] + "ies" if kind.endswith("y") and kind[-2:-1] not in "aeiou" else kind + "s"
 
 
 def _id_and_parents(resource_id: str) -> list[str]:

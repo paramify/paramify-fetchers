@@ -7,6 +7,7 @@ import os
 import re
 import sys
 from collections import Counter
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 from functools import partial
 from pathlib import Path
@@ -16,7 +17,6 @@ from typing import (
     Dict,
     Iterable,
     List,
-    NamedTuple,
     Optional,
     Pattern,
     Sequence,
@@ -36,6 +36,7 @@ from devops_rest import (  # noqa: E402
     parse_time,
     run_org,
 )
+from scope_exclusions import excluded_item, parse_patterns  # noqa: E402
 
 NAME = "azure_devops_work_items"
 TYPES_ENV = "AZURE_DEVOPS_WORK_ITEM_TYPES"
@@ -50,6 +51,18 @@ APPROVAL_SOURCE_ENV = "AZURE_DEVOPS_APPROVAL_SOURCE"
 APPROVAL_FIELD_FROM_ENV = "AZURE_DEVOPS_APPROVAL_FIELD_FROM"
 APPROVAL_BEFORE_FIELD_ENV = "AZURE_DEVOPS_APPROVAL_BEFORE_FIELD"
 EMERGENCY_TYPES_ENV = "AZURE_DEVOPS_EMERGENCY_TYPES"
+INCLUSIONS_ENV = "AZURE_DEVOPS_CHANGESET_INCLUSIONS"
+SECURITY_TYPES_ENV = "AZURE_DEVOPS_SECURITY_TYPES"
+SECURITY_AREAS_ENV = "AZURE_DEVOPS_SECURITY_AREA_PATHS"
+SECURITY_ITERATIONS_ENV = "AZURE_DEVOPS_SECURITY_ITERATION_PATHS"
+SLA_FIELD_ENV = "AZURE_DEVOPS_SECURITY_SLA_FIELD"
+SLA_DAYS_ENV = "AZURE_DEVOPS_SECURITY_SLA_DAYS"
+STALE_DAYS_ENV = "AZURE_DEVOPS_SECURITY_STALE_DAYS"
+EMERGENCY_DAYS_ENV = "AZURE_DEVOPS_EMERGENCY_APPROVAL_DAYS"
+SLA_FIELDS = {"priority": "Microsoft.VSTS.Common.Priority", "severity": "Microsoft.VSTS.Common.Severity"}
+# Work item fields a security path setting matches, with the WIQL field each one queries.
+PATH_FIELDS = {"area": "System.AreaPath", "iteration": "System.IterationPath"}
+NODE_GROUPS = {"area": "Areas", "iteration": "Iterations"}
 DEFAULT_TYPES = ("Change Request",)
 DEFAULT_TAGS = ("Security",)
 DEFAULT_LOOKBACK_DAYS = 90
@@ -74,6 +87,13 @@ UPDATES_PAGE = 200
 DONE_CATEGORIES = frozenset({"completed", "removed"})
 CATEGORY_ORDER = {"proposed": 0, "inprogress": 1, "resolved": 2, "completed": 3, "removed": 4}
 REJECTED = re.compile(r"reject", re.IGNORECASE)
+# A changeset read returns at most 100 changes; the rest are paged from its change list.
+CHANGES_PAGE = 100
+MAX_CHANGE_PAGES = 500
+NOT_INCLUDED, NOT_READABLE = "not_included", "not_readable"
+NOT_READABLE_DETAIL = ("not readable; the included paths were readable this run, so it is outside them or in a "
+                       "sub-folder the app can't read")
+WILDCARDS = re.compile(r"[*?]")
 
 SCOPE_WORK = "Work Items (Read)"
 SCOPE_CODE = "Code (Read)"
@@ -99,8 +119,8 @@ NOT_COLLECTED = {
     "git_change_dates": "Linked Git commits and pull requests are recorded by id only; only TFVC changesets are "
                         "read for their date and author, so an item linked to a commit or pull request isn't "
                         "checked for changes made before approval or by its approver.",
-    "items_outside_selection": "Work items of other types and without the configured tags, and finished items not "
-                               "changed in the window.",
+    "items_outside_selection": "Work items of other types, without the configured tags and outside the security "
+                               "area and iteration paths, and finished items not changed in the window.",
     "projects_not_visible": "Projects and work items the collecting identity (metadata.collecting_identity) "
                             "cannot see.",
 }
@@ -172,6 +192,73 @@ def emergency_types(types: Sequence[str]) -> List[str]:
     return named_types(EMERGENCY_TYPES_ENV, types, "still need its approval before the change", none=True)
 
 
+def security_types() -> List[str]:
+    """Types whose items are security work whatever their tags, as configured; none by default. They are queried on
+    their own, so naming one never makes it a change type."""
+    raw = (os.environ.get(SECURITY_TYPES_ENV) or "").strip()
+    named: Dict[str, str] = {}
+    for name in ([] if raw.lower() == "none" else raw.split(",")):
+        if name.strip():
+            named.setdefault(name.strip().lower(), name.strip())
+    return list(named.values())
+
+
+def security_paths(env: str) -> List[str]:
+    """Area or iteration paths, project name first, with / read as \\; each takes in the paths under it."""
+    paths = []
+    for raw in (os.environ.get(env) or "").split(","):
+        parts = [p.strip() for p in re.split(r"[\\/]", raw)]
+        if not any(parts):
+            continue
+        if not all(parts):
+            raise ValueError(f"{env} has an empty segment in {raw.strip()!r}; write paths as Project\\Node\\Child")
+        paths.append("\\".join(parts))
+    return list(dict.fromkeys(paths))
+
+
+def under(path: Any, root: str) -> bool:
+    """The path is root or below it, compared without regard to case as Azure DevOps does."""
+    value, root = str(path or "").lower(), root.lower()
+    return value == root or value.startswith(root + "\\")
+
+
+def sla_days() -> Dict[str, int]:
+    """Days allowed per field value, from "1=30,2=30,3=90"; empty means no SLA is judged."""
+    out: Dict[str, int] = {}
+    for pair in (os.environ.get(SLA_DAYS_ENV) or "").split(","):
+        if not pair.strip():
+            continue
+        key, sep, days = pair.partition("=")
+        if not sep or not key.strip() or not days.strip().isdigit() or int(days) < 1:
+            raise ValueError(f"{SLA_DAYS_ENV} takes value=days pairs such as 1=30,2=90 with days of at least 1; "
+                             f"got {pair.strip()!r}")
+        out[key.strip().lower()] = int(days)
+    return out
+
+
+def whole_days(env: str) -> Optional[int]:
+    raw = (os.environ.get(env) or "").strip()
+    if not raw:
+        return None
+    if not raw.isdigit() or int(raw) < 1:
+        raise ValueError(f"{env} must be a whole number of days, at least 1, got {raw!r}")
+    return int(raw)
+
+
+def stale_days() -> Optional[int]:
+    return whole_days(STALE_DAYS_ENV)
+
+
+def sla_for(value: Any, days: Dict[str, int]) -> Optional[int]:
+    """The days allowed for a priority or severity value: matched whole ("High") or by its leading number
+    ("2 - High" as 2)."""
+    text = str(value if value is not None else "").strip().lower()
+    if not text:
+        return None
+    lead = re.match(r"\d+", text)
+    return days.get(text, days.get(lead.group(0)) if lead else None)
+
+
 def choice(env: str, allowed: Sequence[str]) -> str:
     raw = (os.environ.get(env) or "").strip().lower() or allowed[0]
     if raw not in allowed:
@@ -216,6 +303,113 @@ def call(collector: DevOpsCollector, operation: str, scope: str, fn: Callable[[]
                 exc.args = (f"{exc} [{hint}]",)
             raise
     return collector.guard(operation, scoped, default)
+
+
+def tfvc_key(path: Any) -> str:
+    # TFVC compares server paths without case; "$/" (the whole collection) reads "$".
+    return str(path or "").replace('"', "").strip().lower().rstrip("/")
+
+
+class ChangesetScope:
+    """changeset_inclusions: literal path:<TFVC server path> patterns, each taking in that path and all under it."""
+
+    def __init__(self, patterns: Iterable[str] = ()):
+        self.patterns = list(patterns)
+        self.paths: List[str] = []
+        bad = []
+        for pattern in self.patterns:
+            kind, sep, path = pattern.partition(":")
+            path = path.replace('"', "").strip()
+            # A wildcard's read check couldn't prove every path it covers, so paths are literal.
+            if not sep or kind.strip().lower() != "path" or not path.startswith("$/") or WILDCARDS.search(path):
+                bad.append(pattern)
+            self.paths.append("$/" if path.rstrip("/") == "$" else path.rstrip("/"))
+        if bad:
+            raise ValueError(f"{INCLUSIONS_ENV} patterns {bad} need path: and a literal TFVC server path starting $/, "
+                             f"without * or ?, such as path:$/ProjectA/Production")
+        self._keys = [tfvc_key(p) for p in self.paths]
+
+    @classmethod
+    def from_env(cls) -> "ChangesetScope":
+        return cls(parse_patterns(os.environ.get(INCLUSIONS_ENV)))
+
+    def __bool__(self) -> bool:
+        return bool(self.patterns)
+
+    def includes(self, path: Any) -> bool:
+        """Whether a server path is an included path or under one, at folder boundaries."""
+        key = tfvc_key(path)
+        return bool(key) and any(key == k or key.startswith(f"{k}/") for k in self._keys)
+
+    def checks(self) -> List[Tuple[str, str]]:
+        """(pattern, path to read) for each pattern."""
+        return list(zip(self.patterns, self.paths))
+
+
+def check_included_path(client: DevOpsClient, path: str, found: Dict[str, Any]) -> None:
+    """Reads the path's latest changeset; none, a refusal or a 404 (ADO's answer for an unreadable path) is denial."""
+    try:
+        body = client.get("_apis/tfvc/changesets", params={"searchCriteria.itemPath": path, "$top": 1})
+        listed = [c.get("changesetId") for c in (body.get("value") if isinstance(body, dict) else None) or []
+                  if isinstance(c, dict)]
+        if not listed or not isinstance(listed[0], int):
+            raise PermissionError(f"included TFVC path {path} listed no changeset, so it is empty or can't be read")
+        found["latest_changeset"] = listed[0]
+        client.get(f"_apis/tfvc/changesets/{listed[0]}")
+    except DevOpsError as exc:
+        if exc.status == 404 or exc.failure_code == "not_authorized":
+            raise PermissionError(f"included TFVC path {path} is missing or can't be read ({SCOPE_CODE} needed): "
+                                  f"{exc}") from exc
+        raise
+    found["readable"] = True
+
+
+def check_inclusions(client: DevOpsClient, collector: DevOpsCollector, scope: ChangesetScope,
+                     operation: str = "tfvc.inclusion_check") -> List[Dict[str, Any]]:
+    """Each included path's read check, so a changeset refused later can be told apart from lost access."""
+    out, done = [], {}
+    for pattern, path in scope.checks():
+        if tfvc_key(path) not in done:
+            found = done[tfvc_key(path)] = {"readable": False, "latest_changeset": None}
+            collector.guard(f"{operation}({path})", partial(check_included_path, client, path, found))
+        out.append({"pattern": pattern, "path": path, **done[tfvc_key(path)]})
+    return out
+
+
+def access_refused(exc: DevOpsError) -> bool:
+    return exc.code == "TF14098" or exc.status in (401, 403)
+
+
+def changed_paths(changes: Any) -> List[str]:
+    """Each change's server path, and a rename's source path."""
+    out = []
+    for change in changes if isinstance(changes, list) else []:
+        if isinstance(change, dict):
+            out += [p for p in ((change.get("item") or {}).get("path"), change.get("sourceServerItem")) if p]
+    return out
+
+
+def every_path_named(changes: Any) -> bool:
+    return isinstance(changes, list) and all(isinstance(c, dict) and (c.get("item") or {}).get("path") for c in changes)
+
+
+def changes_included(client: DevOpsClient, cid: int, scope: ChangesetScope) -> Optional[bool]:
+    """Pages a changeset's whole change list to an empty page; None unless every changed path was read."""
+    named, skip, last = False, 0, None
+    for _ in range(MAX_CHANGE_PAGES):
+        body = client.get(f"_apis/tfvc/changesets/{cid}/changes", params={"$top": CHANGES_PAGE, "$skip": skip})
+        page = body.get("value") if isinstance(body, dict) else None
+        if not isinstance(page, list):
+            return None
+        paths = changed_paths(page)
+        if any(scope.includes(p) for p in paths):
+            return True
+        if not page:
+            return False if named else None
+        if not every_path_named(page) or paths == last:  # an unnamed change, or $skip ignored
+            return None
+        named, skip, last = True, skip + len(page), paths
+    return None
 
 
 def wiql_text(value: str) -> str:
@@ -455,7 +649,8 @@ def project_types(client: DevOpsClient, pid: str) -> Dict[str, Dict[str, Any]]:
     return types
 
 
-class Selection(NamedTuple):
+@dataclass(frozen=True)
+class Selection:
     types: List[str]
     tags: List[str]
     approval_states: List[str]
@@ -467,12 +662,43 @@ class Selection(NamedTuple):
     field_from: Optional[datetime] = None
     before_field: str = HISTORY
     emergency_types: Sequence[str] = ()
+    changeset_inclusions: Sequence[str] = ()
+    security_types: Sequence[str] = ()
+    security_paths: Dict[str, Sequence[str]] = field(default_factory=dict)
+    sla_field: str = "priority"
+    sla_days: Dict[str, int] = field(default_factory=dict)
+    stale_days: Optional[int] = None
+    emergency_days: Optional[int] = None
 
 
-def query(types: Dict[str, Dict[str, Any]], pname: str, selection: Selection, days: int) -> str:
+def project_paths(selection: Selection, pname: str) -> Dict[str, List[str]]:
+    """The security paths that name this project first, by kind."""
+    return {kind: [p for p in selection.security_paths.get(kind, ()) if p.split("\\")[0].lower() == pname.lower()]
+            for kind in PATH_FIELDS}
+
+
+def path_exists(client: DevOpsClient, pid: str, kind: str, path: str) -> bool:
+    """Whether the project has the area or iteration path; ADO answers 404 for one it doesn't."""
+    node = "".join(f"/{quote(p)}" for p in path.split("\\")[1:])
+    try:
+        client.get(f"{pid}/_apis/wit/classificationnodes/{NODE_GROUPS[kind]}{node}")
+    except DevOpsError as exc:
+        if exc.status == 404:
+            return False
+        raise
+    return True
+
+
+def query(types: Dict[str, Dict[str, Any]], pname: str, selection: Selection, days: int,
+          paths: Dict[str, List[str]]) -> str:
     present = [types[t.lower()]["name"] for t in selection.types if t.lower() in types]
     chosen = [f"[System.WorkItemType] IN ({', '.join(wiql_text(t) for t in present)})"] if present else []
+    # Security types get their own clause, so their items are never selected as change items.
+    security = [types[t.lower()]["name"] for t in selection.security_types if t.lower() in types]
+    chosen += [f"[System.WorkItemType] IN ({', '.join(wiql_text(t) for t in security)})"] if security else []
     chosen += [f"[System.Tags] CONTAINS {wiql_text(t)}" for t in selection.tags]
+    chosen += [f"[{PATH_FIELDS[kind]}] UNDER {wiql_text(p)}"
+               for kind, found in paths.items() for p in found]
     # A state open in any type is queried; each record's own type decides whether it is open.
     open_states = sorted({name for t in types.values() for name, cat in t["states"].items()
                           if cat.lower() not in DONE_CATEGORIES})
@@ -496,7 +722,10 @@ def item_record(raw: Dict[str, Any], pname: str, types: Dict[str, Dict[str, Any]
     category = ((types.get(str(kind).lower()) or {}).get("states") or {}).get(str(state).lower())
     tags = [t.strip() for t in str(fields.get("System.Tags") or "").split(";") if t.strip()]
     selected = (["type"] if str(kind).lower() in {t.lower() for t in selection.types} else []) + \
-        (["tag"] if {t.lower() for t in tags} & {t.lower() for t in selection.tags} else [])
+        (["tag"] if {t.lower() for t in tags} & {t.lower() for t in selection.tags} else []) + \
+        (["security_type"] if str(kind).lower() in {t.lower() for t in selection.security_types} else []) + \
+        [k for k, ref in PATH_FIELDS.items() if any(under(fields.get(ref), p) for p in selection.security_paths.get(k, ()))]
+    security = any(k in selected for k in ("tag", "security_type", *PATH_FIELDS))
     dates = {key: iso(when(fields.get(name))) for key, name in DATES.items()}
     planned = next((dates[k] for k in PLANNED if dates[k]), None)
     is_open = None if category is None else category.lower() not in DONE_CATEGORIES
@@ -516,6 +745,9 @@ def item_record(raw: Dict[str, Any], pname: str, types: Dict[str, Dict[str, Any]
         "high_priority": high_priority(priority, severity),
         "tags": tags,
         "selected_by": selected,
+        "security": security,
+        "sla_days": sla_for(fields.get(SLA_FIELDS[selection.sla_field]), selection.sla_days)
+        if security and selection.sla_days else None,
         "approval_required": "type" in selected and str(kind).lower() in {t.lower() for t in selection.approval_types},
         "emergency_type": "type" in selected and str(kind).lower() in {t.lower() for t in selection.emergency_types},
         "area_path": fields.get("System.AreaPath"),
@@ -528,24 +760,48 @@ def item_record(raw: Dict[str, Any], pname: str, types: Dict[str, Dict[str, Any]
     }
 
 
+def timing(item: Dict[str, Any], now: datetime) -> None:
+    """Age (to now, or to when a finished item finished), the last state move, and whether the age passed the SLA."""
+    created = when(item["created_date"])
+    end = now if item["open"] else finished_at(item) if item["open"] is False else None
+    item["age_days"] = (end - created).days if created and end else None
+    history = item["state_history"]
+    moves = [t for t in (when(h["at"]) for h in history or []) if t]
+    # An item never moved has been in its first state since it was created.
+    last = None if history is None or len(moves) < len(history) else max(moves, default=created)
+    item["last_state_change"] = iso(last)
+    item["days_since_state_change"] = (now - last).days if last else None
+    item["past_sla"] = None if item["sla_days"] is None or item["age_days"] is None else \
+        item["age_days"] > item["sla_days"]
+
+
 def collect_project(client: DevOpsClient, collector: DevOpsCollector, project: Dict[str, Any], selection: Selection,
                     days: int, now: datetime) -> Tuple[Dict[str, Any], List[Dict[str, Any]]]:
     pid, pname = project["id"], project["name"]
-    record: Dict[str, Any] = {"id": pid, "name": pname, "work_item_types_missing": None, "work_items": None,
-                              "states_by_type": None, "undefined_states": None, "approval_field_types_missing": None}
+    record: Dict[str, Any] = {"id": pid, "name": pname, "work_item_types_missing": None,
+                              "security_types_missing": None, "work_items": None, "states_by_type": None,
+                              "undefined_states": None, "approval_field_types_missing": None}
     types = call(collector, f"wit.workitemtypes.list({pname})", SCOPE_WORK, lambda: project_types(client, pid))
     if types is None:
         return record, []
     record["work_item_types_missing"] = [t for t in selection.types if t.lower() not in types]
+    record["security_types_missing"] = [t for t in selection.security_types if t.lower() not in types]
     if selection.approval_field:
         defined = [types[t.lower()] for t in selection.approval_types if t.lower() in types]
         record["approval_field_types_missing"] = None if any(t["fields"] is None for t in defined) else \
             [t["name"] for t in defined if selection.approval_field.lower() not in t["fields"]]
-    if not selection.tags and len(record["work_item_types_missing"]) == len(selection.types):
+    # A path the project doesn't have would fail its whole query, so it is left out and reads as unmatched. One
+    # whose check failed is kept, as before the check.
+    paths = {kind: [p for p in found if call(collector, f"wit.classificationnodes({p})", SCOPE_WORK,
+                                             partial(path_exists, client, pid, kind, p)) is not False]
+             for kind, found in project_paths(selection, pname).items()}
+    if not selection.tags and not any(paths.values()) and \
+            len(record["work_item_types_missing"]) == len(selection.types) and \
+            len(record["security_types_missing"]) == len(selection.security_types):
         record.update(work_items=0, states_by_type={}, undefined_states=[])
         return record, []
     found = call(collector, f"wit.wiql({pname})", SCOPE_WORK, lambda: client.post(
-        f"{pid}/_apis/wit/wiql", {"query": query(types, pname, selection, days)}))
+        f"{pid}/_apis/wit/wiql", {"query": query(types, pname, selection, days, paths)}))
     if found is None:
         return record, []
     ids = [w["id"] for w in (found.get("workItems") or []) if isinstance(w, dict) and w.get("id") is not None]
@@ -589,6 +845,7 @@ def collect_project(client: DevOpsClient, collector: DevOpsCollector, project: D
         item["approval_read"] = updates is not None and comments is not None
         item["approved_by_requester"] = None if not item["approval"] else \
             same_person(item["approval"]["by"], item["created_by"])
+        timing(item, now)
         items.append(item)
     record["work_items"] = len(items) if complete else None
     shown = {t.lower() for t in selection.types} | {str(i["type"]).lower() for i in items}
@@ -598,27 +855,64 @@ def collect_project(client: DevOpsClient, collector: DevOpsCollector, project: D
     return record, items
 
 
-def read_changesets(client: DevOpsClient, collector: DevOpsCollector,
-                    ids: Iterable[int]) -> Dict[int, Optional[Dict[str, Any]]]:
+def read_changeset(client: DevOpsClient, collector: DevOpsCollector, cid: int, scope: ChangesetScope,
+                   left_out: Dict[int, str]) -> Optional[Dict[str, Any]]:
+    """The changeset's date and authors, or None with its id in left_out when the inclusions leave it out."""
+    def read():
+        try:
+            return client.get(f"_apis/tfvc/changesets/{cid}", params={
+                "maxChangeCount": CHANGES_PAGE, "includeSourceRename": "true"} if scope else None)
+        except DevOpsError as exc:
+            if scope and access_refused(exc):
+                left_out[cid] = NOT_READABLE
+                return None
+            raise
+
+    body = call(collector, f"tfvc.changesets.get({cid})", SCOPE_CODE, read)
+    if not isinstance(body, dict):
+        return None
+    if scope:
+        changes = body.get("changes")
+        included = any(scope.includes(p) for p in changed_paths(changes))
+        named = every_path_named(changes)
+        if not included and not (named and changes and not body.get("hasMoreChanges")
+                                 and len(changes) < CHANGES_PAGE):
+            # The read didn't list every changed path: page them all from the start, as the order may differ.
+            included = call(collector, f"tfvc.changesets.changes({cid})", SCOPE_CODE, partial(
+                changes_included, client, cid, scope)) is not False
+        if not included:
+            left_out[cid] = NOT_INCLUDED
+            return None
+    return {
+        "id": cid,
+        "created_date": iso(when(body.get("createdDate"))),
+        "author": person(body.get("author")),
+        "checked_in_by": person(body.get("checkedInBy")),
+    }
+
+
+def read_changesets(client: DevOpsClient, collector: DevOpsCollector, ids: Iterable[int],
+                    scope: Optional[ChangesetScope] = None) -> Tuple[Dict[int, Optional[Dict[str, Any]]], Dict[int, str]]:
+    """In-scope changesets by id (None when unread), and the ids left out with their reason."""
+    scope = scope or ChangesetScope()
     out: Dict[int, Optional[Dict[str, Any]]] = {}
+    left_out: Dict[int, str] = {}
     for cid in sorted(set(ids)):
-        body = call(collector, f"tfvc.changesets.get({cid})", SCOPE_CODE,
-                    partial(client.get, f"_apis/tfvc/changesets/{cid}"))
-        out[cid] = None if not isinstance(body, dict) else {
-            "id": cid,
-            "created_date": iso(when(body.get("createdDate"))),
-            "author": person(body.get("author")),
-            "checked_in_by": person(body.get("checkedInBy")),
-        }
-    return out
+        record = read_changeset(client, collector, cid, scope, left_out)
+        if cid not in left_out:
+            out[cid] = record
+    return out, left_out
 
 
-def link_changes(item: Dict[str, Any], changesets: Dict[int, Optional[Dict[str, Any]]]) -> None:
-    """When the item's linked changesets were made, against when it was approved and by whom."""
-    linked = [changesets.get(c) for c in item["links"]["changesets"] if isinstance(c, int)]
+def link_changes(item: Dict[str, Any], changesets: Dict[int, Optional[Dict[str, Any]]],
+                 left_out: Optional[Dict[int, str]] = None, emergency_days: Optional[int] = None,
+                 now: Optional[datetime] = None) -> None:
+    """When the item's in-scope linked changesets were made, against when it was approved and by whom."""
+    ids = [c for c in item["links"]["changesets"] if c not in (left_out or {})]
+    linked = [changesets.get(c) for c in ids if isinstance(c, int)]
     known = [c for c in linked if c]
     # Git commits and pull requests aren't read, so an item linked to one can't be checked.
-    complete = bool(linked) and len(known) == len(item["links"]["changesets"]) and \
+    complete = bool(linked) and len(known) == len(ids) and \
         not item["links"]["commits"] and not item["links"]["pull_requests"]
     approval = item["approval"]
     item["first_linked_change"] = min((c["created_date"] for c in known if c["created_date"]), default=None)
@@ -626,6 +920,26 @@ def link_changes(item: Dict[str, Any], changesets: Dict[int, Optional[Dict[str, 
         bool(c["created_date"]) and c["created_date"] < approval["at"] for c in known)
     item["approved_by_change_author"] = None if not approval or not complete else any(
         same_person(approval["by"], c["author"]) or same_person(approval["by"], c["checked_in_by"]) for c in known)
+    # An undated changeset could be the first, so the window's start is known only when every one is dated.
+    item["emergency_approval_late"] = emergency_late(item, complete and all(c["created_date"] for c in known),
+                                                     emergency_days, now)
+    # The checks above can't see a refused changeset, so the item says it links one.
+    item["unreadable_linked_changesets"] = None if left_out is None else any(
+        left_out.get(c) == NOT_READABLE for c in item["links"]["changesets"])
+
+
+def emergency_late(item: Dict[str, Any], complete: bool, days: Optional[int],
+                   now: Optional[datetime]) -> Optional[bool]:
+    """An emergency item approved more than days after its first linked change, or still unapproved past then."""
+    first = when(item["first_linked_change"])
+    if days is None or now is None or not item["emergency_type"] or not complete or not first:
+        return None
+    due = first + timedelta(days=days)
+    approval = item["approval"]
+    if not approval:
+        return now > due
+    at = when(approval["at"])
+    return None if not at else at > due
 
 
 def undefined_states(items: Iterable[Dict[str, Any]]) -> List[str]:
@@ -633,8 +947,10 @@ def undefined_states(items: Iterable[Dict[str, Any]]) -> List[str]:
     return sorted({f"{i['type']}: {i['state']}" for i in items if i["state_category"] is None})
 
 
-def has_change(item: Dict[str, Any]) -> bool:
-    return any(item["links"][k] for k in ("changesets", "commits", "pull_requests"))
+def has_change(item: Dict[str, Any], left_out: Optional[Dict[int, str]] = None) -> bool:
+    """Linked to a changeset, commit or pull request; with left_out, to a changeset not left out of scope."""
+    return any(c not in (left_out or {}) for c in item["links"]["changesets"]) or \
+        any(item["links"][k] for k in ("commits", "pull_requests"))
 
 
 def refused(item: Dict[str, Any]) -> bool:
@@ -648,9 +964,12 @@ def ids_of(items: Iterable[Dict[str, Any]]) -> List[Any]:
 
 
 def summarize(items: List[Dict[str, Any]], projects: List[Dict[str, Any]], listed: bool, selection: Selection,
-              days: int) -> Dict[str, Any]:
+              days: int, changesets: Optional[Dict[int, Optional[Dict[str, Any]]]] = None,
+              left_out: Optional[Dict[int, str]] = None, rechecked: bool = False) -> Dict[str, Any]:
     """Counts read null when a project's items couldn't be listed; approval figures when an item's history couldn't."""
     queried = listed and all(p["work_items"] is not None for p in projects)
+    left_out = left_out or {}
+    included = bool(selection.changeset_inclusions)
 
     def known(value: Any, ok: bool = True) -> Any:
         return value if queried and ok else None
@@ -664,12 +983,20 @@ def summarize(items: List[Dict[str, Any]], projects: List[Dict[str, Any]], liste
     # An open item may still be waiting on its approval, and a refused one was never meant to get one.
     needing = [i for i in judged_finished if i["approval_required"] and not refused(i)]
     needing_approved = sum(1 for i in needing if i["approval"])
-    # Approved items with linked changes, and those whose every linked change was read.
-    linked = [i for i in change if i["approval"] and has_change(i)]
+    # Approved items with in-scope linked changes, and those whose every one was read.
+    linked = [i for i in change if i["approval"] and has_change(i, left_out)]
     checked = [i for i in linked if i["changed_before_approval"] is not None]
     every = history and len(checked) == len(linked)
     field_missing = [p.get("approval_field_types_missing") for p in projects]
     field_approved = [i for i in change if (i["approval"] or {}).get("source") == FIELD]
+    change_open = [i for i in change if i["open"]]
+    # Emergency items with in-scope linked changes whose approval is read (not left out by approval_before_field).
+    emergency = [i for i in change if i["emergency_type"] and has_change(i, left_out) and i["approval_route"] != EXCLUDE]
+    security = [i for i in items if i["security"]]
+    security_open = [i for i in security if i["open"]]
+    sla = bool(selection.sla_days)
+    # Stale is judged only when every open security item's last state move is known.
+    stale = selection.stale_days is not None and all(i["days_since_state_change"] is not None for i in security_open)
     return {
         "lookback_days": days,
         "work_item_types": selection.types,
@@ -681,6 +1008,8 @@ def summarize(items: List[Dict[str, Any]], projects: List[Dict[str, Any]], liste
         "approval_field_from": iso(selection.field_from),
         "approval_before_field": selection.before_field if selection.field_from else None,
         "emergency_types": list(selection.emergency_types),
+        "emergency_approval_days": selection.emergency_days,
+        "changeset_inclusion_patterns": list(selection.changeset_inclusions),
         "projects_collected": sum(1 for p in projects if p["work_items"] is not None),
         "work_item_types_missing": known(sorted({t for p in projects for t in p["work_item_types_missing"] or []})),
         "work_items_total": known(len(items)),
@@ -691,6 +1020,9 @@ def summarize(items: List[Dict[str, Any]], projects: List[Dict[str, Any]], liste
         "approval_history_collected": queried and all(i["approval_read"] for i in items),
         "change_items": known(len(change)),
         "change_items_finished": known(len(finished)),
+        "change_items_open": known(len(change_open)),
+        "change_items_open_unassigned": known(ids_of(i for i in change_open if not i["assigned_to"])),
+        "change_items_overdue": known(ids_of(i for i in change_open if i["overdue"])),
         "change_items_approved": known(sum(1 for i in change if i["approval"]), history),
         "change_items_approved_by_field": known(sum(1 for i in change if (i["approval"] or {}).get("source") == FIELD),
                                                 history),
@@ -709,13 +1041,24 @@ def summarize(items: List[Dict[str, Any]], projects: List[Dict[str, Any]], liste
             history and all(i["approval"]["set_by"] for i in field_approved)),
         "change_items_with_linked_changes": known(sum(1 for i in change if has_change(i))),
         "finished_change_items_without_linked_change": known(ids_of(i for i in finished if not has_change(i))),
+        "in_scope_changesets": known(sum(1 for c in (changesets or {}).values() if c),
+                                     all((changesets or {}).values())),
+        "not_included_changesets": known(sum(1 for r in left_out.values() if r == NOT_INCLUDED), included),
+        "not_readable_changesets": known(sum(1 for r in left_out.values() if r == NOT_READABLE), included),
+        "changeset_inclusions_rechecked": rechecked if included else None,
         "change_items_linked_changes_checked": known(len(checked), history),
         "change_items_changed_before_approval": known(
             ids_of(i for i in change if i["changed_before_approval"] and not i["emergency_type"]), every),
         "emergency_items_approved_after_change": known(
             ids_of(i for i in change if i["changed_before_approval"] and i["emergency_type"]), every),
+        "emergency_items_approval_late": known(
+            ids_of(i for i in emergency if i["emergency_approval_late"]),
+            history and selection.emergency_days is not None
+            and all(i["emergency_approval_late"] is not None for i in emergency)),
         "change_items_approved_by_change_author": known(
             ids_of(i for i in change if i["approved_by_change_author"]), every),
+        "change_items_with_unreadable_changesets": known(
+            ids_of(i for i in change if i.get("unreadable_linked_changesets")), included),
         "tagged_items_open": known(len(tagged_open)),
         "tagged_items_open_by_priority": known(sorted_counts(Counter(
             "unset" if i["priority"] in (None, "") else str(i["priority"]) for i in tagged_open))),
@@ -723,6 +1066,26 @@ def summarize(items: List[Dict[str, Any]], projects: List[Dict[str, Any]], liste
         "tagged_items_overdue_high_priority": known(ids_of(i for i in tagged if i["overdue"] and i["high_priority"])),
         "tagged_items_open_unassigned": known(ids_of(i for i in tagged_open if not i["assigned_to"])),
         "tagged_items_open_without_planned_date": known(sum(1 for i in tagged_open if not i["planned_date"])),
+        "security_types": list(selection.security_types),
+        "security_types_missing": known(sorted({t for p in projects for t in p["security_types_missing"] or []})),
+        "security_area_paths": list(selection.security_paths.get("area", ())),
+        "security_iteration_paths": list(selection.security_paths.get("iteration", ())),
+        "security_paths_unmatched": known([p for kind, paths in selection.security_paths.items() for p in paths
+                                           if not any(under(i[f"{kind}_path"], p) for i in items)]),
+        "security_items": known(len(security)),
+        "security_items_open": known(len(security_open)),
+        "security_items_open_unassigned": known(ids_of(i for i in security_open if not i["assigned_to"])),
+        "security_items_overdue": known(ids_of(i for i in security if i["overdue"])),
+        "security_sla_field": selection.sla_field if selection.sla_days else None,
+        "security_sla_days": dict(selection.sla_days) or None,
+        "security_items_open_without_sla": known(sum(1 for i in security_open if i["sla_days"] is None), sla),
+        "security_items_open_past_sla": known(ids_of(i for i in security_open if i["past_sla"]), sla),
+        "security_items_finished_past_sla": known(
+            ids_of(i for i in security if str(i["state_category"] or "").lower() == "completed" and i["past_sla"]), sla),
+        "security_stale_days": selection.stale_days,
+        "security_items_open_stale": known(
+            ids_of(i for i in security_open if i["days_since_state_change"] > selection.stale_days) if stale else None,
+            stale),
         "not_collected": dict(NOT_COLLECTED),
     }
 
@@ -733,9 +1096,22 @@ def collect(client: DevOpsClient, collector: DevOpsCollector) -> Tuple[Dict[str,
     selection = Selection(types, csv_config(TAGS_ENV, DEFAULT_TAGS),
                           csv_config(APPROVAL_STATES_ENV, DEFAULT_APPROVAL_STATES), approval_pattern(),
                           approval_types(types), approval_mentions(), *approval_field_settings(),
-                          emergency_types(types))
-    if not selection.types and not selection.tags:
-        raise ValueError(f"{TYPES_ENV} and {TAGS_ENV} are both empty, so no work item is selected")
+                          emergency_types(types), security_types=security_types(),
+                          security_paths={"area": security_paths(SECURITY_AREAS_ENV),
+                                          "iteration": security_paths(SECURITY_ITERATIONS_ENV)},
+                          sla_field=choice(SLA_FIELD_ENV, tuple(SLA_FIELDS)), sla_days=sla_days(),
+                          stale_days=stale_days(), emergency_days=whole_days(EMERGENCY_DAYS_ENV))
+    if not selection.types and not selection.tags and not selection.security_types and \
+            not any(selection.security_paths.values()):
+        raise ValueError(f"{TYPES_ENV}, {TAGS_ENV} and the security types and paths are all empty, so no work item "
+                         "is selected")
+    scope = ChangesetScope.from_env()
+    selection = replace(selection, changeset_inclusions=scope.patterns)
+    checks = check_inclusions(client, collector, scope)
+    if not all(c["readable"] for c in checks):
+        # A refused changeset can't be told from lost access to included code, so nothing is judged.
+        collector.withhold("an included TFVC path couldn't be read, so no changeset's scope is known")
+        return {}, {}
     now = datetime.now(timezone.utc)
     listed_projects = list_projects(client, collector)
     listed = not any(f["operation"] == "core.projects.list" for f in collector.failures)
@@ -746,17 +1122,29 @@ def collect(client: DevOpsClient, collector: DevOpsCollector) -> Tuple[Dict[str,
                                partial(collect_project, client, collector, project, selection, days, now))
         if done is None:
             projects.append({"id": project.get("id"), "name": project.get("name"), "work_item_types_missing": None,
-                             "work_items": None, "states_by_type": None, "undefined_states": None,
+                             "security_types_missing": None, "work_items": None, "states_by_type": None, "undefined_states": None,
                              "approval_field_types_missing": None})
             continue
         projects.append(done[0])
         items += done[1]
 
-    changesets = read_changesets(client, collector, (c for i in items for c in i["links"]["changesets"]
-                                                     if isinstance(c, int)))
+    changesets, left_out = read_changesets(client, collector, (c for i in items for c in i["links"]["changesets"]
+                                                               if isinstance(c, int)), scope)
+    recheck = None
+    if NOT_READABLE in left_out.values():
+        # A refusal can also be access lost mid-run, so every included path must still read at the end.
+        recheck = check_inclusions(client, collector, scope, "tfvc.inclusion_recheck")
+        if not all(c["readable"] for c in recheck):
+            collector.withhold("an included TFVC path no longer reads, so a refused changeset can't be told from "
+                               "lost access")
+            return {}, {}
     for item in items:
-        link_changes(item, changesets)
+        link_changes(item, changesets, left_out if scope else None, selection.emergency_days, now)
     items.sort(key=lambda i: (str(i["project"]), str(i["id"]).zfill(12)))
+    excluded = [excluded_item("changeset", None, None, reason, id=cid,
+                              work_items=ids_of(i for i in items if cid in i["links"]["changesets"]),
+                              **({"detail": NOT_READABLE_DETAIL} if reason == NOT_READABLE else {}))
+                for cid, reason in sorted(left_out.items())]
     results = {
         "window": {"start": iso(now - timedelta(days=days)), "end": iso(now), "lookback_days": days},
         "selection": {"work_item_types": selection.types, "work_item_tags": selection.tags,
@@ -765,12 +1153,23 @@ def collect(client: DevOpsClient, collector: DevOpsCollector) -> Tuple[Dict[str,
                       "approval_source": selection.approval_source, "approval_field": selection.approval_field,
                       "approval_field_from": iso(selection.field_from),
                       "approval_before_field": selection.before_field if selection.field_from else None,
-                      "emergency_types": list(selection.emergency_types)},
+                      "emergency_types": list(selection.emergency_types),
+                      "emergency_approval_days": selection.emergency_days,
+                      "changeset_inclusions": list(selection.changeset_inclusions),
+                      "security_types": list(selection.security_types),
+                      "security_area_paths": list(selection.security_paths["area"]),
+                      "security_iteration_paths": list(selection.security_paths["iteration"]),
+                      "security_sla_field": selection.sla_field if selection.sla_days else None,
+                      "security_sla_days": dict(selection.sla_days) or None,
+                      "security_stale_days": selection.stale_days},
         "projects": projects,
         "work_items": items,
         "changesets": [c for _, c in sorted(changesets.items()) if c],
+        "changeset_inclusion_checks": checks,
+        "changeset_inclusion_recheck": recheck,
+        "excluded": excluded,
     }
-    return results, summarize(items, projects, listed, selection, days)
+    return results, summarize(items, projects, listed, selection, days, changesets, left_out, recheck is not None)
 
 
 if __name__ == "__main__":
