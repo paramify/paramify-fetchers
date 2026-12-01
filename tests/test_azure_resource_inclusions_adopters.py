@@ -116,3 +116,20 @@ def test_a_tag_inclusion_leaves_out_what_rg_out_took_out(run, monkeypatch, tmp_p
     assert all(summary[f"not_included_{k.removeprefix('excluded_')}"] is not None
                for k in summary if k.startswith("excluded_") and summary[k] is not None
                and f"not_included_{k.removeprefix('excluded_')}" in summary)
+
+
+def test_every_adopter_has_a_harness(monkeypatch, tmp_path):
+    from framework.config_loader import discover_fetchers
+
+    adopters = {f.name for f in discover_fetchers(REPO_ROOT).values()
+                if f.category == "azure" and "resource_exclusions" in f.config_schema}
+    covered = set()
+    for n, param in enumerate(HARNESSES):
+        out = tmp_path / str(n)
+        out.mkdir()
+        with monkeypatch.context() as m:
+            m.delenv(INCLUSIONS_ENV, raising=False)
+            param.values[0](m, out, "rg:rg-out")
+        for written in out.rglob("azure_*"):
+            covered.add(max((a for a in adopters if written.name.startswith(f"{a}_")), key=len, default=None))
+    assert not adopters - covered, f"no run_* harness writes evidence for {sorted(adopters - covered)}"
