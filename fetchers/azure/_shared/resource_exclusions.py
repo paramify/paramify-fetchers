@@ -406,6 +406,24 @@ class ResourceScope:
                              "scope", len(self._not_found))
         return out
 
+    def inclusion_counts(self, excluded: list[dict], read: dict) -> dict:
+        """summary()'s not_included_<kind>s and scope_unknown_<kind>s, for a fetcher that names its own exclusion
+        counts; read maps each kind to whether its list was read."""
+        failed = self.tags_unreadable()
+
+        def count(kind, reason):
+            return None if failed or not read[kind] else sum(
+                1 for e in excluded if e["kind"] == kind and e.get("reason") == reason)
+
+        out = {}
+        if self.inclusions:
+            for kind in read:
+                out[f"not_included_{plural(kind)}"] = count(kind, NOT_INCLUDED)
+                out[f"not_included_{plural(kind)}_not_listed"] = None if failed or not read[kind] else 0
+        if failed or any(e.get("reason") == SCOPE_UNKNOWN for e in excluded):
+            out.update({f"scope_unknown_{plural(kind)}": count(kind, SCOPE_UNKNOWN) for kind in read})
+        return out
+
     def warn_unmatched(self, logger: logging.Logger) -> None:
         if self.tags_unreadable():
             return  # no pattern was judged

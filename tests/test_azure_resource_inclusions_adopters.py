@@ -116,6 +116,11 @@ def test_a_tag_inclusion_leaves_out_what_rg_out_took_out(run, monkeypatch, tmp_p
     assert all(summary[f"not_included_{k.removeprefix('excluded_')}"] is not None
                for k in summary if k.startswith("excluded_") and summary[k] is not None
                and f"not_included_{k.removeprefix('excluded_')}" in summary)
+    # No exclusion pattern is set, so a kind's pattern count stays 0 however many inclusions left out.
+    for key in [k for k in summary if k.startswith("not_included_") and not k.endswith("_not_listed")]:
+        kind = key.removeprefix("not_included_")
+        excluded = summary.get(f"boundary_excluded_{kind}", summary.get(f"excluded_{kind}"))
+        assert excluded in (0, None), (key, excluded)
 
 
 def test_every_adopter_has_a_harness(monkeypatch, tmp_path):

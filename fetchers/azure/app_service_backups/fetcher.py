@@ -37,7 +37,7 @@ from azure_common import (  # noqa: E402
     write_evidence,
 )
 from azure_rest import int_config, parse_time, pinned_credential  # noqa: E402
-from resource_exclusions import ResourceExclusions  # noqa: E402
+from resource_exclusions import OUT_OF_SCOPE_REASONS, ResourceExclusions  # noqa: E402
 from resource_graph import query_all, resource_graph_client  # noqa: E402
 
 logger = logging.getLogger("azure_app_service_backups")
@@ -505,15 +505,20 @@ def boundary_summary(scope: ResourceExclusions, excluded: list[dict], apps: list
                      apps_listed: bool = True) -> dict:
     """Scope fields named boundary_excluded_*, since excluded_function_apps and excluded_deployment_slots count
     in-scope items this fetcher does not assess; a count is null when the list showing that kind failed."""
-    def count(kind, listed=True):
-        return sum(1 for e in excluded if e["kind"] == kind) if listed else None
+    read = {WEB_APP_KIND: apps_listed, FUNCTION_APP_KIND: exclusions["function_apps"]["count"] is not None,
+            SLOT_KIND: exclusions["deployment_slots"]["count"] is not None}
+
+    def count(kind):
+        return sum(1 for e in excluded if e["kind"] == kind and e.get("reason") not in OUT_OF_SCOPE_REASONS) \
+            if read[kind] else None
 
     return {
         **scope.summary(excluded, (), {}),
-        "boundary_excluded_web_apps": count(WEB_APP_KIND, apps_listed),
-        "boundary_excluded_function_apps": count(FUNCTION_APP_KIND, exclusions["function_apps"]["count"] is not None),
-        "boundary_excluded_deployment_slots": count(SLOT_KIND, exclusions["deployment_slots"]["count"] is not None),
+        "boundary_excluded_web_apps": count(WEB_APP_KIND),
+        "boundary_excluded_function_apps": count(FUNCTION_APP_KIND),
+        "boundary_excluded_deployment_slots": count(SLOT_KIND),
         "in_scope_web_apps": len(apps) if apps_listed else None,
+        **scope.inclusion_counts(excluded, read),
     }
 
 
