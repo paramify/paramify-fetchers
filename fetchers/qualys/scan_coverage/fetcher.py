@@ -9,6 +9,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "_shared"))
 from qualys_client import QualysError, text  # noqa: E402
 from qualys_evidence import (  # noqa: E402
+    ASSET_GROUP_PATH,
     NOT_RETURNED,
     PAGE_SIZE,
     days_between,
@@ -66,10 +67,10 @@ def host_item(host, now, window):
     }
 
 
-def ip_ranges(client, path, operation):
+def ip_ranges(client, path, operation, params=None):
     """(start, end) ip_address pairs from an IP_SET of IP and IP_RANGE elements."""
     ranges = []
-    for elem in client.records(path, {"action": "list"}, IP_TAGS, operation):
+    for elem in client.records(path, params or {"action": "list"}, IP_TAGS, operation):
         value = (elem.text or "").strip()
         if not value:
             continue
@@ -150,11 +151,22 @@ def ip_coverage(ranges, excluded, host_ips):
     return result
 
 
-def collect(client, ledger, now):
+def scoped_ip_ranges(client, scope):
+    """The IP ranges coverage is measured against: the subscription's, or the limiting asset groups'."""
+    if scope.asset_group_ids:
+        params = {"action": "list", "ids": scope.asset_group_ids, "show_attributes": "ID,IP_SET",
+                  "truncation_limit": PAGE_SIZE}
+        return ip_ranges(client, ASSET_GROUP_PATH, "list_asset_group_ips", params)
+    return ip_ranges(client, IP_PATH, "list_ips")
+
+
+def collect(client, ledger, now, scope):
     window = int_config("QUALYS_SCAN_WINDOW_DAYS", 31)
     hosts = [host_item(h, now, window) for h in client.records(
-        HOST_PATH, {"action": "list", "details": "All", "show_tags": "0", "truncation_limit": PAGE_SIZE},
+        HOST_PATH, {"action": "list", "details": "All", "show_tags": "0", "truncation_limit": PAGE_SIZE,
+                    **scope.params()},
         "HOST", "list_hosts")]
+    hosts = [h for h in hosts if scope.keeps(h["host_id"])]
     host_ips = set()
     for h in hosts:
         for value in (h["ip"], h["ipv6"]):
@@ -163,11 +175,13 @@ def collect(client, ledger, now):
             except (TypeError, ValueError):
                 pass
 
+    # A host-ID or tag limit has no IP ranges to measure against, so the IP coverage stays null.
     ranges = None
-    try:
-        ranges = ip_ranges(client, IP_PATH, "list_ips")
-    except QualysError as e:
-        ledger.add(e)
+    if not (scope.host_ids or scope.include_tags or scope.exclude_tags):
+        try:
+            ranges = scoped_ip_ranges(client, scope)
+        except QualysError as e:
+            ledger.add(e)
     excluded_ranges = None
     try:
         excluded_ranges = ip_ranges(client, EXCLUDED_PATH, "list_excluded_ips")

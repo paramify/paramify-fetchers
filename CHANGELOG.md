@@ -9,6 +9,22 @@ is the public API surface — the `fetcher.yaml` / category / manifest / envelop
 schemas and the `paramify` CLI — not the internal code.
 
 ## [Unreleased]
+### Changed
+
+- **Qualys fetchers: host, asset group and asset tag limits for every Qualys fetcher.** `host_ids` and
+  `asset_group_ids` move from `qualys_vmdr_vulnerability_findings` to the Qualys platform settings, joined by
+  `include_tags` and `exclude_tags`, so one value keeps assets out of every fetcher's evidence and reports; a host
+  must pass every limit that is set. `qualys_vulnerability_findings` 0.2.0, `qualys_vulnerability_remediation` 0.2.0
+  and `qualys_vmdr_vulnerability_findings` 0.2.0 pass them to the detection list, and `qualys_stig_compliance_report`
+  0.2.0 to the posture list. `qualys_scan_coverage` 0.2.0 limits the host list and, under an asset group limit,
+  measures IP gaps against the groups' IPs; under a host ID or tag limit its IP fields read null.
+  `qualys_scan_schedules` 0.2.0 records each schedule's targeted tag names, keeps only the schedules aimed at a
+  limiting group or included tag, and drops a schedule whose targeted tags are all excluded; its scan list stays
+  whole. The evidence fetchers record the limits they apply under `metadata.collection_scope`, and an invalid ID list
+  fails before any request. Qualys refuses an excluded tag without an included one, so `exclude_tags` on its own
+  lists the hosts carrying an excluded tag and drops their results; a failed lookup fails the run rather than reading
+  every host.
+
 ### Added
 
 - **`azure_attack_simulation_training` 0.1.0: phishing simulations and the training they assign.** Reads Defender
