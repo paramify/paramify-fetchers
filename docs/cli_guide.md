@@ -294,6 +294,15 @@ USERNAME removes it. The owner is read only where it breaks such a tie. See
 [Owner](uploader_guide.md#owner). `paramify validate --online` gives a note for
 an owner who has no channel in the workspace.
 
+How often evidence sets expect a new artifact follows how often the manifest
+runs. Write it with
+`paramify manifest set-frequency MANIFEST FREQUENCY [--fetcher NAME]`, where
+FREQUENCY is `DAILY`, `THREE_DAY`, `WEEKLY`, `BIWEEKLY`, `MONTHLY`, `QUARTERLY`,
+`BIANNUAL` or `ANNUAL`. An empty FREQUENCY removes it. With `--fetcher` it
+overrides the manifest's for one entry. The next upload changes the frequency
+on evidence sets that already exist. See
+[Set the collection frequency](uploader_guide.md#set-the-collection-frequency).
+
 Uploading the same run again changes nothing. The upload finds the batch it made
 for that run. A new run makes a new batch. If a temporary failure holds a batch
 open, run the same upload again to resume it. Each new batch, and each new
@@ -347,10 +356,10 @@ paramify status manifests/acme.yaml
 |---|---|
 | evidence set | `ok` when the set exists. `create` when the first scripts sync makes it. |
 | script | The state that `paramify scripts sync --dry-run` reports: `ok`, `update`, `create`, `drift` or `error`. |
-| validators | The registry validators that Paramify pairs with the set, out of all of them. `none` when the registry has none for the set. |
+| validators | The validators that Paramify pairs with the set, out of the validators that the entry tracks ([choosing validators](run_manifest_guide.md#choose-the-validators-each-fetcher-tracks)). `none` when the entry tracks none for the set. |
 | capabilities | The solution capabilities that hold a pair from this set. |
 | artifacts | The artifacts on the set. |
-| ready | The set exists, its script is in sync, it has each registry validator, and it has an artifact. |
+| ready | The set exists, its script is in sync, it has each validator that the entry tracks, and it has an artifact. |
 
 A line under the table counts each column across the fetchers. Scan-report
 fetchers go to an assessment, not to an evidence set, so the table leaves them out.

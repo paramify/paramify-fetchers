@@ -10,18 +10,19 @@ from fnmatch import fnmatchcase
 from typing import Any, Callable, Iterable, Optional
 
 from azure_common import resource_group_from_id, subscription_of
-from scope_exclusions import excluded_item, parse_patterns
+from scope_exclusions import excluded_item, parse_patterns, plural
 
 ENV = "AZURE_RESOURCE_EXCLUSIONS"
 INCLUSIONS_ENV = "AZURE_RESOURCE_INCLUSIONS"
 KINDS = ("rg", "location", "id", "tag")
 
-# Q2: tag values compare without case, like every other pattern; tag names always do, as Azure treats them.
+# Tag values compare without case, like every other pattern, though Azure treats them as case-sensitive:
+# tag:Env=prod also matches Prod. Tag names compare without case, as Azure treats them.
 TAG_VALUES_IGNORE_CASE = True
-# Q3: not-included resources listed per kind under results.excluded when the evidence is written; the rest are counted
+# Not-included resources listed per kind under results.excluded when the evidence is written; the rest are counted
 # in not_included_<kind>s_not_listed.
 NOT_INCLUDED_LIST_CAP = 1000
-# Q4: log a warning when a kind has resources but inclusions leave none of them in scope.
+# Log a warning when a kind has resources but inclusions leave none of them in scope.
 WARN_NONE_INCLUDED = True
 
 MISSING = object()
@@ -82,10 +83,6 @@ def _split(pattern: str) -> tuple[Optional[str], Any]:
     if kind == "tag":
         return kind, _tag_key(glob)
     return kind, _key(kind, glob.replace('"', ""))
-
-
-def plural(kind: str) -> str:
-    return kind[:-1] + "ies" if kind.endswith("y") and kind[-2:-1] not in "aeiou" else kind + "s"
 
 
 def _id_and_parents(resource_id: str) -> list[str]:
@@ -421,25 +418,36 @@ class ResourceScope:
 ResourceExclusions = ResourceScope
 
 
-def cap_not_included(evidence: dict) -> None:
-    """Lists at most NOT_INCLUDED_LIST_CAP not-included entries of each kind under results.excluded, in id order, and
-    counts the rest in summary.not_included_<kind>s_not_listed. Exclusions are always listed in full."""
-    results, summary = evidence.get("results"), evidence.get("summary")
-    excluded = results.get("excluded") if isinstance(results, dict) else None
-    if not isinstance(excluded, list) or not any(isinstance(e, dict) and e.get("reason") == NOT_INCLUDED
-                                                 for e in excluded):
-        return
+def capped(excluded: list) -> tuple[list, dict]:
+    """(the entries to list, {kind: not-included entries left unlisted}): at most NOT_INCLUDED_LIST_CAP not-included
+    entries of each kind, the first in id order, in their own order; exclusions are always listed in full. A fetcher
+    that writes its own output lists only these; write_evidence applies it to results.excluded."""
     by_kind: dict = {}
     for e in excluded:
         if isinstance(e, dict) and e.get("reason") == NOT_INCLUDED:
             by_kind.setdefault(e.get("kind"), []).append(e)
-    dropped = set()
+    dropped, not_listed = set(), {}
     for kind, entries in by_kind.items():
         past = sorted(entries, key=lambda e: str(e.get("id") or e.get("name") or "").lower())[NOT_INCLUDED_LIST_CAP:]
-        dropped.update(id(e) for e in past)
-        if isinstance(summary, dict) and past:
-            summary[f"not_included_{plural(str(kind))}_not_listed"] = len(past)
-    results["excluded"] = [e for e in excluded if id(e) not in dropped]
+        if past:
+            dropped.update(id(e) for e in past)
+            not_listed[kind] = len(past)
+    return [e for e in excluded if id(e) not in dropped], not_listed
+
+
+def cap_not_included(evidence: dict) -> None:
+    """capped() on results.excluded, counting the rest in summary.not_included_<kind>s_not_listed."""
+    results, summary = evidence.get("results"), evidence.get("summary")
+    excluded = results.get("excluded") if isinstance(results, dict) else None
+    if not isinstance(excluded, list):
+        return
+    listed, not_listed = capped(excluded)
+    if not not_listed:
+        return
+    results["excluded"] = listed
+    if isinstance(summary, dict):
+        for kind, n in not_listed.items():
+            summary[f"not_included_{plural(str(kind))}_not_listed"] = n
 
 
 def taken_out(answer: Any) -> bool:

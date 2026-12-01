@@ -41,7 +41,8 @@ Two behaviors are forced by the endpoint, as before:
   it and a re-run WILL upload and process the reports again.
 
 Auth: PARAMIFY_UPLOAD_API_TOKEN (source-agnostic env — .env, secret manager, CI).
-The key needs PIPELINE_INTAKE, PIPELINE_PROCESS, and PIPELINE_CLOSE to close.
+The key needs View Pipelines, Queue Pipeline Processing, View Pipeline Jobs, and
+Retry and Cancel Pipeline Jobs.
 
 Endpoint contract per Paramify REST API v0 spec 0.10.0 (https://app.paramify.com/api/documentation/).
 """

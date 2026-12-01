@@ -416,6 +416,18 @@ def test_split_lists_not_included_resources_with_a_cap(monkeypatch):
     assert summary["not_included_sites"] == 5 and summary["not_included_sites_not_listed"] == 3
 
 
+def test_a_fetcher_writing_its_own_output_caps_with_the_same_helper(monkeypatch):
+    monkeypatch.setattr(resource_exclusions, "NOT_INCLUDED_LIST_CAP", 2)
+    out = excluded_item("instance", "mi-out", "rg:nowhere", "resource_matched", id=f"{RG}/mi-out")
+    left = [excluded_item("instance", f"mi-{n}", NOT_INCLUDED, "resource_matched", id=f"{RG}/mi-{n}")
+            for n in (3, 0, 2, 1)]
+    other = excluded_item("database", "db-9", NOT_INCLUDED, "resource_matched", id=f"{RG}/db-9")
+    listed, not_listed = resource_exclusions.capped([out, *left, other])
+    assert [e["name"] for e in listed] == ["mi-out", "mi-0", "mi-1", "db-9"]
+    assert not_listed == {"instance": 2}
+    assert resource_exclusions.capped([out]) == ([out], {})
+
+
 def test_writing_evidence_without_inclusions_leaves_it_as_it_was(tmp_path):
     from azure_common import write_evidence
 

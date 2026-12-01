@@ -178,6 +178,44 @@ def test_l4_tcp_listener_counts_as_plaintext_and_tls_as_encrypted():
     assert (summary["plaintext_listeners"], summary["public_plaintext_listeners"]) == (1, 1)
 
 
+# --- expected listeners ---------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("raw, patterns, invalid", [
+    pytest.param(None, None, [], id="unset"),
+    pytest.param(" , ", None, [], id="blank"),
+    pytest.param("name:sso-*, HOST:*.example.com", ["name:sso-*", "HOST:*.example.com"], [], id="both prefixes"),
+    pytest.param("name:a, b, id:c, host:", ["name:a"], ["b", "id:c", "host:"], id="invalid entries"),
+])
+def test_expected_listener_patterns(raw, patterns, invalid):
+    assert tls.expected_listener_patterns(raw) == (patterns, invalid)
+
+
+@pytest.mark.parametrize("pattern, matches", [
+    ("name:SSO-https", True), ("name:sso-*", True), ("name:registry*", False),
+    ("host:login.example.com", True), ("host:*.EXAMPLE.com", True), ("host:other.example.com", False),
+])
+def test_listener_matches_by_name_or_any_host_name(pattern, matches):
+    listener = {"name": "sso-https", "host_names": ["auth.example.com", "login.example.com"]}
+    assert tls.listener_matches(pattern, listener) is matches
+
+
+def test_expected_listeners_null_when_unset_or_unread():
+    unset = tls.expected_listeners(None, [], True)
+    assert unset == {"expected_listeners": None, "expected_listeners_missing": None,
+                     "expected_listeners_missing_patterns": None}
+    unread = tls.expected_listeners(["name:a"], [], False)
+    assert (unread["expected_listeners"], unread["expected_listeners_missing"]) == (["name:a"], None)
+
+
+def test_expected_listeners_reports_the_missing_patterns():
+    records = tls.listener_records(gateway(http_listeners=[
+        http_listener("sso", "Https", host_names=["sso.example.com"]), http_listener("registry", "Https", host_name="cr.example.com"),
+    ]))
+    result = tls.expected_listeners(["host:sso.example.com", "host:cr.example.com", "name:cat*"], records, True)
+    assert (result["expected_listeners_missing"], result["expected_listeners_missing_patterns"]) == (1, ["name:cat*"])
+
+
 # --- effective TLS policy -------------------------------------------------------------------------------------
 
 
@@ -351,6 +389,48 @@ def test_unreadable_cross_subscription_policy_does_not_fail_the_run(monkeypatch,
     assert (policy["resolved"], policy["read_status"]) == (False, read_status)
     assert results["listeners"][0]["waf_enforcing"] is None
     assert summary["unreadable_waf_policies"] == 1
+    # The mode is unknown, so the listener is not in Detection mode as far as the evidence shows, but it is not
+    # confirmed enforcing either: it counts as not enforcing.
+    assert (summary["listeners_waf_detection_only"], summary["listeners_waf_not_enforcing"]) == (0, 1)
+
+
+def test_policy_outside_the_target_subscription_counts_as_not_enforcing(monkeypatch):
+    monkeypatch.setenv("AZURE_TARGET_SUBSCRIPTION_ONLY", "true")
+    monkeypatch.setenv("AZURE_SUBSCRIPTION_ID", "s")
+    fake_network(monkeypatch, AssertionError("a policy outside the target subscription must not be read"))
+    # With a target scope set, the real arm_client_kwargs builds SDK pipeline policies from azure.core, which CI
+    # does not install; the fake client ignores the options anyway.
+    monkeypatch.setattr(waf, "arm_client_kwargs", lambda: {})
+    collector = Collector(logging.getLogger("test"))
+    results, summary = waf.build([cross_subscription_gateway()], collector, "s", object())
+    assert collector.ok
+    assert results["waf_policies"][0]["read_status"] == "outside_read_scope"
+    assert (summary["listeners_waf_detection_only"], summary["listeners_waf_not_enforcing"]) == (0, 1)
+
+
+def test_listeners_waf_not_enforcing_counts_every_listener_with_a_waf_not_confirmed_enforcing():
+    gw = gateway(
+        http_listeners=[
+            http_listener("prevent", "Https", firewall_policy=policy_ref("prevent")),
+            http_listener("detect", "Https", firewall_policy=policy_ref("detect")),
+            http_listener("pathDetect", "Https", firewall_policy=policy_ref("prevent")),
+            http_listener("unread", "Https", firewall_policy=policy_ref("gone")),
+            http_listener("disabled", "Https", firewall_policy=policy_ref("off")),
+        ],
+        url_path_maps=[ns(id=child("urlPathMaps", "m"), path_rules=[ns(name="api", firewall_policy=policy_ref("detect"))])],
+        request_routing_rules=[path_rule_routing("r", "pathDetect", "m")],
+    )
+    known = policies(waf_policy("prevent"), waf_policy("detect", mode="Detection"),
+                     waf_policy("off", state="Disabled"))  # "gone" is not known: unresolved
+    records = waf.listener_waf_records(gw, known)
+    records += waf.listener_waf_records(gateway(sku=ns(name="Standard_v2", tier="Standard_v2"),
+                                                http_listeners=[http_listener("noWaf", "Http")]), {})
+    summary = waf.summarize([], records, [])
+    # detect, pathDetect (a Prevention listener routing through a Detection path rule) and unread (mode unknown);
+    # not the disabled WAF or the listener with none, which other counts cover.
+    assert summary["listeners_waf_not_enforcing"] == 3
+    assert summary["listeners_waf_detection_only"] == 1
+    assert (summary["listeners_waf_disabled"], summary["listeners_without_waf"]) == (1, 1)
 
 
 def test_other_errors_reading_a_policy_still_fail_the_run(monkeypatch):
