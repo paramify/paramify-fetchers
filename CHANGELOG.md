@@ -90,6 +90,92 @@ schemas and the `paramify` CLI — not the internal code.
 
 - **The pipeline upload's access-denied message names the app's permissions.** It said the key needs `PIPELINE_INTAKE`, `PIPELINE_PROCESS` and `PIPELINE_CLOSE`; it now says View Pipelines, Queue Pipeline Processing, View Pipeline Jobs, and Retry and Cancel Pipeline Jobs. The issues uploader, Wiz STIG and Defender SQL READMEs match.
 
+### Added
+
+- **`azure_app_gateway_tls_listeners` 0.3.0 checks that the expected listeners exist.** The new optional
+  `expected_listeners` target field (`AZURE_APPGW_EXPECTED_LISTENERS`) takes comma-separated `name:<glob>` or
+  `host:<glob>` patterns. It is set on each subscription target, because each target is checked against its own
+  subscription's gateways only: list on each target the listeners that subscription must hold. The summary adds
+  `expected_listeners`, `expected_listeners_missing` and `expected_listeners_missing_patterns`. There is no default:
+  unset, the missing count is null. An entry without a `name:` or `host:` prefix is recorded as a failure and also
+  leaves the count null, so a typo can't shorten the list. A listener on an excluded gateway does not count.
+  - New validator `azure_appgw_expected_listeners_present` (`EVD-AZURE-APPGW-TLS-LISTENERS`,
+    `expected_listeners_missing` is 0). **It fails, and so does the TLS listeners set, on every target where
+    `expected_listeners` is unset.** It is community-made, so a manifest entry does not track it unless its
+    `validators:` list names it; a validator sync without a manifest (`paramify validators sync` with no `-m`, or
+    `paramify upload --with-validators`) does create it and attach it to the set. Set `expected_listeners` on every
+    target before you track or sync it.
+- **`azure_app_gateway_waf` 0.3.0 counts listeners whose WAF is on but not confirmed enforcing.** The new summary
+  field `listeners_waf_not_enforcing` counts the web listeners that have a WAF (not `none`, not Disabled) whose
+  `waf_enforcing` is not true: Detection mode, a path rule that routes through a Detection policy, or a policy that
+  could not be read (401, 403, 404, or outside the target subscription), so its mode is unknown.
+  `listeners_waf_detection_only` is unchanged and counts none of the last two.
+  - New validator `azure_appgw_waf_no_detection_only` (`EVD-AZURE-APPGW-WAF`): `listeners_waf_not_enforcing` is 0,
+    with at least one web listener. For deployments where Prevention mode is expected; like the other WAF
+    validators it is community-made and tracked only when a manifest entry lists it.
+
+### Changed
+
+- **`azure_sentinel_analytics_rules` 0.5.0: does a match reach automation?** The fetcher now lists each workspace's
+  automation rules and marks every analytics rule `reaches_automation`: true when an active automation rule triggered
+  on a new incident (for a rule that creates incidents) or a new alert runs for it with no conditions, or only
+  rule-id conditions that include it; null when other conditions make it depend on each alert's data; false
+  otherwise. `rules_reaching_automation`, `rules_possibly_reaching_automation`,
+  `rules_not_reaching_automation` (enabled rules only) and `all_enabled_rules_reach_automation` summarize it. The
+  counts are named outside the `enabled_rules_*` run of keys so validators that read those keys in order still match. A refused automation listing is noted and leaves them null. An automation rule that only closes the incident
+  doesn't count, an alert trigger counts only for Scheduled, NRT and Microsoft security rules, and rule-id conditions
+  match the full rule id, workspace and subscription included (a bare name is only possible). Fusion, Microsoft
+  security, ML behavior analytics and threat intelligence rules count as creating incidents. Each rule lists the
+  matched automation rules' action types in `automation_rule_actions`, a flat list of strings such as
+  `"SOC: RunPlaybook"`. The verdict is null when a failed read could have hidden rules.
+
+### Changed
+
+- **`azure_endpoint_availability` 0.2.0: expected endpoints and a complete window.** A new `expected_endpoints` setting
+  lists the URLs that must be tested; expected endpoints that no enabled, in-scope test requests are reported, and
+  `expected_endpoints_fully_measured` counts those with a result in every hour. `availability_hours_missing` shows
+  missing samples apart from the averages, and `measurement_window_complete` says whether every expected endpoint
+  (or every enabled test) was measured for the whole lookback. Unset, the expected-endpoint counts stay null. An entry
+  can add the response a test must expect, as `URL@status` (such as `@401` for an endpoint that requires
+  credentials); `expected_responses_unchecked` counts expected responses that no test requesting that URL checks for,
+  and a test with `IgnoreHttpStatusCode` set does not check one. URLs match after the scheme and host are lowercased
+  and the default port (`:443`, `:80`) and a trailing slash are removed. Any invalid entry, or a value of only commas,
+  fails the run as bad_config and makes the whole setting unusable, so the expected-endpoint counts and
+  `measurement_window_complete` are null instead of judged on the entries that remain. The results list each expected
+  endpoint with the tests that request it, whether it was fully measured and whether its expected response is checked.
+
+### Changed
+
+- **`azure_velero_backups` 0.2.0: schedule checks per storage location.** Freshness, missed runs, the RPO and expected
+  schedules are judged per account/container/prefix, so one location's backups no longer hide another's missed run.
+  `expected_schedules` entries can be bound to one location (`schedule:hours@account/container[/prefix]`); an unbound
+  entry is checked in every location found, and when no location is found at all it is still checked once, as
+  `schedule@none-found` with no backups, so the expectation counts as missing rather than disappearing. An expected
+  schedule whose storage could not be read, or whose location discovery did not finish, stays listed in
+  `results.schedules` with its backups, missed runs and RPO verdict null (unknown), never 0. Each schedule has one
+  interval per location: an identical repeated entry is checked once, and overlapping entries (same schedule, same
+  location or either unbound) with different intervals fail the run as `bad_config` in either order; bound entries
+  for different locations may use different intervals. Schedule name lists now give `schedule@location`.
+
+### Changed
+
+- **`aws_config_conformance_packs` 0.6.0 runs on boto3.** One Python process with one Config client replaces a shell
+  script that started the AWS CLI and `jq` for every API page. Resource evaluations are still requested one rule at a
+  time, but eight rules are read at once, so a pack with a hundred or more rules no longer spends most of its time
+  starting processes. The output, its file name, the IAM actions and the failure codes are unchanged, except that an
+  unknown `fedramp_pack` now reports `bad_config`. It needs the `aws` extra (boto3), which the Docker image already
+  installs.
+- **`aws_config_conformance_packs` reads `FEDRAMP_PACK` from `.env`.** The shell script read it before loading `.env`,
+  so a value there was ignored; it now selects the pack. A value already set in the environment still wins.
+
+### Added
+
+- **`run.concurrent_categories` runs the entries of up to that many categories at once.** Categories start in the order they first appear in the manifest. Entries of one category still
+  run one after another, in manifest order, and comparators run last. Output lines, events, envelopes and
+  `_run_metadata.json` keep manifest order, and a file name two entries share still fails the later entry, so the run
+  reads as a serial one. Default `1`; `paramify validate` notes the setting when the manifest has only one
+  category.
+
 ## [0.8.0-beta] - 2026-11-30
 ### Changed
 
