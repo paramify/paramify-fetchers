@@ -37,26 +37,23 @@ config_schema:
     description: >
       Resources in the authorization boundary, the only ones left in scope:
       tag:<name>=<value> (the resource's own tags; tag:<name> matches any value;
-      double-quote a name or value holding a space, comma, = or :), or rg:,
-      location: and id: patterns as in resource_exclusions, which still win.
-      Tags never pass down from a resource group or a parent resource; a key
-      vault key, a storage container or a diagnostic setting goes with the
-      resource it belongs to. A grant, lock or policy on a resource group or the
-      subscription stays while it holds an in-scope resource; one on a
-      management group always stays. A resource no pattern matches is listed
-      under excluded as not_included (1000 of each kind; the rest are counted in
-      not_included_<kind>s_not_listed) and left out of every count and verdict;
-      the summary adds resource_inclusion_patterns,
-      resource_inclusion_patterns_unmatched and not_included_<kind>s. tag:
-      patterns read every resource's tags once from Resource Graph: a failed
-      read fails the run and writes no evidence, a resource Resource Graph
-      doesn't return (deleted, or newer than the read) stays in scope and is
-      counted in scope_not_found_resources, and a record with no id or
-      subscription is counted in scope_unknown_<kind>s and fails the run. A
-      pattern without a prefix fails the run. Set it once under
-      platforms.azure.config; manifest exclude never edits it. Each item is a
-      pattern, or a pattern with a reason. Empty: every resource not excluded is
-      in scope.
+      names and values compare without case, though Azure treats values as
+      case-sensitive, so tag:Env=prod also matches Prod; double-quote a name or
+      value holding a space, comma, = or :), or rg:, location: and id: patterns as
+      in resource_exclusions, which still win. Tags never pass down from a resource
+      group or a parent resource. A service no pattern matches is listed under
+      excluded as not_included (1000 of each kind; the rest are counted in
+      not_included_<kind>s_not_listed) and left out of every count and verdict; the
+      summary adds resource_inclusion_patterns,
+      resource_inclusion_patterns_unmatched and not_included_services. tag: patterns
+      read every resource's tags once from Resource Graph: a failed read fails the
+      run and writes no evidence, a resource Resource Graph doesn't return (deleted,
+      or newer than the read) stays in scope and is counted in
+      scope_not_found_resources, and a record with no id or subscription is counted
+      in scope_unknown_services and fails the run. A pattern without a prefix fails
+      the run. Set it once under platforms.azure.config; manifest exclude never
+      edits it. Each item is a pattern, or a pattern with a reason. Empty: every
+      resource not excluded is in scope.
 
 supports_targets: true
 
@@ -128,6 +125,12 @@ evidence_set:
     - resource_exclusion_patterns_unmatched — List of configured patterns that matched no API Management service, such as a mistyped name; null when the service list could not be read
     - excluded_services — Number of services left out of scope because a pattern matched; each is listed under excluded with the pattern, gets no per-service calls, and no other count includes it or the APIs, products, backends and certificates under it; null when the service list could not be read
     - in_scope_services — Number of services read and in scope; 0 means there are none or the patterns took out every service; null when the service list could not be read
+    - resource_inclusion_patterns — List of the configured resource_inclusions patterns; present only when some are set, and then only what they match is in scope
+    - resource_inclusion_patterns_unmatched — List of inclusion patterns that matched nothing; null when resource_exclusion_patterns_unmatched is
+    - not_included_services — Number of services no inclusion pattern matched, each listed under excluded as not_included and in no other count; null when excluded_services is; present only with resource_inclusions
+    - not_included_services_not_listed — Number of not-included services past the first 1000, counted but not listed; null when excluded_services is
+    - scope_not_found_resources — Number of resources a tag: pattern judged that Resource Graph didn't return (deleted, or newer than its read), kept in scope; present only with a tag: pattern
+    - scope_unknown_services — Number of services no tag: pattern or inclusion could judge (no id, or one outside any subscription), each listed under excluded as scope_unknown; the run fails; present only when one is found
 
     What was checked?
     - total_services — Number of in-scope API Management services

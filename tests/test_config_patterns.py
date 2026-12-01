@@ -521,7 +521,7 @@ def test_set_platform_config_writes_a_patterns_field_as_a_list(m_path):
 def test_describe_shows_what_a_patterns_field_takes_and_not_its_env_var(monkeypatch):
     monkeypatch.chdir(REPO_ROOT)
     out = runner.invoke(app, ["describe", "azure_key_vault_configuration"]).output
-    [line] = [ln for ln in out.splitlines() if "resource_exclusions" in ln and "patterns" in ln]
+    [line] = [ln for ln in out.splitlines() if "- resource_exclusions (patterns" in ln]
     assert "takes=rg:, location:, id: or tag: patterns" in line and "AZURE_RESOURCE_EXCLUSIONS" not in line
 
 

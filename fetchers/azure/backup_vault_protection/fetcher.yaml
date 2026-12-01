@@ -83,26 +83,26 @@ config_schema:
     description: >
       Resources in the authorization boundary, the only ones left in scope:
       tag:<name>=<value> (the resource's own tags; tag:<name> matches any value;
-      double-quote a name or value holding a space, comma, = or :), or rg:,
-      location: and id: patterns as in resource_exclusions, which still win.
-      Tags never pass down from a resource group or a parent resource; a key
-      vault key, a storage container or a diagnostic setting goes with the
-      resource it belongs to. A grant, lock or policy on a resource group or the
-      subscription stays while it holds an in-scope resource; one on a
-      management group always stays. A resource no pattern matches is listed
-      under excluded as not_included (1000 of each kind; the rest are counted in
-      not_included_<kind>s_not_listed) and left out of every count and verdict;
-      the summary adds resource_inclusion_patterns,
-      resource_inclusion_patterns_unmatched and not_included_<kind>s. tag:
-      patterns read every resource's tags once from Resource Graph: a failed
-      read fails the run and writes no evidence, a resource Resource Graph
-      doesn't return (deleted, or newer than the read) stays in scope and is
-      counted in scope_not_found_resources, and a record with no id or
-      subscription is counted in scope_unknown_<kind>s and fails the run. A
+      names and values compare without case, though Azure treats values as
+      case-sensitive, so tag:Env=prod also matches Prod; double-quote a name or
+      value holding a space, comma, = or :), or rg:, location: and id: patterns as
+      in resource_exclusions, which still win. Tags never pass down from a resource
+      group or a parent resource: what follows a resource out of scope under
+      resource_exclusions follows one left out here, unless it carries tags of its
+      own. A vault or backup instance no pattern matches is listed under excluded as
+      not_included (1000 of each kind; the rest are counted in
+      not_included_<kind>s_not_listed) and left out of every count and verdict; the
+      summary adds resource_inclusion_patterns,
+      resource_inclusion_patterns_unmatched, not_included_backup_vaults and
+      not_included_backup_instances. tag: patterns read every resource's tags once
+      from Resource Graph: a failed read fails the run and writes no evidence, a
+      resource Resource Graph doesn't return (deleted, or newer than the read) stays
+      in scope and is counted in scope_not_found_resources, and a record with no id
+      or subscription is counted in scope_unknown_<kind>s and fails the run. A
       pattern without a prefix fails the run. Set it once under
       platforms.azure.config; manifest exclude never edits it. Each item is a
-      pattern, or a pattern with a reason. Empty: every resource not excluded is
-      in scope.
+      pattern, or a pattern with a reason. Empty: every resource not excluded is in
+      scope.
 
 target_schema:
   subscription_id:
@@ -207,3 +207,12 @@ evidence_set:
     - excluded_backup_instances — Number of backup instances a pattern took out of scope, by their own id or the resource they protect
     - in_scope_backup_vaults — Number of vaults assessed
     - in_scope_backup_instances — Number of backup instances assessed
+    - resource_inclusion_patterns — List of the configured resource_inclusions patterns; present only when some are set, and then only what they match is in scope
+    - resource_inclusion_patterns_unmatched — List of inclusion patterns that matched nothing; null when resource_exclusion_patterns_unmatched is
+    - not_included_backup_vaults — Number of vaults no inclusion pattern matched, each listed under excluded as not_included and in no other count; null when excluded_backup_vaults is; present only with resource_inclusions
+    - not_included_backup_vaults_not_listed — Number of not-included vaults past the first 1000, counted but not listed; null when excluded_backup_vaults is
+    - not_included_backup_instances — Number of backup instances no inclusion pattern matched, each listed under excluded as not_included and in no other count; null when excluded_backup_instances is; present only with resource_inclusions
+    - not_included_backup_instances_not_listed — Number of not-included backup instances past the first 1000, counted but not listed; null when excluded_backup_instances is
+    - scope_not_found_resources — Number of resources a tag: pattern judged that Resource Graph didn't return (deleted, or newer than its read), kept in scope; present only with a tag: pattern
+    - scope_unknown_backup_vaults — Number of vaults no tag: pattern or inclusion could judge (no id, or one outside any subscription), each listed under excluded as scope_unknown; the run fails; present only when one is found
+    - scope_unknown_backup_instances — Number of backup instances no tag: pattern or inclusion could judge (no id, or one outside any subscription), each listed under excluded as scope_unknown; the run fails; present only when one is found

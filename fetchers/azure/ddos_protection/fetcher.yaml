@@ -41,26 +41,26 @@ config_schema:
     description: >
       Resources in the authorization boundary, the only ones left in scope:
       tag:<name>=<value> (the resource's own tags; tag:<name> matches any value;
-      double-quote a name or value holding a space, comma, = or :), or rg:,
-      location: and id: patterns as in resource_exclusions, which still win.
-      Tags never pass down from a resource group or a parent resource; a key
-      vault key, a storage container or a diagnostic setting goes with the
-      resource it belongs to. A grant, lock or policy on a resource group or the
-      subscription stays while it holds an in-scope resource; one on a
-      management group always stays. A resource no pattern matches is listed
-      under excluded as not_included (1000 of each kind; the rest are counted in
-      not_included_<kind>s_not_listed) and left out of every count and verdict;
-      the summary adds resource_inclusion_patterns,
-      resource_inclusion_patterns_unmatched and not_included_<kind>s. tag:
-      patterns read every resource's tags once from Resource Graph: a failed
-      read fails the run and writes no evidence, a resource Resource Graph
-      doesn't return (deleted, or newer than the read) stays in scope and is
-      counted in scope_not_found_resources, and a record with no id or
-      subscription is counted in scope_unknown_<kind>s and fails the run. A
-      pattern without a prefix fails the run. Set it once under
-      platforms.azure.config; manifest exclude never edits it. Each item is a
-      pattern, or a pattern with a reason. Empty: every resource not excluded is
-      in scope.
+      names and values compare without case, though Azure treats values as
+      case-sensitive, so tag:Env=prod also matches Prod; double-quote a name or
+      value holding a space, comma, = or :), or rg:, location: and id: patterns as
+      in resource_exclusions, which still win. Tags never pass down from a resource
+      group or a parent resource: what follows a resource out of scope under
+      resource_exclusions follows one left out here, unless it carries tags of its
+      own. A DDoS protection plan, virtual network or public IP no pattern matches
+      is listed under excluded as not_included (1000 of each kind; the rest are
+      counted in not_included_<kind>s_not_listed) and left out of every count and
+      verdict; the summary adds resource_inclusion_patterns,
+      resource_inclusion_patterns_unmatched, not_included_ddos_protection_plans,
+      not_included_virtual_networks and not_included_public_ips. tag: patterns read
+      every resource's tags once from Resource Graph: a failed read fails the run
+      and writes no evidence, a resource Resource Graph doesn't return (deleted, or
+      newer than the read) stays in scope and is counted in
+      scope_not_found_resources, and a record with no id or subscription is counted
+      in scope_unknown_<kind>s and fails the run. A pattern without a prefix fails
+      the run. Set it once under platforms.azure.config; manifest exclude never
+      edits it. Each item is a pattern, or a pattern with a reason. Empty: every
+      resource not excluded is in scope.
 
 supports_targets: true
 
@@ -122,6 +122,18 @@ evidence_set:
     - excluded_ddos_protection_plans — Number of DDoS protection plans left out of scope because a pattern matched; each is listed under excluded with the pattern; null when the plan list could not be read
     - excluded_virtual_networks — Number of virtual networks left out of scope because a pattern matched; null when the virtual network list could not be read
     - excluded_public_ips — Number of public IPs left out of scope because a pattern matched; null when the public IP list could not be read. An in-scope public IP whose protection comes from an excluded virtual network or plan keeps its verdict, and a virtual network's attached-IP counts cover only in-scope IPs
+    - resource_inclusion_patterns — List of the configured resource_inclusions patterns; present only when some are set, and then only what they match is in scope
+    - resource_inclusion_patterns_unmatched — List of inclusion patterns that matched nothing; null when resource_exclusion_patterns_unmatched is
+    - not_included_ddos_protection_plans — Number of DDoS protection plans no inclusion pattern matched, each listed under excluded as not_included and in no other count; null when excluded_ddos_protection_plans is; present only with resource_inclusions
+    - not_included_ddos_protection_plans_not_listed — Number of not-included DDoS protection plans past the first 1000, counted but not listed; null when excluded_ddos_protection_plans is
+    - not_included_virtual_networks — Number of virtual networks no inclusion pattern matched, each listed under excluded as not_included and in no other count; null when excluded_virtual_networks is; present only with resource_inclusions
+    - not_included_virtual_networks_not_listed — Number of not-included virtual networks past the first 1000, counted but not listed; null when excluded_virtual_networks is
+    - not_included_public_ips — Number of public IPs no inclusion pattern matched, each listed under excluded as not_included and in no other count; null when excluded_public_ips is; present only with resource_inclusions
+    - not_included_public_ips_not_listed — Number of not-included public IPs past the first 1000, counted but not listed; null when excluded_public_ips is
+    - scope_not_found_resources — Number of resources a tag: pattern judged that Resource Graph didn't return (deleted, or newer than its read), kept in scope; present only with a tag: pattern
+    - scope_unknown_ddos_protection_plans — Number of DDoS protection plans no tag: pattern or inclusion could judge (no id, or one outside any subscription), each listed under excluded as scope_unknown; the run fails; present only when one is found
+    - scope_unknown_virtual_networks — Number of virtual networks no tag: pattern or inclusion could judge (no id, or one outside any subscription), each listed under excluded as scope_unknown; the run fails; present only when one is found
+    - scope_unknown_public_ips — Number of public IPs no tag: pattern or inclusion could judge (no id, or one outside any subscription), each listed under excluded as scope_unknown; the run fails; present only when one is found
 
     Which plans, virtual networks and public IPs were checked?
     - in_scope_ddos_protection_plans — Number of DDoS protection plans read and in scope; null when the plan list could not be read

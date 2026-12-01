@@ -21,11 +21,12 @@ schemas and the `paramify` CLI — not the internal code.
   `deploy/Dockerfile` (Debian, root, Debian cron) stays the default for now; the Wolfi image is planned to replace it.
 - **Resource inclusions for Azure fetchers.** Every fetcher that takes `resource_exclusions` also takes
   `resource_inclusions` (`AZURE_RESOURCE_INCLUSIONS`), a pattern list naming the only resources in scope, mainly by
-  tag: `tag:<name>=<value glob>`, or `tag:<name>` for any value, next to `rg:`, `location:` and `id:`. Tag names compare
-  without case, and so do tag values, though Azure treats values as case-sensitive: `tag:Env=prod` also matches
-  `Prod`. A name or value holding a space, comma, `=` or `:` is double-quoted (`tag:"Cost Center"="Shared, Prod"`). A resource is in scope when an inclusion matches it and no exclusion does; exclusions win.
-  Only a resource's own tags count: a resource group's or parent's tags never pass down, while an object that can't
-  carry tags (a key vault key or secret, a storage container) and a record about a resource (a diagnostic setting, an
+  tag: `tag:<name>=<value glob>`, or `tag:<name>` for any value, next to `rg:`, `location:` and `id:`. Tag names
+  compare without case, and so do tag values, though Azure treats values as case-sensitive: `tag:Env=prod` also
+  matches `Prod`. A name or value holding a space, comma, `=` or `:` is double-quoted (`tag:"Cost Center"="Shared,
+  Prod"`). A resource is in scope when an inclusion matches it and no exclusion does; exclusions win. Only a
+  resource's own tags count: a resource group's or parent's tags never pass down, while an object that can't carry
+  tags (a key vault key or secret, a storage container) and a record about a resource (a diagnostic setting, an
   assessment, a backup) go with the resource they belong to. A parent left out only by inclusions never takes out a
   child that carries its own tags (a NIC with its network, a flexible VM with its scale set, a container app with its
   environment). A resource group, the subscription, a management group or the tenant root is never taken out by tags.
@@ -49,11 +50,15 @@ schemas and the `paramify` CLI — not the internal code.
 - **Azure resource exclusions take `tag:` patterns, and every adopter gains `resource_inclusions`.**
   `resource_exclusions` accepts `tag:<name>=<value glob>` beside `rg:`, `location:` and `id:`, so "everything except
   what's tagged `Scope=Out`" needs no inclusion list. A pattern list keeps a double-quoted run whole. `manifest
-  exclude` never edits `resource_inclusions`.
-  Versions: `azure_aks_workload_security` and `azure_flexible_server_backups` 0.1.0 → 0.2.0;
-  `azure_backup_vault_protection`, `azure_bastion_configuration`, `azure_defender_vulnerability_findings`,
-  `azure_firewall_configuration`, `azure_resource_locks`, `azure_service_availability`,
-  `azure_service_health_advisories` and `azure_zone_redundancy` 0.1.1 → 0.2.0;
+  exclude` never edits `resource_inclusions`. Each adopter's `resource_inclusions` description names its own kinds,
+  and its instructions list the inclusion summary fields. `azure_defender_sql_vulnerability_report`, an issue report,
+  takes both lists too, and a failed tag read writes no report. In `azure_service_health_advisories`, an event left
+  out by inclusions alone reads `every_impacted_resource_not_included` and counts in `not_included_events`. In
+  `azure_app_service_backups` and `azure_app_service_deployments`, `boundary_excluded_*` counts only what a pattern
+  took out, and `not_included_*` the rest. Versions: `azure_aks_workload_security` and `azure_flexible_server_backups`
+  0.1.0 → 0.2.0; `azure_backup_vault_protection`, `azure_bastion_configuration`,
+  `azure_defender_vulnerability_findings`, `azure_firewall_configuration`, `azure_resource_locks`,
+  `azure_service_availability`, `azure_service_health_advisories` and `azure_zone_redundancy` 0.1.1 → 0.2.0;
   `azure_defender_sql_vulnerability_report`, `azure_endpoint_availability` and `azure_velero_backups` 0.2.0 → 0.3.0;
   `azure_ai_hub_configuration`, `azure_api_management_configuration`, `azure_app_gateway_backend_tls`,
   `azure_container_registry_configuration`, `azure_cosmosdb_configuration`,

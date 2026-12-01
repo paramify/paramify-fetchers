@@ -9,7 +9,8 @@
 # out are listed under results.excluded with the reason not_included.
 #
 # Write tag:<name>=<value glob>, or tag:<name> for any value. Names and values
-# compare without case. Double-quote a name or value holding a space, comma, = or :.
+# compare without case, though Azure treats values as case-sensitive: tag:Env=prod
+# also matches Prod. Double-quote a name or value holding a space, comma, = or :.
 # See docs/config_injection_guide.md.
 
 run:

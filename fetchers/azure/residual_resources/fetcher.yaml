@@ -62,26 +62,29 @@ config_schema:
     description: >
       Resources in the authorization boundary, the only ones left in scope:
       tag:<name>=<value> (the resource's own tags; tag:<name> matches any value;
-      double-quote a name or value holding a space, comma, = or :), or rg:,
-      location: and id: patterns as in resource_exclusions, which still win.
-      Tags never pass down from a resource group or a parent resource; a key
-      vault key, a storage container or a diagnostic setting goes with the
-      resource it belongs to. A grant, lock or policy on a resource group or the
-      subscription stays while it holds an in-scope resource; one on a
-      management group always stays. A resource no pattern matches is listed
-      under excluded as not_included (1000 of each kind; the rest are counted in
-      not_included_<kind>s_not_listed) and left out of every count and verdict;
+      names and values compare without case, though Azure treats values as
+      case-sensitive, so tag:Env=prod also matches Prod; double-quote a name or
+      value holding a space, comma, = or :), or rg:, location: and id: patterns as
+      in resource_exclusions, which still win. Tags never pass down from a resource
+      group or a parent resource: what follows a resource out of scope under
+      resource_exclusions follows one left out here, unless it carries tags of its
+      own. A role assignment made on a resource group or the subscription stays
+      while it holds an in-scope resource, and one made on a management group always
+      stays; under rg: inclusions alone, one made on the subscription always stays,
+      with no read. An orphaned resource or role assignment no pattern matches is
+      listed under excluded as not_included (1000 of each kind; the rest are counted
+      in not_included_<kind>s_not_listed) and left out of every count and verdict;
       the summary adds resource_inclusion_patterns,
-      resource_inclusion_patterns_unmatched and not_included_<kind>s. tag:
-      patterns read every resource's tags once from Resource Graph: a failed
-      read fails the run and writes no evidence, a resource Resource Graph
-      doesn't return (deleted, or newer than the read) stays in scope and is
-      counted in scope_not_found_resources, and a record with no id or
-      subscription is counted in scope_unknown_<kind>s and fails the run. A
+      resource_inclusion_patterns_unmatched, not_included_orphaned_resources and
+      not_included_role_assignments. tag: patterns read every resource's tags once
+      from Resource Graph: a failed read fails the run and writes no evidence, a
+      resource Resource Graph doesn't return (deleted, or newer than the read) stays
+      in scope and is counted in scope_not_found_resources, and a record with no id
+      or subscription is counted in scope_unknown_<kind>s and fails the run. A
       pattern without a prefix fails the run. Set it once under
       platforms.azure.config; manifest exclude never edits it. Each item is a
-      pattern, or a pattern with a reason. Empty: every resource not excluded is
-      in scope.
+      pattern, or a pattern with a reason. Empty: every resource not excluded is in
+      scope.
 
 target_schema:
   subscription_id:
@@ -134,6 +137,15 @@ evidence_set:
     - excluded_role_assignments — Number of role assignments left out of scope because a pattern matched the resource group or id of the scope they were made at (role assignments carry no region, so location: patterns never match them); assignments made at the subscription itself stay, and each excluded one is listed under excluded with the pattern; null when the role assignment list could not be read
     - in_scope_orphaned_resources — Number of orphaned resources read and in scope; null when any list orphans are found from could not be read
     - in_scope_role_assignments — Number of role assignments read and in scope; null when the role assignment list could not be read
+    - resource_inclusion_patterns — List of the configured resource_inclusions patterns; present only when some are set, and then only what they match is in scope
+    - resource_inclusion_patterns_unmatched — List of inclusion patterns that matched nothing; null when resource_exclusion_patterns_unmatched is
+    - not_included_orphaned_resources — Number of orphaned resources no inclusion pattern matched, each listed under excluded as not_included and in no other count; null when excluded_orphaned_resources is; present only with resource_inclusions
+    - not_included_orphaned_resources_not_listed — Number of not-included orphaned resources past the first 1000, counted but not listed; null when excluded_orphaned_resources is
+    - not_included_role_assignments — Number of role assignments no inclusion pattern matched, each listed under excluded as not_included and in no other count; null when excluded_role_assignments is; present only with resource_inclusions
+    - not_included_role_assignments_not_listed — Number of not-included role assignments past the first 1000, counted but not listed; null when excluded_role_assignments is
+    - scope_not_found_resources — Number of resources a tag: pattern judged that Resource Graph didn't return (deleted, or newer than its read), kept in scope; present only with a tag: pattern
+    - scope_unknown_orphaned_resources — Number of orphaned resources no tag: pattern or inclusion could judge (no id, or one outside any subscription), each listed under excluded as scope_unknown; the run fails; present only when one is found
+    - scope_unknown_role_assignments — Number of role assignments no tag: pattern or inclusion could judge (no id, or one outside any subscription), each listed under excluded as scope_unknown; the run fails; present only when one is found
 
     How many leftovers are there?
     - total_orphans — Number of in-scope leftover items found: orphaned resources plus role assignments to deleted users, groups or apps

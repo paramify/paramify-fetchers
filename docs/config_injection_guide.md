@@ -127,8 +127,10 @@ holds an in-scope resource, and one on a management group always stays. Under
 A `location:` inclusion judges a record with no region, such as a Defender
 finding, by the region of the resource it is about; a global resource, such as
 a private DNS zone, matches only `location:global`.
-Double-quote a tag name or value that holds a space, comma, `=` or `:`. A value
-takes `*` globs; a name doesn't, so `*` in a name matches only a `*`.
+Tag names and values compare without case, though Azure treats values as
+case-sensitive: `tag:Env=prod` also matches `Prod`. Double-quote a tag name or
+value that holds a space, comma, `=` or `:`. A value takes `*` globs; a name
+doesn't, so `*` in a name matches only a `*`.
 `manifest exclude` never adds to this list; set it with `set-platform-config`,
 or with reasons in the TUI or the manifest. Tags come from one Resource Graph
 read per subscription; if it fails, the run fails and writes no evidence. A

@@ -41,26 +41,23 @@ config_schema:
     description: >
       Resources in the authorization boundary, the only ones left in scope:
       tag:<name>=<value> (the resource's own tags; tag:<name> matches any value;
-      double-quote a name or value holding a space, comma, = or :), or rg:,
-      location: and id: patterns as in resource_exclusions, which still win.
-      Tags never pass down from a resource group or a parent resource; a key
-      vault key, a storage container or a diagnostic setting goes with the
-      resource it belongs to. A grant, lock or policy on a resource group or the
-      subscription stays while it holds an in-scope resource; one on a
-      management group always stays. A resource no pattern matches is listed
+      names and values compare without case, though Azure treats values as
+      case-sensitive, so tag:Env=prod also matches Prod; double-quote a name or
+      value holding a space, comma, = or :), or rg:, location: and id: patterns as
+      in resource_exclusions, which still win. Tags never pass down from a resource
+      group or a parent resource. A private endpoint no pattern matches is listed
       under excluded as not_included (1000 of each kind; the rest are counted in
-      not_included_<kind>s_not_listed) and left out of every count and verdict;
-      the summary adds resource_inclusion_patterns,
-      resource_inclusion_patterns_unmatched and not_included_<kind>s. tag:
-      patterns read every resource's tags once from Resource Graph: a failed
-      read fails the run and writes no evidence, a resource Resource Graph
-      doesn't return (deleted, or newer than the read) stays in scope and is
-      counted in scope_not_found_resources, and a record with no id or
-      subscription is counted in scope_unknown_<kind>s and fails the run. A
-      pattern without a prefix fails the run. Set it once under
-      platforms.azure.config; manifest exclude never edits it. Each item is a
-      pattern, or a pattern with a reason. Empty: every resource not excluded is
-      in scope.
+      not_included_<kind>s_not_listed) and left out of every count and verdict; the
+      summary adds resource_inclusion_patterns,
+      resource_inclusion_patterns_unmatched and not_included_private_endpoints. tag:
+      patterns read every resource's tags once from Resource Graph: a failed read
+      fails the run and writes no evidence, a resource Resource Graph doesn't return
+      (deleted, or newer than the read) stays in scope and is counted in
+      scope_not_found_resources, and a record with no id or subscription is counted
+      in scope_unknown_private_endpoints and fails the run. A pattern without a
+      prefix fails the run. Set it once under platforms.azure.config; manifest
+      exclude never edits it. Each item is a pattern, or a pattern with a reason.
+      Empty: every resource not excluded is in scope.
 
 supports_targets: true
 
@@ -123,6 +120,12 @@ evidence_set:
     - resource_exclusion_patterns_unmatched — List of configured patterns that matched no private endpoint, such as a mistyped name; null when the endpoint list could not be read
     - excluded_private_endpoints — Number of private endpoints left out of scope because a pattern matched their resource group, region or id; each is listed under excluded with the pattern, and no other count includes it or a target only it connects to; null when the endpoint list could not be read
     - in_scope_private_endpoints — Number of private endpoints read and in scope; null when the endpoint list could not be read; 0 means there are none or the patterns took out every endpoint
+    - resource_inclusion_patterns — List of the configured resource_inclusions patterns; present only when some are set, and then only what they match is in scope
+    - resource_inclusion_patterns_unmatched — List of inclusion patterns that matched nothing; null when resource_exclusion_patterns_unmatched is
+    - not_included_private_endpoints — Number of private endpoints no inclusion pattern matched, each listed under excluded as not_included and in no other count; null when excluded_private_endpoints is; present only with resource_inclusions
+    - not_included_private_endpoints_not_listed — Number of not-included private endpoints past the first 1000, counted but not listed; null when excluded_private_endpoints is
+    - scope_not_found_resources — Number of resources a tag: pattern judged that Resource Graph didn't return (deleted, or newer than its read), kept in scope; present only with a tag: pattern
+    - scope_unknown_private_endpoints — Number of private endpoints no tag: pattern or inclusion could judge (no id, or one outside any subscription), each listed under excluded as scope_unknown; the run fails; present only when one is found
 
     Which endpoints were checked?
     - total_private_endpoints — Number of in-scope private endpoints
