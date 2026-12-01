@@ -1,9 +1,9 @@
 name: azure_devops_work_items
-version: 0.4.0
+version: 0.6.0
 description: >-
   Shows Azure DevOps change and security work items with state, owner, planned
-  date and approval: the share of changes approved, self-approvals, linked
-  changes, and open, overdue or unassigned security work.
+  date and approval: the share approved, self-approvals, linked changes, and
+  open, overdue, unassigned, stale or past-SLA security work.
 category: azure
 
 supports_targets: true
@@ -188,6 +188,16 @@ config_schema:
       names no type. azure_change_work_items has a setting of the same name
       for its own check, set on its own entry. A name that isn't in
       work_item_types is bad_config.
+  emergency_approval_days:
+    type: integer
+    required: false
+    env: AZURE_DEVOPS_EMERGENCY_APPROVAL_DAYS
+    description: >
+      The days after an emergency_types item's first in-scope linked
+      changeset by which its approval must be in effect. An item approved
+      later, or still unapproved once they have passed, is listed in
+      emergency_items_approval_late. Empty, as by default, judges no window.
+      Below 1, or not a whole number, is bad_config.
   changeset_inclusions:
     type: patterns
     prefixes: [path]
@@ -219,6 +229,74 @@ config_schema:
       pattern without path: and a path starting $/ fails the run as
       bad_config. Empty: every linked changeset is in scope, and one that
       can't be read fails the run.
+  security_types:
+    type: string
+    required: false
+    env: AZURE_DEVOPS_SECURITY_TYPES
+    description: >
+      Comma-separated work item types whose items are security work whatever
+      their tags, such as Bug or Vulnerability; matched without regard to case.
+      They need not be in work_item_types: each project is queried for them in
+      a clause of their own, so their items enter no change figure unless
+      work_item_types names the type too. A type a project doesn't define is
+      listed in security_types_missing. Empty or "none", as by default, names
+      no type.
+  security_area_paths:
+    type: string
+    required: false
+    env: AZURE_DEVOPS_SECURITY_AREA_PATHS
+    description: >
+      Comma-separated area paths whose items, of any type, are security work,
+      each written in full from the project name, such as
+      Web\Security\Compliance (/ may stand for \; write the value unquoted or
+      in single quotes, since YAML double quotes read \ as an escape). A path
+      takes in the paths under it, compared without regard to case, and may
+      hold spaces. Each project is queried only for the paths that start with
+      its name, and each path is first read from the project: one it doesn't
+      have is left out of its query and listed in security_paths_unmatched,
+      so the project's other figures still read. Empty, as by default,
+      selects by tag and type only.
+  security_iteration_paths:
+    type: string
+    required: false
+    env: AZURE_DEVOPS_SECURITY_ITERATION_PATHS
+    description: >
+      Comma-separated iteration paths whose items, of any type, are security
+      work, written and matched as security_area_paths are, so a path takes in
+      the iterations (such as sprints) under it. Use it where security work
+      lives in its own iteration rather than an area. Empty, as by default,
+      selects none.
+  security_sla_field:
+    type: string
+    required: false
+    default: priority
+    env: AZURE_DEVOPS_SECURITY_SLA_FIELD
+    description: >
+      Which field security_sla_days reads: priority
+      (Microsoft.VSTS.Common.Priority) or severity
+      (Microsoft.VSTS.Common.Severity). Anything else is bad_config.
+  security_sla_days:
+    type: string
+    required: false
+    env: AZURE_DEVOPS_SECURITY_SLA_DAYS
+    description: >
+      The days a security item may stay open, by the value of
+      security_sla_field, as value=days pairs such as 1=30,2=30,3=90,4=180. A
+      value matches whole (High=30) or by its leading number, so 2 matches
+      "2 - High". An item's age runs from its creation to now, or to when it
+      finished; it is past its SLA when the age is more than its days. An item
+      whose value matches no pair has no SLA and is counted in
+      security_items_open_without_sla. A pair without = or with days below 1
+      is bad_config. Empty, as by default, judges no SLA.
+  security_stale_days:
+    type: integer
+    required: false
+    env: AZURE_DEVOPS_SECURITY_STALE_DAYS
+    description: >
+      The days an open security item may go without a state change before it
+      reads as stale, for work that isn't planned in dated sprints; an item
+      never moved counts from its creation. Empty, as by default, judges
+      nothing stale. Below 1, or not a whole number, is bad_config.
 
 secrets:
   - name: pat
@@ -237,6 +315,7 @@ secrets:
 ksis:
   - KSI-CMT-LMC      # change records: approval, planned date, status and the changes linked to them
   - KSI-PIY-RES      # security backlog: owner, priority, due date and status
+  - KSI-CMT-RVP      # how change procedure is followed: approval share, self-approvals, changes before approval
 
 evidence_set:
   reference_id: EVD-AZURE-DEVOPS-WORK-ITEMS
@@ -250,7 +329,8 @@ evidence_set:
     - GET _apis/connectionData — identifies the signed-in user
     - GET _apis/projects — lists projects
     - GET {project}/_apis/wit/workitemtypes (per project) — the project's work item types, their states and which states are finished, and which types define approval_field
-    - POST {project}/_apis/wit/wiql (per project) — a read-only query for the selected types or tags, changed in the window or still open
+    - GET {project}/_apis/wit/classificationnodes/{Areas|Iterations}/{path} (per security path) — whether the project has it; one it doesn't (404) is left out of the query
+    - POST {project}/_apis/wit/wiql (per project) — a read-only query for the selected types and tags, and security area and iteration paths (UNDER each path), changed in the window or still open
     - POST {project}/_apis/wit/workitemsbatch (200 at a time) — each item's fields, approval_field among them, and links; an item the query listed but this doesn't return is a failure
     - GET {project}/_apis/wit/workItems/{id}/updates (per item) — its state history and when approval_field was set to a person or cleared, to see when and by whom it was approved and whether that approval was withdrawn
     - GET {project}/_apis/wit/workItems/{id}/comments (per item) — who commented when, and whether a comment, quoted text left out (and leading @mentions, if approval_mentions is on), matches the approval pattern; the text is not kept
@@ -258,7 +338,7 @@ evidence_set:
     - GET _apis/tfvc/changesets/{id} (per linked changeset) — when the change was made and by whom; with changeset_inclusions set, also up to 100 of the files it changed (maxChangeCount, includeSourceRename), to see whether one is under an included path
     - GET _apis/tfvc/changesets/{id}/changes (100 at a time, only with changeset_inclusions set when the changeset read didn't list every changed file) — every file the changeset changed, from the first, until one is under an included path or the list ends
 
-    Output: azure_devops_work_items_<organization>.json — every selected work item with its title, type, state and reason, priority, severity, tags, area and iteration paths, who created, last changed, is assigned, resolved and closed it, its created, changed, activated, resolved, closed and planned dates, state history with each move's reason, whether it needs an approval or may get it after the change, whom approval_field names and since when, the route that judged its approval, the approval in effect (state, comment or field, with who and when) and whether its creator gave it, with approval_field_from set the approval approval_before_field finds (for a change made before that date), and its linked changesets, commits, pull requests and builds, with changeset_inclusions set whether one of those changesets couldn't be read; plus each project's states for the types collected, the in-scope linked changesets' dates and authors, each included path's read check (and its re-check after a refused changeset), and the linked changesets left out of scope (not_included or not_readable) with the work items that link them.
+    Output: azure_devops_work_items_<organization>.json — every selected work item with its title, type, state and reason, priority, severity, tags, area and iteration paths, the people who created, changed, were assigned, resolved and closed it, its dates (planned date included), state history with reasons, age and days since its last state move, whether it is security work and past its SLA, whether it needs an approval or may get it after the change (and whether it came late), whom approval_field names and since when, the route that judged its approval, the approval in effect (state, comment or field, with who and when) and whether its creator gave it, with approval_field_from set the approval approval_before_field finds, and its linked changesets, commits, pull requests and builds; plus each project's states for the types collected, the in-scope linked changesets' dates and authors, the included paths' read checks, and the linked changesets left out of scope (not_included or not_readable) with the work items that link them.
 
     Summary fields:
 
@@ -273,6 +353,7 @@ evidence_set:
     - approval_field_from — Time of the approval_field_from setting (midnight UTC on that date), from which approval_source judges items; items finished before it (by closed date, else resolved date, else when they entered their current state) follow approval_before_field, and open items follow approval_source; null if it isn't set, so approval_source judges every item
     - approval_before_field — One of states_and_comments, both or exclude: how items finished before approval_field_from are judged (the approval_before_field setting), exclude leaving them out of every approval figure; null if approval_field_from isn't set
     - emergency_types — List of configured work item types whose approval may come after the change (the emergency_types setting)
+    - emergency_approval_days — The emergency_approval_days setting; null when not set
     - changeset_inclusion_patterns — List of configured path patterns naming the TFVC paths whose changesets are in scope (the changeset_inclusions setting); empty when every linked changeset is in scope
     - projects_collected — Number of projects whose work items were read
     - work_item_types_missing — List of configured types that at least one collected project doesn't define; null if the project list or a project's items couldn't be read
@@ -286,6 +367,9 @@ evidence_set:
     Are changes approved and linked to what they changed?
     - change_items — Number of items of a configured change type; null if the project list or a project's items couldn't be read
     - change_items_finished — Number of change items in a Completed state; a Removed (cancelled) item isn't finished; null if the project list or a project's items couldn't be read
+    - change_items_open — Number of open change items; null if the project list or a project's items couldn't be read
+    - change_items_open_unassigned — List of open change items (by id) assigned to no one; null if the project list or a project's items couldn't be read
+    - change_items_overdue — List of open change items (by id) past their planned date; null if the project list or a project's items couldn't be read
     - change_items_approved — Number of change items approved by the route that judges them (approval_source, or approval_before_field for items finished before approval_field_from): moved into one of the configured approval states (a state such as Awaiting Approval doesn't count), or given a comment matching the approval pattern (after any leading @mentions when approval_mentions is on), and not withdrawn since by a move back to a state before the approval states or to a state or with a reason naming Rejected; or, where the field counts, approval_field filled and not cleared since; null if the project list, a project's items or a change item's history or comments couldn't be read
     - change_items_approved_by_field — Number of change items whose approval in effect is a filled approval_field, as approval_source or approval_before_field allows; null if the project list, a project's items or a change item's history or comments couldn't be read
     - change_items_left_out_of_approval — Number of change items finished before approval_field_from while approval_before_field is exclude, so no approval is read for them and every approval figure leaves them out; null if the project list or a project's items couldn't be read
@@ -303,9 +387,10 @@ evidence_set:
     - not_readable_changesets — Number of linked changesets the identity can't read, listed under results.excluded with reason not_readable and the detail "not readable; the included paths were readable this run, so it is outside them or in a sub-folder the app can't read"; null if changeset_inclusions isn't set (a changeset that can't be read then fails the run), or the project list or a project's items couldn't be read
     - changeset_inclusions_rechecked — True if a linked changeset was refused, so every included path was read again after the changeset reads and still read (results.changeset_inclusion_recheck); a path that no longer reads fails the run and writes no evidence, as access lost mid-run would otherwise look like changesets outside the included paths; false if no changeset was refused; null if changeset_inclusions isn't set
     - change_items_linked_changes_checked — Number of approved change items with in-scope linked changes that the three checks below cover: every in-scope linked change is a TFVC changeset that was read, and the approval's time is known. An item linked to a Git commit or pull request isn't covered, as their dates and authors aren't read; an item whose linked changesets were all left out of scope has none to check and isn't counted; null if the project list, a project's items or a change item's history or comments couldn't be read
-    - change_items_changed_before_approval — List of change items (by id), other than those of emergency_types, with an in-scope linked changeset made before the item's approval in effect; a changeset left out as not_readable isn't read, so it isn't covered (see change_items_with_unreadable_changesets); null if the project list, a project's items or a change item's history or comments couldn't be read, or if any approved change item with in-scope linked changes isn't covered by change_items_linked_changes_checked
-    - emergency_items_approved_after_change — List of change items (by id) of emergency_types with an in-scope linked changeset made before the item's approval in effect, which these types allow; a changeset left out as not_readable isn't read, so it isn't covered (see change_items_with_unreadable_changesets); null if the project list, a project's items or a change item's history or comments couldn't be read, or if any approved change item with in-scope linked changes isn't covered by change_items_linked_changes_checked
-    - change_items_approved_by_change_author — List of change items (by id) approved by the person who made or checked in an in-scope linked changeset; a changeset left out as not_readable isn't read, so it isn't covered (see change_items_with_unreadable_changesets); null if the project list, a project's items or a change item's history or comments couldn't be read, or if any approved change item with in-scope linked changes isn't covered by change_items_linked_changes_checked
+    - change_items_changed_before_approval — List of change items (by id), other than those of emergency_types, with an in-scope linked changeset made before the item's approval in effect; not_readable changesets aren't covered (change_items_with_unreadable_changesets); null if the project list, a project's items or a change item's history or comments couldn't be read, or if any approved change item with in-scope linked changes isn't covered by change_items_linked_changes_checked
+    - emergency_items_approved_after_change — List of change items (by id) of emergency_types with an in-scope linked changeset made before the item's approval in effect, which these types allow; not_readable changesets aren't covered (change_items_with_unreadable_changesets); null if the project list, a project's items or a change item's history or comments couldn't be read, or if any approved change item with in-scope linked changes isn't covered by change_items_linked_changes_checked
+    - emergency_items_approval_late — List of emergency_types items (by id) approved, or still unapproved, more than emergency_approval_days after their first in-scope linked changeset; items approval_before_field excludes aren't judged; null if emergency_approval_days isn't set, or such an item's history, comments, linked change dates or approval time aren't all known
+    - change_items_approved_by_change_author — List of change items (by id) approved by the person who made or checked in an in-scope linked changeset; not_readable changesets aren't covered (change_items_with_unreadable_changesets); null if the project list, a project's items or a change item's history or comments couldn't be read, or if any approved change item with in-scope linked changes isn't covered by change_items_linked_changes_checked
     - change_items_with_unreadable_changesets — List of change items (by id) linked to a changeset left out as not_readable (unreadable_linked_changesets on the item), whose change order and author the three lists above don't cover, as the changeset may be in a sub-folder of an included path that the identity can't read; null if changeset_inclusions isn't set, or the project list or a project's items couldn't be read
 
     Is security work owned and on time?
@@ -315,6 +400,24 @@ evidence_set:
     - tagged_items_overdue_high_priority — List of overdue tagged items (by id) at priority 1 or 2, or severity 1 or 2; null if the project list or a project's items couldn't be read
     - tagged_items_open_unassigned — List of open tagged items (by id) assigned to no one; null if the project list or a project's items couldn't be read
     - tagged_items_open_without_planned_date — Number of open tagged items with no due, target or finish date; null if the project list or a project's items couldn't be read
+
+    Is security work assigned, moving and within its SLA?
+    - security_types — The security_types setting
+    - security_types_missing — List of security_types that a collected project doesn't define; null if the project list or a project's items couldn't be read
+    - security_area_paths — The security_area_paths setting
+    - security_iteration_paths — The security_iteration_paths setting
+    - security_paths_unmatched — List of configured area and iteration paths that selected no collected item; null if the project list or a project's items couldn't be read
+    - security_items — Number of security items: tagged, of a security type, or under a security area or iteration path; null if the project list or a project's items couldn't be read
+    - security_items_open — Number of open security items; null if the project list or a project's items couldn't be read
+    - security_items_open_unassigned — List of open security items (by id) assigned to no one; null if the project list or a project's items couldn't be read
+    - security_items_overdue — List of open security items (by id) past their planned date; null if the project list or a project's items couldn't be read
+    - security_sla_field — The security_sla_field setting; null when security_sla_days isn't set
+    - security_sla_days — The security_sla_days setting, by value; null when not set
+    - security_items_open_without_sla — Number of open security items whose security_sla_field value has no SLA days; null when security_sla_days isn't set or the project list or a project's items couldn't be read
+    - security_items_open_past_sla — List of open security items (by id) older than their SLA days; null when security_sla_days isn't set or the project list or a project's items couldn't be read
+    - security_items_finished_past_sla — List of finished security items in the window (by id) that took longer than their SLA days to finish; null when security_sla_days isn't set or the project list or a project's items couldn't be read
+    - security_stale_days — The security_stale_days setting; null when not set
+    - security_items_open_stale — List of open security items (by id) with no state change for more than security_stale_days days, counted from creation if never moved; null when security_stale_days isn't set, or an open security item's state history, the project list or a project's items couldn't be read
 
     What isn't collected?
     - not_collected — What the fetcher deliberately doesn't collect, by area: descriptions, comment text and attachments; the dates and authors of linked Git commits and pull requests; items outside the selection; and projects the identity can't see

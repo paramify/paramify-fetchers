@@ -40,8 +40,9 @@ python uploaders/paramify_issues/uploader.py --dry-run
 ```
 
 Auth is `PARAMIFY_UPLOAD_API_TOKEN` (falling back to `PARAMIFY_API_TOKEN`), the
-same token the evidence uploader uses. The key needs `PIPELINE_INTAKE`, plus
-`PIPELINE_PROCESS` to process, plus `PIPELINE_CLOSE` to close. As everywhere
+same token the evidence uploader uses. The key needs the View Pipelines and Queue
+Pipeline Processing permissions, plus View Pipeline Jobs and Retry and Cancel
+Pipeline Jobs. API keys can't be edited, so add them by creating a new key. As everywhere
 else, a non-https `PARAMIFY_API_BASE_URL` is refused before the token can leave
 the machine, localhost excepted.
 
@@ -117,7 +118,7 @@ paramify issues jobs --cancel <job-id>        # and every unfinished job queued 
 paramify issues close <assessment-id>         # close the current cycle; asks first
 ```
 
-In the TUI's Paramify tab, `i` sends a run's reports, `j` lists jobs (enter on a
+In the TUI's Pipelines tab (`6`), `i` sends a run's reports, `j` lists jobs (enter on a
 failed or queued one to retry or cancel it), and `C` closes one of the manifest's
 assessments' cycles, after a warning.
 

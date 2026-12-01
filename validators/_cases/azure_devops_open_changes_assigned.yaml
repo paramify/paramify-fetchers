@@ -1,0 +1,79 @@
+validator: azure_devops_open_changes_assigned
+cases:
+  - name: compliant
+    expect: PASS
+    artifact: '{"metadata": {"evidence_set": {"reference_id": "EVD-AZURE-DEVOPS-WORK-ITEMS"}, "exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "organization": "example-org", "partial_failure": false}, "results": {"work_items": [{"id": 101, "state": "Active", "type": "Change Request"}]}, "summary": {"change_items": 40, "change_items_approved_by_change_author": [], "change_items_changed_before_approval": [], "change_items_finished": 30, "change_items_linked_changes_checked": 30, "change_items_open": 10, "change_items_open_unassigned": [], "change_items_overdue": [], "emergency_approval_days": 3, "emergency_items_approval_late": [], "emergency_items_approved_after_change": [], "emergency_types": ["Emergency Change"], "projects_collected": 1}}, "schema_version": "1.0"}'
+
+  - name: compliant_pretty
+    expect: PASS
+    artifact: |
+      {
+        "metadata": {
+          "evidence_set": {
+            "reference_id": "EVD-AZURE-DEVOPS-WORK-ITEMS"
+          },
+          "exit_code": 0,
+          "status": "success"
+        },
+        "payload": {
+          "metadata": {
+            "api_failures": [],
+            "organization": "example-org",
+            "partial_failure": false
+          },
+          "results": {
+            "work_items": [
+              {
+                "id": 101,
+                "state": "Active",
+                "type": "Change Request"
+              }
+            ]
+          },
+          "summary": {
+            "change_items": 40,
+            "change_items_approved_by_change_author": [],
+            "change_items_changed_before_approval": [],
+            "change_items_finished": 30,
+            "change_items_linked_changes_checked": 30,
+            "change_items_open": 10,
+            "change_items_open_unassigned": [],
+            "change_items_overdue": [],
+            "emergency_approval_days": 3,
+            "emergency_items_approval_late": [],
+            "emergency_items_approved_after_change": [],
+            "emergency_types": [
+              "Emergency Change"
+            ],
+            "projects_collected": 1
+          }
+        },
+        "schema_version": "1.0"
+      }
+
+  - name: violation
+    expect: FAIL
+    artifact: '{"metadata": {"evidence_set": {"reference_id": "EVD-AZURE-DEVOPS-WORK-ITEMS"}, "exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "organization": "example-org", "partial_failure": false}, "results": {"work_items": [{"id": 101, "state": "Active", "type": "Change Request"}]}, "summary": {"change_items": 40, "change_items_approved_by_change_author": [], "change_items_changed_before_approval": [], "change_items_finished": 30, "change_items_linked_changes_checked": 30, "change_items_open": 10, "change_items_open_unassigned": [104], "change_items_overdue": [], "emergency_approval_days": 3, "emergency_items_approval_late": [], "emergency_items_approved_after_change": [], "emergency_types": ["Emergency Change"], "projects_collected": 1}}, "schema_version": "1.0"}'
+
+  - name: unknown
+    expect: FAIL
+    note: The fetcher couldn't judge it, so the field is null.
+    artifact: '{"metadata": {"evidence_set": {"reference_id": "EVD-AZURE-DEVOPS-WORK-ITEMS"}, "exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "organization": "example-org", "partial_failure": false}, "results": {"work_items": [{"id": 101, "state": "Active", "type": "Change Request"}]}, "summary": {"change_items": 40, "change_items_approved_by_change_author": [], "change_items_changed_before_approval": [], "change_items_finished": 30, "change_items_linked_changes_checked": 30, "change_items_open": 10, "change_items_open_unassigned": null, "change_items_overdue": [], "emergency_approval_days": 3, "emergency_items_approval_late": [], "emergency_items_approved_after_change": [], "emergency_types": ["Emergency Change"], "projects_collected": 1}}, "schema_version": "1.0"}'
+
+  - name: key_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"evidence_set": {"reference_id": "EVD-AZURE-DEVOPS-WORK-ITEMS"}, "exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "organization": "example-org", "partial_failure": false}, "results": {"work_items": [{"id": 101, "state": "Active", "type": "Change Request"}]}, "summary": {"change_items": 40, "change_items_approved_by_change_author": [], "change_items_changed_before_approval": [], "change_items_finished": 30, "change_items_linked_changes_checked": 30, "change_items_open": 10, "change_items_open_unassigned_list": [], "change_items_overdue": [], "emergency_approval_days": 3, "emergency_items_approval_late": [], "emergency_items_approved_after_change": [], "emergency_types": ["Emergency Change"], "projects_collected": 1}}, "schema_version": "1.0"}'
+
+  - name: scaled_compliant
+    expect: PASS
+    note: Ten times the population, still compliant.
+    artifact: '{"metadata": {"evidence_set": {"reference_id": "EVD-AZURE-DEVOPS-WORK-ITEMS"}, "exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "organization": "example-org", "partial_failure": false}, "results": {"work_items": [{"id": 101, "state": "Active", "type": "Change Request"}]}, "summary": {"change_items": 400, "change_items_approved_by_change_author": [], "change_items_changed_before_approval": [], "change_items_finished": 300, "change_items_linked_changes_checked": 300, "change_items_open": 100, "change_items_open_unassigned": [], "change_items_overdue": [], "emergency_approval_days": 3, "emergency_items_approval_late": [], "emergency_items_approved_after_change": [], "emergency_types": ["Emergency Change"], "projects_collected": 1}}, "schema_version": "1.0"}'
+
+  - name: scaled_one_violation
+    expect: FAIL
+    artifact: '{"metadata": {"evidence_set": {"reference_id": "EVD-AZURE-DEVOPS-WORK-ITEMS"}, "exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "organization": "example-org", "partial_failure": false}, "results": {"work_items": [{"id": 101, "state": "Active", "type": "Change Request"}]}, "summary": {"change_items": 400, "change_items_approved_by_change_author": [], "change_items_changed_before_approval": [], "change_items_finished": 300, "change_items_linked_changes_checked": 300, "change_items_open": 100, "change_items_open_unassigned": [104], "change_items_overdue": [], "emergency_approval_days": 3, "emergency_items_approval_late": [], "emergency_items_approved_after_change": [], "emergency_types": ["Emergency Change"], "projects_collected": 1}}, "schema_version": "1.0"}'
+
+  - name: empty_population
+    expect: FAIL
+    note: Nothing was there to judge, so an empty list proves nothing.
+    artifact: '{"metadata": {"evidence_set": {"reference_id": "EVD-AZURE-DEVOPS-WORK-ITEMS"}, "exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "organization": "example-org", "partial_failure": false}, "results": {"work_items": [{"id": 101, "state": "Active", "type": "Change Request"}]}, "summary": {"change_items": 0, "change_items_approved_by_change_author": [], "change_items_changed_before_approval": [], "change_items_finished": 30, "change_items_linked_changes_checked": 30, "change_items_open": 10, "change_items_open_unassigned": [], "change_items_overdue": [], "emergency_approval_days": 3, "emergency_items_approval_late": [], "emergency_items_approved_after_change": [], "emergency_types": ["Emergency Change"], "projects_collected": 1}}, "schema_version": "1.0"}'
