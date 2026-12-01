@@ -152,6 +152,14 @@ schemas and the `paramify` CLI — not the internal code.
 - **`aws_config_conformance_packs` reads `FEDRAMP_PACK` from `.env`.** The shell script read it before loading `.env`,
   so a value there was ignored; it now selects the pack. A value already set in the environment still wins.
 
+### Added
+
+- **`run.concurrent_categories` runs the entries of up to that many categories at once.** Categories start in the order they first appear in the manifest. Entries of one category still
+  run one after another, in manifest order, and comparators run last. Output lines, events, envelopes and
+  `_run_metadata.json` keep manifest order, and a file name two entries share still fails the later entry, so the run
+  reads as a serial one. Default `1`; `paramify validate` notes the setting when the manifest has only one
+  category.
+
 ## [0.8.0-beta] - 2026-11-30
 ### Changed
 
