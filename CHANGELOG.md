@@ -74,6 +74,30 @@ schemas and the `paramify` CLI — not the internal code.
 
 - **The pipeline upload's access-denied message names the app's permissions.** It said the key needs `PIPELINE_INTAKE`, `PIPELINE_PROCESS` and `PIPELINE_CLOSE`; it now says View Pipelines, Queue Pipeline Processing, View Pipeline Jobs, and Retry and Cancel Pipeline Jobs. The issues uploader, Wiz STIG and Defender SQL READMEs match.
 
+### Added
+
+- **`azure_app_gateway_tls_listeners` 0.3.0 checks that the expected listeners exist.** The new optional
+  `expected_listeners` target field (`AZURE_APPGW_EXPECTED_LISTENERS`) takes comma-separated `name:<glob>` or
+  `host:<glob>` patterns. It is set on each subscription target, because each target is checked against its own
+  subscription's gateways only: list on each target the listeners that subscription must hold. The summary adds
+  `expected_listeners`, `expected_listeners_missing` and `expected_listeners_missing_patterns`. There is no default:
+  unset, the missing count is null. An entry without a `name:` or `host:` prefix is recorded as a failure and also
+  leaves the count null, so a typo can't shorten the list. A listener on an excluded gateway does not count.
+  - New validator `azure_appgw_expected_listeners_present` (`EVD-AZURE-APPGW-TLS-LISTENERS`,
+    `expected_listeners_missing` is 0). **It fails, and so does the TLS listeners set, on every target where
+    `expected_listeners` is unset.** It is community-made, so a manifest entry does not track it unless its
+    `validators:` list names it; a validator sync without a manifest (`paramify validators sync` with no `-m`, or
+    `paramify upload --with-validators`) does create it and attach it to the set. Set `expected_listeners` on every
+    target before you track or sync it.
+- **`azure_app_gateway_waf` 0.3.0 counts listeners whose WAF is on but not confirmed enforcing.** The new summary
+  field `listeners_waf_not_enforcing` counts the web listeners that have a WAF (not `none`, not Disabled) whose
+  `waf_enforcing` is not true: Detection mode, a path rule that routes through a Detection policy, or a policy that
+  could not be read (401, 403, 404, or outside the target subscription), so its mode is unknown.
+  `listeners_waf_detection_only` is unchanged and counts none of the last two.
+  - New validator `azure_appgw_waf_no_detection_only` (`EVD-AZURE-APPGW-WAF`): `listeners_waf_not_enforcing` is 0,
+    with at least one web listener. For deployments where Prevention mode is expected; like the other WAF
+    validators it is community-made and tracked only when a manifest entry lists it.
+
 ## [0.8.0-beta] - 2026-11-30
 ### Changed
 
