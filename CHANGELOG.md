@@ -49,6 +49,25 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Changed
 
+- **`azure_devops_work_items` 0.7.0: whether changes went through code review by someone other than their
+  author.** `code_review_states` names the states that count as code review, such as "Code Review", matched without
+  regard to case; whoever moves an item out of one of them is taken as its reviewer. `code_review_types` limits the
+  check to the named work item types; empty, every type is judged. Set, each judged item linked to an in-scope
+  changeset records, from the state history already read, whether it entered a review state, whether it is in one
+  now, and each move out of one: who made it, when, and whether that person made or checked in any changeset the
+  item links, on any branch. A not_included changeset keeps its authors in `results.excluded` for this.
+  `code_review_items` counts those items, `code_review_items_not_reviewed` lists the ones that never entered a review
+  state, `code_review_items_in_review` counts the ones in review now (not a failure), `code_review_items_moved_out`
+  counts the ones moved out of review at least once, and `code_review_items_reviewed_by_change_author` lists the ones
+  a changeset's author moved out of review.
+  `code_review_history_collected` says whether every needed state history and changeset was read. The lists read
+  null when a state history or any linked changeset can't be read, or when a login needed to compare people is
+  missing.
+  Without `code_review_states`, as by default, nothing is judged. No new API call. Two validators read the lists:
+  `azure_devops_changes_went_through_code_review` and `azure_devops_code_review_not_by_change_author`, which also
+  needs at least one item moved out of review; both fail until `code_review_states` is set. The fetcher now also lists KSI-PIY-RSD. A few summary field descriptions are
+  shorter, so the instructions stay under 20,000 characters.
+
 - **`azure_devops_work_items` 0.6.0: change items' owners and dates, and an approval window for emergency changes.**
   `change_items_open`, `change_items_open_unassigned` and `change_items_overdue` do for every change item what the
   `tagged_items_*` fields do for security work. `emergency_approval_days` sets the days after an emergency item's first
