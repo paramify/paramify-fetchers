@@ -190,7 +190,7 @@ evidence_set:
     - policy_states.list_query_results_for_subscription("latest") filtered to the task's policy and in-scope remediated resources (per task, 20 resources at a time) — whether each remediated resource is compliant now, and when that was evaluated
     - policy_states.list_query_results_for_subscription("latest") grouped per resource, region, policy and state, and a count of the groups (only with resource_exclusions patterns set) — every resource's and policy's latest state, to recount the subscription's and each assignment's compliance over in-scope resources
 
-    Output: azure_policy_compliance_<subscription>.json — the subscription's and each assignment's compliance, the non-compliant resources with the values that failed, the remediation tasks and what each one fixed, and the policies that keep falling out of compliance. With a resource_exclusions pattern set, a failing member policy the service didn't list carries the effect a listed record of it ran under, else null.
+    Output: azure_policy_compliance_<subscription>.json — the subscription's and each assignment's compliance, the non-compliant resources with the values that failed, the remediation tasks and what each one fixed, and the policies that keep falling out of compliance. With a resource_exclusions pattern set (here and below, a resource_inclusions pattern counts too), a failing member policy the service didn't list carries the effect a listed record of it ran under, else null.
 
     Summary fields:
 
