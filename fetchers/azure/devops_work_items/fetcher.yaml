@@ -205,11 +205,14 @@ config_schema:
     description: >
       Comma-separated states, such as "Code Review", that an item linked to an
       in-scope changeset must enter, matched without regard to case against
-      each item's state history. Whoever moves an item out of one of these
-      states is taken as its reviewer. Set, each such item records whether it
-      entered one, whether it is in one now, and each move out of one: who
-      made it, when, and whether that person made or checked in any changeset
-      it links, on any branch. Empty, as by default, judges nothing.
+      each item's state history. Whoever moves an item forward out of one of
+      these states, to a later state in its type's workflow order, is taken as
+      its reviewer; a move back is no one's review. Set, each such item records
+      whether it entered one, whether it is in one now, and each move out of
+      one: forward or back, who made it, when, whether that person made or
+      checked in any changeset it links, on any branch, and whether a service
+      account made it. Empty, as by default, judges nothing. The README has
+      the detail.
   code_review_types:
     type: string
     required: false
@@ -349,17 +352,17 @@ evidence_set:
     Commands Executed:
     - GET _apis/connectionData — identifies the signed-in user
     - GET _apis/projects — lists projects
-    - GET {project}/_apis/wit/workitemtypes (per project) — the project's work item types, their states and which states are finished, and which types define approval_field
-    - GET {project}/_apis/wit/classificationnodes/{Areas|Iterations}/{path} (per security path) — whether the project has it; one it doesn't (404) is left out of the query
-    - POST {project}/_apis/wit/wiql (per project) — a read-only query for the selected types and tags, and security area and iteration paths (UNDER each path), changed in the window or still open
-    - POST {project}/_apis/wit/workitemsbatch (200 at a time) — each item's fields, approval_field among them, and links; an item the query listed but this doesn't return is a failure
-    - GET {project}/_apis/wit/workItems/{id}/updates (per item) — its state history and when approval_field was set to a person or cleared, to see when and by whom it was approved and whether that approval was withdrawn
-    - GET {project}/_apis/wit/workItems/{id}/comments (per item) — who commented when, and whether a comment, quoted text left out (and leading @mentions, if approval_mentions is on), matches the approval pattern; the text is not kept
-    - GET _apis/tfvc/changesets?searchCriteria.itemPath={path}&$top=1, then GET _apis/tfvc/changesets/{id} (per included path, only with changeset_inclusions set) — proves the identity reads each included path, through its latest changeset, before any changeset is judged, and again after the changeset reads if one was refused
-    - GET _apis/tfvc/changesets/{id} (per linked changeset) — when the change was made and by whom; with changeset_inclusions set, also up to 100 of the files it changed (maxChangeCount, includeSourceRename), to see whether one is under an included path
-    - GET _apis/tfvc/changesets/{id}/changes (100 at a time, only with changeset_inclusions set when the changeset read didn't list every changed file) — every file the changeset changed, from the first, until one is under an included path or the list ends
+    - GET {project}/_apis/wit/workitemtypes (per project) — each type's states, in the order it lists them, with their categories, and the fields it defines
+    - GET {project}/_apis/wit/classificationnodes/{Areas|Iterations}/{path} (per security path) — whether the project has the path; one it doesn't is left out of the query
+    - POST {project}/_apis/wit/wiql (per project) — a read-only query for the selected types, tags and security paths, changed in the window or still open
+    - POST {project}/_apis/wit/workitemsbatch (200 at a time) — each item's fields and links; an item the query listed but this doesn't return is a failure
+    - GET {project}/_apis/wit/workItems/{id}/updates (per item) — its state history, who made each move, and when approval_field was set or cleared
+    - GET {project}/_apis/wit/workItems/{id}/comments (per item) — who commented when, and whether a comment matches the approval pattern; the text is not kept
+    - GET _apis/tfvc/changesets?searchCriteria.itemPath={path}, then GET _apis/tfvc/changesets/{id} (per included path, with changeset_inclusions set) — proves each included path reads, before the changesets are judged and again after if one was refused
+    - GET _apis/tfvc/changesets/{id} (per linked changeset) — when it was made and by whom; with changeset_inclusions set, also the files it changed
+    - GET _apis/tfvc/changesets/{id}/changes (with changeset_inclusions set, when the changeset read didn't list every file) — every file it changed, until one is under an included path
 
-    Output: azure_devops_work_items_<organization>.json — every selected work item with its title, type, state and reason, priority, severity, tags, area and iteration paths, the people who created, changed, were assigned, resolved and closed it, its dates (planned date included), state history with reasons, age and days since its last state move, whether it is security work and past its SLA, whether it needs an approval or may get it after the change (and whether it came late), whom approval_field names and since when, the route that judged its approval, the approval in effect (state, comment or field, with who and when) and whether its creator gave it, with approval_field_from set the approval approval_before_field finds, with code_review_states set its moves out of review, and its linked changesets, commits, pull requests and builds; plus each project's states for the types collected, the in-scope linked changesets' dates and authors, the included paths' read checks, and the linked changesets left out of scope (not_included or not_readable) with the work items that link them (with code_review_states set, a not_included one's authors too).
+    Output: azure_devops_work_items_<organization>.json — every selected work item with its fields, people, dates, links, state history and approval (and with code_review_states set, each move out of review: forward or back, and who made it); each project's states by type; the in-scope linked changesets' dates and authors; the included paths' read checks; and the linked changesets left out of scope, under results.excluded.
 
     Summary fields:
 
@@ -367,62 +370,64 @@ evidence_set:
     - lookback_days — Number of days back that changed items are collected; open items are collected however old
     - work_item_types — List of work item types that record changes, as configured
     - work_item_tags — List of tags that mark security work, as configured
-    - approval_types — List of configured work item types whose items need an approval: the approval_types setting, or every type in work_item_types when it's empty
-    - approval_mentions — True if a comment line that starts with @mentions counts as approval when the rest of the line matches the approval pattern (the approval_mentions setting); false if such a line counts only when the whole line matches
-    - approval_source — One of states_and_comments (approval is a move into an approval state or a matching comment), field (approval is a filled approval_field) or both (either, whichever came first): the approval_source setting, which judges every open item and every item finished on or after approval_field_from
-    - approval_field — The configured reference name of the person field that records an approver (the approval_field setting); null if none is set
-    - approval_field_from — Time of the approval_field_from setting (midnight UTC on that date), from which approval_source judges items; items finished before it (by closed date, else resolved date, else when they entered their current state) follow approval_before_field, and open items follow approval_source; null if it isn't set, so approval_source judges every item
-    - approval_before_field — One of states_and_comments, both or exclude: how items finished before approval_field_from are judged (the approval_before_field setting), exclude leaving them out of every approval figure; null if approval_field_from isn't set
-    - emergency_types — List of configured work item types whose approval may come after the change (the emergency_types setting)
+    - approval_types — List of work item types whose items need an approval: the approval_types setting, or every type in work_item_types when it's empty
+    - approval_mentions — True if a comment line that starts with @mentions counts as approval when the rest of the line matches the approval pattern; false if not
+    - approval_source — Whether approval comes from states_and_comments (an approval state or a matching comment), field (a filled approval_field) or both (whichever came first)
+    - approval_field — The reference name of the person field that records an approver; null if none is set
+    - approval_field_from — Time (midnight UTC) from which approval_source judges items; items finished before it follow approval_before_field; null if not set
+    - approval_before_field — Whether items finished before approval_field_from are judged by states_and_comments, both, or exclude (left out of every approval figure); null if approval_field_from isn't set
+    - emergency_types — List of work item types whose approval may come after the change, as configured
     - emergency_approval_days — The emergency_approval_days setting; null when not set
-    - changeset_inclusion_patterns — List of configured path patterns naming the TFVC paths whose changesets are in scope (the changeset_inclusions setting); empty when every linked changeset is in scope
+    - changeset_inclusion_patterns — List of path patterns naming the TFVC paths whose changesets are in scope; empty when every linked changeset is in scope
     - projects_collected — Number of projects whose work items were read
-    - work_item_types_missing — List of configured types that at least one collected project doesn't define; null if projects or items couldn't be read
+    - work_item_types_missing — List of configured types that a collected project doesn't define; null if projects or items couldn't be read
     - work_items_total — Number of work items collected; null if projects or items couldn't be read
     - work_items_by_type — Number of work items of each type; null if projects or items couldn't be read
     - work_items_by_state_category — Number of work items in each state category (Proposed, InProgress, Resolved, Completed, Removed, or unknown for a state its type no longer defines); null if projects or items couldn't be read
-    - work_item_states_undefined — List of item states, as type: state, that the item's type no longer defines (as after a process change); an item in such a state has an unknown state category and counts as neither open nor finished; null if projects or items couldn't be read
+    - work_item_states_undefined — List of item states, as type: state, that the item's type no longer defines; null if projects or items couldn't be read
     - work_items_open — Number of work items in a state whose category isn't Completed or Removed; null if projects or items couldn't be read
     - approval_history_collected — True if every item's state history and comments were read; false if not, or if projects or items couldn't be read
 
     Are changes approved and linked to what they changed?
     - change_items — Number of items of a configured change type; null if projects or items couldn't be read
-    - change_items_finished — Number of change items in a Completed state; a Removed (cancelled) item isn't finished; null if projects or items couldn't be read
+    - change_items_finished — Number of change items in a Completed state; null if projects or items couldn't be read
     - change_items_open — Number of open change items; null if projects or items couldn't be read
     - change_items_open_unassigned — List of open change items (by id) assigned to no one; null if projects or items couldn't be read
     - change_items_overdue — List of open change items (by id) past their planned date; null if projects or items couldn't be read
-    - change_items_approved — Number of change items approved by the route that judges them (approval_source, or approval_before_field for items finished before approval_field_from): moved into an approval_states state, or given a comment matching approval_pattern (as approval_mentions reads it), and not withdrawn since by a move back or a rejection; or, where the field counts, approval_field filled and not cleared since; null if the project list, a project's items or a change item's history or comments couldn't be read
-    - change_items_approved_by_field — Number of change items whose approval in effect is a filled approval_field, as approval_source or approval_before_field allows; null if the project list, a project's items or a change item's history or comments couldn't be read
-    - change_items_left_out_of_approval — Number of change items finished before approval_field_from while approval_before_field is exclude, so no approval is read for them and every approval figure leaves them out; null if projects or items couldn't be read
-    - approval_field_types_missing — List of approval_types that a project defines without approval_field, such as after a misspelt reference name, so their items can't be approved by the field; null if approval_field isn't set, projects or items couldn't be read, or a project's type listing didn't name its fields
-    - finished_change_items_needing_approval — Number of finished change items (in a Completed state) of a type in approval_types, other than refused ones and change_items_left_out_of_approval; open items are left out, as they may still be waiting on their approval, and so are refused items (whose state or reason names Rejected, or whose state is named Removed); null if projects or items couldn't be read
-    - finished_change_items_needing_approval_approved — Number of finished change items of a type in approval_types, other than refused ones, that are approved, as change_items_approved counts approval; null if the project list, a project's items or a change item's history or comments couldn't be read
-    - finished_change_items_approved_percentage — Percentage of finished change items needing an approval (refused ones left out) that are approved = finished_change_items_needing_approval_approved / finished_change_items_needing_approval × 100 (a whole number, 0–100); 0 when finished_change_items_needing_approval is 0; null if the project list, a project's items or a change item's history or comments couldn't be read. A finished item whose approval was withdrawn and not given again counts in the denominator only
-    - finished_change_items_without_approval — List of finished change items (by id) never approved, or whose approval was withdrawn and not given again, of every change type and including refused ones (but not change_items_left_out_of_approval), so it doesn't line up with finished_change_items_approved_percentage, which counts only the approval types and leaves refused items out; null if the project list, a project's items or a change item's history or comments couldn't be read
-    - change_items_approved_by_requester — List of change items (by id) whose approval in effect (the first since any withdrawal) was given by the person who created the item; null if the project list, a project's items or a change item's history or comments couldn't be read
-    - change_items_approval_field_set_by_someone_else — List of change items (by id) whose approval in effect is a filled approval_field that someone other than the person it names set (set_by on the approval), such as a requester typing in an approver's name, as anyone with edit rights can, so the named person may not have approved; empty when no approval in effect comes from the field; null if the project list, a project's items or a change item's history or comments couldn't be read, or if who set a field approval is unknown
+    - change_items_approved — Number of change items with an approval in effect: the earliest approval their route counts, not withdrawn since; null if projects, items, or a change item's history or comments couldn't be read
+    - change_items_approved_by_field — Number of change items whose approval in effect is a filled approval_field; null if projects, items, or a change item's history or comments couldn't be read
+    - change_items_left_out_of_approval — Number of change items finished before approval_field_from while approval_before_field is exclude; null if projects or items couldn't be read
+    - approval_field_types_missing — List of approval_types that a project defines without approval_field; null if approval_field isn't set, projects or items couldn't be read, or a type listing didn't name its fields
+    - finished_change_items_needing_approval — Number of finished change items of an approval_types type, other than refused ones (Rejected or Removed) and those left out of approval; null if projects or items couldn't be read
+    - finished_change_items_needing_approval_approved — Number of finished change items of an approval_types type, other than refused or left-out ones, that are approved; null if projects, items, or a change item's history or comments couldn't be read
+    - finished_change_items_approved_percentage — Percentage of finished change items needing approval that are approved = finished_change_items_needing_approval_approved / finished_change_items_needing_approval × 100 (a whole number, 0–100); 0 when finished_change_items_needing_approval is 0; null if projects, items, or a change item's history or comments couldn't be read
+    - finished_change_items_without_approval — List of finished change items (by id) of any change type, refused ones included, with no approval in effect; null if projects, items, or a change item's history or comments couldn't be read
+    - change_items_approved_by_requester — List of change items (by id) whose approval in effect was given by the item's creator; null if projects, items, or a change item's history or comments couldn't be read
+    - change_items_approval_field_set_by_someone_else — List of change items (by id) whose approval in effect is an approval_field filled in by someone other than the person it names; null if projects, items, or a change item's history or comments couldn't be read, or who set it is unknown
     - change_items_with_linked_changes — Number of change items linked to a TFVC changeset, Git commit or pull request; null if projects or items couldn't be read
     - finished_change_items_without_linked_change — List of finished change items (by id) linked to no changeset, commit or pull request; null if projects or items couldn't be read
-    - in_scope_changesets — Number of linked TFVC changesets read and in scope: every one read when changeset_inclusions is empty, else those with a changed file under an included path; null if a linked changeset couldn't be read (the run then fails), or projects or items couldn't be read
-    - not_included_changesets — Number of linked changesets read with no changed file under an included path, listed under results.excluded with reason not_included; null if changeset_inclusions isn't set, or projects or items couldn't be read
-    - not_readable_changesets — Number of linked changesets the identity can't read, listed under results.excluded with reason not_readable and a detail saying why; null if changeset_inclusions isn't set (a changeset that can't be read then fails the run), or projects or items couldn't be read
-    - changeset_inclusions_rechecked — True if a linked changeset was refused, so every included path was read again after the changeset reads and still read (results.changeset_inclusion_recheck); a path that no longer reads fails the run and writes no evidence; false if no changeset was refused; null if changeset_inclusions isn't set
-    - change_items_linked_changes_checked — Number of approved change items with in-scope linked changes that the three checks below cover: every in-scope linked change is a TFVC changeset that was read, and the approval's time is known. An item linked to a Git commit or pull request isn't covered; an item whose linked changesets were all left out of scope has none to check and isn't counted; null if the project list, a project's items or a change item's history or comments couldn't be read
-    - change_items_changed_before_approval — List of change items (by id), other than those of emergency_types, with an in-scope linked changeset made before the item's approval in effect; not_readable changesets aren't covered (change_items_with_unreadable_changesets); null if the project list, a project's items or a change item's history or comments couldn't be read, or if any approved change item with in-scope linked changes isn't covered by change_items_linked_changes_checked
-    - emergency_items_approved_after_change — List of change items (by id) of emergency_types with an in-scope linked changeset made before the item's approval in effect, which these types allow; not_readable changesets aren't covered (change_items_with_unreadable_changesets); null if the project list, a project's items or a change item's history or comments couldn't be read, or if any approved change item with in-scope linked changes isn't covered by change_items_linked_changes_checked
-    - emergency_items_approval_late — List of emergency_types items (by id) approved, or still unapproved, more than emergency_approval_days after their first in-scope linked changeset; items approval_before_field excludes aren't judged; null if emergency_approval_days isn't set, or such an item's history, comments, linked change dates or approval time aren't all known
-    - change_items_approved_by_change_author — List of change items (by id) approved by the person who made or checked in an in-scope linked changeset; not_readable changesets aren't covered (change_items_with_unreadable_changesets); null if the project list, a project's items or a change item's history or comments couldn't be read, or if any approved change item with in-scope linked changes isn't covered by change_items_linked_changes_checked
-    - change_items_with_unreadable_changesets — List of change items (by id) linked to a changeset left out as not_readable (unreadable_linked_changesets on the item), whose change order and author the three lists above don't cover, as it may be in a sub-folder the identity can't read; null if changeset_inclusions isn't set, or projects or items couldn't be read
+    - in_scope_changesets — Number of linked TFVC changesets read and in scope; null if a linked changeset, projects or items couldn't be read
+    - not_included_changesets — Number of linked changesets with no changed file under an included path; null if changeset_inclusions isn't set, or projects or items couldn't be read
+    - not_readable_changesets — Number of linked changesets the identity can't read; null if changeset_inclusions isn't set, or projects or items couldn't be read
+    - changeset_inclusions_rechecked — True if a linked changeset was refused, so every included path was read again and still read; false if none was refused; null if changeset_inclusions isn't set
+    - change_items_linked_changes_checked — Number of approved change items whose in-scope linked changes are all TFVC changesets that were read, with a known approval time; null if projects, items, or a change item's history or comments couldn't be read
+    - change_items_changed_before_approval — List of change items (by id), other than emergency_types ones, with an in-scope linked changeset made before their approval in effect; null if projects, items, or a change item's history or comments couldn't be read, or an approved item's linked changes couldn't be checked
+    - emergency_items_approved_after_change — List of emergency_types items (by id) with an in-scope linked changeset made before their approval in effect; null if projects, items, or a change item's history or comments couldn't be read, or an approved item's linked changes couldn't be checked
+    - emergency_items_approval_late — List of emergency_types items (by id) approved, or still unapproved, more than emergency_approval_days after their first in-scope linked changeset; null if emergency_approval_days isn't set, or such an item's dates or approval aren't all known
+    - change_items_approved_by_change_author — List of change items (by id) approved by the person who made or checked in an in-scope linked changeset; null if projects, items, or a change item's history or comments couldn't be read, or an approved item's linked changes couldn't be checked
+    - change_items_with_unreadable_changesets — List of change items (by id) linked to a changeset the identity can't read, which the change checks don't cover; null if changeset_inclusions isn't set, or projects or items couldn't be read
 
     Was code review done by someone else?
-    - code_review_states — The code_review_states setting; empty when not set
-    - code_review_types — The code_review_types setting; empty for every type
-    - code_review_items — Number of items of those types linked to an in-scope changeset; null if code_review_states isn't set, or projects, items or a linked changeset couldn't be read
-    - code_review_items_not_reviewed — List of those items (by id) that never entered a review state; null as above, or if an item's state history couldn't be read
-    - code_review_items_in_review — Number of those items in review now; null as code_review_items
-    - code_review_items_moved_out — Number of those items moved out of review at least once; null as code_review_items_not_reviewed
-    - code_review_items_reviewed_by_change_author — List of those items (by id) moved out of a review state by the author or checker-in of any linked changeset, on any branch; null as code_review_items_not_reviewed, or if a needed author or login couldn't be read
-    - code_review_history_collected — True if every such item's state history and changesets were read; null if code_review_states isn't set
+    - code_review_states — List of states that count as code review, as configured; empty when not set
+    - code_review_types — List of work item types judged for code review, as configured; empty for every type
+    - code_review_items — Number of judged items (of code_review_types, linked to an in-scope changeset); null if code_review_states isn't set, or projects, items or a linked changeset couldn't be read
+    - code_review_items_not_reviewed — List of judged items (by id) that never entered a review state; null if code_review_history_collected isn't true
+    - code_review_items_in_review — Number of judged items in a review state now; null if code_review_states isn't set, or projects, items or a linked changeset couldn't be read
+    - code_review_items_moved_out — Number of judged items moved forward out of a review state, to a later state in their type's workflow order (a move whose direction is unknown doesn't count); null if code_review_history_collected isn't true
+    - code_review_items_reviewed_by_change_author — List of judged items (by id) moved forward out of review by the author or checker-in of a linked changeset, on any branch; null if code_review_history_collected isn't true
+    - code_review_items_reviewer_unknown — List of judged items (by id), other than those reviewed by a change author, with a move out of review whose reviewer can't be judged: the mover has no login, a linked changeset's authors couldn't be read, or the direction is unknown (a state not in the type's order), which counts as unknown, never as a review; null if code_review_history_collected isn't true
+    - code_review_items_moved_by_service_account — List of judged items (by id) moved forward out of review by a build service, system or service principal identity, as the identity's Azure DevOps descriptor marks it; null if code_review_history_collected isn't true, or a forward mover has no descriptor
+    - code_review_history_collected — True if every judged item's state history and linked changesets were read; false if not; null if code_review_states isn't set
 
     Is security work owned and on time?
     - tagged_items_open — Number of open items with a configured tag; null if projects or items couldn't be read
@@ -448,7 +453,7 @@ evidence_set:
     - security_items_open_past_sla — List of open security items (by id) older than their SLA days; null when security_sla_days isn't set or projects or items couldn't be read
     - security_items_finished_past_sla — List of finished security items in the window (by id) that took longer than their SLA days to finish; null when security_sla_days isn't set or projects or items couldn't be read
     - security_stale_days — The security_stale_days setting; null when not set
-    - security_items_open_stale — List of open security items (by id) with no state change for more than security_stale_days days, counted from creation if never moved; null when security_stale_days isn't set, or an open security item's state history, projects or items couldn't be read
+    - security_items_open_stale — List of open security items (by id) with no state change for more than security_stale_days days; null when security_stale_days isn't set, or an open security item's state history, projects or items couldn't be read
 
     What isn't collected?
     - not_collected — What the fetcher deliberately doesn't collect, by area: descriptions, comment text and attachments; the dates and authors of linked Git commits and pull requests; items outside the selection; and projects the identity can't see

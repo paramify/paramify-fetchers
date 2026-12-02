@@ -51,22 +51,32 @@ schemas and the `paramify` CLI — not the internal code.
 
 - **`azure_devops_work_items` 0.7.0: whether changes went through code review by someone other than their
   author.** `code_review_states` names the states that count as code review, such as "Code Review", matched without
-  regard to case; whoever moves an item out of one of them is taken as its reviewer. `code_review_types` limits the
-  check to the named work item types; empty, every type is judged. Set, each judged item linked to an in-scope
-  changeset records, from the state history already read, whether it entered a review state, whether it is in one
-  now, and each move out of one: who made it, when, and whether that person made or checked in any changeset the
-  item links, on any branch. A not_included changeset keeps its authors in `results.excluded` for this.
-  `code_review_items` counts those items, `code_review_items_not_reviewed` lists the ones that never entered a review
-  state, `code_review_items_in_review` counts the ones in review now (not a failure), `code_review_items_moved_out`
-  counts the ones moved out of review at least once, and `code_review_items_reviewed_by_change_author` lists the ones
-  a changeset's author moved out of review.
-  `code_review_history_collected` says whether every needed state history and changeset was read. The lists read
-  null when a state history or any linked changeset can't be read, or when a login needed to compare people is
-  missing.
-  Without `code_review_states`, as by default, nothing is judged. No new API call. Two validators read the lists:
-  `azure_devops_changes_went_through_code_review` and `azure_devops_code_review_not_by_change_author`, which also
-  needs at least one item moved out of review; both fail until `code_review_states` is set. The fetcher now also lists KSI-PIY-RSD. A few summary field descriptions are
-  shorter, so the instructions stay under 20,000 characters.
+  regard to case. Whoever moves an item **forward** out of one of them, to a later state in its type's workflow order,
+  is taken as its reviewer; a move back is no one's review, whoever makes it. `code_review_types` limits the check to
+  the named work item types; empty, every type is judged. Set, each judged item linked to an in-scope changeset
+  records, from the state history already read, whether it entered a review state, whether it is in one now, and each
+  move out of one: whether it went forward or back, who made it, when, whether that person made or checked in any
+  changeset the item links, on any branch, and whether a service account made it. A not_included changeset keeps its
+  authors in `results.excluded` for this.
+  - `code_review_items` counts those items, and `code_review_items_not_reviewed` lists the ones that never entered a
+    review state. `code_review_items_in_review` counts the ones in review now, which isn't a failure.
+  - `code_review_items_moved_out` counts the ones moved forward out of review.
+  - `code_review_items_reviewed_by_change_author` lists the ones a changeset's author moved forward out of review.
+  - `code_review_items_reviewer_unknown` lists the ones whose reviewer can't be judged: the mover has no login, a
+    linked changeset's authors couldn't be read, or a move out of review goes between states with no known place in
+    the workflow order. Such a move is read as unknown, never as a review.
+  - `code_review_items_moved_by_service_account` lists the ones moved forward out of review by a build service, the
+    system or a service principal, as the mover's Azure DevOps descriptor marks it. It's evidence only, and reads
+    null when a forward mover has no descriptor.
+  - `code_review_history_collected` says whether every needed state history and changeset was read. The lists read
+    null when it isn't true.
+
+  Without `code_review_states`, as by default, nothing is judged. No new API call. Three validators read the lists,
+  each needing at least one judged item, or one item moved forward out of review:
+  `azure_devops_changes_went_through_code_review`, `azure_devops_code_review_not_by_change_author` and
+  `azure_devops_code_review_reviewer_known`. All three fail until `code_review_states` is set. The fetcher now also
+  lists KSI-PIY-RSD. The instructions keep one short line per summary field, and the longer explanations move to a
+  new README for the fetcher, so they are about 4,000 characters under the 20,000 limit.
 
 - **`azure_devops_work_items` 0.6.0: change items' owners and dates, and an approval window for emergency changes.**
   `change_items_open`, `change_items_open_unassigned` and `change_items_overdue` do for every change item what the

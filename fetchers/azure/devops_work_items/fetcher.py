@@ -89,6 +89,9 @@ UPDATES_PAGE = 200
 DONE_CATEGORIES = frozenset({"completed", "removed"})
 CATEGORY_ORDER = {"proposed": 0, "inprogress": 1, "resolved": 2, "completed": 3, "removed": 4}
 REJECTED = re.compile(r"reject", re.IGNORECASE)
+# Subject descriptor prefixes: build services (svc), the system (s2s, acs) and service principals (aadsp), or people.
+SERVICE_ACCOUNTS = frozenset({"svc", "s2s", "acs", "aadsp"})
+PEOPLE_ACCOUNTS = frozenset({"aad", "msa", "bnd", "imp"})
 # A changeset read returns at most 100 changes; the rest are paged from its change list.
 CHANGES_PAGE = 100
 MAX_CHANGE_PAGES = 500
@@ -516,7 +519,17 @@ def field_value(fields: Any, ref: str) -> Any:
     return next((v for k, v in (fields if isinstance(fields, dict) else {}).items() if k.lower() == ref.lower()), None)
 
 
-def state_history(updates: Iterable[Dict[str, Any]]) -> List[Dict[str, Any]]:
+def service_account(value: Any) -> Optional[bool]:
+    """Whether an identity is a build service, the system or a service principal, by its descriptor's prefix; None
+    without a descriptor of a known kind."""
+    descriptor = str(value.get("descriptor") or "") if isinstance(value, dict) else ""
+    kind = descriptor.split(".", 1)[0].lower() if "." in descriptor else None
+    return True if kind in SERVICE_ACCOUNTS else False if kind in PEOPLE_ACCOUNTS else None
+
+
+def state_history(updates: Iterable[Dict[str, Any]], review: Sequence[str] = ()) -> List[Dict[str, Any]]:
+    """State moves; a move out of a review state also records whether a service account made it."""
+    wanted = {s.lower() for s in review}
     history = []
     for update in updates:
         fields = update.get("fields") if isinstance(update, dict) else None
@@ -528,6 +541,8 @@ def state_history(updates: Iterable[Dict[str, Any]]) -> List[Dict[str, Any]]:
         history.append({"from": change.get("oldValue"), "to": change.get("newValue"),
                         "reason": reason.get("newValue") if isinstance(reason, dict) else None, "at": iso(at),
                         "by": person(update.get("revisedBy"))})
+        if str(change.get("oldValue") or "").lower() in wanted:
+            history[-1]["by_service_account"] = service_account(update.get("revisedBy"))
     return history
 
 
@@ -780,7 +795,9 @@ def timing(item: Dict[str, Any], now: datetime) -> None:
 
 
 def collect_project(client: DevOpsClient, collector: DevOpsCollector, project: Dict[str, Any], selection: Selection,
-                    days: int, now: datetime) -> Tuple[Dict[str, Any], List[Dict[str, Any]]]:
+                    days: int, now: datetime, ranks: Optional[Dict[str, Dict[str, Any]]] = None
+                    ) -> Tuple[Dict[str, Any], List[Dict[str, Any]]]:
+    """With ranks, each type's workflow order goes in it by project name, then lower-cased type name."""
     pid, pname = project["id"], project["name"]
     record: Dict[str, Any] = {"id": pid, "name": pname, "work_item_types_missing": None,
                               "security_types_missing": None, "work_items": None, "states_by_type": None,
@@ -788,6 +805,8 @@ def collect_project(client: DevOpsClient, collector: DevOpsCollector, project: D
     types = call(collector, f"wit.workitemtypes.list({pname})", SCOPE_WORK, lambda: project_types(client, pid))
     if types is None:
         return record, []
+    if ranks is not None:
+        ranks[pname] = {name: t["ranks"] for name, t in types.items()}
     record["work_item_types_missing"] = [t for t in selection.types if t.lower() not in types]
     record["security_types_missing"] = [t for t in selection.security_types if t.lower() not in types]
     if selection.approval_field:
@@ -835,7 +854,7 @@ def collect_project(client: DevOpsClient, collector: DevOpsCollector, project: D
                        partial(read_updates, client, pid, wid))
         comments = call(collector, f"wit.comments({pname}/{wid})", SCOPE_WORK,
                         partial(read_comments, client, pid, wid, selection.pattern, selection.mentions))
-        item["state_history"] = None if updates is None else state_history(updates)
+        item["state_history"] = None if updates is None else state_history(updates, selection.code_review_states)
         item["comments"] = None if comments is None else len(comments)
         ranks = (types.get(str(item["type"]).lower()) or {}).get("ranks") or {}
         history = current_approval(item["state_history"], comments, selection.approval_states, ranks)
@@ -963,10 +982,12 @@ def change_author(by: Optional[Dict[str, Any]], changesets: List[Dict[str, Any]]
 
 def code_review(item: Dict[str, Any], changesets: Dict[int, Optional[Dict[str, Any]]],
                 left_out: Optional[Dict[int, str]], states: Sequence[str], types: Sequence[str] = (),
-                people: Optional[Dict[int, Optional[Dict[str, Any]]]] = None) -> None:
+                people: Optional[Dict[int, Optional[Dict[str, Any]]]] = None,
+                ranks: Optional[Dict[str, Tuple[int, int]]] = None) -> None:
     """For an item of a judged type linked to an in-scope changeset: whether it entered a review state, and each move
-    out of one, whose maker is the reviewer, against the authors of every linked changeset (people, by id, on any
-    branch). None when the item isn't judged."""
+    out of one. A move forward, to a later state in the type's workflow order (ranks), is a review by whoever made it,
+    compared with the authors of every linked changeset (people, by id, on any branch); a move back is no one's
+    review, and a move whose direction is unknown leaves the reviewer unknown. None when the item isn't judged."""
     ids = [c for c in item["links"]["changesets"] if c not in (left_out or {})]
     if not ids or (types and str(item["type"]).lower() not in {t.lower() for t in types}):
         item["code_review"] = None
@@ -978,27 +999,41 @@ def code_review(item: Dict[str, Any], changesets: Dict[int, Optional[Dict[str, A
     authors = [c for c in (people.get(i) if isinstance(i, int) else None for i in linked) if c]
     authors_read = len(authors) == len(linked)
     wanted = {s.lower() for s in states}
+    # A state the type doesn't define now, or one of no known category, has no place in the order.
+    order = {s: r for s, r in (ranks or {}).items() if r[0] < len(CATEGORY_ORDER)}
 
     def review(state: Any) -> bool:
         return str(state or "").lower() in wanted
 
+    def forward(h: Dict[str, Any]) -> Optional[bool]:
+        old, new = str(h["from"] or "").lower(), str(h["to"] or "").lower()
+        return order[new] > order[old] if old in order and new in order else None
+
     history = item["state_history"]
     exits = None if history is None else [
-        {"from": h["from"], "to": h["to"], "at": h["at"], "by": h["by"],
-         "by_change_author": change_author(h["by"], authors)}
+        {"from": h["from"], "to": h["to"], "at": h["at"], "by": h["by"], "forward": forward(h),
+         "by_change_author": change_author(h["by"], authors), "by_service_account": h.get("by_service_account")}
         for h in history if review(h["from"]) and not review(h["to"])]
     for move in exits or []:
         # An unread changeset could be the reviewer's, so only a match is known.
         if not authors_read and move["by_change_author"] is False:
             move["by_change_author"] = None
-    authored = [m["by_change_author"] for m in exits or []]
+    ahead = [m for m in exits or [] if m["forward"]]
+    by_author = any(m["by_change_author"] for m in ahead)
+    unknown = None if exits is None else not by_author and (
+        any(m["by_change_author"] is None for m in ahead) or any(m["forward"] is None for m in exits))
     item["code_review"] = {
         "changesets_read": read,
         "linked_authors_read": authors_read,
         "entered": True if review(item["state"]) else None if history is None else any(review(h["to"]) for h in history),
         "in_review": review(item["state"]),
         "exits": exits,
-        "reviewed_by_change_author": True if True in authored else None if not authored or None in authored else False,
+        "moved_forward": None if exits is None else bool(ahead),
+        "reviewed_by_change_author": True if by_author else None if unknown is not False or not ahead else False,
+        "reviewer_unknown": unknown,
+        "moved_by_service_account": None if exits is None else True if any(
+            m["by_service_account"] for m in ahead) else None if any(
+            m["by_service_account"] is None for m in ahead) else False,
     }
 
 
@@ -1062,6 +1097,10 @@ def summarize(items: List[Dict[str, Any]], projects: List[Dict[str, Any]], liste
     review_read = review and all(i["code_review"]["changesets_read"] for i in reviewed)
     # Exits are None only when the state history wasn't read.
     review_known = review_read and all(i["code_review"]["exits"] is not None for i in reviewed)
+
+    def review_ids(key: str, value: Any = True) -> List[Any]:
+        return ids_of(i for i in reviewed if i["code_review"][key] is value)
+
     return {
         "lookback_days": days,
         "work_item_types": selection.types,
@@ -1130,11 +1169,12 @@ def summarize(items: List[Dict[str, Any]], projects: List[Dict[str, Any]], liste
         "code_review_items_not_reviewed": known(ids_of(i for i in reviewed if i["code_review"]["entered"] is False),
                                                 review_known),
         "code_review_items_in_review": known(sum(1 for i in reviewed if i["code_review"]["in_review"]), review_read),
-        "code_review_items_moved_out": known(sum(1 for i in reviewed if i["code_review"]["exits"]), review_known),
-        "code_review_items_reviewed_by_change_author": known(
-            ids_of(i for i in reviewed if i["code_review"]["reviewed_by_change_author"]),
-            review_known and all(i["code_review"]["reviewed_by_change_author"] is not None
-                                 for i in reviewed if i["code_review"]["exits"])),
+        "code_review_items_moved_out": known(len(review_ids("moved_forward")), review_known),
+        "code_review_items_reviewed_by_change_author": known(review_ids("reviewed_by_change_author"), review_known),
+        "code_review_items_reviewer_unknown": known(review_ids("reviewer_unknown"), review_known),
+        "code_review_items_moved_by_service_account": known(
+            review_ids("moved_by_service_account"),
+            review_known and not review_ids("moved_by_service_account", None)),
         "code_review_history_collected": (queried and review_known) if review else None,
         "tagged_items_open": known(len(tagged_open)),
         "tagged_items_open_by_priority": known(sorted_counts(Counter(
@@ -1197,9 +1237,10 @@ def collect(client: DevOpsClient, collector: DevOpsCollector) -> Tuple[Dict[str,
     listed = not any(f["operation"] == "core.projects.list" for f in collector.failures)
     projects: List[Dict[str, Any]] = []
     items: List[Dict[str, Any]] = []
+    ranks: Dict[str, Dict[str, Any]] = {}
     for project in listed_projects:
         done = collector.guard(f"collect({project.get('name')})",
-                               partial(collect_project, client, collector, project, selection, days, now))
+                               partial(collect_project, client, collector, project, selection, days, now, ranks))
         if done is None:
             projects.append({"id": project.get("id"), "name": project.get("name"), "work_item_types_missing": None,
                              "security_types_missing": None, "work_items": None, "states_by_type": None, "undefined_states": None,
@@ -1226,7 +1267,8 @@ def collect(client: DevOpsClient, collector: DevOpsCollector) -> Tuple[Dict[str,
         link_changes(item, changesets, left_out if scope else None, selection.emergency_days, now)
         if selection.code_review_states:
             code_review(item, changesets, left_out if scope else None, selection.code_review_states,
-                        selection.code_review_types, people)
+                        selection.code_review_types, people,
+                        (ranks.get(item["project"]) or {}).get(str(item["type"]).lower()))
     items.sort(key=lambda i: (str(i["project"]), str(i["id"]).zfill(12)))
     excluded = [excluded_item("changeset", None, None, reason, id=cid,
                               work_items=ids_of(i for i in items if cid in i["links"]["changesets"]),
