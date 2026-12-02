@@ -60,6 +60,7 @@ SLA_DAYS_ENV = "AZURE_DEVOPS_SECURITY_SLA_DAYS"
 STALE_DAYS_ENV = "AZURE_DEVOPS_SECURITY_STALE_DAYS"
 EMERGENCY_DAYS_ENV = "AZURE_DEVOPS_EMERGENCY_APPROVAL_DAYS"
 REVIEW_STATES_ENV = "AZURE_DEVOPS_CODE_REVIEW_STATES"
+REVIEW_TYPES_ENV = "AZURE_DEVOPS_CODE_REVIEW_TYPES"
 SLA_FIELDS = {"priority": "Microsoft.VSTS.Common.Priority", "severity": "Microsoft.VSTS.Common.Severity"}
 # Work item fields a security path setting matches, with the WIQL field each one queries.
 PATH_FIELDS = {"area": "System.AreaPath", "iteration": "System.IterationPath"}
@@ -671,6 +672,7 @@ class Selection:
     stale_days: Optional[int] = None
     emergency_days: Optional[int] = None
     code_review_states: Sequence[str] = ()
+    code_review_types: Sequence[str] = ()
 
 
 def project_paths(selection: Selection, pname: str) -> Dict[str, List[str]]:
@@ -953,30 +955,36 @@ def change_author(by: Optional[Dict[str, Any]], changesets: List[Dict[str, Any]]
 
 
 def code_review(item: Dict[str, Any], changesets: Dict[int, Optional[Dict[str, Any]]],
-                left_out: Optional[Dict[int, str]], states: Sequence[str]) -> None:
-    """For an item linked to an in-scope changeset: its moves into a review state, and whether a changeset's author
-    made one. None when it links none."""
+                left_out: Optional[Dict[int, str]], states: Sequence[str], types: Sequence[str] = ()) -> None:
+    """For an item of a judged type linked to an in-scope changeset: whether it entered a review state, and each move
+    out of one, whose maker is the reviewer. None when the item isn't judged."""
     ids = [c for c in item["links"]["changesets"] if c not in (left_out or {})]
-    if not ids:
+    if not ids or (types and str(item["type"]).lower() not in {t.lower() for t in types}):
         item["code_review"] = None
         return
     known = [c for c in (changesets.get(i) if isinstance(i, int) else None for i in ids) if c]
     read = len(known) == len(ids)
     wanted = {s.lower() for s in states}
+
+    def review(state: Any) -> bool:
+        return str(state or "").lower() in wanted
+
     history = item["state_history"]
-    moves = None if history is None else [
-        {"state": h["to"], "at": h["at"], "by": h["by"], "by_change_author": change_author(h["by"], known)}
-        for h in history if str(h["to"] or "").lower() in wanted]
-    for move in moves or []:
-        # An unread changeset could be the mover's, so only a match is known.
+    exits = None if history is None else [
+        {"from": h["from"], "to": h["to"], "at": h["at"], "by": h["by"],
+         "by_change_author": change_author(h["by"], known)}
+        for h in history if review(h["from"]) and not review(h["to"])]
+    for move in exits or []:
+        # An unread changeset could be the reviewer's, so only a match is known.
         if not read and move["by_change_author"] is False:
             move["by_change_author"] = None
-    authored = [m["by_change_author"] for m in moves or []]
+    authored = [m["by_change_author"] for m in exits or []]
     item["code_review"] = {
         "changesets_read": read,
-        "entered": None if moves is None else bool(moves),
-        "moves": moves,
-        "moved_by_change_author": True if True in authored else None if not authored or None in authored else False,
+        "entered": True if review(item["state"]) else None if history is None else any(review(h["to"]) for h in history),
+        "in_review": review(item["state"]),
+        "exits": exits,
+        "reviewed_by_change_author": True if True in authored else None if not authored or None in authored else False,
     }
 
 
@@ -1038,7 +1046,8 @@ def summarize(items: List[Dict[str, Any]], projects: List[Dict[str, Any]], liste
     review = bool(selection.code_review_states)
     reviewed = [i for i in items if i.get("code_review")]
     review_read = review and all(i["code_review"]["changesets_read"] for i in reviewed)
-    review_known = review_read and all(i["code_review"]["entered"] is not None for i in reviewed)
+    # Exits are None only when the state history wasn't read.
+    review_known = review_read and all(i["code_review"]["exits"] is not None for i in reviewed)
     return {
         "lookback_days": days,
         "work_item_types": selection.types,
@@ -1102,13 +1111,15 @@ def summarize(items: List[Dict[str, Any]], projects: List[Dict[str, Any]], liste
         "change_items_with_unreadable_changesets": known(
             ids_of(i for i in change if i.get("unreadable_linked_changesets")), included),
         "code_review_states": list(selection.code_review_states),
+        "code_review_types": list(selection.code_review_types),
         "code_review_items": known(len(reviewed), review_read),
         "code_review_items_not_reviewed": known(ids_of(i for i in reviewed if i["code_review"]["entered"] is False),
                                                 review_known),
-        "code_review_items_moved_by_change_author": known(
-            ids_of(i for i in reviewed if i["code_review"]["moved_by_change_author"]),
-            review_known and all(i["code_review"]["moved_by_change_author"] is not None
-                                 for i in reviewed if i["code_review"]["entered"])),
+        "code_review_items_in_review": known(sum(1 for i in reviewed if i["code_review"]["in_review"]), review_read),
+        "code_review_items_reviewed_by_change_author": known(
+            ids_of(i for i in reviewed if i["code_review"]["reviewed_by_change_author"]),
+            review_known and all(i["code_review"]["reviewed_by_change_author"] is not None
+                                 for i in reviewed if i["code_review"]["exits"])),
         "code_review_history_collected": (queried and review_known) if review else None,
         "tagged_items_open": known(len(tagged_open)),
         "tagged_items_open_by_priority": known(sorted_counts(Counter(
@@ -1152,7 +1163,9 @@ def collect(client: DevOpsClient, collector: DevOpsCollector) -> Tuple[Dict[str,
                                           "iteration": security_paths(SECURITY_ITERATIONS_ENV)},
                           sla_field=choice(SLA_FIELD_ENV, tuple(SLA_FIELDS)), sla_days=sla_days(),
                           stale_days=stale_days(), emergency_days=whole_days(EMERGENCY_DAYS_ENV),
-                          code_review_states=list(dict.fromkeys(csv_config(REVIEW_STATES_ENV, ()))))
+                          code_review_states=list(dict.fromkeys(csv_config(REVIEW_STATES_ENV, ()))),
+                          code_review_types=list(dict.fromkeys(
+                              v.strip() for v in (os.environ.get(REVIEW_TYPES_ENV) or "").split(",") if v.strip())))
     if not selection.types and not selection.tags and not selection.security_types and \
             not any(selection.security_paths.values()):
         raise ValueError(f"{TYPES_ENV}, {TAGS_ENV} and the security types and paths are all empty, so no work item "
@@ -1193,7 +1206,8 @@ def collect(client: DevOpsClient, collector: DevOpsCollector) -> Tuple[Dict[str,
     for item in items:
         link_changes(item, changesets, left_out if scope else None, selection.emergency_days, now)
         if selection.code_review_states:
-            code_review(item, changesets, left_out if scope else None, selection.code_review_states)
+            code_review(item, changesets, left_out if scope else None, selection.code_review_states,
+                        selection.code_review_types)
     items.sort(key=lambda i: (str(i["project"]), str(i["id"]).zfill(12)))
     excluded = [excluded_item("changeset", None, None, reason, id=cid,
                               work_items=ids_of(i for i in items if cid in i["links"]["changesets"]),
@@ -1210,6 +1224,7 @@ def collect(client: DevOpsClient, collector: DevOpsCollector) -> Tuple[Dict[str,
                       "emergency_types": list(selection.emergency_types),
                       "emergency_approval_days": selection.emergency_days,
                       "code_review_states": list(selection.code_review_states),
+                      "code_review_types": list(selection.code_review_types),
                       "changeset_inclusions": list(selection.changeset_inclusions),
                       "security_types": list(selection.security_types),
                       "security_area_paths": list(selection.security_paths["area"]),
