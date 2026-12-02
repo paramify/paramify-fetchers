@@ -176,8 +176,8 @@ evidence_set:
     - unused_origin_groups — Number of in-scope origin groups that no serving route reaches
     - total_origins — Number of origins across all in-scope groups
     - enabled_origins — Number of those origins that are enabled (one with no state set counts as enabled)
-    - private_link_origins — Number of those origins that Front Door reaches over private link
-    - origins_by_region_source — Number of those origins for each way their region was found:
+    - private_link_origins — Number of origins in total_origins that Front Door reaches over private link
+    - origins_by_region_source — Number of origins in total_origins for each way their region was found:
       - azure_origin (the Azure resource the origin names)
       - private_link_target (the resource its private link points at)
       - host_name (the App Service app or storage account owning its host name)
