@@ -58,8 +58,9 @@ schemas and the `paramify` CLI — not the internal code.
   move out of one: whether it went forward or back, who made it, when, whether that person made or checked in any
   changeset the item links, on any branch, and whether a service account made it. A not_included changeset keeps its
   authors in `results.excluded` for this.
-  - `code_review_items` counts those items, and `code_review_items_not_reviewed` lists the ones that never entered a
-    review state. `code_review_items_in_review` counts the ones in review now, which isn't a failure.
+  - `code_review_items` counts those items. `code_review_items_not_reviewed` lists the ones not in review now that
+    were never moved forward out of review: never entered, only sent back, or moved out only in an unknown direction.
+    `code_review_items_in_review` counts the ones in review now, which isn't a failure.
   - `code_review_items_moved_out` counts the ones moved forward out of review.
   - `code_review_items_reviewed_by_change_author` lists the ones a changeset's author moved forward out of review.
   - `code_review_items_reviewer_unknown` lists the ones whose reviewer can't be judged: the mover has no login, a

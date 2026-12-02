@@ -1838,8 +1838,8 @@ def test_by_default_code_review_judges_nothing(tmp_path):
 
 
 @pytest.mark.parametrize("types, judged", [
-    (None, [5, [104, 106], 1, 1, [], [], [], True]),
-    ("change request", [4, [104], 1, 1, [], [], [], True]),
+    (None, [5, [102, 104, 106], 1, 1, [], [], [], True]),
+    ("change request", [4, [102, 104], 1, 1, [], [], [], True]),
     ("Bug, Task", [1, [106], 0, 0, [], [], [], True]),
 ])
 def test_the_reviewer_is_whoever_moves_an_item_forward_out_of_review(tmp_path, monkeypatch, types, judged):
@@ -1862,7 +1862,7 @@ def test_the_reviewer_is_whoever_moves_an_item_forward_out_of_review(tmp_path, m
                         "exits": [{"from": "Code Review", "to": "Closed", "at": reviewed["exits"][0]["at"],
                                    "by": {"display_name": "Bob", "login": "bob@example.com"}, "forward": True,
                                    "by_change_author": False, "by_service_account": False}]}
-    # Sent back by the author of its changeset: a move back is no one's review.
+    # Sent back by the author of its changeset: a move back is no one's review, so it is listed as not reviewed.
     sent_back = work_item(evidence, 102)["code_review"]
     assert [(m["forward"], m["by_change_author"]) for m in sent_back["exits"]] == [(False, True)]
     assert (sent_back["moved_forward"], sent_back["reviewed_by_change_author"]) == (False, None)
@@ -1907,8 +1907,20 @@ def test_a_reviewer_without_a_login_is_listed_as_unknown(tmp_path, monkeypatch):
     review = work_item(evidence, 101)["code_review"]
     assert (review["reviewed_by_change_author"], review["reviewer_unknown"]) == (None, True)
     # The author list stays known for every other item.
-    assert [evidence["summary"][f] for f in REVIEW_FIELDS] == [5, [104, 106], 1, 1, [], [101], [101], True]
+    assert [evidence["summary"][f] for f in REVIEW_FIELDS] == [5, [102, 104, 106], 1, 1, [], [101], [101], True]
 
+
+
+def test_a_move_out_of_review_in_an_unknown_direction_is_not_a_review(tmp_path, monkeypatch):
+    # Legacy isn't a state the type defines now, so the move can't be told forward or back.
+    monkeypatch.setenv(mod.REVIEW_STATES_ENV, "Code Review")
+    fake = review_fake()
+    fake.routes[("GET", f"/contoso/{P}/_apis/wit/workItems/101/updates")] = Resp(body={"value": UPDATES[101][:2] + [
+        update(3, "Approved", "Code Review", ago(days=9)), update(4, "Code Review", "Legacy", ago(days=3))]})
+    _, evidence, _, _, _ = run(tmp_path, fake)
+    review = work_item(evidence, 101)["code_review"]
+    assert (review["exits"][0]["forward"], review["moved_forward"], review["reviewer_unknown"]) == (None, False, True)
+    assert [evidence["summary"][f] for f in REVIEW_FIELDS] == [5, [101, 102, 104, 106], 1, 0, [], [101], [], True]
 
 @pytest.mark.parametrize("revised_by, listed", [
     ({"displayName": "Project Collection Build Service (contoso)", "uniqueName": "Build\\0a1b",

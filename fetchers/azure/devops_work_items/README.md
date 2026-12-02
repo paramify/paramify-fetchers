@@ -140,8 +140,17 @@ Each judged item lands in at most one list:
 Both lists are null only when `code_review_history_collected` isn't true. One
 unknown item no longer makes the author list unknown for every other item.
 
-An item that entered review but left it only by moves back, and isn't in review
-now, is in none of these lists.
+### Not reviewed
+
+`code_review_items_not_reviewed` lists each judged item that isn't in a review
+state now and was never moved forward out of one:
+- it never entered a review state;
+- it entered one but was only ever sent back, and then moved on some other way;
+- or its only moves out of review have an unknown direction. These are read
+  fail-closed: as unknown, not as a review, so the item is listed here and in
+  `code_review_items_reviewer_unknown`.
+
+An item in review now isn't listed, whatever its history.
 
 ### Service accounts
 
@@ -167,7 +176,8 @@ without a descriptor, or with one of another kind, leaves the move's
 Three registry validators read these lists, each with one precondition so that
 an empty population can't pass:
 - `azure_devops_changes_went_through_code_review`:
-  `code_review_items_not_reviewed` is empty.
+  `code_review_items_not_reviewed` is empty: every item is in review now or was
+  moved forward out of review.
 - `azure_devops_code_review_not_by_change_author`:
   `code_review_items_reviewed_by_change_author` is empty.
 - `azure_devops_code_review_reviewer_known`:

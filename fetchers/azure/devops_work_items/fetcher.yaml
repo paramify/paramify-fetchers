@@ -421,7 +421,7 @@ evidence_set:
     - code_review_states — List of states that count as code review, as configured; empty when not set
     - code_review_types — List of work item types judged for code review, as configured; empty for every type
     - code_review_items — Number of judged items (of code_review_types, linked to an in-scope changeset); null if code_review_states isn't set, or projects, items or a linked changeset couldn't be read
-    - code_review_items_not_reviewed — List of judged items (by id) that never entered a review state; null if code_review_history_collected isn't true
+    - code_review_items_not_reviewed — List of judged items (by id) not in a review state now and never moved forward out of one: never entered, only sent back, or moved out only in an unknown direction, which counts as unknown, not reviewed; null if code_review_history_collected isn't true
     - code_review_items_in_review — Number of judged items in a review state now; null if code_review_states isn't set, or projects, items or a linked changeset couldn't be read
     - code_review_items_moved_out — Number of judged items moved forward out of a review state, to a later state in their type's workflow order (a move whose direction is unknown doesn't count); null if code_review_history_collected isn't true
     - code_review_items_reviewed_by_change_author — List of judged items (by id) moved forward out of review by the author or checker-in of a linked changeset, on any branch; null if code_review_history_collected isn't true

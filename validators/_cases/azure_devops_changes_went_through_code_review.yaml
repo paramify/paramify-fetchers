@@ -88,5 +88,5 @@ cases:
 
   - name: nobody_left_review
     expect: PASS
-    note: Every item entered review and none has left it yet; only the author check needs a move out of review.
+    note: Every item is in review now, so none is listed as not reviewed; only the sibling checks need a move forward out of review.
     artifact: '{"metadata": {"evidence_set": {"reference_id": "EVD-AZURE-DEVOPS-WORK-ITEMS"}, "exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "organization": "example-org", "partial_failure": false}, "results": {"work_items": [{"id": 101, "state": "Closed", "type": "Change Request"}]}, "summary": {"code_review_history_collected": true, "code_review_items": 12, "code_review_items_in_review": 12, "code_review_items_moved_by_service_account": [], "code_review_items_moved_out": 0, "code_review_items_not_reviewed": [], "code_review_items_reviewed_by_change_author": [], "code_review_items_reviewer_unknown": [], "code_review_states": ["Peer Review"], "code_review_types": [], "projects_collected": 1}}, "schema_version": "1.0"}'

@@ -1166,8 +1166,11 @@ def summarize(items: List[Dict[str, Any]], projects: List[Dict[str, Any]], liste
         "code_review_states": list(selection.code_review_states),
         "code_review_types": list(selection.code_review_types),
         "code_review_items": known(len(reviewed), review_read),
-        "code_review_items_not_reviewed": known(ids_of(i for i in reviewed if i["code_review"]["entered"] is False),
-                                                review_known),
+        # Not in review now and never moved forward out of it: never entered, only sent back, or moved out only in a
+        # direction that isn't known, which is read as no review.
+        "code_review_items_not_reviewed": known(
+            ids_of(i for i in reviewed if i["code_review"]["moved_forward"] is False and not i["code_review"]["in_review"]),
+            review_known),
         "code_review_items_in_review": known(sum(1 for i in reviewed if i["code_review"]["in_review"]), review_read),
         "code_review_items_moved_out": known(len(review_ids("moved_forward")), review_known),
         "code_review_items_reviewed_by_change_author": known(review_ids("reviewed_by_change_author"), review_known),
