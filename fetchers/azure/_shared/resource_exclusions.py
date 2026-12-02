@@ -436,13 +436,13 @@ class ResourceScope:
 ResourceExclusions = ResourceScope
 
 
-def capped(excluded: list) -> tuple[list, dict]:
-    """(the entries to list, {kind: not-included entries left unlisted}): at most NOT_INCLUDED_LIST_CAP not-included
-    entries of each kind, the first in id order, in their own order; exclusions are always listed in full. A fetcher
-    that writes its own output lists only these; write_evidence applies it to results.excluded."""
+def capped(excluded: list, reasons: tuple = (NOT_INCLUDED,)) -> tuple[list, dict]:
+    """(the entries to list, {kind: not-included entries left unlisted}): at most NOT_INCLUDED_LIST_CAP entries of each
+    kind whose reason is in reasons, the first in id order, in their own order; exclusions are always listed in full.
+    A fetcher that writes its own output lists only these; write_evidence applies it to results.excluded."""
     by_kind: dict = {}
     for e in excluded:
-        if isinstance(e, dict) and e.get("reason") == NOT_INCLUDED:
+        if isinstance(e, dict) and e.get("reason") in reasons:
             by_kind.setdefault(e.get("kind"), []).append(e)
     dropped, not_listed = set(), {}
     for kind, entries in by_kind.items():
@@ -453,13 +453,13 @@ def capped(excluded: list) -> tuple[list, dict]:
     return [e for e in excluded if id(e) not in dropped], not_listed
 
 
-def cap_not_included(evidence: dict) -> None:
+def cap_not_included(evidence: dict, reasons: tuple = (NOT_INCLUDED,)) -> None:
     """capped() on results.excluded, counting the rest in summary.not_included_<kind>s_not_listed."""
     results, summary = evidence.get("results"), evidence.get("summary")
     excluded = results.get("excluded") if isinstance(results, dict) else None
     if not isinstance(excluded, list):
         return
-    listed, not_listed = capped(excluded)
+    listed, not_listed = capped(excluded, reasons)
     if not not_listed:
         return
     results["excluded"] = listed

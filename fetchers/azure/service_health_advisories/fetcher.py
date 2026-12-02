@@ -23,7 +23,12 @@ from azure_common import (  # noqa: E402
     sorted_counts,
 )
 from azure_rest import parse_time, run_subscription  # noqa: E402
-from resource_exclusions import NOT_INCLUDED, OUT_OF_SCOPE_REASONS, ResourceExclusions  # noqa: E402
+from resource_exclusions import (  # noqa: E402
+    NOT_INCLUDED,
+    OUT_OF_SCOPE_REASONS,
+    ResourceExclusions,
+    cap_not_included,
+)
 from resource_graph import query_all, resource_graph_client  # noqa: E402
 from scope_exclusions import excluded_item  # noqa: E402
 
@@ -504,6 +509,8 @@ def collect_subscription(client, subscription_id: str, collector: Collector) -> 
         "provider_registration_status": registration,
         **boundary,
     }
+    # Events left by inclusions alone are capped like not-included resources; write_evidence then has nothing to cap.
+    cap_not_included({"results": results, "summary": summary}, (NOT_INCLUDED, EVENT_NOT_INCLUDED))
     return results, summary
 
 

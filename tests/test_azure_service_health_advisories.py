@@ -486,6 +486,19 @@ def test_an_event_left_by_inclusions_alone_is_not_included(monkeypatch, fixed_no
             summary["not_included_impacted_resources"]) == counts
 
 
+def test_events_left_by_inclusions_alone_are_capped(monkeypatch, fixed_now, graph):
+    monkeypatch.setattr(sys.modules["resource_exclusions"], "NOT_INCLUDED_LIST_CAP", 1)
+    monkeypatch.setenv("AZURE_RESOURCE_INCLUSIONS", "rg:rg-app")
+    monkeypatch.setattr(sh, "provider_registration_status", lambda *a: azure_common.REGISTERED)
+    graph.impacted = [graph_resource("HA-1", DB), graph_resource("HA-2", DB.upper())]
+    results, summary = sh.collect_subscription(_Health([raw_event("HA-1"), raw_event("HA-2")]), "s1", collector())
+    events = [x for x in results["excluded"] if x["kind"] == sh.EVENT_KIND]
+    assert [x["reason"] for x in events] == ["every_impacted_resource_not_included"]
+    assert (summary["not_included_events"], summary["not_included_events_not_listed"]) == (2, 1)
+    assert (summary["not_included_impacted_resources_not_listed"],
+            len([x for x in results["excluded"] if x["kind"] == sh.RESOURCE_KIND])) == (1, 1)
+
+
 def test_collect_subscription_leaves_exclusion_counts_unknown_when_nothing_was_read(monkeypatch, fixed_now, graph):
     monkeypatch.setenv("AZURE_RESOURCE_EXCLUSIONS", "bad-pattern")
     monkeypatch.setattr(sh, "provider_registration_status", lambda *a: azure_common.REGISTRATION_UNKNOWN)
