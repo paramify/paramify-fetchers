@@ -112,8 +112,8 @@ def test_bodyless_posts_send_no_body(call):
 @pytest.mark.parametrize("status, error_type, expected", [
     (400, pl.AssessmentRefused, "file intake preset"),
     (404, pl.AssessmentRefused, "not found"),
-    (401, pl.AccessDenied, "PIPELINE_INTAKE"),
-    (403, pl.AccessDenied, "PIPELINE_CLOSE"),
+    (401, pl.AccessDenied, "View Pipelines"),
+    (403, pl.AccessDenied, "Retry and Cancel Pipeline Jobs"),
     (409, pl.NoCycleInProgress, r"refused .* \(HTTP 409\): x"),
     (501, pl.IntakeNotEnabled, "not enabled"),
     (500, pl.PipelineError, "failed"),

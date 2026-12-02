@@ -8,7 +8,8 @@ import re
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
+from urllib.parse import urlsplit, urlunsplit
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parent / "_shared"))
@@ -30,6 +31,7 @@ LOOKBACK_ENV = "AZURE_ENDPOINT_AVAILABILITY_LOOKBACK_DAYS"
 TARGET_ENV = "AZURE_AVAILABILITY_TARGET_PERCENTAGE"
 DEFAULT_LOOKBACK_DAYS = 7
 MAX_LOOKBACK_DAYS = 30
+EXPECTED_ENV = "AZURE_EXPECTED_ENDPOINTS"
 
 READ, ERROR, NOT_APPLICABLE = "read", "error", "not_applicable"
 LB_METRICS = ("data_path", "health_probe")
@@ -45,19 +47,36 @@ def component_of(tags: Optional[Dict[str, str]]) -> Optional[str]:
     return None
 
 
-def validation(props: Dict[str, Any]) -> Dict[str, Optional[bool]]:
-    """What a test checks beyond reachability: standard tests carry ValidationRules; classic ping tests carry rules in their XML."""
+def status_code(value: Any) -> Optional[int]:
+    """An HTTP status code from 100 to 599, or None; a test with 0 or no code does not check the status."""
+    try:
+        code = int(str(value).strip())
+    except (TypeError, ValueError):
+        return None
+    return code if 100 <= code <= 599 else None
+
+
+def validation(props: Dict[str, Any]) -> Dict[str, Any]:
+    """What a test checks beyond reachability: standard tests carry ValidationRules; classic ping tests carry rules in their XML.
+    A test with IgnoreHttpStatusCode set keeps its expected code in the evidence but does not check the status code."""
     rules = props.get("ValidationRules")
     if isinstance(rules, dict):
         content = ((rules.get("ContentValidation") or {}).get("ContentMatch") or "").strip()
-        return {"checks_status_code": bool(rules.get("ExpectedHttpStatusCode")), "checks_content": bool(content),
-                "checks_ssl": bool(rules.get("SSLCheck"))}
+        code = status_code(rules.get("ExpectedHttpStatusCode"))
+        ignored = str(rules.get("IgnoreHttpStatusCode", False)).strip().lower() == "true"
+        return {"checks_status_code": code is not None and not ignored, "expected_status_code": code,
+                "checks_content": bool(content), "checks_ssl": bool(rules.get("SSLCheck"))}
     xml = ((props.get("Configuration") or {}).get("WebTest") or "")
     if xml:
-        return {"checks_status_code": bool(re.search(r'ExpectedHttpStatusCode="[1-9]', xml)),
+        request = re.search(r'<Request\b[^>]*>', xml)
+        attrs = request.group(0) if request else ""
+        found = re.search(r'ExpectedHttpStatusCode="(\d+)"', attrs)
+        code = status_code(found.group(1) if found else None)
+        ignored = re.search(r'IgnoreHttpStatusCode="true"', attrs, re.IGNORECASE) is not None
+        return {"checks_status_code": code is not None and not ignored, "expected_status_code": code,
                 "checks_content": "ValidationRuleFindText" in xml and bool(re.search(r'Name="FindText" Value="[^"]+"', xml)),
                 "checks_ssl": False}
-    return {"checks_status_code": False, "checks_content": False, "checks_ssl": False}
+    return {"checks_status_code": False, "expected_status_code": None, "checks_content": False, "checks_ssl": False}
 
 
 def classic_url(props: Dict[str, Any]) -> Optional[str]:
@@ -135,6 +154,74 @@ def judged(points: List[Tuple[str, float]], status: str, target: Optional[float]
             "below_target": (average < target) if complete and average is not None and target is not None else None}
 
 
+DEFAULT_PORTS = {"http": 80, "https": 443}
+
+
+def normalize_url(url: Optional[str]) -> Optional[str]:
+    """Scheme and host in lowercase, without the scheme's default port (:443 for https, :80 for http) or a trailing
+    slash, so the same endpoint matches however it is written. None unless it is an http or https URL with a host and,
+    if it has one, a valid port."""
+    try:
+        parts = urlsplit((url or "").strip())
+        scheme = parts.scheme.lower()
+        port = parts.port
+    except ValueError:  # an unclosed IPv6 bracket or a port that is not a number from 0 to 65535
+        return None
+    if scheme not in DEFAULT_PORTS or not parts.netloc:
+        return None
+    netloc = parts.netloc.lower()
+    if port is not None and port == DEFAULT_PORTS[scheme]:
+        netloc = netloc.rpartition(":")[0]
+    return urlunsplit((scheme, netloc, parts.path.rstrip("/"), parts.query, ""))
+
+
+def parse_expected_endpoints(value: Optional[str]) -> Tuple[Optional[List[str]], Dict[str, int], List[str]]:
+    """`url` or `url@status` entries: the URLs that must be tested and, where given, the HTTP status code a test must
+    expect from each (401 for an endpoint that requires credentials, say). None when unset; the third value lists
+    the entries that are not in that form, or that give one URL two different codes, or the whole value when it holds
+    no entry at all (only commas). Any invalid entry makes the whole setting unusable: see settings_from_env."""
+    if value is None or not value.strip():
+        return None, {}, []
+    urls: Set[str] = set()
+    codes: Dict[str, int] = {}
+    invalid: List[str] = []
+    for entry in (e.strip() for e in value.split(",")):
+        if not entry:
+            continue
+        url, at, code = entry.rpartition("@")
+        if not (at and re.fullmatch(r"\d{3}", code)):
+            url, code = entry, ""
+        normalized = normalize_url(url)
+        if normalized is None or (code and status_code(code) is None):
+            invalid.append(entry)
+            continue
+        if code and codes.setdefault(normalized, int(code)) != int(code):
+            invalid.append(entry)
+            continue
+        urls.add(normalized)
+    if not urls and not invalid:
+        invalid.append(value.strip())
+    return sorted(urls), codes, invalid
+
+
+def expected_endpoint_records(enabled: List[Dict[str, Any]], expected: List[str],
+                              codes: Optional[Dict[str, int]] = None) -> List[Dict[str, Any]]:
+    """Each expected URL: the enabled in-scope tests that request it, whether one of them was measured in every hour
+    of the lookback (null when none was and the results of one could not be read), and, when an expected status code
+    is given, whether one of them checks the status code and expects that code."""
+    out = []
+    for url in expected:
+        mine = [t for t in enabled if normalize_url(t["url"]) == url]
+        code = (codes or {}).get(url)
+        measured = True if any(t["measurement_complete"] for t in mine) else (
+            None if any(t["measurement_complete"] is None for t in mine) else False)
+        out.append({"url": url, "tested": bool(mine), "tests": sorted(t["test_name"] or t["name"] for t in mine),
+                    "fully_measured": measured, "expected_status_code": code,
+                    "response_checked": None if code is None else any(
+                        t["checks_status_code"] and t.get("expected_status_code") == code for t in mine)})
+    return out
+
+
 def _lowest(values: List[Optional[float]]) -> Optional[float]:
     known = [v for v in values if v is not None]
     return min(known) if known else None
@@ -144,6 +231,9 @@ def summarize(tests: List[Dict[str, Any]], balancers: List[Dict[str, Any]], sett
               tests_listed: bool = True, balancers_listed: bool = True) -> Dict[str, Any]:
     enabled = [t for t in tests if t["enabled"]]
     tests_complete = tests_listed and all(t["metric_status"] == READ for t in enabled)
+    expected = settings.get("expected_endpoints")
+    endpoints = expected_endpoint_records(enabled, expected or [], settings.get("expected_status_codes"))
+    responses = [e for e in endpoints if e["expected_status_code"] is not None]
     standard = [b for b in balancers if b["standard"]]
     lb_complete = balancers_listed and all(b[k]["metric_status"] in (READ, NOT_APPLICABLE) for b in standard for k in LB_METRICS)
     target = settings["target"]
@@ -201,6 +291,23 @@ def summarize(tests: List[Dict[str, Any]], balancers: List[Dict[str, Any]], sett
             [b[k]["measurement_coverage_percentage"] for b in standard for k in ("data_path", "health_probe")])),
         "lookback_days": settings["lookback_days"],
         "availability_target_percentage": settings["target"],
+        # Missing samples apart from the averages, and whether the window is complete.
+        "availability_hours_missing": t_known(sum(t["hours_missing"] or 0 for t in enabled)),
+        "expected_endpoints": len(expected) if expected is not None else None,
+        "expected_endpoints_untested": (sum(1 for e in endpoints if not e["tested"]) if tests_listed else None) if expected is not None else None,
+        "expected_endpoints_untested_names": (sorted(e["url"] for e in endpoints if not e["tested"]) if tests_listed else None)
+        if expected is not None else None,
+        "expected_endpoints_fully_measured": t_known(sum(1 for e in endpoints if e["fully_measured"])) if expected is not None else None,
+        "expected_responses": len(responses) if expected is not None else None,
+        "expected_responses_unchecked": (sum(1 for e in responses if not e["response_checked"]) if tests_listed else None)
+        if responses else None,
+        "expected_responses_unchecked_names": (sorted(f'{e["url"]}@{e["expected_status_code"]}' for e in responses
+                                                      if not e["response_checked"]) if tests_listed else None) if responses else None,
+        # An unusable expected_endpoints setting leaves the window unknown rather than judged on a smaller population.
+        "measurement_window_complete": (t_known(bool(endpoints) and all(e["fully_measured"] for e in endpoints)
+                                                if expected is not None
+                                                else bool(enabled) and all(t["measurement_complete"] for t in enabled))
+                                        if settings.get("expected_endpoints_valid", True) else None),
     }
 
 
@@ -217,7 +324,16 @@ def settings_from_env(collector: Collector) -> Dict[str, Any]:
         except ValueError:
             collector.record(f"config {TARGET_ENV}", ValueError(
                 f"invalid setting {TARGET_ENV}={raw!r}: expected a number above 0 and up to 100; left unset"))
-    return {"lookback_days": days, "target": target}
+    # Unset until the offering lists the endpoints that must be tested.
+    expected, codes, bad = parse_expected_endpoints(os.environ.get(EXPECTED_ENV))
+    if bad:
+        collector.record(f"config {EXPECTED_ENV}", ValueError(
+            f"invalid setting {EXPECTED_ENV}: {', '.join(bad)} not an http or https URL with a host, optionally followed by "
+            "@ and a status code from 100 to 599, with one code per URL; the setting is ignored and the expected-endpoint "
+            "counts and measurement_window_complete are null"))
+        expected, codes = None, {}
+    return {"lookback_days": days, "target": target, "expected_endpoints": expected, "expected_status_codes": codes,
+            "expected_endpoints_valid": not bad}
 
 
 # --- collection ---
@@ -281,7 +397,13 @@ def collect(client, subscription_id: str, collector: Collector, exclusions: Opti
     if not (tests_listed and balancers_listed):
         exclusions.mark_unread()
     exclusions.warn_unmatched(logger)
+    expected = settings["expected_endpoints"]
     results = {"availability_tests": tests, "load_balancers": balancers,
+               # Which test covers each expected endpoint and which endpoint is missing hours; null when the setting is
+               # unset or unusable, or the test list could not be read.
+               "expected_endpoints": expected_endpoint_records([t for t in tests if t["enabled"]], expected,
+                                                               settings["expected_status_codes"])
+               if expected is not None and tests_listed else None,
                "window": {"start": window[0].strftime("%Y-%m-%dT%H:%M:%SZ"), "end": window[1].strftime("%Y-%m-%dT%H:%M:%SZ")},
                "excluded": sorted(excluded, key=lambda e: arm_id_key(e.get("id")))}
     summary = {**summarize(tests, balancers, settings, tests_listed, balancers_listed),

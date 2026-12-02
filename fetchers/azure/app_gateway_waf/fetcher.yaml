@@ -1,5 +1,5 @@
 name: azure_app_gateway_waf
-version: 0.2.2
+version: 0.3.0
 description: >-
   Shows which web application firewall policy protects each Application Gateway web listener, whether it blocks attacks in Prevention mode, and how each WAF policy is configured.
 category: azure
@@ -105,6 +105,7 @@ evidence_set:
     Is every web listener protected by a WAF that blocks attacks?
     - listeners_waf_enforcing — Number of web listeners whose effective WAF and every path-rule WAF are Enabled in Prevention mode; a listener's WAF is its own policy, else the gateway's policy, else the legacy WAF configuration
     - listeners_waf_detection_only — Number of web listeners whose effective WAF is Enabled in Detection mode, so it logs attacks but does not block them
+    - listeners_waf_not_enforcing — Number of web listeners that have a WAF (a policy or legacy WAF configuration whose state is not Disabled) that is not confirmed enforcing: the effective WAF or a path-rule WAF it routes through is in Detection mode, or a policy could not be read (not authorized, not found, or outside the target subscription), so its mode is unknown
     - listeners_waf_disabled — Number of web listeners whose effective WAF state is Disabled; a legacy WAF configuration whose enabled flag the API omits has no state and is not read as Disabled
     - listeners_without_waf — Number of web listeners with no WAF policy or legacy WAF configuration at all
     - public_listeners_not_enforcing — Number of web listeners on a public frontend IP whose WAF is not confirmed enforcing: it is not Enabled in Prevention mode, or it could not be read
