@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
+from urllib.parse import urlparse
 
 import pytest
 
@@ -334,4 +335,62 @@ def test_generated_sdk_blocks_source_writes_before_token_or_transport(scoped, me
                 method, HOST + "/subscriptions/" + SUB + "/providers/example/items"
             )
         )
+    assert calls == [] and tokens == []
+
+
+# --- Policy Insights read POSTs (azure_policy_compliance) under AZURE_TARGET_SUBSCRIPTION_ONLY ---
+
+def _policy_insights(scoped_pages):
+    import azure_common
+    from azure.mgmt.policyinsights import PolicyInsightsClient
+
+    transport, cred, calls, tokens = recording_transport(scoped_pages)
+    api = PolicyInsightsClient(
+        credential=cred, subscription_id=SUB, transport=transport, **azure_common.arm_client_kwargs()
+    )
+    return api, calls, tokens
+
+
+def test_policy_states_summary_post_is_a_permitted_read(scoped):
+    api, calls, _ = _policy_insights([(200, {"value": []})])
+    list(api.policy_states.summarize_for_subscription(policy_states_summary_resource="latest", subscription_id=SUB).value)
+    assert [(m, urlparse(u).path) for m, u, _ in calls] == [
+        ("POST", f"/subscriptions/{SUB}/providers/Microsoft.PolicyInsights/policyStates/latest/summarize")]
+
+
+def test_policy_states_query_and_its_next_page_post_are_permitted_reads(scoped):
+    path = f"/subscriptions/{SUB}/providers/Microsoft.PolicyInsights/policyStates/latest/queryResults"
+    api, calls, _ = _policy_insights([
+        (200, {"value": [{"resourceId": "a"}], "@odata.nextLink": f"{HOST}{path}?api-version=2024-10-01&$skiptoken=t"}),
+        (200, {"value": [{"resourceId": "b"}]}),
+    ])
+    rows = list(api.policy_states.list_query_results_for_subscription(policy_states_resource="latest", subscription_id=SUB))
+    assert [r.resource_id for r in rows] == ["a", "b"]
+    assert [(m, urlparse(u).path) for m, u, _ in calls] == [("POST", path), ("POST", path)]
+
+
+def test_remediation_deployment_list_post_is_a_permitted_read(scoped):
+    api, calls, _ = _policy_insights([(200, {"value": []})])
+    list(api.remediations.list_deployments_at_subscription("task-1"))
+    assert [(m, urlparse(u).path) for m, u, _ in calls] == [
+        ("POST", f"/subscriptions/{SUB}/providers/Microsoft.PolicyInsights/remediations/task-1/listDeployments")]
+
+
+@pytest.mark.parametrize("path", [
+    # State-changing POSTs stay refused.
+    f"/subscriptions/{SUB}/providers/Microsoft.PolicyInsights/policyStates/latest/triggerEvaluation",
+    f"/subscriptions/{SUB}/providers/Microsoft.PolicyInsights/remediations/task-1/cancel",
+    # A read POST outside the explicit subscription is refused like a GET would be.
+    "/subscriptions/22222222-2222-4222-8222-222222222222/providers/Microsoft.PolicyInsights/policyStates/latest/summarize",
+    "/providers/Microsoft.Management/managementGroups/mg/providers/Microsoft.PolicyInsights/policyStates/latest/queryResults",
+    # The read path must end the URL path, not sit in front of something else.
+    f"/subscriptions/{SUB}/providers/Microsoft.PolicyInsights/policyStates/latest/summarize/extra",
+    f"/subscriptions/{SUB}/../x/providers/Microsoft.PolicyInsights/policyStates/latest/summarize",
+])
+def test_other_policy_insights_posts_are_refused_before_token_or_transport(scoped, path):
+    from azure.core.rest import HttpRequest
+
+    api, calls, tokens = _policy_insights([(200, {})])
+    with pytest.raises(ValueError):
+        api._client.send_request(HttpRequest("POST", HOST + path))
     assert calls == [] and tokens == []
