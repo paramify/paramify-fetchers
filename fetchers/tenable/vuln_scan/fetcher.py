@@ -20,14 +20,12 @@ Every request retries HTTP 429, 502, 503 and 504.
 """
 from __future__ import annotations
 
-import csv
 import logging
 import os
 import re
 import signal
 import sys
 import time
-import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
@@ -58,6 +56,8 @@ RETRIES = 4
 MAX_RETRY_WAIT = 60
 
 REPORT_HOST_TAG = b"<ReportHost"
+HISTORY_PAGE_SIZE = 50
+HISTORY_MAX_PAGES = 100
 
 # Tests replace these.
 _sleep = time.sleep
@@ -304,15 +304,36 @@ def select_history(
 
 
 def fetch_history(api: str, headers: Dict[str, str], scan_id: str, verify: Any) -> list[Dict[str, Any]]:
-    resp = send("GET", f"{api}/scans/{scan_id}/history", "scan history request", headers,
-                verify=verify,
-                params={"sort": "start_date:desc", "exclude_rollover": "true"})
-    check(resp, "scan history request", scan_id)
-    body = json_body(resp, "scan history request")
-    history = body.get("history") or []
-    if not isinstance(history, list):
-        raise TenableError("scan history request: 'history' is not a list")
-    return history
+    """Return all history entries, paging until done.
+
+    Asks for newest first but verifies the order itself: if Tenable ignores the
+    sort, reads every page rather than trusting the sort and missing a newer run
+    that landed on a later page.
+    """
+    all_runs: list[Dict[str, Any]] = []
+    for page in range(HISTORY_MAX_PAGES):
+        resp = send("GET", f"{api}/scans/{scan_id}/history", "scan history request", headers,
+                    verify=verify,
+                    params={"limit": HISTORY_PAGE_SIZE, "offset": page * HISTORY_PAGE_SIZE,
+                            "sort": "start_date:desc", "exclude_rollover": "true"})
+        check(resp, "scan history request", scan_id)
+        body = json_body(resp, "scan history request")
+        runs = body.get("history") or []
+        if not isinstance(runs, list):
+            raise TenableError("scan history request: 'history' is not a list")
+        all_runs.extend(runs)
+        starts = [r.get("time_start") or 0 for r in runs if isinstance(r, dict)]
+        newest_first = all(a >= b for a, b in zip(starts, starts[1:]))
+        total = (body.get("pagination") or {}).get("total")
+        last_page = (len(runs) < HISTORY_PAGE_SIZE
+                     or (isinstance(total, int) and (page + 1) * HISTORY_PAGE_SIZE >= total))
+        if newest_first or last_page:
+            break
+    else:
+        raise TenableError(
+            f"scan {scan_id} has more than {HISTORY_MAX_PAGES * HISTORY_PAGE_SIZE} history "
+            "entries in an order this fetcher could not trust")
+    return all_runs
 
 
 # ----------------------------------------------------------------- the steps
@@ -402,65 +423,6 @@ def download(api: str, headers: Dict[str, str], scan_id: str, file_id: str,
         raise
 
 
-# ----------------------------------------------------------------------- csv
-
-CSV_COLUMNS = [
-    "host", "ip", "fqdn", "os",
-    "port", "protocol", "svc_name",
-    "plugin_id", "plugin_name",
-    "severity", "risk_factor",
-    "cvss2_score", "cvss3_score",
-    "cve", "synopsis", "description", "solution", "plugin_output",
-]
-
-_SEVERITY_LABELS = {0: "Info", 1: "Low", 2: "Medium", 3: "High", 4: "Critical"}
-
-
-def _host_tag(host: ET.Element, name: str) -> str:
-    el = host.find(f"HostProperties/tag[@name='{name}']")
-    return (el.text or "") if el is not None else ""
-
-
-def nessus_to_csv(nessus_path: Path) -> Path:
-    """Convert a .nessus file to a CSV alongside it. Returns the CSV path."""
-    csv_path = nessus_path.with_suffix(".csv")
-    tree = ET.parse(str(nessus_path))
-    rows_written = 0
-    with csv_path.open("w", newline="", encoding="utf-8") as fh:
-        writer = csv.DictWriter(fh, fieldnames=CSV_COLUMNS)
-        writer.writeheader()
-        for host in tree.findall(".//ReportHost"):
-            host_name = host.attrib.get("name", "")
-            ip = _host_tag(host, "host-ip")
-            fqdn = _host_tag(host, "host-fqdn")
-            os_name = _host_tag(host, "operating-system")
-            for item in host.findall("ReportItem"):
-                sev = int(item.attrib.get("severity", 0))
-                writer.writerow({
-                    "host":         host_name,
-                    "ip":           ip,
-                    "fqdn":         fqdn,
-                    "os":           os_name,
-                    "port":         item.attrib.get("port", ""),
-                    "protocol":     item.attrib.get("protocol", ""),
-                    "svc_name":     item.attrib.get("svc_name", ""),
-                    "plugin_id":    item.attrib.get("pluginID", ""),
-                    "plugin_name":  item.attrib.get("pluginName", ""),
-                    "severity":     _SEVERITY_LABELS.get(sev, str(sev)),
-                    "risk_factor":  item.findtext("risk_factor") or "",
-                    "cvss2_score":  item.findtext("cvss_base_score") or "",
-                    "cvss3_score":  item.findtext("cvss3_base_score") or "",
-                    "cve":          item.findtext("cve") or "",
-                    "synopsis":     item.findtext("synopsis") or "",
-                    "description":  item.findtext("description") or "",
-                    "solution":     item.findtext("solution") or "",
-                    "plugin_output": item.findtext("plugin_output") or "",
-                })
-                rows_written += 1
-    logger.info("CSV saved to %s (%d rows)", csv_path, rows_written)
-    return csv_path
-
-
 # ----------------------------------------------------------------------- main
 
 def _stop_on_sigterm(signum: int, frame: Any) -> None:
@@ -528,7 +490,6 @@ def collect(output_dir: Path) -> Path:
 
     logger.info("Report saved to %s (%d bytes) from scan %s run %s",
                 dest, size, scan_id, run["id"])
-    nessus_to_csv(dest)
     return dest
 
 

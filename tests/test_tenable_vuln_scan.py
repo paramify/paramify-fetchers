@@ -135,7 +135,6 @@ def fake(monkeypatch, tmp_path):
 
 
 OUT = f"tenable_vuln_scan_{SCAN}.nessus"
-OUT_CSV = f"tenable_vuln_scan_{SCAN}.csv"
 
 
 def status(tmp_path: Path) -> dict:
@@ -151,7 +150,7 @@ def reports(tmp_path: Path) -> List[str]:
 def test_ready_export_is_written_byte_for_byte(fake, tmp_path):
     assert tenable.main() == 0
     assert (tmp_path / OUT).read_bytes() == NESSUS
-    assert sorted(reports(tmp_path)) == sorted([OUT, OUT_CSV])
+    assert reports(tmp_path) == [OUT]
     assert not (tmp_path / "status.json").exists()
 
 
@@ -163,6 +162,18 @@ def test_export_is_pinned_to_the_newest_completed_run(fake, tmp_path):
     export = next(c for c in fake.calls if c["method"] == "POST")
     assert export["params"] == {"history_id": 7}
     assert export["json"] == {"format": "nessus"}
+
+
+def test_history_oldest_first_reads_every_page(fake, tmp_path, monkeypatch):
+    # If Tenable ignores the sort, the newest run is on the last page.
+    monkeypatch.setattr(tenable, "HISTORY_PAGE_SIZE", 2)
+    pages = {0: [run(1, days_ago=30), run(2, days_ago=20)], 2: [run(3, days_ago=3)]}
+    fake.set("GET", f"/scans/{SCAN}/history",
+             lambda params: Resp(body={"history": pages[params["offset"]], "pagination": {"total": 3}}))
+    assert tenable.main() == 0
+    assert fake.paths().count(f"GET /scans/{SCAN}/history") == 2
+    export = next(c for c in fake.calls if c["method"] == "POST")
+    assert export["params"] == {"history_id": 3}
 
 
 def test_api_keys_go_in_the_x_apikeys_header(fake, tmp_path):
