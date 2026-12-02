@@ -8,19 +8,19 @@
   "collections": [
     {
       "path": "results[]",
-      "records": 1,
+      "records": 2,
       "fields": {
-        "Id": 1,
-        "Name": 1,
-        "SplitTunnel": 1,
-        "Status": 1,
-        "ClientCidrBlock": 1,
-        "VpcId": 1,
-        "Authentication": 1,
-        "ConnectionLogging": 1,
-        "TargetNetworks": 1,
-        "AuthorizationRules": 1,
-        "Routes": 1
+        "Id": 2,
+        "Name": 2,
+        "SplitTunnel": 2,
+        "Status": 2,
+        "ClientCidrBlock": 2,
+        "VpcId": 2,
+        "Authentication": 2,
+        "ConnectionLogging": 2,
+        "TargetNetworks": 2,
+        "AuthorizationRules": 2,
+        "Routes": 2
       }
     }
   ],
@@ -53,14 +53,14 @@
           {
             "Type": "federated-authentication",
             "DirectoryId": null,
-            "ClientRootCertificateChainArn": null,
+            "ClientRootCertificateChain": null,
             "SamlProviderArn": "arn:aws-us-gov:iam::111111111111:saml-provider/Example",
             "SelfServiceSamlProviderArn": null
           }
         ],
         "ConnectionLogging": {"Enabled": true, "LogGroup": "vpn", "LogStream": "connections"},
         "SessionTimeoutHours": 24,
-        "SelfServicePortal": "disabled",
+        "SelfServicePortalUrl": "https://self-service.clientvpn.amazonaws.com/endpoints/cvpn-endpoint-00000000000000000",
         "ClientConnectEnabled": false,
         "RouteEnforcement": true,
         "DisconnectOnSessionTimeout": true,
@@ -90,6 +90,66 @@
             "Type": "Nat",
             "Status": "active",
             "Description": "app"
+          }
+        ]
+      },
+      {
+        "Id": "cvpn-endpoint-00000000000000001",
+        "Name": "example-vpn-mtls",
+        "Description": "certificate-based remote access",
+        "Status": "available",
+        "StatusMessage": null,
+        "SplitTunnel": false,
+        "VpnProtocol": "openvpn",
+        "TransportProtocol": "udp",
+        "VpnPort": 443,
+        "ClientCidrBlock": "10.1.4.0/22",
+        "DnsServers": ["10.0.0.2"],
+        "DnsName": "cvpn-endpoint-00000000000000001.example.vpn",
+        "VpcId": "vpc-00000000000000000",
+        "SecurityGroupIds": ["sg-00000000000000000"],
+        "ServerCertificateArn": "arn:aws-us-gov:acm:us-gov-west-1:111111111111:certificate/00000000-0000-4000-8000-000000000002",
+        "Authentication": [
+          {
+            "Type": "certificate-authentication",
+            "DirectoryId": null,
+            "ClientRootCertificateChain": "arn:aws-us-gov:acm:us-gov-west-1:111111111111:certificate/00000000-0000-4000-8000-000000000003",
+            "SamlProviderArn": null,
+            "SelfServiceSamlProviderArn": null
+          }
+        ],
+        "ConnectionLogging": {"Enabled": true, "LogGroup": "vpn", "LogStream": "connections"},
+        "SessionTimeoutHours": 8,
+        "SelfServicePortalUrl": null,
+        "ClientConnectEnabled": false,
+        "RouteEnforcement": true,
+        "DisconnectOnSessionTimeout": true,
+        "TargetNetworks": [
+          {
+            "AssociationId": "cvpn-assoc-00000000000000001",
+            "VpcId": "vpc-00000000000000000",
+            "SubnetId": "subnet-00000000000000001",
+            "Status": "associated",
+            "SecurityGroupIds": ["sg-00000000000000000"]
+          }
+        ],
+        "AuthorizationRules": [
+          {
+            "DestinationCidr": "10.0.0.0/16",
+            "AuthorizeAllGroups": true,
+            "AccessGroupId": null,
+            "Description": "all users",
+            "Status": "active"
+          }
+        ],
+        "Routes": [
+          {
+            "DestinationCidr": "0.0.0.0/0",
+            "TargetSubnet": "subnet-00000000000000001",
+            "Origin": "add-route",
+            "Type": "Nat",
+            "Status": "active",
+            "Description": "full tunnel egress"
           }
         ]
       }

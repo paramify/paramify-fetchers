@@ -73,7 +73,7 @@ collect endpoints "aws ec2 describe-client-vpn-endpoints" \
       Authentication:AuthenticationOptions[*].{
         Type:Type,
         DirectoryId:ActiveDirectory.DirectoryId,
-        ClientRootCertificateChainArn:MutualAuthentication.ClientRootCertificateChainArn,
+        ClientRootCertificateChain:MutualAuthentication.ClientRootCertificateChain,
         SamlProviderArn:FederatedAuthentication.SamlProviderArn,
         SelfServiceSamlProviderArn:FederatedAuthentication.SelfServiceSamlProviderArn
       },
@@ -83,7 +83,7 @@ collect endpoints "aws ec2 describe-client-vpn-endpoints" \
         LogStream:ConnectionLogOptions.CloudwatchLogStream
       },
       SessionTimeoutHours:SessionTimeoutHours,
-      SelfServicePortal:SelfServicePortal,
+      SelfServicePortalUrl:SelfServicePortalUrl,
       ClientConnectEnabled:ClientConnectOptions.Enabled,
       RouteEnforcement:ClientRouteEnforcementOptions.Enforced,
       DisconnectOnSessionTimeout:DisconnectOnSessionTimeout
@@ -144,12 +144,12 @@ if ! jq -n \
           AuthorizationRules: $rules[.Id],
           Routes: $routes[.Id]
         }
-      ] else [] end)
+      ] else null end)
     }' > "$_TMP/out.json"; then
     fail "building the evidence JSON failed"
     jq -n --arg profile "$PROFILE" --arg region "$REGION" --arg datetime "$DATETIME" \
         --arg account_id "$ACCOUNT_ID" --arg arn "$ARN" \
-        '{metadata: {profile: $profile, region: $region, datetime: $datetime, account_id: $account_id, arn: $arn}, results: []}' \
+        '{metadata: {profile: $profile, region: $region, datetime: $datetime, account_id: $account_id, arn: $arn}, results: null}' \
         > "$_TMP/out.json"
 fi
 mv "$_TMP/out.json" "$OUTPUT_JSON"
