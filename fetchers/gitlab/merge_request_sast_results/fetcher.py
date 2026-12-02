@@ -556,7 +556,17 @@ def main() -> int:
         report_failure(auth_error, "not_authorized")
         return 1
     if collected["results"] is None:
-        report_failure("could not read the merge request list", "partial_failure")
+        # Nothing came back at all, so say which kind of nothing. A transport
+        # error — a self-hosted instance that does not answer — is the host
+        # being unreachable, not a read that returned something unusable, and
+        # an operator triages the two differently. status_code is None only
+        # for a requests exception, and the merge request list is the first
+        # read, so a failure here is that read's.
+        last = gl.failures[-1] if gl.failures else None
+        report_failure(
+            "could not read the merge request list",
+            "target_unreachable" if last and last["status_code"] is None else "partial_failure",
+        )
         return 1
     if gl.failures:
         first = gl.failures[0]

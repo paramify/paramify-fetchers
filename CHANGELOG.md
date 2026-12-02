@@ -42,7 +42,9 @@ schemas and the `paramify` CLI — not the internal code.
   `allow_failure: true` and report `success` whatever they find, so `sast_passed` counts a successful job that allows
   failure and reported findings as not passed, and reads null when that job's findings could not be read at all. An
   unreadable merge request list writes `results: null`, not the empty list a project with no merged merge requests
-  writes, and a merge request whose pipelines could not be read leaves its own verdicts null. Only parsed counts are
+  writes, and a merge request whose pipelines could not be read leaves its own verdicts null. An instance that does
+  not answer at all is reported as `target_unreachable` rather than `partial_failure`, so an unreachable self-hosted
+  GitLab is triaged as the network problem it is. Only parsed counts are
   written — no log text, token or finding detail. Supports project targets. Maps to KSI-CMT-VTD and KSI-CMT-LMC.
 - **`azure_attack_simulation_training` 0.1.0: phishing simulations and the training they assign.** Reads Defender
   for Office 365 Attack Simulation Training through Microsoft Graph (`AttackSimulation.Read.All`): every simulation,

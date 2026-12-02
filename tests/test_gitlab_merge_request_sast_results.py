@@ -388,12 +388,27 @@ def test_the_target_branch_filter_drops_other_branches(mod, monkeypatch, tmp_pat
 
 # --- failure handling -----------------------------------------------------------
 
+def test_an_unreachable_host_is_target_unreachable_not_partial_failure(mod, monkeypatch, tmp_path):
+    """A self-hosted instance that does not answer is the host being
+    unreachable. Reporting that as partial_failure sends whoever triages it
+    looking for a data problem instead of a network one."""
+    def refuse(*a, **k):
+        raise mod.requests.ConnectTimeout("connection timed out")
+
+    r = run(mod, monkeypatch, tmp_path, refuse)
+    assert r["doc"]["results"] is None and r["doc"]["summary"] is None
+    assert r["code"] == 1
+    assert json.loads((tmp_path / "status.json").read_text())["code"] == "target_unreachable"
+
+
 def test_a_failed_mr_list_writes_null_not_an_empty_list(mod, monkeypatch, tmp_path):
     """results: [] would read as 'this project merges nothing'."""
     fake = FakeGitLab({}, fail={"/merge_requests": 500})
     r = run(mod, monkeypatch, tmp_path, fake)
     assert r["doc"]["results"] is None and r["doc"]["summary"] is None
     assert r["code"] == 1
+    assert json.loads((tmp_path / "status.json").read_text())["code"] == "partial_failure", \
+        "a server error is a read that answered badly, not an unreachable host"
 
 
 def test_a_403_on_the_project_is_a_hard_not_authorized_failure(mod, monkeypatch, tmp_path):

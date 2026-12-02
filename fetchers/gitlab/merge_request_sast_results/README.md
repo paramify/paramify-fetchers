@@ -67,6 +67,6 @@ Out of scope, by design:
 ## Exit codes
 
 - `0` — success
-- `1` — required env var missing (`bad_config`), the token cannot see the project (`not_authorized`), the merge request list could not be read, or any other read failed (`partial_failure`)
+- `1` — required env var missing (`bad_config`), the token cannot see the project (`not_authorized`), the instance did not answer at all (`target_unreachable`), the merge request list came back unusable, or any other read failed (`partial_failure`)
 
 An unreadable merge request list writes `results: null`, which is not the empty list a project with no merged merge requests writes. A merge request whose pipelines could not be read leaves its own verdicts `null` and is counted in `summary.pipeline_read_failed`.
