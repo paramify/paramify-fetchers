@@ -82,8 +82,11 @@ while IFS= read -r tgw_id; do
         fi
 
         routes=$(echo "$routes_resp" | jq '.Routes // []')
+        routes_truncated=false
         if [ "$(echo "$routes_resp" | jq '.AdditionalRoutesAvailable // false')" = "true" ]; then
-            log_info "Route table $rt_id has more than 1000 routes; results are partial"
+            log_error "Route table $rt_id has more than 1000 routes; results are partial"
+            echo "search-transit-gateway-routes ($rt_id) truncated at 1000 routes; AdditionalRoutesAvailable=true" >> "$_FAILURE_LOG"
+            routes_truncated=true
         fi
 
         rt_total=$(echo "$routes" | jq 'length')
@@ -104,7 +107,9 @@ while IFS= read -r tgw_id; do
             --arg blackhole "$rt_blackhole" \
             --arg static "$rt_static" \
             --arg propagated "$rt_propagated" \
+            --argjson truncated "$routes_truncated" \
             '. + {
+                "routes_truncated": $truncated,
                 "routes": $routes,
                 "summary": {
                     "total_routes":      ($total      | tonumber),
