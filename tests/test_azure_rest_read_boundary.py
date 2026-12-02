@@ -145,3 +145,30 @@ def test_scoped_rest_rejects_resource_graph_root_before_token(monkeypatch):
     with pytest.raises(ValueError,match='subscription'):
         native.post('/providers/Microsoft.ResourceGraph/resources','2022-10-01')
     cred.get_token.assert_not_called();session.post.assert_not_called()
+
+
+# --- A token audience that is not a URL (AKS server application) under AZURE_TARGET_SUBSCRIPTION_ONLY ---
+AKS_APP = '6dae42f8-4368-4678-94ff-3960e28e3630'
+KUBE = 'https://aks-1.privatelink.usgovvirginia.cx.aks.containerservice.azure.us:443'
+
+
+def test_kubernetes_read_on_the_trusted_api_server_is_sent(monkeypatch):
+    native, cred, session = client(monkeypatch)
+    native.get_url(f'{KUBE}/api/v1/pods', AKS_APP, {'limit': '500'}, '/tmp/ca.pem', origin=KUBE)
+    assert session.get.call_args.args[0] == f'{KUBE}/api/v1/pods'
+    assert session.get.call_args.kwargs['allow_redirects'] is False
+    cred.get_token.assert_called_once_with(f'{AKS_APP}/.default')
+
+
+@pytest.mark.parametrize('url,origin', [
+    (f'{KUBE}/api/v1/pods', None),                                    # no trusted origin: refused, as before
+    ('https://other.example:443/api/v1/pods', KUBE),                  # not on the trusted server
+    (f'{KUBE.replace(":443", ":8443")}/api/v1/pods', KUBE),            # another port on that host
+    (f'{KUBE.replace("https", "http")}/api/v1/pods', KUBE.replace('https', 'http')),  # not https
+])
+def test_kubernetes_read_off_the_trusted_api_server_is_refused_before_token(monkeypatch, url, origin):
+    native, cred, session = client(monkeypatch)
+    with pytest.raises(ValueError, match='untrusted'):
+        native.get_url(url, AKS_APP, origin=origin)
+    cred.get_token.assert_not_called()
+    session.get.assert_not_called()

@@ -21,6 +21,22 @@ schemas and the `paramify` CLI — not the internal code.
   `deploy/Dockerfile` (Debian, root, Debian cron) stays the default for now; the Wolfi image is planned to replace it.
 
 ### Fixed
+- **Four Azure fetchers work with `AZURE_TARGET_SUBSCRIPTION_ONLY=true`.** In that mode the read boundary refused a
+  read that each of them needs, so the fetcher failed on every run:
+  - `azure_aks_workload_security` 0.1.1: every Kubernetes read was refused ("Read origin is untrusted"), because the
+    boundary compared the URL with the token audience, the AKS server application ID, which has no host.
+    `AzureRestClient.get_url` now takes `origin`, the server the caller trusts (here the API server in the cluster's
+    kubeconfig, read through ARM), and checks the URL against it. Without `origin`, such a read is still refused.
+  - `azure_policy_compliance` 0.6.1: the SDK boundary permitted no POST except Resource Graph, and Policy Insights
+    serves its reads as POST. It now also permits POST to `policyStates/{latest|default}/queryResults`,
+    `policyStates/{latest|default}/summarize` (their next pages included) and `remediations/{name}/listDeployments`,
+    under the same subscription check as a GET. `triggerEvaluation` and `cancel` stay refused.
+  - `azure_bastion_configuration` 0.2.0: a peered virtual network's subscription is no longer read in this mode. It is
+    listed in `results.peered_subscriptions_outside_read_scope`, and a virtual machine reachable only through it reads
+    unknown, as it does for a subscription whose hosts the credential cannot list. The run no longer fails.
+  - `azure_resource_diagnostic_settings` 0.6.0: a destination workspace in another subscription is not read in this
+    mode. Its status is `outside_read_scope`, the new summary count `log_analytics_destinations_outside_read_scope`
+    counts it, and a resource that sends only there reads unknown. The run no longer fails.
 - **`aws_codebuild_pipeline_config` 0.2.1 and `aws_opensearch_encryption_status` 0.2.1 work with jq 1.8.** Both split
   names into batches with jq's private `_nwise`, which jq 1.8 removed. Under jq 1.8 the batching filter failed to
   compile, no batch ran, and the fetcher reported no CodeBuild projects or OpenSearch domains without an error. The
