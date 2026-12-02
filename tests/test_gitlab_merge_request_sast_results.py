@@ -249,6 +249,7 @@ def test_the_artifact_is_used_while_it_exists(mod, monkeypatch, tmp_path):
     assert job["findings_source"] == "sast_report"
     assert job["findings_count"] == 3
     assert job["findings_by_severity"] == {"High": 2, "Low": 1}
+    assert job["artifact_status"] == "read"
 
 
 def test_an_expired_artifact_falls_back_to_the_log_and_is_not_a_failure(mod, monkeypatch, tmp_path):
@@ -264,8 +265,80 @@ def test_an_expired_artifact_falls_back_to_the_log_and_is_not_a_failure(mod, mon
     r = run(mod, monkeypatch, tmp_path, fake)
     job = r["doc"]["results"][0]["sast_jobs"][0]
     assert job["findings_source"] == "job_log" and job["findings_count"] == 10
+    assert job["artifact_status"] == "expired"
     assert r["doc"]["metadata"]["api_failures"] == [], "an expired artifact is not a failed read"
     assert r["code"] == 0
+
+
+def test_a_forbidden_report_falls_back_to_the_log_and_is_not_a_failure(mod, monkeypatch, tmp_path):
+    """The GitLab SAST template publishes gl-sast-report.json with
+    `artifacts: access: developer`. A Reporter token reads the project's
+    pipelines, jobs and traces but is refused that one file, so the count comes
+    out of the log and the evidence is complete. Treating the 403 as a failed
+    read exited 1 on a run that had collected everything it needed.
+    """
+    fake = FakeGitLab({
+        "/merge_requests": [_mr()],
+        "/merge_requests/282/pipelines": [
+            {"id": 2, "status": "success", "source": "merge_request_event",
+             "ref": "r", "sha": "s", "created_at": BEFORE}],
+        "/pipelines/2/jobs": [_job(99, "semgrep-sast")],
+        "/jobs/99": {"artifacts": [{"file_type": "sast", "filename": "gl-sast-report.json"}]},
+    }, fail={"gl-sast-report.json": 403}, traces={"99": ANALYZER_LOG})
+    r = run(mod, monkeypatch, tmp_path, fake)
+    job = r["doc"]["results"][0]["sast_jobs"][0]
+    assert job["findings_source"] == "job_log" and job["findings_count"] == 10
+    assert job["artifact_status"] == "forbidden"
+    assert job["findings_by_severity"] is None, "only the report carries severities"
+    assert r["doc"]["results"][0]["sast_passed"] is False, "the log gave a real count, so a real verdict"
+    assert r["doc"]["metadata"]["api_failures"] == [], "a refused report is not a failed read"
+    assert r["doc"]["metadata"]["partial_failure"] is False
+    assert r["doc"]["status"] == "success"
+    assert r["doc"]["summary"]["sast_reports_forbidden"] == 1
+    assert r["doc"]["summary"]["findings_unavailable"] == 0
+    assert r["code"] == 0, "complete evidence must not exit 1"
+
+
+@pytest.mark.parametrize("artifacts, fail, expected", [
+    ([{"file_type": "sast", "filename": "gl-sast-report.json"}], {}, "read"),
+    ([{"file_type": "sast", "filename": "gl-sast-report.json"}],
+     {"gl-sast-report.json": 404}, "expired"),
+    ([{"file_type": "sast", "filename": "gl-sast-report.json"}],
+     {"gl-sast-report.json": 403}, "forbidden"),
+    ([{"file_type": "archive", "filename": "artifacts.zip"}], {}, "not_published"),
+    ([{"file_type": "sast", "filename": "gl-sast-report.json"}],
+     {"gl-sast-report.json": 500}, "unreadable"),
+])
+def test_artifact_status_records_what_happened_to_the_report(
+        mod, monkeypatch, tmp_path, artifacts, fail, expected):
+    fake = FakeGitLab({
+        "/merge_requests": [_mr()],
+        "/merge_requests/282/pipelines": [
+            {"id": 2, "status": "success", "source": "merge_request_event",
+             "ref": "r", "sha": "s", "created_at": BEFORE}],
+        "/pipelines/2/jobs": [_job(99, "semgrep-sast")],
+        "/jobs/99": {"artifacts": artifacts},
+        "gl-sast-report.json": {"vulnerabilities": []},
+    }, fail=fail, traces={"99": ANALYZER_LOG})
+    r = run(mod, monkeypatch, tmp_path, fake)
+    assert r["doc"]["results"][0]["sast_jobs"][0]["artifact_status"] == expected
+
+
+def test_an_unreadable_job_leaves_artifact_status_null_not_a_claim(mod, monkeypatch, tmp_path):
+    """Without the job detail there is no artifact list, so "the job published
+    no report" is not something the run may conclude."""
+    fake = FakeGitLab({
+        "/merge_requests": [_mr()],
+        "/merge_requests/282/pipelines": [
+            {"id": 2, "status": "success", "source": "merge_request_event",
+             "ref": "r", "sha": "s", "created_at": BEFORE}],
+        "/pipelines/2/jobs": [_job(99, "semgrep-sast")],
+    }, fail={"/jobs/99": 500})
+    r = run(mod, monkeypatch, tmp_path, fake)
+    job = r["doc"]["results"][0]["sast_jobs"][0]
+    assert job["artifact_status"] is None
+    assert job["findings_source"] == "unavailable"
+    assert r["code"] == 1, "the job read really did fail"
 
 
 def test_an_unreadable_trace_leaves_the_count_and_verdict_null(mod, monkeypatch, tmp_path):

@@ -43,6 +43,7 @@
       "no_pipeline_before_merge": 0,
       "pipeline_read_failed": 0,
       "findings_unavailable": 0,
+      "sast_reports_forbidden": 1,
       "with_secret_scan": 1
     },
     "results": [
@@ -82,7 +83,8 @@
             "findings_blocking": 10,
             "findings_by_severity": null,
             "rules_run": 24,
-            "findings_source": "job_log"
+            "findings_source": "job_log",
+            "artifact_status": "forbidden"
           }
         ],
         "secret_jobs": [],
@@ -127,7 +129,8 @@
             "findings_blocking": null,
             "findings_by_severity": {},
             "rules_run": null,
-            "findings_source": "sast_report"
+            "findings_source": "sast_report",
+            "artifact_status": "read"
           }
         ],
         "secret_jobs": [
@@ -146,7 +149,8 @@
             "findings_blocking": null,
             "findings_by_severity": {},
             "rules_run": null,
-            "findings_source": "sast_report"
+            "findings_source": "sast_report",
+            "artifact_status": "read"
           }
         ],
         "sast_scan_present": true,

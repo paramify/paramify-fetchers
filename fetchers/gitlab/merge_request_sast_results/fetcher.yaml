@@ -61,7 +61,9 @@ secrets:
   per_target: true
   description: >-
     GitLab project access token with read_api and the Reporter role (project
-    Settings -> Access Tokens). Reporter is enough to read job traces and artifacts.
+    Settings -> Access Tokens). Reporter reads pipelines, jobs and job traces, which
+    is enough for a findings count; the GitLab SAST template's own report needs
+    Developer, because it is published with artifacts access developer.
 
 ksis:
   - KSI-CMT-VTD
@@ -76,17 +78,17 @@ evidence_set:
   instructions: |
     Script: gitlab/merge_request_sast_results/fetcher.py
 
-    Access: A project access token with read_api and the Reporter role on the project. Reporter is enough to read pipelines, jobs, job artifacts and job traces. Every call is a GET; the fetcher never retries, cancels or changes a job. Without the merge request list the run fails and results is null, which is not the empty list a project with no merged merge requests writes.
+    Access: A project access token with read_api and the Reporter role on the project. Reporter reads pipelines, jobs and job traces, which is enough for a findings count. It does not read every report: the GitLab SAST template publishes gl-sast-report.json with artifacts access developer, so a Reporter token is refused that one file, artifact_status records forbidden, the count falls back to the job log and findings_by_severity is absent. That is not a failed run. A Developer token, or a template override of artifacts.access, reads the report. Every call is a GET; the fetcher never retries, cancels or changes a job. Without the merge request list the run fails and results is null, which is not the empty list a project with no merged merge requests writes.
 
     Commands Executed:
     - GET /projects/:id/merge_requests?state=merged&updated_after=... — the merged merge requests in the window, filtered again on merged_at and on the target branch
     - GET /projects/:id/merge_requests/:iid/pipelines — the pipelines for one merge request, to pick the most recent created at or before the merge
     - GET /projects/:id/pipelines/:pipeline_id/jobs — the jobs of that pipeline, matched against the SAST and secret-detection job name patterns
-    - GET /projects/:id/jobs/:job_id — one scan job, to see whether its sast artifact is still there
-    - GET /projects/:id/jobs/:job_id/artifacts/gl-sast-report.json — the findings report while it exists, counted and grouped by severity
-    - GET /projects/:id/jobs/:job_id/trace — the job log, read only when the artifact has expired, for the scan summary the analyzer printed
+    - GET /projects/:id/jobs/:job_id — one scan job, to see which report artifact it published and whether it is still there
+    - GET /projects/:id/jobs/:job_id/artifacts/gl-sast-report.json — the findings report when it is there and the token's role may download it, counted and grouped by severity
+    - GET /projects/:id/jobs/:job_id/trace — the job log, read when the report was not, for the scan summary the analyzer printed
 
-    Output: gitlab_merge_request_sast_results_<project>.json — one record per merged merge request with its pipeline, its matched scan jobs and their findings counts. GitLab expires job artifacts after 30 days by default, so findings_source says where each count came from: sast_report while the artifact exists, job_log once it has expired and the count was parsed from the analyzer's own summary line, or unavailable when neither could be read. GitLab's SAST template jobs run with allow_failure true and do not fail on findings, so a job status of success does not mean the scan was clean; sast_passed treats a successful job that allows failure and reported findings as not passed, and reads null when that job's findings could not be read at all. No log text, token or finding detail is written to the evidence, only the parsed counts. A merge request whose pipelines could not be read is counted in pipeline_read_failed and leaves its own verdicts null.
+    Output: gitlab_merge_request_sast_results_<project>.json — one record per merged merge request with its pipeline, its matched scan jobs and their findings counts. GitLab expires job artifacts after 30 days by default, so findings_source says where each count came from: sast_report while the artifact can be read, job_log when the count was parsed from the analyzer's own summary line instead, or unavailable when neither could be read. artifact_status says why the report was not read: expired on a 404, forbidden when the artifact's access level is above the token's role, as on the GitLab SAST template, not_published when the job published no report at all, read when it was read, and null when the job itself could not be read. Neither expiry nor a forbidden report fails the run, because the log carries the count; only findings_by_severity is lost, since the report alone carries it. GitLab's SAST template jobs run with allow_failure true and do not fail on findings, so a job status of success does not mean the scan was clean; sast_passed treats a successful job that allows failure and reported findings as not passed, and reads null when that job's findings could not be read at all. No log text, token or finding detail is written to the evidence, only the parsed counts. A merge request whose pipelines could not be read is counted in pipeline_read_failed and leaves its own verdicts null.
 
     Summary fields:
 
@@ -101,4 +103,5 @@ evidence_set:
     - sast_passed — Number whose SAST jobs all count as passed, meaning each succeeded and either reported zero findings or is a job that fails the pipeline on findings
     - merged_with_findings — Number merged with at least one SAST finding reported
     - findings_unavailable — Number with at least one matched SAST job whose findings count could not be read from the artifact or the log, so its verdict is null
+    - sast_reports_forbidden — Number with at least one matched SAST job whose findings report the token's role was not allowed to download, so the count came from the job log and findings_by_severity is absent
     - with_secret_scan — Number with at least one job matching the secret-detection job pattern

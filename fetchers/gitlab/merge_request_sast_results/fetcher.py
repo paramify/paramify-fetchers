@@ -129,11 +129,13 @@ class GitLab:
     def get_json(self, path: str, what: str,
                  params: Optional[Dict[str, Any]] = None,
                  fatal_auth: bool = False,
-                 quiet_404: bool = False) -> Tuple[Optional[Any], Optional[int]]:
+                 quiet: Tuple[int, ...] = ()) -> Tuple[Optional[Any], Optional[int]]:
         """Returns (parsed, status). parsed is None when the read failed.
 
-        quiet_404 is for a read whose absence is ordinary rather than a fault —
-        an expired job artifact — so it does not count as a failed read.
+        quiet lists the statuses for which not getting the body is ordinary
+        rather than a fault — an expired or role-gated job artifact — so they
+        do not count as failed reads. The status still comes back, and the
+        caller records which one it was in the evidence.
         """
         try:
             response = self._request(path, params=params)
@@ -142,8 +144,8 @@ class GitLab:
             return None, None
         if response.status_code in (401, 403) and fatal_auth:
             raise AuthError(f"{what}: {response.status_code} {response.text[:200]}")
-        if response.status_code == 404 and quiet_404:
-            return None, 404
+        if response.status_code in quiet:
+            return None, response.status_code
         if response.status_code != 200:
             self.note_failure(what, response.status_code, response.text)
             return None, response.status_code
@@ -253,19 +255,36 @@ def job_findings(gl: GitLab, project: str, job: Dict[str, Any]) -> Dict[str, Any
     source = "unavailable"
 
     detail, _ = gl.get_json(f"/projects/{project}/jobs/{job_id}", f"job {job_id}")
+    # Null, not "not_published": without the job detail there is no artifact
+    # list to conclude anything from.
+    artifact_status = None if detail is None else "not_published"
     artifacts = (detail or {}).get("artifacts") or []
     types = {a.get("file_type") for a in artifacts if isinstance(a, dict)}
     report_name = REPORT_FILENAMES.get(
         "sast" if "sast" in types else ("secret_detection" if "secret_detection" in types else "")
     )
     if report_name:
-        # A 404 here is the ordinary expiry case, so it is not a failed read;
-        # the log fallback below is the designed path once an artifact is gone.
-        report, _ = gl.get_json(
+        # Two statuses here mean "the report is out of reach", not "the read
+        # broke". 404 is the ordinary expiry case. 403 is the GitLab SAST
+        # template, which publishes its report with `artifacts: access:
+        # developer`: a Reporter token that can read the project's pipelines,
+        # jobs and traces is still refused this one file. Either way the log
+        # fallback below is the designed path, so neither fails the run —
+        # artifact_status records which it was, and a forbidden report costs
+        # findings_by_severity, which only the report carries.
+        report, status = gl.get_json(
             f"/projects/{project}/jobs/{job_id}/artifacts/{report_name}",
             f"artifact {report_name} for job {job_id}",
-            quiet_404=True,
+            quiet=(403, 404),
         )
+        if status == 200 and report is not None:
+            artifact_status = "read"
+        elif status == 403:
+            artifact_status = "forbidden"
+        elif status == 404:
+            artifact_status = "expired"
+        else:
+            artifact_status = "unreadable"
         if report is not None:
             findings, by_severity = count_report_findings(report)
             if findings is not None:
@@ -294,6 +313,7 @@ def job_findings(gl: GitLab, project: str, job: Dict[str, Any]) -> Dict[str, Any
         "findings_by_severity": by_severity,
         "rules_run": rules_run,
         "findings_source": source,
+        "artifact_status": artifact_status,
     }
 
 
@@ -460,6 +480,9 @@ def collect(gl: GitLab, project: str, days_back: int, max_results: int,
         "pipeline_read_failed": count(lambda r: r["pipeline_read_failed"]),
         "findings_unavailable": count(
             lambda r: any(j["findings_source"] == "unavailable" for j in r["sast_jobs"])
+        ),
+        "sast_reports_forbidden": count(
+            lambda r: any(j["artifact_status"] == "forbidden" for j in r["sast_jobs"])
         ),
         "with_secret_scan": count(lambda r: bool(r["secret_jobs"])),
     }

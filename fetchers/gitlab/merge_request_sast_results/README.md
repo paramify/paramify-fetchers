@@ -6,6 +6,23 @@ Records, for every merged merge request, which SAST and secret-detection job ran
 
 GitLab expires job artifacts — `gl-sast-report.json` included — after 30 days by default. By audit time the reports for most merge requests are gone and only the job logs remain. Running this every few days captures the findings while the report still exists, and falls back to parsing the analyzer's own summary line out of the log once it has expired. `findings_source` on each job says which happened: `sast_report`, `job_log`, or `unavailable`.
 
+## Reporter cannot read every report
+
+The GitLab SAST template publishes `gl-sast-report.json` with `artifacts: access: developer`. A Reporter token that reads the project's pipelines, jobs and traces without trouble is still refused that one file with a 403, and on a private project the artifact zip too. That is a real access gap, not a broken run: the trace returns 200, the analyzer's summary line is in it, and the count is complete. So a forbidden report is treated exactly like an expired one — the log fallback runs and the fetcher exits `0`.
+
+What it costs is `findings_by_severity`, which only the report carries. `artifact_status` on each job records what happened to the report:
+
+| `artifact_status` | Meaning |
+|---|---|
+| `read` | The report was downloaded and counted; `findings_by_severity` is present |
+| `expired` | 404 — GitLab has deleted it; the count came from the log |
+| `forbidden` | 403 — the artifact's access level is above the token's role; the count came from the log |
+| `not_published` | The job published no SAST or secret-detection report |
+| `unreadable` | The report responded, but not with a report |
+| `null` | The job itself could not be read, so there is nothing to say |
+
+`summary.sast_reports_forbidden` counts the merge requests this happened on. To clear it, give the token the Developer role, or override `artifacts: access:` in the template job.
+
 ## Why the findings count, not just the job status
 
 GitLab's SAST template jobs (`semgrep-sast` and the other analyzers) run with `allow_failure: true` and do not fail the job on findings. The job reads `success` while reporting dozens, so a "job passed" check alone is misleading. `sast_passed` therefore treats a successful job that allows failure and reported findings as **not** passed, and reads `null` when that job's findings could not be read at all — unknown is never reported as passed.
@@ -28,13 +45,15 @@ Single-target per invocation; runner fans out across multiple projects via `supp
 | `GITLAB_SECRET_JOB_PATTERN` | `target_schema.secret_job_pattern` (default `secret`) |
 | `EVIDENCE_DIR` | runner-set |
 
-Reporter is enough: it can read pipelines, jobs, job artifacts and job traces.
+Reporter reads pipelines, jobs and job traces, which is enough for a findings count. It does not read the GitLab SAST template's own report — see above.
 
 ## Output
 
 `<EVIDENCE_DIR>/gitlab_merge_request_sast_results_<sanitized_project_id>.json`
 
 No log text, token or finding detail is written — only the parsed counts and each job's identity.
+
+A `403` or `404` on a report is recorded in `artifact_status` and does **not** go into `metadata.api_failures`, because the log fallback is the designed path and the evidence it produces is complete.
 
 ## Scope
 

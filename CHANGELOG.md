@@ -32,8 +32,13 @@ schemas and the `paramify` CLI — not the internal code.
   One record per merged merge request (`EVD-GITLAB-MR-SAST`): the pipeline that ran at or before the merge, the SAST
   and secret-detection jobs on it matched by a configurable job-name pattern, whether each finished before
   `merged_at`, and how many findings it reported. GitLab expires job artifacts after 30 days, so the count comes from
-  `gl-sast-report.json` while it exists and is otherwise parsed out of the analyzer's own summary line in the job log;
-  `findings_source` says which, or `unavailable` when neither could be read. GitLab's SAST template jobs run with
+  `gl-sast-report.json` when it can be read and is otherwise parsed out of the analyzer's own summary line in the job
+  log; `findings_source` says which, or `unavailable` when neither could be read. The report is not always readable
+  even when it is there: the GitLab SAST template publishes it with `artifacts: access: developer`, so a Reporter
+  token that reads the project's pipelines, jobs and traces is refused that one file. Both that 403 and the 404 on an
+  expired artifact are ordinary rather than failed reads, so the log fallback runs and the run still succeeds;
+  `artifact_status` on each job records which it was and `summary.sast_reports_forbidden` counts the access gap, whose
+  only cost is `findings_by_severity`. GitLab's SAST template jobs run with
   `allow_failure: true` and report `success` whatever they find, so `sast_passed` counts a successful job that allows
   failure and reported findings as not passed, and reads null when that job's findings could not be read at all. An
   unreadable merge request list writes `results: null`, not the empty list a project with no merged merge requests
