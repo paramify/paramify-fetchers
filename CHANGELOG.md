@@ -21,6 +21,12 @@ schemas and the `paramify` CLI — not the internal code.
   `deploy/Dockerfile` (Debian, root, Debian cron) stays the default for now; the Wolfi image is planned to replace it.
 
 ### Fixed
+- **The container images include the Kubernetes API client.** `kubernetes_workload_resilience` and
+  `istio_mesh_security` import the `kubernetes` package, but both images install from `pyproject.toml`, which did not
+  list it. In either image, both fetchers failed with `bad_config` before reading the cluster. A new `kubernetes` extra
+  installs `kubernetes` and `cryptography`, and both Dockerfiles now include it in the default `INSTALL_EXTRAS`
+  (`tui,checkov,aws,kubernetes`). The build fails if the extra is selected and the client cannot be imported. The
+  client is now pinned to 37.0.3 in both `requirements.txt` and the extra.
 - **`aws_codebuild_pipeline_config` 0.2.1 and `aws_opensearch_encryption_status` 0.2.1 work with jq 1.8.** Both split
   names into batches with jq's private `_nwise`, which jq 1.8 removed. Under jq 1.8 the batching filter failed to
   compile, no batch ran, and the fetcher reported no CodeBuild projects or OpenSearch domains without an error. The
