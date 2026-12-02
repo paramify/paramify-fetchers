@@ -196,6 +196,20 @@ schemas and the `paramify` CLI — not the internal code.
   reads as a serial one. Default `1`; `paramify validate` notes the setting when the manifest has only one
   category.
 
+### Added
+
+- **`wiz_attack_surface_collection_complete`: the first validator on `EVD-WIZ-ATTACK-SURFACE`.** Asserts that the
+  run exited 0 *and* that `payload.status` reads `success`, which `fetchers/wiz/_shared/wiz_client.py` writes only
+  when Wiz returned at least one Attack Surface Management record. Both `success` and `partial_or_empty` exit 0, so
+  `exit_code` alone cannot tell a scanning tenant from a silent one — which is why this set gets its own
+  completeness validator rather than a line in `validators/common/collection_succeeded.yaml`. It asserts nothing
+  about posture. It fails on `partial_or_empty`, including for a genuinely clean estate: the fetcher cannot tell an
+  unexposed estate from an unlicensed or unscoped one, and an unknown must not read as compliant. The regex anchors
+  the status read inside `"payload": {` because `status` also appears in the envelope (derived from `exit_code`, so
+  `success` on every run that exits 0) and on every finding row; without the anchor `MATCH_GROUP` binds to the
+  envelope's and the validator passes on exactly the evidence it exists to catch. Seven behaviour cases in
+  `validators/_cases/`.
+
 ## [0.8.0-beta] - 2026-11-30
 ### Changed
 

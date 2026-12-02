@@ -1,0 +1,42 @@
+# Cases for wiz_attack_surface_collection_complete.
+#
+# Artifacts are synthetic and minimal -- the envelope plus the keys the regex touches.
+# No real tenant evidence: this fetcher has never been run against a tenant with Wiz
+# ASM data, and the PASS cases below are the only place a "success" payload exists.
+
+validator: wiz_attack_surface_collection_complete
+cases:
+  - name: findings_returned
+    expect: PASS
+    # Wiz returned ASM records. The finding rows carry their own "status": "OPEN", which group 2 must not bind to.
+    artifact: '{"schema_version": "1.0", "metadata": {"fetcher_name": "wiz_attack_surface_findings", "category": "wiz", "status": "success", "exit_code": 0, "evidence_set": {"reference_id": "EVD-WIZ-ATTACK-SURFACE"}}, "payload": {"status": "success", "source": "wiz", "operations": ["attackSurfaceFindings"], "record_count": 2, "analysis": {"findings_total": 2, "by_status": {"OPEN": 2}, "open_findings": 2, "open_by_severity": {"HIGH": 2}, "exposed_resources_with_open_findings": 2}, "data": [{"id": "asm-0", "status": "OPEN", "severity": "HIGH"}, {"id": "asm-1", "status": "OPEN", "severity": "HIGH"}], "records_included": true, "api_failures": [], "metadata": {"partial_failure": false, "api_failures": []}, "retrieved_at": "2026-11-25T16:14:42Z"}}'
+
+  - name: scaled_ten_times
+    expect: PASS
+    # The compliant artifact at ten times the size. No inventory count is written into the regex, so it still passes.
+    artifact: '{"schema_version": "1.0", "metadata": {"fetcher_name": "wiz_attack_surface_findings", "category": "wiz", "status": "success", "exit_code": 0, "evidence_set": {"reference_id": "EVD-WIZ-ATTACK-SURFACE"}}, "payload": {"status": "success", "source": "wiz", "operations": ["attackSurfaceFindings"], "record_count": 20, "analysis": {"findings_total": 20, "by_status": {"OPEN": 20}, "open_findings": 20, "open_by_severity": {"HIGH": 20}, "exposed_resources_with_open_findings": 20}, "data": [{"id": "asm-0", "status": "OPEN", "severity": "HIGH"}, {"id": "asm-1", "status": "OPEN", "severity": "HIGH"}, {"id": "asm-2", "status": "OPEN", "severity": "HIGH"}, {"id": "asm-3", "status": "OPEN", "severity": "HIGH"}, {"id": "asm-4", "status": "OPEN", "severity": "HIGH"}, {"id": "asm-5", "status": "OPEN", "severity": "HIGH"}, {"id": "asm-6", "status": "OPEN", "severity": "HIGH"}, {"id": "asm-7", "status": "OPEN", "severity": "HIGH"}, {"id": "asm-8", "status": "OPEN", "severity": "HIGH"}, {"id": "asm-9", "status": "OPEN", "severity": "HIGH"}, {"id": "asm-10", "status": "OPEN", "severity": "HIGH"}, {"id": "asm-11", "status": "OPEN", "severity": "HIGH"}, {"id": "asm-12", "status": "OPEN", "severity": "HIGH"}, {"id": "asm-13", "status": "OPEN", "severity": "HIGH"}, {"id": "asm-14", "status": "OPEN", "severity": "HIGH"}, {"id": "asm-15", "status": "OPEN", "severity": "HIGH"}, {"id": "asm-16", "status": "OPEN", "severity": "HIGH"}, {"id": "asm-17", "status": "OPEN", "severity": "HIGH"}, {"id": "asm-18", "status": "OPEN", "severity": "HIGH"}, {"id": "asm-19", "status": "OPEN", "severity": "HIGH"}], "records_included": true, "api_failures": [], "metadata": {"partial_failure": false, "api_failures": []}, "retrieved_at": "2026-11-25T16:14:42Z"}}'
+
+  - name: empty_while_envelope_reads_success
+    expect: FAIL
+    # The real shape of every run so far: exit 0 and metadata.status "success", but Wiz returned nothing. Fails because the fetcher cannot tell a clean estate from an unlicensed or unscoped one.
+    artifact: '{"schema_version": "1.0", "metadata": {"fetcher_name": "wiz_attack_surface_findings", "category": "wiz", "status": "success", "exit_code": 0, "evidence_set": {"reference_id": "EVD-WIZ-ATTACK-SURFACE"}}, "payload": {"status": "partial_or_empty", "source": "wiz", "operations": ["attackSurfaceFindings"], "record_count": 0, "analysis": {"findings_total": 0, "by_status": {}, "open_findings": 0, "open_by_severity": {}, "exposed_resources_with_open_findings": 0}, "data": [], "records_included": true, "api_failures": [], "metadata": {"partial_failure": false, "api_failures": []}, "retrieved_at": "2026-11-25T16:14:42Z", "message": "Wiz returned no attack surface findings. Check the ASM license and read:attack_surface."}}'
+
+  - name: payload_status_renamed
+    expect: FAIL
+    # Direction 3. payload.status renamed upstream with the envelope intact. Must not pass -- and must not fall through to metadata.status, which still reads "success" here.
+    artifact: '{"schema_version": "1.0", "metadata": {"fetcher_name": "wiz_attack_surface_findings", "category": "wiz", "status": "success", "exit_code": 0, "evidence_set": {"reference_id": "EVD-WIZ-ATTACK-SURFACE"}}, "payload": {"source": "wiz", "operations": ["attackSurfaceFindings"], "record_count": 2, "analysis": {"findings_total": 2, "by_status": {"OPEN": 2}, "open_findings": 2, "open_by_severity": {"HIGH": 2}, "exposed_resources_with_open_findings": 2}, "data": [{"id": "asm-0", "status": "OPEN", "severity": "HIGH"}, {"id": "asm-1", "status": "OPEN", "severity": "HIGH"}], "records_included": true, "api_failures": [], "metadata": {"partial_failure": false, "api_failures": []}, "retrieved_at": "2026-11-25T16:14:42Z", "state": "success"}}'
+
+  - name: payload_status_null
+    expect: FAIL
+    # The key present with a null value. Unknown must not read as compliant.
+    artifact: '{"schema_version": "1.0", "metadata": {"fetcher_name": "wiz_attack_surface_findings", "category": "wiz", "status": "error", "exit_code": 1, "evidence_set": {"reference_id": "EVD-WIZ-ATTACK-SURFACE"}}, "payload": {"status": null, "source": "wiz", "operations": ["attackSurfaceFindings"], "record_count": 2, "analysis": {"findings_total": 2, "by_status": {"OPEN": 2}, "open_findings": 2, "open_by_severity": {"HIGH": 2}, "exposed_resources_with_open_findings": 2}, "data": [{"id": "asm-0", "status": "OPEN", "severity": "HIGH"}, {"id": "asm-1", "status": "OPEN", "severity": "HIGH"}], "records_included": true, "api_failures": [], "metadata": {"partial_failure": false, "api_failures": []}, "retrieved_at": "2026-11-25T16:14:42Z"}}'
+
+  - name: collection_failed
+    expect: FAIL
+    # The run itself failed, so there is no posture to read. This is the exit_code half of the check.
+    artifact: '{"schema_version": "1.0", "metadata": {"fetcher_name": "wiz_attack_surface_findings", "category": "wiz", "status": "error", "exit_code": 1, "evidence_set": {"reference_id": "EVD-WIZ-ATTACK-SURFACE"}}, "payload": {"status": "error", "error_code": "auth_failed", "message": "token request rejected", "api_failures": [], "metadata": {"partial_failure": false, "api_failures": []}, "retrieved_at": "2026-11-25T16:14:42Z"}}'
+
+  - name: status_after_scalar_keys
+    expect: PASS
+    # payload.status no longer first in the object. The [^{}] fence crosses payload's own scalar keys, so reordering does not break the match.
+    artifact: '{"schema_version": "1.0", "metadata": {"fetcher_name": "wiz_attack_surface_findings", "category": "wiz", "status": "success", "exit_code": 0, "evidence_set": {"reference_id": "EVD-WIZ-ATTACK-SURFACE"}}, "payload": {"source": "wiz", "record_count": 2, "records_included": true, "status": "success", "analysis": {"findings_total": 2}, "data": [{"id": "asm-0", "status": "OPEN", "severity": "HIGH"}, {"id": "asm-1", "status": "OPEN", "severity": "HIGH"}]}}'
