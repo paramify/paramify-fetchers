@@ -358,8 +358,8 @@ evidence_set:
     - POST {project}/_apis/wit/workitemsbatch (200 at a time) — each item's fields and links; an item the query listed but this doesn't return is a failure
     - GET {project}/_apis/wit/workItems/{id}/updates (per item) — its state history, who made each move, and when approval_field was set or cleared
     - GET {project}/_apis/wit/workItems/{id}/comments (per item) — who commented when, and whether a comment matches the approval pattern; the text is not kept
-    - GET _apis/tfvc/changesets?searchCriteria.itemPath={path}, then GET _apis/tfvc/changesets/{id} (per included path, with changeset_inclusions set) — proves each included path reads, before the changesets are judged and again after if one was refused
-    - GET _apis/tfvc/changesets/{id} (per linked changeset) — when it was made and by whom; with changeset_inclusions set, also the files it changed
+    - GET _apis/tfvc/changesets?searchCriteria.itemPath={path}&$top=1, then GET _apis/tfvc/changesets/{id} (per included path, with changeset_inclusions set) — proves each included path reads, before the changesets are judged and again after if one was refused
+    - GET _apis/tfvc/changesets/{id} (per linked changeset) — when it was made and by whom; with changeset_inclusions set, also up to 100 of the files it changed (maxChangeCount, includeSourceRename)
     - GET _apis/tfvc/changesets/{id}/changes (with changeset_inclusions set, when the changeset read didn't list every file) — every file it changed, until one is under an included path
 
     Output: azure_devops_work_items_<organization>.json — every selected work item with its fields, people, dates, links, state history and approval (and with code_review_states set, each move out of review: forward or back, and who made it); each project's states by type; the in-scope linked changesets' dates and authors; the included paths' read checks; and the linked changesets left out of scope, under results.excluded.
@@ -397,7 +397,7 @@ evidence_set:
     - change_items_approved — Number of change items with an approval in effect: the earliest approval their route counts, not withdrawn since; null if projects, items, or a change item's history or comments couldn't be read
     - change_items_approved_by_field — Number of change items whose approval in effect is a filled approval_field; null if projects, items, or a change item's history or comments couldn't be read
     - change_items_left_out_of_approval — Number of change items finished before approval_field_from while approval_before_field is exclude; null if projects or items couldn't be read
-    - approval_field_types_missing — List of approval_types that a project defines without approval_field; null if approval_field isn't set, projects or items couldn't be read, or a type listing didn't name its fields
+    - approval_field_types_missing — List of approval_types that a project defines without approval_field, such as after a misspelt reference name; null if approval_field isn't set, projects or items couldn't be read, or a type listing didn't name its fields
     - finished_change_items_needing_approval — Number of finished change items of an approval_types type, other than refused ones (Rejected or Removed) and those left out of approval; null if projects or items couldn't be read
     - finished_change_items_needing_approval_approved — Number of finished change items of an approval_types type, other than refused or left-out ones, that are approved; null if projects, items, or a change item's history or comments couldn't be read
     - finished_change_items_approved_percentage — Percentage of finished change items needing approval that are approved = finished_change_items_needing_approval_approved / finished_change_items_needing_approval × 100 (a whole number, 0–100); 0 when finished_change_items_needing_approval is 0; null if projects, items, or a change item's history or comments couldn't be read

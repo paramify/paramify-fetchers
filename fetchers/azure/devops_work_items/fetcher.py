@@ -856,8 +856,8 @@ def collect_project(client: DevOpsClient, collector: DevOpsCollector, project: D
                         partial(read_comments, client, pid, wid, selection.pattern, selection.mentions))
         item["state_history"] = None if updates is None else state_history(updates, selection.code_review_states)
         item["comments"] = None if comments is None else len(comments)
-        ranks = (types.get(str(item["type"]).lower()) or {}).get("ranks") or {}
-        history = current_approval(item["state_history"], comments, selection.approval_states, ranks)
+        type_ranks = (types.get(str(item["type"]).lower()) or {}).get("ranks") or {}
+        history = current_approval(item["state_history"], comments, selection.approval_states, type_ranks)
         item["field_approval"] = None if not selection.approval_field else field_approval(
             updates, selection.approval_field, field_value(raw.get("fields"), selection.approval_field))
         item["approval_route"] = approval_route(item, selection)

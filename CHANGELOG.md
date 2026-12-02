@@ -71,7 +71,7 @@ schemas and the `paramify` CLI — not the internal code.
     and reads null when a forward mover has no descriptor.
   - The statements of `azure_devops_changes_went_through_code_review` and
     `azure_devops_code_review_not_by_change_author` describe the forward rule; their regexes are unchanged.
-  - The instructions keep one short line per summary field, at 16,076 of 20,000 characters, and the longer
+  - The instructions keep one short line per summary field, at 16,175 of 20,000 characters, and the longer
     explanations move to a new README for the fetcher.
 
 - **`azure_devops_work_items` 0.7.0: whether changes went through code review by someone other than their
