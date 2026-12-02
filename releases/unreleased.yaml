@@ -2,4 +2,9 @@
 # Add a row in the pull request that makes the change, and only when it breaks
 # something or is worth announcing. Format and rules: releases/README.md.
 version: unreleased
-highlights: []
+highlights:
+  - tag: fetcher
+    title: GitLab merge request SAST results
+    detail: Which scan ran on each merged merge request, whether it finished first, and what it found
+    try: paramify describe gitlab_merge_request_sast_results
+    fetchers: [gitlab_merge_request_sast_results]

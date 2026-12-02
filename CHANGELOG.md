@@ -28,6 +28,17 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`gitlab_merge_request_sast_results` 0.1.0: was each merged change scanned, and what did the scan find?**
+  One record per merged merge request (`EVD-GITLAB-MR-SAST`): the pipeline that ran at or before the merge, the SAST
+  and secret-detection jobs on it matched by a configurable job-name pattern, whether each finished before
+  `merged_at`, and how many findings it reported. GitLab expires job artifacts after 30 days, so the count comes from
+  `gl-sast-report.json` while it exists and is otherwise parsed out of the analyzer's own summary line in the job log;
+  `findings_source` says which, or `unavailable` when neither could be read. GitLab's SAST template jobs run with
+  `allow_failure: true` and report `success` whatever they find, so `sast_passed` counts a successful job that allows
+  failure and reported findings as not passed, and reads null when that job's findings could not be read at all. An
+  unreadable merge request list writes `results: null`, not the empty list a project with no merged merge requests
+  writes, and a merge request whose pipelines could not be read leaves its own verdicts null. Only parsed counts are
+  written — no log text, token or finding detail. Supports project targets. Maps to KSI-CMT-VTD and KSI-CMT-LMC.
 - **`azure_attack_simulation_training` 0.1.0: phishing simulations and the training they assign.** Reads Defender
   for Office 365 Attack Simulation Training through Microsoft Graph (`AttackSimulation.Read.All`): every simulation,
   the users of each simulation in the lookback (92 days by default), and the simulation coverage, training coverage

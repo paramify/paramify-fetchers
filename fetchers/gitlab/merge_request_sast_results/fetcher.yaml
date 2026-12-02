@@ -1,0 +1,104 @@
+name: gitlab_merge_request_sast_results
+version: 0.1.0
+description: Records which SAST and secret-detection jobs ran on each merged merge request, whether they finished before the merge, and how many findings they reported.
+category: gitlab
+
+supports_targets: true
+
+target_schema:
+  project_id:
+    type: string
+    required: true
+    env: GITLAB_PROJECT_ID
+    description: GitLab project path, e.g. "group/project", or its numeric id
+  url:
+    type: string
+    required: true
+    env: GITLAB_URL
+    description: GitLab instance URL (gitlab.com or self-hosted)
+  days_back:
+    type: integer
+    required: false
+    default: 30
+    env: GITLAB_MR_DAYS_BACK
+    description: How many days back to look, on merged_at
+  max_results:
+    type: integer
+    required: false
+    default: 200
+    env: GITLAB_MR_MAX_RESULTS
+    description: Maximum number of merged merge requests to examine
+  target_branch:
+    type: string
+    required: false
+    env: GITLAB_MR_TARGET_BRANCH
+    description: Only merge requests into this branch, e.g. "main"; unset means every branch
+  sast_job_pattern:
+    type: string
+    required: false
+    default: sast|semgrep
+    env: GITLAB_SAST_JOB_PATTERN
+    description: Case-insensitive regex matched against the CI job name to find SAST jobs
+  secret_job_pattern:
+    type: string
+    required: false
+    default: secret
+    env: GITLAB_SECRET_JOB_PATTERN
+    description: Case-insensitive regex matched against the CI job name to find secret-detection jobs
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: gitlab_merge_request_sast_results.json
+  aggregation: per_target
+
+secrets:
+- name: api_token
+  env: GITLAB_API_TOKEN
+  per_target: true
+  description: >-
+    GitLab project access token with read_api and the Reporter role (project
+    Settings -> Access Tokens). Reporter is enough to read job traces and artifacts.
+
+ksis:
+  - KSI-CMT-VTD
+  - KSI-CMT-LMC
+
+evidence_set:
+  reference_id: EVD-GITLAB-MR-SAST
+  name: GitLab Merge Request SAST Results
+  description: >-
+    The SAST and secret-detection jobs that ran on each merged merge request, whether each finished before the merge,
+    and how many findings it reported.
+  instructions: |
+    Script: gitlab/merge_request_sast_results/fetcher.py
+
+    Access: A project access token with read_api and the Reporter role on the project. Reporter is enough to read pipelines, jobs, job artifacts and job traces. Every call is a GET; the fetcher never retries, cancels or changes a job. Without the merge request list the run fails and results is null, which is not the empty list a project with no merged merge requests writes.
+
+    Commands Executed:
+    - GET /projects/:id/merge_requests?state=merged&updated_after=... — the merged merge requests in the window, filtered again on merged_at and on the target branch
+    - GET /projects/:id/merge_requests/:iid/pipelines — the pipelines for one merge request, to pick the most recent created at or before the merge
+    - GET /projects/:id/pipelines/:pipeline_id/jobs — the jobs of that pipeline, matched against the SAST and secret-detection job name patterns
+    - GET /projects/:id/jobs/:job_id — one scan job, to see whether its sast artifact is still there
+    - GET /projects/:id/jobs/:job_id/artifacts/gl-sast-report.json — the findings report while it exists, counted and grouped by severity
+    - GET /projects/:id/jobs/:job_id/trace — the job log, read only when the artifact has expired, for the scan summary the analyzer printed
+
+    Output: gitlab_merge_request_sast_results_<project>.json — one record per merged merge request with its pipeline, its matched scan jobs and their findings counts. GitLab expires job artifacts after 30 days by default, so findings_source says where each count came from: sast_report while the artifact exists, job_log once it has expired and the count was parsed from the analyzer's own summary line, or unavailable when neither could be read. GitLab's SAST template jobs run with allow_failure true and do not fail on findings, so a job status of success does not mean the scan was clean; sast_passed treats a successful job that allows failure and reported findings as not passed, and reads null when that job's findings could not be read at all. No log text, token or finding detail is written to the evidence, only the parsed counts. A merge request whose pipelines could not be read is counted in pipeline_read_failed and leaves its own verdicts null.
+
+    Summary fields:
+
+    Was every merged change scanned, and before it merged?
+    - merged_mrs — Number of merged merge requests examined in the window, after the target-branch filter
+    - with_sast_scan — Number of those with at least one job matching the SAST job pattern on the pipeline that ran before the merge
+    - sast_finished_before_merge — Number whose matched SAST jobs all finished before merged_at; a merge request with no SAST job is not counted here
+    - no_pipeline_before_merge — Number with no pipeline created at or before merged_at, so nothing scanned that change before it merged
+    - pipeline_read_failed — Number whose pipeline or job list could not be read, so their verdicts are null rather than false
+
+    Did the scans actually come back clean?
+    - sast_passed — Number whose SAST jobs all count as passed, meaning each succeeded and either reported zero findings or is a job that fails the pipeline on findings
+    - merged_with_findings — Number merged with at least one SAST finding reported
+    - findings_unavailable — Number with at least one matched SAST job whose findings count could not be read from the artifact or the log, so its verdict is null
+    - with_secret_scan — Number with at least one job matching the secret-detection job pattern
