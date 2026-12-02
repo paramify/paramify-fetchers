@@ -860,8 +860,10 @@ def collect_project(client: DevOpsClient, collector: DevOpsCollector, project: D
 
 
 def read_changeset(client: DevOpsClient, collector: DevOpsCollector, cid: int, scope: ChangesetScope,
-                   left_out: Dict[int, str]) -> Optional[Dict[str, Any]]:
-    """The changeset's date and authors, or None with its id in left_out when the inclusions leave it out."""
+                   left_out: Dict[int, str],
+                   outside: Optional[Dict[int, Dict[str, Any]]] = None) -> Optional[Dict[str, Any]]:
+    """The changeset's date and authors, or None with its id in left_out when the inclusions leave it out; a
+    not_included one's record goes in outside, as a reviewer is compared with the authors of every linked changeset."""
     def read():
         try:
             return client.get(f"_apis/tfvc/changesets/{cid}", params={
@@ -875,6 +877,12 @@ def read_changeset(client: DevOpsClient, collector: DevOpsCollector, cid: int, s
     body = call(collector, f"tfvc.changesets.get({cid})", SCOPE_CODE, read)
     if not isinstance(body, dict):
         return None
+    record = {
+        "id": cid,
+        "created_date": iso(when(body.get("createdDate"))),
+        "author": person(body.get("author")),
+        "checked_in_by": person(body.get("checkedInBy")),
+    }
     if scope:
         changes = body.get("changes")
         included = any(scope.includes(p) for p in changed_paths(changes))
@@ -886,23 +894,22 @@ def read_changeset(client: DevOpsClient, collector: DevOpsCollector, cid: int, s
                 changes_included, client, cid, scope)) is not False
         if not included:
             left_out[cid] = NOT_INCLUDED
+            if outside is not None:
+                outside[cid] = record
             return None
-    return {
-        "id": cid,
-        "created_date": iso(when(body.get("createdDate"))),
-        "author": person(body.get("author")),
-        "checked_in_by": person(body.get("checkedInBy")),
-    }
+    return record
 
 
 def read_changesets(client: DevOpsClient, collector: DevOpsCollector, ids: Iterable[int],
-                    scope: Optional[ChangesetScope] = None) -> Tuple[Dict[int, Optional[Dict[str, Any]]], Dict[int, str]]:
-    """In-scope changesets by id (None when unread), and the ids left out with their reason."""
+                    scope: Optional[ChangesetScope] = None, outside: Optional[Dict[int, Dict[str, Any]]] = None
+                    ) -> Tuple[Dict[int, Optional[Dict[str, Any]]], Dict[int, str]]:
+    """In-scope changesets by id (None when unread), and the ids left out with their reason; with outside, the
+    not_included ones' records go there."""
     scope = scope or ChangesetScope()
     out: Dict[int, Optional[Dict[str, Any]]] = {}
     left_out: Dict[int, str] = {}
     for cid in sorted(set(ids)):
-        record = read_changeset(client, collector, cid, scope, left_out)
+        record = read_changeset(client, collector, cid, scope, left_out, outside)
         if cid not in left_out:
             out[cid] = record
     return out, left_out
@@ -955,15 +962,21 @@ def change_author(by: Optional[Dict[str, Any]], changesets: List[Dict[str, Any]]
 
 
 def code_review(item: Dict[str, Any], changesets: Dict[int, Optional[Dict[str, Any]]],
-                left_out: Optional[Dict[int, str]], states: Sequence[str], types: Sequence[str] = ()) -> None:
+                left_out: Optional[Dict[int, str]], states: Sequence[str], types: Sequence[str] = (),
+                people: Optional[Dict[int, Optional[Dict[str, Any]]]] = None) -> None:
     """For an item of a judged type linked to an in-scope changeset: whether it entered a review state, and each move
-    out of one, whose maker is the reviewer. None when the item isn't judged."""
+    out of one, whose maker is the reviewer, against the authors of every linked changeset (people, by id, on any
+    branch). None when the item isn't judged."""
     ids = [c for c in item["links"]["changesets"] if c not in (left_out or {})]
     if not ids or (types and str(item["type"]).lower() not in {t.lower() for t in types}):
         item["code_review"] = None
         return
     known = [c for c in (changesets.get(i) if isinstance(i, int) else None for i in ids) if c]
     read = len(known) == len(ids)
+    people = changesets if people is None else people
+    linked = item["links"]["changesets"]
+    authors = [c for c in (people.get(i) if isinstance(i, int) else None for i in linked) if c]
+    authors_read = len(authors) == len(linked)
     wanted = {s.lower() for s in states}
 
     def review(state: Any) -> bool:
@@ -972,15 +985,16 @@ def code_review(item: Dict[str, Any], changesets: Dict[int, Optional[Dict[str, A
     history = item["state_history"]
     exits = None if history is None else [
         {"from": h["from"], "to": h["to"], "at": h["at"], "by": h["by"],
-         "by_change_author": change_author(h["by"], known)}
+         "by_change_author": change_author(h["by"], authors)}
         for h in history if review(h["from"]) and not review(h["to"])]
     for move in exits or []:
         # An unread changeset could be the reviewer's, so only a match is known.
-        if not read and move["by_change_author"] is False:
+        if not authors_read and move["by_change_author"] is False:
             move["by_change_author"] = None
     authored = [m["by_change_author"] for m in exits or []]
     item["code_review"] = {
         "changesets_read": read,
+        "linked_authors_read": authors_read,
         "entered": True if review(item["state"]) else None if history is None else any(review(h["to"]) for h in history),
         "in_review": review(item["state"]),
         "exits": exits,
@@ -1116,6 +1130,7 @@ def summarize(items: List[Dict[str, Any]], projects: List[Dict[str, Any]], liste
         "code_review_items_not_reviewed": known(ids_of(i for i in reviewed if i["code_review"]["entered"] is False),
                                                 review_known),
         "code_review_items_in_review": known(sum(1 for i in reviewed if i["code_review"]["in_review"]), review_read),
+        "code_review_items_moved_out": known(sum(1 for i in reviewed if i["code_review"]["exits"]), review_known),
         "code_review_items_reviewed_by_change_author": known(
             ids_of(i for i in reviewed if i["code_review"]["reviewed_by_change_author"]),
             review_known and all(i["code_review"]["reviewed_by_change_author"] is not None
@@ -1193,8 +1208,12 @@ def collect(client: DevOpsClient, collector: DevOpsCollector) -> Tuple[Dict[str,
         projects.append(done[0])
         items += done[1]
 
+    outside: Dict[int, Dict[str, Any]] = {}
     changesets, left_out = read_changesets(client, collector, (c for i in items for c in i["links"]["changesets"]
-                                                               if isinstance(c, int)), scope)
+                                                               if isinstance(c, int)), scope, outside)
+    if not selection.code_review_states:
+        outside = {}
+    people = {**outside, **changesets}
     recheck = None
     if NOT_READABLE in left_out.values():
         # A refusal can also be access lost mid-run, so every included path must still read at the end.
@@ -1207,11 +1226,12 @@ def collect(client: DevOpsClient, collector: DevOpsCollector) -> Tuple[Dict[str,
         link_changes(item, changesets, left_out if scope else None, selection.emergency_days, now)
         if selection.code_review_states:
             code_review(item, changesets, left_out if scope else None, selection.code_review_states,
-                        selection.code_review_types)
+                        selection.code_review_types, people)
     items.sort(key=lambda i: (str(i["project"]), str(i["id"]).zfill(12)))
     excluded = [excluded_item("changeset", None, None, reason, id=cid,
                               work_items=ids_of(i for i in items if cid in i["links"]["changesets"]),
-                              **({"detail": NOT_READABLE_DETAIL} if reason == NOT_READABLE else {}))
+                              **({"detail": NOT_READABLE_DETAIL} if reason == NOT_READABLE else {}),
+                              **({k: outside[cid][k] for k in ("author", "checked_in_by")} if cid in outside else {}))
                 for cid, reason in sorted(left_out.items())]
     results = {
         "window": {"start": iso(now - timedelta(days=days)), "end": iso(now), "lookback_days": days},

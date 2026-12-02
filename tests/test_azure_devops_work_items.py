@@ -1784,7 +1784,8 @@ def test_without_emergency_types_the_window_lists_nothing(tmp_path, monkeypatch)
 # --------------------------------------------------------------------------- #
 
 REVIEW_FIELDS = ("code_review_items", "code_review_items_not_reviewed", "code_review_items_in_review",
-                 "code_review_items_reviewed_by_change_author", "code_review_history_collected")
+                 "code_review_items_moved_out", "code_review_items_reviewed_by_change_author",
+                 "code_review_history_collected")
 
 
 def review_fake(extra=True):
@@ -1828,14 +1829,14 @@ def test_by_default_code_review_judges_nothing(tmp_path):
     s, selection = evidence["summary"], evidence["results"]["selection"]
     assert code == 0 and (s["code_review_states"], s["code_review_types"]) == ([], [])
     assert (selection["code_review_states"], selection["code_review_types"]) == ([], [])
-    assert [s[f] for f in REVIEW_FIELDS] == [None] * 5
+    assert [s[f] for f in REVIEW_FIELDS] == [None] * 6
     assert not any("code_review" in i for i in evidence["results"]["work_items"])
 
 
 @pytest.mark.parametrize("types, judged", [
-    (None, [5, [104, 106], 1, [102], True]),
-    ("change request", [4, [104], 1, [102], True]),
-    ("Bug, Task", [1, [106], 0, [], True]),
+    (None, [5, [104, 106], 1, 3, [102], True]),
+    ("change request", [4, [104], 1, 3, [102], True]),
+    ("Bug, Task", [1, [106], 0, 0, [], True]),
 ])
 def test_the_reviewer_is_whoever_moves_an_item_out_of_review(tmp_path, monkeypatch, types, judged):
     monkeypatch.setenv(mod.REVIEW_STATES_ENV, "code review, Peer Review")
@@ -1851,7 +1852,8 @@ def test_the_reviewer_is_whoever_moves_an_item_out_of_review(tmp_path, monkeypat
         assert work_item(evidence, 101)["code_review"] is None
         return
     reviewed = work_item(evidence, 101)["code_review"]
-    assert reviewed == {"changesets_read": True, "entered": True, "in_review": False, "reviewed_by_change_author": False,
+    assert reviewed == {"changesets_read": True, "linked_authors_read": True, "entered": True, "in_review": False,
+                        "reviewed_by_change_author": False,
                         "exits": [{"from": "Code Review", "to": "Closed", "at": reviewed["exits"][0]["at"],
                                    "by": {"display_name": "Bob", "login": "bob@example.com"},
                                    "by_change_author": False}]}
@@ -1872,7 +1874,7 @@ def test_unread_history_leaves_the_review_lists_unknown(tmp_path, monkeypatch, w
     code, evidence, _, _, _ = run(tmp_path, fake)
     review = work_item(evidence, wid)["code_review"]
     assert code == 1 and (review["entered"], review["exits"]) == (entered, None)
-    assert [evidence["summary"][f] for f in REVIEW_FIELDS] == [5, None, 1, None, False]
+    assert [evidence["summary"][f] for f in REVIEW_FIELDS] == [5, None, 1, None, None, False]
 
 
 def test_an_unread_changeset_leaves_the_review_figures_unknown(tmp_path, monkeypatch):
@@ -1882,7 +1884,7 @@ def test_an_unread_changeset_leaves_the_review_figures_unknown(tmp_path, monkeyp
     code, evidence, _, _, _ = run(tmp_path, fake)
     review = work_item(evidence, 102)["code_review"]
     assert code == 1 and review["changesets_read"] is False and review["reviewed_by_change_author"] is None
-    assert [evidence["summary"][f] for f in REVIEW_FIELDS] == [None, None, None, None, False]
+    assert [evidence["summary"][f] for f in REVIEW_FIELDS] == [None] * 5 + [False]
 
 
 def test_a_reviewer_without_a_login_leaves_the_author_list_unknown(tmp_path, monkeypatch):
@@ -1893,7 +1895,7 @@ def test_a_reviewer_without_a_login_leaves_the_author_list_unknown(tmp_path, mon
         "value": UPDATES[101][:2] + [update(3, "Approved", "Code Review", ago(days=9)), anonymous]})
     _, evidence, _, _, _ = run(tmp_path, fake)
     assert work_item(evidence, 101)["code_review"]["reviewed_by_change_author"] is None
-    assert [evidence["summary"][f] for f in REVIEW_FIELDS] == [5, [104, 106], 1, None, True]
+    assert [evidence["summary"][f] for f in REVIEW_FIELDS] == [5, [104, 106], 1, 3, None, True]
 
 
 def test_an_item_whose_changesets_are_out_of_scope_is_not_judged(tmp_path, monkeypatch):
@@ -1902,7 +1904,54 @@ def test_an_item_whose_changesets_are_out_of_scope_is_not_judged(tmp_path, monke
     fake = scoped(review_fake(extra=False), {501: [change(f"{INCLUDED}/a.cs")], 502: [change("$/ProjectA/Docs/b.md")]})
     code, evidence, _, _, _ = run(tmp_path, fake)
     assert code == 0 and work_item(evidence, 102)["code_review"] is None
-    assert [evidence["summary"][f] for f in REVIEW_FIELDS] == [1, [], 0, [], True]
+    assert [evidence["summary"][f] for f in REVIEW_FIELDS] == [1, [], 0, 1, [], True]
+
+
+def linking_both(fake, reviewer):
+    """101 links 502 as well as 501, and reviewer moves it out of review."""
+    raw = fake.routes[("POST", f"/contoso/{P}/_apis/wit/workitemsbatch")]
+    both = artifact("vstfs:///VersionControl/Changeset/502", "Fixed in Changeset")
+    fake.routes[("POST", f"/contoso/{P}/_apis/wit/workitemsbatch")] = lambda params, body: Resp(body={"value": [
+        {**w, "relations": w["relations"] + [both]} if w["id"] == 101 else w
+        for w in (raw(params, body) if callable(raw) else raw).json()["value"]]})
+    fake.routes[("GET", f"/contoso/{P}/_apis/wit/workItems/101/updates")] = Resp(body={"value": UPDATES[101][:2] + [
+        update(3, "Approved", "Code Review", ago(days=9)), update(4, "Code Review", "Closed", ago(days=3), by=reviewer)]})
+    return fake
+
+
+def test_a_reviewer_who_made_a_changeset_outside_the_included_paths_is_listed(tmp_path, monkeypatch):
+    monkeypatch.setenv(mod.REVIEW_STATES_ENV, "Code Review")
+    include(monkeypatch)
+    fake = scoped(linking_both(review_fake(extra=False), "carol@example.com"),
+                  {501: [change(f"{INCLUDED}/a.cs")], 502: [change("$/ProjectA/Docs/b.md")]})
+    code, evidence, _, _, _ = run(tmp_path, fake)
+    assert code == 0 and work_item(evidence, 101)["code_review"]["reviewed_by_change_author"] is True
+    assert evidence["summary"]["code_review_items_reviewed_by_change_author"] == [101]
+    # The changeset outside the included paths keeps its authors, so the evidence shows the match.
+    left = evidence["results"]["excluded"]
+    assert [(e["id"], e["reason"], e["author"]["login"], e["checked_in_by"]["login"]) for e in left] == [
+        (502, "not_included", "carol@example.com", "carol@example.com")]
+
+
+def test_a_linked_changeset_that_cant_be_read_leaves_the_reviewer_unknown(tmp_path, monkeypatch):
+    monkeypatch.setenv(mod.REVIEW_STATES_ENV, "Code Review")
+    include(monkeypatch)
+    fake = scoped(linking_both(review_fake(extra=False), "bob@example.com"),
+                  {501: [change(f"{INCLUDED}/a.cs")], 502: err(403, TF14098.format(502))})
+    code, evidence, _, _, _ = run(tmp_path, fake)
+    review = work_item(evidence, 101)["code_review"]
+    assert code == 0 and review["linked_authors_read"] is False and review["reviewed_by_change_author"] is None
+    assert [evidence["summary"][f] for f in REVIEW_FIELDS] == [1, [], 0, 1, None, True]
+    assert "author" not in evidence["results"]["excluded"][0]
+
+
+def test_without_code_review_states_left_out_changesets_carry_no_authors(tmp_path, monkeypatch):
+    include(monkeypatch)
+    fake = scoped(linking_both(review_fake(extra=False), "carol@example.com"),
+                  {501: [change(f"{INCLUDED}/a.cs")], 502: [change("$/ProjectA/Docs/b.md")]})
+    _, evidence, _, _, _ = run(tmp_path, fake)
+    assert [sorted(e) for e in evidence["results"]["excluded"]] == [["id", "kind", "name", "pattern", "reason",
+                                                                     "work_items"]]
 
 
 def test_any_move_out_of_review_by_a_changeset_author_lists_the_item():
