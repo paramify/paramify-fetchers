@@ -52,7 +52,8 @@ schemas and the `paramify` CLI — not the internal code.
   what's tagged `Scope=Out`" needs no inclusion list. A pattern list keeps a double-quoted run whole. `manifest
   exclude` never edits `resource_inclusions`. Each adopter's `resource_inclusions` description names its own kinds,
   and its instructions list the inclusion summary fields. `azure_defender_sql_vulnerability_report`, an issue report,
-  takes both lists too, and a failed tag read writes no report. In `azure_service_health_advisories`, an event left
+  takes both lists too; under inclusions a database follows its managed instance, so tagging the instance is enough,
+  and a failed tag read writes no report. In `azure_service_health_advisories`, an event left
   out by inclusions alone reads `every_impacted_resource_not_included` and counts in `not_included_events`. In
   `azure_app_service_backups` and `azure_app_service_deployments`, `boundary_excluded_*` counts only what a pattern
   took out, and `not_included_*` the rest. Versions: `azure_aks_workload_security` and `azure_flexible_server_backups`

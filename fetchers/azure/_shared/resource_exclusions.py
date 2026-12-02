@@ -145,6 +145,14 @@ class ResourceScope:
     def __bool__(self) -> bool:
         return bool(self.patterns or self.inclusions)
 
+    def exclusions_only(self) -> "ResourceScope":
+        """These exclusions alone, for items whose inclusion follows another resource; what they match, and what they
+        find of unknown scope or missing from Resource Graph, counts here."""
+        tags = any(k == "tag" for k, _ in self._keys)
+        view = ResourceScope(self.patterns, (), self._tag_index() if tags else None)
+        view._matched, view._unknown, view._not_found = self._matched, self._unknown, self._not_found
+        return view
+
     def _tag_index(self):
         if self._index is None:
             # lazy: built only when a tag: pattern or a container needs it
