@@ -1,7 +1,7 @@
 # github_code_scanning_report
 
-This fetcher writes every open code scanning alert in a GitHub organization to
-a CSV file, one row for each alert. Each row links to the repository's record
+This fetcher writes every open or dismissed code scanning alert in a GitHub
+organization to a CSV file, one row for each alert. Each row links to the repository's record
 from [`github_repository_inventory`](../repository_inventory/fetcher.py).
 
 This is an **issue-report** fetcher (`kind: issue_report`). It builds the CSV
@@ -18,7 +18,7 @@ The rules that the three GitHub alert reports share are in
 | Tool | GitHub code scanning (CodeQL and each tool that uploads SARIF) |
 | Format | CSV that this fetcher builds. The columns are below. |
 | Assessment type | `VULNERABILITY` |
-| Scope | The open alerts on the default branch of each repository that the target selects. GitHub lists the default branch when the request names no branch. |
+| Scope | The open and dismissed alerts on the default branch of each repository that the target selects. GitHub lists the default branch when the request names no branch. Fixed alerts are not in the report. |
 | Token permission | Code scanning alerts (repository), read-only, and Metadata |
 
 ## Inventory mapping
@@ -40,7 +40,9 @@ always equal. The `pipeline:` block in `fetcher.yaml` names this column
 | Asset ID | The repository's REST URL by numeric id. Choose it as the inventory mapping column. |
 | Repository | The repository's full name, `org/name`. |
 | Alert Number | The alert number in the repository. |
-| State | Always `open`. |
+| State | `open` or `dismissed`. |
+| Dismissed Reason | GitHub's `dismissed_reason` on a dismissed alert: `false positive`, `won't fix` or `used in tests`. It is empty on an open alert. |
+| Dismissed At | When someone dismissed the alert (`dismissed_at`). It is empty on an open alert. |
 | Created At, Updated At | GitHub's timestamps for the alert. Created At is the detection date. |
 | Alert URL | The alert's page on GitHub. |
 | Title | The rule description, else the rule name, else the rule ID. |
@@ -51,6 +53,17 @@ always equal. The `pipeline:` block in `fetcher.yaml` names this column
 | Message | The message of the most recent instance of the alert. |
 | Path, Start Line, End Line | The location of the most recent instance. |
 | Ref, Commit SHA | The branch and the commit of the most recent instance. |
+
+## Dismissed alerts
+
+A dismissed alert is not fixed, so the report keeps it as a row. GitHub
+filters code scanning alerts by one state at a time. Thus the fetcher reads the
+`open` alerts of each repository, then the `dismissed` alerts. If either read
+fails, the fetcher writes no report. When someone dismisses an alert, its
+`State` changes and its ID stays the same. Thus Paramify sees the same issue
+change state. In the preset, skip these rows like fixed alerts (Ignored
+Records on `State`), or map them as risk-accepted. The report does not contain
+who dismissed the alert or the dismissal comment.
 
 ## A repository with code scanning off
 

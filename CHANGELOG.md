@@ -19,16 +19,22 @@ schemas and the `paramify` CLI — not the internal code.
     inventory's `unique_asset_identifier`: choose it as "inventory mapping" in the vulnerability preset. The
     `pipeline:` block names it as `asset_id_field`.
   - Both reuse the category's Falcon client, and the report writes its CSV with the shared `fetchers/_lib/report_csv.py`.
-- **`github_secret_scanning_report` 0.1.0: open secret scanning alerts as a vulnerability report.** The same shape
-  for open secret scanning alerts, metadata only: type, validity, first location path, state and dates. Alerts are
-  requested with `hide_secret`, and only named fields are copied, so the secret value never reaches the report.
+- **`github_secret_scanning_report` 0.1.0: secret scanning alerts as a vulnerability report.** The same shape
+  for secret scanning alerts, metadata only: type, validity, first location path, state and dates. The report has
+  the open alerts and the alerts resolved without a revocation (`wont_fix`, `false_positive`, `used_in_tests` and
+  others). Only a `revoked` alert leaves it. The fetcher asks for alerts with `hide_secret` and copies only named
+  fields, so the secret value never reaches the report.
   `github_secret_scanning` now reads its alerts through the same shared function.
-- **`github_code_scanning_report` 0.1.0: open code scanning alerts as a vulnerability report.** The same shape for
-  the open code scanning alerts on each default branch, with rule, tool, location and security severity columns.
-- **`github_dependabot_report` 0.1.0: open Dependabot alerts as a vulnerability report.** An issue report that writes
-  every open Dependabot alert in the organization as one CSV row, with the repository's inventory identifier in an
-  `Asset ID` column (`pipeline: vulnerability`, `id_scheme: github-repository-url`), so findings link to
-  `github_repository_inventory`. Any failed read writes no report. See `fetchers/github/README.md#alert-reports`.
+- **`github_code_scanning_report` 0.1.0: code scanning alerts as a vulnerability report.** The same shape for
+  the open and dismissed code scanning alerts on each default branch, with rule, tool, location and security
+  severity columns. It reads the open alerts, then the dismissed alerts, because GitHub filters by one state.
+- **`github_dependabot_report` 0.1.0: Dependabot alerts as a vulnerability report.** An issue report that writes
+  every open or dismissed Dependabot alert in the organization as one CSV row, with the repository's inventory
+  identifier in an `Asset ID` column (`pipeline: vulnerability`, `id_scheme: github-repository-url`), so findings
+  link to `github_repository_inventory`. Any failed read writes no report. A dismissed alert is not a fix, so it
+  stays a row: the three alert reports put GitHub's state, dismissal reason and dismissal date in the `State`,
+  `Dismissed Reason` and `Dismissed At` columns. The row ID does not change, and the intake preset decides whether
+  to skip these rows or to map them as risk-accepted. See `fetchers/github/README.md#alert-reports`.
 - **A second container image on Chainguard's `wolfi-base`** (`deploy/Dockerfile.wolfi`, pinned by digest). It has the
   same tools and settings as `deploy/Dockerfile`, with far fewer known CVEs. Python is 3.14 from the Wolfi
   `python-3.14` package, and `aws-cli`, `kubectl` and the other tools also come from the Wolfi package repo. Build it

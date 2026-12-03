@@ -1,7 +1,7 @@
 # github_dependabot_report
 
-This fetcher writes every open Dependabot alert in a GitHub organization to a
-CSV file, one row for each alert. Each row links to the repository's record from
+This fetcher writes every open or dismissed Dependabot alert in a GitHub
+organization to a CSV file, one row for each alert. Each row links to the repository's record from
 [`github_repository_inventory`](../repository_inventory/fetcher.py).
 
 This is an **issue-report** fetcher (`kind: issue_report`). It builds the CSV
@@ -18,7 +18,7 @@ The rules that the three GitHub alert reports share are in
 | Tool | GitHub Dependabot alerts |
 | Format | CSV that this fetcher builds. The columns are below. |
 | Assessment type | `VULNERABILITY` |
-| Scope | The open alerts of each repository that the target selects |
+| Scope | The open and dismissed alerts of each repository that the target selects. Fixed alerts are not in the report. |
 | Token permission | Dependabot alerts (repository), read-only, and Metadata |
 
 ## Inventory mapping
@@ -40,7 +40,9 @@ always equal. The `pipeline:` block in `fetcher.yaml` names this column
 | Asset ID | The repository's REST URL by numeric id. Choose it as the inventory mapping column. |
 | Repository | The repository's full name, `org/name`. |
 | Alert Number | The alert number in the repository. |
-| State | Always `open`. |
+| State | `open`, `dismissed` (a person dismissed the alert) or `auto_dismissed` (an auto-triage rule dismissed it). |
+| Dismissed Reason | GitHub's `dismissed_reason` on a dismissed alert: `fix_started`, `inaccurate`, `no_bandwidth`, `not_used` or `tolerable_risk`. It is empty on an open alert, and on an alert that a rule dismissed. |
+| Dismissed At | When someone or a rule dismissed the alert (`dismissed_at`, or `auto_dismissed_at` for a rule). It is empty on an open alert. |
 | Created At, Updated At | GitHub's timestamps for the alert. Created At is the detection date. |
 | Alert URL | The alert's page on GitHub. |
 | Title | The advisory summary. |
@@ -54,6 +56,16 @@ always equal. The `pipeline:` block in `fetcher.yaml` names this column
 | Dependency Scope | `runtime` or `development`. |
 | Vulnerable Versions, First Patched Version | The affected version range, and the first version with a fix. The second column is empty when no fix exists. |
 | Description | The advisory description, in Markdown. It can contain new lines. |
+
+## Dismissed alerts
+
+A dismissed alert is not fixed, so the report keeps it as a row. The fetcher
+asks GitHub for the states `open`, `dismissed` and `auto_dismissed` in one
+request. When someone dismisses an alert, its `State` changes and its ID stays
+the same. Thus Paramify sees the same issue change state. In the preset, skip
+these rows like fixed alerts (Ignored Records on `State`), or map them as
+risk-accepted. The report does not contain who dismissed the alert or the
+dismissal comment.
 
 ## A repository with Dependabot alerts off
 

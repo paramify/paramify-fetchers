@@ -20,10 +20,11 @@ GENERIC = {"number": 11, "state": "open", "created_at": "2026-10-07T10:00:00Z", 
            "first_location_detected": {"path": "deploy/id_rsa", "start_line": 1}}
 
 
-def alerts(gh):
-    provider = gh.fixture(NAME, "secret_scanning_alerts.json")
-    # GitHub returns provider patterns unless secret_type names the generic ones.
-    return lambda query: [GENERIC] if "rsa_private_key" in query.get("secret_type", "") else provider
+def alerts(gh, provider=None):
+    provider = gh.fixture(NAME, "secret_scanning_alerts.json") if provider is None else provider
+    # GitHub returns provider patterns unless secret_type names the generic ones, in the one state the request names.
+    return lambda query: [a for a in ([GENERIC] if "rsa_private_key" in query.get("secret_type", "") else provider)
+                          if a["state"] == query.get("state")]
 
 
 def routes(gh, **extra):
@@ -43,11 +44,11 @@ def secrets(gh):
     return [a["secret"] for a in every]
 
 
-def test_one_row_per_open_alert_keyed_to_the_inventory(gh):
+def test_one_row_per_open_or_dismissed_alert_keyed_to_the_inventory(gh):
     r = gh.run(NAME, routes(gh))
     assert r.code == 0 and r.status is None
-    assert r.header[8:] == r.module.COLUMNS
-    assert [row["Alert Number"] for row in r.rows] == ["11", "3", "8"]  # sorted by ID; resolved alert 1 left out
+    assert r.header[10:] == r.module.COLUMNS
+    assert [row["Alert Number"] for row in r.rows] == ["11", "3", "4", "8"]  # sorted by ID; revoked alert 1 left out
     asset = gh.inventory_asset_id(gh.repo("api", 101))
     assert {row["Asset ID"] for row in r.rows} == {asset}
     by = {row["Alert Number"]: row for row in r.rows}
@@ -74,8 +75,34 @@ def test_the_secret_never_reaches_the_report(gh, tmp_path):
 def test_every_alert_read_asks_github_to_hide_the_secret(gh):
     r = gh.run(NAME, routes(gh))
     asked = [q for path, q in r.calls if path.endswith("/secret-scanning/alerts")]
-    assert asked and all(q["hide_secret"] == "true" and q["state"] == "open" for q in asked)
-    assert any("rsa_private_key" in q.get("secret_type", "") for q in asked)
+    assert asked and all(q["hide_secret"] == "true" for q in asked)
+    for state in ("open", "resolved"):  # provider patterns and generic types, in each state
+        assert any(q["state"] == state and "rsa_private_key" in q.get("secret_type", "") for q in asked)
+        assert any(q["state"] == state and "secret_type" not in q for q in asked)
+
+
+def test_a_resolution_that_is_not_a_fix_stays_a_row_with_its_reason_and_date(gh):
+    r = gh.run(NAME, routes(gh))
+    by = {row["Alert Number"]: row for row in r.rows}
+    asset = gh.inventory_asset_id(gh.repo("api", 101))
+    assert by["4"]["ID"] == f"{asset}/secret-scanning/alerts/4"
+    assert (by["4"]["State"], by["4"]["Dismissed Reason"], by["4"]["Dismissed At"]) == (
+        "resolved", "wont_fix", "2026-10-04T10:00:00Z")
+    assert (by["3"]["State"], by["3"]["Dismissed Reason"], by["3"]["Dismissed At"]) == ("open", "", "")
+    assert "1" not in by  # resolved as revoked: the fix
+    assert "lead" not in r.text and "Test fixture credential" not in r.text  # no resolved_by, no comment
+
+
+@pytest.mark.parametrize("resolution, kept", [
+    ("revoked", False), ("false_positive", True), ("wont_fix", True), ("used_in_tests", True),
+    ("pattern_deleted", True), ("pattern_edited", True),
+])
+def test_only_a_revoked_secret_leaves_the_report(gh, resolution, kept):
+    alert = {"number": 5, "state": "resolved", "resolution": resolution, "resolved_at": "2026-11-01T00:00:00Z"}
+    r = gh.run(NAME, routes(gh, **{f"repos/{gh.ORG}/api/secret-scanning/alerts": alerts(gh, [alert])}))
+    assert r.code == 0  # the open generic alert 11 is a row in every case
+    assert [(row["Alert Number"], row["Dismissed Reason"]) for row in r.rows if row["Alert Number"] == "5"] == (
+        [("5", resolution)] if kept else [])
 
 
 def test_a_row_copies_only_the_fields_it_names(gh):
@@ -108,6 +135,15 @@ def test_a_failed_generic_walk_writes_no_report(gh):
         return (502, {"message": "Bad Gateway"}) if query.get("secret_type") else provider
     r = gh.run(NAME, routes(gh, **{f"repos/{gh.ORG}/api/secret-scanning/alerts": generic_fails}))
     assert r.code == 1 and r.files == []
+
+
+def test_a_failed_resolved_walk_writes_no_report(gh):
+    open_only = alerts(gh)
+
+    def resolved_fails(query):
+        return (502, {"message": "Bad Gateway"}) if query.get("state") == "resolved" else open_only(query)
+    r = gh.run(NAME, routes(gh, **{f"repos/{gh.ORG}/api/secret-scanning/alerts": resolved_fails}))
+    assert r.code == 1 and r.files == [] and "no report written" in r.status["error"]
 
 
 def test_the_writer_refuses_a_column_outside_the_table(gh, tmp_path):
