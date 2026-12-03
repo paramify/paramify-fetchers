@@ -10,6 +10,15 @@ schemas and the `paramify` CLI — not the internal code.
 
 ## [Unreleased]
 ### Added
+- **`qualys_host_inventory`: a Qualys VMDR host inventory for a Paramify inventory pipeline.** One record per host that
+  the API user sees, keyed by the Qualys host ID (new ID scheme `qualys-host-id`). That ID is the `Host ID` column of
+  `qualys_vmdr_vulnerability_findings`, so Paramify can link each finding to its Inventory item. Each record also holds
+  the name, IPv4 and IPv6 address, DNS and NetBIOS name, OS, tracking method, Qualys asset ID and last scan dates. A run
+  that misses a page or a host writes no records and exits non-zero.
+- **`status: beta` in `fetcher.yaml` marks a fetcher that is not proven yet.** The field takes `stable` (the default)
+  or `beta`. A beta fetcher gets a BETA label after its name everywhere the TUI names it (catalog, manifest table,
+  both detail panes, with a note in the details) and `[beta]` on the first line of `paramify describe`.
+  `describe --json` and the catalog carry `status` for every fetcher.
 - **A second container image on Chainguard's `wolfi-base`** (`deploy/Dockerfile.wolfi`, pinned by digest). It has the
   same tools and settings as `deploy/Dockerfile`, with far fewer known CVEs. Python is 3.14 from the Wolfi
   `python-3.14` package, and `aws-cli`, `kubectl` and the other tools also come from the Wolfi package repo. Build it
@@ -624,17 +633,6 @@ schemas and the `paramify` CLI — not the internal code.
     figures were numbers that looked complete, and the run exited 0.
 
 ### Added
-
-- **`qualys_host_inventory`: a Qualys VMDR host inventory for a Paramify inventory pipeline.** One record per host that
-  the API user sees, keyed by the Qualys host ID (new ID scheme `qualys-host-id`). That ID is the `Host ID` column of
-  `qualys_vmdr_vulnerability_findings`, so Paramify can link each finding to its Inventory item. Each record also holds
-  the name, IPv4 and IPv6 address, DNS and NetBIOS name, OS, tracking method, Qualys asset ID and last scan dates. A run
-  that misses a page or a host writes no records and exits non-zero.
-
-- **`status: beta` in `fetcher.yaml` marks a fetcher that is not proven yet.** The field takes `stable` (the default)
-  or `beta`. A beta fetcher gets a BETA label after its name everywhere the TUI names it (catalog, manifest table,
-  both detail panes, with a note in the details) and `[beta]` on the first line of `paramify describe`.
-  `describe --json` and the catalog carry `status` for every fetcher.
 
 - **`loki_log_ingestion` 0.1.0 and the `loki` category: whether expected log sources are arriving in Loki.** Each
   expected source is a name and a LogQL stream selector (`LOKI_EXPECTED_SOURCES`). For each one the fetcher counts the
