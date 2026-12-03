@@ -48,6 +48,10 @@ esac
 # already in the image. (On ECS/EKS, prefer the orchestrator's native secret
 # injection over this — see deploy/README.md.)
 if [ -n "${PARAMIFY_SECRETS_ID:-}" ] && [ "$_needs_secrets" = 1 ]; then
+  if ! command -v aws >/dev/null 2>&1; then
+    echo "[entrypoint] ERROR: PARAMIFY_SECRETS_ID is set, but this image has no aws CLI (built with INSTALL_AWS_CLI=false)" >&2
+    exit 1
+  fi
   IFS=',' read -ra _sids <<< "$PARAMIFY_SECRETS_ID"
   for _sid in "${_sids[@]}"; do
     _sid="$(echo "$_sid" | xargs)"        # trim surrounding whitespace

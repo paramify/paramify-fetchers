@@ -1,5 +1,5 @@
 name: azure_policy_compliance
-version: 0.6.0
+version: 0.6.1
 description: >-
   Shows what Azure Policy found non-compliant on the subscription and why, whether remediation tasks fixed it, and which non-compliance keeps coming back.
 category: azure
