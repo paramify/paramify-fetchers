@@ -1,0 +1,29 @@
+validator: kubernetes_keycloak_bootstrap_pods_complete
+cases:
+  - name: every_observed_pod_complete
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"metadata":{"partial_failure":false,"api_failures":[]},"results":{},"summary":{"template_wired":true,"rollout_converged":true,"pod_count":2,"incomplete_pod_count":0}}}'
+  - name: reordered_counts
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"metadata":{"partial_failure":false,"api_failures":[]},"results":{},"summary":{"incomplete_pod_count":0,"pod_count":2,"rollout_converged":true,"template_wired":true}}}'
+  - name: incomplete_pod
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"metadata":{"partial_failure":false,"api_failures":[]},"results":{},"summary":{"template_wired":true,"rollout_converged":true,"pod_count":2,"incomplete_pod_count":1}}}'
+  - name: zero_pods
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"metadata":{"partial_failure":false,"api_failures":[]},"results":{},"summary":{"template_wired":true,"rollout_converged":true,"pod_count":0,"incomplete_pod_count":0}}}'
+  - name: pod_count_renamed
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"metadata":{"partial_failure":false,"api_failures":[]},"results":{},"summary":{"template_wired":true,"rollout_converged":true,"incomplete_pod_count":0,"pod_count_renamed":2}}}'
+  - name: incomplete_count_renamed
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"metadata":{"partial_failure":false,"api_failures":[]},"results":{},"summary":{"template_wired":true,"rollout_converged":true,"pod_count":2,"incomplete_pod_count_renamed":0}}}'
+  - name: missing_population_cannot_use_count_from_results
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"metadata":{"partial_failure":false,"api_failures":[]},"results":{"pod_count":2},"summary":{"template_wired":true,"rollout_converged":true,"incomplete_pod_count":0,"pod_count_renamed":2}}}'
+  - name: population_unknown
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"metadata":{"partial_failure":false,"api_failures":[]},"results":{},"summary":{"template_wired":true,"rollout_converged":true,"pod_count":null,"incomplete_pod_count":0}}}'
+  - name: read_failed
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":1,"status":"failed"},"payload":{"metadata":{"partial_failure":true,"api_failures":[{"operation":"bootstrap read","type":"not_authorized","message":"Forbidden"}]},"results":null,"summary":null}}'

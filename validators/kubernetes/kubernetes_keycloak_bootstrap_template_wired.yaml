@@ -1,0 +1,17 @@
+key: kubernetes_keycloak_bootstrap_template_wired
+name: 'Keycloak Bootstrap: StatefulSet Template Wired'
+type: AUTOMATED
+role: configuration
+source: community
+statement: >
+  The Keycloak StatefulSet template declares the expected init container,
+  realm configuration references, and shared data mount. Does not assert Pod
+  state or collection health. Fails when template_wired is false, null, or missing.
+regex: '"template_wired"\s*:\s*true(?=\s*[,}])'
+rules_summary: MATCH_COUNT EQUALS 1
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "1" }
+evidence_sets:
+  - EVD-KUBERNETES-KEYCLOAK-BOOTSTRAP

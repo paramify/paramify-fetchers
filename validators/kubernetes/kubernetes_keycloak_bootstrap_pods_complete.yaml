@@ -1,0 +1,18 @@
+key: kubernetes_keycloak_bootstrap_pods_complete
+name: 'Keycloak Bootstrap: Every Selected Pod Completed Init'
+type: AUTOMATED
+role: configuration
+source: community
+statement: >
+  Every Pod in the nonempty selected population meets the bootstrap ownership,
+  revision, readiness, init completion, wiring, and image checks. Does not assert
+  realm contents or collection health. Fails when no Pods were selected, any
+  selected Pod is incomplete, or either count is unavailable.
+regex: '"summary"\s*:\s*\{(?=[^{}]*"pod_count"\s*:\s*[1-9]\d*(?=\s*[,}]))[^{}]*"incomplete_pod_count"\s*:\s*0(?=\s*[,}])'
+rules_summary: MATCH_COUNT EQUALS 1 for positive Pod count and zero incomplete Pods in the same summary
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "1" }
+evidence_sets:
+  - EVD-KUBERNETES-KEYCLOAK-BOOTSTRAP
