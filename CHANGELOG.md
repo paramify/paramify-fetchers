@@ -26,6 +26,8 @@ schemas and the `paramify` CLI — not the internal code.
   every host.
 
 ### Added
+- **`kubernetes_uds_admission_presence` checks prescribed policy and binding names.** It uses both lists from
+  the same Runtime Snapshot and emits a separate admission evidence artifact.
 - **Kubernetes Keycloak bootstrap evidence.** Reads a named Keycloak StatefulSet and its selected Pods
   for bootstrap wiring, rollout, and init completion. Deployments that mirror images at admission can configure the
   exact original template image and approved runtime digest so a registry rewrite does not mask a valid bootstrap.
