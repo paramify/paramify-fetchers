@@ -103,7 +103,7 @@ schemas and the `paramify` CLI — not the internal code.
 
 - **`qualys_vmdr_vulnerability_findings` 0.3.0: `Cloud Provider` and `Cloud Resource ID` columns.** The detection
   list is read with `host_metadata=all`. `Cloud Provider` is the cloud Qualys reports for the host. `Cloud Resource ID`
-  is the host's resource ID in that provider's own format, such as an EC2 ARN
+  is the host's resource ID in that provider's own format, such as an EC2 ARN.
   Only AWS is built so far; Azure and Google Cloud hosts, and hosts known by address only, leave it blank.
 
 - **`collection_succeeded` now covers the 13 Datadog evidence sets.** `EVD-DD-AGENT-HOSTS`, `EVD-DD-APM-SERVICES`,
