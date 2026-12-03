@@ -1,0 +1,30 @@
+key: kubernetes_workload_images_from_approved_sources
+name: 'Kubernetes: Every Running Container Image Comes From an Approved Source'
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  At least one container runs outside the excluded namespaces, and every one of them runs an image whose source
+  (registry and repository) matches an approved_image_sources pattern (containers_from_unapproved_source is 0).
+  Fails when any container runs an image from another source, when no container is in scope, or when approved
+  sources are not configured (the count is then null). Does not assert what an image contains, such as its packages,
+  shell or package manager, that the digest pulled is a signed release, or anything about the excluded namespaces.
+  Does not check whether the collection run succeeded.
+regex: '"containers":\s*(?<containers>[1-9]\d*)[\s\S]*?"containers_from_unapproved_source":\s*(?<containers_from_unapproved_source>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[2] EQUALS 0
+validation_rules:
+- regexOperation:
+    type: MATCH_COUNT
+  criteria: NOT_EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+- regexOperation:
+    type: MATCH_GROUP
+    groupNumber: 2
+  criteria: EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+evidence_sets:
+- EVD-KUBERNETES-WORKLOAD-IMAGES
