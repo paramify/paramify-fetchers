@@ -101,6 +101,15 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`collection_succeeded` now covers the 13 Datadog evidence sets.** `EVD-DD-AGENT-HOSTS`, `EVD-DD-APM-SERVICES`,
+  `EVD-DD-CONTAINERS`, `EVD-DD-INCIDENT-TIMELINES`, `EVD-DD-INCIDENTS-LIST`, `EVD-DD-INFRA-CHECKS`,
+  `EVD-DD-LOG-ARCHIVES`, `EVD-DD-LOG-INDEXES`, `EVD-DD-LOG-PIPELINES`, `EVD-DD-MONITORS`, `EVD-DD-SIEM-CONFIG`,
+  `EVD-DD-SIEM-RULES` and `EVD-DD-SIEM-SIGNALS` are listed against the shared completeness validator, so a failed run
+  of any Datadog fetcher fails its evidence set. Its regex, statement and rules are unchanged. This replaces the
+  collection-health half of an unversioned `fetchers/datadog/validators.csv` export, which duplicated the same
+  `exit_code` check into 13 separate validators and has been removed; the posture half of that export is not carried
+  over, because 3 of its 13 regexes name summary keys that are absent from the evidence the fetchers actually write.
+
 - **`azure_attack_simulation_training` 0.1.0: phishing simulations and the training they assign.** Reads Defender
   for Office 365 Attack Simulation Training through Microsoft Graph (`AttackSimulation.Read.All`): every simulation,
   the users of each simulation in the lookback (92 days by default), and the simulation coverage, training coverage
