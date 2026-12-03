@@ -4,13 +4,14 @@ type: AUTOMATED
 role: configuration
 source: community
 statement: >-
-  At least one AKS cluster is in scope, and no cluster carries a custom CA certificate
+  At least one AKS cluster is in scope, and no cluster carries a readable custom CA certificate
   (securityProfile.customCATrustCertificates, which AKS installs into every Linux node's trust store) whose SHA-256
-  fingerprint is missing from approved_trust_anchors (clusters_with_unapproved_trust_anchor is 0). A cluster with no
-  custom CA certificate passes. Fails when any cluster has an unapproved or unreadable custom CA certificate, when no
-  cluster is in scope, or when approved_trust_anchors is not set (the count is then null). Does not assert anything
-  about the node image's built-in CA list, the trust stores inside container images, or certificate expiry. Does not
-  check whether the collection run succeeded.
+  fingerprint is missing from approved_trust_anchors (clusters_with_unapproved_trust_anchor is 0). With
+  approved_trust_anchors set to none, it passes only while no cluster has a custom CA certificate. Fails when any
+  cluster has an unapproved custom CA certificate, when no cluster is in scope, or when approved_trust_anchors is not
+  set (the count is then null). A certificate that cannot be parsed is not judged here: the separate
+  verifiable-anchors validator fails on it. Does not assert anything about the node image's built-in CA list, the
+  trust stores inside container images, or certificate expiry. Does not check whether the collection run succeeded.
 regex: '"clusters_with_unapproved_trust_anchor":\s*(?<unapproved>\d+)[\s\S]*?"total_clusters":\s*(?<total_clusters>[1-9]\d*)'
 rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
 validation_rules:
