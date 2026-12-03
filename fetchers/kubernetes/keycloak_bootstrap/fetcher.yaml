@@ -6,12 +6,6 @@ status: beta
 description: Reads bootstrap wiring, rollout convergence and init image evidence for a named Keycloak StatefulSet.
 
 supports_targets: true
-config_schema:
-  context:
-    type: string
-    required: true
-    env: KUBERNETES_CONTEXT
-    description: Explicit kubeconfig context for the selected cluster.
 target_schema:
   cluster_uid:
     type: string
@@ -81,9 +75,9 @@ evidence_set:
   instructions: |
     Script: kubernetes/keycloak_bootstrap/fetcher.py
 
-    Access: use an explicit kubeconfig context. The identity needs get on the
-    kube-system Namespace, get on the named StatefulSet, and list on Pods in
-    that StatefulSet's namespace. The collector does not read Secret objects,
+    Access: use kubeconfig or the in-cluster service account. The identity needs
+    get on the kube-system Namespace, get on the named StatefulSet, and list on Pods
+    in that StatefulSet's namespace. The collector does not read Secret objects,
     call the Keycloak API, execute in containers, or write to Kubernetes.
 
     Commands Executed:

@@ -146,8 +146,8 @@ def test_only_the_expected_cluster_statefulset_and_pods_are_read(response):
     core.read_namespace.return_value = {"metadata": {"uid": TARGET.cluster_uid}}
     core.list_namespaced_pod.return_value = {"items": response[1]}
     result = bootstrap.collect(apps, core, lambda item: item, MIRRORED)
-    assert result["kubernetes_summary"]["incomplete_pod_count"] == 0
-    assert result["collection_errors"] == []
+    assert set(result) == {"results", "summary"}
+    assert result["summary"]["incomplete_pod_count"] == 0
     core.read_namespace.assert_called_once_with("kube-system", _request_timeout=bootstrap.TIMEOUT)
     apps.read_namespaced_stateful_set.assert_called_once_with(
         "keycloak", "keycloak", _request_timeout=bootstrap.TIMEOUT
@@ -173,3 +173,34 @@ def test_continued_pod_list_is_incomplete(response):
     core.list_namespaced_pod.return_value = {"metadata": {"continue": "more"}, "items": response[1]}
     with pytest.raises(bootstrap.IncompleteRead, match="complete selected Pod list"):
         bootstrap.collect(apps, core, lambda item: item, MIRRORED)
+
+
+class ConfigError(Exception):
+    pass
+
+
+@pytest.mark.parametrize("context", ["selected-context", None])
+def test_auth_uses_kubeconfig_if_available(context):
+    client = Mock()
+    config = Mock(ConfigException=ConfigError)
+    assert bootstrap.open_client(context, client, config) is config.new_client_from_config.return_value
+    config.new_client_from_config.assert_called_once_with(context=context, persist_config=False)
+    config.load_incluster_config.assert_not_called()
+
+
+def test_auth_falls_back_to_service_account_without_an_explicit_context():
+    client = Mock()
+    config = Mock(ConfigException=ConfigError)
+    config.new_client_from_config.side_effect = ConfigError
+    assert bootstrap.open_client(None, client, config) is client.ApiClient.return_value
+    config.load_incluster_config.assert_called_once_with(client_configuration=client.Configuration.return_value)
+    client.ApiClient.assert_called_once_with(client.Configuration.return_value)
+
+
+def test_invalid_explicit_context_does_not_fall_back_to_a_different_identity():
+    client = Mock()
+    config = Mock(ConfigException=ConfigError)
+    config.new_client_from_config.side_effect = ConfigError
+    with pytest.raises(ConfigError):
+        bootstrap.open_client("missing-context", client, config)
+    config.load_incluster_config.assert_not_called()

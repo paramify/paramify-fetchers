@@ -10,7 +10,7 @@ schemas and the `paramify` CLI — not the internal code.
 
 ## [Unreleased]
 ### Added
-- **Kubernetes Keycloak bootstrap evidence and Validator.** Reads a named Keycloak StatefulSet and its selected Pods
+- **Kubernetes Keycloak bootstrap evidence.** Reads a named Keycloak StatefulSet and its selected Pods
   for bootstrap wiring, rollout, and init completion. Deployments that mirror images at admission can configure the
   exact original template image and approved runtime digest so a registry rewrite does not mask a valid bootstrap.
 - **A second container image on Chainguard's `wolfi-base`** (`deploy/Dockerfile.wolfi`, pinned by digest). It has the

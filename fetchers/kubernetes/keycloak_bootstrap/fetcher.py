@@ -198,22 +198,32 @@ def collect(apps, core, serialize, target):
     if any((pod.get("metadata") or {}).get("namespace") != target.namespace for pod in pods):
         raise IncompleteRead("Kubernetes returned a Pod from a different namespace")
     facts = bootstrap_facts(statefulset, pods, target)
-    return {
-        "bootstrap_facts": facts,
-        "kubernetes_summary": summarize(facts, target),
-        "collection_errors": [],
-    }
+    return {"results": facts, "summary": summarize(facts, target)}
+
+
+def open_client(context, client, config):
+    try:
+        return config.new_client_from_config(context=context, persist_config=False)
+    except config.ConfigException:
+        if context:
+            raise
+        configuration = client.Configuration()
+        config.load_incluster_config(client_configuration=configuration)
+        return client.ApiClient(configuration)
 
 
 def main():
     from kubernetes import client, config
     from kubernetes.client.exceptions import ApiException
 
-    def failed(reason, code):
-        report_failure(reason, code)
-        return {"bootstrap_facts": None, "kubernetes_summary": None, "collection_errors": [reason]}
+    metadata = {"api_failures": []}
 
-    context = os.environ.get("KUBERNETES_CONTEXT", "")
+    def failed(operation, reason, code):
+        report_failure(reason, code)
+        metadata["api_failures"].append({"operation": operation, "type": code, "message": reason})
+        return {"results": None, "summary": None}
+
+    context = os.environ.get("KUBERNETES_CONTEXT", "").strip() or None
     try:
         target = Target(
             namespace=os.environ.get("KEYCLOAK_NAMESPACE", ""),
@@ -226,33 +236,32 @@ def main():
             expected_template_image=os.environ.get("KEYCLOAK_EXPECTED_TEMPLATE_IMAGE", ""),
             expected_runtime_image=os.environ.get("KEYCLOAK_EXPECTED_RUNTIME_IMAGE", ""),
         )
-        if not context.strip():
-            raise ValueError("An explicit Kubernetes context is required")
     except ValueError as exc:
-        payload = failed(str(exc), "bad_config")
+        payload = failed("target config", str(exc), "bad_config")
     else:
         try:
-            with config.new_client_from_config(context=context, persist_config=False) as api:
+            with open_client(context, client, config) as api:
                 payload = collect(client.AppsV1Api(api), client.CoreV1Api(api), api.sanitize_for_serialization, target)
         except config.ConfigException:
-            payload = failed("Could not load the configured Kubernetes context", "bad_config")
+            payload = failed("kubernetes config", "Could not load the Kubernetes credentials", "bad_config")
         except ApiException as exc:
             code = {401: "auth_failed", 403: "not_authorized", 429: "rate_limited"}.get(exc.status, "partial_failure")
-            payload = failed("A required Kubernetes API read failed", code)
+            payload = failed("bootstrap read", f"A required Kubernetes API read failed (HTTP {exc.status})", code)
         except IncompleteRead as exc:
-            payload = failed(str(exc), "partial_failure")
+            payload = failed("bootstrap read", str(exc), "partial_failure")
         except Exception:
-            payload = failed("Could not collect the Kubernetes bootstrap evidence", "partial_failure")
-        payload["source"] = {
+            payload = failed("bootstrap read", "Could not collect the Kubernetes bootstrap evidence", "partial_failure")
+        metadata["source"] = {
             "context": context, "cluster_uid": target.cluster_uid, "namespace": target.namespace,
             "statefulset": target.statefulset,
             "expected_template_image": target.expected_template_image or None,
             "expected_runtime_image": target.expected_runtime_image or None,
         }
+    metadata["partial_failure"] = bool(metadata["api_failures"])
     output = Path(os.environ.get("EVIDENCE_DIR", "./evidence"))
     output.mkdir(parents=True, exist_ok=True)
-    (output / OUTPUT).write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
-    return int(bool(payload["collection_errors"]))
+    (output / OUTPUT).write_text(json.dumps({"metadata": metadata, **payload}, indent=2) + "\n", encoding="utf-8")
+    return int(metadata["partial_failure"])
 
 
 if __name__ == "__main__":
