@@ -1,0 +1,32 @@
+key: github_merges_close_linked_issue
+name: GitHub Human-Authored Merges Close a Linked Issue
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  Every pull request a person authored and merged into a default branch in the window closes at least one
+  issue, linked by a closing keyword (such as "Fixes #12") or from the Development sidebar
+  (merged_without_linked_issue_human_authored is 0). Bot-authored pull requests, such as dependency updates,
+  are left out. Fails when any human-authored merge closes no issue, or when linked issues were not
+  collected (the field is null unless include_linked_issues is on). Does not assert that the issue
+  requested the change, that it was approved, or anything about work items tracked outside GitHub Issues,
+  and an issue mentioned without a closing keyword does not count. Does not check whether the collection run
+  succeeded.
+regex: '"merged_without_linked_issue_human_authored":\s*(?<merged_without_linked_issue_human_authored>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
+validation_rules:
+- regexOperation:
+    type: MATCH_COUNT
+  criteria: NOT_EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+- regexOperation:
+    type: MATCH_GROUP
+    groupNumber: 1
+  criteria: EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+evidence_sets:
+- EVD-GITHUB-PR-CHECKS
