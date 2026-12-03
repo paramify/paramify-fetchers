@@ -21,6 +21,12 @@ schemas and the `paramify` CLI — not the internal code.
   `deploy/Dockerfile` (Debian, root, Debian cron) stays the default for now; the Wolfi image is planned to replace it.
 
 ### Fixed
+- **The container images include the Kubernetes API client.** `kubernetes_workload_resilience` and
+  `istio_mesh_security` import the `kubernetes` package, but both images install from `pyproject.toml`, which did not
+  list it. In either image, both fetchers failed with `bad_config` before reading the cluster. A new `kubernetes` extra
+  installs `kubernetes` and `cryptography`, and both Dockerfiles now include it in the default `INSTALL_EXTRAS`
+  (`tui,checkov,aws,kubernetes`). The build fails if the extra is selected and the client cannot be imported. The
+  client is now pinned to 37.0.3 in both `requirements.txt` and the extra.
 - **Four Azure fetchers work with `AZURE_TARGET_SUBSCRIPTION_ONLY=true`.** In that mode the read boundary refused a
   read that each of them needs, so the fetcher failed on every run:
   - `azure_aks_workload_security` 0.1.1: every Kubernetes read was refused ("Read origin is untrusted"), because the
