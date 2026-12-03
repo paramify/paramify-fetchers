@@ -13,6 +13,11 @@ schemas and the `paramify` CLI — not the internal code.
 - **Kubernetes Keycloak bootstrap evidence.** Reads a named Keycloak StatefulSet and its selected Pods
   for bootstrap wiring, rollout, and init completion. Deployments that mirror images at admission can configure the
   exact original template image and approved runtime digest so a registry rewrite does not mask a valid bootstrap.
+- **`github_pull_request_checks` 0.3.0 can report the issues each merged pull request closes.** Set
+  `include_linked_issues: true` (`GITHUB_PR_INCLUDE_LINKED_ISSUES`) and each pull request lists the issues linked by a
+  closing keyword or from the Development sidebar (`linked_issues`, `linked_issue_count`). Each repository and the
+  summary count merges that close none, in total and for human-authored pull requests. It needs the Issues
+  (repository) read permission, so it is off by default; while off, these fields read null.
 - **A second container image on Chainguard's `wolfi-base`** (`deploy/Dockerfile.wolfi`, pinned by digest). It has the
   same tools and settings as `deploy/Dockerfile`, with far fewer known CVEs. Python is 3.14 from the Wolfi
   `python-3.14` package, and `aws-cli`, `kubectl` and the other tools also come from the Wolfi package repo. Build it
