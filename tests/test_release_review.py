@@ -105,6 +105,7 @@ def test_edit_review_delete_and_save(tmp_path):
             assert app.current[0] == "breaking"          # opens on the first row that needs you
             await pilot.press("ctrl+r")                    # breaking row reviewed, moves on
             assert app.current[1]["title"] == "Shell tab completion"
+            app.query_one("#rows").focus()                 # ctrl+r left the focus in a field
             await pilot.press("ctrl+d")                    # highlight rows can be deleted
             assert all(r.get("title") != "Shell tab completion" for r in app.doc["highlights"])
             assert app.current[0] == "fetcher"
@@ -128,6 +129,39 @@ def test_edit_review_delete_and_save(tmp_path):
     assert first == {"name": "aws_config_inventory", "version": "0.1.0", "note": "Records each AWS Config item"}
     assert second.get("draft") is True
     assert path.read_text().startswith("# What `paramify update` shows")
+
+
+def test_ctrl_d_in_a_field_edits_the_field_and_keeps_the_row(tmp_path):
+    path = _write(tmp_path)
+
+    async def run():
+        app = rr.ReleaseReview(path, facts=None)
+        async with app.run_test(size=(160, 50)) as pilot:
+            await pilot.press("ctrl+r")                    # to the "new" row, focus in its Title field
+            field = app.query_one("#field0")
+            assert app.focused is field and field.value == "Shell tab completion"
+            field.cursor_position = 0
+            await pilot.press("ctrl+d")                    # Input: delete the character right of the cursor
+            assert field.value == "hell tab completion"
+            assert len(app.doc["highlights"]) == 2
+            assert app.current[1] is app.doc["highlights"][0]
+
+    asyncio.run(run())
+
+
+def test_ctrl_d_in_the_row_list_deletes_the_highlight(tmp_path):
+    path = _write(tmp_path)
+
+    async def run():
+        app = rr.ReleaseReview(path, facts=None)
+        async with app.run_test(size=(160, 50)) as pilot:
+            assert app.focused is app.query_one("#rows")
+            assert app.current[0] == "breaking"
+            await pilot.press("ctrl+d")
+            assert [r["title"] for r in app.doc["highlights"]] == ["Shell tab completion"]
+            assert app.unsaved
+
+    asyncio.run(run())
 
 
 def test_quit_with_unsaved_changes_asks_once(tmp_path):

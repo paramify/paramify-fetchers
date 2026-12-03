@@ -13,8 +13,8 @@ fields and a preview drawn by framework/update_view.py, the code that draws
 the real thing.
 
 Keys: enter in a field (or ctrl+r) marks the row reviewed and moves on;
-ctrl+n jumps to the next row that needs you; ctrl+d deletes a highlight row
-(fetcher lines are kept and edited, never deleted); f changes the filter;
+ctrl+n jumps to the next row that needs you; ctrl+d in the row list deletes a
+highlight row (fetcher lines are kept and edited, never deleted); f changes the filter;
 ctrl+s saves and lists what would still fail; q quits.
 
 For maintainers. It edits only the file you open, and only on ctrl+s.
@@ -219,7 +219,8 @@ class ReleaseReview(App):
         Binding("ctrl+s", "save", "Save", priority=True),
         Binding("ctrl+r", "reviewed", "Reviewed / not", priority=True),
         Binding("ctrl+n", "next_needed", "Next that needs you", priority=True),
-        Binding("ctrl+d", "delete_row", "Delete highlight", priority=True),
+        # Not priority: in a field, ctrl+d deletes one character, not the row.
+        Binding("ctrl+d", "delete_row", "Delete highlight"),
         Binding("f", "cycle_filter", "Filter"),
         Binding("q", "quit_review", "Quit"),
     ]
