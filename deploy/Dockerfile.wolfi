@@ -87,11 +87,15 @@ FROM ${WOLFI_BASE}
 # read that database to list what is installed. The `wolfi-base` package
 # depends on apk-tools, so it goes too; without it, `apk del` keeps apk-tools
 # and still exits 0. The final check fails the build if apk is still here.
+# INSTALL_AWS_CLI=false leaves out aws-cli-2 and its Python packages, for an
+# image that runs no AWS fetcher and does not set PARAMIFY_SECRETS_ID:
+#   docker build --build-arg INSTALL_EXTRAS=azure --build-arg INSTALL_AWS_CLI=false ...
+ARG INSTALL_AWS_CLI=true
 RUN apk add --no-cache \
         python-3.14 \
         bash coreutils grep sed gawk findutils tzdata \
         git curl jq \
-        aws-cli-2 kubectl-latest \
+        $([ "${INSTALL_AWS_CLI}" = "true" ] && echo aws-cli-2) kubectl-latest \
         tini supercronic \
     && apk del --no-cache wolfi-base apk-tools \
     && [ ! -e /usr/bin/apk ] && [ ! -e /sbin/apk ]
