@@ -123,6 +123,8 @@ INGESTION_QUERIED = "queried"
 INGESTION_NOT_AUTHORIZED = "not_authorized"
 INGESTION_NOT_FOUND = "not_found"
 INGESTION_ERROR = "error"
+# With AZURE_TARGET_SUBSCRIPTION_ONLY, a destination in another subscription is not read.
+INGESTION_OUTSIDE_READ_SCOPE = "outside_read_scope"
 
 
 # --- pure transforms ---
@@ -221,7 +223,27 @@ def resource_record(base: dict, status: str, categories=None, settings=None) -> 
     }
 
 
-def summarize(records: list[dict], enumerated: int, total_reported, pages: int) -> dict:
+RESOURCE_FIELDS = (
+    "resources_enumerated", "child_services_synthesized", "resources_evaluated", "resources_assessed",
+    "resources_unsupported", "resources_not_found", "resources_errored", "resources_emitting_logs",
+    "resources_with_enabled_log_setting", "resources_emitting_logs_without_setting",
+    "log_setting_coverage_percentage", "resources_sending_to_log_analytics", "log_analytics_coverage_percentage",
+    "resources_with_audit_categories", "resources_capturing_all_audit_categories", "uncovered_by_type",
+    "all_log_emitting_resources_covered",
+)
+INGESTION_FIELDS = (
+    "resources_with_recent_ingestion", "resources_without_recent_ingestion", "resources_ingestion_unknown",
+    "recent_ingestion_percentage", "no_recent_ingestion_by_type", "all_log_analytics_resources_ingesting",
+    "settings_exporting_to_unapproved_workspace", "resources_sending_to_approved_workspace",
+    "resources_exporting_to_unapproved_workspace",
+)
+
+
+def summarize(records: list[dict], enumerated: int, total_reported, pages: int, read: bool = True) -> dict:
+    """read=False (the resource inventory was not read) gives null for every count built from it."""
+    if not read:
+        return {**dict.fromkeys(RESOURCE_FIELDS), "resource_graph_total_records": total_reported,
+                "resource_graph_pages": pages}
     status = Counter(r["status"] for r in records)
     emitting = [r for r in records if r["emits_resource_logs"]]
     covered = [r for r in emitting if r["has_enabled_log_setting"]]
@@ -446,13 +468,23 @@ def destination_records(workspaces: dict, records: list[dict], approved: list[st
 
 
 def summarize_ingestion(
-    records: list[dict], destinations: list[dict], days: int, hours: int, approved: list[str]
+    records: list[dict], destinations: list[dict], days: int, hours: int, approved: list[str], read: bool = True
 ) -> dict:
+    """read=False (the resource inventory was not read) gives null for every count built from the records."""
     sending = [r for r in records if r["emits_resource_logs"] and r["sends_to_log_analytics"]]
     recent = [r for r in sending if r["ingested_in_window"] is True]
     stale = [r for r in sending if r["ingested_in_window"] is False]
     status = Counter(d["status"] for d in destinations)
     emitting = [r for r in records if r["emits_resource_logs"]]
+    if not read:
+        return {
+            "ingestion_lookback_days": days, "basic_logs_lookback_hours": hours,
+            "log_analytics_destinations": None, "log_analytics_destinations_queried": None,
+            "log_analytics_destinations_not_authorized": None, "log_analytics_destinations_not_found": None,
+            "log_analytics_destinations_outside_read_scope": None,
+            "log_analytics_destinations_errored": None, "log_analytics_destinations_with_unqueried_tables": None,
+            **dict.fromkeys(INGESTION_FIELDS), "approved_workspaces_configured": bool(approved),
+        }
     exporting = [s for r in records for s in r["diagnostic_settings"] if s["exports_logs"] and s.get("workspace_id")]
     return {
         "ingestion_lookback_days": days,
@@ -461,6 +493,7 @@ def summarize_ingestion(
         "log_analytics_destinations_queried": status[INGESTION_QUERIED],
         "log_analytics_destinations_not_authorized": status[INGESTION_NOT_AUTHORIZED],
         "log_analytics_destinations_not_found": status[INGESTION_NOT_FOUND],
+        "log_analytics_destinations_outside_read_scope": status[INGESTION_OUTSIDE_READ_SCOPE],
         "log_analytics_destinations_errored": status[INGESTION_ERROR],
         "log_analytics_destinations_with_unqueried_tables": sum(
             1 for d in destinations if d["all_tables_queried"] is False
@@ -491,12 +524,12 @@ def summarize_ingestion(
 def enumerate_resources(subscription_id, cred, collector: Collector) -> dict:
     client = collector.guard("resourcegraph.ResourceGraphClient (init)", lambda: resource_graph_client(cred))
     if client is None:
-        return {"rows": [], "total_records": None, "pages": 0}
+        return {"rows": [], "total_records": None, "pages": 0, "read": False}
     result = collector.guard(
         "resourcegraph.resources (Resources)",
         lambda: query_all(client, subscription_id, INVENTORY_QUERY),
     )
-    return result or {"rows": [], "total_records": None, "pages": 0}
+    return {**result, "read": True} if result else {"rows": [], "total_records": None, "pages": 0, "read": False}
 
 
 def monitor_client(subscription_id, cred):
@@ -554,6 +587,10 @@ def read_workspace_ingestion(
     out = {"workspace_id": workspace_id, "name": basename(workspace_id), "customer_id": None,
            "status": INGESTION_QUERIED, "error": None, "non_analytics_tables": [], "unqueried_tables": [],
            "table_errors": [], "all_tables_queried": False, "resources": {}}
+    scope = getattr(client, "arm_subscription_scope", None)
+    if scope and not workspace_id.lower().startswith(f"/subscriptions/{scope.lower()}/"):
+        logger.info("Log Analytics destination %s not read: outside the explicit target subscription", workspace_id)
+        return {**out, "status": INGESTION_OUTSIDE_READ_SCOPE}
     try:
         out["customer_id"] = ((client.get(workspace_id, LAW_API) or {}).get("properties") or {}).get("customerId")
         if not out["customer_id"]:
@@ -614,7 +651,7 @@ def main() -> int:
     cred = collector.guard("azure.identity.DefaultAzureCredential", credential)
 
     records: list[dict] = []
-    inventory = {"rows": [], "total_records": None, "pages": 0}
+    inventory = {"rows": [], "total_records": None, "pages": 0, "read": False}
     registration = REGISTRATION_UNKNOWN
     days = int_config(INGESTION_LOOKBACK_ENV, DEFAULT_INGESTION_LOOKBACK_DAYS)
     hours = basic_lookback_hours()
@@ -653,7 +690,9 @@ def main() -> int:
             ),
         )
 
-    if inventory["total_records"] is None:
+    inventory_read = inventory["read"]
+    listed = inventory["total_records"] is not None
+    if not listed:
         exclusions.mark_unread()
     exclusions.warn_unmatched(logger)
     records = sorted((with_ingestion(r, workspaces, approved) for r in records), key=lambda r: (r["id"] or "").lower())
@@ -675,10 +714,11 @@ def main() -> int:
             "excluded": excluded,
         },
         summary={
-            **summarize(records, len(inventory["rows"]), inventory["total_records"], inventory["pages"]),
+            **summarize(records, len(inventory["rows"]), inventory["total_records"], inventory["pages"],
+                      inventory_read),
             "provider_registration_status": registration,
-            **summarize_ingestion(records, destinations, days, hours, approved),
-            **exclusions.summary(excluded, ("resource",), {"resources": len(records)}),
+            **summarize_ingestion(records, destinations, days, hours, approved, inventory_read),
+            **exclusions.summary(excluded, ("resource",), {"resources": len(records) if listed else None}),
         },
     )
 

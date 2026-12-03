@@ -1,5 +1,5 @@
 name: azure_container_workloads_configuration
-version: 0.2.1
+version: 0.2.2
 description: >-
   Shows whether Container Apps and Container Instances are exposed to the Internet, require sign-in, keep secrets out of their configuration, pin their images and export their logs.
 category: azure
@@ -65,6 +65,7 @@ ksis:
   - KSI-SVC-ASM   # secrets from Key Vault rather than stored in the app, identity-based registry pulls
   - KSI-MLA-LET   # environment and container group logs exported
   - KSI-CMT-RMV   # images pinned by digest rather than running a mutable tag
+  - KSI-SVC-VRI   # images pinned by an @sha256 digest, so a pull returns content with that hash
 
 evidence_set:
   reference_id: EVD-AZURE-CONTAINER-WORKLOADS-CONFIG
@@ -105,7 +106,7 @@ evidence_set:
     - total_container_apps — Number of in-scope Container Apps; 0 proves nothing about ingress or sign-in, since there are no apps yet
     - total_jobs — Number of in-scope Container Apps jobs
     - total_container_groups — Number of in-scope Container Instances container groups
-    - total_containers — Number of containers, init containers included, across the in-scope apps, jobs and container groups
+    - total_containers — Number of containers, init containers included, across the in-scope apps, jobs and container groups; null when the apps, jobs or container groups list could not be read
     - provider_registration_status_container_apps — Whether the Container Apps provider (Microsoft.App) is registered on the subscription: registered, not_registered or unknown
     - provider_registration_status_container_instances — Whether the Container Instances provider (Microsoft.ContainerInstance) is registered on the subscription: registered, not_registered or unknown
 
@@ -139,7 +140,7 @@ evidence_set:
 
     Are container images pinned to a known source?
     - containers_with_mutable_image_tag — Number of containers whose image has no tag or the tag latest and no digest, so what runs can change without a deployment
-    - containers_image_pinned_by_digest — Number of containers whose image is pinned by an @sha256 digest
+    - containers_image_pinned_by_digest — Number of containers whose image is pinned by an @sha256 digest; null when the apps, jobs or container groups list could not be read
     - image_registries — List of every registry host images are pulled from, which is the first part of the image name when it looks like a host and otherwise docker.io, for comparison with an approved list; the fetcher does not judge registries
 
     Are Container Instances exposed or holding secrets?

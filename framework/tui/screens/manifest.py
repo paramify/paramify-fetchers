@@ -275,9 +275,7 @@ class ManifestPanel(ButtonRowNav, Vertical):
             errs = by_key.get(ekey, [])
             status = self._status_cell(errs, render.env_missing(self._env_vars, use))
             name = Text(use)
-            if d and d.get("source") == "community":
-                name.append("  ")
-                name.append_text(palette.community_tag("community"))
+            name.append_text(palette.fetcher_tags(d))
             dt.add_row(
                 name,
                 render.kind_pill(kinds.kind_of(d)) if d else "—",
@@ -501,9 +499,10 @@ class ManifestPanel(ButtonRowNav, Vertical):
             "value": value,
             "placeholder": "one per line: pattern  # reason",
             "required": field.get("required", False),
-            "help": api.grammar_text(field.get("prefixes") or (), field.get("bare", True)),
+            "help": api.grammar_text(field.get("prefixes") or (), field.get("bare", True), field.get("globs", True)),
             "prefixes": tuple(field.get("prefixes") or ()),
             "bare": field.get("bare", True),
+            "globs": field.get("globs", True),
             "note": note,
         }
 
