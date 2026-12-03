@@ -15,6 +15,7 @@ import os
 import re
 import tempfile
 from datetime import datetime, timedelta, timezone
+from functools import partial
 from pathlib import Path
 
 from qualys_report_client import (
@@ -25,8 +26,10 @@ from qualys_report_client import (
     QVS,
     QualysError,
     ResponseTooLarge,
+    tagged_host_ids,
     value,
 )
+from qualys_scope import Scope
 
 # QVS is walked in windows of qvs_last_modified_after/_before to get all CVE data
 QVS_WINDOW = timedelta(days=89)
@@ -416,7 +419,7 @@ def enrichment(cves, qvs):
     }
 
 
-def collect_vm(client, host_ids="", asset_group_ids=""):
+def collect_vm(client, scope=Scope()):
     params = {
         "truncation_limit": client.page_size,
         "status": "New,Active,Re-Opened,Fixed",
@@ -427,10 +430,8 @@ def collect_vm(client, host_ids="", asset_group_ids=""):
         "show_reopened_info": 1,
         "show_asset_id": 1,
     }
-    if host_ids:
-        params["ids"] = host_ids
-    if asset_group_ids:
-        params["ag_ids"] = asset_group_ids
+    limits = scope.with_exclusions(partial(tagged_host_ids, client))
+    params.update(limits.params())
     rows, qids, seen_hosts = {}, set(), set()
     for response in client.pages(DETECTIONS, params, "HOST_LIST_VM_DETECTION_OUTPUT"):
         hosts = response.findall("HOST_LIST/HOST")
@@ -441,6 +442,8 @@ def collect_vm(client, host_ids="", asset_group_ids=""):
             if host_id in seen_hosts:
                 raise QualysError("Qualys repeated a host across detection pages")
             seen_hosts.add(host_id)
+            if not limits.keeps(host_id):
+                continue
             for detection in host.findall("DETECTION_LIST/DETECTION"):
                 qid = value(detection, "QID", required=True)
                 qids.add(qid)
@@ -521,7 +524,7 @@ def collect_vm(client, host_ids="", asset_group_ids=""):
     return sorted(rows.values(), key=lambda row: row["Record ID"])
 
 
-def collect_stig(client, policy_id):
+def collect_stig(client, policy_id, scope=Scope()):
     response = client.xml(
         POLICIES,
         {"action": "list", "ids": policy_id, "details": "Basic"},
@@ -537,16 +540,19 @@ def collect_stig(client, policy_id):
             "Qualys policy is unavailable or its lookup was incomplete", "bad_config"
         )
     title = value(policies[0], "TITLE", required=True)
+    params = {
+        "policy_id": policy_id,
+        "details": "All",
+        "show_remediation_info": 1,
+        "hide_evidence": 1,
+        "truncation_limit": client.page_size,
+    }
+    limits = scope.with_exclusions(partial(tagged_host_ids, client))
+    params.update(limits.params(hosts="host_ids"))
     rows = {}
     for response in client.pages(
         POSTURE,
-        {
-            "policy_id": policy_id,
-            "details": "All",
-            "show_remediation_info": 1,
-            "hide_evidence": 1,
-            "truncation_limit": client.page_size,
-        },
+        params,
         "POSTURE_INFO_LIST_OUTPUT",
     ):
         # Single-policy responses have appeared both directly under RESPONSE
@@ -596,6 +602,8 @@ def collect_stig(client, policy_id):
                 raise QualysError(
                     "Posture glossary omitted a referenced host, control, or technology"
                 )
+            if not limits.keeps(host_id):
+                continue
             host, control = hosts[host_id], controls[control_id]
             reference = value(control, "REFERENCE")
             stig_ids = sorted(set(re.findall(r"\bV-\d+\b", reference)))
