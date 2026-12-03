@@ -45,3 +45,27 @@ subjects: [{kind: User, name: workload-reader, apiGroup: rbac.authorization.k8s.
 ```
 
 A refused call names the permission it needs, so a run with missing access says exactly what to add.
+
+## Keycloak Kubernetes bootstrap
+
+`kubernetes_keycloak_bootstrap` takes an explicit kubeconfig `context` in its
+config and the `cluster_uid`, `namespace`, `statefulset`, `init_container`
+and `realm_secret` name in each target. Grant `get` on the `kube-system`
+Namespace and the named StatefulSet, and `list` on Pods in the target
+namespace. The fetcher checks the named Secret reference in container specs
+without reading the Secret. The StatefulSet must use a nonempty
+`matchLabels` selector.
+
+For registry mirroring, set `expected_template_image` to the exact init
+image in the StatefulSet, and `expected_runtime_image` to the approved
+runtime repository and platform manifest digest, for example
+`mirror.example.test/keycloak/realm-init@sha256:<64 hex digits>`. Obtain
+that digest from a trusted release before configuring the target. The
+admitted Pod image must use that repository, and the runtime image ID
+must match the approved repository and digest. With neither setting
+configured, the fetcher checks exact image-reference equality.
+
+The `kubernetes_keycloak_bootstrap_complete` Validator requires a wired
+template, a converged rollout and a nonempty selected Pod population with
+zero incomplete bootstraps. In the manifest, opt into this community
+Validator in the fetcher's `validators` list.

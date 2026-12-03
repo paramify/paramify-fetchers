@@ -1,0 +1,102 @@
+name: kubernetes_keycloak_bootstrap
+version: 0.1.0
+category: kubernetes
+source: community
+status: beta
+description: Reads bootstrap wiring, rollout convergence and init image evidence for a named Keycloak StatefulSet.
+
+supports_targets: true
+config_schema:
+  context:
+    type: string
+    required: true
+    env: KUBERNETES_CONTEXT
+    description: Explicit kubeconfig context for the selected cluster.
+target_schema:
+  cluster_uid:
+    type: string
+    required: true
+    env: KEYCLOAK_CLUSTER_UID
+    description: Expected UID of the kube-system namespace, checked before workload reads.
+  namespace:
+    type: string
+    required: true
+    env: KEYCLOAK_NAMESPACE
+    description: Namespace containing the Keycloak StatefulSet.
+  statefulset:
+    type: string
+    required: true
+    env: KEYCLOAK_STATEFULSET
+    description: Name of the Keycloak StatefulSet to read.
+  init_container:
+    type: string
+    required: true
+    env: KEYCLOAK_INIT_CONTAINER
+    description: Named init container that configures the realm.
+  realm_secret:
+    type: string
+    required: true
+    env: KEYCLOAK_REALM_SECRET
+    description: Expected envFrom Secret reference name. The Secret is never read.
+  app_container:
+    type: string
+    required: false
+    default: keycloak
+    env: KEYCLOAK_APP_CONTAINER
+    description: Keycloak application container name.
+  data_path:
+    type: string
+    required: false
+    default: /opt/keycloak/data
+    env: KEYCLOAK_DATA_PATH
+    description: Expected path mounted from the same volume in both containers.
+  expected_template_image:
+    type: string
+    required: false
+    env: KEYCLOAK_EXPECTED_TEMPLATE_IMAGE
+    description: Exact expected init image reference in the StatefulSet. Set together with expected_runtime_image.
+  expected_runtime_image:
+    type: string
+    required: false
+    env: KEYCLOAK_EXPECTED_RUNTIME_IMAGE
+    description: Approved runtime repository and sha256 digest from a trusted release. Set together with expected_template_image.
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: kubernetes_keycloak_bootstrap.json
+  aggregation: per_target
+
+secrets: []
+
+ksis:
+  - KSI-IAM-AAM
+
+evidence_set:
+  reference_id: EVD-KUBERNETES-KEYCLOAK-BOOTSTRAP
+  name: Keycloak Kubernetes Bootstrap
+  instructions: |
+    Script: kubernetes/keycloak_bootstrap/fetcher.py
+
+    Access: use an explicit kubeconfig context. The identity needs get on the
+    kube-system Namespace, get on the named StatefulSet, and list on Pods in
+    that StatefulSet's namespace. The collector does not read Secret objects,
+    call the Keycloak API, execute in containers, or write to Kubernetes.
+
+    Commands Executed:
+    - GET /api/v1/namespaces/kube-system — confirms the expected cluster UID.
+    - GET /apis/apps/v1/namespaces/{namespace}/statefulsets/{name} — reads template wiring, selectors and rollout status.
+    - GET /api/v1/namespaces/{namespace}/pods with a label selector — reads the selected Pod population and init status.
+
+    Output: kubernetes_keycloak_bootstrap.json — StatefulSet bootstrap configuration and observed Pod readiness and initialization. Realm contents and account lifecycle are outside its scope.
+
+    Summary fields:
+
+    Did the observed rollout complete bootstrap?
+    - template_wired — Whether the init and application containers reference the configured realm configuration and share the expected volume mount.
+    - rollout_converged — Whether the observed revision is current and the unique Pod population matches the desired, ready and updated replica counts.
+    - pod_count — Number of selected Pods. An incomplete collection leaves the summary unavailable.
+    - incomplete_pod_count — Selected Pods with incorrect ownership, revision, readiness, wiring, init completion or image. The configured mirror policy uses an independently verified runtime repository and digest.
