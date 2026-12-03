@@ -1,0 +1,23 @@
+key: istio_workload_cert_lifetime_known
+name: 'Istio: istiod Issues Workload Certificates With a Known Lifetime'
+type: AUTOMATED
+role: configuration
+source: community
+statement: >
+  An istiod Deployment was found in the control-plane namespace and its workload certificate
+  lifetime was read as a duration (workload_cert_ttl_hours is a number; Istio's default is 24 hours
+  when DEFAULT_WORKLOAD_CERT_TTL is not set). This shows the mesh issues its own short-lived
+  workload certificates. Fails when istiod was not found, could not be read, or its lifetime is not
+  a duration. Does not assert a maximum lifetime, that certificates were actually renewed before
+  expiry, or the root certificate's expiry (see istio_root_certificate_not_expired). Does not check
+  whether the collection run succeeded.
+
+regex: '"workload_cert_ttl_hours":\s*(?<workload_cert_ttl_hours>\d+(?:\.\d+)?)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-ISTIO-MESH-SECURITY
