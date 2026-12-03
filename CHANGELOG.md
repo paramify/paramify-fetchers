@@ -10,6 +10,11 @@ schemas and the `paramify` CLI — not the internal code.
 
 ## [Unreleased]
 ### Added
+- **`azure_aks_cluster_configuration` 0.8.0 shows the custom CA trust anchors on AKS nodes.** Each cluster lists the
+  custom CA certificates AKS installs into its nodes' trust store (`securityProfile.customCATrustCertificates`), each
+  by SHA-256 fingerprint with its subject, issuer and expiry. With `approved_trust_anchors`
+  (`AZURE_AKS_APPROVED_TRUST_ANCHORS`, SHA-256 fingerprints), the summary lists the ones not approved and counts the
+  clusters that have one; unset, those fields read null. Only public certificate details are kept.
 - **Kubernetes Keycloak bootstrap evidence.** Reads a named Keycloak StatefulSet and its selected Pods
   for bootstrap wiring, rollout, and init completion. Deployments that mirror images at admission can configure the
   exact original template image and approved runtime digest so a registry rewrite does not mask a valid bootstrap.

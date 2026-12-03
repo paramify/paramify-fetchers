@@ -8,10 +8,13 @@ Ported from Prowler's prowler/providers/azure/services/aks/aks_service.py
 cluster mid-provision or in a failed state is exactly the one a reviewer needs to see.
 """
 
+import base64
+import binascii
 import logging
 import os
 import re
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -49,6 +52,9 @@ UPGRADE_CHANNEL_NONE = "none"
 NODE_OS_AUTO_UPGRADE_CHANNELS = frozenset({"securitypatch", "nodeimage"})
 NODE_OS_UNMANAGED_CHANNEL = "unmanaged"
 KINDS = ("cluster",)
+APPROVED_ANCHORS_ENV = "AZURE_AKS_APPROVED_TRUST_ANCHORS"
+_FINGERPRINT = re.compile(r"^[0-9a-f]{64}$")
+_PEM_BLOCK = re.compile(rb"-----BEGIN CERTIFICATE-----.+?-----END CERTIFICATE-----", re.S)
 
 
 # --- projection: the only code that touches an azure-mgmt model ---
@@ -122,6 +128,7 @@ def project_managed_cluster(cluster) -> dict:
         "workload_identity_enabled": model_attr(
             model_attr(security_profile, "workload_identity"), "enabled"
         ),
+        "custom_ca_trust_certificates": model_attr(security_profile, "custom_ca_trust_certificates"),
         "oidc_issuer_enabled": model_attr(
             model_attr(cluster, "oidc_issuer_profile"), "enabled"
         ),
@@ -197,6 +204,58 @@ def _tri_state(value):
     return bool(value)
 
 
+def certificate_blocks(value) -> list[bytes]:
+    """The certificates in one customCATrustCertificates entry: PEM text, its base64, or DER; each as bytes."""
+    data = value if isinstance(value, (bytes, bytearray)) else str(value or "").encode()
+    data = bytes(data)
+    if b"-----BEGIN" not in data:
+        try:
+            decoded = base64.b64decode(data, validate=True)
+        except (binascii.Error, ValueError):
+            decoded = None
+        if decoded:
+            data = decoded
+    blocks = _PEM_BLOCK.findall(data)
+    return blocks or ([data] if data.strip() else [])
+
+
+def trust_anchor(data: bytes, now: datetime) -> dict:
+    """A trusted CA certificate's SHA-256 fingerprint, subject, issuer and expiry. Certificates are public; an
+    unreadable one keeps only the fingerprint of its bytes, so it can still be approved or flagged."""
+    # Lazy, but outside the try: a missing package fails the run instead of reading as an unreadable certificate.
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes
+
+    try:
+        cert = (x509.load_pem_x509_certificate(data) if data.lstrip().startswith(b"-----BEGIN")
+                else x509.load_der_x509_certificate(data))
+    except Exception:  # noqa: BLE001 — unreadable: identified by its bytes, judged unknown
+        from hashlib import sha256
+        return {"sha256": sha256(data).hexdigest(), "readable": False, "subject": None, "issuer": None,
+                "not_after": None, "expired": None, "is_ca": None}
+    try:
+        is_ca = cert.extensions.get_extension_for_class(x509.BasicConstraints).value.ca
+    except x509.ExtensionNotFound:
+        is_ca = None
+    not_after = cert.not_valid_after_utc
+    return {"sha256": cert.fingerprint(hashes.SHA256()).hex(), "readable": True,
+            "subject": cert.subject.rfc4514_string(), "issuer": cert.issuer.rfc4514_string(),
+            "not_after": not_after.strftime("%Y-%m-%dT%H:%M:%SZ"), "expired": not_after < now, "is_ca": is_ca}
+
+
+def parse_approved_anchors(value: str | None) -> tuple[set[str] | None, list[str]]:
+    """SHA-256 fingerprints, hex with or without colons, any case; None when unset. Returns (set, invalid entries)."""
+    if value is None or not value.strip():
+        return None, []
+    approved, invalid = set(), []
+    for item in (v.strip() for v in value.split(",")):
+        if not item:
+            continue
+        fp = item.replace(":", "").lower()
+        (approved.add(fp) if _FINGERPRINT.match(fp) else invalid.append(item))
+    return approved, invalid
+
+
 def cluster_record(cluster: dict) -> dict:
     """Normalize one projected managed cluster into an evidence record.
 
@@ -205,6 +264,9 @@ def cluster_record(cluster: dict) -> dict:
     """
     resource_id = cluster.get("id")
     agent_pools = [agent_pool_record(p) for p in (cluster.get("agent_pool_profiles") or [])]
+    now = datetime.now(timezone.utc)
+    anchors = [trust_anchor(b, now) for v in (cluster.get("custom_ca_trust_certificates") or [])
+               for b in certificate_blocks(v)]
     authorized_ip_ranges = cluster.get("authorized_ip_ranges") or []
     private_fqdn = cluster.get("private_fqdn")
     upgrade_channel = cluster.get("auto_upgrade_channel")
@@ -242,6 +304,8 @@ def cluster_record(cluster: dict) -> dict:
         "local_accounts_disabled": bool(cluster.get("local_accounts_disabled") or False),
         "workload_identity_enabled": bool(cluster.get("workload_identity_enabled") or False),
         "oidc_issuer_enabled": bool(cluster.get("oidc_issuer_enabled") or False),
+        # --- trust anchors AKS adds to every Linux node's trust store (securityProfile.customCATrustCertificates) ---
+        "custom_ca_trust_anchors": anchors,
         # --- network ---
         "network_policy": cluster.get("network_policy"),
         "network_policy_enabled": bool(cluster.get("network_policy")),
@@ -329,7 +393,30 @@ def summarize_expected_pools(clusters: list[dict] | None, expected: list[dict] |
                            bool(checks) and not missing and not off)))
 
 
-def summarize(clusters: list[dict] | None, expected_pools: list[dict] | None = None) -> dict:
+def summarize_trust_anchors(clusters: list[dict] | None, approved: set[str] | None) -> dict:
+    """Custom CA trust anchors across the clusters; approval fields are null while no approved list is set."""
+    if clusters is None:
+        return dict.fromkeys(("clusters_with_custom_ca_trust", "custom_ca_trust_anchors",
+                              "custom_ca_trust_anchors_unreadable", "custom_ca_trust_anchors_expired",
+                              "approved_trust_anchors_set", "custom_ca_trust_anchors_unapproved",
+                              "clusters_with_unapproved_trust_anchor"))
+    anchors = {a["sha256"]: a for c in clusters for a in c.get("custom_ca_trust_anchors") or []}
+    judged = approved is not None
+    return {
+        "clusters_with_custom_ca_trust": sum(1 for c in clusters if c.get("custom_ca_trust_anchors")),
+        "custom_ca_trust_anchors": len(anchors),
+        "custom_ca_trust_anchors_unreadable": sum(1 for a in anchors.values() if not a["readable"]),
+        "custom_ca_trust_anchors_expired": sum(1 for a in anchors.values() if a["expired"]),
+        "approved_trust_anchors_set": judged,
+        "custom_ca_trust_anchors_unapproved": sorted(fp for fp in anchors if fp not in approved) if judged else None,
+        "clusters_with_unapproved_trust_anchor": sum(
+            1 for c in clusters if any(a["sha256"] not in approved for a in c.get("custom_ca_trust_anchors") or [])
+        ) if judged else None,
+    }
+
+
+def summarize(clusters: list[dict] | None, expected_pools: list[dict] | None = None,
+              approved_anchors: set[str] | None = None) -> dict:
     """Coverage counts across the cluster estate, one per Prowler AKS check.
 
     `clusters` None means the list could not be read: every count is null, never 0.
@@ -380,6 +467,7 @@ def summarize(clusters: list[dict] | None, expected_pools: list[dict] | None = N
             {c["kubernetes_version"] for c in clusters if c["kubernetes_version"]}
         ),
         **summarize_expected_pools(clusters, expected_pools),
+        **summarize_trust_anchors(clusters, approved_anchors),
     }
 
 
@@ -458,6 +546,10 @@ def main() -> int:
 
     clusters: list[dict] | None = None
     expected_pools, invalid_pools = parse_expected_pools(os.environ.get(EXPECTED_POOLS_ENV))
+    approved_anchors, invalid_anchors = parse_approved_anchors(os.environ.get(APPROVED_ANCHORS_ENV))
+    if invalid_anchors:
+        collector.record(f"config {APPROVED_ANCHORS_ENV}", ValueError(
+            f"invalid setting {APPROVED_ANCHORS_ENV}: {', '.join(invalid_anchors)} not a SHA-256 fingerprint"))
     if invalid_pools:
         collector.record(f"config {EXPECTED_POOLS_ENV}", ValueError(
             f"invalid setting {EXPECTED_POOLS_ENV}: {', '.join(invalid_pools)} not pool or cluster/pool"))
@@ -506,7 +598,7 @@ def main() -> int:
             "expected_autoscaling_pools": expected_pool_checks(clusters, expected_pools) if listed and expected_pools is not None else None,
         },
         summary={
-            **summarize(clusters if listed else None, expected_pools),
+            **summarize(clusters if listed else None, expected_pools, approved_anchors),
             "provider_registration_status": registration,
             **exclusions.summary(excluded, KINDS, {"clusters": len(clusters) if listed else None}),
         },
