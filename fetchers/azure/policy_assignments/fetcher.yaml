@@ -1,5 +1,5 @@
 name: azure_policy_assignments
-version: 0.4.1
+version: 0.4.2
 description: >-
   Lists every Azure Policy assignment and exemption in effect on the subscription, showing which assignments actually enforce, which only audit, and what each exemption waives and until when.
 category: azure
