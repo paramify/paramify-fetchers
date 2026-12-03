@@ -18,6 +18,7 @@ from typer.testing import CliRunner
 
 from framework import api
 from framework.cli import app
+from framework.run_files import is_evidence_file
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 runner = CliRunner()
@@ -208,3 +209,85 @@ def test_a_run_whose_listed_outputs_are_not_on_disk_has_no_evidence(tmp_path):
     }))
     (newer / "notes.txt").write_text("not evidence")
     assert api.latest_run(tmp_path, kind="evidence")["dir"] == str(older)
+
+
+def discovery_run(out: Path, run_id: str) -> Path:
+    """A run whose only output is a discovery fetcher's, under discovery/."""
+    run = out / f"run-{run_id}"
+    (run / "discovery").mkdir(parents=True)
+    (run / "discovery" / "aws_discovery.json").write_text(json.dumps({"payload": {}}))
+    (run / "_run_metadata.json").write_text(json.dumps({
+        "run_id": run_id,
+        "invocations": [{"fetcher_name": "aws_discovery", "exit_code": 0,
+                         "outputs": ["discovery/aws_discovery.json"]}],
+    }))
+    return run
+
+
+def test_a_discovery_only_run_has_no_evidence(tmp_path, monkeypatch):
+    """The upload reads only the run's top-level *.json, so discovery/ output is
+    not evidence. The script picks the older evidence run, as it did before."""
+    older = evidence_run(tmp_path, "2026-11-18T00-00-00Z")
+    discovery_run(tmp_path, "2026-11-19T00-00-00Z")
+    assert api.latest_run(tmp_path, kind="evidence")["dir"] == str(older)
+
+    evidence = _load(REPO_ROOT / "uploaders" / "paramify_evidence" / "uploader.py", "evidence_disc")
+    picked = []
+    monkeypatch.setattr(evidence, "_upload", lambda run_dir, *a: picked.append(run_dir) or {"ok": True})
+    monkeypatch.setenv("PYTHON_DOTENV_DISABLED", "1")
+    assert evidence.main(["--output-dir", str(tmp_path)]) == 0
+    assert picked == [older]
+
+
+def test_paramify_upload_skips_a_discovery_only_run(tmp_path, in_repo):
+    older = evidence_run(tmp_path, "2026-11-18T00-00-00Z")
+    discovery_run(tmp_path, "2026-11-19T00-00-00Z")
+    result = runner.invoke(app, ["upload", "-o", str(tmp_path), "--dry-run", "--json"])
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.output)["run_dir"] == str(older)
+
+
+def _main_rule(run_dir: Path) -> bool:
+    """The rule of the evidence script's find_latest_run before the de-duplication,
+    which is also the set of files the upload sends."""
+    return any(is_evidence_file(p) for p in sorted(run_dir.glob("*.json")))
+
+
+def _layouts():
+    """Run layouts, each (name, build), where build fills an empty run dir."""
+    def meta(run, *outputs):
+        (run / "_run_metadata.json").write_text(json.dumps({
+            "run_id": run.name, "invocations": [{"fetcher_name": "f", "exit_code": 0, "outputs": list(outputs)}],
+        }))
+
+    def write(run, name, body="{}"):
+        path = run / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(body)
+
+    return [
+        ("evidence", lambda r: (write(r, "e.json"), meta(r, "e.json"))),
+        ("evidence, no metadata", lambda r: write(r, "e.json")),
+        ("evidence not in metadata", lambda r: (write(r, "e.json"), meta(r))),
+        ("discovery only", lambda r: (write(r, "discovery/d.json"), meta(r, "discovery/d.json"))),
+        ("other subdir only", lambda r: (write(r, "sub/x.json"), meta(r, "sub/x.json"))),
+        ("issue reports only", lambda r: (write(r, "issue-reports/s.csv", "a"), meta(r, "issue-reports/s.csv"))),
+        ("upload log only", lambda r: (write(r, "upload_log.json"), meta(r))),
+        ("bookkeeping only", lambda r: (write(r, "_state.json"), meta(r, "_state.json"))),
+        ("listed but deleted", lambda r: meta(r, "gone.json")),
+        ("listed but not JSON", lambda r: (write(r, "notes.txt", "x"), meta(r, "notes.txt"))),
+        ("discovery and evidence", lambda r: (write(r, "e.json"), write(r, "discovery/d.json"),
+                                              meta(r, "e.json", "discovery/d.json"))),
+    ]
+
+
+@pytest.mark.parametrize("name,build", _layouts(), ids=[n for n, _ in _layouts()])
+def test_evidence_kind_matches_the_rule_the_script_had(tmp_path, name, build):
+    """`latest_run(kind="evidence")` replaced the evidence script's own
+    find_latest_run. For each layout it must agree with that rule."""
+    run = tmp_path / "run-2026-09-01T00-00-00Z"
+    run.mkdir()
+    build(run)
+    expected = str(run) if _main_rule(run) else None
+    got = api.latest_run(tmp_path, kind="evidence")
+    assert (got["dir"] if got else None) == expected

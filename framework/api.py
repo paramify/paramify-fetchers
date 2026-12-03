@@ -2915,12 +2915,10 @@ def run_has(run: dict, kind: str) -> bool:
     if kind == "issue_report":
         return bool(run.get("issue_reports"))
     if kind == "evidence":
-        # What the upload would send: an evidence file that is there. Metadata can
-        # list outputs that are not (deleted, or not JSON).
-        return any(
-            f.get("kind") == "evidence" and is_evidence_file(Path(f["path"])) and Path(f["path"]).is_file()
-            for f in run.get("files") or []
-        )
+        # What the upload would send: the run's top-level evidence *.json, the
+        # same glob as framework/sync/upload.py. Not the metadata outputs, which
+        # can be in discovery/, deleted, or not JSON.
+        return any(is_evidence_file(p) for p in Path(run["dir"]).glob("*.json"))
     raise ValueError(f"unknown run kind {kind!r}; expected one of {RUN_KINDS}")
 
 
