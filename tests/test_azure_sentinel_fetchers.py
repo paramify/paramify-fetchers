@@ -101,6 +101,14 @@ class Resp:
         return self._body
 
 
+UEBA_SETTINGS = [
+    {"name": "Anomalies", "kind": "Anomalies", "properties": {"isEnabled": True}},
+    {"name": "EntityAnalytics", "kind": "EntityAnalytics", "properties": {"entityProviders": ["AzureActiveDirectory"]}},
+    {"name": "EyesOn", "kind": "EyesOn", "properties": {"isEnabled": True}},
+    {"name": "Ueba", "kind": "Ueba", "properties": {"dataSources": ["SigninLogs", "AuditLogs"]}},
+]
+
+
 class FakeAzure:
     """ARM GETs keyed by (path, api-version); queries answered by the first matching KQL fragment."""
 
@@ -123,6 +131,7 @@ class FakeAzure:
             ]},
             (f"{SI_A}/dataConnectors", "2025-10-01-preview"): {"value": []},
             (f"{SI_A}/dataConnectorDefinitions", "2025-09-01"): {"value": []},
+            (f"{SI_A}/settings", "2025-10-01-preview"): {"value": UEBA_SETTINGS},
             (f"{SI_A}/alertRules", "2025-09-01"): {
                 "value": [rule("fusion", "Fusion", True, "f71aba3d-28fb-450b-b192-4e76a83015c8")],
                 "nextLink": f"https://management.azure.com{SI_A}/alertRules?api-version=2025-09-01&$skipToken=p2"},
@@ -393,6 +402,52 @@ def connectors_workspace(azure):
     azure.queries.insert(0, ("SentinelResourceType", table(
         ["SentinelResourceId", "TimeGenerated", "Status", "Reason", "Description", "SentinelResourceKind", "SentinelResourceName"],
         [[f"{SI_A}/dataConnectors/CCP1", iso(NOW), "Failure", "Unauthorized", "token expired", "RestApiPoller", "ccp1"]])))
+
+
+def test_data_sources_reads_ueba_entity_analytics_and_anomaly_settings(azure, tmp_path):
+    azure.queries[0] = ("union withsource=ParamifySourceTable", table(["ParamifySourceTable", "LastIngested", "Records"], [
+        ["AzureActivity", iso(NOW), 10], ["BehaviorAnalytics", iso(NOW), 30], ["IdentityInfo", iso(NOW), 4]]))
+    code, ev = run("sentinel_data_sources", tmp_path)
+    ws = ws_a(ev)
+    assert code == 0 and not ws["notes"]
+    assert ws["ueba_data_sources"] == ["AuditLogs", "SigninLogs"] and ws["ueba_enabled"] is True
+    assert ws["entity_analytics_providers"] == ["AzureActiveDirectory"] and ws["anomalies_enabled"] is True
+    assert (ws["behavior_analytics_ingesting"], ws["anomalies_ingesting"]) == (True, False)
+    # UEBA output tables are telemetry, not sources.
+    assert ws["sources_ingesting"] == 1
+    s = ev["summary"]
+    assert (s["workspaces_with_ueba"], s["workspaces_with_entity_analytics"]) == (1, 1)
+    assert (s["workspaces_with_anomalies_enabled"], s["workspaces_with_behavior_analytics_data"]) == (1, 1)
+
+
+def test_data_sources_settings_that_are_off_read_as_off(azure, tmp_path):
+    # Turning UEBA or entity analytics off removes the setting; Anomalies stays with isEnabled false.
+    azure.arm[(f"{SI_A}/settings", "2025-10-01-preview")] = {"value": [
+        {"name": "Anomalies", "kind": "Anomalies", "properties": {"isEnabled": False}},
+        {"name": "Ueba", "kind": "Ueba", "properties": {"dataSources": []}}]}
+    code, ev = run("sentinel_data_sources", tmp_path)
+    ws = ws_a(ev)
+    assert code == 0
+    assert (ws["ueba_enabled"], ws["ueba_data_sources"], ws["entity_analytics_providers"]) == (False, [], [])
+    assert ws["anomalies_enabled"] is False and ws["behavior_analytics_ingesting"] is False
+    s = ev["summary"]
+    assert (s["workspaces_with_ueba"], s["workspaces_with_entity_analytics"], s["workspaces_with_anomalies_enabled"],
+            s["workspaces_with_behavior_analytics_data"]) == (0, 0, 0, 0)
+
+
+@pytest.mark.parametrize("answer", [Resp(404, {"error": {"code": "NoRegisteredProviderFound", "message": "no preview"}}),
+                                    Resp(403, {"error": {"code": "AuthorizationFailed", "message": "no"}})])
+def test_data_sources_unread_settings_are_unknown_not_off(azure, tmp_path, answer):
+    azure.arm[(f"{SI_A}/settings", "2025-10-01-preview")] = answer
+    code, ev = run("sentinel_data_sources", tmp_path)
+    ws = ws_a(ev)
+    # Only the preview API serves settings, so a cloud without it still collects everything else.
+    assert code == 0 and ev["metadata"]["partial_failure"] is False
+    assert ws["notes"][0].startswith("settings listing at 2025-10-01-preview failed")
+    assert all(ws[k] is None for k in ("ueba_data_sources", "entity_analytics_providers", "anomalies_enabled", "ueba_enabled"))
+    s = ev["summary"]
+    assert (s["workspaces_with_ueba"], s["workspaces_with_entity_analytics"], s["workspaces_with_anomalies_enabled"]) == (None,) * 3
+    assert s["workspaces_with_behavior_analytics_data"] == 0  # the tables were still read
 
 
 def test_data_sources_last_data_per_connector(azure, tmp_path):

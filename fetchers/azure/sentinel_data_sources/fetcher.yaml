@@ -1,9 +1,9 @@
 name: azure_sentinel_data_sources
-version: 0.4.1
+version: 0.5.0
 description: >-
   Shows which log sources and data connectors sent data to each Sentinel
-  workspace in the ingestion window (14 days by default), with each
-  connector's last data received.
+  workspace in the ingestion window, each connector's last data received,
+  and whether UEBA and anomaly detection are on.
 category: azure
 
 supports_targets: true
@@ -116,6 +116,7 @@ evidence_set:
     - GET Microsoft.OperationalInsights/workspaces and onboardingStates (per workspace) — finds the Sentinel workspaces
     - GET Microsoft.SecurityInsights/dataConnectors (stable and preview APIs) — connections and their states, and the connector definitions installed from Content Hub
     - GET Microsoft.SecurityInsights/dataConnectorDefinitions — codeless connector definitions
+    - GET Microsoft.SecurityInsights/settings (preview API, the only one that serves them) — UEBA data sources, entity analytics providers and the Anomalies setting; if the listing fails, these read null and the run still collects everything else
     - GET Microsoft.OperationalInsights/workspaces/tables — each table's plan, since the query API can't read tables on the Basic or Auxiliary plan
     - KQL union * summarized by table — each table's last ingestion time and record count
     - KQL through the /search endpoint, one Basic or Auxiliary table at a time, only when basic_logs_lookback_hours is above 0 — the table's last ingestion time and record count over that many hours, the only way to read these tables. Off by default because Log Analytics bills these searches per GB scanned, so the query asks for nothing else, and a connector query filtering a Basic or Auxiliary table that received data isn't run. When Log Analytics warns that the window spans the date the table's Auxiliary (lake) data starts, which it does after the table is created on or switched to that plan until that date is older than the hours searched, the table is searched again in two parts cut exactly at that date, and the two answers are combined (newest record time, summed count; a record stamped exactly at that date may count in both parts). If the warning names no date, names two different dates or names one outside the hours searched, or if a part still warns, the first answer's newest record time stands, its count is unknown, and a table with nothing found isn't measured. Any other error fails the search, and a failed search fails the run
@@ -151,3 +152,9 @@ evidence_set:
     - connectors_configured_without_data — Number of connectors, across all Sentinel workspaces, that have at least one connection (their own, or a linked one such as Defender XDR) but none of whose data types received data in the window, not counting quiet ones. An alert-only connector whose connection has alerts turned off is counted; a connector installed from Content Hub with no connection, which connectors_not_connected counts, isn't. Connectors whose data couldn't be measured, or that define no data types, aren't counted. Null if any workspace's connectors couldn't all be listed and measured
     - workspaces_with_health_monitoring — Number of Sentinel workspaces where Sentinel health monitoring sent data to the SentinelHealth table in the window
     - connectors_unhealthy — Number of data connections, across all Sentinel workspaces, whose latest SentinelHealth Data fetch status change is Failure or Warning; null if no workspace's SentinelHealth data could be read
+
+    Is behavior analytics on and producing output?
+    - workspaces_with_ueba — Number of Sentinel workspaces with User and Entity Behavior Analytics (UEBA) on: its setting lists at least one data source (AuditLogs, AzureActivity, SecurityEvent or SigninLogs). Null if any Sentinel workspace's settings couldn't be read, or there is no Sentinel workspace, as are the next two fields
+    - workspaces_with_entity_analytics — Number of Sentinel workspaces with entity analytics on: its setting lists at least one entity provider (AzureActiveDirectory or ActiveDirectory)
+    - workspaces_with_anomalies_enabled — Number of Sentinel workspaces whose Anomalies setting is enabled, which turns on Sentinel's machine-learning anomaly detection
+    - workspaces_with_behavior_analytics_data — Number of Sentinel workspaces whose BehaviorAnalytics table, where UEBA writes its scored activity, received data in the ingestion window. Null if any Sentinel workspace's ingestion couldn't be read, or there is no Sentinel workspace. On only shows UEBA is set up; this shows it is producing output, not that anyone acted on it
