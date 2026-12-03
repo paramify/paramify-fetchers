@@ -1,0 +1,113 @@
+{
+  "metadata": {
+    "profile": "",
+    "region": "us-east-1",
+    "datetime": "2025-01-01T00:00:00Z",
+    "account_id": "123456789012",
+    "arn": "arn:aws:iam::123456789012:assumed-role/MyRole/session"
+  },
+  "results": {
+    "ecr": {
+      "repositories": [
+        {
+          "name": "my-app",
+          "arn": "arn:aws:ecr:us-east-1:123456789012:repository/my-app",
+          "registry_id": "123456789012",
+          "tag_immutability": "IMMUTABLE",
+          "immutable_tags_compliant": true,
+          "latest_image": {
+            "digest": "sha256:a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2",
+            "digest_algorithm": "sha256",
+            "sha256_compliant": true,
+            "pushed_at": "2025-01-01T00:00:00+00:00",
+            "image_tags": ["latest", "v1.2.3"]
+          },
+          "collection_status": "collected"
+        },
+        {
+          "name": "legacy-service",
+          "arn": "arn:aws:ecr:us-east-1:123456789012:repository/legacy-service",
+          "registry_id": "123456789012",
+          "tag_immutability": "MUTABLE",
+          "immutable_tags_compliant": false,
+          "latest_image": {
+            "digest": "sha256:b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3",
+            "digest_algorithm": "sha256",
+            "sha256_compliant": true,
+            "pushed_at": "2024-11-15T12:34:56+00:00",
+            "image_tags": ["latest"]
+          },
+          "collection_status": "collected"
+        },
+        {
+          "name": "empty-repo",
+          "arn": "arn:aws:ecr:us-east-1:123456789012:repository/empty-repo",
+          "registry_id": "123456789012",
+          "tag_immutability": "IMMUTABLE",
+          "immutable_tags_compliant": true,
+          "latest_image": null,
+          "collection_status": "empty_repository"
+        }
+      ]
+    },
+    "s3": {
+      "buckets": [
+        {
+          "name": "my-compliant-bucket",
+          "region": "us-east-1",
+          "versioning_status": "Enabled",
+          "object_lock_enabled": true,
+          "object_lock_configuration": {
+            "mode": "COMPLIANCE",
+            "days": null,
+            "years": 1
+          },
+          "event_notifications": {
+            "configured": true,
+            "topic_configurations": [],
+            "queue_configurations": [
+              {
+                "Id": "splunk-object-events",
+                "QueueArn": "arn:aws:sqs:us-east-1:123456789012:splunk-ingest",
+                "Events": ["s3:ObjectCreated:*", "s3:ObjectRemoved:*"]
+              }
+            ],
+            "lambda_function_configurations": [],
+            "event_bridge_enabled": false
+          },
+          "collection_status": "collected"
+        },
+        {
+          "name": "my-versioned-bucket",
+          "region": "us-west-2",
+          "versioning_status": "Enabled",
+          "object_lock_enabled": false,
+          "object_lock_configuration": null,
+          "event_notifications": {
+            "configured": true,
+            "topic_configurations": [],
+            "queue_configurations": [],
+            "lambda_function_configurations": [],
+            "event_bridge_enabled": true
+          },
+          "collection_status": "collected"
+        },
+        {
+          "name": "my-basic-bucket",
+          "region": "us-east-1",
+          "versioning_status": "Disabled",
+          "object_lock_enabled": false,
+          "object_lock_configuration": null,
+          "event_notifications": {
+            "configured": false,
+            "topic_configurations": [],
+            "queue_configurations": [],
+            "lambda_function_configurations": [],
+            "event_bridge_enabled": false
+          },
+          "collection_status": "collected"
+        }
+      ]
+    }
+  }
+}

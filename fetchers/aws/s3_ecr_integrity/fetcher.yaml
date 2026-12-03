@@ -1,0 +1,55 @@
+name: aws_s3_ecr_integrity
+version: 0.1.0
+description: Checks ECR repositories for SHA-256 image digests and tag immutability, and S3 buckets for versioning, Object Lock, and event notification configuration as evidence of data integrity controls.
+category: aws
+
+supports_targets: true
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: aws_s3_ecr_integrity.json
+  aggregation: per_target
+
+target_schema:
+  region:
+    type: string
+    required: false
+    env: AWS_DEFAULT_REGION
+    description: Optional. AWS region for ECR; S3 is a global service and all buckets are always returned regardless of region.
+  profile:
+    type: string
+    required: false
+    env: AWS_PROFILE
+    description: Optional. AWS named profile for multi-account fanout; falls back to the ambient identity (IRSA / instance role / SSO / env) when omitted.
+
+secrets: []
+
+ksis:
+  - KSI-SVC-VRI
+
+evidence_set:
+  reference_id: EVD-S3-ECR-INTEGRITY
+  name: S3 and ECR Integrity
+  instructions: |
+    Script: aws/s3_ecr_integrity/fetcher.py
+
+    Access:
+    - STS: sts:GetCallerIdentity
+    - ECR: ecr:DescribeRepositories, ecr:DescribeImages
+    - S3: s3:ListAllMyBuckets, s3:GetBucketLocation, s3:GetBucketVersioning, s3:GetObjectLockConfiguration, s3:GetBucketNotificationConfiguration
+
+    Commands Executed:
+    - STS GetCallerIdentity — record the account collected from
+    - ECR DescribeRepositories — list repositories and their tag immutability settings
+    - ECR DescribeImages (per repository) — identify the most recently pushed image and verify its digest uses SHA-256
+    - S3 ListBuckets — list all buckets in the account
+    - S3 GetBucketLocation (per bucket) — bucket region
+    - S3 GetBucketVersioning (per bucket) — versioning status as a baseline integrity indicator
+    - S3 GetObjectLockConfiguration (per bucket) — Object Lock configuration and default retention mode
+    - S3 GetBucketNotificationConfiguration (per bucket) — event notification destinations (SNS, SQS, Lambda, EventBridge) as evidence of Splunk telemetry forwarding
+
+    Output: aws_s3_ecr_integrity_<profile|ambient>[_<region>].json — per-repository ECR integrity status (tag immutability, SHA-256 digest compliance) and per-bucket S3 integrity status (versioning, Object Lock, event notification configuration).
