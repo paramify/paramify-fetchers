@@ -1,0 +1,30 @@
+key: azure_sentinel_ueba_on_every_workspace
+name: 'Azure Sentinel: UEBA On in Every Workspace'
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  Every Sentinel workspace read (at least one) has User and Entity Behavior Analytics on: its UEBA setting lists at
+  least one data source (workspaces_with_ueba equals workspaces_collected). Fails when any workspace has UEBA off,
+  when there is no Sentinel workspace, or when any workspace's settings could not be read (the count is then null).
+  Does not assert which data sources UEBA reads, that it produced output (see
+  azure_sentinel_behavior_analytics_data_every_workspace), or that anyone acted on what it found. Does not check
+  whether the collection run succeeded.
+regex: '"workspaces_collected":\s*(?<workspaces_collected>[1-9]\d*)[\s\S]*?"workspaces_with_ueba":\s*(?<workspaces_with_ueba>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS MATCH_GROUP[2]
+validation_rules:
+- regexOperation:
+    type: MATCH_COUNT
+  criteria: NOT_EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+- regexOperation:
+    type: MATCH_GROUP
+    groupNumber: 1
+  criteria: EQUALS
+  value:
+    type: MATCH_GROUP
+    groupNumber: 2
+evidence_sets:
+- EVD-AZURE-SENTINEL-DATA-SOURCES
