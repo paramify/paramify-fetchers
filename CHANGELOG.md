@@ -22,7 +22,9 @@ schemas and the `paramify` CLI — not the internal code.
     report and fails the run. Its `Asset ID` column holds the same lowercase resource ID; choose it as "inventory
     mapping" in the vulnerability preset. It declares `pipeline: {type: vulnerability, id_scheme: azure-resource-id,
     asset_id_field: Asset ID}` and still uploads with `paramify issues upload`. Zero findings fail unless
-    `allow_empty` is set. See `fetchers/azure/defender_vulnerability_report/README.md`.
+    `allow_empty` is set. Set `resource_exclusions` once for both fetchers. The report compares a `location:` pattern
+    with the region of the resource that a finding is on, so both fetchers leave out the same resources. See
+    `fetchers/azure/defender_vulnerability_report/README.md`.
 - **CrowdStrike pipeline pair: `crowdstrike_host_inventory` and `crowdstrike_spotlight_vulnerability_report` 0.1.0.**
   - `crowdstrike_host_inventory` (`kind: inventory`) lists every host that runs the Falcon sensor, one record each,
     keyed by the Falcon host ID (`device_id`, lowercase). New ID scheme `crowdstrike-device-id`.

@@ -46,8 +46,8 @@ Set one target for each subscription. Each target writes its own file.
 resource that a pattern matches gets no record. The payload lists it under
 `results.excluded` with the pattern. Set the patterns once under
 `platforms.azure.config`, so that this inventory and the vulnerability report
-use the same scope. A finding has no location, so a `location:` pattern
-removes a resource from the inventory but not its findings from the report.
+use the same scope. The report compares a `location:` pattern with the region
+of the resource that each finding is on.
 
 ```yaml
 run:

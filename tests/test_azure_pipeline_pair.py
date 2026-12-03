@@ -46,17 +46,23 @@ class FakeGraph:
     """Pages rows `page_size` at a time by skip token, for the inventory (Resources) and the report (securityresources).
 
     fail_page raises on that page (1-based); truncate and overcount break the result the way query_all checks for.
+    lookup holds Resources rows for an `id in~ (...)` lookup query, which gets the rows whose id it names, in one page.
     """
 
-    def __init__(self, rows, page_size=1000, fail_page=None, truncate=False, overcount=False):
+    def __init__(self, rows, page_size=1000, fail_page=None, truncate=False, overcount=False, lookup=()):
         self.rows, self.page_size = rows, page_size
         self.fail_page, self.truncate, self.overcount = fail_page, truncate, overcount
+        self.lookup = lookup
         self.pages = 0
 
     def resources(self, request):
         self.pages += 1
         if self.pages == self.fail_page:
             raise RuntimeError("(429) TooManyRequests")
+        if " id in~ (" in request.query:
+            named = request.query.lower()
+            data = [{"id": r["id"], "location": r["location"]} for r in self.lookup if f"@'{r['id'].lower()}'" in named]
+            return SimpleNamespace(total_records=len(data), result_truncated="false", data=data, skip_token=None)
         start = int(request.options.skip_token or 0)
         end = start + self.page_size
         return SimpleNamespace(total_records=len(self.rows) + (1 if self.overcount else 0),
@@ -283,6 +289,14 @@ def test_report_exclusions_leave_out_findings_under_the_resource(monkeypatch, tm
     assert ACR not in {r["Asset ID"] for r in report["rows"]} and len(report["rows"]) == 2
 
 
+def test_report_failed_location_lookup_writes_nothing(monkeypatch, tmp_path):
+    """With exclusions set, page 2 is the lookup of each finding's resource location; its failure fails the run."""
+    monkeypatch.setenv("AZURE_RESOURCE_EXCLUSIONS", "location:eastus")
+    code, report = run_report(monkeypatch, tmp_path, FakeGraph(FINDINGS, fail_page=2, lookup=RESOURCES))
+    assert code == 1 and report is None
+    assert "no issue report written" in status(tmp_path)["error"]
+
+
 def test_report_runs_the_evidence_fetchers_findings_query():
     twin = _load("defender_vulnerability_findings")
     assert rep.FINDINGS_QUERY == twin.findings_query()
@@ -306,3 +320,16 @@ def test_every_report_asset_id_is_an_inventory_id(monkeypatch, tmp_path):
     _, report = run_report(monkeypatch, tmp_path, FakeGraph(FINDINGS))
     inventory_ids = {r["unique_asset_identifier"] for r in payload["data"]}
     assert {r["Asset ID"] for r in report["rows"]} <= inventory_ids
+
+
+def test_a_location_exclusion_leaves_the_same_resources_out_of_both(monkeypatch, tmp_path):
+    """A finding has no region, so the report matches location: against the region of the resource it is on."""
+    monkeypatch.setenv("AZURE_RESOURCE_EXCLUSIONS", "location:eastus")
+    inv_code, payload = run_inventory(monkeypatch, tmp_path, FakeGraph(RESOURCES))
+    rep_code, report = run_report(monkeypatch, tmp_path, FakeGraph(FINDINGS, lookup=RESOURCES))
+    assert inv_code == rep_code == 0
+    excluded = {e["id"].lower() for e in payload["results"]["excluded"]}
+    assert {ACR, VM} <= excluded
+    reported = {r["Asset ID"] for r in report["rows"]}
+    assert reported == {rep.arm_id_key(f["parentId"]) for f in FINDINGS} - excluded
+    assert reported and reported <= {r["unique_asset_identifier"] for r in payload["data"]}
