@@ -97,7 +97,7 @@ count of the CSV.
 
 | Setting | Effect |
 | --- | --- |
-| `scan_types` | JSON array of scan types: `EC2`, `ECR`, `LAMBDA`, `LAMBDA_CODE`. Empty (the default) collects each scan type that is enabled. |
+| `scan_types` | JSON array of scan types: `EC2`, `ECR`, `LAMBDA`, `LAMBDA_CODE`. Empty (the default) collects each enabled scan type and skips each disabled scan type. |
 | `min_severity` | Only findings at this severity or higher. `UNTRIAGED` findings are always included. Empty applies no filter. |
 | `allow_empty` | Permits a header-only report when Inspector returns zero findings. The default is `false`. |
 
@@ -121,17 +121,22 @@ before it lists findings. Only the status `ENABLED` counts. A missing status
 counts as `DISABLED`, as in
 [`aws_inspector_vulnerability_scanning`](../inspector_vulnerability_scanning/fetcher.yaml).
 
-- With an empty `scan_types`, the fetcher skips each scan type that is not
-  enabled and logs its status. If no scan type is enabled, the run fails with
-  `bad_config` and writes no report. An empty report would look like a clean
-  scan.
+- With an empty `scan_types`, the fetcher skips each scan type with the
+  status `DISABLED` and logs its status. If no scan type is enabled, the run
+  fails with `bad_config` and writes no report. An empty report would look
+  like a clean scan.
+- With an empty `scan_types`, any other status fails the run with
+  `partial_failure` and writes no report. These statuses are `ENABLING`,
+  `DISABLING`, `SUSPENDING` and `SUSPENDED`. A scan type in one of these
+  statuses can still have open findings. A report without them causes
+  Paramify to close those issues.
 - With a list in `scan_types`, each listed scan type must be enabled. If one is
   not enabled, the run fails with `bad_config` before it lists findings. This
   is the same rule that `aws_inspector_ecr_report` uses for ECR.
 
 For a production assessment with `close_cycle: after_run`, list the scan types.
-With an empty list, a scan type that changes to `DISABLED` or `SUSPENDED` drops
-out of the report, and closing the cycle closes its open issues.
+With an empty list, a scan type that changes to `DISABLED` drops out of the
+report, and closing the cycle closes its open issues.
 
 ### Not in the report
 

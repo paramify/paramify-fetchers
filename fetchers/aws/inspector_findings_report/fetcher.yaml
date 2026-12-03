@@ -34,7 +34,7 @@ config_schema:
     type: string
     default: '[]'
     env: AWS_INSPECTOR_SCAN_TYPES
-    description: JSON array of scan types to collect, from EC2, ECR, LAMBDA and LAMBDA_CODE. Each one must be enabled in Inspector, or the run fails. Empty collects every scan type that is enabled and skips the others.
+    description: JSON array of scan types to collect, from EC2, ECR, LAMBDA and LAMBDA_CODE. Each one must be enabled in Inspector, or the run fails. Empty collects every enabled scan type and skips every disabled scan type. Any other status (for example SUSPENDED) fails the run.
   min_severity:
     type: string
     default: ''

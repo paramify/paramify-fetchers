@@ -281,6 +281,14 @@ def collect(aws, scope):
             )
         selected = list(scope["scan_types"])
     else:
+        # Skip only DISABLED. A transient state (ENABLING, SUSPENDED, ...) can still have open
+        # findings, and a report without them would make Paramify close those issues.
+        transient = [name for name, state in states.items() if state not in ("ENABLED", "DISABLED")]
+        if transient:
+            raise CollectionError(
+                f"Inspector scanning for {', '.join(transient)} is neither enabled nor disabled ({shown}); "
+                "no issue report written"
+            )
         selected = enabled
         if not selected:
             raise CollectionError(

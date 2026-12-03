@@ -17,8 +17,10 @@ schemas and the `paramify` CLI — not the internal code.
     ARN built from Inspector's instance ID, the Lambda function ARN without its version qualifier, and the ECR
     repository ARN for an image finding (the digest and tags stay in their own columns). The fetcher declares it as
     `pipeline.asset_id_field` with `id_scheme: aws-arn`. `Finding ARN` is the row identity.
-  - `scan_types` names the scan types to collect. Empty collects each enabled scan type and skips the others. A named
-    scan type that is not enabled, or no enabled scan type at all, fails the run with no report.
+  - `scan_types` names the scan types to collect. Empty collects each enabled scan type and skips each disabled scan
+    type. A scan type in a different status (for example `SUSPENDED`) fails the run with no report. Paramify would
+    otherwise close its open issues. A named scan type that is not enabled, or no enabled scan type at all, also fails
+    the run with no report.
   - All or nothing: any failed call or page, or an unexpected resource ID, writes no report and exits non-zero.
   - Shares its client, pagination, finding queries and atomic CSV publication with the Inspector ECR fetchers
     (`fetchers/aws/_shared/inspector_common.py`). Their output does not change.

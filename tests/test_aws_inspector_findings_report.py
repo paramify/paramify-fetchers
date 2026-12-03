@@ -281,6 +281,16 @@ def test_a_scan_type_that_is_not_enabled_is_skipped_by_default(tmp_path, monkeyp
     assert {r["Finding Type"] for r in rows} == {"PACKAGE_VULNERABILITY", "NETWORK_REACHABILITY"}
 
 
+@pytest.mark.parametrize("state", ["SUSPENDED", "SUSPENDING", "ENABLING", "DISABLING"])
+def test_a_scan_type_in_a_transient_state_fails_by_default(tmp_path, monkeypatch, state):
+    # Skipping it would drop its open findings from the report, and Paramify would close them.
+    data = responses({"ec2": state, "ecr": "ENABLED", "lambda": "ENABLED", "lambdaCode": "DISABLED"})
+    code, files, status, calls = run_main(tmp_path, monkeypatch, data)
+    assert code == 1 and not files
+    assert status["code"] == "partial_failure" and f"EC2 {state}" in status["error"]
+    assert not [c for c in calls if c["operation"] == "inspector2 list-findings"]
+
+
 def test_named_scan_types_limit_the_queries(tmp_path, monkeypatch):
     code, files, _status, calls = run_main(tmp_path, monkeypatch, responses(), AWS_INSPECTOR_SCAN_TYPES='["ecr", "EC2"]')
     assert code == 0
@@ -383,7 +393,7 @@ def test_named_scan_type_that_is_not_enabled_fails_before_listing(tmp_path, monk
 
 
 def test_no_enabled_scan_type_fails(tmp_path, monkeypatch):
-    data = responses({"ec2": "DISABLED", "ecr": "SUSPENDED", "lambda": "DISABLED"})
+    data = responses({"ec2": "DISABLED", "ecr": "DISABLED", "lambda": "DISABLED"})
     code, files, status, calls = run_main(tmp_path, monkeypatch, data)
     assert code == 1 and files == [] and status["code"] == "bad_config"
     assert not [c for c in calls if c["operation"] == "inspector2 list-findings"]
