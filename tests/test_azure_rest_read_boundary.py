@@ -35,6 +35,7 @@ def client(monkeypatch, scoped=True):
 @pytest.mark.parametrize('url', [
     'https://untrusted.example/subscriptions/{s}/items',
     'http://management.usgovcloudapi.net/subscriptions/{s}/items',
+    'https://management.usgovcloudapi.net:444/subscriptions/{s}/items',
     'https://management.usgovcloudapi.net/subscriptions/foreign/items',
     'https://management.usgovcloudapi.net/subscriptions/{s}/../foreign/items',
     'https://management.usgovcloudapi.net/subscriptions/{s}/%2e%2e/foreign/items',
@@ -56,6 +57,17 @@ def test_selected_government_reads_and_nextlink_stay_in_scope(monkeypatch):
     session.get.side_effect = [response({'value':[1], 'nextLink':native.arm+BASE+'?page=2'}), response({'value':[2]})]
     assert native.list(BASE, '2024-05-01') == [1,2]
     assert all(c.kwargs['allow_redirects'] is False for c in session.get.call_args_list)
+    cred.get_token.assert_called_once_with('https://management.usgovcloudapi.net/.default')
+
+
+def test_selected_government_nextlink_can_name_the_default_https_port(monkeypatch):
+    native, cred, session = client(monkeypatch)
+    next_page = native.arm + ':443' + BASE + '?page=2'
+    session.get.side_effect = [response({'value': [1], 'nextLink': next_page}), response({'value': [2]})]
+
+    assert native.list(BASE, '2024-05-01') == [1, 2]
+    assert session.get.call_args.args[0] == next_page
+    assert session.get.call_args.kwargs['allow_redirects'] is False
     cred.get_token.assert_called_once_with('https://management.usgovcloudapi.net/.default')
 
 
@@ -172,3 +184,9 @@ def test_kubernetes_read_off_the_trusted_api_server_is_refused_before_token(monk
         native.get_url(url, AKS_APP, origin=origin)
     cred.get_token.assert_not_called()
     session.get.assert_not_called()
+
+
+def test_scoped_rest_reads_a_built_in_policy_definition(monkeypatch):
+    native, cred, session = client(monkeypatch)
+    native._get(native.arm + '/providers/Microsoft.Authorization/policySetDefinitions/1f3afdf9-d0c9-4c3d-847f-89da613e70a8')
+    session.get.assert_called_once()

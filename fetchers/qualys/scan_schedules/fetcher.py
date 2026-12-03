@@ -7,12 +7,15 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "_shared"))
 from qualys_client import QualysError, text  # noqa: E402
 from qualys_evidence import (  # noqa: E402
+    ASSET_GROUP_PATH,
     NOT_RETURNED,
+    PAGE_SIZE,
     cutoff,
     int_config,
     qualys_time,
     run,
 )
+from qualys_scope import name_set  # noqa: E402
 
 OUTPUT_FILE = "qualys_scan_schedules.json"
 SCHEDULE_PATH = "/api/5.0/fo/schedule/scan/"
@@ -64,6 +67,8 @@ def schedule_item(scan, auth_by_profile):
         "target": text(scan, "TARGET"),
         "asset_groups": sorted(t.text.strip() for t in scan.iter("ASSET_GROUP_TITLE") if t.text and t.text.strip()),
         "targets_tags": scan.find("ASSET_TAGS") is not None,
+        "include_tags": sorted(name_set(text(scan, "ASSET_TAGS/TAG_SET_INCLUDE") or "")),
+        "exclude_tags": sorted(name_set(text(scan, "ASSET_TAGS/TAG_SET_EXCLUDE") or "")),
         "option_profile": profile,
         "recurrence": kind,
         "interval_days": interval,
@@ -100,8 +105,35 @@ def counts(items, field, keys):
     return result
 
 
-def collect(client, ledger, now):
+def in_scope(schedule, titles, scope):
+    """Whether a schedule targets the limited assets.
+
+    Under asset group or included-tag limits it must target one of those groups or tags; under excluded tags it
+    is dropped only when every tag it targets is excluded. A host-ID limit does not narrow schedules.
+    """
+    matches = []
+    if titles is not None:
+        matches.append(bool(titles.intersection(schedule["asset_groups"])))
+    if scope.include_tags:
+        matches.append(bool(name_set(scope.include_tags).intersection(schedule["include_tags"])))
+    if matches and not any(matches):
+        return False
+    excluded = name_set(scope.exclude_tags)
+    return not (excluded and schedule["include_tags"] and excluded.issuperset(schedule["include_tags"]))
+
+
+def group_titles(client, scope):
+    """Titles of the limiting asset groups, or None when no asset group limit is set."""
+    if not scope.asset_group_ids:
+        return None
+    return {text(g, "TITLE") for g in client.records(
+        ASSET_GROUP_PATH, {"action": "list", "ids": scope.asset_group_ids, "show_attributes": "ID,TITLE",
+                           "truncation_limit": PAGE_SIZE}, "ASSET_GROUP", "list_scope_asset_groups")} - {None}
+
+
+def collect(client, ledger, now, scope):
     window = int_config("QUALYS_SCAN_WINDOW_DAYS", 31)
+    titles = group_titles(client, scope)
     auth_by_profile = None
     try:
         auth_by_profile = profiles(client)
@@ -109,6 +141,7 @@ def collect(client, ledger, now):
         ledger.add(e)
     schedules = [schedule_item(s, auth_by_profile) for s in client.records(
         SCHEDULE_PATH, {"action": "list"}, "SCAN", "list_scan_schedules")]
+    schedules = [s for s in schedules if in_scope(s, titles, scope)]
     scans = None
     try:
         scans = [scan_item(s) for s in client.records(
@@ -149,4 +182,4 @@ def collect(client, ledger, now):
 
 
 if __name__ == "__main__":
-    raise SystemExit(run("qualys_scan_schedules", OUTPUT_FILE, collect))
+    raise SystemExit(run("qualys_scan_schedules", OUTPUT_FILE, collect, drops_hosts=False))

@@ -1,9 +1,10 @@
 name: github_pull_request_checks
-version: 0.2.0
+version: 0.3.0
 description: >-
   How changes reached each repository's default branch in a recent window:
-  every merged pull request with its approvals and check results, and every
-  commit that arrived without a pull request.
+  every merged pull request with its approvals and check results (and, when
+  asked for, the issues it closes), and every commit that arrived without a
+  pull request.
 category: github
 
 supports_targets: true
@@ -92,6 +93,18 @@ config_schema:
     description: >-
       Include the first line (up to 120 characters) of each direct push's
       commit message. Set false to leave messages out; the push is still listed.
+  include_linked_issues:
+    type: boolean
+    required: false
+    default: false
+    env: GITHUB_PR_INCLUDE_LINKED_ISSUES
+    description: >-
+      Read the issues each merged pull request closes (linked by a closing
+      keyword such as "Fixes #12", or from the Development sidebar), and count
+      merges with none. Needs the Issues (repository) read permission: without
+      it GitHub refuses the pull request query and the repository is not
+      collected. Off by default, so existing tokens keep working; while off,
+      the linked-issue fields read null.
 
 secrets: []
 
@@ -109,4 +122,5 @@ evidence_set:
     labels, check outcomes on the merged head, and failed or missing required
     checks. `direct_pushes` lists commits on the default branch's first-parent
     line that no pull request into that branch merged. The window is by commit
-    date. A window over the configured maximums fails as truncated.
+    date. A window over the configured maximums fails as truncated. With
+    include_linked_issues, each pull request lists the issues it closes.
