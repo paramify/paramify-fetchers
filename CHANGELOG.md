@@ -21,6 +21,22 @@ schemas and the `paramify` CLI — not the internal code.
   `deploy/Dockerfile` (Debian, root, Debian cron) stays the default for now; the Wolfi image is planned to replace it.
 
 ### Fixed
+- **`azure_policy_assignments` 0.4.2 resolves built-in definitions with `AZURE_TARGET_SUBSCRIPTION_ONLY=true`.** Microsoft's
+  built-in policy and initiative definitions are at the tenant root (`/providers/Microsoft.Authorization/...`), outside
+  the subscription, so the read boundary refused them. Every assignment of a built-in had the effect `unresolved`, and
+  no assignment counted as enforcing, even one with a `deny` policy. The boundary now permits a GET of
+  `policyDefinitions` and `policySetDefinitions` (the built-in list, its next pages, and one definition), which are the
+  same public catalog in every tenant. Management-group and other subscriptions' custom definitions, other tenant-root
+  paths and writes stay refused. Reported by a customer on 0.8.0 (3 built-in assignments, all `unresolved`).
+- **Validator `azure_defender_no_deprecated_plan_reliance` passes when no deprecated plan is on.** Its rule read
+  `total_plans` as group 2, after `replacement_plan`, which sits in a negative lookahead and takes no part in the
+  match. Paramify then numbers the groups differently from JavaScript, the rule read nothing, and every artifact
+  with no deprecated plan enabled failed. `total_plans` is now captured first, as group 1, and the rule reads group 1.
+  Reproduced on a test workspace: the old form failed, the new form passed, on the same artifact. No other validator
+  in the registry has a group rule after a group that can be absent.
+- **The `jira_site_inventory` scope table lists `read:issue-status:jira`.** With `JIRA_PROJECTS` set, the fetcher reads
+  `GET /rest/api/3/project/{id}/statuses`, which needs that scope. A scoped token without it got `401 scope does not
+  match` for each project, and the run was partial. The fetcher does not change.
 - **Four Azure fetchers work with `AZURE_TARGET_SUBSCRIPTION_ONLY=true`.** In that mode the read boundary refused a
   read that each of them needs, so the fetcher failed on every run:
   - `azure_aks_workload_security` 0.1.1: every Kubernetes read was refused ("Read origin is untrusted"), because the
