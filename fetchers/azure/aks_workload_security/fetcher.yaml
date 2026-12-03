@@ -1,5 +1,5 @@
 name: azure_aks_workload_security
-version: 0.1.0
+version: 0.1.1
 description: >-
   Shows from each AKS cluster's Kubernetes API whether workload containers run non-root with privilege escalation off, a read-only root filesystem and capabilities dropped, and which namespaces network policies cover.
 category: azure
