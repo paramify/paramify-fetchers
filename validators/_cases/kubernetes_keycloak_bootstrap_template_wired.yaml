@@ -1,0 +1,14 @@
+validator: kubernetes_keycloak_bootstrap_template_wired
+cases:
+  - name: observed_true
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"metadata":{"partial_failure":false,"api_failures":[]},"results":{},"summary":{"template_wired":true,"rollout_converged":true,"pod_count":2,"incomplete_pod_count":0}}}'
+  - name: observed_false
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"metadata":{"partial_failure":false,"api_failures":[]},"results":{},"summary":{"template_wired":false,"rollout_converged":true,"pod_count":2,"incomplete_pod_count":0}}}'
+  - name: field_renamed
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"metadata":{"partial_failure":false,"api_failures":[]},"results":{},"summary":{"rollout_converged":true,"pod_count":2,"incomplete_pod_count":0,"template_wired_renamed":true}}}'
+  - name: read_failed
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":1,"status":"failed"},"payload":{"metadata":{"partial_failure":true,"api_failures":[{"operation":"bootstrap read","type":"not_authorized","message":"Forbidden"}]},"results":null,"summary":null}}'
