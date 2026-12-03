@@ -9,6 +9,22 @@ is the public API surface — the `fetcher.yaml` / category / manifest / envelop
 schemas and the `paramify` CLI — not the internal code.
 
 ## [Unreleased]
+### Changed
+
+- **Qualys fetchers: host, asset group and asset tag limits for every Qualys fetcher.** `host_ids` and
+  `asset_group_ids` move from `qualys_vmdr_vulnerability_findings` to the Qualys platform settings, joined by
+  `include_tags` and `exclude_tags`, so one value keeps assets out of every fetcher's evidence and reports; a host
+  must pass every limit that is set. `qualys_vulnerability_findings` 0.2.0, `qualys_vulnerability_remediation` 0.2.0
+  and `qualys_vmdr_vulnerability_findings` 0.2.0 pass them to the detection list, and `qualys_stig_compliance_report`
+  0.2.0 to the posture list. `qualys_scan_coverage` 0.2.0 limits the host list and, under an asset group limit,
+  measures IP gaps against the groups' IPs; under a host ID or tag limit its IP fields read null.
+  `qualys_scan_schedules` 0.2.0 records each schedule's targeted tag names, keeps only the schedules aimed at a
+  limiting group or included tag, and drops a schedule whose targeted tags are all excluded; its scan list stays
+  whole. The evidence fetchers record the limits they apply under `metadata.collection_scope`, and an invalid ID list
+  fails before any request. Qualys refuses an excluded tag without an included one, so `exclude_tags` on its own
+  lists the hosts carrying an excluded tag and drops their results; a failed lookup fails the run rather than reading
+  every host.
+
 ### Added
 - **Kubernetes Keycloak bootstrap evidence.** Reads a named Keycloak StatefulSet and its selected Pods
   for bootstrap wiring, rollout, and init completion. Deployments that mirror images at admission can configure the
@@ -49,6 +65,22 @@ schemas and the `paramify` CLI — not the internal code.
   and rule collection still respects provider registration.
 - **Scoped Azure reads accept an explicit default HTTPS port.** Azure can return continuation URLs with `:443` on
   the same trusted host. Other hosts, different effective ports, redirects and paths outside the target still fail.
+- **`azure_policy_assignments` 0.4.2 resolves built-in definitions with `AZURE_TARGET_SUBSCRIPTION_ONLY=true`.** Microsoft's
+  built-in policy and initiative definitions are at the tenant root (`/providers/Microsoft.Authorization/...`), outside
+  the subscription, so the read boundary refused them. Every assignment of a built-in had the effect `unresolved`, and
+  no assignment counted as enforcing, even one with a `deny` policy. The boundary now permits a GET of
+  `policyDefinitions` and `policySetDefinitions` (the built-in list, its next pages, and one definition), which are the
+  same public catalog in every tenant. Management-group and other subscriptions' custom definitions, other tenant-root
+  paths and writes stay refused. Reported by a customer on 0.8.0 (3 built-in assignments, all `unresolved`).
+- **Validator `azure_defender_no_deprecated_plan_reliance` passes when no deprecated plan is on.** Its rule read
+  `total_plans` as group 2, after `replacement_plan`, which sits in a negative lookahead and takes no part in the
+  match. Paramify then numbers the groups differently from JavaScript, the rule read nothing, and every artifact
+  with no deprecated plan enabled failed. `total_plans` is now captured first, as group 1, and the rule reads group 1.
+  Reproduced on a test workspace: the old form failed, the new form passed, on the same artifact. No other validator
+  in the registry has a group rule after a group that can be absent.
+- **The `jira_site_inventory` scope table lists `read:issue-status:jira`.** With `JIRA_PROJECTS` set, the fetcher reads
+  `GET /rest/api/3/project/{id}/statuses`, which needs that scope. A scoped token without it got `401 scope does not
+  match` for each project, and the run was partial. The fetcher does not change.
 - **The container images include the Kubernetes API client.** `kubernetes_workload_resilience` and
   `istio_mesh_security` import the `kubernetes` package, but both images install from `pyproject.toml`, which did not
   list it. In either image, both fetchers failed with `bad_config` before reading the cluster. A new `kubernetes` extra
