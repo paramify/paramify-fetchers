@@ -44,6 +44,14 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`aws_client_vpn_endpoints` 0.1.0: Client VPN associations, authorization rules and routes.** One record per
+  Client VPN endpoint in the region (`EVD-AWS-CLIENT-VPN`) with its split-tunnel setting, client CIDR, authentication
+  options and connection logging, the VPC and subnets it is associated with, the authorization rules that grant
+  groups (or every group) a destination CIDR, and the routes it pushes. `aws_client_vpn_tls`
+  (`EVD-AWS-CLIENT-VPN-TLS`) already reads these endpoints' TLS and authentication configuration from the same call;
+  this fetcher adds the network associations, authorization rules and pushed routes. Active client sessions are not
+  read. A list whose call failed reads null and the run exits 1. An account with no endpoints succeeds with an empty
+  result. Supports profile/region targets. Maps to KSI-CNA-ULN and KSI-SVC-SIN.
 - **`azure_attack_simulation_training` 0.1.0: phishing simulations and the training they assign.** Reads Defender
   for Office 365 Attack Simulation Training through Microsoft Graph (`AttackSimulation.Read.All`): every simulation,
   the users of each simulation in the lookback (92 days by default), and the simulation coverage, training coverage
