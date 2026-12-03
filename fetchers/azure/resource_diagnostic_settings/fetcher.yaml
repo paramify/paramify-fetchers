@@ -1,5 +1,5 @@
 name: azure_resource_diagnostic_settings
-version: 0.6.0
+version: 0.7.0
 description: >-
   Shows which resources export their logs through a diagnostic setting, where those logs go, whether they actually arrive in Log Analytics, and which log categories nothing captures.
 category: azure
@@ -194,6 +194,7 @@ evidence_set:
     - log_analytics_destinations_queried — Number of destination workspaces whose records were read
     - log_analytics_destinations_not_authorized — Number of destination workspaces that refused the read (401 or 403, or in a subscription the caller can't see)
     - log_analytics_destinations_not_found — Number of destination workspaces that no longer exist, so logs sent there go nowhere
+    - log_analytics_destinations_outside_read_scope — Number of destination workspaces in another subscription, not read because AZURE_TARGET_SUBSCRIPTION_ONLY is true; the resources that send only there read unknown, never without recent ingestion
     - log_analytics_destinations_errored — Number of destination workspaces whose read failed for another reason (any makes the run fail)
     - log_analytics_destinations_with_unqueried_tables — Number of queried destination workspaces with a Basic or Auxiliary table that could hold resource logs (not custom, not left out) and was not queried
 
