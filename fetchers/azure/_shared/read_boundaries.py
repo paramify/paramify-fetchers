@@ -30,7 +30,8 @@ def validate_read_url(
     target, origin = urlsplit(url), urlsplit(resource)
     if (
         target.scheme != "https"
-        or target.netloc.lower() != origin.netloc.lower()
+        or origin.scheme != "https"
+        or target.netloc.lower().removesuffix(":443") != origin.netloc.lower().removesuffix(":443")
         or target.username is not None
         or target.password is not None
         or target.fragment

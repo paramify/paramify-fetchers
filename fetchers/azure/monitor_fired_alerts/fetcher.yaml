@@ -1,5 +1,5 @@
 name: azure_monitor_fired_alerts
-version: 0.2.2
+version: 0.2.3
 description: >-
   Lists every Azure Monitor alert fired in the last 30 days, who acknowledged and closed it and when, and how often each alert rule fired.
 category: azure
@@ -76,7 +76,7 @@ evidence_set:
 
     Commands Executed:
     - subscriptions.list() — picks a subscription when none is set
-    - providers.get() for Microsoft.AlertsManagement and Microsoft.Insights — skips an unregistered provider
+    - providers.get() for Microsoft.AlertsManagement and Microsoft.Insights — records registration and skips rule lists for unregistered providers
     - GET Microsoft.AlertsManagement/alertsSummary — Azure's own count of alerts in the 30 days, to prove none were missed
     - GET Microsoft.AlertsManagement/alerts — every alert fired in the 30 days Azure keeps them
     - GET {alert id}/history (per alert) — who acknowledged and closed it, when, and whether its action groups ran
@@ -122,7 +122,7 @@ evidence_set:
     - alert_rules_listed — Number of listed alert rules: metric, log search, smart detector and activity log alert rules the subscription's rule lists return; null if a rule list failed, never a partial count
     - alert_rules_by_type — Number of listed alert rules of each kind (metric, log_search, smart_detector, activity_log); null if a rule list failed
     - enabled_alert_rules — Number of listed alert rules that are enabled; null if a rule list failed
-    - rules_that_fired — Number of alert rules, listed or not, with at least one alert in the window; built-in rules (rule type builtin) aren't counted; null if the alert list wasn't read (Microsoft.AlertsManagement not registered, or the list failed)
+    - rules_that_fired — Number of alert rules, listed or not, with at least one alert in the window; built-in rules (rule type builtin) aren't counted; null if the alert list read failed
     - enabled_rules_never_fired — Number of enabled listed alert rules with no alert in the window; null if the alert list wasn't read or a rule list failed
     - rules_fired_not_listed — Number of alert rules that fired an alert in the window but aren't in the subscription's rule lists: in another subscription, deleted, a kind the fetcher doesn't list (such as Prometheus rule groups or classic alert rules), or its provider isn't registered; built-in rules (rule type builtin) aren't counted; null if the alert list wasn't read or a rule list failed
 
