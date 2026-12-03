@@ -65,3 +65,24 @@ that digest from a trusted release before configuring the target. The
 admitted Pod image must use that repository, and the runtime image ID
 must match the approved repository and digest. With neither setting
 configured, the fetcher checks exact image-reference equality.
+
+## Kubernetes workload images
+
+For `kubernetes_workload_images`, the identity needs only `list` on pods:
+
+```yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: workload-images-reader}
+rules:
+- apiGroups: [""]
+  resources: [pods]
+  verbs: [list]
+```
+
+Set `KUBERNETES_APPROVED_IMAGE_SOURCES` to the glob patterns of the image sources your workloads may use. A pattern
+is matched against the registry and repository with the tag and digest removed, with Docker's defaults filled in
+(`nginx` is `docker.io/library/nginx`). A registry mirror that rewrites references keeps the original path under its
+own host, so `*/hardened.example/*` matches `hardened.example/app` pulled through any mirror. It reads image references
+only, not the images: it shows where each image comes from and which digest each node pulled, not what an image
+contains.

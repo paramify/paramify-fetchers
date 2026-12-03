@@ -18,6 +18,10 @@ schemas and the `paramify` CLI — not the internal code.
   closing keyword or from the Development sidebar (`linked_issues`, `linked_issue_count`). Each repository and the
   summary count merges that close none, in total and for human-authored pull requests. It needs the Issues
   (repository) read permission, so it is off by default; while off, these fields read null.
+- **`kubernetes_workload_images` lists every container image running in the cluster.** For pods outside the excluded
+  namespaces, each image source (registry and repository, Docker's defaults filled in) with its tags, the digests nodes
+  pulled, and the workloads that run it. With `approved_image_sources` (`KUBERNETES_APPROVED_IMAGE_SOURCES`, glob
+  patterns), it counts containers whose source matches none; unset, those fields read null. Needs `list` on pods only.
 - **A second container image on Chainguard's `wolfi-base`** (`deploy/Dockerfile.wolfi`, pinned by digest). It has the
   same tools and settings as `deploy/Dockerfile`, with far fewer known CVEs. Python is 3.14 from the Wolfi
   `python-3.14` package, and `aws-cli`, `kubectl` and the other tools also come from the Wolfi package repo. Build it
