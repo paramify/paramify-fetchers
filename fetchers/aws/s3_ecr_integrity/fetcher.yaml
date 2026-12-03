@@ -37,10 +37,7 @@ evidence_set:
   instructions: |
     Script: aws/s3_ecr_integrity/fetcher.py
 
-    Access:
-    - STS: sts:GetCallerIdentity
-    - ECR: ecr:DescribeRepositories, ecr:DescribeImages
-    - S3: s3:ListAllMyBuckets, s3:GetBucketLocation, s3:GetBucketVersioning, s3:GetObjectLockConfiguration, s3:GetBucketNotificationConfiguration
+    Access: Read-only AWS credentials with sts:GetCallerIdentity, ecr:DescribeRepositories, ecr:DescribeImages, s3:ListAllMyBuckets, s3:GetBucketLocation, s3:GetBucketVersioning, s3:GetObjectLockConfiguration, and s3:GetBucketNotificationConfiguration. No write permissions are used.
 
     Commands Executed:
     - STS GetCallerIdentity — record the account collected from
