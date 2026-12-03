@@ -1,0 +1,27 @@
+key: azure_devops_emergency_changes_approved_in_window
+name: Azure DevOps Emergency Changes Approved Within the Agreed Window
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  At least one work item type is configured as an emergency change (emergency_types), and no emergency
+  change item with in-scope linked changesets got its approval later than the configured number of
+  days after its first linked changeset, or is still unapproved once those days have passed
+  (emergency_items_approval_late is an empty list; it is null when emergency_approval_days isn't set,
+  when an item's history or comments couldn't be read, or when an emergency item's linked changes or
+  approval time aren't all known). The window is the organization's own policy, set as
+  emergency_approval_days. No emergency changes in the window also passes. Supports KSI-CMT-RVP with
+  emergency changes approved after the fact within the agreed time. Does not prove: deployment time
+  (the first linked changeset's check-in stands for it); emergency changes not recorded as that type,
+  or not linked to a changeset; that the approver is authorized; or that the collection run succeeded
+  (the shared collection validator).
+
+regex: '"emergency_items_approval_late":\s*\[\s*\][\s\S]*?"emergency_types":\s*\[\s*"'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-AZURE-DEVOPS-WORK-ITEMS

@@ -1,0 +1,126 @@
+name: azure_attack_simulation_training
+version: 0.1.0
+description: >-
+  Shows whether Defender for Office 365 phishing simulations ran recently, what share of users they reached, and whether the training they assigned was completed.
+category: azure
+
+supports_targets: true
+
+runtime:
+  type: python
+  entry: fetcher.py
+  timeout: 1800          # every simulation in the lookback has its users read page by page
+
+output:
+  type: json
+  path: azure_attack_simulation_training.json
+  aggregation: per_target
+
+config_schema:
+  lookback_days:
+    type: integer
+    required: false
+    default: 92
+    env: ATTACK_SIMULATION_LOOKBACK_DAYS
+    description: >
+      Days back from the run that count as recent (1 to 366). Simulations launched,
+      completed or running in that time have their users read; the coverage figures
+      count users whose latest simulation falls in it.
+
+target_schema:
+  # Microsoft Graph data is tenant-scoped: one target per Entra tenant.
+  tenant_id:
+    type: string
+    required: false
+    env: AZURE_TENANT_ID
+    description: >
+      Entra tenant id to collect from, and the output filename's discriminator.
+      Optional — omit to use the tenant the credential authenticates into. When
+      set, a credential that lands in a different tenant fails the run.
+  subscription_id:
+    type: string
+    required: false
+    env: AZURE_SUBSCRIPTION_ID
+    description: >
+      Optional and not used to scope collection. With an Azure CLI login it picks
+      the account that holds this subscription, and it is recorded for correlation.
+  environment:
+    type: string
+    required: false
+    env: AZURE_ENVIRONMENT
+    description: Deployment environment label (e.g. prod) written into the evidence metadata.
+
+secrets: []          # DefaultAzureCredential only — see _categories/azure.yaml
+
+# Microsoft Graph application permission AttackSimulation.Read.All (admin consent), on a
+# tenant with Defender for Office 365 Plan 2 or Microsoft 365 E5. Global service only:
+# Microsoft lists no US Government or China cloud for these APIs.
+# A tenant without the licence is a state, not a failure: simulation_list reads
+# not_licensed when Graph refuses the first read with a 400 or 403 whose message names
+# licensing. Microsoft documents no error code for it, so it is told by the text.
+
+ksis:
+  - KSI-CED-RAT      # Phishing simulations and the training they assign show whether awareness training works
+
+evidence_set:
+  reference_id: EVD-AZURE-ATTACK-SIMULATION-TRAINING
+  name: Microsoft Defender for Office 365 Attack Simulation Training
+  instructions: |
+    Script: azure/attack_simulation_training/fetcher.py
+
+    Access: Microsoft Graph AttackSimulation.Read.All, on a tenant with Microsoft Defender for Office 365 Plan 2 or Microsoft 365 E5. When Graph refuses the reads because the tenant lacks that licence, simulation_list reads not_licensed, every figure reads null and the run still succeeds. Without the permission the run fails as not_authorized and the figures read null. Only simulations run in Attack Simulation Training are read; phishing tests from another tool, and training given outside it, are not seen.
+
+    Commands Executed:
+    - Microsoft Graph GET /security/attackSimulation/simulations — every simulation with its status, technique, delivery platform and launch and completion times
+    - Microsoft Graph GET /security/attackSimulation/simulations/{id}/report/simulationUsers (per simulation in the lookback) — each targeted user's events (delivered, clicked and so on), whether they were compromised or reported the message, and their assigned and completed training
+    - Microsoft Graph GET /reports/security/getAttackSimulationSimulationUserCoverage — per user, how many simulations they received and when the latest was
+    - Microsoft Graph GET /reports/security/getAttackSimulationTrainingUserCoverage — per user, each training assigned with its status and dates
+    - Microsoft Graph GET /reports/security/getAttackSimulationRepeatOffenders — how many users Microsoft counts as repeat offenders (counted only; no names are kept)
+
+    Output: azure_attack_simulation_training_<tenant>.json — every simulation, with user counts for those in the lookback, and up to 1000 each of the users not simulated in the lookback and the users with overdue training, listed by user id only (no names or emails).
+
+    Summary fields:
+
+    What was read?
+    - simulation_list — Whether the simulations were read: read, not_licensed (Graph refused the first read with a message naming licensing, read as a tenant without Defender for Office 365 Plan 2; the run still succeeds and the reports aren't asked for), not_authorized (refused before anything was read; the run fails) or not_read (failed, or failed part-way; the run fails)
+    - simulation_coverage_report — Whether the simulation coverage report was read, with the same values as simulation_list
+    - training_coverage_report — Whether the training coverage report was read, with the same values as simulation_list
+    - repeat_offenders_report — Whether the repeat offenders report was read, with the same values as simulation_list
+    - lookback_days — Days back from the run that count as recent (92 unless ATTACK_SIMULATION_LOOKBACK_DAYS sets it, 1 to 366)
+    - window_start — Time the lookback starts (the run minus lookback_days), in UTC
+
+    Was a simulation completed recently?
+    - simulations_total — Number of simulations in the tenant, in any status, drafts included; null unless simulation_list is read
+    - simulations_in_lookback — Number of simulations launched or completed at or after window_start, or running now; drafts and scheduled ones aren't counted. These are the simulations whose users are read. 0 means no simulation ran in the lookback; null unless simulation_list is read
+    - simulations_completed_in_lookback — Number of simulations completed (status succeeded, which the Defender portal shows as Completed) at or after window_start; null unless simulation_list is read
+    - simulations_running — Number of simulations running now; null unless simulation_list is read
+    - last_simulation_completed — Time of the completion of the most recently completed simulation, at any age; null when none has completed or simulation_list isn't read
+    - days_since_last_simulation_completed — Days from last_simulation_completed to the run, a whole number; null when last_simulation_completed is null
+
+    What share of users did simulations reach?
+    - simulation_users_targeted — Number of users the simulations in the lookback targeted, as each simulation's report lists them, added up across simulations, so a user targeted twice counts twice; null when simulation_list isn't read or a simulation's users couldn't be read
+    - simulation_users_delivered — Number of targeted users the simulations in the lookback reached, added up across simulations. A user counts as reached when they have an event whose name starts with SuccessfullyDelivered (Microsoft's example is SuccessfullyDeliveredEmail; it documents no list of names), were compromised, or reported the message. Each simulation in the evidence counts its users by event name, so a real run shows the names used. A simulation with targeted users but no SuccessfullyDelivered event for any targeted user (a Teams or SMS payload may name delivery differently) reads null for its reach, which makes simulation_users_delivered null; null also when simulation_users_targeted is null
+    - simulation_delivered_percentage — Percentage of targeted users the simulations reached = simulation_users_delivered / simulation_users_targeted × 100 (a whole number, 0–100); null when simulation_users_targeted is 0 or null, or simulation_users_delivered is null
+    - simulation_users_compromised — Number of targeted users the simulation's report marks compromised (they did what the payload asked, such as entering credentials, as the technique defines it); null when simulation_users_targeted is null
+    - simulation_users_reported — Number of targeted users who reported the simulated message as phishing; null when simulation_users_targeted is null
+    - users_in_coverage_report — Number of users the simulation coverage report lists. Microsoft doesn't document whether it lists every user in the tenant or only users ever targeted, so the coverage figures are a share of the users it lists; null unless simulation_coverage_report is read
+    - users_simulated_in_lookback — Number of listed users whose latest simulation was at or after window_start; null unless simulation_coverage_report is read
+    - users_simulated_percentage — Percentage of listed users simulated in the lookback = users_simulated_in_lookback / users_in_coverage_report × 100 (a whole number, 0–100); null when users_in_coverage_report is 0 or null
+    - users_not_simulated_in_lookback — Number of listed users with no simulation at or after window_start, never-simulated users included; up to 1000 are listed by user id, with their simulation count and latest simulation; null unless simulation_coverage_report is read
+    - users_never_simulated — Number of listed users with no simulation at all: a simulation count of 0, or no count and no latest simulation; null unless simulation_coverage_report is read
+
+    Was the assigned training completed?
+    - simulation_users_assigned_training — Number of targeted users in the lookback's simulations who were assigned training, added up across simulations; null when simulation_users_targeted is null
+    - simulation_users_completed_training — Number of targeted users in the lookback's simulations who were assigned training and completed every training the simulation assigned them, added up across simulations; null when simulation_users_targeted is null
+    - simulation_training_completion_percentage — Percentage of users assigned training by the lookback's simulations who completed it = simulation_users_completed_training / simulation_users_assigned_training × 100 (a whole number, 0–100); null when simulation_users_assigned_training is 0 or null
+    - trainings_assigned — Number of trainings the training coverage report lists, one per user and training, at any age; null unless training_coverage_report is read
+    - trainings_completed — Number of trainings in the training coverage report with status completed; null unless training_coverage_report is read
+    - trainings_in_progress — Number of trainings in the training coverage report with status inProgress; null unless training_coverage_report is read
+    - trainings_not_started — Number of trainings in the training coverage report with status assigned (assigned, not started, not yet overdue); null unless training_coverage_report is read
+    - trainings_overdue — Number of trainings in the training coverage report with status overdue; null unless training_coverage_report is read. A training in another status (unknown) counts only in trainings_assigned
+    - training_completion_percentage — Percentage of trainings in the training coverage report that are completed = trainings_completed / trainings_assigned × 100 (a whole number, 0–100); null when trainings_assigned is 0 or null
+    - users_with_training — Number of users with at least one training assigned; null unless training_coverage_report is read
+    - users_with_overdue_training — Number of users with at least one overdue training; up to 1000 are listed by user id with the trainings' names; null unless training_coverage_report is read
+
+    Who keeps falling for simulations?
+    - repeat_offenders — Number of users the repeat offenders report lists (compromised by simulations repeatedly, as Microsoft counts it); the users aren't listed, only counted; null unless repeat_offenders_report is read

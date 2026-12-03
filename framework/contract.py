@@ -197,6 +197,8 @@ class ConfigField:
     #: For type `patterns`: the prefixes a pattern may start with (rg for rg:...), and whether one may have none.
     prefixes: Tuple[str, ...] = ()
     bare: bool = True
+    #: For type `patterns`: whether a pattern may hold the wildcards * and ?; False takes literal patterns only.
+    globs: bool = True
     #: For type `patterns`: whether `manifest exclude`/`unexclude` may change it. An allowlist sets False.
     exclusion: bool = True
 
@@ -223,6 +225,8 @@ class Fetcher:
     kind: str = "evidence"
     #: Who made it: "paramify" or "community" (absent in fetcher.yaml = paramify).
     source: str = "paramify"
+    #: How proven it is: "stable" or "beta" (absent in fetcher.yaml = stable).
+    status: str = "stable"
     issue_report: Optional["IssueReport"] = None
     #: The Paramify pipeline this fetcher's output feeds. Required of an inventory.
     pipeline: Optional["Pipeline"] = None
@@ -356,6 +360,8 @@ class Manifest:
     entries: List[ManifestEntry]
     platforms: Dict[str, PlatformConfig] = field(default_factory=dict)
     paramify: Dict[str, Any] = field(default_factory=dict)
+    #: run.concurrent_categories: how many categories' entries run at once (1: one after another).
+    concurrent_categories: int = 1
     # run.schedule: {"every": <frequency>, "at": "HH:MM"}; empty when the manifest sets none.
     schedule: Dict[str, Any] = field(default_factory=dict)
 
