@@ -70,8 +70,9 @@ schemas and the `paramify` CLI — not the internal code.
   upload reported such a batch as approved on submission. Now:
   - The plan gives a warning for each open, submitted or rejected batch ahead of the entry's batch. A person or
     another tool can make these batches. More than three batches ahead give one more warning with the count.
-  - After the submit, the upload reads these batches again. It reports `SUBMITTED: waiting behind BCH-…` and lists
-    them in the new `waiting_behind` field of the entry.
+  - After the submit, the upload reads the line again. This read also finds batches from earlier entries of the same
+    upload. It also finds batches that a person made after the plan. The upload reports
+    `SUBMITTED: waiting behind BCH-…`. The new `waiting_behind` field of the entry lists these batches.
   - A pipeline batch that waits is not approved. The TUI's `[WAIT]` line names the batches ahead.
   - The message for a held batch and the fix for a rejected batch say that the batch holds the line.
   Observe reads the open, submitted and rejected batches of the set (three reads). Before, it read the open batches

@@ -350,8 +350,10 @@ in the app:
 The plan gives a warning for each batch ahead of the new batch, for example
 `BCH-14 (SUBMITTED) is ahead of this batch on channel CHN-3: Paramify holds
 this batch until BCH-14 is approved or deleted`. After the submit, the upload
-reads these batches again. When the batch still waits, the upload reports
-`SUBMITTED: waiting behind BCH-14`. The entry then gives the batches in
+reads the line again. This read also finds batches from earlier entries of the
+same upload. An example is a `MANUAL` batch on the same evidence set. It also
+finds batches that a person made after the plan. When the batch still waits,
+the upload reports `SUBMITTED: waiting behind BCH-14`. The entry then gives the batches in
 `waiting_behind`. A pipeline batch that waits is not approved. Its pipeline
 runs when the line is clear.
 

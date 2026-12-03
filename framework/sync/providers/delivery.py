@@ -826,7 +826,7 @@ class DeliveryProvider:
             run.approval = run.approval or submitted.when_to_approve
             read = True
         if read and run.status == "SUBMITTED":
-            run.waiting_behind = self._still_ahead(p.get("ahead") or [], resources)
+            run.waiting_behind = self._waiting_behind(run, p, resources, ev_id, ar_id)
         if not read:
             run.status = None  # the submit took effect; what it led to is unknown
             parts.append("submitted; status could not be read back")
@@ -926,6 +926,28 @@ class DeliveryProvider:
                     return exc
             self._emit(action_id, name, outcome, n, len(to_send), len(content), reason)
         return None
+
+    def _waiting_behind(self, run: _Delivered, p: Dict[str, Any], resources: Any, ev_id: str,
+                        ar_id: Optional[str]) -> List[str]:
+        """The batches ahead of this SUBMITTED batch in its line, read again after the submit.
+
+        The plan's line is older than the apply: an earlier entry of this upload, or a
+        person, can add a batch to the line after the plan. When the read fails, the
+        plan's line stands, less the batches that are now approved or deleted.
+        """
+        try:
+            queue = [b for status in _LINE_STATUSES for b in resources.batches(evidence_id=ev_id, status=status)]
+            # A batch on a request follows the channel of that request.
+            requests = resources.artifact_requests(ev_id) \
+                if ar_id is not None or any(b.artifact_request_id for b in queue) else []
+        except ApiError as exc:
+            if exc.fatal:
+                raise
+            return self._still_ahead(p.get("ahead") or [], resources)
+        channel_id = next((r.channel_id for r in requests if r.id == ar_id), None) if ar_id else None
+        mine = Batch(run.batch_id or "", run.batch_reference or "", "SUBMITTED", ev_id, ar_id, 0,
+                     run.approval or "")
+        return [b.reference_id for b in ahead_in_line(queue, requests, channel_id, mine)]
 
     def _still_ahead(self, ahead: List[Dict[str, str]], resources: Any) -> List[str]:
         """The batches the plan found ahead in the line that are still there and not approved.

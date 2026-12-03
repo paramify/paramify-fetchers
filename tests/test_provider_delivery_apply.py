@@ -1069,3 +1069,76 @@ def test_line_a_held_batch_says_it_holds_up_later_batches(tmp_path):
     assert d.result["state"] == "held"
     assert "BCH-1 stays OPEN for the next upload to resume; until then, Paramify holds every later batch " \
            "on its channel or evidence set behind it" in d.message
+
+
+def two_entries_one_set(tmp_path: Path, first: Dict[str, Any]) -> Path:
+    """Entries x then y send to the one set EVD-X: `first` is x's paramify block; y is approved on submission."""
+    return build(tmp_path, {"a.json": env(fetcher="x"), "b.json": env(fetcher="y")},
+                 [inv("x", ["a.json"]), inv("y", ["b.json"], fetcher="y")],
+                 {"x": {"use": "x", **first}, "y": {"use": "y"}})
+
+
+def test_line_a_batch_behind_a_manual_one_from_the_same_upload_reads_back_waiting(tmp_path):
+    fake = FakeParamify()
+    fake.add_evidence("EVD-X")
+    out = Harness(fake, two_entries_one_set(tmp_path, {"approval": "MANUAL"})).run()
+    x, y = out["delivery/x"], out["delivery/y"]
+    assert x.result["status"] == "SUBMITTED" and x.result["batch_reference"] == "BCH-1"
+    assert y.status == "applied", y.message
+    assert y.result["batch_reference"] == "BCH-2"
+    assert y.result["status"] == "SUBMITTED" and y.result["waiting_behind"] == ["BCH-1"]
+    assert "BCH-2 SUBMITTED: waiting behind BCH-1" in y.message
+    assert "approved on submission" not in y.message
+
+
+def test_line_a_batch_behind_one_from_the_same_upload_on_a_channel_reads_back_waiting(tmp_path):
+    fake = FakeParamify()
+    with_request(fake)
+    out = Harness(fake, two_entries_one_set(tmp_path, {"approval": "MANUAL"})).run()
+    x, y = out["delivery/x"], out["delivery/y"]
+    assert batch_row(fake, x.result["batch_id"])["artifactRequestId"] == "ar-1"
+    assert batch_row(fake, y.result["batch_id"])["artifactRequestId"] == "ar-1"
+    assert y.result["status"] == "SUBMITTED" and y.result["waiting_behind"] == ["BCH-1"]
+    assert "approved on submission" not in y.message
+
+def test_line_a_batch_behind_a_held_one_from_the_same_upload_reads_back_waiting(tmp_path):
+    fake = FakeParamify()
+    fake.add_evidence("EVD-X")
+    fake.fail_upload("a.json", 503)
+    out = Harness(fake, two_entries_one_set(tmp_path, {})).run()
+    x, y = out["delivery/x"], out["delivery/y"]
+    assert x.result["state"] == "held" and x.result["batch_reference"] == "BCH-1"
+    assert y.result["status"] == "SUBMITTED" and y.result["waiting_behind"] == ["BCH-1"]
+    assert "BCH-2 SUBMITTED: waiting behind BCH-1" in y.message
+    assert "approved on submission" not in y.message
+
+
+def test_line_a_pipeline_batch_behind_one_from_the_same_upload_is_not_approved(tmp_path):
+    fake = FakeParamify()
+    fake.add_evidence("EVD-X")
+    body = env(fetcher="y", pipeline=INVENTORY, inventory={"complete": True})
+    run = build(tmp_path, {"a.json": env(fetcher="x"), "inv.json": body},
+                [inv("x", ["a.json"]), inv("y", ["inv.json"], fetcher="y")],
+                {"x": {"use": "x", "approval": "MANUAL"}, "y": {"use": "y"}})
+    y = Harness(fake, run).run()["delivery/y"]
+    assert y.result["pipeline"] == {"type": "inventory", "approved": False}
+    assert y.result["waiting_behind"] == ["BCH-1"]
+
+
+def test_line_falls_back_to_the_planned_line_when_the_re_read_fails(tmp_path, monkeypatch):
+    fake = FakeParamify()
+    ev = fake.add_evidence("EVD-X")
+    h = Harness(fake, two_files(tmp_path))
+    earlier_batch(h, ev)
+    plan = h.plan()
+    real = h.res.batches
+
+    def flaky(**kw):
+        if kw.get("status") == "SUBMITTED":
+            raise ApiError("GET /batches failed (HTTP 503)", status=503, kind=ErrorKind.TEMPORARY,
+                           method="GET", path="/batches")
+        return real(**kw)
+
+    monkeypatch.setattr(h.res, "batches", flaky)
+    d = h.apply(plan)["delivery/x"]
+    assert d.result["status"] == "SUBMITTED" and d.result["waiting_behind"] == ["BCH-1"]
