@@ -1,0 +1,76 @@
+key: falco_privilege_escalation_alerts_working_uds
+name: UDS Falco Sensor and Forwarding Health (KSI-IAM-SUS validates)
+type: AUTOMATED
+role: configuration
+statement: 'The escalation baseline is configured and enabled, with ready Falco sensors on every scheduled node, current Prometheus
+  scrape health, matching loaded rule-file hashes and syscall processing within ten minutes. Falcosidekick targets are healthy
+  and report successful Loki and Alertmanager delivery within 24 hours without delivery errors in ten minutes. Rule-match
+  counters are observations only: Falco 0.45.0 omits counters for rules that have not fired. This check demonstrates sensor
+  and shared forwarding operation. Controlled event-test evidence is required separately to verify that each escalation rule
+  triggers and its notification is delivered; automatic remediation is not established.'
+regex: ^(?=[\s\S]*"configured_rules":\s*\[(?=[^\]]*\{(?=[^{}]*"rule_name":\s*"Debugfs Launched in Privileged Container")(?=[^{}]*"enabled":\s*true(?=\s*[,}]))(?=[^{}]*"privilege_escalation_tag":\s*true(?=\s*[,}]))(?=[^{}]*"priority_rank":\s*[0-5](?=\s*[,}]))(?=[^{}]*"condition_length":\s*[1-9]\d*(?=\s*[,}]))(?=[^{}]*"output_length":\s*[1-9]\d*(?=\s*[,}]))(?=[^{}]*"emitted_at_configured_priority":\s*true(?=\s*[,}]))(?=[^{}]*"controls_known":\s*true(?=\s*[,}]))[^{}]*\})(?![^\]]*\{[^{}]*"rule_name":\s*"Debugfs
+  Launched in Privileged Container"[^{}]*\}[^\]]*\{[^{}]*"rule_name":\s*"Debugfs Launched in Privileged Container"[^{}]*\})(?=[^\]]*\{(?=[^{}]*"rule_name":\s*"Detect
+  release_agent File Container Escapes")(?=[^{}]*"enabled":\s*true(?=\s*[,}]))(?=[^{}]*"privilege_escalation_tag":\s*true(?=\s*[,}]))(?=[^{}]*"priority_rank":\s*[0-5](?=\s*[,}]))(?=[^{}]*"condition_length":\s*[1-9]\d*(?=\s*[,}]))(?=[^{}]*"output_length":\s*[1-9]\d*(?=\s*[,}]))(?=[^{}]*"emitted_at_configured_priority":\s*true(?=\s*[,}]))(?=[^{}]*"controls_known":\s*true(?=\s*[,}]))[^{}]*\})(?![^\]]*\{[^{}]*"rule_name":\s*"Detect
+  release_agent File Container Escapes"[^{}]*\}[^\]]*\{[^{}]*"rule_name":\s*"Detect release_agent File Container Escapes"[^{}]*\})(?=[^\]]*\{(?=[^{}]*"rule_name":\s*"PTRACE
+  attached to process")(?=[^{}]*"enabled":\s*true(?=\s*[,}]))(?=[^{}]*"privilege_escalation_tag":\s*true(?=\s*[,}]))(?=[^{}]*"priority_rank":\s*[0-5](?=\s*[,}]))(?=[^{}]*"condition_length":\s*[1-9]\d*(?=\s*[,}]))(?=[^{}]*"output_length":\s*[1-9]\d*(?=\s*[,}]))(?=[^{}]*"emitted_at_configured_priority":\s*true(?=\s*[,}]))(?=[^{}]*"controls_known":\s*true(?=\s*[,}]))[^{}]*\})(?![^\]]*\{[^{}]*"rule_name":\s*"PTRACE
+  attached to process"[^{}]*\}[^\]]*\{[^{}]*"rule_name":\s*"PTRACE attached to process"[^{}]*\})[^\]]*\])(?=[\s\S]*"runtime_nodes":\s*\[(?=\s*\{)(?![^\]]*\{(?!(?=[^{}]*"pod_ready":\s*true(?=\s*[,}]))(?=[^{}]*"scrape_healthy":\s*true(?=\s*[,}]))(?=[^{}]*"processed_syscalls_increased":\s*true(?=\s*[,}]))(?=[^{}]*"loaded_rule_files_match":\s*true(?=\s*[,}])))[^{}]*\})[^\]]*\])(?=[\s\S]*"delivery":\s*\[(?=[^\]]*\{(?=[^{}]*"destination":\s*"loki")(?=[^{}]*"successful_deliveries_increased":\s*true(?=\s*[,}]))(?=[^{}]*"recent_delivery_errors":\s*0(?:\.0+)?(?=\s*[,}]))[^{}]*\})(?![^\]]*\{[^{}]*"destination":\s*"loki"[^{}]*\}[^\]]*\{[^{}]*"destination":\s*"loki"[^{}]*\})(?=[^\]]*\{(?=[^{}]*"destination":\s*"alertmanager")(?=[^{}]*"successful_deliveries_increased":\s*true(?=\s*[,}]))(?=[^{}]*"recent_delivery_errors":\s*0(?:\.0+)?(?=\s*[,}]))[^{}]*\})(?![^\]]*\{[^{}]*"destination":\s*"alertmanager"[^{}]*\}[^\]]*\{[^{}]*"destination":\s*"alertmanager"[^{}]*\})[^\]]*\])[\s\S]*"coverage":\s*\{(?=[^{}]*"desired_nodes":\s*(?<desired_nodes>[1-9]\d*)(?=\s*[,}]))(?=[^{}]*"ready_nodes":\s*(?<ready_nodes>[1-9]\d*)(?=\s*[,}]))(?=[^{}]*"current_nodes":\s*(?<current_nodes>[1-9]\d*)(?=\s*[,}]))(?=[^{}]*"updated_nodes":\s*(?<updated_nodes>[1-9]\d*)(?=\s*[,}]))(?=[^{}]*"collected_pods":\s*(?<collected_pods>[1-9]\d*)(?=\s*[,}]))(?=[^{}]*"distinct_nodes":\s*(?<distinct_nodes>[1-9]\d*)(?=\s*[,}]))(?=[^{}]*"generation":\s*(?<generation>[1-9]\d*)(?=\s*[,}]))(?=[^{}]*"observed_generation":\s*(?<observed_generation>[1-9]\d*)(?=\s*[,}]))(?=[^{}]*"sidekick_targets":\s*(?<sidekick_targets>[1-9]\d*)(?=\s*[,}]))(?=[^{}]*"healthy_sidekick_targets":\s*(?<healthy_sidekick_targets>[1-9]\d*)(?=\s*[,}]))[^{}]*\}[\s\S]*$
+rules_summary: MATCH_COUNT EQUALS 1; desired, ready, current, updated, collected and distinct node counts agree; observed
+  generation is current; all sidekick targets are healthy.
+validation_rules:
+- regexOperation:
+    type: MATCH_COUNT
+  criteria: EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '1'
+- regexOperation:
+    type: MATCH_GROUP
+    groupNumber: 2
+  criteria: EQUALS
+  value:
+    type: MATCH_GROUP
+    groupNumber: 1
+- regexOperation:
+    type: MATCH_GROUP
+    groupNumber: 3
+  criteria: EQUALS
+  value:
+    type: MATCH_GROUP
+    groupNumber: 1
+- regexOperation:
+    type: MATCH_GROUP
+    groupNumber: 4
+  criteria: EQUALS
+  value:
+    type: MATCH_GROUP
+    groupNumber: 1
+- regexOperation:
+    type: MATCH_GROUP
+    groupNumber: 5
+  criteria: EQUALS
+  value:
+    type: MATCH_GROUP
+    groupNumber: 1
+- regexOperation:
+    type: MATCH_GROUP
+    groupNumber: 6
+  criteria: EQUALS
+  value:
+    type: MATCH_GROUP
+    groupNumber: 1
+- regexOperation:
+    type: MATCH_GROUP
+    groupNumber: 8
+  criteria: EQUALS
+  value:
+    type: MATCH_GROUP
+    groupNumber: 7
+- regexOperation:
+    type: MATCH_GROUP
+    groupNumber: 10
+  criteria: EQUALS
+  value:
+    type: MATCH_GROUP
+    groupNumber: 9
+evidence_sets:
+- EVD-K8S-FALCO-PRIVILEGE-ESCALATION-UDS
