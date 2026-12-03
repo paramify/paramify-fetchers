@@ -24,7 +24,7 @@
 # stage gets only the virtualenvs and the code, so pip and apk are not in the
 # image that runs. Nothing in the container installs packages: `paramify
 # update` stops at PARAMIFY_CONTAINER (below).
-ARG WOLFI_BASE=cgr.dev/chainguard/wolfi-base:latest@sha256:be019c1c74fe69204a42c4e10bc4d886a49bf5403ffa74374ef7baa408fc9a26
+ARG WOLFI_BASE=cgr.dev/chainguard/wolfi-base:latest@sha256:37b0731176b66bf79b928f00b7f0c650d18c633a862ac6b131eef58d2072e709
 
 # ===========================================================================
 # Stage 1: build the virtualenvs
@@ -82,6 +82,8 @@ FROM ${WOLFI_BASE}
 # kubectl-latest: the newest kubectl, as the old curl from stable.txt gave.
 # supercronic: the scheduler for `scheduler` mode (see entrypoint.sh). It runs as
 #   a non-root user and passes the container's environment to each job.
+# `apk upgrade` first: packages already in the pinned base (openssl, glibc) get
+#   their newest fixed builds even when the base digest is days or weeks old.
 # The last step removes apk itself, so nothing can add packages at run time.
 # `apk del` (not rm) keeps the package database correct, and image scanners
 # read that database to list what is installed. The `wolfi-base` package
@@ -91,7 +93,8 @@ FROM ${WOLFI_BASE}
 # image that runs no AWS fetcher and does not set PARAMIFY_SECRETS_ID:
 #   docker build --build-arg INSTALL_EXTRAS=azure --build-arg INSTALL_AWS_CLI=false ...
 ARG INSTALL_AWS_CLI=true
-RUN apk add --no-cache \
+RUN apk upgrade --no-cache \
+    && apk add --no-cache \
         python-3.14 \
         bash coreutils grep sed gawk findutils tzdata \
         git curl jq \
