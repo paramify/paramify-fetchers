@@ -104,8 +104,8 @@ schemas and the `paramify` CLI — not the internal code.
   `azure_log_analytics_deletion_rights`, `azure_log_analytics_query_audit`, `azure_log_storage_immutability`,
   `azure_sentinel_automation_rules`, `azure_service_log_records`, `azure_sql_encryption_status`,
   `azure_sql_server_configuration` and `azure_virtual_wan_configuration` 0.2.1 → 0.3.0;
-  `azure_ai_services_configuration`, `azure_container_workloads_configuration`, `azure_front_door_waf_policies` and
-  `azure_monitor_fired_alerts` 0.2.2 → 0.3.0; `azure_app_gateway_tls_listeners`, `azure_app_gateway_waf`,
+  `azure_ai_services_configuration`, `azure_container_workloads_configuration` and `azure_front_door_waf_policies`
+  0.2.2 → 0.3.0; `azure_monitor_fired_alerts` 0.2.3 → 0.3.0; `azure_app_gateway_tls_listeners`, `azure_app_gateway_waf`,
   `azure_data_services_configuration`, `azure_disk_encryption_status`, `azure_managed_identity_configuration`,
   `azure_managed_redis_configuration`, `azure_mysql_configuration`, `azure_network_flow_logs`,
   `azure_postgresql_configuration`, `azure_rbac_custom_roles`, `azure_redis_cache_configuration` and
@@ -113,8 +113,9 @@ schemas and the `paramify` CLI — not the internal code.
   `azure_vm_hardening_status` 0.3.1 → 0.4.0; `azure_app_service_deployments`, `azure_app_service_plans`,
   `azure_residual_resources` and `azure_vnet_egress_routing` 0.3.2 → 0.4.0; `azure_app_service_backups` and
   `azure_private_endpoint_configuration` 0.3.3 → 0.4.0; `azure_alert_rules`, `azure_log_analytics_workspaces` and
-  `azure_sql_managed_instance_encryption` 0.4.0 → 0.5.0; `azure_backup_recovery_status`, `azure_policy_assignments`
-  and `azure_sentinel_data_sources` 0.4.1 → 0.5.0; `azure_private_dns_zone_configuration` 0.4.2 → 0.5.0;
+  `azure_sql_managed_instance_encryption` 0.4.0 → 0.5.0; `azure_backup_recovery_status`
+  and `azure_sentinel_data_sources` 0.4.1 → 0.5.0; `azure_policy_assignments` and
+  `azure_private_dns_zone_configuration` 0.4.2 → 0.5.0;
   `azure_defender_assessments` and `azure_rbac_role_assignments` 0.4.3 → 0.5.0; `azure_activity_log_alerts`,
   `azure_key_vault_configuration`, `azure_resource_inventory`, `azure_sentinel_analytics_rules`,
   `azure_sql_managed_instance_backups` and `azure_storage_encryption_status` 0.5.0 → 0.6.0;
