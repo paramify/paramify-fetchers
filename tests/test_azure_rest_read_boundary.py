@@ -172,3 +172,9 @@ def test_kubernetes_read_off_the_trusted_api_server_is_refused_before_token(monk
         native.get_url(url, AKS_APP, origin=origin)
     cred.get_token.assert_not_called()
     session.get.assert_not_called()
+
+
+def test_scoped_rest_reads_a_built_in_policy_definition(monkeypatch):
+    native, cred, session = client(monkeypatch)
+    native._get(native.arm + '/providers/Microsoft.Authorization/policySetDefinitions/1f3afdf9-d0c9-4c3d-847f-89da613e70a8')
+    session.get.assert_called_once()
