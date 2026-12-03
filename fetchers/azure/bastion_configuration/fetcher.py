@@ -320,11 +320,20 @@ def collect(client, subscription_id: str, collector: Collector, exclusions: Opti
     nics = {arm_id_key(n.get("id")): n for n in raw_nics or []}
     peerings = peering_map(raw_vnets or [])
     # A VNet peered from another subscription may hold the Bastion; its hosts are listed when the credential allows.
+    # With AZURE_TARGET_SUBSCRIPTION_ONLY that subscription is outside the read scope and is not read: it reads like
+    # one whose hosts could not be listed, so a machine reachable only through it reads unknown.
+    strict = getattr(client, "arm_subscription_scope", None) is not None
     foreign: Dict[str, Optional[Dict[str, List[Dict[str, str]]]]] = {}
+    outside_scope: List[str] = []
     for links in peerings.values():
         for peering in links:
             other = _subscription_of(peering["remote_vnet_id"])
             if other and other != subscription_id.lower() and other not in foreign:
+                if strict:
+                    foreign[other] = None
+                    outside_scope.append(other)
+                    logger.info("bastion hosts in peered subscription %s not read: outside the explicit target subscription", other)
+                    continue
                 foreign[other] = collector.guard(f"network.bastionHosts.list({other})",
                                                  lambda o=other: _foreign_bastion_vnets(client, o))
     vms = [vm_record(raw, nics, bastion_vnets, peerings, foreign)
@@ -342,6 +351,8 @@ def collect(client, subscription_id: str, collector: Collector, exclusions: Opti
         "peered_subscriptions": {k: ({vn: sorted(h["name"] for h in hs) for vn, hs in sorted(v.items())} if v is not None else None)
                                  for k, v in sorted(foreign.items())},
         "excluded": sorted(excluded_hosts + excluded_vms, key=lambda e: arm_id_key(e.get("id"))),
+        **({"read_scope": "target_subscription", "peered_subscriptions_outside_read_scope": sorted(outside_scope)}
+           if strict else {}),
     }
     summary = {**summarize(hosts, vms, hosts_read, vms_read and raw_nics is not None, raw_vnets is not None, vms_read),
                **exclusions.summary(excluded_hosts + excluded_vms, ("bastion_host", "virtual_machine"),
