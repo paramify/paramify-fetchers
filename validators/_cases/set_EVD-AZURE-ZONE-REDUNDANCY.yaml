@@ -1,0 +1,9 @@
+evidence_set: EVD-AZURE-ZONE-REDUNDANCY
+cases:
+  - name: compliant
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"in_scope_resources": 4, "regional_resources": 0, "resource_list_read": true, "resources_assessed": 4, "unknown_resources": 0, "zonal_resources": 0, "zone_redundant_resources": 4}}}'
+
+  - name: collection_failed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 1, "status": "failed"}, "payload": {}}'
