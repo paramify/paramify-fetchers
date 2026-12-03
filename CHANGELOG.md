@@ -198,17 +198,22 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
-- **`wiz_attack_surface_collection_complete`: the first validator on `EVD-WIZ-ATTACK-SURFACE`.** Asserts that the
-  run exited 0 *and* that `payload.status` reads `success`, which `fetchers/wiz/_shared/wiz_client.py` writes only
-  when Wiz returned at least one Attack Surface Management record. Both `success` and `partial_or_empty` exit 0, so
-  `exit_code` alone cannot tell a scanning tenant from a silent one — which is why this set gets its own
-  completeness validator rather than a line in `validators/common/collection_succeeded.yaml`. It asserts nothing
-  about posture. It fails on `partial_or_empty`, including for a genuinely clean estate: the fetcher cannot tell an
-  unexposed estate from an unlicensed or unscoped one, and an unknown must not read as compliant. The regex anchors
-  the status read inside `"payload": {` because `status` also appears in the envelope (derived from `exit_code`, so
-  `success` on every run that exits 0) and on every finding row; without the anchor `MATCH_GROUP` binds to the
-  envelope's and the validator passes on exactly the evidence it exists to catch. Seven behaviour cases in
-  `validators/_cases/`.
+- **Three validators on `EVD-WIZ-ATTACK-SURFACE`, the first on any Wiz evidence set.**
+  `wiz_attack_surface_no_findings_past_remediation_window` (configuration) requires
+  `analysis.open_past_window_by_severity` to hold no non-zero count, so no open Attack Surface
+  Management finding has outlived the remediation window for its severity. The windows are the
+  fetcher's own `WIZ_SLA_*_DAYS` settings and are written into the evidence as
+  `remediation_windows_days`, so the threshold sits beside the verdict instead of inside the regex.
+  `wiz_attack_surface_remediation_tracking_present` (integrity) is its mandatory partner: a
+  violation count of zero cannot tell "nothing is overdue" from "the key is gone", and the
+  set-level case file proves the partner is what catches the renamed key. The set's completeness
+  check is the shared `collection_succeeded`, which `EVD-WIZ-ATTACK-SURFACE` now lists.
+  A tenant with no exposed weaknesses passes all three, which is the right reading for a
+  findings-style collector. Nothing reads `payload.status`: `partial_or_empty` is written for any
+  empty result, and the cases where an empty result would be *suspect* — a missing
+  `read:attack_surface` scope, an ASM root field absent from the tenant schema, a null connection —
+  are all recorded as api_failures by `wiz_client.graphql`, so they exit non-zero and
+  `collection_succeeded` already catches them. 18 behaviour cases across three files.
 
 ## [0.8.0-beta] - 2026-11-30
 ### Changed
