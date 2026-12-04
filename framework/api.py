@@ -3403,6 +3403,7 @@ def list_manifests(root) -> List[dict]:
         platforms = discover_platforms(root)
     except Exception:
         pass
+    refresh_env(root)  # each summary validates: a ${env:} reference reads .env, as the run does
     summaries = [_manifest_summary(p, root, fetchers, platforms) for p in paths]
     return [s for s in summaries if s is not None]
 
@@ -4543,8 +4544,9 @@ def refresh_env(root: Path) -> List[str]:
     overrides: a line still empty when it ran (`OKTA_API_TOKEN=`) leaves the
     variable set to "", so a value typed in later would never be read. A
     non-empty export always wins; an empty .env value is never copied; a value
-    this function set earlier is refreshed. Called by `run`, `doctor` and
-    `validate` before they read anything.
+    this function set earlier is refreshed, and removed once `.env` holds it
+    empty or not at all, unless something else has replaced it since. Called
+    before anything that validates or runs a manifest reads os.environ.
 
     The variables .env assigns an explicit empty value (`VAR=`) are recorded
     for pattern-list references only, so their note says "empty" rather than
@@ -4554,23 +4556,26 @@ def refresh_env(root: Path) -> List[str]:
     path = env_file(root)
     # The words python-dotenv (1.2) accepts in its private _load_dotenv_disabled; the demo's offline guard sets it.
     disabled = os.environ.get("PYTHON_DOTENV_DISABLED", "").casefold() in {"1", "true", "t", "yes", "y"}
-    if disabled or not path.is_file():
-        patterns.set_dotenv_empty(())
-        return []
-    text = path.read_text()
+    text = "" if disabled or not path.is_file() else path.read_text()
     patterns.set_dotenv_empty(envgen.assigned_empty(text))
+    assigned = envgen.assigned(text)
+    for name, mine in list(_FILLED_FROM_DOTENV.items()):
+        if os.environ.get(name) == mine and not assigned.get(name):
+            del os.environ[name]
+        if os.environ.get(name) != mine:
+            del _FILLED_FROM_DOTENV[name]
     filled = []
-    for name, value in envgen.assigned(text).items():
+    for name, value in assigned.items():
         if value and (name in _FILLED_FROM_DOTENV or not (os.environ.get(name) or "").strip()):
             os.environ[name] = value
-            _FILLED_FROM_DOTENV.add(name)
+            _FILLED_FROM_DOTENV[name] = value
             filled.append(name)
     return filled
 
 
-# Names refresh_env set, as opposed to real exports: in a long-lived process (the TUI) they are
-# read again on every run, so a token rotated in .env is picked up.
-_FILLED_FROM_DOTENV: set = set()
+# {name: value} refresh_env set, as opposed to real exports: in a long-lived process (the TUI) they are
+# read again on every run, so a value rotated in .env is picked up and one cleared there stops applying.
+_FILLED_FROM_DOTENV: Dict[str, str] = {}
 
 
 def generate_env(root: Path, manifest: Mapping[str, Any], write: bool = False, path: Optional[Path] = None,

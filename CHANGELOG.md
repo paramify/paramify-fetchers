@@ -56,8 +56,9 @@ schemas and the `paramify` CLI — not the internal code.
     unset compose variable) runs with no patterns, so those notes are how you'd notice. `paramify env --write` writes
     a pattern list's variable commented out. An unset or empty target variable fails that target. Neither may read a
     secret's variable.
-  - `validate` reads `.env` as `run` does and notes how many patterns each referenced list holds, and which
-    variables target values come from.
+  - `validate`, the `manifest` commands, the manifest list and the TUI read `.env` as `run` does. A value later
+    cleared in `.env` stops applying at the next check, even in a TUI session left open. `validate` also notes how
+    many patterns each referenced list holds, and which variables target values come from.
   - `metadata.config_patterns` gives a pattern read from a reference the source `env`.
   - `paramify manifest exclude` and `unexclude` refuse a referenced list and point to `.env`; the TUI shows one
     read-only, with its variable. `describe` says a pattern list or string target field takes a reference.

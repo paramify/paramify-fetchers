@@ -169,7 +169,7 @@ def test_an_emptied_list_stays_empty_while_the_category_list_is_a_reference():
 
 def _dotenv_root(tmp_path: Path, monkeypatch) -> tuple:
     """A repo root whose .env alone holds the variable a target reads, and a manifest with that target."""
-    monkeypatch.setattr(api, "_FILLED_FROM_DOTENV", set())
+    monkeypatch.setattr(api, "_FILLED_FROM_DOTENV", {})
     monkeypatch.setenv("TUI_SUB", "x")  # set first, so the undo also removes what refresh_env sets
     monkeypatch.delenv("TUI_SUB")
     root = tmp_path / "repo"
@@ -226,7 +226,7 @@ def test_the_run_page_reads_a_target_variable_kept_in_dotenv_before_its_check(tm
             page = app.screen.query_one(RunPage)
             # The panel's own check read .env already; the run page must not lean on it.
             monkeypatch.delenv("TUI_SUB", raising=False)
-            api._FILLED_FROM_DOTENV.discard("TUI_SUB")
+            api._FILLED_FROM_DOTENV.pop("TUI_SUB", None)
             page.action_run_manifest()
             await pilot.pause()
             return isinstance(app.screen, ConfirmModal)

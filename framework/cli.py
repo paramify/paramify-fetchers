@@ -1948,6 +1948,7 @@ def _save_and_report(
         else:
             _err(f"Not written: {e}")
         raise typer.Exit(1)
+    api.refresh_env(root)  # a ${env:} reference reads a value kept in .env, as the run does
     errors = api.validate(manifest, root)
     if json_out:
         typer.echo(json.dumps({"ok": not errors, "path": str(path), "errors": errors, **(extra or {})}, indent=2))
@@ -1987,6 +1988,7 @@ def manifest_new(
         else:
             _err(f"Not created: {e}")
         raise typer.Exit(1)
+    api.refresh_env(root)
     errors = api.validate(api.read_manifest(path), root)
     if json_out:
         typer.echo(json.dumps({"ok": not errors, "path": str(path), "errors": errors}, indent=2))

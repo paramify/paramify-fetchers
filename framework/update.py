@@ -494,6 +494,7 @@ def user_manifests(root: Path) -> List[dict]:
         platforms = api.discover_platforms(root)
     except Exception:  # noqa: BLE001 (a broken tree still gets an update)
         pass
+    api.refresh_env(root)  # a ${env:} reference reads .env, as the run does
     for summary in api.list_manifests(root):
         path = Path(summary["path"])
         uses: List[str] = []

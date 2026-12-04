@@ -443,7 +443,7 @@ def test_refresh_env_honours_python_dotenv_disabled(tmp_path, monkeypatch):
 
 
 def test_a_value_rotated_in_dotenv_reaches_the_next_run_but_an_export_still_wins(tmp_path, monkeypatch):
-    monkeypatch.setattr(api, "_FILLED_FROM_DOTENV", set())
+    monkeypatch.setattr(api, "_FILLED_FROM_DOTENV", {})
     monkeypatch.setenv("EXPORTED_TOKEN", "from-shell")
     os.environ.pop("ROTATED_TOKEN", None)
     (tmp_path / ".env").write_text("ROTATED_TOKEN=first\nEXPORTED_TOKEN=from-file\n")
@@ -451,6 +451,19 @@ def test_a_value_rotated_in_dotenv_reaches_the_next_run_but_an_export_still_wins
     (tmp_path / ".env").write_text("ROTATED_TOKEN=second\nEXPORTED_TOKEN=from-file-2\n")
     api.refresh_env(tmp_path)  # a long-lived process (the TUI) running again
     assert (os.environ["ROTATED_TOKEN"], os.environ["EXPORTED_TOKEN"]) == ("second", "from-shell")
+
+
+def test_refresh_env_never_removes_an_export_or_a_value_replaced_since_it_filled_it(tmp_path, monkeypatch):
+    monkeypatch.setattr(api, "_FILLED_FROM_DOTENV", {})
+    monkeypatch.setenv("SHELL_PATTERNS", "rg:shell")
+    os.environ.pop("TYPED_TOKEN", None)
+    (tmp_path / ".env").write_text("SHELL_PATTERNS=rg:file\nTYPED_TOKEN=from-file\n")
+    api.refresh_env(tmp_path)
+    os.environ["TYPED_TOKEN"] = "typed-in"  # as the upload prompt sets it, after .env filled it
+    (tmp_path / ".env").write_text("SHELL_PATTERNS=\n")
+    api.refresh_env(tmp_path)
+    assert (os.environ["SHELL_PATTERNS"], os.environ["TYPED_TOKEN"], api._FILLED_FROM_DOTENV) == (
+        "rg:shell", "typed-in", {})
 
 
 # --------------------------------------------------------------------------- #

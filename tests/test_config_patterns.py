@@ -265,7 +265,7 @@ def test_the_tui_flags_a_referenced_list_holding_no_patterns(monkeypatch):
 
 
 def test_dotenv_empty_or_commented_or_none_means_no_patterns_and_says_which(tmp_path, monkeypatch):
-    monkeypatch.setattr(api, "_FILLED_FROM_DOTENV", set())
+    monkeypatch.setattr(api, "_FILLED_FROM_DOTENV", {})
     for var in ("MY_PATTERNS", "OTHER_PATTERNS"):
         monkeypatch.setenv(var, "x")  # so the undo also removes what refresh_env sets below
         monkeypatch.delenv(var)
@@ -283,6 +283,26 @@ def test_dotenv_empty_or_commented_or_none_means_no_patterns_and_says_which(tmp_
     merged = merged_config(fetcher(tmp_path), None, None, REF)
     assert (merged.errors, merged.values["exclusions"]) == ({}, "")
     assert merged.no_patterns == {"exclusions": ("MY_PATTERNS", "none")}
+
+
+@pytest.mark.parametrize("cleared, state", [("MY_PATTERNS=\n", "empty"), ("# MY_PATTERNS=\n", "unset"),
+                                            (None, "unset")])
+def test_a_pattern_variable_cleared_in_dotenv_stops_applying_in_a_long_lived_process(
+        tmp_path, monkeypatch, cleared, state):
+    monkeypatch.setattr(api, "_FILLED_FROM_DOTENV", {})
+    hold(monkeypatch, "MY_PATTERNS", None)
+    env = tmp_path / ".env"
+    env.write_text("MY_PATTERNS=rg:a\n")
+    api.refresh_env(tmp_path)
+    assert merged_config(fetcher(tmp_path), None, None, REF).values["exclusions"] == "rg:a"
+    if cleared is None:
+        env.unlink()
+    else:
+        env.write_text(cleared)
+    api.refresh_env(tmp_path)  # the TUI running again
+    assert "MY_PATTERNS" not in os.environ and api._FILLED_FROM_DOTENV == {}
+    merged = merged_config(fetcher(tmp_path), None, None, REF)
+    assert (merged.values["exclusions"], merged.no_patterns) == ("", {"exclusions": ("MY_PATTERNS", state)})
 
 
 @pytest.mark.parametrize("held, problem", [
@@ -887,7 +907,7 @@ def test_the_manifest_commands_refuse_a_reference_the_run_would(m_path, args, pr
 
 
 def test_validate_reads_a_reference_kept_in_dotenv(monkeypatch, tmp_path):
-    monkeypatch.setattr(api, "_FILLED_FROM_DOTENV", set())
+    monkeypatch.setattr(api, "_FILLED_FROM_DOTENV", {})
     for var in ("AZ_EXCL", "AZ_SUB"):
         monkeypatch.setenv(var, "x")
         monkeypatch.delenv(var)
@@ -909,12 +929,49 @@ def test_validate_reads_a_reference_kept_in_dotenv(monkeypatch, tmp_path):
             f"platforms.azure.config.resource_exclusions (no patterns: ${{env:AZ_EXCL}} is {state}) applies to 1 of "
             f"1 azure entries: azure_key_vault_configuration",
             "target values from ${env:}: AZ_SUB in 1 target"]
-    # A target's variable, unlike a list's, must be set.
-    monkeypatch.delenv("AZ_SUB")  # filled from .env above; refresh_env never takes a value back
+    # A target's variable, unlike a list's, must be set. Filled from .env above, it goes once .env drops it.
     (root / ".env").write_text("AZ_EXCL=rg:a\n# AZ_SUB=\n")
     code, out = cli("validate", str(path))
     assert (code, out["errors"]) == (1, [
         "azure_key_vault_configuration target[0]: subscription_id reads ${env:AZ_SUB}, which is unset or empty"])
+
+
+def test_every_command_that_validates_reads_a_target_variable_kept_in_dotenv(monkeypatch, tmp_path):
+    from framework import update
+
+    monkeypatch.setattr(api, "_FILLED_FROM_DOTENV", {})
+    hold(monkeypatch, "AZ_SUB", None)
+    root = tmp_path / "repo"
+    (root / "framework").mkdir(parents=True)
+    (root / "framework" / "schemas").symlink_to(REPO_ROOT / "framework" / "schemas")
+    (root / "manifests").mkdir()
+    monkeypatch.setattr(api, "find_repo_root", lambda *a, **k: root)
+    monkeypatch.setattr(api, "discover_fetchers", lambda _root: discover_fetchers(REPO_ROOT))
+    monkeypatch.setattr(api, "discover_platforms", lambda _root: discover_platforms(REPO_ROOT))
+    m = manifest("azure_key_vault_configuration")
+    api.set_output_dir(m, str(tmp_path / "evidence"))
+    api.add_target(m, "azure_key_vault_configuration", {"subscription_id": "${env:AZ_SUB}"})
+    path = root / "manifests" / "m.yaml"
+    path.write_text(json.dumps(m))  # JSON is YAML
+    (root / ".env").write_text("AZ_SUB=00000000-0000-0000-0000-000000000001\n")
+
+    def exported_nowhere():  # so each command has to read .env itself
+        os.environ.pop("AZ_SUB", None)
+        api._FILLED_FROM_DOTENV.clear()
+        assert api.validate(m, root) == [
+            "azure_key_vault_configuration target[0]: subscription_id reads ${env:AZ_SUB}, which is unset or empty"]
+
+    exported_nowhere()
+    code, out = cli("manifest", "set-target", "azure_key_vault_configuration", "0", "subscription_id=${env:AZ_SUB}",
+                    "-f", str(path))
+    assert (code, out["errors"]) == (0, [])
+    exported_nowhere()
+    [summary] = api.list_manifests(root)
+    assert (summary["issues"], summary["runnable"]) == (0, True)
+    exported_nowhere()
+    monkeypatch.setattr(api, "list_manifests", lambda _root: [{"path": str(path)}])  # it reads .env itself
+    [mine] = update.user_manifests(root)
+    assert mine["errors_now"] == []
 
 
 def test_set_platform_config_writes_a_patterns_field_as_a_list(m_path):
