@@ -312,6 +312,21 @@ schemas and the `paramify` CLI — not the internal code.
   reads as a serial one. Default `1`; `paramify validate` notes the setting when the manifest has only one
   category.
 
+### Added
+
+- **`azure_dns_resolver_policy` fetcher.** Reads each Azure DNS security policy (DNS resolver policy) with its
+  security rules, linked virtual networks and diagnostic settings, and every virtual network in the subscription.
+  Counts enabled rules by action, policies with an enabled Block rule, policies blocking Azure's threat-intelligence
+  list (AzureDnsThreatIntel, visible only through the 2025-10-01-preview API; the fetcher falls back to 2025-05-01
+  and leaves those fields null where a cloud doesn't serve the preview), virtual networks no blocking policy covers,
+  and policies whose query logs go nowhere. Enabled Allow and Alert rules of higher priority that may let any of a
+  Block rule's domains through are named in `possibly_overridden_by`; the Block rule's `takes_effect` and the coverage
+  it feeds read null only when they might let all of its domains through (one matches the root `.`, one's domains
+  can't be seen, or together they cover every known blocked domain). An Allow rule on named internal domains above a
+  threat-intelligence Block leaves it in effect. Only virtual network links that finished provisioning count, and with
+  the policy list unread, each network's coverage is null. Domain lists are counted, not copied. Takes
+  `resource_exclusions`. Mapped to KSI-CNA-RNT and KSI-MLA-LET.
+
 ## [0.8.0-beta] - 2026-11-30
 ### Changed
 
