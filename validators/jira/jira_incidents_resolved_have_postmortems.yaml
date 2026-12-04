@@ -5,12 +5,14 @@ role: configuration
 source: paramify
 statement: >-
   Every resolved incident that needs a post-mortem has one (a linked post-mortem ticket or a filled
-  post-mortem field), and no incident has a check that could not run because a read failed. Which
-  incidents need one is the collector's setting (required severities, no-post-mortem resolutions).
-  A window with no incidents passes: no incident means nothing to review. Fails when the summary is
-  null (the search did not finish or hit the cap).
-regex: '"resolved_without_postmortem":\s*(?<resolved_without_postmortem>\d+),[\s\S]*?"incidents_with_unknown_checks":\s*(?<incidents_with_unknown_checks>\d+)'
-rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0; MATCH_GROUP[2] EQUALS 0
+  post-mortem field), so summary.resolved_without_postmortem is 0. Which incidents need one is the
+  collector's setting (required severities, no-post-mortem resolutions). A window with no incidents
+  passes: no incident means nothing to review. Fails when the summary is null (the search did not
+  finish or hit the cap). Does NOT assert anything about an incident whose post-mortem could not be
+  read (summary.incidents_with_unknown_checks); that run is incomplete, and collection_succeeded
+  fails it. Does not check whether the collection run succeeded; collection_succeeded does.
+regex: '"resolved_without_postmortem":\s*(?<resolved_without_postmortem>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
 validation_rules:
 - regexOperation:
     type: MATCH_COUNT
@@ -21,13 +23,6 @@ validation_rules:
 - regexOperation:
     type: MATCH_GROUP
     groupNumber: 1
-  criteria: EQUALS
-  value:
-    type: CUSTOM_TEXT
-    customText: '0'
-- regexOperation:
-    type: MATCH_GROUP
-    groupNumber: 2
   criteria: EQUALS
   value:
     type: CUSTOM_TEXT

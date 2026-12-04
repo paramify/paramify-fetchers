@@ -5,8 +5,12 @@ role: integrity
 source: paramify
 statement: >-
   The incident summary carries its findings rollup (summary.findings as an object), so the
-  violation counts in jira_incident_action_items_tracked and jira_incidents_reported_on_time read a
-  real rollup. Fails when the rollup is null (the search did not finish) or renamed.
+  violation counts that read it have a real rollup to read: jira_incidents_detected_time_recorded,
+  jira_incidents_report_time_measurable, jira_incidents_report_times_parseable,
+  jira_incidents_initial_report_due_set, jira_incidents_report_deadlines_parseable,
+  jira_incident_postmortems_have_action_items, jira_incident_action_items_assigned and
+  jira_incident_action_items_not_overdue. Fails when the rollup is null (the search did not
+  finish) or renamed.
 regex: '"findings":\s*\{'
 rules_summary: MATCH_COUNT NOT_EQUALS 0
 validation_rules:

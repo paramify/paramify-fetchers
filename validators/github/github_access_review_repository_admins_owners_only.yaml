@@ -4,18 +4,19 @@ type: AUTOMATED
 role: configuration
 source: paramify
 statement: >-
-  github_access_review read every in-scope repository's collaborators with no partial failure
-  (summary.not_collected is empty and at least one repository was collected), and no repository
-  has an admin other than an organization owner, directly or through a team
-  (summary.repositories_with_non_owner_admins is empty). Admin on a repository can change its branch
-  protection, secrets and collaborators, so holding it only through the owner role keeps that right
-  with the few accounts reviewed as owners. Fails when a repository could not be read or none was
-  collected. Supports KSI-IAM-ELP. Does NOT check write access, organization roles that grant admin
-  on every repository (summary.organization_wide_write_or_admin), repositories outside the
-  configured filter, or whether a delegated admin is approved, so an approved delegation still
-  fails. Does not check whether the collection run succeeded; collection_succeeded does.
+  github_access_review read the collaborators of at least one in-scope repository (a repository has
+  collected true), and no repository has an admin other than an organization owner, directly or
+  through a team (summary.repositories_with_non_owner_admins is empty). Admin on a repository can
+  change its branch protection, secrets and collaborators, so holding it only through the owner role
+  keeps that right with the few accounts reviewed as owners. Fails when no repository was collected.
+  Supports KSI-IAM-ELP. Does NOT check write access, organization roles that grant admin on every
+  repository (summary.organization_wide_write_or_admin), repositories outside the configured filter,
+  repositories that could not be read (summary.not_collected lists them, and that run exits 1, so
+  collection_succeeded fails it), or whether a delegated admin is approved, so an approved
+  delegation still fails. Does not check whether the collection run succeeded; collection_succeeded
+  does.
 
-regex: '"partial_failure":\s*false\b[\s\S]*?"repositories_with_non_owner_admins":\s*\[\s*\][\s\S]*?"not_collected":\s*\[\s*\][\s\S]*?"collected":\s*true\b'
+regex: '"repositories_with_non_owner_admins":\s*\[\s*\][\s\S]*?"collected":\s*true\b'
 rules_summary: MATCH_COUNT NOT_EQUALS 0
 validation_rules:
   - regexOperation: { type: MATCH_COUNT }

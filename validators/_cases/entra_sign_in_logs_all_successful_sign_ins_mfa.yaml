@@ -18,8 +18,9 @@ cases:
     note: 'Empty lookback: null, not a vacuous pass.'
     artifact: '{"metadata":{"evidence_set":{"reference_id":"EVD-AZURE-ENTRA-SIGN-IN-LOGS"},"exit_code":0,"status":"success"},"payload":{"metadata":{"api_failures":[],"partial_failure":false},"results":{"workspaces":[{"name":"example-workspace","service_principal_sign_in_logs_table_present":true,"sign_in_logs_table_present":true}]},"summary":{"all_successful_sign_ins_multi_factor":null,"lookback_days":30,"multi_factor_percentage":100,"phishing_resistant_percentage":40,"service_principal_failed":1,"service_principal_principals_signed_in":3,"service_principal_sign_in_logs_read":true,"service_principal_sign_ins":250,"service_principal_succeeded":249,"sign_in_logs_read":true,"sign_ins":120,"sign_ins_succeeded":0,"succeeded_multi_factor":0,"succeeded_single_factor":0,"users_with_single_factor_success":0,"workspaces_with_service_principal_sign_in_logs":1,"workspaces_with_sign_in_logs":1}},"schema_version":"1.0"}'
 
-  - name: partial_failure
-    expect: FAIL
+  - name: partial_failure_posture_clean
+    expect: PASS
+    note: 'Run health is the collection validator''s job: the run exits 1, and the set-level case fails on it.'
     artifact: '{"metadata":{"evidence_set":{"reference_id":"EVD-AZURE-ENTRA-SIGN-IN-LOGS"},"exit_code":0,"status":"success"},"payload":{"metadata":{"api_failures":[],"partial_failure":true},"results":{"workspaces":[{"name":"example-workspace","service_principal_sign_in_logs_table_present":true,"sign_in_logs_table_present":true}]},"summary":{"all_successful_sign_ins_multi_factor":true,"lookback_days":30,"multi_factor_percentage":100,"phishing_resistant_percentage":40,"service_principal_failed":1,"service_principal_principals_signed_in":3,"service_principal_sign_in_logs_read":true,"service_principal_sign_ins":250,"service_principal_succeeded":249,"sign_in_logs_read":true,"sign_ins":120,"sign_ins_succeeded":110,"succeeded_multi_factor":110,"succeeded_single_factor":0,"users_with_single_factor_success":0,"workspaces_with_service_principal_sign_in_logs":1,"workspaces_with_sign_in_logs":1}},"schema_version":"1.0"}'
 
   - name: renamed

@@ -11,16 +11,26 @@ schemas and the `paramify` CLI — not the internal code.
 ## [Unreleased]
 ### Added
 
-- **Fourteen validators for six evidence sets that had none.** Jira incident post-mortems:
-  `jira_incidents_resolved_have_postmortems`, `jira_incident_action_items_tracked`, `jira_incidents_reported_on_time`
-  and `jira_incident_findings_rollup_present`. Jira site inventory: `jira_site_projects_have_leads` and
-  `jira_site_open_issues_assigned`. Jira remediation items: `jira_remediation_open_items_owned_and_dated` and
-  `jira_remediation_no_open_items_overdue`, which fail on an empty selection. Entra sign-in logs:
-  `entra_sign_in_logs_all_successful_sign_ins_mfa` and `entra_sign_in_logs_service_principal_sign_ins_read`. Azure zone
-  redundancy: `azure_zone_redundancy_capable_resources_all_zone_redundant` and
-  `azure_zone_redundancy_resources_in_zone_regions`. GitHub access review:
-  `github_access_review_no_outside_collaborators_with_write` and `github_access_review_repository_admins_owners_only`.
-  `collection_succeeded` and `azure_collection_succeeded` now also cover these six sets.
+- **Twenty-eight validators for six evidence sets that had none.** Each validator checks one condition.
+  Jira incident post-mortems: `jira_incidents_resolved_have_postmortems` and `jira_incident_findings_rollup_present`.
+  Seven validators check report timing, one for each summary count: `jira_incidents_none_reported_late`,
+  `jira_incidents_initial_reports_not_late`, `jira_incidents_initial_reports_recorded_by_due`,
+  `jira_incidents_no_status_update_overdue`, `jira_incidents_reported_by_final_due`,
+  `jira_incidents_last_report_by_final_due` and `jira_incidents_category_targets_met`. Five validators fail when the
+  report timing of an incident cannot be measured: `jira_incidents_detected_time_recorded`,
+  `jira_incidents_report_time_measurable`, `jira_incidents_report_times_parseable`,
+  `jira_incidents_initial_report_due_set` and `jira_incidents_report_deadlines_parseable`. Three validators check
+  post-mortem action items: `jira_incident_postmortems_have_action_items`, `jira_incident_action_items_assigned` and
+  `jira_incident_action_items_not_overdue`. Jira site inventory: `jira_site_projects_have_leads` and
+  `jira_site_open_issues_assigned`. Jira remediation items: `jira_remediation_open_items_assigned`,
+  `jira_remediation_open_items_have_due_date` and `jira_remediation_no_open_items_overdue`. An empty selection fails
+  the first and the last. Entra sign-in logs: `entra_sign_in_logs_all_successful_sign_ins_mfa` and
+  `entra_sign_in_logs_service_principal_sign_ins_read`. Azure zone redundancy:
+  `azure_zone_redundancy_capable_resources_all_zone_redundant` and `azure_zone_redundancy_resources_in_zone_regions`.
+  GitHub access review: `github_access_review_no_outside_collaborators_with_write` and
+  `github_access_review_repository_admins_owners_only`. The posture validators do not check run health.
+  `collection_succeeded` and `azure_collection_succeeded` now also cover these six sets, and they fail a run that
+  did not read everything.
 
 ### Added
 

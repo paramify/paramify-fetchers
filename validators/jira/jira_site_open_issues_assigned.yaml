@@ -4,11 +4,11 @@ type: AUTOMATED
 role: configuration
 source: paramify
 statement: >-
-  Every open issue in the collected sample has an assignee, so tracked work has an owner. Passes when
-  the sample holds no issue (nothing open to assign). Fails when the issues summary is null (the
-  search failed or hit the cap).
-regex: '"issues":\s*\{\s*"total":\s*(?<issues_total>\d+),\s*"open":\s*(?<issues_open>\d+),\s*"resolved":\s*(?<issues_resolved>\d+),\s*"open_unassigned":\s*(?<open_unassigned>\d+)'
-rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[4] EQUALS 0
+  Every open issue in the collected sample has an assignee, so tracked work has an owner
+  (summary.issues.open_unassigned is 0). Passes when the sample holds no issue (nothing open to
+  assign). Fails when the issues summary is null (the search failed or hit the cap).
+regex: '"issues":\s*\{[^{}]*?"open_unassigned":\s*(?<open_unassigned>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
 validation_rules:
 - regexOperation:
     type: MATCH_COUNT
@@ -18,7 +18,7 @@ validation_rules:
     customText: '0'
 - regexOperation:
     type: MATCH_GROUP
-    groupNumber: 4
+    groupNumber: 1
   criteria: EQUALS
   value:
     type: CUSTOM_TEXT

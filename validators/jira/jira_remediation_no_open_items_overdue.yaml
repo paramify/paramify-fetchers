@@ -5,11 +5,13 @@ role: configuration
 source: paramify
 statement: >-
   At least one remediation item was selected and no open item is past its due date, so findings are
-  being resolved on schedule. Risk-accepted items that are closed are not open and do not count. An
-  empty selection fails. Fails when the summary counts are null (the search did not finish, hit the
-  cap, or the due-date field could not be resolved).
-regex: '"total":\s*(?<total>[1-9]\d*),\s*"open":\s*(?<open>\d+),\s*"closed":\s*(?<closed>\d+),\s*"open_overdue":\s*(?<open_overdue>\d+),\s*"open_unassigned":\s*(?<open_unassigned>\d+),\s*"open_without_due_date":\s*(?<open_without_due_date>\d+),\s*"open_due_date_unparseable":\s*(?<open_due_date_unparseable>\d+)'
-rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[4] EQUALS 0
+  being resolved on schedule (summary.open_overdue is 0). Risk-accepted items that are closed are
+  not open and do not count. An empty selection fails. Fails when the summary counts are null (the
+  search did not finish, hit the cap, or the due-date field could not be resolved). Does NOT assert
+  that open items have an owner (jira_remediation_open_items_assigned) or a due date
+  (jira_remediation_open_items_have_due_date): an item with no due date is not overdue.
+regex: '"total":\s*[1-9]\d*,[\s\S]*?"open_overdue":\s*(?<open_overdue>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
 validation_rules:
 - regexOperation:
     type: MATCH_COUNT
@@ -19,7 +21,7 @@ validation_rules:
     customText: '0'
 - regexOperation:
     type: MATCH_GROUP
-    groupNumber: 4
+    groupNumber: 1
   criteria: EQUALS
   value:
     type: CUSTOM_TEXT

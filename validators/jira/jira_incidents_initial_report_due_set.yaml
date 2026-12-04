@@ -1,0 +1,23 @@
+key: jira_incidents_initial_report_due_set
+name: 'Jira Incidents: Every Reportable Incident Has an Initial Report Due Time'
+type: AUTOMATED
+role: configuration
+source: paramify
+statement: >-
+  Every incident marked as reportable has an initial report due time to judge its report against
+  (no initial_report_due_not_set finding). Applies to the due_date_field report rule with
+  reportable values configured. Counts the findings rollup, so it passes when no incident was
+  collected; jira_incident_findings_rollup_present proves the rollup was there to read. Does NOT
+  assert that the initial report was on time (jira_incidents_initial_reports_not_late and
+  jira_incidents_initial_reports_recorded_by_due check that).
+regex: '"initial_report_due_not_set":\s*[1-9]'
+rules_summary: MATCH_COUNT EQUALS 0
+validation_rules:
+- regexOperation:
+    type: MATCH_COUNT
+  criteria: EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+evidence_sets:
+- EVD-JIRA-INCIDENT-POSTMORTEMS

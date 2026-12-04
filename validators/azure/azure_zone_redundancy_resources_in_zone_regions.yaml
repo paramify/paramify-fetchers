@@ -4,19 +4,20 @@ type: AUTOMATED
 role: configuration
 source: paramify
 statement: >-
-  azure_zone_redundancy found at least one in-scope resource, read the region list and the resource
-  list, and counted 0 in-scope resources in a region without availability zones
-  (summary.resources_in_regions_without_zone_support is 0), so every resource can be spread across
-  zones. Fails when no resource is in scope or either list could not be read. Supports KSI-CNA-OFA.
+  azure_zone_redundancy read the region list and the resource list, and counted 0 in-scope resources
+  in a region without availability zones (summary.resources_in_regions_without_zone_support is 0),
+  so every resource can be spread across zones. Fails when either list could not be read: the count
+  is null when the resource list was not read, and 0 when the region list was not read, so
+  region_support_read must be true. Passes when no resource is in scope;
+  azure_zone_redundancy_capable_resources_all_zone_redundant fails that case. Supports KSI-CNA-OFA.
   Does NOT prove that the resources are zone redundant
   (azure_zone_redundancy_capable_resources_all_zone_redundant checks that), that the system spans
   more than one region, or anything about resources in a region Azure did not list
   (summary.resources_in_unlisted_regions). Does not check whether the collection run succeeded;
   azure_collection_succeeded does.
 
-# Sorted keys in the summary: in_scope_resources < region_support_read < resource_list_read <
-# resources_in_regions_without_zone_support. in_scope_resources appears only in the summary.
-regex: '"in_scope_resources":\s*[1-9]\d*[\s\S]*?"region_support_read":\s*true\b[\s\S]*?"resource_list_read":\s*true\b[\s\S]*?"resources_in_regions_without_zone_support":\s*(?<resources_in_regions_without_zone_support>\d+)'
+# Sorted keys in the summary: region_support_read < resources_in_regions_without_zone_support.
+regex: '"region_support_read":\s*true\b[\s\S]*?"resources_in_regions_without_zone_support":\s*(?<resources_in_regions_without_zone_support>\d+)'
 rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
 validation_rules:
   - regexOperation: { type: MATCH_COUNT }
