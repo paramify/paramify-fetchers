@@ -69,30 +69,53 @@ def repo_record(client, org, repo, owners, outsiders):
     }
 
 
+def collaborator_roles(rows):
+    if rows is None:
+        return None
+    return sorted(
+        ({"login": row.get("login"), "role": role_of(row), "access": access_of(row)} for row in rows),
+        key=lambda person: (person["login"] or "").lower(),
+    )
+
+
 def repository_collaborators(client, org, repo):
     """Effective roles from the repository API, with no claim about how access was granted."""
     name = repo["name"]
     visibility = repo.get("visibility")
-    collaborators = client.paginate_required(f"repos/{org}/{name}/collaborators", {"affiliation": "all"})
+    path = f"repos/{org}/{name}/collaborators"
+    collaborators = collaborator_roles(client.paginate_required(path, {"affiliation": "all"}))
+    outsiders = collaborator_roles(client.paginate_required(path, {"affiliation": "outside"}))
+    outside_complete = outsiders is not None
+    if outside_complete and any(not person["login"] or person["access"] is None for person in outsiders):
+        client.fail(f"GET {path} (affiliation=outside)", "UnknownCollaboratorRole",
+                    "an outside collaborator has no login or classifiable access", "partial_failure")
+        outside_complete = False
     return {
         "repository": name,
         "visibility": visibility,
-        "collected": collaborators is not None,
+        "collected": collaborators is not None and outside_complete,
         "enterprise_members_have_read_via_internal_visibility": (
             visibility == "internal" if visibility in ("internal", "private", "public") else None
         ),
         "collaborators_total": None if collaborators is None else len(collaborators),
-        "collaborators": None if collaborators is None else sorted(
-            ({"login": c.get("login"), "role": role_of(c), "access": access_of(c)} for c in collaborators),
-            key=lambda person: (person["login"] or "").lower(),
-        ),
+        "collaborators": collaborators,
+        "outside_collaborators": outsiders,
+        "outside_collaborators_complete": outside_complete,
     }
 
 
 def collect_repository_access(client, login, repos):
     records = [repository_collaborators(client, login, repo) for repo in repos]
+    incomplete = [record["repository"] for record in records if not record["collected"]]
+    outside_logins = outside_writers = None
+    if records and not incomplete:
+        outsiders = [person for record in records for person in record["outside_collaborators"]]
+        outside_logins = sorted({person["login"].lower() for person in outsiders})
+        outside_writers = sorted({person["login"].lower() for person in outsiders
+                                  if person["access"] in ("write", "admin")})
     return {
         "metadata": {
+            "outside_collaborator_source": "repository_affiliation_outside",
             "organization_roles_available": None,
             "pending_invitations_available": None,
         },
@@ -100,18 +123,18 @@ def collect_repository_access(client, login, repos):
             "owners": None,
             "owners_total": None,
             "members_total": None,
-            "outside_collaborators_total": None,
-            "outside_collaborators_with_write": None,
+            "outside_collaborators_total": None if outside_logins is None else len(outside_logins),
+            "outside_collaborators_with_write": outside_writers,
             "pending_invitations": None,
             "teams_total": None,
             "teams_with_admin": None,
             "repositories_with_non_owner_admins": None,
             "organization_role_holders": None,
             "organization_wide_write_or_admin": None,
-            "not_collected": [record["repository"] for record in records if not record["collected"]],
+            "not_collected": incomplete,
         },
         "members": None,
-        "outside_collaborators": None,
+        "outside_collaborators": outside_logins,
         "pending_invitations": None,
         "teams": None,
         "organization_roles": None,

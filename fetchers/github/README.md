@@ -124,9 +124,12 @@ With repository Metadata (read), it returns each repository's visibility
 and the effective roles GitHub exposes in its collaborator list. Internal
 visibility also grants enterprise members read access, so the collaborator
 list alone cannot enumerate every reader. The API does not distinguish
-which level granted each permission. Organization membership, owners,
-teams, invitations and organization roles stay unknown, so the existing
-owner-only and outside-collaborator Validators do not apply to this mode.
+which level granted each permission. A separate repository request with
+`affiliation=outside` supplies the outside-collaborator Validator's input,
+including Maintain as write access. Any incomplete repository read or
+unclassified outside role leaves that Validator's input unknown.
+Organization membership, owners, teams, invitations and organization roles
+stay unknown, so the owner-only Validator still requires the fuller evidence.
 
 `non_user_credentials` reads installed apps, fine-grained tokens and
 organization Actions secrets across the whole organization; a `repositories`

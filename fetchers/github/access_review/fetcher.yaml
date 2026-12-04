@@ -62,10 +62,10 @@ config_schema:
     default: false
     env: GITHUB_REPOSITORY_ONLY
     description: >-
-      Requires an explicit repositories list. Reads repository visibility and
-      effective collaborator roles using repository Metadata (read). Skips
-      organization membership, owners, invitations, teams and roles. The
-      organization-wide checks require the default collection mode.
+      Requires an explicit repositories list. Reads repository visibility,
+      effective roles visible to the token, and GitHub's outside collaborator
+      view using repository Metadata (read). Organization membership, owners,
+      invitations, teams and roles are not collected in this mode.
   include_organization_roles:
     type: boolean
     required: false

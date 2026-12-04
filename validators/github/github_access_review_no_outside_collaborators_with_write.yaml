@@ -9,6 +9,8 @@ statement: >-
   member, has write or admin access to any of them (summary.outside_collaborators_with_write is
   empty). Outside collaborators fall outside the organization's identity provider and its account
   lifecycle, so write access stays with managed accounts. Fails when no repository was collected.
+  In repository-only mode the input comes from GitHub's outside-collaborator listing for each
+  selected repository. A missing or unclassifiable result cannot satisfy the check.
   Supports KSI-IAM-ELP and KSI-IAM-AAM. Does NOT check read access by outside collaborators,
   members' rights, repositories outside the configured filter, pending invitations, or repositories
   that could not be read (summary.not_collected lists them, and that run exits 1, so
