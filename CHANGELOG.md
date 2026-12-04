@@ -41,6 +41,20 @@ schemas and the `paramify` CLI — not the internal code.
   every host.
 
 ### Added
+- **`aws_inspector_findings_report` 0.1.0: every active Inspector finding as one CSV, linked to Inventory.**
+  - Covers EC2 instances (package and network reachability findings), ECR images, Lambda functions and Lambda code
+    in one account and region, for a Paramify VULNERABILITY assessment through `paramify issues upload`.
+  - The `Resource ARN` column holds the ARN that `aws_config_inventory` writes for the same resource: the instance
+    ARN built from Inspector's instance ID, the Lambda function ARN without its version qualifier, and the ECR
+    repository ARN for an image finding (the digest and tags stay in their own columns). The fetcher declares it as
+    `pipeline.asset_id_field` with `id_scheme: aws-arn`. `Finding ARN` is the row identity.
+  - `scan_types` names the scan types to collect. Empty collects each enabled scan type and skips each disabled scan
+    type. A scan type in a different status (for example `SUSPENDED`) fails the run with no report. Paramify would
+    otherwise close its open issues. A named scan type that is not enabled, or no enabled scan type at all, also fails
+    the run with no report.
+  - All or nothing: any failed call or page, or an unexpected resource ID, writes no report and exits non-zero.
+  - Shares its client, pagination, finding queries and atomic CSV publication with the Inspector ECR fetchers
+    (`fetchers/aws/_shared/inspector_common.py`). Their output does not change.
 - **CrowdStrike pipeline pair: `crowdstrike_host_inventory` and `crowdstrike_spotlight_vulnerability_report` 0.1.0.**
   - `crowdstrike_host_inventory` (`kind: inventory`) lists every host that runs the Falcon sensor, one record each,
     keyed by the Falcon host ID (`device_id`, lowercase). New ID scheme `crowdstrike-device-id`.
