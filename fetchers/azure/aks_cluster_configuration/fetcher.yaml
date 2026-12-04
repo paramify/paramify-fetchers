@@ -109,7 +109,7 @@ evidence_set:
   reference_id: EVD-AZURE-AKS-CONFIG
   name: Azure Kubernetes Service Cluster Configuration
   instructions: |
-    Script: azure/aks_cluster_configuration/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/aks_cluster_configuration/fetcher.py
 
     Access: Reader on the subscription.
 

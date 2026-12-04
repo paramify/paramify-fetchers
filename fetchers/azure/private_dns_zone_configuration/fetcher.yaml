@@ -98,7 +98,7 @@ evidence_set:
   reference_id: EVD-AZURE-PRIVATE-DNS-ZONE-CONFIG
   name: Azure Private DNS Zone Configuration
   instructions: |
-    Script: azure/private_dns_zone_configuration/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/private_dns_zone_configuration/fetcher.py
 
     Access: Reader on the subscription, which includes Microsoft.Network/privateEndpoints/privateDnsZoneGroups/read. Optional: Reader on the other subscriptions the zones serve; without it, their virtual networks, endpoints and zone groups cannot be read, so links to them read not_visible and records they would back read unverified.
 

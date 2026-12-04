@@ -67,7 +67,7 @@ evidence_set:
   reference_id: EVD-AZURE-DEVOPS-PIPELINES
   name: Azure DevOps Pipelines
   instructions: |
-    Script: azure/devops_pipelines/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/devops_pipelines/fetcher.py
 
     Access: A personal access token for the organization with Build (Read), Code (Read), Test Management (Read), Project and Team (Read), Release (Read) and Environment (Read & manage), since Azure DevOps has no read-only environment scope and the fetcher only reads; or an Entra identity in the organization with read access to each project, such as the project Readers group. A refused call names the missing scope; without access to a project, its pipelines, environments and repositories are left out (see not_collected).
 

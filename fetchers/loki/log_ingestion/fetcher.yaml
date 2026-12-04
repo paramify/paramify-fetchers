@@ -72,7 +72,7 @@ evidence_set:
     For each expected log source, the lines and streams Loki received in a recent window and the time of its newest
     line, with no log content copied.
   instructions: |
-    Script: loki/log_ingestion/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/loki/log_ingestion/fetcher.py
 
     Access: Network access to Loki's query API (or the gateway in front of it), with the tenant set when Loki is multi-tenant. Loki has no authentication of its own; set the optional token only when a proxy in front of it requires one. Every call is a GET.
 

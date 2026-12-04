@@ -35,7 +35,7 @@ evidence_set:
   reference_id: EVD-AWS-EC2-INVENTORY
   name: AWS EC2 Instance Inventory
   instructions: |
-    Script: aws/ec2_instance_inventory/fetcher.sh
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/ec2_instance_inventory/fetcher.sh
 
     Access: AmazonEC2ReadOnlyAccess or equivalent read-only permissions on the target account.
 

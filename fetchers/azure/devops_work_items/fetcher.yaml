@@ -345,7 +345,7 @@ evidence_set:
   reference_id: EVD-AZURE-DEVOPS-WORK-ITEMS
   name: Azure DevOps Work Items
   instructions: |
-    Script: azure/devops_work_items/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/devops_work_items/fetcher.py
 
     Access: A personal access token for the organization with Work Items, Code, and Project and Team (all Read), or an Entra identity that is a reader in each project.
 

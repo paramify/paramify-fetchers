@@ -114,7 +114,7 @@ evidence_set:
   reference_id: EVD-AZURE-ENDPOINT-AVAILABILITY
   name: Azure Endpoint Availability
   instructions: |
-    Script: azure/endpoint_availability/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/endpoint_availability/fetcher.py
 
     Access: Reader on the subscription, which includes reading Azure Monitor metrics.
 

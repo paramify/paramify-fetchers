@@ -35,4 +35,4 @@ ksis:
 evidence_set:
   reference_id: EVD-OKTA-KSI-IAM-05
   name: Okta Least Privilege
-  instructions: 'Script: okta/least_privilege/fetcher.py. Uses Okta APIs to identify admins and summarize privileged access. Output: okta_least_privilege.json'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/okta/least_privilege/fetcher.py. Uses Okta APIs to identify admins and summarize privileged access. Output: okta_least_privilege.json'

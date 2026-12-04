@@ -57,7 +57,7 @@ evidence_set:
   reference_id: EVD-AZURE-ENTRA-CA-POLICIES
   name: Microsoft Entra ID Conditional Access Policies
   instructions: |
-    Script: azure/entra_conditional_access_policies/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/entra_conditional_access_policies/fetcher.py
 
     Access: Microsoft Graph application permission Policy.Read.All. Optional: Organization.Read.All; without it, the tenant's name and domain read null.
 

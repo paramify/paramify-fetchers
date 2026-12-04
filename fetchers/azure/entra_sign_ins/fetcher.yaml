@@ -78,7 +78,7 @@ evidence_set:
   reference_id: EVD-AZURE-ENTRA-SIGN-INS
   name: Microsoft Entra ID Sign-ins (MFA, Methods, Conditional Access and Risk)
   instructions: |
-    Script: azure/entra_sign_ins/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/entra_sign_ins/fetcher.py
 
     Access: Microsoft Graph AuditLog.Read.All and an Entra ID P1 or P2 licence. Optional: Policy.Read.ConditionalAccess (or Policy.Read.All); without it, Graph leaves out which Conditional Access policies applied to each sign-in and they read null. Optional: Organization.Read.All; without it, no tenant name or domain is recorded. Risk levels need Entra ID P2; without it the risky sign-in figures read null.
 

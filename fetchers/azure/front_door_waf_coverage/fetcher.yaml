@@ -116,7 +116,7 @@ evidence_set:
   reference_id: EVD-AZURE-FRONTDOOR-WAF-COVERAGE
   name: Azure Front Door WAF Coverage
   instructions: |
-    Script: azure/front_door_waf_coverage/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/front_door_waf_coverage/fetcher.py
 
     Access: Reader on the subscription.
     Azure Government: when AZURE_AUTHORITY_HOST is login.microsoftonline.us, the fetcher reads Microsoft.Cdn from management.usgovcloudapi.net with API version 2025-12-01, because Azure Government does not offer the public-cloud versions yet. The evidence records the version actually used. That version does not return a security policy's routes or whether it applies to the whole profile, so: a host-route that an association lists by host still reads as domain scope, even if that association is limited to some routes or a route-scope association overrides it; and a host-route that no association lists by host reads as unknown scope (protected null, not counted as protected or unprotected) instead of none, because a route-scope or profile-level policy may cover it. While any host-route is unknown, the protected and unprotected counts and their reasons read null, since each would only be a lower bound.

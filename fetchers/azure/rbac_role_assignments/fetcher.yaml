@@ -112,7 +112,7 @@ evidence_set:
   reference_id: EVD-AZURE-RBAC-ASSIGNMENTS
   name: Azure RBAC Role Assignments
   instructions: |
-    Script: azure/rbac_role_assignments/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/rbac_role_assignments/fetcher.py
 
     Access: Reader on the subscription; a custom role also needs roleAssignmentScheduleInstances/read, roleEligibilityScheduleInstances/read and roleManagementPolicyAssignments/read under Microsoft.Authorization, or the run fails not_authorized. Optional: Entra ID P2 or ID Governance in the tenant for Privileged Identity Management (PIM); without it, nothing is eligible (eligible means a user, group or app can activate a role on demand through PIM) and every grant reads permanent (no end date).
 

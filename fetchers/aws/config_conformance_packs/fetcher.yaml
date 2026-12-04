@@ -44,7 +44,7 @@ evidence_set:
   reference_id: EVD-CONFIG-PACKS
   name: AWS Config Conformance Packs
   instructions: |
-    Script: aws/config_conformance_packs/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/config_conformance_packs/fetcher.py
 
     Access: sts:GetCallerIdentity, config:DescribeConformancePacks, config:DescribeConformancePackStatus, config:DescribeConformancePackCompliance, config:DescribeConfigRules, config:GetConformancePackComplianceSummary and config:GetConformancePackComplianceDetails.
 

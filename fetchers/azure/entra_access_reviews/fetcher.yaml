@@ -61,7 +61,7 @@ evidence_set:
   reference_id: EVD-AZURE-ENTRA-ACCESS-REVIEWS
   name: Microsoft Entra ID Access Reviews
   instructions: |
-    Script: azure/entra_access_reviews/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/entra_access_reviews/fetcher.py
 
     Access: Microsoft Graph AccessReview.Read.All, in a tenant with Entra ID P2 or ID Governance. The application permission, with admin consent, is recommended. A delegated run (as a signed-in user) needs AccessReview.Read.All in the token and a user holding Security Reader or Identity Governance Administrator. A missing permission or role reads not_authorized. Optional: Organization.Read.All; without it, the tenant name reads null.
 

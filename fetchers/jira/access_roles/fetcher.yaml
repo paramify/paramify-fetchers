@@ -67,7 +67,7 @@ evidence_set:
   reference_id: EVD-JIRA-ACCESS-ROLES
   name: Jira Privileged Access and Project Roles
   instructions: >-
-    Script: jira/access_roles/fetcher.py. Basic auth (account email + API token) to the Jira Cloud
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/jira/access_roles/fetcher.py. Basic auth (account email + API token) to the Jira Cloud
     REST API as an account holding the Administer Jira global permission (the
     calls are read-only; application roles and other projects' role members
     have no lower permission). Reads GET /rest/api/3/myself; GET

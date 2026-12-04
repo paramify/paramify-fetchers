@@ -35,7 +35,7 @@ evidence_set:
   reference_id: EVD-NIST-CMVP-MODULE-VALIDATION
   name: NIST CMVP Module Validation Status
   instructions: |
-    Script: nist_cmvp/module_validation_status/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/nist_cmvp/module_validation_status/fetcher.py
 
     Access: None. The certificate pages on csrc.nist.gov are public.
 

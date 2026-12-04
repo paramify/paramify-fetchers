@@ -99,7 +99,7 @@ evidence_set:
   reference_id: EVD-AZURE-ACTIVITY-ALERTS
   name: Azure Activity Log Alerts
   instructions: |
-    Script: azure/activity_log_alerts/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/activity_log_alerts/fetcher.py
 
     Access: Reader or Monitoring Reader on the subscription. Optional: Reader on other subscriptions whose action groups the alerts use; without it, those alerts' verdicts read unknown.
 

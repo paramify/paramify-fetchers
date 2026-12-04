@@ -39,7 +39,7 @@ evidence_set:
     Stored Keycloak sign-in and admin events over a window: successful, failed and blocked sign-ins, lockouts, and
     changes to users, roles and clients, without usernames, IP addresses or changed objects.
   instructions: |
-    Script: keycloak/admin_events/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/keycloak/admin_events/fetcher.py
 
     Access: A Keycloak client with service accounts enabled whose service account holds the client role view-events, and nothing else, reached from a network that can call the Keycloak admin endpoint. For a service account in master, the role comes from the <realm>-realm client in master (such as example-realm-realm, or master-realm when the realm being read is master); for one in the realm being read, from that realm's realm-management client. On Keycloak 26.8.2 and later, the client also needs the built-in kc-admin-api client scope as a default scope, or every call is refused with 401.
 

@@ -116,7 +116,7 @@ evidence_set:
   reference_id: EVD-GITHUB-PR-CHECKS
   name: GitHub Pull Request Reviews and Checks
   instructions: >-
-    Script: github/pull_request_checks/fetcher.py. Per repository, pull
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/github/pull_request_checks/fetcher.py. Per repository, pull
     requests merged into the default branch within days_back: approvals
     (latest review per reviewer, author excluded, bots marked), merger,
     labels, check outcomes on the merged head, and failed or missing required
