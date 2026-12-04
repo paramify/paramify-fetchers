@@ -34,7 +34,7 @@ SUPPRESS_ALL = {"id": f"{RG}/providers/Microsoft.AlertsManagement/actionRules/ap
 SUPPRESSION_FIELDS = rules_fetcher.SUPPRESSION_FIELDS
 
 
-def _run(monkeypatch, tmp_path, processing, refuse_processing=False, rule=RULE):
+def _run(monkeypatch, tmp_path, processing, refuse_processing=False, rule=RULE, alerts_registration="registered"):
     group = {"id": GROUP, "name": "ag1", "enabled": True, "deliverable": True, "notifies_people": True,
              "receivers": [], "receiver_kinds": ["email"]}
     m = rules_fetcher
@@ -48,7 +48,10 @@ def _run(monkeypatch, tmp_path, processing, refuse_processing=False, rule=RULE):
     monkeypatch.setattr(m, "load_dotenv", lambda: None)
     monkeypatch.setattr(m, "resolve_subscription", lambda c: {"subscription_id": "s1", "subscription_source": "env"})
     monkeypatch.setattr(m, "credential", lambda: object())
-    monkeypatch.setattr(m, "provider_registration_status", lambda *a: "registered")
+    monkeypatch.setattr(
+        m, "provider_registration_status",
+        lambda collector, sub, cred, ns: alerts_registration if ns == "Microsoft.AlertsManagement" else "registered",
+    )
     monkeypatch.setattr(m, "arm_rest_client", lambda cred: object())
     monkeypatch.setattr(m, "list_all", lambda rest, path, api: {"items": [rule] if path.endswith("metricAlerts") else [], "pages": 1})
     monkeypatch.setattr(m, "collect_action_groups", lambda rest, sub: {"groups": [group]})
@@ -121,3 +124,16 @@ def test_route_with_unread_processing_rules_and_no_own_group_is_unknown():
     r = routing.route(True, [], [RG], {}, [])
     assert (r["routes_to_enabled_receiver"], r["reaches_human"]) == (False, False)
     assert r["processing_rule_matches"] == [] and r["suppressed_by_processing_rules"] == []
+
+
+@pytest.mark.parametrize("refused", [False, True])
+def test_unregistered_provider_does_not_skip_processing_rule_observation(monkeypatch, tmp_path, refused):
+    code, rules, summary = _run(
+        monkeypatch, tmp_path, [SUPPRESS_ALL], refuse_processing=refused, alerts_registration="not_registered",
+    )
+    if refused:
+        assert code == 1 and summary["processing_rules"] is None
+        assert summary["enabled_rules_suppressed"] is None and rules[0]["suppressed"] is None
+    else:
+        assert code == 0 and summary["processing_rules"] == 1
+        assert summary["enabled_rules_suppressed"] == 1 and rules[0]["suppressed"] is True
