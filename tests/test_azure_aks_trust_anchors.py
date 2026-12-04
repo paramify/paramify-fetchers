@@ -53,7 +53,8 @@ def record(*entries, name="aks-1"):
 
 
 @pytest.mark.parametrize("entry", [ROOT_PEM, base64.b64encode(ROOT_PEM), base64.b64encode(ROOT_PEM).decode(),
-                                   bytearray(ROOT_PEM), ROOT_PEM.decode()])
+                                   bytearray(ROOT_PEM), ROOT_PEM.decode()],
+                         ids=["pem_bytes", "base64_bytes", "base64_str", "pem_bytearray", "pem_str"])
 def test_each_entry_shape_reads_as_the_same_anchor(entry):
     [anchor] = record(entry)["custom_ca_trust_anchors"]
     assert anchor["sha256"] == ROOT_FP and anchor["readable"] is True
@@ -84,7 +85,7 @@ def test_no_custom_ca_reads_as_an_empty_list():
     (f"{ROOT_FP},abc,", {ROOT_FP}, ["abc"]),
     ("none", set(), []), (" NONE ", set(), []), (",", None, []),
     (f"none,{ROOT_FP}", {ROOT_FP}, ["none"]),
-])
+], ids=["unset", "blank", "upper_and_colons", "invalid_entry", "none", "none_padded", "comma_only", "none_with_fp"])
 def test_approved_fingerprints_accept_case_and_colons(value, approved, invalid):
     assert aks.parse_approved_anchors(value) == (approved, invalid)
 
