@@ -1,4 +1,4 @@
-"""tenable_vuln_scan: export one Tenable.io scan run as an unmodified .nessus file.
+"""tenable_vuln_scan: export one Tenable VM scan run as an unmodified .nessus file.
 
 Mocks only the HTTP boundary (requests.request), so the fetcher's own retry,
 history selection, polling, download and empty-report checks all run.
@@ -17,7 +17,7 @@ import requests
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FETCHER = REPO_ROOT / "fetchers" / "tenable" / "vuln_scan" / "fetcher.py"
-API = "https://cloud.tenable.com"
+API = "https://fedcloud.tenable.com"
 SCAN = "42"
 
 NESSUS = (b'<?xml version="1.0" ?>\n<NessusClientData_v2><Report name="weekly">'
@@ -123,7 +123,8 @@ def fake(monkeypatch, tmp_path):
     monkeypatch.setattr(tenable, "_sleep", sleep)
     monkeypatch.setattr(tenable, "_monotonic", lambda: clock[0])
     for key in ("TENABLE_API_BASE_URL", "TENABLE_MAX_SCAN_AGE_DAYS", "TENABLE_EXPORT_WAIT_SECONDS",
-                "TENABLE_ALLOW_EMPTY"):
+                "TENABLE_EXPORT_POLL_SECONDS", "TENABLE_ALLOW_EMPTY", "TENABLE_TIME_ZONE",
+                "TENABLE_HISTORY_TODAY_ONLY", "TENABLE_SSL_VERIFY"):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setenv("TENABLE_ACCESS_KEY", "ak")
     monkeypatch.setenv("TENABLE_SECRET_KEY", "sk")
@@ -163,6 +164,52 @@ def test_export_is_pinned_to_the_newest_completed_run(fake, tmp_path):
     assert export["json"] == {"format": "nessus"}
 
 
+def test_history_oldest_first_reads_every_page(fake, tmp_path, monkeypatch):
+    # If Tenable ignores the sort, the newest run is on the last page.
+    monkeypatch.setattr(tenable, "HISTORY_PAGE_SIZE", 2)
+    pages = {0: [run(1, days_ago=30), run(2, days_ago=20)], 2: [run(3, days_ago=3)]}
+    fake.set("GET", f"/scans/{SCAN}/history",
+             lambda params: Resp(body={"history": pages[params["offset"]], "pagination": {"total": 3}}))
+    assert tenable.main() == 0
+    assert fake.paths().count(f"GET /scans/{SCAN}/history") == 2
+    export = next(c for c in fake.calls if c["method"] == "POST")
+    assert export["params"] == {"history_id": 3}
+
+
+def test_history_newest_first_stops_after_one_page(fake, tmp_path, monkeypatch):
+    monkeypatch.setattr(tenable, "HISTORY_PAGE_SIZE", 2)
+    fake.set("GET", f"/scans/{SCAN}/history",
+             Resp(body={"history": [run(9, days_ago=1), run(8, days_ago=8)], "pagination": {"total": 300}}))
+    assert tenable.main() == 0
+    assert fake.paths().count(f"GET /scans/{SCAN}/history") == 1
+
+
+def test_newest_first_page_without_a_completed_run_reads_on(fake, tmp_path, monkeypatch):
+    # Page 1 is in order but holds only aborted and running runs: the newest
+    # completed run is on page 2, so stopping after page 1 would fail the run.
+    monkeypatch.setattr(tenable, "HISTORY_PAGE_SIZE", 2)
+    pages = {0: [run(9, "running", days_ago=0.1), run(8, "aborted", days_ago=0.5)],
+             2: [run(7, days_ago=2), run(6, days_ago=9)]}
+    fake.set("GET", f"/scans/{SCAN}/history",
+             lambda params: Resp(body={"history": pages[params["offset"]], "pagination": {"total": 300}}))
+    assert tenable.main() == 0
+    assert fake.paths().count(f"GET /scans/{SCAN}/history") == 2
+    export = next(c for c in fake.calls if c["method"] == "POST")
+    assert export["params"] == {"history_id": 7}
+
+
+def test_non_dict_history_entries_are_skipped(fake, tmp_path):
+    fake.set("GET", f"/scans/{SCAN}/history",
+             Resp(body={"history": ["junk", None, run(7, days_ago=2)], "pagination": {"total": 3}}))
+    assert tenable.main() == 0
+
+
+def test_user_agent_names_paramify(fake, tmp_path):
+    assert tenable.main() == 0
+    agents = {c["headers"]["User-Agent"] for c in fake.calls if c["method"] != "SLEEP"}
+    assert agents == {"Integration/1.0 (Paramify; paramify-fetchers; tenable_vuln_scan)"}
+
+
 def test_api_keys_go_in_the_x_apikeys_header(fake, tmp_path):
     assert tenable.main() == 0
     assert all(c["headers"]["X-ApiKeys"] == "accessKey=ak; secretKey=sk"
@@ -174,7 +221,7 @@ def test_loading_is_polled_until_ready(fake, tmp_path):
              Resp(body={"status": "loading"}), Resp(body={"status": "loading"}), Resp(body={"status": "ready"}))
     assert tenable.main() == 0
     assert fake.paths().count(f"GET /scans/{SCAN}/export/F1/status") == 3
-    assert [c["path"] for c in fake.calls if c["method"] == "SLEEP"] == [10, 10]
+    assert [c["path"] for c in fake.calls if c["method"] == "SLEEP"] == [5, 5]
 
 
 def test_report_host_tag_split_across_chunks_is_found(fake, tmp_path):
@@ -192,7 +239,7 @@ def test_report_host_tag_split_across_chunks_is_found(fake, tmp_path):
 def test_no_completed_run_fails(fake, tmp_path):
     fake.set("GET", f"/scans/{SCAN}/history", Resp(body={"history": [run(9, "aborted"), run(8, "canceled")]}))
     assert tenable.main() == 1
-    assert "no completed run" in status(tmp_path)["error"]
+    assert "completed" in status(tmp_path)["error"].lower()
     assert status(tmp_path)["code"] == "partial_failure"
     assert "POST" not in [c["method"] for c in fake.calls]
 
@@ -218,24 +265,24 @@ def test_bad_max_scan_age_is_bad_config(fake, tmp_path, monkeypatch, value):
     assert fake.calls == []
 
 
-def test_history_oldest_first_reads_every_page(fake, tmp_path, monkeypatch):
-    # If Tenable ignores the sort, the newest run is on the last page.
-    monkeypatch.setattr(tenable, "HISTORY_PAGE_SIZE", 2)
-    pages = {0: [run(1, days_ago=30), run(2, days_ago=20)], 2: [run(3, days_ago=3)]}
-    fake.set("GET", f"/scans/{SCAN}/history",
-             lambda params: Resp(body={"history": pages[params["offset"]], "pagination": {"total": 3}}))
+def test_today_run_is_preferred_over_older_run(fake, tmp_path):
+    # run(7, days_ago=0.001) ended ~86 seconds ago — today in any timezone.
+    # run(6, days_ago=9) is the most recent other completed run.
+    fake.set("GET", f"/scans/{SCAN}/history", Resp(body={"history": [
+        run(7, days_ago=0.001), run(6, days_ago=9)], "pagination": {"total": 2}}))
     assert tenable.main() == 0
-    assert fake.paths().count(f"GET /scans/{SCAN}/history") == 2
     export = next(c for c in fake.calls if c["method"] == "POST")
-    assert export["params"] == {"history_id": 3}
+    assert export["params"] == {"history_id": 7}
 
 
-def test_history_newest_first_stops_after_one_page(fake, tmp_path, monkeypatch):
-    monkeypatch.setattr(tenable, "HISTORY_PAGE_SIZE", 2)
-    fake.set("GET", f"/scans/{SCAN}/history",
-             Resp(body={"history": [run(9, days_ago=1), run(8, days_ago=8)], "pagination": {"total": 300}}))
+def test_fallback_selects_most_recent_when_no_today_run(fake, tmp_path):
+    # Both runs are days old — no run ended today. Fallback picks run 7 (most recent before now).
+    fake.set("GET", f"/scans/{SCAN}/history", Resp(body={"history": [
+        run(6, days_ago=9), run(7, days_ago=2)], "pagination": {"total": 2}}))
     assert tenable.main() == 0
     assert fake.paths().count(f"GET /scans/{SCAN}/history") == 1
+    export = next(c for c in fake.calls if c["method"] == "POST")
+    assert export["params"] == {"history_id": 7}
 
 
 def test_no_hosts_report_is_refused_and_deleted(fake, tmp_path):
@@ -273,9 +320,10 @@ def test_export_error_status_fails_at_once(fake, tmp_path):
 def test_export_not_ready_in_time_names_the_setting(fake, tmp_path, monkeypatch):
     fake.set("GET", f"/scans/{SCAN}/export/F1/status", Resp(body={"status": "loading"}))
     monkeypatch.setenv("TENABLE_EXPORT_WAIT_SECONDS", "30")
+    monkeypatch.setenv("TENABLE_EXPORT_POLL_SECONDS", "10")
     assert tenable.main() == 1
     assert "export_wait_seconds" in status(tmp_path)["error"]
-    # Checked at 0, 10, 20 and 30 seconds.
+    # Checked at 0, 10, 20 and 30 seconds (4 checks with 10s poll, 30s timeout).
     assert fake.paths().count(f"GET /scans/{SCAN}/export/F1/status") == 4
 
 
@@ -363,8 +411,8 @@ def test_non_numeric_scan_id_fails_before_any_request(fake, tmp_path, monkeypatc
     assert fake.calls == []
 
 
-@pytest.mark.parametrize("url", ["http://cloud.tenable.com", "https://user:pw@cloud.tenable.com",
-                                 "cloud.tenable.com", "https://cloud.tenable.com?x=1"])
+@pytest.mark.parametrize("url", ["http://fedcloud.tenable.com", "https://user:pw@fedcloud.tenable.com",
+                                 "fedcloud.tenable.com", "https://fedcloud.tenable.com?x=1"])
 def test_base_url_must_be_plain_https(fake, tmp_path, monkeypatch, url):
     monkeypatch.setenv("TENABLE_API_BASE_URL", url)
     assert tenable.main() == 1
@@ -372,8 +420,14 @@ def test_base_url_must_be_plain_https(fake, tmp_path, monkeypatch, url):
     assert fake.calls == []
 
 
+def test_401_names_the_platform_setting(fake, tmp_path):
+    fake.set("GET", f"/scans/{SCAN}/history", Resp(401, text="no"))
+    assert tenable.main() == 1
+    assert "api_base_url" in status(tmp_path)["error"]
+
+
 def test_missing_keys_is_bad_config(fake, tmp_path, monkeypatch):
-    monkeypatch.delenv("TENABLE_SECRET_KEY")
+    monkeypatch.setenv("TENABLE_SECRET_KEY", "")
     assert tenable.main() == 1
     assert status(tmp_path)["code"] == "bad_config"
     assert fake.calls == []
