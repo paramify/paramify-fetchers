@@ -18,6 +18,10 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Changed
 
+- **`github_access_review` 0.4.0 supports repository-only collection.** Use
+  `repository_only: true` and list the repositories explicitly to read
+  visibility and effective collaborator roles without organization permissions.
+
 - **`tenable_vuln_scan` 0.3.0: run selection by day, export polling and TLS settings.** `history_today_only`
   (`TENABLE_HISTORY_TODAY_ONLY`) fails the run when no completed run ended today in `time_zone`
   (`TENABLE_TIME_ZONE`, default the host's zone); by default the newest completed run before now is still exported.
