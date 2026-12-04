@@ -1,0 +1,30 @@
+key: entra_sign_in_logs_all_successful_sign_ins_mfa
+name: "Entra Sign-in Logs: Every Successful Interactive Sign-In Used MFA"
+type: AUTOMATED
+role: configuration
+source: paramify
+statement: >-
+  azure_entra_sign_in_logs read the interactive sign-in log (SigninLogs) from the Log Analytics
+  workspace, and every successful interactive sign-in in the lookback satisfied multi-factor
+  authentication (summary.all_successful_sign_ins_multi_factor is true, so succeeded_single_factor
+  is 0). The figure is null, so this validator fails, when the sign-in table was not exported or
+  could not be read, a configured group scope could not be resolved, or no sign-in succeeded in the
+  lookback. Supports KSI-IAM-APM. Does NOT prove that the methods were phishing-resistant
+  (summary.phishing_resistant_percentage shows that), cover non-interactive or service-principal
+  sign-ins, or show that a single-factor sign-in was a documented exception, so a documented
+  exception still fails. Does not check whether the collection run succeeded;
+  azure_collection_succeeded does.
+
+# all_successful_sign_ins_multi_factor appears only in the summary.
+regex: '"all_successful_sign_ins_multi_factor":\s*(?<all_successful_sign_ins_multi_factor>true|false|null)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS true
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }   # all_successful_sign_ins_multi_factor
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "true" }
+
+evidence_sets:
+  - EVD-AZURE-ENTRA-SIGN-IN-LOGS
