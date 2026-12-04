@@ -102,7 +102,7 @@ def read_rows(tmp_path: Path) -> list[dict]:
 
 # ------------------------------------------------------------------ success
 
-def test_only_the_csv_reaches_issue_reports(fake, tmp_path, temp_root):
+def test_only_the_csv_reaches_issue_reports(fake, tmp_path, temp_root):  # noqa: F811
     fake.set("GET", DOWNLOAD, Resp(content=NESSUS, chunk=7))
     assert tenable_csv.main() == 0
     assert reports(tmp_path) == [OUT]
@@ -110,7 +110,7 @@ def test_only_the_csv_reaches_issue_reports(fake, tmp_path, temp_root):
     assert not (tmp_path / "status.json").exists()
 
 
-def test_header_is_the_documented_columns(fake, tmp_path, temp_root):
+def test_header_is_the_documented_columns(fake, tmp_path, temp_root):  # noqa: F811
     fake.set("GET", DOWNLOAD, Resp(content=NESSUS))
     assert tenable_csv.main() == 0
     header = (tmp_path / OUT).read_text(encoding="utf-8").splitlines()[0]
@@ -119,7 +119,7 @@ def test_header_is_the_documented_columns(fake, tmp_path, temp_root):
     assert all(f"| `{c}` |" in readme for c in tenable_csv.CSV_COLUMNS)
 
 
-def test_one_row_per_finding_with_host_details(fake, tmp_path, temp_root):
+def test_one_row_per_finding_with_host_details(fake, tmp_path, temp_root):  # noqa: F811
     fake.set("GET", DOWNLOAD, Resp(content=NESSUS))
     assert tenable_csv.main() == 0
     rows = read_rows(tmp_path)
@@ -151,14 +151,14 @@ def test_one_row_per_finding_with_host_details(fake, tmp_path, temp_root):
     assert rows[3]["fqdn"] == "" and rows[3]["ip"] == "10.0.0.2"
 
 
-def test_rows_are_valid_csv_after_round_trip(fake, tmp_path, temp_root):
+def test_rows_are_valid_csv_after_round_trip(fake, tmp_path, temp_root):  # noqa: F811
     fake.set("GET", DOWNLOAD, Resp(content=NESSUS))
     assert tenable_csv.main() == 0
     text = (tmp_path / OUT).read_text(encoding="utf-8")
     assert len(list(csv.reader(io.StringIO(text)))) == 1 + 6
 
 
-def test_compliance_checks_are_one_row_each(fake, tmp_path, temp_root):
+def test_compliance_checks_are_one_row_each(fake, tmp_path, temp_root):  # noqa: F811
     # Every check of an audit has the same plugin, port and protocol; without the
     # check ID they would share one finding_id and the preset would merge them.
     fake.set("GET", DOWNLOAD, Resp(content=NESSUS))
@@ -174,7 +174,7 @@ def test_compliance_checks_are_one_row_each(fake, tmp_path, temp_root):
     assert passed["compliance_result"] == "PASSED" and passed["finding_id"] != failed["finding_id"]
 
 
-def test_user_agent_names_this_fetcher(fake, tmp_path, temp_root):
+def test_user_agent_names_this_fetcher(fake, tmp_path, temp_root):  # noqa: F811
     fake.set("GET", DOWNLOAD, Resp(content=NESSUS))
     assert tenable_csv.main() == 0
     agents = {c["headers"]["User-Agent"] for c in fake.calls if c["method"] != "SLEEP"}
@@ -183,7 +183,7 @@ def test_user_agent_names_this_fetcher(fake, tmp_path, temp_root):
 
 # ------------------------------------------------------------- refusals
 
-def test_no_hosts_is_refused_and_nothing_is_written(fake, tmp_path, temp_root):
+def test_no_hosts_is_refused_and_nothing_is_written(fake, tmp_path, temp_root):  # noqa: F811
     fake.set("GET", DOWNLOAD, Resp(content=NO_HOSTS))
     assert tenable_csv.main() == 1
     assert "no hosts" in status(tmp_path)["error"]
@@ -191,7 +191,7 @@ def test_no_hosts_is_refused_and_nothing_is_written(fake, tmp_path, temp_root):
     assert list(temp_root.iterdir()) == []
 
 
-def test_hosts_without_findings_is_refused(fake, tmp_path, temp_root):
+def test_hosts_without_findings_is_refused(fake, tmp_path, temp_root):  # noqa: F811
     fake.set("GET", DOWNLOAD, Resp(content=NO_FINDINGS))
     assert tenable_csv.main() == 1
     assert "no findings" in status(tmp_path)["error"]
@@ -199,14 +199,14 @@ def test_hosts_without_findings_is_refused(fake, tmp_path, temp_root):
     assert reports(tmp_path) == []
 
 
-def test_allow_empty_writes_a_header_only_csv(fake, tmp_path, temp_root, monkeypatch):
+def test_allow_empty_writes_a_header_only_csv(fake, tmp_path, temp_root, monkeypatch):  # noqa: F811
     fake.set("GET", DOWNLOAD, Resp(content=NO_HOSTS))
     monkeypatch.setenv("TENABLE_ALLOW_EMPTY", "true")
     assert tenable_csv.main() == 0
     assert (tmp_path / OUT).read_text(encoding="utf-8").splitlines() == [",".join(tenable_csv.CSV_COLUMNS)]
 
 
-def test_malformed_xml_fails_and_leaves_no_file(fake, tmp_path, temp_root):
+def test_malformed_xml_fails_and_leaves_no_file(fake, tmp_path, temp_root):  # noqa: F811
     fake.set("GET", DOWNLOAD, Resp(content=NESSUS[: len(NESSUS) // 2]))
     assert tenable_csv.main() == 1
     assert status(tmp_path)["code"] == "partial_failure"
@@ -215,7 +215,7 @@ def test_malformed_xml_fails_and_leaves_no_file(fake, tmp_path, temp_root):
     assert list(temp_root.iterdir()) == []
 
 
-def test_entity_declarations_are_refused(fake, tmp_path, temp_root):
+def test_entity_declarations_are_refused(fake, tmp_path, temp_root):  # noqa: F811
     bomb = (b'<?xml version="1.0"?>\n<!DOCTYPE r [<!ENTITY a "aaaaaaaaaa"><!ENTITY b "&a;&a;&a;&a;">]>\n'
             b'<NessusClientData_v2><Report><ReportHost name="h"><ReportItem pluginID="1" severity="1">'
             b'<description>&b;</description></ReportItem></ReportHost></Report></NessusClientData_v2>')
@@ -225,7 +225,7 @@ def test_entity_declarations_are_refused(fake, tmp_path, temp_root):
     assert reports(tmp_path) == []
 
 
-def test_export_failure_writes_nothing(fake, tmp_path, temp_root):
+def test_export_failure_writes_nothing(fake, tmp_path, temp_root):  # noqa: F811
     fake.set("GET", f"/scans/{SCAN}/export/F1/status", Resp(body={"status": "error"}))
     assert tenable_csv.main() == 1
     assert reports(tmp_path) == []
