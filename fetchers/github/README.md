@@ -66,14 +66,14 @@ a missing grant is reported as e.g. `(needs: administration=read)`.
 |---|---|---|
 | Metadata (repository) | `metadata` | all |
 | Administration (repository) | `administration` | branch_protection (also rule-suite bypasses), pull_request_checks (required checks), dependabot_alerts (security updates), code_scanning_alerts (default setup), secret_scanning (settings), non_user_credentials (deploy keys), actions_security (Actions policy, runners), release_integrity (immutable releases) |
-| Contents (repository) | `contents` | pull_request_checks (commits), dependabot_alerts (dependency graph), actions_security (workflow files), branch_protection (CODEOWNERS errors), image_signing (workflow files) |
+| Contents (repository) | `contents` | pull_request_checks (commits; the pull request template with `include_change_records`), dependabot_alerts (dependency graph), actions_security (workflow files), branch_protection (CODEOWNERS errors), image_signing (workflow files) |
 | Pull requests (repository) | `pull_requests` | pull_request_checks, significant_change_notifications |
 | Actions (repository) | `actions` | deployment_controls (environments, run approvals), workflow_runs, actions_security (OIDC subject, only in repositories with a workflow that uses OIDC), image_signing (runs of the signing workflows; or set `include_runs: false`) |
 | Deployments (repository) | `deployments` | deployment_controls |
 | Attestations (repository) | `attestations` | release_integrity |
 | Repository security advisories (repository) | `repository_advisories` | vulnerability_disclosure. **Without it GitHub lists published advisories only, with no error**: drafts and private reports disappear and nothing says so |
 | Commit statuses (repository) | `statuses` | pull_request_checks |
-| Issues (repository) | `issues` | optional. `pull_request_checks` with `include_linked_issues: true` only. Without it GitHub refuses the whole pull request query, so leave the setting off unless the token has it |
+| Issues (repository) | `issues` | optional. `pull_request_checks` with `include_linked_issues: true` or `include_change_records: true` only. Without it GitHub refuses the whole pull request query, so leave both off unless the token has it |
 | Dependabot alerts (repository) | `vulnerability_alerts` | dependabot_alerts, dependabot_report |
 | Code scanning alerts (repository) | `security_events` | code_scanning_alerts, code_scanning_report |
 | Secret scanning alerts (repository) | `secret_scanning_alerts` | secret_scanning, secret_scanning_report |
@@ -435,6 +435,23 @@ From a workflow's `env` it keeps one thing, a signing key's reference, and
 only when that is a plain key management service address. A web application firewall can refuse an upload that contains text
 such as `../`, `/bin/sh` or `<script`. If an upload fails with a bare 403, look
 for this type of text in the file.
+
+## Change records on merged pull requests
+
+With `include_change_records: true`, `pull_request_checks` reports each merged
+pull request's change record without keeping its description. Set
+`change_record_sections` to the template headings a standalone record must
+fill in. Each section reads `filled`, `empty`, `absent`, or `template` when
+every line is still one of the template's own prompts. The template is read
+from the repository's default branch (`.github/pull_request_template.md` and
+the other places GitHub looks); without one, only empty and absent sections
+are caught. Work items are the issues the pull request closes, GitHub issue
+links and `#numbers` in the description, and Linear issue links. Each GitHub
+reference is looked up once per run: `verified` (an issue, open or closed),
+`broken` (no such issue, or a pull request), or `unverified` (the repository
+cannot be read). Linear links are always `unverified`. A pull request is
+traceable when a work item is verified, or when every section is filled.
+Bot-authored pull requests follow the same rule and are counted separately.
 
 ## Cost and run time
 
