@@ -41,6 +41,23 @@ schemas and the `paramify` CLI — not the internal code.
   every host.
 
 ### Added
+- **`azure_asset_inventory` and `azure_defender_vulnerability_report`: an Azure inventory and scan-report pair.** Both
+  use `id_scheme: azure-resource-id`, so Paramify can link each Defender vulnerability finding to its Inventory item.
+  - `azure_asset_inventory` (`kind: inventory`) lists every Resource Graph resource in a subscription, one record each
+    under `payload.data`, keyed by the resource ID in lowercase, with `asset_type` (the resource type), name, location,
+    resource group, subscription, kind, SKU, provisioning state and tags. It runs the `Resources` query of
+    `azure_resource_inventory`. Any failed page, missing ID or repeated ID writes no records and fails the run.
+  - `azure_defender_vulnerability_report` (`kind: issue_report`, `VULNERABILITY`) writes every open Defender for Cloud
+    vulnerability finding on container images and servers to a CSV, one row per finding on each resource. It runs the
+    open-findings query of `azure_defender_vulnerability_findings` with no cap: it reads every page, or writes no
+    report and fails the run. Its `Asset ID` column holds the same lowercase resource ID; choose it as "inventory
+    mapping" in the vulnerability preset. It declares `pipeline: {type: vulnerability, id_scheme: azure-resource-id,
+    asset_id_field: Asset ID}` and still uploads with `paramify issues upload`. Zero findings fail unless
+    `allow_empty` is set.
+  - Both take `resource_exclusions` and `resource_inclusions` with `rg:`, `location:`, `id:` and `tag:` patterns. Set
+    them once under `platforms.azure.config`. The report compares each pattern with the region and tags of the
+    resource that a finding is on, so both fetchers leave out the same resources. A failed read of the regions or
+    tags writes no report. See `fetchers/azure/defender_vulnerability_report/README.md`.
 - **`tenable_vuln_scan_csv` (beta) exports a Tenable VM scan as a flat CSV.** It selects and exports the run the same way
   `tenable_vuln_scan` does, then writes one row per finding instead of the `.nessus` XML: host properties, port and
   plugin, severity, CVSS, every CVE, and the values of compliance checks, with a `finding_id` to use as the intake
