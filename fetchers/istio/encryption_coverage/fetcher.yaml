@@ -1,0 +1,48 @@
+name: k8s_istio_encryption_coverage_uds
+version: 0.4.0
+description: >-
+  Checks Istio encryption and workload enrollment, recording raw findings and exact customer-supplied exceptions.
+category: istio
+source: community
+status: beta
+supports_targets: false
+runtime:
+  type: python
+  entry: fetcher.py
+output:
+  type: json
+  path: k8s_istio_encryption_coverage_uds.json
+secrets: []
+config_schema:
+  coverage_exceptions:
+    type: string
+    required: false
+    env: ISTIO_COVERAGE_EXCEPTIONS
+    description: >-
+      JSON object with workload_exceptions and port_exceptions arrays. A workload entry
+      has namespace, deployment and labels. A port entry has namespace, policy, port
+      and selector. Use only reviewed exceptions. Omit for strict evaluation.
+ksis:
+  - KSI-SVC-SIN
+evidence_set:
+  reference_id: EVD-K8S-ISTIO-ENCRYPTION-COVERAGE-UDS
+  name: Kubernetes Istio Encryption Coverage UDS
+  instructions: |
+    Script: istio/encryption_coverage/fetcher.py
+
+    Access: A standard kubeconfig with permission to list Istio policies, namespaces, Pods,
+    workload controllers and Istio and Gateway API gateways/classes, and to read the Istio mesh
+    ConfigMap. Requires kubectl on the runner.
+
+    Commands Executed:
+    - kubectl config current-context — identify the selected cluster connection.
+    - kubectl get and api-resources — read workload inventory and Istio configuration.
+
+    Output: k8s_istio_encryption_coverage_uds.json — raw findings, exact matches and exception-aware results.
+
+    Summary fields:
+
+    Do observations meet the baseline or match the configured exceptions?
+    - exception_aware_enrollment_passed — no unapproved enrollment gaps in a complete collection
+    - exception_aware_ports_passed — no unapproved port overrides in a complete collection
+    - exception_assessment — configured exceptions, exact matches and unapproved observations
