@@ -1,5 +1,5 @@
 name: azure_policy_compliance
-version: 0.6.0
+version: 0.7.0
 description: >-
   Shows what Azure Policy found non-compliant on the subscription and why, whether remediation tasks fixed it, and which non-compliance keeps coming back.
 category: azure
@@ -68,7 +68,7 @@ config_schema:
       Azure deletes a task 60 days after its last change, so older ones are gone.
   resource_exclusions:
     type: patterns
-    prefixes: [rg, location, id]
+    prefixes: [rg, location, id, tag]
     bare: false
     required: false
     env: AZURE_RESOURCE_EXCLUSIONS
@@ -77,8 +77,10 @@ config_schema:
       case-insensitive glob patterns listed in the manifest, each with a
       prefix: rg:<resource group> (read from the resource id), location:<region>
       (the region's name without spaces, such as eastus2; a record with no region
-      never matches one) or id:<resource id> (also matches that resource's child
-      resources). * matches any run of characters and ? one character. A
+      never matches one), id:<resource id> (also matches that resource's child
+      resources) or tag:<name>=<value> (the resource's own tags; see
+      resource_inclusions). * matches any run of characters and ? one character.
+      A
       non-compliant state or remediation deployment follows the resource it is
       about, matched by that resource's id, group and region; a policy assignment
       or remediation task follows the scope it was made at, so one made at the
@@ -105,6 +107,42 @@ config_schema:
       fails the run. Set it once under platforms.azure.config for every Azure
       fetcher that has this field; fetchers without it ignore it. Each item is a
       pattern, or a pattern with a reason. Empty: every resource is in scope.
+
+  resource_inclusions:
+    type: patterns
+    prefixes: [rg, location, id, tag]
+    bare: false
+    exclusion: false
+    required: false
+    env: AZURE_RESOURCE_INCLUSIONS
+    description: >
+      Resources in the authorization boundary, the only ones left in scope:
+      tag:<name>=<value> (the resource's own tags; tag:<name> matches any value;
+      names and values compare without case, though Azure treats values as
+      case-sensitive, so tag:Env=prod also matches Prod; double-quote a name or
+      value holding a space, comma, = or :), or rg:, location: and id: patterns as
+      in resource_exclusions, which still win. Tags never pass down from a resource
+      group or a parent resource: what follows a resource out of scope under
+      resource_exclusions follows one left out here, unless it carries tags of its
+      own. A policy assignment, policy state or remediation made on a resource group
+      or the subscription stays while it holds an in-scope resource, and one made on
+      a management group always stays; under rg: inclusions alone, one made on the
+      subscription always stays, with no read. A policy assignment, non-compliant
+      policy state, remediation task or remediation deployment no pattern matches is
+      listed under excluded as not_included (1000 of each kind; the rest are counted
+      in not_included_<kind>s_not_listed) and left out of every count and verdict;
+      the summary adds resource_inclusion_patterns,
+      resource_inclusion_patterns_unmatched, not_included_policy_assignments,
+      not_included_policy_states, not_included_remediation_tasks and
+      not_included_remediation_deployments. tag: patterns read every resource's tags
+      once from Resource Graph: a failed read fails the run and writes no evidence,
+      a resource Resource Graph doesn't return (deleted, or newer than the read)
+      stays in scope and is counted in scope_not_found_resources, and a record with
+      no id or subscription is counted in scope_unknown_<kind>s and fails the run. A
+      pattern without a prefix fails the run. Set it once under
+      platforms.azure.config; manifest exclude never edits it. Each item is a
+      pattern, or a pattern with a reason. Empty: every resource not excluded is in
+      scope.
 
 target_schema:
   subscription_id:
@@ -152,52 +190,67 @@ evidence_set:
     - policy_states.list_query_results_for_subscription("latest") filtered to the task's policy and in-scope remediated resources (per task, 20 resources at a time) — whether each remediated resource is compliant now, and when that was evaluated
     - policy_states.list_query_results_for_subscription("latest") grouped per resource, region, policy and state, and a count of the groups (only with resource_exclusions patterns set) — every resource's and policy's latest state, to recount the subscription's and each assignment's compliance over in-scope resources
 
-    Output: azure_policy_compliance_<subscription>.json — the subscription's and each assignment's compliance, the non-compliant resources with the values that failed, the remediation tasks and what each one fixed, and the policies that keep falling out of compliance. With a resource_exclusions pattern set, a failing member policy the service didn't list carries the effect a listed record of it ran under, else null.
+    Output: azure_policy_compliance_<subscription>.json — the subscription's and each assignment's compliance, the non-compliant resources with the values that failed, the remediation tasks and what each one fixed, and the policies that keep falling out of compliance. With a resource_exclusions pattern set (throughout, a resource_inclusions pattern counts too), a failing member policy the service didn't list carries the effect a listed record of it ran under, else null.
 
     Summary fields:
 
     Which resources are left out of scope?
-    - resource_exclusion_patterns — List of the configured resource_exclusions patterns (rg:, location: or id:); empty when none are set, so every resource is in scope
-    - resource_exclusion_patterns_unmatched — List of configured patterns that matched no assignment, non-compliant state, latest compliance state, 30-day history pair, remediation task or remediation deployment, such as a mistyped name, or null when the compliance reads didn't run (Microsoft.PolicyInsights not registered, no subscription or credential), max_non_compliant_resources is 0, the task list or a task's deployments could not be listed, the grouped latest-state read was cut short, or any other Policy Insights read failed; a list cut off at its max_ setting does not make it null
-    - excluded_policy_assignments — Number of policy assignments left out of scope because a pattern matched the resource group or id of the scope they were made at; assignments made at the subscription or a management group stay, and each excluded one is listed under excluded with the pattern; null when the compliance summary could not be read
-    - excluded_policy_states — Number of non-compliant (resource, policy) records left out of scope because a pattern matched the resource they are about by id, resource group or region; each is listed under excluded with the pattern, and its evaluation details are not read; null when the non-compliant states could not be read
-    - excluded_remediation_tasks — Number of remediation tasks left out of scope because a pattern matched the resource group or id of the scope they were made at; each is listed under excluded with the pattern, and its deployments are not read; null when the remediation task list could not be read
-    - excluded_remediation_deployments — Number of per-resource remediation deployments read and left out of scope because a pattern matched the resource they remediated by id, resource group or region; each is listed under excluded with the pattern, doesn't count toward the max_remediation_deployments limit, and its resource's current compliance is not read; null when a remediation task's deployments could not be read
-    - in_scope_policy_assignments — Number of policy assignments read and in scope; null when the compliance summary could not be read
-    - in_scope_policy_states — Number of non-compliant (resource, policy) records read and in scope; null when the non-compliant states could not be read
-    - in_scope_remediation_tasks — Number of remediation tasks read and in scope; null when the remediation task list could not be read
-    - in_scope_remediation_deployments — Number of remediation deployments read and in scope; null when a remediation task's deployments could not be read
+    - resource_exclusion_patterns — List of the configured resource_exclusions patterns (rg:, location:, id: or tag:); empty when none are set, so every resource is in scope
+    - resource_exclusion_patterns_unmatched — List of configured patterns that matched no assignment, non-compliant or latest state, 30-day history pair, remediation task or deployment, such as a mistyped name; null when a Policy Insights read failed, was cut short or didn't run (Microsoft.PolicyInsights not registered, no subscription or credential), or max_non_compliant_resources is 0; a list cut off at its max_ setting doesn't make it null
+    - excluded_policy_assignments — Number of policy assignments a pattern matched by the resource group or id of the scope they were made at; assignments made at the subscription or a management group stay, and each excluded one is listed under excluded with the pattern; null when the compliance summary couldn't be read
+    - excluded_policy_states — Number of non-compliant (resource, policy) records a pattern matched by the id, resource group or region of the resource they are about; each is listed under excluded with the pattern, and its evaluation details aren't read; null when the non-compliant states couldn't be read
+    - excluded_remediation_tasks — Number of remediation tasks a pattern matched by the resource group or id of the scope they were made at; each is listed under excluded with the pattern, and its deployments aren't read; null when the remediation task list couldn't be read
+    - excluded_remediation_deployments — Number of per-resource remediation deployments read whose remediated resource a pattern matched by id, resource group or region; each is listed under excluded with the pattern, doesn't count toward the max_remediation_deployments limit, and its resource's current compliance isn't read; null when a remediation task's deployments couldn't be read
+    - in_scope_policy_assignments — Number of policy assignments read and in scope; null when excluded_policy_assignments is
+    - in_scope_policy_states — Number of non-compliant (resource, policy) records read and in scope; null when excluded_policy_states is
+    - in_scope_remediation_tasks — Number of remediation tasks read and in scope; null when excluded_remediation_tasks is
+    - in_scope_remediation_deployments — Number of remediation deployments read and in scope; null when excluded_remediation_deployments is
+    - resource_inclusion_patterns — List of the configured resource_inclusions patterns; present only when some are set, and then only what they match is in scope. Each kind's not_included_ count is of what no pattern matched, listed under excluded as not_included and in no other count, the first 1000 of each kind (the rest counted in its _not_listed field), null when that kind's excluded_ count is; its scope_unknown_ count, present only when one is found, is of records no tag: pattern or inclusion could judge (no id, or one outside any subscription), listed as scope_unknown, and the run fails
+    - resource_inclusion_patterns_unmatched — List of inclusion patterns that matched nothing; null when resource_exclusion_patterns_unmatched is
+    - not_included_policy_assignments — Number of policy assignments no inclusion pattern matched
+    - not_included_policy_assignments_not_listed — Number of not-included policy assignments past the first 1000
+    - not_included_policy_states — Number of non-compliant policy states no inclusion pattern matched
+    - not_included_policy_states_not_listed — Number of not-included non-compliant policy states past the first 1000
+    - not_included_remediation_tasks — Number of remediation tasks no inclusion pattern matched
+    - not_included_remediation_tasks_not_listed — Number of not-included remediation tasks past the first 1000
+    - not_included_remediation_deployments — Number of remediation deployments no inclusion pattern matched
+    - not_included_remediation_deployments_not_listed — Number of not-included remediation deployments past the first 1000
+    - scope_not_found_resources — Number of resources a tag: pattern judged that Resource Graph didn't return (deleted, or newer than its read), kept in scope; present only with a tag: pattern
+    - scope_unknown_policy_assignments — Number of policy assignments of unknown scope
+    - scope_unknown_policy_states — Number of non-compliant policy states of unknown scope
+    - scope_unknown_remediation_tasks — Number of remediation tasks of unknown scope
+    - scope_unknown_remediation_deployments — Number of remediation deployments of unknown scope
 
     What was evaluated?
-    - resources_evaluated — Number of resources with a compliance state in the service's evaluation window (the last day); 0 means nothing was evaluated, not that everything passed; null when the summary read failed (the run fails); 0 when Microsoft.PolicyInsights isn't registered. With a resource_exclusions pattern set, only in-scope resources count ("in scope": no pattern matches the resource by id, resource group or region), recounted from every latest (resource, policy) state; null unless that grouped read came back whole (see in_scope_states_status)
+    - resources_evaluated — Number of resources with a compliance state in the service's evaluation window (the last day); 0 means nothing was evaluated, not that everything passed; null when the summary read failed (the run fails); 0 when Microsoft.PolicyInsights isn't registered. With a resource_exclusions pattern set, only in-scope resources count, recounted from every latest (resource, policy) state; null unless that grouped read came back whole (see in_scope_states_status)
     - in_scope_states_status — Whether the grouped read of every latest (resource, policy) state behind the in-scope counts came back whole, with a resource_exclusions pattern set; null when no pattern is set, or when the compliance reads didn't run (Microsoft.PolicyInsights not registered, no subscription or credential, or the Policy Insights client couldn't be created):
       - read (every group came back, so the in-scope counts stand; an empty count with no groups means nothing was evaluated)
       - truncated (fewer groups came back than the service counted, or it counted more than 50,000)
       - uncounted (groups came back but their count didn't, so they can't be shown complete)
       - failed (the read or its count failed, and the run exits non-zero)
-    - resources_by_compliance_state — Number of resources in each compliance state (for example compliant, noncompliant, exempt, unknown), each resource counted once under its highest-ranked state in the order noncompliant, compliant, error, conflict, protected, exempt, unknown, as the service counts them. With a resource_exclusions pattern set, counted over in-scope resources, keeping every state the service reported (0 when none is in scope); every value is null when resources_evaluated is null; null when the compliance summary could not be read (the run fails)
-    - policies_by_compliance_state — Number of policy assignments in each compliance state (an initiative counts once), each under its highest-ranked state across the resources it evaluated, as the service counts them. With a resource_exclusions pattern set, counted over in-scope resources only; every value is null when resources_evaluated is null; null when the compliance summary could not be read (the run fails)
-    - assignments_evaluated — Number of in-scope policy assignments the service summarized; null when the summary could not be read
+    - resources_by_compliance_state — Number of resources in each compliance state (for example compliant, noncompliant, exempt, unknown), each resource counted once under its highest-ranked state in the order noncompliant, compliant, error, conflict, protected, exempt, unknown, as the service counts them. With a resource_exclusions pattern set, counted over in-scope resources, keeping every state the service reported (0 when none is in scope); every value is null when resources_evaluated is null; null when the compliance summary couldn't be read (the run fails)
+    - policies_by_compliance_state — Number of policy assignments in each compliance state (an initiative counts once), each under its highest-ranked state across the resources it evaluated, as the service counts them; counted, and null, as resources_by_compliance_state is
+    - assignments_evaluated — Number of in-scope policy assignments the service summarized; null when the summary couldn't be read
     - provider_registration_status — Whether the policy compliance provider (Microsoft.PolicyInsights) is registered on the subscription: registered, not_registered or unknown; not_registered is valid evidence, not a failure: the run succeeds, nothing else is read, and the counts read 0 (null with a resource_exclusions pattern set)
 
     How compliant is the subscription?
-    - non_compliant_resources — Number of resources non-compliant with at least one policy, the noncompliant entry of resources_by_compliance_state. With no resource_exclusions pattern set, the service's own count; with one set, the in-scope resources with a non-compliant latest state, null when resources_evaluated is null; null when the compliance summary could not be read (the run fails)
-    - non_compliant_policies — Number of policy assignments with at least one non-compliant resource (an initiative counts once), as the service counts them at subscription scope. With a resource_exclusions pattern set, counted over in-scope resources only, null when resources_evaluated is null; null when the compliance summary could not be read (the run fails)
-    - compliant_resources — Number of resources compliant with every policy that applies to them, the compliant entry of resources_by_compliance_state. With a resource_exclusions pattern set, counted over in-scope resources only, null when resources_evaluated is null; null when the compliance summary could not be read (the run fails)
-    - resource_compliance_percentage — Percentage of evaluated resources that are compliant = compliant_resources / (compliant_resources + non_compliant_resources) × 100 (a whole number, 0–100); 0 when that sum is 0. Resources in other states (exempt, unknown, conflict, error, protected) are left out of both. With a resource_exclusions pattern set, over in-scope resources only, null when resources_evaluated is null; null when the compliance summary could not be read (the run fails)
-    - non_compliant_assignments — Number of in-scope policy assignments with at least one non-compliant resource. With no resource_exclusions pattern set, by the service's per-assignment count (null when the summary could not be read); with one set, by each assignment's in-scope latest states, null when resources_evaluated is null or the summary could not be read
-    - compliant_assignments — Number of in-scope policy assignments with no non-compliant resource. With no resource_exclusions pattern set, by the service's per-assignment count (null when the summary could not be read); with one set, by each assignment's in-scope latest states, null when resources_evaluated is null or the summary could not be read
+    - non_compliant_resources — Number of resources non-compliant with at least one policy, the noncompliant entry of resources_by_compliance_state. With no resource_exclusions pattern set, the service's own count; with one set, the in-scope resources with a non-compliant latest state, null when resources_evaluated is null; null when the compliance summary couldn't be read (the run fails)
+    - non_compliant_policies — Number of policy assignments with at least one non-compliant resource (an initiative counts once), as the service counts them at subscription scope; counted, and null, as policies_by_compliance_state is
+    - compliant_resources — Number of resources compliant with every policy that applies to them, the compliant entry of resources_by_compliance_state; counted, and null, as non_compliant_resources is
+    - resource_compliance_percentage — Percentage of evaluated resources that are compliant = compliant_resources / (compliant_resources + non_compliant_resources) × 100 (a whole number, 0–100); 0 when that sum is 0. Resources in other states (exempt, unknown, conflict, error, protected) are left out of both; null when either count is null
+    - non_compliant_assignments — Number of in-scope policy assignments with at least one non-compliant resource. With no resource_exclusions pattern set, by the service's per-assignment count (null when the summary couldn't be read); with one set, by each assignment's in-scope latest states, null when resources_evaluated is null or the summary couldn't be read
+    - compliant_assignments — Number of in-scope policy assignments with no non-compliant resource; counted, and null, as non_compliant_assignments is
 
     Which resources are non-compliant?
-    - listed_non_compliant_states — Number of in-scope non-compliant (resource, policy) records listed in the evidence (at most the max_non_compliant_resources setting, default 1000; records a resource_exclusions pattern takes out don't count toward it); null when the non-compliant states query failed (the run fails)
-    - listed_distinct_non_compliant_resources — Number of distinct resources among the listed non-compliant records; null when the non-compliant states query failed (the run fails)
-    - non_compliant_states_truncated — True if there were more in-scope non-compliant records than the list holds; false if every one is listed, or max_non_compliant_resources is 0 and the list is skipped; null when the list could not be read
+    - listed_non_compliant_states — Number of in-scope non-compliant (resource, policy) records listed in the evidence (at most the max_non_compliant_resources setting, default 1000; out-of-scope records don't count toward it); null when the non-compliant states query failed (the run fails)
+    - listed_distinct_non_compliant_resources — Number of distinct resources among the listed non-compliant records; null when listed_non_compliant_states is
+    - non_compliant_states_truncated — True if there were more in-scope non-compliant records than the list holds; false if every one is listed, or max_non_compliant_resources is 0 and the list is skipped; null when the list couldn't be read
 
     Why did they fail?
     - evaluation_details_eligible_resources — Number of distinct resources among the listed non-compliant records whose evaluation details can be read (subscriptions and resource groups can't be)
     - evaluation_details_resources_queried — Number of readable non-compliant resources whose evaluation details were requested, refused and failed reads included, at most the max_evaluation_detail_resources setting (default 100), the resources with the most listed records first
     - evaluation_details_truncated — True if some readable resources were not requested because of the max_evaluation_detail_resources limit; false if every readable resource was requested, or the limit is 0 and the details are skipped
-    - evaluation_details_not_authorized_resources — Number of requested resources whose evaluation-details read Policy Insights refused (a 403 or an AuthorizationFailed error). A refused read is retried once, at most 3 times a run and not after a retry is refused again; a refusal that persists marks the resource's records not_authorized and doesn't fail the run
+    - evaluation_details_not_authorized_resources — Number of requested resources whose evaluation-details read Policy Insights refused (a 403 or an AuthorizationFailed error). A refused read is retried once (at most 3 retries a run); a refusal that persists marks the resource's records not_authorized and doesn't fail the run
     - non_compliant_states_with_evaluation_details — Number of listed non-compliant records that carry the values the policy compared: the field path, the operator, the resource's actual value and the policy's target value
     - non_compliant_states_by_evaluation_details_status — Number of listed non-compliant records in each evaluation-details status:
       - collected (the compared values are in the record)
@@ -209,24 +262,24 @@ evidence_set:
       - failed (the read for the resource failed)
 
     Do remediation tasks fix what they target?
-    - remediation_tasks — Number of in-scope remediation tasks on the subscription; null when the task list could not be read
-    - remediation_tasks_by_provisioning_state — Number of in-scope remediation tasks in each state (for example Succeeded, Failed, Evaluating); a task's state covers every resource it remediated, including resources a resource_exclusions pattern takes out; null when the task list could not be read
-    - remediation_successful_deployments — Number of remediation deployments that succeeded. With no resource_exclusions pattern set, as the tasks report them; with one set, the listed in-scope deployments whose status is Succeeded, null when remediation_deployments_truncated is true, max_remediation_deployments is 0 (the deployments are skipped), or the task list or any task's deployment list failed. With no pattern set, null only when the task list could not be read
-    - remediation_failed_deployments — Number of remediation deployments that failed. With no resource_exclusions pattern set, as the tasks report them; with one set, the listed in-scope deployments whose status is Failed, null when remediation_deployments_truncated is true, max_remediation_deployments is 0 (the deployments are skipped), or the task list or any task's deployment list failed. With no pattern set, null only when the task list could not be read
-    - remediation_deployments_listed — Number of in-scope per-resource remediation deployments listed in the evidence (at most the max_remediation_deployments setting, default 1000; deployments a resource_exclusions pattern takes out don't count toward it); null when the task list or a task's deployment list could not be read (the run fails)
-    - remediation_deployments_truncated — True if some in-scope deployments were not listed because of the max_remediation_deployments limit; false if every in-scope one is listed, or the limit is 0 and the deployments are skipped; null when the list could not be read
-    - remediation_deployments_by_status — Number of listed remediation deployments in each status (for example Succeeded, Failed); null when the task list or a task's deployment list could not be read (the run fails)
-    - remediated_resources_listed — Number of distinct resources among the listed remediation deployments (remediated resources). A resource deployed to more than once is judged by its newest deployment, against the policy of that deployment's task, so remediated_resources_now_compliant, remediated_resources_now_non_compliant, remediated_resources_not_yet_reevaluated and remediated_resources_compliance_unknown add up to it; null when the task list or a task's deployment list could not be read (the run fails)
-    - remediated_resources_now_compliant — Number of remediated resources whose current compliance state for the task's policy is Compliant and wasn't evaluated before their newest deployment; null when the task list or a task's deployment list could not be read (the run fails)
-    - remediated_resources_now_non_compliant — Number of remediated resources whose current compliance state for the task's policy is NonCompliant and wasn't evaluated before their newest deployment, including resources fixed and later drifted back; null when the task list or a task's deployment list could not be read (the run fails)
-    - succeeded_remediations_now_non_compliant — Number of remediated resources whose newest deployment succeeded but which are non-compliant with the task's policy now, so the fix didn't hold; null when the task list or a task's deployment list could not be read (the run fails)
-    - remediated_resources_not_yet_reevaluated — Number of remediated resources whose current compliance state was evaluated before their newest deployment last changed, so it doesn't yet show whether the fix worked (Azure re-evaluates every 24 hours); null when the task list or a task's deployment list could not be read (the run fails)
-    - remediated_resources_compliance_unknown — Number of remediated resources with no current Compliant or NonCompliant state for the task's policy (not evaluated in the last day, exempt, deleted, or the state read failed); resources not yet re-evaluated are counted apart; null when the task list or a task's deployment list could not be read (the run fails)
+    - remediation_tasks — Number of in-scope remediation tasks on the subscription; null when the task list couldn't be read
+    - remediation_tasks_by_provisioning_state — Number of in-scope remediation tasks in each state (for example Succeeded, Failed, Evaluating); a task's state covers every resource it remediated, including out-of-scope resources; null when the task list couldn't be read
+    - remediation_successful_deployments — Number of remediation deployments that succeeded. With no resource_exclusions pattern set, as the tasks report them; with one set, the listed in-scope deployments whose status is Succeeded, null when remediation_deployments_truncated is true, max_remediation_deployments is 0 (the deployments are skipped), or the task list or any task's deployment list failed. With no pattern set, null only when the task list couldn't be read
+    - remediation_failed_deployments — Number of remediation deployments that failed; counted, and null, as remediation_successful_deployments is
+    - remediation_deployments_listed — Number of in-scope per-resource remediation deployments listed in the evidence (at most the max_remediation_deployments setting, default 1000; out-of-scope deployments don't count toward it); null when the task list or a task's deployment list couldn't be read (the run fails)
+    - remediation_deployments_truncated — True if some in-scope deployments were not listed because of the max_remediation_deployments limit; false if every in-scope one is listed, or the limit is 0 and the deployments are skipped; null when the list couldn't be read
+    - remediation_deployments_by_status — Number of listed remediation deployments in each status (for example Succeeded, Failed); null when remediation_deployments_listed is
+    - remediated_resources_listed — Number of distinct resources among the listed remediation deployments (remediated resources). A resource deployed to more than once is judged by its newest deployment, against the policy of that deployment's task, so the four remediated_resources_* counts below add up to it; null when the task list or a task's deployment list couldn't be read (the run fails)
+    - remediated_resources_now_compliant — Number of remediated resources whose current compliance state for the task's policy is Compliant and wasn't evaluated before their newest deployment; null when remediated_resources_listed is
+    - remediated_resources_now_non_compliant — Number of remediated resources whose current compliance state for the task's policy is NonCompliant and wasn't evaluated before their newest deployment, including resources fixed and later drifted back; null when remediated_resources_listed is
+    - succeeded_remediations_now_non_compliant — Number of remediated resources whose newest deployment succeeded but which are non-compliant with the task's policy now, so the fix didn't hold; null when remediated_resources_listed is
+    - remediated_resources_not_yet_reevaluated — Number of remediated resources whose current compliance state was evaluated before their newest deployment last changed, so it doesn't yet show whether the fix worked (Azure re-evaluates every 24 hours); null when remediated_resources_listed is
+    - remediated_resources_compliance_unknown — Number of remediated resources with no current Compliant or NonCompliant state for the task's policy (not evaluated in the last day, exempt, deleted, or the state read failed); resources not yet re-evaluated are counted apart; null when remediated_resources_listed is
 
     Does non-compliance keep coming back?
     - recurrence_window_days — Days of evaluation history read (30)
     - history_collected — True if the evaluation history was read; false if the read failed or didn't run (for example, Microsoft.PolicyInsights isn't registered), and then the history, recurrence-pair and episode counts are null rather than 0
-    - history_non_compliant_pairs — Number of in-scope (resource, policy) pairs non-compliant at least once in the history window; a pair is out of scope when a resource_exclusions pattern matches its resource by id, resource group or region, and is dropped before any history count or read; null if history_collected is false
+    - history_non_compliant_pairs — Number of in-scope (resource, policy) pairs non-compliant at least once in the history window; a pair whose resource is out of scope is dropped before any history count or read; null if history_collected is false
     - history_persistently_non_compliant_pairs — Number of in-scope (resource, policy) pairs non-compliant at every evaluation in the window; null if history_collected is false
     - history_intermittently_non_compliant_pairs — Number of in-scope (resource, policy) pairs evaluated both compliant and non-compliant in the window; null if history_collected is false
     - history_truncated — True if the history had more rows than the fetcher reads (50,000), or the service returned fewer (resource, policy, state) groups than its own group count says, so the pair counts are a lower bound; false if all of it was read; null if history_collected is false

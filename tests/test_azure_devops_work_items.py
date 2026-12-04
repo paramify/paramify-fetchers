@@ -13,7 +13,7 @@ import json
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 import pytest
 import yaml
@@ -55,7 +55,8 @@ def err(status, message, type_key="Exception"):
 
 
 def who(name):
-    return {"displayName": name.split("@")[0].title(), "uniqueName": name, "id": f"id-{name}"}
+    return {"displayName": name.split("@")[0].title(), "uniqueName": name, "id": f"id-{name}",
+            "descriptor": f"aad.{name.split('@')[0]}"}
 
 
 def states(*pairs):
@@ -154,6 +155,9 @@ class FakeADO:
 
     def __init__(self):
         self.calls = []
+        # Classification nodes the project has, below its root area and iteration.
+        self.nodes = {"areas", "iterations", "iterations/security and compliance",
+                      "iterations/security and compliance/sc sprint 9"}
         self.routes = {
             ("GET", "/contoso/_apis/connectionData"): Resp(body={"authenticatedUser": {
                 "id": "u0", "providerDisplayName": "Evidence Reader",
@@ -181,6 +185,10 @@ class FakeADO:
         assert parts.netloc == "dev.azure.com", url
         self.calls.append((method, parts.path, params, json))
         route = self.routes.get((method, parts.path))
+        if route is None and "/_apis/wit/classificationnodes/" in parts.path:
+            node = unquote(parts.path.split("/classificationnodes/")[1]).lower()
+            return Resp(body={"name": node}) if node in self.nodes else \
+                err(404, "VS402485: The node name or path does not exist.")
         if route is None:
             raise AssertionError(f"unexpected request {method} {parts.path} {params}")
         return route(params, json) if callable(route) else route
@@ -191,7 +199,9 @@ def env(monkeypatch, tmp_path):
     for name in (mod.TYPES_ENV, mod.TAGS_ENV, mod.LOOKBACK_ENV, mod.APPROVAL_STATES_ENV, mod.APPROVAL_PATTERN_ENV,
                  mod.APPROVAL_TYPES_ENV, mod.APPROVAL_MENTIONS_ENV, mod.APPROVAL_FIELD_ENV, mod.APPROVAL_SOURCE_ENV,
                  mod.APPROVAL_FIELD_FROM_ENV, mod.APPROVAL_BEFORE_FIELD_ENV, mod.EMERGENCY_TYPES_ENV,
-                 mod.INCLUSIONS_ENV, "AZURE_DEVOPS_PROJECTS"):
+                 mod.INCLUSIONS_ENV, mod.SECURITY_TYPES_ENV, mod.SECURITY_AREAS_ENV, mod.SECURITY_ITERATIONS_ENV,
+                 mod.SLA_FIELD_ENV, mod.SLA_DAYS_ENV, mod.STALE_DAYS_ENV, mod.EMERGENCY_DAYS_ENV,
+                 mod.REVIEW_STATES_ENV, mod.REVIEW_TYPES_ENV, "AZURE_DEVOPS_PROJECTS"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("AZURE_DEVOPS_ORG_URL", ORG)
     monkeypatch.setenv("AZURE_DEVOPS_PAT", "pat-do-not-write")
@@ -228,8 +238,8 @@ def with_items(fake, extra, updates=None, comments=None):
 
 def test_fetcher_yaml_follows_the_shape():
     spec_ = yaml.safe_load((FETCHER_DIR / "fetcher.yaml").read_text())
-    assert spec_["name"] == mod.NAME and spec_["version"] == "0.4.0" and spec_["category"] == "azure"
-    assert spec_["ksis"] == ["KSI-CMT-LMC", "KSI-PIY-RES"]
+    assert spec_["name"] == mod.NAME and spec_["version"] == "0.8.0" and spec_["category"] == "azure"
+    assert spec_["ksis"] == ["KSI-CMT-LMC", "KSI-PIY-RES", "KSI-CMT-RVP", "KSI-PIY-RSD"]
     assert spec_["evidence_set"]["reference_id"] == "EVD-AZURE-DEVOPS-WORK-ITEMS"
     config = spec_["config_schema"]
     assert {k: v["env"] for k, v in config.items()} == {
@@ -238,12 +248,21 @@ def test_fetcher_yaml_follows_the_shape():
         "approval_types": mod.APPROVAL_TYPES_ENV, "approval_mentions": mod.APPROVAL_MENTIONS_ENV,
         "approval_field": mod.APPROVAL_FIELD_ENV, "approval_source": mod.APPROVAL_SOURCE_ENV,
         "approval_field_from": mod.APPROVAL_FIELD_FROM_ENV, "approval_before_field": mod.APPROVAL_BEFORE_FIELD_ENV,
-        "emergency_types": mod.EMERGENCY_TYPES_ENV, "changeset_inclusions": mod.INCLUSIONS_ENV}
+        "emergency_types": mod.EMERGENCY_TYPES_ENV, "emergency_approval_days": mod.EMERGENCY_DAYS_ENV,
+        "code_review_states": mod.REVIEW_STATES_ENV, "code_review_types": mod.REVIEW_TYPES_ENV,
+        "changeset_inclusions": mod.INCLUSIONS_ENV, "security_types": mod.SECURITY_TYPES_ENV, "security_area_paths": mod.SECURITY_AREAS_ENV,
+        "security_iteration_paths": mod.SECURITY_ITERATIONS_ENV, "security_sla_field": mod.SLA_FIELD_ENV,
+        "security_sla_days": mod.SLA_DAYS_ENV, "security_stale_days": mod.STALE_DAYS_ENV}
+    assert config["security_sla_field"]["default"] == "priority" and config["security_stale_days"]["type"] == "integer"
+    assert all("default" not in config[k] for k in ("security_types", "security_area_paths",
+                                                     "security_iteration_paths", "security_sla_days",
+                                                     "security_stale_days"))
     inclusions = config["changeset_inclusions"]
     assert (inclusions["type"], inclusions["prefixes"], inclusions["bare"], inclusions["globs"],
             inclusions["exclusion"]) == ("patterns", ["path"], False, False, False) and "default" not in inclusions
     assert config["approval_source"]["default"] == mod.HISTORY == config["approval_before_field"]["default"]
     assert "default" not in config["approval_field"] and "default" not in config["emergency_types"]
+    assert "default" not in config["code_review_states"] and "default" not in config["code_review_types"]
     assert config["approval_mentions"]["default"] is False and config["approval_mentions"]["type"] == "boolean"
     assert config["work_item_types"]["default"] == ",".join(mod.DEFAULT_TYPES)
     assert config["work_item_tags"]["default"] == ",".join(mod.DEFAULT_TAGS)
@@ -1447,3 +1466,584 @@ def test_a_rename_counts_its_source_path():
     renamed = [change("$/ProjectB/Archive/app.cs", source=f"{INCLUDED}/app.cs")]
     assert mod.changed_paths(renamed) == ["$/ProjectB/Archive/app.cs", f"{INCLUDED}/app.cs"]
     assert any(mod.ChangesetScope([f"path:{INCLUDED}"]).includes(p) for p in mod.changed_paths(renamed))
+
+
+SECURITY_SPRINT = {
+    # Security work in an iteration and its sprint, without a tag; 302 has a space in its path.
+    301: item(301, "Task", "Doing", **{"System.IterationPath": "Web\\Security and Compliance\\SC Sprint 9"}),
+    302: item(302, "Bug", "New", **{"System.IterationPath": "web\\security and compliance",
+                                    "Microsoft.VSTS.Common.Priority": 2}),
+    # A sibling iteration whose name starts the same isn't under the path.
+    303: item(303, "Task", "Doing", **{"System.IterationPath": "Web\\Security and Compliance Archive"}),
+}
+
+
+def test_an_iteration_path_selects_its_items_and_the_sprints_under_it(tmp_path, monkeypatch):
+    monkeypatch.setenv(mod.SECURITY_ITERATIONS_ENV, "Web/Security and Compliance, Other\\Sec")
+    fake = with_items(FakeADO(), SECURITY_SPRINT)
+    _, evidence, _, fake, _ = run(tmp_path, fake)
+    wiql = next(body["query"] for _, path, _, body in fake.calls if path.endswith("/wiql"))
+    assert "[System.IterationPath] UNDER 'Web\\Security and Compliance'" in wiql and "Other" not in wiql
+    assert work_item(evidence, 301)["selected_by"] == ["iteration"] and work_item(evidence, 301)["security"] is True
+    assert work_item(evidence, 302)["security"] is True and work_item(evidence, 303)["security"] is False
+    s = evidence["summary"]
+    assert s["security_iteration_paths"] == ["Web\\Security and Compliance", "Other\\Sec"]
+    assert s["security_paths_unmatched"] == ["Other\\Sec"]
+    # The tagged items count too: 201, 202 and 203 by tag, 301 and 302 by iteration.
+    assert s["security_items"] == 5 and s["security_items_open"] == 4
+    assert s["security_items_open_unassigned"] == [201, 301, 302] and s["security_items_overdue"] == [201]
+    assert s["tagged_items_open"] == 2
+    assert evidence["results"]["selection"]["security_iteration_paths"] == s["security_iteration_paths"]
+
+
+def test_an_area_path_selects_items_of_any_type(tmp_path, monkeypatch):
+    monkeypatch.setenv(mod.SECURITY_AREAS_ENV, "Web")
+    _, evidence, _, fake, _ = run(tmp_path)
+    wiql = next(body["query"] for _, path, _, body in fake.calls if path.endswith("/wiql"))
+    assert "[System.AreaPath] UNDER 'Web'" in wiql
+    assert evidence["summary"]["security_items"] == 6 and evidence["summary"]["security_paths_unmatched"] == []
+    assert work_item(evidence, 101)["selected_by"] == ["type", "area"]
+
+
+def test_paths_alone_select_work_items(tmp_path, monkeypatch):
+    monkeypatch.setenv(mod.TYPES_ENV, "none")
+    monkeypatch.setenv(mod.TAGS_ENV, "none")
+    monkeypatch.setenv(mod.SECURITY_ITERATIONS_ENV, "Web\\Security and Compliance")
+    code, evidence, _, fake, _ = run(tmp_path, with_items(FakeADO(), SECURITY_SPRINT))
+    wiql = next(body["query"] for _, path, _, body in fake.calls if path.endswith("/wiql"))
+    assert code == 0 and "WorkItemType" not in wiql and "Tags" not in wiql and "IterationPath] UNDER" in wiql
+
+
+def test_a_path_the_project_doesnt_have_is_left_out_and_listed_unmatched(tmp_path, monkeypatch):
+    _, before, _, _, _ = run(tmp_path)
+    monkeypatch.setenv(mod.SECURITY_ITERATIONS_ENV, "Web\\Security and Compliance, Web\\No Such Sprint")
+    fake = with_items(FakeADO(), SECURITY_SPRINT)
+    listed = fake.routes[("POST", f"/contoso/{P}/_apis/wit/wiql")]
+    # As ADO does, a query naming a path the project doesn't have fails.
+    fake.routes[("POST", f"/contoso/{P}/_apis/wit/wiql")] = lambda params, body: err(
+        400, "TF51011: The specified iteration path does not exist.") if "No Such Sprint" in body["query"] else listed
+    code, evidence, _, fake, _ = run(tmp_path, fake)
+    wiql = next(body["query"] for _, path, _, body in fake.calls if path.endswith("/wiql"))
+    assert code == 0 and "UNDER 'Web\\Security and Compliance'" in wiql and "No Such Sprint" not in wiql
+    assert any(path.endswith("/classificationnodes/Iterations/No%20Such%20Sprint") for _, path, _, _ in fake.calls)
+    s = evidence["summary"]
+    assert s["security_paths_unmatched"] == ["Web\\No Such Sprint"] and evidence["metadata"]["api_failures"] == []
+    assert [s[k] for k in CHANGE_FIGURES] == [before["summary"][k] for k in CHANGE_FIGURES] == [3, 50, [103], [103]]
+    # Security work from the good path (301, 302) and the tags (201, 202, 203) only.
+    assert s["security_items"] == 5 and s["security_items_open_unassigned"] == [201, 301, 302]
+
+
+def test_a_path_check_that_fails_keeps_the_path_in_the_query(tmp_path, monkeypatch):
+    monkeypatch.setenv(mod.SECURITY_AREAS_ENV, "Web\\Ops")
+    fake = FakeADO()
+    fake.routes[("GET", f"/contoso/{P}/_apis/wit/classificationnodes/Areas/Ops")] = err(500, "boom")
+    _, evidence, _, fake, _ = run(tmp_path, fake)
+    wiql = next(body["query"] for _, path, _, body in fake.calls if path.endswith("/wiql"))
+    assert "[System.AreaPath] UNDER 'Web\\Ops'" in wiql
+    assert [f["operation"] for f in evidence["metadata"]["api_failures"]] == ["wit.classificationnodes(Web\\Ops)"]
+
+
+def test_a_security_type_makes_its_items_security_work(tmp_path, monkeypatch):
+    monkeypatch.setenv(mod.SECURITY_TYPES_ENV, "bug")
+    monkeypatch.setenv(mod.TAGS_ENV, "none")
+    _, evidence, _, fake, _ = run(tmp_path)
+    wiql = next(body["query"] for _, path, _, body in fake.calls if path.endswith("/wiql"))
+    assert "[System.WorkItemType] IN ('Change Request') OR [System.WorkItemType] IN ('Bug')" in wiql
+    s = evidence["summary"]
+    assert s["security_types"] == ["bug"] and s["security_types_missing"] == []
+    assert s["security_items"] == 2 and s["tagged_items_open"] == 0 and s["change_items"] == 3
+    assert work_item(evidence, 201)["selected_by"] == ["security_type"] and work_item(evidence, 201)["security"]
+    assert not work_item(evidence, 101)["security"]
+
+
+CHANGE_FIGURES = ("change_items", "finished_change_items_approved_percentage",
+                  "finished_change_items_without_approval", "finished_change_items_without_linked_change")
+
+
+def test_a_security_type_outside_the_change_types_enters_no_change_figure(tmp_path, monkeypatch):
+    _, before, _, _, _ = run(tmp_path)
+    monkeypatch.setenv(mod.SECURITY_TYPES_ENV, "Bug")
+    _, after, _, _, _ = run(tmp_path)
+    assert [after["summary"][k] for k in CHANGE_FIGURES] == [3, 50, [103], [103]]
+    assert [before["summary"][k] for k in CHANGE_FIGURES] == [3, 50, [103], [103]]
+    assert work_item(after, 203)["selected_by"] == ["tag", "security_type"]
+    assert not work_item(after, 203)["approval_required"]
+
+
+def test_a_type_named_in_both_settings_is_change_and_security_work(tmp_path, monkeypatch):
+    monkeypatch.setenv(mod.TYPES_ENV, "Change Request,Bug")
+    monkeypatch.setenv(mod.SECURITY_TYPES_ENV, "Bug")
+    _, evidence, _, _, _ = run(tmp_path)
+    assert work_item(evidence, 203)["selected_by"] == ["type", "tag", "security_type"]
+    assert evidence["summary"]["change_items"] == 5
+
+
+def test_a_security_type_no_project_defines_is_listed_not_bad_config(tmp_path, monkeypatch):
+    monkeypatch.setenv(mod.TYPES_ENV, "none")
+    monkeypatch.setenv(mod.TAGS_ENV, "none")
+    monkeypatch.setenv(mod.SECURITY_TYPES_ENV, "Vulnerability, Bug")
+    code, evidence, _, fake, _ = run(tmp_path)
+    wiql = next(body["query"] for _, path, _, body in fake.calls if path.endswith("/wiql"))
+    assert code == 0 and "[System.WorkItemType] IN ('Bug')" in wiql and "Vulnerability" not in wiql
+    assert evidence["summary"]["security_types_missing"] == ["Vulnerability"]
+    assert evidence["summary"]["change_items"] == 0 and evidence["summary"]["security_items"] == 2
+
+
+def test_selection_defaults_are_not_shared():
+    one, two = (mod.Selection([], [], [], mod.approval_pattern(), [], False) for _ in range(2))
+    assert one.sla_days is not two.sla_days and one.security_paths is not two.security_paths
+
+
+def test_age_based_sla_by_priority(tmp_path, monkeypatch):
+    monkeypatch.setenv(mod.SLA_DAYS_ENV, "1=10, 3=30")
+    _, evidence, _, _, _ = run(tmp_path)
+    s = evidence["summary"]
+    assert (s["security_sla_field"], s["security_sla_days"]) == ("priority", {"1": 10, "3": 30})
+    # 201: priority 3, open 40 days. 202: no priority. 203: priority 1, closed 15 days after it was created.
+    assert s["security_items_open_past_sla"] == [201] and s["security_items_open_without_sla"] == 1
+    assert s["security_items_finished_past_sla"] == [203]
+    assert (work_item(evidence, 201)["age_days"], work_item(evidence, 201)["sla_days"]) == (40, 30)
+    assert work_item(evidence, 203)["age_days"] == 15 and work_item(evidence, 203)["past_sla"] is True
+    # A change item outside the security work gets no SLA.
+    assert work_item(evidence, 101)["sla_days"] is None and work_item(evidence, 101)["past_sla"] is None
+
+
+def test_a_removed_security_item_is_not_finished_past_its_sla(tmp_path, monkeypatch):
+    monkeypatch.setenv(mod.SLA_DAYS_ENV, "1=10, 3=30")
+    removed = item(204, "Bug", "Removed", tags="Security", **{"Microsoft.VSTS.Common.Priority": 1})
+    _, evidence, _, _, _ = run(tmp_path, with_items(FakeADO(), {204: removed}, {204: [update(1, "New", "Removed", ago(days=5))]}))
+    s = evidence["summary"]
+    # 204 is a Removed bug aged past its SLA: cancelled, not finished.
+    assert work_item(evidence, 204)["past_sla"] is True and s["security_items_finished_past_sla"] == [203]
+
+
+def test_age_based_sla_by_severity_matches_the_leading_number_or_the_whole_value(tmp_path, monkeypatch):
+    monkeypatch.setenv(mod.SLA_FIELD_ENV, "Severity")
+    monkeypatch.setenv(mod.SLA_DAYS_ENV, "2=60")
+    _, evidence, _, _, _ = run(tmp_path)
+    assert work_item(evidence, 201)["sla_days"] == 60 and evidence["summary"]["security_items_open_past_sla"] == []
+    assert mod.sla_for("High", {"high": 5}) == 5 and mod.sla_for("2 - High", {"2": 9}) == 9
+    assert mod.sla_for("4 - Low", {"2": 9}) is None and mod.sla_for(None, {"2": 9}) is None
+
+
+def test_without_sla_days_the_sla_fields_read_null(tmp_path):
+    _, evidence, _, _, _ = run(tmp_path)
+    s = evidence["summary"]
+    assert s["security_sla_field"] is s["security_sla_days"] is s["security_items_open_past_sla"] is None
+    assert s["security_items_finished_past_sla"] is s["security_items_open_without_sla"] is None
+    assert s["security_stale_days"] is s["security_items_open_stale"] is None
+
+
+@pytest.mark.parametrize("days, stale", [("35", [202]), ("25", [201, 202])])
+def test_stale_items_go_without_a_state_change_and_never_moved_counts_from_creation(tmp_path, monkeypatch, days,
+                                                                                     stale):
+    monkeypatch.setenv(mod.STALE_DAYS_ENV, days)
+    _, evidence, _, _, _ = run(tmp_path)
+    # 201 last moved 30 days ago; 202 never moved and was created 40 days ago.
+    assert evidence["summary"]["security_items_open_stale"] == stale
+    assert work_item(evidence, 202)["days_since_state_change"] == 40
+    assert work_item(evidence, 201)["days_since_state_change"] == 30
+
+
+def test_an_unread_history_leaves_stale_unknown(tmp_path, monkeypatch):
+    monkeypatch.setenv(mod.STALE_DAYS_ENV, "10")
+    fake = FakeADO()
+    fake.routes[("GET", f"/contoso/{P}/_apis/wit/workItems/201/updates")] = err(500, "boom")
+    _, evidence, _, _, _ = run(tmp_path, fake)
+    assert work_item(evidence, 201)["last_state_change"] is None
+    assert evidence["summary"]["security_items_open_stale"] is None
+
+
+@pytest.mark.parametrize("settings", [
+    {mod.SLA_DAYS_ENV: "1:30"}, {mod.SLA_DAYS_ENV: "1=0"}, {mod.SLA_DAYS_ENV: "=30"},
+    {mod.SLA_FIELD_ENV: "risk", mod.SLA_DAYS_ENV: "1=30"}, {mod.STALE_DAYS_ENV: "0"}, {mod.STALE_DAYS_ENV: "soon"},
+    {mod.EMERGENCY_DAYS_ENV: "0"}, {mod.EMERGENCY_DAYS_ENV: "2.5"},
+    {mod.SECURITY_ITERATIONS_ENV: "Web\\\\Security"},
+])
+def test_bad_security_settings_fail_with_bad_config(tmp_path, monkeypatch, settings):
+    for name, value in settings.items():
+        monkeypatch.setenv(name, value)
+    code, _, status, _, _ = run(tmp_path)
+    assert code == 1 and status["code"] == "bad_config"
+
+
+def test_open_change_items_without_an_owner_or_past_their_date_are_listed(tmp_path):
+    _, evidence, _, _, _ = run(tmp_path)
+    s = evidence["summary"]
+    assert (s["change_items_open"], s["change_items_open_unassigned"], s["change_items_overdue"]) == (1, [], [])
+    fake = with_items(FakeADO(), {
+        104: item(104, "Change Request", "Active", **{"Microsoft.VSTS.Scheduling.DueDate": ago(days=2)}),
+        105: item(105, "Change Request", "Closed", **{"Microsoft.VSTS.Scheduling.DueDate": ago(days=9)})})
+    _, evidence, _, _, _ = run(tmp_path, fake)
+    s = evidence["summary"]
+    # A finished item past its date isn't overdue, and the security lists keep to security items.
+    assert (s["change_items_open"], s["change_items_open_unassigned"], s["change_items_overdue"]) == (2, [104], [104])
+    assert s["tagged_items_open_unassigned"] == [201]
+
+
+def test_an_open_overdue_unassigned_security_type_item_stays_out_of_the_change_lists(tmp_path, monkeypatch):
+    # 201 is an open Bug, unassigned and past its due date.
+    monkeypatch.setenv(mod.SECURITY_TYPES_ENV, "Bug")
+    _, evidence, _, _, _ = run(tmp_path)
+    s = evidence["summary"]
+    assert (s["change_items_open"], s["change_items_open_unassigned"], s["change_items_overdue"]) == (1, [], [])
+    assert s["security_items_open_unassigned"] == [201] and s["security_items_overdue"] == [201]
+    # Named in work_item_types as well, the Bug is a change item by choice.
+    monkeypatch.setenv(mod.TYPES_ENV, "Change Request,Bug")
+    _, evidence, _, _, _ = run(tmp_path)
+    s = evidence["summary"]
+    assert (s["change_items_open"], s["change_items_open_unassigned"], s["change_items_overdue"]) == (2, [201], [201])
+
+
+def test_change_item_ownership_reads_null_when_items_couldnt_be_listed(tmp_path):
+    fake = FakeADO()
+    fake.routes[("POST", f"/contoso/{P}/_apis/wit/wiql")] = err(500, "boom")
+    _, evidence, _, _, _ = run(tmp_path, fake)
+    s = evidence["summary"]
+    assert s["change_items_open"] is None and s["change_items_open_unassigned"] is None
+    assert s["change_items_overdue"] is None
+
+
+def emergency_fake():
+    """104 approved 3 days after its changeset of 6 days ago; 105 never approved, its changeset 10 days old."""
+    fake = with_items(FakeADO(), {
+        104: item(104, "Emergency Change", "Closed", relations=[
+            artifact("vstfs:///VersionControl/Changeset/503", "Fixed in Changeset")]),
+        105: item(105, "Emergency Change", "Active", relations=[
+            artifact("vstfs:///VersionControl/Changeset/504", "Fixed in Changeset")])},
+        updates={104: [update(1, "Proposed", "Approved", ago(days=3))]})
+    fake.routes[("GET", f"/contoso/{P}/_apis/wit/workitemtypes")] = Resp(body={
+        "value": TYPES + [{"name": "Emergency Change", "states": TYPES[0]["states"]}]})
+    for cid, days in ((503, 6), (504, 10)):
+        fake.routes[("GET", f"/contoso/_apis/tfvc/changesets/{cid}")] = Resp(body={
+            "changesetId": cid, "author": who("dave@example.com"), "checkedInBy": who("dave@example.com"),
+            "createdDate": ago(days=days)})
+    return fake
+
+
+@pytest.mark.parametrize("days, late", [(None, None), ("2", [104, 105]), ("5", [105]), ("20", [])])
+def test_emergency_items_approved_late_or_unapproved_past_the_window_are_listed(tmp_path, monkeypatch, days, late):
+    monkeypatch.setenv(mod.TYPES_ENV, "Change Request, Emergency Change")
+    monkeypatch.setenv(mod.EMERGENCY_TYPES_ENV, "Emergency Change")
+    if days:
+        monkeypatch.setenv(mod.EMERGENCY_DAYS_ENV, days)
+    code, evidence, _, _, _ = run(tmp_path, emergency_fake())
+    s = evidence["summary"]
+    assert code == 0 and s["emergency_approval_days"] == (int(days) if days else None)
+    assert evidence["results"]["selection"]["emergency_approval_days"] == s["emergency_approval_days"]
+    assert s["emergency_items_approval_late"] == late
+    assert work_item(evidence, 105)["emergency_approval_late"] is (None if late is None else 105 in late)
+    # Other types are never judged.
+    assert work_item(evidence, 101)["emergency_approval_late"] is None
+    assert s["emergency_items_approved_after_change"] == [104]
+
+
+def test_emergency_lateness_is_unknown_when_a_linked_change_isnt_read(tmp_path, monkeypatch):
+    monkeypatch.setenv(mod.TYPES_ENV, "Change Request, Emergency Change")
+    monkeypatch.setenv(mod.EMERGENCY_TYPES_ENV, "Emergency Change")
+    monkeypatch.setenv(mod.EMERGENCY_DAYS_ENV, "5")
+    fake = emergency_fake()
+    fake.routes[("GET", "/contoso/_apis/tfvc/changesets/504")] = Resp(body={
+        "changesetId": 504, "author": who("dave@example.com"), "checkedInBy": who("dave@example.com")})
+    _, evidence, _, _, _ = run(tmp_path, fake)
+    assert work_item(evidence, 105)["emergency_approval_late"] is None
+    assert evidence["summary"]["emergency_items_approval_late"] is None
+
+
+def test_emergency_lateness_is_unknown_when_a_linked_change_has_no_date(tmp_path, monkeypatch):
+    monkeypatch.setenv(mod.TYPES_ENV, "Change Request, Emergency Change")
+    monkeypatch.setenv(mod.EMERGENCY_TYPES_ENV, "Emergency Change")
+    monkeypatch.setenv(mod.EMERGENCY_DAYS_ENV, "5")
+    fake = emergency_fake()
+    # 104 also links 505, read without a date, which may be older than 503 and start the window earlier.
+    fake.routes[("GET", "/contoso/_apis/tfvc/changesets/505")] = Resp(body={
+        "changesetId": 505, "author": who("dave@example.com"), "checkedInBy": who("dave@example.com")})
+    raw = fake.routes[("POST", f"/contoso/{P}/_apis/wit/workitemsbatch")]
+    undated = artifact("vstfs:///VersionControl/Changeset/505", "Fixed in Changeset")
+    fake.routes[("POST", f"/contoso/{P}/_apis/wit/workitemsbatch")] = lambda params, body: Resp(body={"value": [
+        {**w, "relations": w["relations"] + [undated]} if w["id"] == 104 else w
+        for w in raw(params, body).json()["value"]]})
+    _, evidence, _, _, _ = run(tmp_path, fake)
+    assert work_item(evidence, 104)["links"]["changesets"] == [503, 505]
+    assert work_item(evidence, 104)["first_linked_change"] is not None
+    assert work_item(evidence, 104)["emergency_approval_late"] is None
+    assert work_item(evidence, 105)["emergency_approval_late"] is True
+    assert evidence["summary"]["emergency_items_approval_late"] is None
+
+
+def test_without_emergency_types_the_window_lists_nothing(tmp_path, monkeypatch):
+    monkeypatch.setenv(mod.EMERGENCY_DAYS_ENV, "5")
+    _, evidence, _, _, _ = run(tmp_path)
+    s = evidence["summary"]
+    assert s["emergency_types"] == [] and s["emergency_approval_days"] == 5
+    assert s["emergency_items_approval_late"] == []
+
+
+# --------------------------------------------------------------------------- #
+# code_review_states: items with an in-scope changeset went through a review state, and whoever moved them forward out
+# of it (the reviewer) didn't make or check in one of those changesets.
+# --------------------------------------------------------------------------- #
+
+REVIEW_FIELDS = ("code_review_items", "code_review_items_not_reviewed", "code_review_items_in_review",
+                 "code_review_items_moved_out", "code_review_items_reviewed_by_change_author",
+                 "code_review_items_reviewer_unknown", "code_review_items_moved_by_service_account",
+                 "code_review_history_collected")
+
+
+def review_fake(extra=True):
+    """101 reviewed by bob, not its changeset's author; 102 sent back out of review by carol, who made 502; 104 and
+    the security bug 106 never reviewed; 105 moved into review by dave, who made 504, back by erin, and in again now.
+    Code Review comes last among the InProgress states, so a move from it to Active is a move back."""
+    fake = FakeADO()
+    reviewing = [{**t, "states": t["states"] + states(("Code Review", "InProgress"))} if t["name"] == "Change Request"
+                 else t for t in TYPES]
+    fake.routes[("GET", f"/contoso/{P}/_apis/wit/workitemtypes")] = Resp(body={"value": reviewing})
+    moves = {
+        101: UPDATES[101][:2] + [update(3, "Approved", "Code Review", ago(days=9), by="erin@example.com"),
+                                 update(4, "Code Review", "Closed", ago(days=3))],
+        102: UPDATES[102] + [update(2, "Active", "Code Review", ago(days=11), by="erin@example.com"),
+                             update(3, "Code Review", "Active", ago(days=10), by="carol@example.com")],
+    }
+    for wid, found in moves.items():
+        fake.routes[("GET", f"/contoso/{P}/_apis/wit/workItems/{wid}/updates")] = Resp(body={"value": found})
+    if not extra:
+        return fake
+
+    def linked(wid, kind, state, cid, **fields):
+        return item(wid, kind, state, relations=[
+            artifact(f"vstfs:///VersionControl/Changeset/{cid}", "Fixed in Changeset")], **fields)
+
+    with_items(fake, {104: linked(104, "Change Request", "Active", 503),
+                      105: linked(105, "Change Request", "Code Review", 504),
+                      106: linked(106, "Bug", "Closed", 505, **{"System.Tags": "Security"})}, updates={
+        104: [update(1, "Proposed", "Active", ago(days=8))],
+        105: [update(1, "Active", "Code Review", ago(days=7), by="dave@example.com"),
+              update(2, "Code Review", "Active", ago(days=6), by="erin@example.com"),
+              update(3, "Active", "Code Review", ago(days=5), by="dave@example.com")],
+        106: [update(1, "New", "Closed", ago(days=8))]})
+    for cid, by in ((503, "frank@example.com"), (504, "dave@example.com"), (505, "frank@example.com")):
+        fake.routes[("GET", f"/contoso/_apis/tfvc/changesets/{cid}")] = Resp(body={
+            "changesetId": cid, "author": who(by), "checkedInBy": who(by), "createdDate": ago(days=4)})
+    return fake
+
+
+def test_by_default_code_review_judges_nothing(tmp_path):
+    code, evidence, _, _, _ = run(tmp_path, review_fake())
+    s, selection = evidence["summary"], evidence["results"]["selection"]
+    assert code == 0 and (s["code_review_states"], s["code_review_types"]) == ([], [])
+    assert (selection["code_review_states"], selection["code_review_types"]) == ([], [])
+    assert [s[f] for f in REVIEW_FIELDS] == [None] * 8
+    assert not any("code_review" in i for i in evidence["results"]["work_items"])
+    assert not any("by_service_account" in h for i in evidence["results"]["work_items"] for h in i["state_history"])
+
+
+@pytest.mark.parametrize("types, judged", [
+    (None, [5, [102, 104, 106], 1, 1, [], [], [], True]),
+    ("change request", [4, [102, 104], 1, 1, [], [], [], True]),
+    ("Bug, Task", [1, [106], 0, 0, [], [], [], True]),
+])
+def test_the_reviewer_is_whoever_moves_an_item_forward_out_of_review(tmp_path, monkeypatch, types, judged):
+    monkeypatch.setenv(mod.REVIEW_STATES_ENV, "code review, Peer Review")
+    if types:
+        monkeypatch.setenv(mod.REVIEW_TYPES_ENV, types)
+    code, evidence, _, _, _ = run(tmp_path, review_fake())
+    s = evidence["summary"]
+    assert code == 0 and s["code_review_states"] == ["code review", "Peer Review"]
+    assert s["code_review_types"] == evidence["results"]["selection"]["code_review_types"] == \
+        ([t.strip() for t in types.split(",")] if types else [])
+    assert [s[f] for f in REVIEW_FIELDS] == judged
+    if types == "Bug, Task":
+        assert work_item(evidence, 101)["code_review"] is None
+        return
+    reviewed = work_item(evidence, 101)["code_review"]
+    assert reviewed == {"changesets_read": True, "linked_authors_read": True, "entered": True, "in_review": False,
+                        "moved_forward": True, "reviewed_by_change_author": False, "reviewer_unknown": False,
+                        "moved_by_service_account": False,
+                        "exits": [{"from": "Code Review", "to": "Closed", "at": reviewed["exits"][0]["at"],
+                                   "by": {"display_name": "Bob", "login": "bob@example.com"}, "forward": True,
+                                   "by_change_author": False, "by_service_account": False}]}
+    # Sent back by the author of its changeset: a move back is no one's review, so it is listed as not reviewed.
+    sent_back = work_item(evidence, 102)["code_review"]
+    assert [(m["forward"], m["by_change_author"]) for m in sent_back["exits"]] == [(False, True)]
+    assert (sent_back["moved_forward"], sent_back["reviewed_by_change_author"]) == (False, None)
+    # Moved into review by its author, sent back, and now in review again: neither is a failure.
+    in_review = work_item(evidence, 105)["code_review"]
+    assert (in_review["in_review"], in_review["moved_forward"], in_review["reviewer_unknown"]) == (True, False, False)
+    assert work_item(evidence, 104)["code_review"]["entered"] is False
+    assert work_item(evidence, 104)["code_review"]["reviewed_by_change_author"] is None
+    # No linked changeset (103), or only Git (201): not judged.
+    assert work_item(evidence, 103)["code_review"] is None and work_item(evidence, 201)["code_review"] is None
+
+
+@pytest.mark.parametrize("wid, entered", [(104, None), (105, True)])
+def test_unread_history_leaves_the_review_lists_unknown(tmp_path, monkeypatch, wid, entered):
+    monkeypatch.setenv(mod.REVIEW_STATES_ENV, "Code Review")
+    fake = review_fake()
+    fake.routes[("GET", f"/contoso/{P}/_apis/wit/workItems/{wid}/updates")] = err(500, "boom")
+    code, evidence, _, _, _ = run(tmp_path, fake)
+    review = work_item(evidence, wid)["code_review"]
+    assert code == 1 and (review["entered"], review["exits"], review["reviewer_unknown"]) == (entered, None, None)
+    assert [evidence["summary"][f] for f in REVIEW_FIELDS] == [5, None, 1, None, None, None, None, False]
+
+
+def test_an_unread_changeset_leaves_the_review_figures_unknown(tmp_path, monkeypatch):
+    monkeypatch.setenv(mod.REVIEW_STATES_ENV, "Code Review")
+    fake = review_fake()
+    fake.routes[("GET", "/contoso/_apis/tfvc/changesets/502")] = err(500, "boom")
+    code, evidence, _, _, _ = run(tmp_path, fake)
+    review = work_item(evidence, 102)["code_review"]
+    assert code == 1 and review["changesets_read"] is False and review["reviewed_by_change_author"] is None
+    assert [evidence["summary"][f] for f in REVIEW_FIELDS] == [None] * 7 + [False]
+
+
+def test_a_reviewer_without_a_login_is_listed_as_unknown(tmp_path, monkeypatch):
+    monkeypatch.setenv(mod.REVIEW_STATES_ENV, "Code Review")
+    fake = review_fake()
+    system = {"displayName": "Microsoft.TeamFoundation.System", "descriptor": "s2s.c3lzdGVt"}
+    anonymous = {**update(4, "Code Review", "Closed", ago(days=3)), "revisedBy": system}
+    fake.routes[("GET", f"/contoso/{P}/_apis/wit/workItems/101/updates")] = Resp(body={
+        "value": UPDATES[101][:2] + [update(3, "Approved", "Code Review", ago(days=9)), anonymous]})
+    _, evidence, _, _, _ = run(tmp_path, fake)
+    review = work_item(evidence, 101)["code_review"]
+    assert (review["reviewed_by_change_author"], review["reviewer_unknown"]) == (None, True)
+    # The author list stays known for every other item.
+    assert [evidence["summary"][f] for f in REVIEW_FIELDS] == [5, [102, 104, 106], 1, 1, [], [101], [101], True]
+
+
+
+def test_a_move_out_of_review_in_an_unknown_direction_is_not_a_review(tmp_path, monkeypatch):
+    # Legacy isn't a state the type defines now, so the move can't be told forward or back.
+    monkeypatch.setenv(mod.REVIEW_STATES_ENV, "Code Review")
+    fake = review_fake()
+    fake.routes[("GET", f"/contoso/{P}/_apis/wit/workItems/101/updates")] = Resp(body={"value": UPDATES[101][:2] + [
+        update(3, "Approved", "Code Review", ago(days=9)), update(4, "Code Review", "Legacy", ago(days=3))]})
+    _, evidence, _, _, _ = run(tmp_path, fake)
+    review = work_item(evidence, 101)["code_review"]
+    assert (review["exits"][0]["forward"], review["moved_forward"], review["reviewer_unknown"]) == (None, False, True)
+    assert [evidence["summary"][f] for f in REVIEW_FIELDS] == [5, [101, 102, 104, 106], 1, 0, [], [101], [], True]
+
+@pytest.mark.parametrize("revised_by, listed", [
+    ({"displayName": "Project Collection Build Service (contoso)", "uniqueName": "Build\\0a1b",
+      "descriptor": "svc.MGExYg"}, [101]),
+    ({"displayName": "Pipeline", "uniqueName": "pipeline@example.com", "descriptor": "aadsp.cGlwZQ"}, [101]),
+    (who("bob@example.com"), []),
+    # Without a descriptor, whether it's a service account can't be told.
+    ({"displayName": "Bob", "uniqueName": "bob@example.com"}, None),
+])
+def test_moves_by_service_accounts_are_listed_by_their_descriptor(tmp_path, monkeypatch, revised_by, listed):
+    monkeypatch.setenv(mod.REVIEW_STATES_ENV, "Code Review")
+    fake = review_fake()
+    moved = {**update(4, "Code Review", "Closed", ago(days=3)), "revisedBy": revised_by}
+    fake.routes[("GET", f"/contoso/{P}/_apis/wit/workItems/101/updates")] = Resp(body={
+        "value": UPDATES[101][:2] + [update(3, "Approved", "Code Review", ago(days=9)), moved]})
+    _, evidence, _, _, _ = run(tmp_path, fake)
+    s = evidence["summary"]
+    assert s["code_review_items_moved_by_service_account"] == listed
+    # Evidence only: a service account isn't a changeset author, so the item passes the author check.
+    assert (s["code_review_items_reviewed_by_change_author"], s["code_review_items_reviewer_unknown"]) == ([], [])
+
+
+def test_an_item_whose_changesets_are_out_of_scope_is_not_judged(tmp_path, monkeypatch):
+    monkeypatch.setenv(mod.REVIEW_STATES_ENV, "Code Review")
+    include(monkeypatch)
+    fake = scoped(review_fake(extra=False), {501: [change(f"{INCLUDED}/a.cs")], 502: [change("$/ProjectA/Docs/b.md")]})
+    code, evidence, _, _, _ = run(tmp_path, fake)
+    assert code == 0 and work_item(evidence, 102)["code_review"] is None
+    assert [evidence["summary"][f] for f in REVIEW_FIELDS] == [1, [], 0, 1, [], [], [], True]
+
+
+def linking_both(fake, reviewer):
+    """101 links 502 as well as 501, and reviewer moves it out of review."""
+    raw = fake.routes[("POST", f"/contoso/{P}/_apis/wit/workitemsbatch")]
+    both = artifact("vstfs:///VersionControl/Changeset/502", "Fixed in Changeset")
+    fake.routes[("POST", f"/contoso/{P}/_apis/wit/workitemsbatch")] = lambda params, body: Resp(body={"value": [
+        {**w, "relations": w["relations"] + [both]} if w["id"] == 101 else w
+        for w in (raw(params, body) if callable(raw) else raw).json()["value"]]})
+    fake.routes[("GET", f"/contoso/{P}/_apis/wit/workItems/101/updates")] = Resp(body={"value": UPDATES[101][:2] + [
+        update(3, "Approved", "Code Review", ago(days=9)), update(4, "Code Review", "Closed", ago(days=3), by=reviewer)]})
+    return fake
+
+
+def test_a_reviewer_who_made_a_changeset_outside_the_included_paths_is_listed(tmp_path, monkeypatch):
+    monkeypatch.setenv(mod.REVIEW_STATES_ENV, "Code Review")
+    include(monkeypatch)
+    fake = scoped(linking_both(review_fake(extra=False), "carol@example.com"),
+                  {501: [change(f"{INCLUDED}/a.cs")], 502: [change("$/ProjectA/Docs/b.md")]})
+    code, evidence, _, _, _ = run(tmp_path, fake)
+    assert code == 0 and work_item(evidence, 101)["code_review"]["reviewed_by_change_author"] is True
+    assert evidence["summary"]["code_review_items_reviewed_by_change_author"] == [101]
+    # The changeset outside the included paths keeps its authors, so the evidence shows the match.
+    left = evidence["results"]["excluded"]
+    assert [(e["id"], e["reason"], e["author"]["login"], e["checked_in_by"]["login"]) for e in left] == [
+        (502, "not_included", "carol@example.com", "carol@example.com")]
+
+
+def test_a_linked_changeset_that_cant_be_read_leaves_the_reviewer_unknown(tmp_path, monkeypatch):
+    monkeypatch.setenv(mod.REVIEW_STATES_ENV, "Code Review")
+    include(monkeypatch)
+    fake = scoped(linking_both(review_fake(extra=False), "bob@example.com"),
+                  {501: [change(f"{INCLUDED}/a.cs")], 502: err(403, TF14098.format(502))})
+    code, evidence, _, _, _ = run(tmp_path, fake)
+    review = work_item(evidence, 101)["code_review"]
+    assert code == 0 and review["linked_authors_read"] is False and review["reviewed_by_change_author"] is None
+    assert [evidence["summary"][f] for f in REVIEW_FIELDS] == [1, [], 0, 1, [], [101], [], True]
+    assert "author" not in evidence["results"]["excluded"][0]
+
+
+def test_without_code_review_states_left_out_changesets_carry_no_authors(tmp_path, monkeypatch):
+    include(monkeypatch)
+    fake = scoped(linking_both(review_fake(extra=False), "carol@example.com"),
+                  {501: [change(f"{INCLUDED}/a.cs")], 502: [change("$/ProjectA/Docs/b.md")]})
+    _, evidence, _, _, _ = run(tmp_path, fake)
+    assert [sorted(e) for e in evidence["results"]["excluded"]] == [["id", "kind", "name", "pattern", "reason",
+                                                                     "work_items"]]
+
+
+TASK_RANKS = {"doing": (1, 0), "code review": (1, 1), "peer review": (1, 2), "done": (3, 3)}
+
+
+def task_review(history, ranks=TASK_RANKS, states=("Code Review", "Peer Review"), types=()):
+    dave = mod.person(who("dave@example.com"))
+    found = {"type": "Task", "state": "Done", "links": {"changesets": [7]}, "state_history": history}
+    mod.code_review(found, {7: {"author": dave, "checked_in_by": dave}}, None, list(states), list(types), ranks=ranks)
+    return found["code_review"]
+
+
+def test_only_a_forward_move_out_of_review_is_a_review():
+    dave, erin = mod.person(who("dave@example.com")), mod.person(who("erin@example.com"))
+    history = [{"from": "Doing", "to": "Code Review", "at": "1", "by": erin},
+               # The author sends it back: no one's review.
+               {"from": "Code Review", "to": "Doing", "at": "2", "by": dave},
+               {"from": "Doing", "to": "Code Review", "at": "3", "by": dave},
+               # A move between two review states isn't a move out of review.
+               {"from": "Code Review", "to": "Peer Review", "at": "4", "by": dave},
+               {"from": "Peer Review", "to": "Done", "at": "5", "by": erin}]
+    review = task_review(history)
+    assert [(m["from"], m["forward"], m["by_change_author"]) for m in review["exits"]] == [
+        ("Code Review", False, True), ("Peer Review", True, False)]
+    assert (review["moved_forward"], review["reviewed_by_change_author"], review["reviewer_unknown"]) == \
+        (True, False, False)
+    # Any forward move by an author lists the item, whoever else moved it on.
+    history[4]["by"] = dave
+    assert task_review(history)["reviewed_by_change_author"] is True
+    assert task_review(history, types=["Bug"]) is None
+
+
+@pytest.mark.parametrize("ranks", [{k: v for k, v in TASK_RANKS.items() if k != "done"}, None,
+                                   {**TASK_RANKS, "done": (len(mod.CATEGORY_ORDER), 3)}])
+def test_a_move_whose_direction_is_unknown_leaves_the_reviewer_unknown(ranks):
+    # Done isn't in the type's order (or has no known category), so the move can't be told forward or back.
+    erin = mod.person(who("erin@example.com"))
+    review = task_review([{"from": "Code Review", "to": "Done", "at": "1", "by": erin}], ranks, ["Code Review"])
+    assert review["exits"][0]["forward"] is None
+    assert (review["moved_forward"], review["reviewed_by_change_author"], review["reviewer_unknown"]) == \
+        (False, None, True)
+
+
+def test_change_author_is_unknown_only_when_a_login_is_missing():
+    dave, erin = mod.person(who("dave@example.com")), mod.person(who("erin@example.com"))
+    made = [{"author": dave, "checked_in_by": erin}]
+    assert mod.change_author(erin, made) is True and mod.change_author(mod.person(who("x@example.com")), made) is False
+    assert mod.change_author({"display_name": "Erin", "login": None}, made) is None
+    assert mod.change_author(dave, [{"author": None, "checked_in_by": erin}, {"author": dave, "checked_in_by": None}])
+    assert mod.change_author(mod.person(who("x@example.com")), [{"author": None, "checked_in_by": erin}]) is None

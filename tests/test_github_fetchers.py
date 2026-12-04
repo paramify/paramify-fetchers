@@ -60,6 +60,7 @@ class FakeGitHub:
         self.routes = routes
         self.headers = {}
         self.calls = []
+        self.queries = []
 
     def get(self, url, params=None, timeout=None):
         parsed = urlparse(url)
@@ -87,6 +88,7 @@ class FakeGitHub:
     def post(self, url, json=None, timeout=None):
         assert urlparse(url).path.endswith("/graphql") and "mutation" not in json["query"]
         self.calls.append(("graphql", json["variables"]))
+        self.queries.append(json["query"])
         route = self.routes.get("graphql")
         if callable(route):
             route = route(json["query"], json["variables"])
@@ -179,6 +181,11 @@ def graphql_from_rest(routes, query, variables):
         for n in nodes:
             if isinstance(n, tuple):
                 return n
+        if "closingIssuesReferences" in query:
+            for n, p in zip(nodes, page["nodes"]):
+                refs = [r.rsplit("#", 1) for r in p.get("linked_issues") or []]
+                n["closingIssuesReferences"] = {"totalCount": p.get("linked_total", len(refs)), "nodes": [
+                    {"number": int(num), "repository": {"nameWithOwner": repo_}} for repo_, num in refs]}
         return 200, {"data": {"repository": {"pullRequests": {**page, "nodes": nodes}}}}
     commits = _get(routes, f"{base}/commits")
     if isinstance(commits, tuple):
@@ -568,6 +575,42 @@ def test_pull_request_verdicts(fake, monkeypatch, tmp_path):
     assert r["merged_with_failed_required_checks"] == [3, 4]  # 2 failed only optional lint; 4 never ran ci
     assert r["merged_without_checks"] == [4]
     assert [d["sha"] for d in r["direct_pushes"]] == ["d1"] and r["direct_pushes"][0]["message"] == "hotfix"
+
+
+def test_linked_issues_are_off_by_default_and_not_asked_for(fake, monkeypatch, tmp_path):
+    f = fake(pr_routes([pr(1, 2)], {}, {}))
+    code, ev, _ = run_fetcher("pull_request_checks", monkeypatch, tmp_path)
+    assert code == 0
+    assert f.queries and not any("closingIssuesReferences" in q for q in f.queries)
+    s, r = ev["summary"], ev["repositories"][0]
+    assert s["linked_issues_collected"] is False
+    assert (s["merged_without_linked_issue"], s["merged_without_linked_issue_human_authored"]) == (None, None)
+    assert s["repositories_with_unlinked_merges"] is None
+    assert r["merged_without_linked_issue"] is None and r["pull_requests"][0]["linked_issues"] is None
+
+
+def test_linked_issues_count_merges_that_close_none(fake, monkeypatch, tmp_path):
+    linked, other_repo, unlinked, bot, many = pr(1, 2), pr(2, 2), pr(3, 2), pr(4, 2, author="dependabot[bot]"), pr(5, 2)
+    linked["linked_issues"] = [f"{ORG}/app#12"]
+    other_repo["linked_issues"] = [f"{ORG}/tracker#7"]
+    bot["user"] = {"login": "dependabot[bot]", "type": "Bot"}
+    many.update({"linked_issues": [f"{ORG}/app#{i}" for i in range(10)], "linked_total": 14})
+    f = fake(pr_routes([linked, other_repo, unlinked, bot, many], {}, {}))
+    code, ev, _ = run_fetcher("pull_request_checks", monkeypatch, tmp_path, GITHUB_PR_INCLUDE_LINKED_ISSUES="true")
+    assert code == 0
+    assert any("closingIssuesReferences" in q for q in f.queries)
+    r = ev["repositories"][0]
+    by = {p["number"]: p for p in r["pull_requests"]}
+    assert by[1]["linked_issues"] == [f"{ORG}/app#12"] and by[1]["linked_issue_count"] == 1
+    assert by[2]["linked_issues"] == [f"{ORG}/tracker#7"]
+    assert (by[3]["linked_issues"], by[3]["linked_issue_count"]) == ([], 0)
+    assert len(by[5]["linked_issues"]) == 10 and by[5]["linked_issue_count"] == 14
+    assert r["merged_without_linked_issue"] == [3, 4]
+    assert r["merged_without_linked_issue_human_authored"] == [3]
+    s = ev["summary"]
+    assert s["linked_issues_collected"] is True
+    assert (s["merged_without_linked_issue"], s["merged_without_linked_issue_human_authored"]) == (2, 1)
+    assert s["repositories_with_unlinked_merges"] == ["app"]
 
 
 def test_a_window_beyond_the_maximum_fails_as_truncated(fake, monkeypatch, tmp_path):

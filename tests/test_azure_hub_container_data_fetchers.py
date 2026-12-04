@@ -397,6 +397,27 @@ def test_image_reference(image, tag, mutable, digest):
     assert cw.image_reference(image) == {"image_tag": tag, "image_tag_mutable": mutable, "image_pinned_by_digest": digest}
 
 
+CONTAINER_COUNTS = ("total_containers", "containers_image_pinned_by_digest")
+
+
+@pytest.mark.parametrize("unread, nulled", [
+    ("environments", False), ("container_apps", True), ("jobs", True), ("container_groups", True)])
+def test_container_counts_read_null_when_a_workload_list_is_unread(unread, nulled):
+    pinned = NS(name="c", image="example.azurecr.io/app@sha256:00")
+    app = cw.project_workload("container_app", NS(id="a", name="a", template=NS(containers=[pinned])))
+    app.update(internet_facing=False, **cw.project_auth_config([]))  # what collect() adds
+    lists = {"environments": [], "container_apps": [app], "jobs": [], "container_groups": []}
+    assert [cw.summarize(*lists.values())[k] for k in CONTAINER_COUNTS] == [1, 1]
+    lists[unread] = []
+    empty = cw.summarize(*lists.values())
+    lists[unread] = None
+    summary = cw.summarize(*lists.values())
+    assert [summary[k] for k in CONTAINER_COUNTS] == ([None, None] if nulled else [1, 1])
+    # Every other field still reads an unread list as empty.
+    others = lambda s: {k: v for k, v in s.items() if k not in CONTAINER_COUNTS}  # noqa: E731
+    assert others(summary) == others(empty)
+
+
 def test_easy_auth_states():
     assert cw.project_auth_config(None)["auth_enabled"] is None  # unread: unknown, never protected
     assert cw.project_auth_config([])["auth_enabled"] is False

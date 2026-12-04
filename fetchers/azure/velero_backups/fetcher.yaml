@@ -1,5 +1,5 @@
 name: azure_velero_backups
-version: 0.1.0
+version: 0.3.0
 description: >-
   Shows whether Velero backups stored in Azure Blob Storage succeed on schedule, expire on time and restore cleanly, and whether their storage is geo-replicated and encrypted with a customer key.
 category: azure
@@ -55,9 +55,20 @@ config_schema:
     env: AZURE_VELERO_EXPECTED_SCHEDULES
     description: >
       Comma-separated schedules that must be producing backups, as schedule:hours (the Velero schedule name and how
-      often it should produce one, such as daily:24). Velero does not write schedules to backup storage, so a schedule
-      that has never produced a backup is only visible when it is listed here. There is no default: while it is unset,
-      the expected-schedule and missed-run counts are null. An entry not in that form fails the run as bad_config.
+      often it should produce one, such as daily:24), optionally bound to one storage location as
+      schedule:hours@account/container or schedule:hours@account/container/prefix (the form backup_locations uses).
+      A bound schedule is checked only in that location, and counts as having no backups when discovery finished
+      and the location isn't there. An unbound schedule is checked in every location found, so each one must run it;
+      when no location is found at all it is checked once as schedule@none-found, with no backups. When a location's
+      backups could not be read, or discovery did not finish, the schedule stays listed with its backups, missed runs
+      and RPO verdict null (unknown), never 0. Schedules are always judged per location: one location's backups never
+      count for another. Each schedule has one interval per location: the same entry listed twice is checked once,
+      and two entries for the same schedule whose locations overlap (the same location, or either one unbound) with
+      different intervals fail the run as bad_config, in either order. Bound entries for different locations may use
+      different intervals. Velero does not write schedules to backup storage, so a schedule that has never produced a
+      backup is only visible when it is listed here. There is no default: while it is unset, the expected-schedule
+      and missed-run counts are null. An entry not in that form fails the run as bad_config, and the expected-schedule
+      counts are then null.
   rpo_hours:
     type: integer
     required: false
@@ -100,12 +111,40 @@ config_schema:
       A value that is not a whole number above 0 fails the run as bad_config and leaves it unset.
   resource_exclusions:
     type: patterns
-    prefixes: [rg, location, id]
+    prefixes: [rg, location, id, tag]
     bare: false
     required: false
     env: AZURE_RESOURCE_EXCLUSIONS
     description: >
       Patterns that take storage accounts out of scope, as for the other Azure fetchers.
+
+  resource_inclusions:
+    type: patterns
+    prefixes: [rg, location, id, tag]
+    bare: false
+    exclusion: false
+    required: false
+    env: AZURE_RESOURCE_INCLUSIONS
+    description: >
+      Resources in the authorization boundary, the only ones left in scope:
+      tag:<name>=<value> (the resource's own tags; tag:<name> matches any value;
+      names and values compare without case, though Azure treats values as
+      case-sensitive, so tag:Env=prod also matches Prod; double-quote a name or
+      value holding a space, comma, = or :), or rg:, location: and id: patterns as
+      in resource_exclusions, which still win. Tags never pass down from a resource
+      group or a parent resource. A storage account no pattern matches is listed
+      under excluded as not_included (1000 of each kind; the rest are counted in
+      not_included_<kind>s_not_listed) and left out of every count and verdict; the
+      summary adds resource_inclusion_patterns,
+      resource_inclusion_patterns_unmatched and not_included_storage_accounts. tag:
+      patterns read every resource's tags once from Resource Graph: a failed read
+      fails the run and writes no evidence, a resource Resource Graph doesn't return
+      (deleted, or newer than the read) stays in scope and is counted in
+      scope_not_found_resources, and a record with no id or subscription is counted
+      in scope_unknown_storage_accounts and fails the run. A pattern without a
+      prefix fails the run. Set it once under platforms.azure.config; manifest
+      exclude never edits it. Each item is a pattern, or a pattern with a reason.
+      Empty: every resource not excluded is in scope.
 
 target_schema:
   subscription_id:
@@ -158,6 +197,12 @@ evidence_set:
     - resource_exclusion_patterns_unmatched — List of the patterns that matched nothing, such as a mistyped name; null when the storage account list could not be read
     - excluded_storage_accounts — Number of storage accounts a pattern took out of scope
     - in_scope_storage_accounts — Number of storage accounts searched for backup storage locations
+    - resource_inclusion_patterns — List of the configured resource_inclusions patterns; present only when some are set, and then only what they match is in scope
+    - resource_inclusion_patterns_unmatched — List of inclusion patterns that matched nothing; null when resource_exclusion_patterns_unmatched is
+    - not_included_storage_accounts — Number of storage accounts no inclusion pattern matched, each listed under excluded as not_included and in no other count; null when excluded_storage_accounts is; present only with resource_inclusions
+    - not_included_storage_accounts_not_listed — Number of not-included storage accounts past the first 1000, counted but not listed; null when excluded_storage_accounts is
+    - scope_not_found_resources — Number of resources a tag: pattern judged that Resource Graph didn't return (deleted, or newer than its read), kept in scope; present only with a tag: pattern
+    - scope_unknown_storage_accounts — Number of storage accounts no tag: pattern or inclusion could judge (no id, or one outside any subscription), each listed under excluded as scope_unknown; the run fails; present only when one is found
 
     Do backups run on schedule?
     - backups_total — Number of backups in the backup storage locations; null unless every location was read
@@ -169,16 +214,16 @@ evidence_set:
     - backups_volume_snapshots_incomplete — Number of backups that completed fewer volume snapshots (native and CSI) than they attempted
     - backups_failed_unresolved — Number of Failed or PartiallyFailed backups that have no later Completed backup of the same schedule and, when retry_suffix is set, no later Completed retry of their own (<name><retry_suffix>) (a current failure); a backup with no schedule label is resolved only by its own retry, since a later manual backup may cover other namespaces; resolved failures stay in backups_failed and backups_partially_failed
     - backups_volume_snapshots_incomplete_unresolved — Number of backups with incomplete volume snapshots that have no later Completed backup of the same schedule that completed every snapshot it attempted and, when retry_suffix is set, no such later retry of their own (<name><retry_suffix>); a backup with no schedule label is resolved only by its own retry
-    - schedules_observed — Number of schedules named by a backup's velero.io/schedule-name label
+    - schedules_observed — Number of schedules named by a backup's velero.io/schedule-name label, counted once per storage location they run in
     - schedules_with_success_within_window — Number of schedules whose newest Completed backup finished within the schedule's window (a success within the window): its interval plus 10% (at least 2 hours) when listed in expected_schedules, otherwise success_window_hours
-    - schedules_without_success_within_window — List of schedule names without a success within the window
+    - schedules_without_success_within_window — List of schedules without a success within the window, each as schedule@location (account/container[/prefix])
     - max_hours_since_scheduled_success — Hours since the newest Completed backup of the schedule that has gone longest without one; null if any schedule has no Completed backup
     - success_window_hours — Hours a schedule not listed in expected_schedules may go since its newest Completed backup and still count as a success within the window
 
     Is every expected backup happening?
-    - expected_schedules — Number of schedules listed in expected_schedules; null when none are listed
+    - expected_schedules — Number of expected schedule checks (one per schedule and location): each bound entry once, each unbound entry once per location found (or once as schedule@none-found when no location is found), including checks whose storage could not be read; null when none are listed or expected_schedules is not valid
     - expected_schedules_without_backups — Number of expected schedules with no backup at all in storage; null when expected_schedules is not set or any location could not be read
-    - expected_schedules_without_backups_names — List of the expected schedules with no backup at all
+    - expected_schedules_without_backups_names — List of the expected schedules with no backup at all, each as schedule@location
     - missed_scheduled_runs — Number of missed runs across expected schedules, from the gaps between Completed backups and from the newest one to now: each gap longer than the interval plus 10% adds one missed run per whole interval. Only the part of missed_run_lookback_days that the schedule's backups are kept for is checked, so a backup Velero deleted when its retention ended is not a missed run. Null when expected_schedules is not set or any location could not be read
     - schedules_with_missed_runs — Number of expected schedules with at least one missed run
     - missed_run_lookback_days — Days of each expected schedule's periods checked for missed runs
