@@ -62,8 +62,8 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 - **Istio encryption coverage** requires a STRICT mesh default and current Kubernetes controller
-  UIDs before approving workload exceptions. The two result flags follow the raw assessment so text
-  Validators can distinguish them from similarly named fields in nested configuration.
+  UIDs before approving workload exceptions. The collection summary follows the raw assessment so
+  text Validators can distinguish it from similarly named fields in nested configuration.
 - **Azure Monitor fired alerts (0.2.3)** attempts the read-only alert list, summary and history even when
   `Microsoft.AlertsManagement` reports `NotRegistered`. Some subscriptions can read existing alerts in this state.
   A resource-scoped history that returns 404 is tried at its resource-group scope. History requests still

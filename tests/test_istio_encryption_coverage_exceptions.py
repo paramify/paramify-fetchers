@@ -102,7 +102,7 @@ def test_namespace_strict_override_does_not_replace_strict_mesh_baseline(scenari
     assert assessed["exception_aware_enrollment_passed"] is False
 
 
-def test_collects_controller_uids_and_writes_results_after_raw_observations(scenario, monkeypatch, tmp_path):
+def test_collects_controller_uids_and_writes_summary_after_raw_observations(scenario, monkeypatch, tmp_path):
     resources, config = scenario
     controllers = {row["kind"]: row for row in resources.pop("workload_controllers")}
     monkeypatch.setattr(fetcher.source, "collect", lambda *_: {"resources": resources, "collection_errors": []})
@@ -130,7 +130,9 @@ def test_collects_controller_uids_and_writes_results_after_raw_observations(scen
     assert fetcher.main() == 0
     payload = json.loads((tmp_path / "istio_encryption_coverage.json").read_text())
     assert [row["uid"] for row in payload["resources"]["workload_controllers"]] == ["deployment-uid", "rs-uid"]
-    assert list(payload)[-2:] == ["exception_aware_enrollment_passed", "exception_aware_ports_passed"]
+    assert list(payload)[-1] == "summary"
+    assert payload["summary"]["unapproved_enrollment_count"] == 0
+    assert payload["summary"]["unapproved_port_count"] == 0
     assert payload["exception_aware_enrollment_passed"] is True
     assert payload["exception_aware_ports_passed"] is True
 

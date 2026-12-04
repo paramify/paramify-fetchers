@@ -319,8 +319,11 @@ def main():
         }
         payload = collect(context, settings, [], [])
         assessment = exceptions.assess(payload, policy)
-        payload["summary"].update(assessment.pop("summary"))
+        summary = payload.pop("summary")
+        summary.update(assessment.pop("summary"))
         payload.update(assessment)
+        # Keep the observed summary last so text Validators can bind to the payload boundary.
+        payload["summary"] = summary
         output = Path(os.environ.get("EVIDENCE_DIR", "./evidence")) / "istio_encryption_coverage.json"
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(json.dumps(payload, indent=2) + "\n")
