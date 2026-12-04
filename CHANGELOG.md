@@ -41,7 +41,7 @@ schemas and the `paramify` CLI — not the internal code.
   every host.
 
 ### Added
-- **`tenable_vuln_scan_csv` exports a Tenable VM scan as a flat CSV.** It selects and exports the run the same way
+- **`tenable_vuln_scan_csv` (beta) exports a Tenable VM scan as a flat CSV.** It selects and exports the run the same way
   `tenable_vuln_scan` does, then writes one row per finding instead of the `.nessus` XML: host properties, port and
   plugin, severity, CVSS, every CVE, and the values of compliance checks, with a `finding_id` to use as the intake
   preset's unique key. For an assessment with a CSV intake preset; the columns are in the fetcher's README. Needs
