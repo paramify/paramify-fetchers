@@ -112,6 +112,7 @@ def run(monkeypatch, tmp_path):
         code = fx.main()
         return code, json.loads((tmp_path / "azure_dns_resolver_policy_s1.json").read_text()), arm
     monkeypatch.delenv("AZURE_RESOURCE_EXCLUSIONS", raising=False)
+    monkeypatch.delenv("AZURE_RESOURCE_INCLUSIONS", raising=False)
     return go
 
 
@@ -185,6 +186,22 @@ def test_an_excluded_network_leaves_the_counts(run, monkeypatch):
     assert code == 0 and (s["excluded_virtual_networks"], s["in_scope_virtual_networks"]) == (1, 3)
     assert s["virtual_networks_without_blocking_policy"] == 1
     assert [e["name"] for e in ev["results"]["excluded"]] == ["vnet-isolated"]
+
+
+def test_inclusions_keep_only_what_they_match(run, monkeypatch, assert_summary_documented):
+    # The policies live in rg-net; of the networks only rg-hub and rg-app are included.
+    monkeypatch.setenv("AZURE_RESOURCE_INCLUSIONS", "rg:rg-net, rg:rg-hub, rg:rg-app, rg:rg-nowhere")
+    code, ev, _ = run()
+    s = ev["summary"]
+    assert code == 0
+    assert (s["in_scope_dns_resolver_policies"], s["not_included_dns_resolver_policies"]) == (2, 0)
+    assert (s["in_scope_virtual_networks"], s["not_included_virtual_networks"]) == (2, 2)
+    assert s["resource_inclusion_patterns_unmatched"] == ["rg:rg-nowhere"]
+    assert sorted((e["name"], e["reason"]) for e in ev["results"]["excluded"]) == [
+        ("vnet-dev", "not_included"), ("vnet-isolated", "not_included")]
+    # Coverage is still judged against every policy, so both included networks keep theirs.
+    assert s["virtual_networks_without_blocking_policy"] == 0
+    assert_summary_documented("azure/dns_resolver_policy", s)
 
 
 # --- Review fixes: unread policies, provisioned links, Allow overriding Block ---
