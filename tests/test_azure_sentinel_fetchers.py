@@ -1734,6 +1734,32 @@ def test_incidents_without_the_table(azure, tmp_path):
     assert next(i for i in ws["incidents"] if i["name"] == "i-closed")["close_time_status"] == "unknown"
 
 
+@pytest.mark.parametrize("minutes, history_name, expected", [
+    (2, None, (1, 1, True, 1)),
+    (61, None, (2, 1, False, 0)),
+    (61, "i-unrelated", (2, 2, False, 0)),
+    (2, "I-RECENT", (1, 1, True, 0)),
+])
+def test_incident_completeness_uses_the_same_ingestion_window_and_ids(
+    azure, tmp_path, minutes, history_name, expected
+):
+    created = NOW - timedelta(minutes=minutes)
+    listed = azure.arm[(f"{SI_A}/incidents", "2025-09-01")]["value"]
+    listed.append(incident("i-recent", "New", created))
+    if history_name:
+        latest = next(response for query, response in azure.queries if query == "arg_max(Order, Status, ClosedTime")
+        latest["tables"][0]["rows"].append([history_name, "New", None, iso(created), "[]"])
+
+    code, evidence = run("sentinel_incidents", tmp_path)
+    workspace = ws_a(evidence)
+    assert code == 0
+    assert workspace["incidents_in_scope"] == 3
+    assert "i-recent" in {i["name"] for i in workspace["incidents"]}
+    comparison = workspace["completeness"]
+    assert (comparison["arm_created"], comparison["kql_created"], comparison["counts_agree"],
+            comparison["arm_awaiting_history"]) == expected
+
+
 def onboard_second_workspace(azure, incidents=None):
     """law-plain becomes a Sentinel workspace too; its queries are routed by its customerId."""
     azure.arm[(f"{WS_B}/providers/Microsoft.SecurityInsights/onboardingStates", "2025-09-01")] = {
