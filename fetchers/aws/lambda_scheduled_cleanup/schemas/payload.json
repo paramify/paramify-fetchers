@@ -1,0 +1,3 @@
+{
+  "$comment": "Placeholder. The envelope + payload schema format is deferred until 2-3 fetchers are ported. Do not fill this in for v0.x ports."
+}
