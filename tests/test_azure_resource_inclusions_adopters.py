@@ -63,9 +63,19 @@ class TaggedOutsideRgOut:
 def _evidence(result):
     """(exit code, evidence) with the run's own clock readings blanked, so two runs compare equal."""
     code, evidence = result[0], result[1]
-    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    now = datetime.now(timezone.utc)
+    today = now.strftime("%Y-%m-%d")
     clock = rf'"(?:{today}T[0-9:.]+|\d{{4}}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{{6}})(?:\+00:00|Z)?"'
     text = re.sub(clock, '"<now>"', json.dumps(evidence, default=str))
+    # A window start such as "now minus 30 days" is on another date but still the run's clock, and two runs can fall
+    # either side of a second. Blank any timestamp within ten minutes of now's time of day; fixture times stay put.
+    seconds_now = now.hour * 3600 + now.minute * 60 + now.second
+
+    def near_clock(m):
+        offset = abs(int(m[1]) * 3600 + int(m[2]) * 60 + int(m[3]) - seconds_now)
+        return '"<now>"' if min(offset, 86400 - offset) <= 600 else m[0]
+
+    text = re.sub(r'"\d{4}-\d\d-\d\dT(\d\d):(\d\d):(\d\d)(?:\.\d+)?(?:\+00:00|Z)?"', near_clock, text)
     return code, json.loads(text)
 
 

@@ -136,7 +136,8 @@ schemas and the `paramify` CLI — not the internal code.
   (`AZURE_AKS_APPROVED_TRUST_ANCHORS`: SHA-256 fingerprints, or `none` to approve no custom CA at all), the summary
   lists the readable ones not approved and counts the clusters that have one; unset, those fields read null. A
   certificate that cannot be parsed is not judged: `clusters_with_unverified_trust_anchor` counts the clusters that
-  have one. Only public certificate details are kept.
+  have one. It also counts a cluster for which Azure returned no `securityProfile`, whose empty custom CA list can't
+  be confirmed; such a cluster reads `custom_ca_trust_read: false`. Only public certificate details are kept.
 - **Kubernetes Keycloak bootstrap evidence.** Reads a named Keycloak StatefulSet and its selected Pods
   for bootstrap wiring, rollout, and init completion. Deployments that mirror images at admission can configure the
   exact original template image and approved runtime digest so a registry rewrite does not mask a valid bootstrap.
