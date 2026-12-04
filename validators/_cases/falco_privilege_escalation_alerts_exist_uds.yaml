@@ -1,0 +1,965 @@
+validator: falco_privilege_escalation_alerts_exist_uds
+cases:
+- name: all_proofs_present
+  expect: PASS
+  artifact: '{"metadata": {"exit_code": 0}, "payload": {"metadata": {"partial_failure": false}, "results": {"configured_rules":
+    [{"condition_length": 50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length":
+    100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "Debugfs Launched in Privileged Container"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "Detect release_agent File Container Escapes"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "PTRACE attached to process"}], "coverage": {"collected_pods": 1, "current_nodes":
+    1, "desired_nodes": 1, "distinct_nodes": 1, "generation": 2, "healthy_sidekick_targets": 1, "observed_generation": 2,
+    "ready_nodes": 1, "sidekick_targets": 1, "updated_nodes": 1}, "delivery": [{"destination": "loki", "recent_delivery_errors":
+    0, "successful_deliveries_increased": true}, {"destination": "alertmanager", "recent_delivery_errors": 0, "successful_deliveries_increased":
+    true}], "runtime_nodes": [{"debugfs_priority_rank": 4, "debugfs_privilege_escalation_tag": true, "debugfs_rule_counter_present":
+    true, "debugfs_rule_name": "Debugfs Launched in Privileged Container", "debugfs_source": "syscall", "expected_rule_files":
+    5, "loaded_rule_files_match": true, "matching_loaded_rule_files": 5, "node": "node-1", "pod": "falco-1", "pod_ready":
+    true, "processed_syscalls_increased": true, "ptrace_priority_rank": 4, "ptrace_privilege_escalation_tag": true, "ptrace_rule_counter_present":
+    true, "ptrace_rule_name": "PTRACE attached to process", "ptrace_source": "syscall", "release_agent_priority_rank": 4,
+    "release_agent_privilege_escalation_tag": true, "release_agent_rule_counter_present": true, "release_agent_rule_name":
+    "Detect release_agent File Container Escapes", "release_agent_source": "syscall", "scrape_healthy": true}]}}}'
+- name: missing_Debugfs Launched in Privileged Container
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0}, "payload": {"metadata": {"partial_failure": false}, "results": {"configured_rules":
+    [{"condition_length": 50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length":
+    100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "Detect release_agent File Container Escapes"},
+    {"condition_length": 50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length":
+    100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "PTRACE attached to process"}], "coverage": {"collected_pods":
+    1, "current_nodes": 1, "desired_nodes": 1, "distinct_nodes": 1, "generation": 2, "healthy_sidekick_targets": 1, "observed_generation":
+    2, "ready_nodes": 1, "sidekick_targets": 1, "updated_nodes": 1}, "delivery": [{"destination": "loki", "recent_delivery_errors":
+    0, "successful_deliveries_increased": true}, {"destination": "alertmanager", "recent_delivery_errors": 0, "successful_deliveries_increased":
+    true}], "runtime_nodes": [{"debugfs_priority_rank": 4, "debugfs_privilege_escalation_tag": true, "debugfs_rule_counter_present":
+    true, "debugfs_rule_name": "Debugfs Launched in Privileged Container", "debugfs_source": "syscall", "expected_rule_files":
+    5, "loaded_rule_files_match": true, "matching_loaded_rule_files": 5, "node": "node-1", "pod": "falco-1", "pod_ready":
+    true, "processed_syscalls_increased": true, "ptrace_priority_rank": 4, "ptrace_privilege_escalation_tag": true, "ptrace_rule_counter_present":
+    true, "ptrace_rule_name": "PTRACE attached to process", "ptrace_source": "syscall", "release_agent_priority_rank": 4,
+    "release_agent_privilege_escalation_tag": true, "release_agent_rule_counter_present": true, "release_agent_rule_name":
+    "Detect release_agent File Container Escapes", "release_agent_source": "syscall", "scrape_healthy": true}]}}}'
+- name: duplicate_Debugfs Launched in Privileged Container
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0}, "payload": {"metadata": {"partial_failure": false}, "results": {"configured_rules":
+    [{"condition_length": 50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length":
+    100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "Debugfs Launched in Privileged Container"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "Detect release_agent File Container Escapes"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "PTRACE attached to process"}, {"condition_length": 50, "controls_known":
+    true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank": 4, "privilege_escalation_tag":
+    true, "rule_name": "Debugfs Launched in Privileged Container"}], "coverage": {"collected_pods": 1, "current_nodes": 1,
+    "desired_nodes": 1, "distinct_nodes": 1, "generation": 2, "healthy_sidekick_targets": 1, "observed_generation": 2, "ready_nodes":
+    1, "sidekick_targets": 1, "updated_nodes": 1}, "delivery": [{"destination": "loki", "recent_delivery_errors": 0, "successful_deliveries_increased":
+    true}, {"destination": "alertmanager", "recent_delivery_errors": 0, "successful_deliveries_increased": true}], "runtime_nodes":
+    [{"debugfs_priority_rank": 4, "debugfs_privilege_escalation_tag": true, "debugfs_rule_counter_present": true, "debugfs_rule_name":
+    "Debugfs Launched in Privileged Container", "debugfs_source": "syscall", "expected_rule_files": 5, "loaded_rule_files_match":
+    true, "matching_loaded_rule_files": 5, "node": "node-1", "pod": "falco-1", "pod_ready": true, "processed_syscalls_increased":
+    true, "ptrace_priority_rank": 4, "ptrace_privilege_escalation_tag": true, "ptrace_rule_counter_present": true, "ptrace_rule_name":
+    "PTRACE attached to process", "ptrace_source": "syscall", "release_agent_priority_rank": 4, "release_agent_privilege_escalation_tag":
+    true, "release_agent_rule_counter_present": true, "release_agent_rule_name": "Detect release_agent File Container Escapes",
+    "release_agent_source": "syscall", "scrape_healthy": true}]}}}'
+- name: Debugfs Launched in Privileged Container_missing_enabled
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0}, "payload": {"metadata": {"partial_failure": false}, "results": {"configured_rules":
+    [{"condition_length": 50, "controls_known": true, "emitted_at_configured_priority": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "Debugfs Launched in Privileged Container"}, {"condition_length": 50,
+    "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "Detect release_agent File Container Escapes"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "PTRACE attached to process"}], "coverage": {"collected_pods": 1, "current_nodes":
+    1, "desired_nodes": 1, "distinct_nodes": 1, "generation": 2, "healthy_sidekick_targets": 1, "observed_generation": 2,
+    "ready_nodes": 1, "sidekick_targets": 1, "updated_nodes": 1}, "delivery": [{"destination": "loki", "recent_delivery_errors":
+    0, "successful_deliveries_increased": true}, {"destination": "alertmanager", "recent_delivery_errors": 0, "successful_deliveries_increased":
+    true}], "runtime_nodes": [{"debugfs_priority_rank": 4, "debugfs_privilege_escalation_tag": true, "debugfs_rule_counter_present":
+    true, "debugfs_rule_name": "Debugfs Launched in Privileged Container", "debugfs_source": "syscall", "expected_rule_files":
+    5, "loaded_rule_files_match": true, "matching_loaded_rule_files": 5, "node": "node-1", "pod": "falco-1", "pod_ready":
+    true, "processed_syscalls_increased": true, "ptrace_priority_rank": 4, "ptrace_privilege_escalation_tag": true, "ptrace_rule_counter_present":
+    true, "ptrace_rule_name": "PTRACE attached to process", "ptrace_source": "syscall", "release_agent_priority_rank": 4,
+    "release_agent_privilege_escalation_tag": true, "release_agent_rule_counter_present": true, "release_agent_rule_name":
+    "Detect release_agent File Container Escapes", "release_agent_source": "syscall", "scrape_healthy": true}]}}}'
+- name: Debugfs Launched in Privileged Container_missing_privilege_escalation_tag
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0}, "payload": {"metadata": {"partial_failure": false}, "results": {"configured_rules":
+    [{"condition_length": 50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length":
+    100, "priority_rank": 4, "rule_name": "Debugfs Launched in Privileged Container"}, {"condition_length": 50, "controls_known":
+    true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank": 4, "privilege_escalation_tag":
+    true, "rule_name": "Detect release_agent File Container Escapes"}, {"condition_length": 50, "controls_known": true, "emitted_at_configured_priority":
+    true, "enabled": true, "output_length": 100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "PTRACE
+    attached to process"}], "coverage": {"collected_pods": 1, "current_nodes": 1, "desired_nodes": 1, "distinct_nodes": 1,
+    "generation": 2, "healthy_sidekick_targets": 1, "observed_generation": 2, "ready_nodes": 1, "sidekick_targets": 1, "updated_nodes":
+    1}, "delivery": [{"destination": "loki", "recent_delivery_errors": 0, "successful_deliveries_increased": true}, {"destination":
+    "alertmanager", "recent_delivery_errors": 0, "successful_deliveries_increased": true}], "runtime_nodes": [{"debugfs_priority_rank":
+    4, "debugfs_privilege_escalation_tag": true, "debugfs_rule_counter_present": true, "debugfs_rule_name": "Debugfs Launched
+    in Privileged Container", "debugfs_source": "syscall", "expected_rule_files": 5, "loaded_rule_files_match": true, "matching_loaded_rule_files":
+    5, "node": "node-1", "pod": "falco-1", "pod_ready": true, "processed_syscalls_increased": true, "ptrace_priority_rank":
+    4, "ptrace_privilege_escalation_tag": true, "ptrace_rule_counter_present": true, "ptrace_rule_name": "PTRACE attached
+    to process", "ptrace_source": "syscall", "release_agent_priority_rank": 4, "release_agent_privilege_escalation_tag": true,
+    "release_agent_rule_counter_present": true, "release_agent_rule_name": "Detect release_agent File Container Escapes",
+    "release_agent_source": "syscall", "scrape_healthy": true}]}}}'
+- name: Debugfs Launched in Privileged Container_missing_priority_rank
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0}, "payload": {"metadata": {"partial_failure": false}, "results": {"configured_rules":
+    [{"condition_length": 50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length":
+    100, "privilege_escalation_tag": true, "rule_name": "Debugfs Launched in Privileged Container"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "Detect release_agent File Container Escapes"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "PTRACE attached to process"}], "coverage": {"collected_pods": 1, "current_nodes":
+    1, "desired_nodes": 1, "distinct_nodes": 1, "generation": 2, "healthy_sidekick_targets": 1, "observed_generation": 2,
+    "ready_nodes": 1, "sidekick_targets": 1, "updated_nodes": 1}, "delivery": [{"destination": "loki", "recent_delivery_errors":
+    0, "successful_deliveries_increased": true}, {"destination": "alertmanager", "recent_delivery_errors": 0, "successful_deliveries_increased":
+    true}], "runtime_nodes": [{"debugfs_priority_rank": 4, "debugfs_privilege_escalation_tag": true, "debugfs_rule_counter_present":
+    true, "debugfs_rule_name": "Debugfs Launched in Privileged Container", "debugfs_source": "syscall", "expected_rule_files":
+    5, "loaded_rule_files_match": true, "matching_loaded_rule_files": 5, "node": "node-1", "pod": "falco-1", "pod_ready":
+    true, "processed_syscalls_increased": true, "ptrace_priority_rank": 4, "ptrace_privilege_escalation_tag": true, "ptrace_rule_counter_present":
+    true, "ptrace_rule_name": "PTRACE attached to process", "ptrace_source": "syscall", "release_agent_priority_rank": 4,
+    "release_agent_privilege_escalation_tag": true, "release_agent_rule_counter_present": true, "release_agent_rule_name":
+    "Detect release_agent File Container Escapes", "release_agent_source": "syscall", "scrape_healthy": true}]}}}'
+- name: Debugfs Launched in Privileged Container_missing_condition_length
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0}, "payload": {"metadata": {"partial_failure": false}, "results": {"configured_rules":
+    [{"controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "Debugfs Launched in Privileged Container"}, {"condition_length": 50,
+    "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "Detect release_agent File Container Escapes"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "PTRACE attached to process"}], "coverage": {"collected_pods": 1, "current_nodes":
+    1, "desired_nodes": 1, "distinct_nodes": 1, "generation": 2, "healthy_sidekick_targets": 1, "observed_generation": 2,
+    "ready_nodes": 1, "sidekick_targets": 1, "updated_nodes": 1}, "delivery": [{"destination": "loki", "recent_delivery_errors":
+    0, "successful_deliveries_increased": true}, {"destination": "alertmanager", "recent_delivery_errors": 0, "successful_deliveries_increased":
+    true}], "runtime_nodes": [{"debugfs_priority_rank": 4, "debugfs_privilege_escalation_tag": true, "debugfs_rule_counter_present":
+    true, "debugfs_rule_name": "Debugfs Launched in Privileged Container", "debugfs_source": "syscall", "expected_rule_files":
+    5, "loaded_rule_files_match": true, "matching_loaded_rule_files": 5, "node": "node-1", "pod": "falco-1", "pod_ready":
+    true, "processed_syscalls_increased": true, "ptrace_priority_rank": 4, "ptrace_privilege_escalation_tag": true, "ptrace_rule_counter_present":
+    true, "ptrace_rule_name": "PTRACE attached to process", "ptrace_source": "syscall", "release_agent_priority_rank": 4,
+    "release_agent_privilege_escalation_tag": true, "release_agent_rule_counter_present": true, "release_agent_rule_name":
+    "Detect release_agent File Container Escapes", "release_agent_source": "syscall", "scrape_healthy": true}]}}}'
+- name: Debugfs Launched in Privileged Container_missing_output_length
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0}, "payload": {"metadata": {"partial_failure": false}, "results": {"configured_rules":
+    [{"condition_length": 50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "Debugfs Launched in Privileged Container"}, {"condition_length": 50,
+    "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "Detect release_agent File Container Escapes"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "PTRACE attached to process"}], "coverage": {"collected_pods": 1, "current_nodes":
+    1, "desired_nodes": 1, "distinct_nodes": 1, "generation": 2, "healthy_sidekick_targets": 1, "observed_generation": 2,
+    "ready_nodes": 1, "sidekick_targets": 1, "updated_nodes": 1}, "delivery": [{"destination": "loki", "recent_delivery_errors":
+    0, "successful_deliveries_increased": true}, {"destination": "alertmanager", "recent_delivery_errors": 0, "successful_deliveries_increased":
+    true}], "runtime_nodes": [{"debugfs_priority_rank": 4, "debugfs_privilege_escalation_tag": true, "debugfs_rule_counter_present":
+    true, "debugfs_rule_name": "Debugfs Launched in Privileged Container", "debugfs_source": "syscall", "expected_rule_files":
+    5, "loaded_rule_files_match": true, "matching_loaded_rule_files": 5, "node": "node-1", "pod": "falco-1", "pod_ready":
+    true, "processed_syscalls_increased": true, "ptrace_priority_rank": 4, "ptrace_privilege_escalation_tag": true, "ptrace_rule_counter_present":
+    true, "ptrace_rule_name": "PTRACE attached to process", "ptrace_source": "syscall", "release_agent_priority_rank": 4,
+    "release_agent_privilege_escalation_tag": true, "release_agent_rule_counter_present": true, "release_agent_rule_name":
+    "Detect release_agent File Container Escapes", "release_agent_source": "syscall", "scrape_healthy": true}]}}}'
+- name: Debugfs Launched in Privileged Container_missing_emitted_at_configured_priority
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0}, "payload": {"metadata": {"partial_failure": false}, "results": {"configured_rules":
+    [{"condition_length": 50, "controls_known": true, "enabled": true, "output_length": 100, "priority_rank": 4, "privilege_escalation_tag":
+    true, "rule_name": "Debugfs Launched in Privileged Container"}, {"condition_length": 50, "controls_known": true, "emitted_at_configured_priority":
+    true, "enabled": true, "output_length": 100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "Detect
+    release_agent File Container Escapes"}, {"condition_length": 50, "controls_known": true, "emitted_at_configured_priority":
+    true, "enabled": true, "output_length": 100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "PTRACE
+    attached to process"}], "coverage": {"collected_pods": 1, "current_nodes": 1, "desired_nodes": 1, "distinct_nodes": 1,
+    "generation": 2, "healthy_sidekick_targets": 1, "observed_generation": 2, "ready_nodes": 1, "sidekick_targets": 1, "updated_nodes":
+    1}, "delivery": [{"destination": "loki", "recent_delivery_errors": 0, "successful_deliveries_increased": true}, {"destination":
+    "alertmanager", "recent_delivery_errors": 0, "successful_deliveries_increased": true}], "runtime_nodes": [{"debugfs_priority_rank":
+    4, "debugfs_privilege_escalation_tag": true, "debugfs_rule_counter_present": true, "debugfs_rule_name": "Debugfs Launched
+    in Privileged Container", "debugfs_source": "syscall", "expected_rule_files": 5, "loaded_rule_files_match": true, "matching_loaded_rule_files":
+    5, "node": "node-1", "pod": "falco-1", "pod_ready": true, "processed_syscalls_increased": true, "ptrace_priority_rank":
+    4, "ptrace_privilege_escalation_tag": true, "ptrace_rule_counter_present": true, "ptrace_rule_name": "PTRACE attached
+    to process", "ptrace_source": "syscall", "release_agent_priority_rank": 4, "release_agent_privilege_escalation_tag": true,
+    "release_agent_rule_counter_present": true, "release_agent_rule_name": "Detect release_agent File Container Escapes",
+    "release_agent_source": "syscall", "scrape_healthy": true}]}}}'
+- name: Debugfs Launched in Privileged Container_missing_controls_known
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0}, "payload": {"metadata": {"partial_failure": false}, "results": {"configured_rules":
+    [{"condition_length": 50, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "Debugfs Launched in Privileged Container"}, {"condition_length": 50,
+    "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "Detect release_agent File Container Escapes"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "PTRACE attached to process"}], "coverage": {"collected_pods": 1, "current_nodes":
+    1, "desired_nodes": 1, "distinct_nodes": 1, "generation": 2, "healthy_sidekick_targets": 1, "observed_generation": 2,
+    "ready_nodes": 1, "sidekick_targets": 1, "updated_nodes": 1}, "delivery": [{"destination": "loki", "recent_delivery_errors":
+    0, "successful_deliveries_increased": true}, {"destination": "alertmanager", "recent_delivery_errors": 0, "successful_deliveries_increased":
+    true}], "runtime_nodes": [{"debugfs_priority_rank": 4, "debugfs_privilege_escalation_tag": true, "debugfs_rule_counter_present":
+    true, "debugfs_rule_name": "Debugfs Launched in Privileged Container", "debugfs_source": "syscall", "expected_rule_files":
+    5, "loaded_rule_files_match": true, "matching_loaded_rule_files": 5, "node": "node-1", "pod": "falco-1", "pod_ready":
+    true, "processed_syscalls_increased": true, "ptrace_priority_rank": 4, "ptrace_privilege_escalation_tag": true, "ptrace_rule_counter_present":
+    true, "ptrace_rule_name": "PTRACE attached to process", "ptrace_source": "syscall", "release_agent_priority_rank": 4,
+    "release_agent_privilege_escalation_tag": true, "release_agent_rule_counter_present": true, "release_agent_rule_name":
+    "Detect release_agent File Container Escapes", "release_agent_source": "syscall", "scrape_healthy": true}]}}}'
+- name: Debugfs Launched in Privileged Container_bad_enabled
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0}, "payload": {"metadata": {"partial_failure": false}, "results": {"configured_rules":
+    [{"condition_length": 50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": false, "output_length":
+    100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "Debugfs Launched in Privileged Container"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "Detect release_agent File Container Escapes"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "PTRACE attached to process"}], "coverage": {"collected_pods": 1, "current_nodes":
+    1, "desired_nodes": 1, "distinct_nodes": 1, "generation": 2, "healthy_sidekick_targets": 1, "observed_generation": 2,
+    "ready_nodes": 1, "sidekick_targets": 1, "updated_nodes": 1}, "delivery": [{"destination": "loki", "recent_delivery_errors":
+    0, "successful_deliveries_increased": true}, {"destination": "alertmanager", "recent_delivery_errors": 0, "successful_deliveries_increased":
+    true}], "runtime_nodes": [{"debugfs_priority_rank": 4, "debugfs_privilege_escalation_tag": true, "debugfs_rule_counter_present":
+    true, "debugfs_rule_name": "Debugfs Launched in Privileged Container", "debugfs_source": "syscall", "expected_rule_files":
+    5, "loaded_rule_files_match": true, "matching_loaded_rule_files": 5, "node": "node-1", "pod": "falco-1", "pod_ready":
+    true, "processed_syscalls_increased": true, "ptrace_priority_rank": 4, "ptrace_privilege_escalation_tag": true, "ptrace_rule_counter_present":
+    true, "ptrace_rule_name": "PTRACE attached to process", "ptrace_source": "syscall", "release_agent_priority_rank": 4,
+    "release_agent_privilege_escalation_tag": true, "release_agent_rule_counter_present": true, "release_agent_rule_name":
+    "Detect release_agent File Container Escapes", "release_agent_source": "syscall", "scrape_healthy": true}]}}}'
+- name: Debugfs Launched in Privileged Container_bad_privilege_escalation_tag
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0}, "payload": {"metadata": {"partial_failure": false}, "results": {"configured_rules":
+    [{"condition_length": 50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length":
+    100, "priority_rank": 4, "privilege_escalation_tag": false, "rule_name": "Debugfs Launched in Privileged Container"},
+    {"condition_length": 50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length":
+    100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "Detect release_agent File Container Escapes"},
+    {"condition_length": 50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length":
+    100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "PTRACE attached to process"}], "coverage": {"collected_pods":
+    1, "current_nodes": 1, "desired_nodes": 1, "distinct_nodes": 1, "generation": 2, "healthy_sidekick_targets": 1, "observed_generation":
+    2, "ready_nodes": 1, "sidekick_targets": 1, "updated_nodes": 1}, "delivery": [{"destination": "loki", "recent_delivery_errors":
+    0, "successful_deliveries_increased": true}, {"destination": "alertmanager", "recent_delivery_errors": 0, "successful_deliveries_increased":
+    true}], "runtime_nodes": [{"debugfs_priority_rank": 4, "debugfs_privilege_escalation_tag": true, "debugfs_rule_counter_present":
+    true, "debugfs_rule_name": "Debugfs Launched in Privileged Container", "debugfs_source": "syscall", "expected_rule_files":
+    5, "loaded_rule_files_match": true, "matching_loaded_rule_files": 5, "node": "node-1", "pod": "falco-1", "pod_ready":
+    true, "processed_syscalls_increased": true, "ptrace_priority_rank": 4, "ptrace_privilege_escalation_tag": true, "ptrace_rule_counter_present":
+    true, "ptrace_rule_name": "PTRACE attached to process", "ptrace_source": "syscall", "release_agent_priority_rank": 4,
+    "release_agent_privilege_escalation_tag": true, "release_agent_rule_counter_present": true, "release_agent_rule_name":
+    "Detect release_agent File Container Escapes", "release_agent_source": "syscall", "scrape_healthy": true}]}}}'
+- name: Debugfs Launched in Privileged Container_bad_priority_rank
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0}, "payload": {"metadata": {"partial_failure": false}, "results": {"configured_rules":
+    [{"condition_length": 50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length":
+    100, "priority_rank": 6, "privilege_escalation_tag": true, "rule_name": "Debugfs Launched in Privileged Container"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "Detect release_agent File Container Escapes"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "PTRACE attached to process"}], "coverage": {"collected_pods": 1, "current_nodes":
+    1, "desired_nodes": 1, "distinct_nodes": 1, "generation": 2, "healthy_sidekick_targets": 1, "observed_generation": 2,
+    "ready_nodes": 1, "sidekick_targets": 1, "updated_nodes": 1}, "delivery": [{"destination": "loki", "recent_delivery_errors":
+    0, "successful_deliveries_increased": true}, {"destination": "alertmanager", "recent_delivery_errors": 0, "successful_deliveries_increased":
+    true}], "runtime_nodes": [{"debugfs_priority_rank": 4, "debugfs_privilege_escalation_tag": true, "debugfs_rule_counter_present":
+    true, "debugfs_rule_name": "Debugfs Launched in Privileged Container", "debugfs_source": "syscall", "expected_rule_files":
+    5, "loaded_rule_files_match": true, "matching_loaded_rule_files": 5, "node": "node-1", "pod": "falco-1", "pod_ready":
+    true, "processed_syscalls_increased": true, "ptrace_priority_rank": 4, "ptrace_privilege_escalation_tag": true, "ptrace_rule_counter_present":
+    true, "ptrace_rule_name": "PTRACE attached to process", "ptrace_source": "syscall", "release_agent_priority_rank": 4,
+    "release_agent_privilege_escalation_tag": true, "release_agent_rule_counter_present": true, "release_agent_rule_name":
+    "Detect release_agent File Container Escapes", "release_agent_source": "syscall", "scrape_healthy": true}]}}}'
+- name: Debugfs Launched in Privileged Container_bad_condition_length
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0}, "payload": {"metadata": {"partial_failure": false}, "results": {"configured_rules":
+    [{"condition_length": 0, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length":
+    100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "Debugfs Launched in Privileged Container"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "Detect release_agent File Container Escapes"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "PTRACE attached to process"}], "coverage": {"collected_pods": 1, "current_nodes":
+    1, "desired_nodes": 1, "distinct_nodes": 1, "generation": 2, "healthy_sidekick_targets": 1, "observed_generation": 2,
+    "ready_nodes": 1, "sidekick_targets": 1, "updated_nodes": 1}, "delivery": [{"destination": "loki", "recent_delivery_errors":
+    0, "successful_deliveries_increased": true}, {"destination": "alertmanager", "recent_delivery_errors": 0, "successful_deliveries_increased":
+    true}], "runtime_nodes": [{"debugfs_priority_rank": 4, "debugfs_privilege_escalation_tag": true, "debugfs_rule_counter_present":
+    true, "debugfs_rule_name": "Debugfs Launched in Privileged Container", "debugfs_source": "syscall", "expected_rule_files":
+    5, "loaded_rule_files_match": true, "matching_loaded_rule_files": 5, "node": "node-1", "pod": "falco-1", "pod_ready":
+    true, "processed_syscalls_increased": true, "ptrace_priority_rank": 4, "ptrace_privilege_escalation_tag": true, "ptrace_rule_counter_present":
+    true, "ptrace_rule_name": "PTRACE attached to process", "ptrace_source": "syscall", "release_agent_priority_rank": 4,
+    "release_agent_privilege_escalation_tag": true, "release_agent_rule_counter_present": true, "release_agent_rule_name":
+    "Detect release_agent File Container Escapes", "release_agent_source": "syscall", "scrape_healthy": true}]}}}'
+- name: Debugfs Launched in Privileged Container_bad_output_length
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0}, "payload": {"metadata": {"partial_failure": false}, "results": {"configured_rules":
+    [{"condition_length": 50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length":
+    0, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "Debugfs Launched in Privileged Container"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "Detect release_agent File Container Escapes"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "PTRACE attached to process"}], "coverage": {"collected_pods": 1, "current_nodes":
+    1, "desired_nodes": 1, "distinct_nodes": 1, "generation": 2, "healthy_sidekick_targets": 1, "observed_generation": 2,
+    "ready_nodes": 1, "sidekick_targets": 1, "updated_nodes": 1}, "delivery": [{"destination": "loki", "recent_delivery_errors":
+    0, "successful_deliveries_increased": true}, {"destination": "alertmanager", "recent_delivery_errors": 0, "successful_deliveries_increased":
+    true}], "runtime_nodes": [{"debugfs_priority_rank": 4, "debugfs_privilege_escalation_tag": true, "debugfs_rule_counter_present":
+    true, "debugfs_rule_name": "Debugfs Launched in Privileged Container", "debugfs_source": "syscall", "expected_rule_files":
+    5, "loaded_rule_files_match": true, "matching_loaded_rule_files": 5, "node": "node-1", "pod": "falco-1", "pod_ready":
+    true, "processed_syscalls_increased": true, "ptrace_priority_rank": 4, "ptrace_privilege_escalation_tag": true, "ptrace_rule_counter_present":
+    true, "ptrace_rule_name": "PTRACE attached to process", "ptrace_source": "syscall", "release_agent_priority_rank": 4,
+    "release_agent_privilege_escalation_tag": true, "release_agent_rule_counter_present": true, "release_agent_rule_name":
+    "Detect release_agent File Container Escapes", "release_agent_source": "syscall", "scrape_healthy": true}]}}}'
+- name: Debugfs Launched in Privileged Container_bad_controls_known
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0}, "payload": {"metadata": {"partial_failure": false}, "results": {"configured_rules":
+    [{"condition_length": 50, "controls_known": false, "emitted_at_configured_priority": true, "enabled": true, "output_length":
+    100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "Debugfs Launched in Privileged Container"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "Detect release_agent File Container Escapes"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "PTRACE attached to process"}], "coverage": {"collected_pods": 1, "current_nodes":
+    1, "desired_nodes": 1, "distinct_nodes": 1, "generation": 2, "healthy_sidekick_targets": 1, "observed_generation": 2,
+    "ready_nodes": 1, "sidekick_targets": 1, "updated_nodes": 1}, "delivery": [{"destination": "loki", "recent_delivery_errors":
+    0, "successful_deliveries_increased": true}, {"destination": "alertmanager", "recent_delivery_errors": 0, "successful_deliveries_increased":
+    true}], "runtime_nodes": [{"debugfs_priority_rank": 4, "debugfs_privilege_escalation_tag": true, "debugfs_rule_counter_present":
+    true, "debugfs_rule_name": "Debugfs Launched in Privileged Container", "debugfs_source": "syscall", "expected_rule_files":
+    5, "loaded_rule_files_match": true, "matching_loaded_rule_files": 5, "node": "node-1", "pod": "falco-1", "pod_ready":
+    true, "processed_syscalls_increased": true, "ptrace_priority_rank": 4, "ptrace_privilege_escalation_tag": true, "ptrace_rule_counter_present":
+    true, "ptrace_rule_name": "PTRACE attached to process", "ptrace_source": "syscall", "release_agent_priority_rank": 4,
+    "release_agent_privilege_escalation_tag": true, "release_agent_rule_counter_present": true, "release_agent_rule_name":
+    "Detect release_agent File Container Escapes", "release_agent_source": "syscall", "scrape_healthy": true}]}}}'
+- name: Debugfs Launched in Privileged Container_bad_emitted_at_configured_priority
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0}, "payload": {"metadata": {"partial_failure": false}, "results": {"configured_rules":
+    [{"condition_length": 50, "controls_known": true, "emitted_at_configured_priority": false, "enabled": true, "output_length":
+    100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "Debugfs Launched in Privileged Container"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "Detect release_agent File Container Escapes"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "PTRACE attached to process"}], "coverage": {"collected_pods": 1, "current_nodes":
+    1, "desired_nodes": 1, "distinct_nodes": 1, "generation": 2, "healthy_sidekick_targets": 1, "observed_generation": 2,
+    "ready_nodes": 1, "sidekick_targets": 1, "updated_nodes": 1}, "delivery": [{"destination": "loki", "recent_delivery_errors":
+    0, "successful_deliveries_increased": true}, {"destination": "alertmanager", "recent_delivery_errors": 0, "successful_deliveries_increased":
+    true}], "runtime_nodes": [{"debugfs_priority_rank": 4, "debugfs_privilege_escalation_tag": true, "debugfs_rule_counter_present":
+    true, "debugfs_rule_name": "Debugfs Launched in Privileged Container", "debugfs_source": "syscall", "expected_rule_files":
+    5, "loaded_rule_files_match": true, "matching_loaded_rule_files": 5, "node": "node-1", "pod": "falco-1", "pod_ready":
+    true, "processed_syscalls_increased": true, "ptrace_priority_rank": 4, "ptrace_privilege_escalation_tag": true, "ptrace_rule_counter_present":
+    true, "ptrace_rule_name": "PTRACE attached to process", "ptrace_source": "syscall", "release_agent_priority_rank": 4,
+    "release_agent_privilege_escalation_tag": true, "release_agent_rule_counter_present": true, "release_agent_rule_name":
+    "Detect release_agent File Container Escapes", "release_agent_source": "syscall", "scrape_healthy": true}]}}}'
+- name: missing_Detect release_agent File Container Escapes
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0}, "payload": {"metadata": {"partial_failure": false}, "results": {"configured_rules":
+    [{"condition_length": 50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length":
+    100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "Debugfs Launched in Privileged Container"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "PTRACE attached to process"}], "coverage": {"collected_pods": 1, "current_nodes":
+    1, "desired_nodes": 1, "distinct_nodes": 1, "generation": 2, "healthy_sidekick_targets": 1, "observed_generation": 2,
+    "ready_nodes": 1, "sidekick_targets": 1, "updated_nodes": 1}, "delivery": [{"destination": "loki", "recent_delivery_errors":
+    0, "successful_deliveries_increased": true}, {"destination": "alertmanager", "recent_delivery_errors": 0, "successful_deliveries_increased":
+    true}], "runtime_nodes": [{"debugfs_priority_rank": 4, "debugfs_privilege_escalation_tag": true, "debugfs_rule_counter_present":
+    true, "debugfs_rule_name": "Debugfs Launched in Privileged Container", "debugfs_source": "syscall", "expected_rule_files":
+    5, "loaded_rule_files_match": true, "matching_loaded_rule_files": 5, "node": "node-1", "pod": "falco-1", "pod_ready":
+    true, "processed_syscalls_increased": true, "ptrace_priority_rank": 4, "ptrace_privilege_escalation_tag": true, "ptrace_rule_counter_present":
+    true, "ptrace_rule_name": "PTRACE attached to process", "ptrace_source": "syscall", "release_agent_priority_rank": 4,
+    "release_agent_privilege_escalation_tag": true, "release_agent_rule_counter_present": true, "release_agent_rule_name":
+    "Detect release_agent File Container Escapes", "release_agent_source": "syscall", "scrape_healthy": true}]}}}'
+- name: duplicate_Detect release_agent File Container Escapes
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0}, "payload": {"metadata": {"partial_failure": false}, "results": {"configured_rules":
+    [{"condition_length": 50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length":
+    100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "Debugfs Launched in Privileged Container"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "Detect release_agent File Container Escapes"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "PTRACE attached to process"}, {"condition_length": 50, "controls_known":
+    true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank": 4, "privilege_escalation_tag":
+    true, "rule_name": "Detect release_agent File Container Escapes"}], "coverage": {"collected_pods": 1, "current_nodes":
+    1, "desired_nodes": 1, "distinct_nodes": 1, "generation": 2, "healthy_sidekick_targets": 1, "observed_generation": 2,
+    "ready_nodes": 1, "sidekick_targets": 1, "updated_nodes": 1}, "delivery": [{"destination": "loki", "recent_delivery_errors":
+    0, "successful_deliveries_increased": true}, {"destination": "alertmanager", "recent_delivery_errors": 0, "successful_deliveries_increased":
+    true}], "runtime_nodes": [{"debugfs_priority_rank": 4, "debugfs_privilege_escalation_tag": true, "debugfs_rule_counter_present":
+    true, "debugfs_rule_name": "Debugfs Launched in Privileged Container", "debugfs_source": "syscall", "expected_rule_files":
+    5, "loaded_rule_files_match": true, "matching_loaded_rule_files": 5, "node": "node-1", "pod": "falco-1", "pod_ready":
+    true, "processed_syscalls_increased": true, "ptrace_priority_rank": 4, "ptrace_privilege_escalation_tag": true, "ptrace_rule_counter_present":
+    true, "ptrace_rule_name": "PTRACE attached to process", "ptrace_source": "syscall", "release_agent_priority_rank": 4,
+    "release_agent_privilege_escalation_tag": true, "release_agent_rule_counter_present": true, "release_agent_rule_name":
+    "Detect release_agent File Container Escapes", "release_agent_source": "syscall", "scrape_healthy": true}]}}}'
+- name: Detect release_agent File Container Escapes_missing_enabled
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0}, "payload": {"metadata": {"partial_failure": false}, "results": {"configured_rules":
+    [{"condition_length": 50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length":
+    100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "Debugfs Launched in Privileged Container"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "output_length": 100, "priority_rank": 4, "privilege_escalation_tag":
+    true, "rule_name": "Detect release_agent File Container Escapes"}, {"condition_length": 50, "controls_known": true, "emitted_at_configured_priority":
+    true, "enabled": true, "output_length": 100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "PTRACE
+    attached to process"}], "coverage": {"collected_pods": 1, "current_nodes": 1, "desired_nodes": 1, "distinct_nodes": 1,
+    "generation": 2, "healthy_sidekick_targets": 1, "observed_generation": 2, "ready_nodes": 1, "sidekick_targets": 1, "updated_nodes":
+    1}, "delivery": [{"destination": "loki", "recent_delivery_errors": 0, "successful_deliveries_increased": true}, {"destination":
+    "alertmanager", "recent_delivery_errors": 0, "successful_deliveries_increased": true}], "runtime_nodes": [{"debugfs_priority_rank":
+    4, "debugfs_privilege_escalation_tag": true, "debugfs_rule_counter_present": true, "debugfs_rule_name": "Debugfs Launched
+    in Privileged Container", "debugfs_source": "syscall", "expected_rule_files": 5, "loaded_rule_files_match": true, "matching_loaded_rule_files":
+    5, "node": "node-1", "pod": "falco-1", "pod_ready": true, "processed_syscalls_increased": true, "ptrace_priority_rank":
+    4, "ptrace_privilege_escalation_tag": true, "ptrace_rule_counter_present": true, "ptrace_rule_name": "PTRACE attached
+    to process", "ptrace_source": "syscall", "release_agent_priority_rank": 4, "release_agent_privilege_escalation_tag": true,
+    "release_agent_rule_counter_present": true, "release_agent_rule_name": "Detect release_agent File Container Escapes",
+    "release_agent_source": "syscall", "scrape_healthy": true}]}}}'
+- name: Detect release_agent File Container Escapes_missing_privilege_escalation_tag
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0}, "payload": {"metadata": {"partial_failure": false}, "results": {"configured_rules":
+    [{"condition_length": 50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length":
+    100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "Debugfs Launched in Privileged Container"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "rule_name": "Detect release_agent File Container Escapes"}, {"condition_length": 50, "controls_known": true, "emitted_at_configured_priority":
+    true, "enabled": true, "output_length": 100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "PTRACE
+    attached to process"}], "coverage": {"collected_pods": 1, "current_nodes": 1, "desired_nodes": 1, "distinct_nodes": 1,
+    "generation": 2, "healthy_sidekick_targets": 1, "observed_generation": 2, "ready_nodes": 1, "sidekick_targets": 1, "updated_nodes":
+    1}, "delivery": [{"destination": "loki", "recent_delivery_errors": 0, "successful_deliveries_increased": true}, {"destination":
+    "alertmanager", "recent_delivery_errors": 0, "successful_deliveries_increased": true}], "runtime_nodes": [{"debugfs_priority_rank":
+    4, "debugfs_privilege_escalation_tag": true, "debugfs_rule_counter_present": true, "debugfs_rule_name": "Debugfs Launched
+    in Privileged Container", "debugfs_source": "syscall", "expected_rule_files": 5, "loaded_rule_files_match": true, "matching_loaded_rule_files":
+    5, "node": "node-1", "pod": "falco-1", "pod_ready": true, "processed_syscalls_increased": true, "ptrace_priority_rank":
+    4, "ptrace_privilege_escalation_tag": true, "ptrace_rule_counter_present": true, "ptrace_rule_name": "PTRACE attached
+    to process", "ptrace_source": "syscall", "release_agent_priority_rank": 4, "release_agent_privilege_escalation_tag": true,
+    "release_agent_rule_counter_present": true, "release_agent_rule_name": "Detect release_agent File Container Escapes",
+    "release_agent_source": "syscall", "scrape_healthy": true}]}}}'
+- name: Detect release_agent File Container Escapes_missing_priority_rank
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0}, "payload": {"metadata": {"partial_failure": false}, "results": {"configured_rules":
+    [{"condition_length": 50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length":
+    100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "Debugfs Launched in Privileged Container"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "privilege_escalation_tag":
+    true, "rule_name": "Detect release_agent File Container Escapes"}, {"condition_length": 50, "controls_known": true, "emitted_at_configured_priority":
+    true, "enabled": true, "output_length": 100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "PTRACE
+    attached to process"}], "coverage": {"collected_pods": 1, "current_nodes": 1, "desired_nodes": 1, "distinct_nodes": 1,
+    "generation": 2, "healthy_sidekick_targets": 1, "observed_generation": 2, "ready_nodes": 1, "sidekick_targets": 1, "updated_nodes":
+    1}, "delivery": [{"destination": "loki", "recent_delivery_errors": 0, "successful_deliveries_increased": true}, {"destination":
+    "alertmanager", "recent_delivery_errors": 0, "successful_deliveries_increased": true}], "runtime_nodes": [{"debugfs_priority_rank":
+    4, "debugfs_privilege_escalation_tag": true, "debugfs_rule_counter_present": true, "debugfs_rule_name": "Debugfs Launched
+    in Privileged Container", "debugfs_source": "syscall", "expected_rule_files": 5, "loaded_rule_files_match": true, "matching_loaded_rule_files":
+    5, "node": "node-1", "pod": "falco-1", "pod_ready": true, "processed_syscalls_increased": true, "ptrace_priority_rank":
+    4, "ptrace_privilege_escalation_tag": true, "ptrace_rule_counter_present": true, "ptrace_rule_name": "PTRACE attached
+    to process", "ptrace_source": "syscall", "release_agent_priority_rank": 4, "release_agent_privilege_escalation_tag": true,
+    "release_agent_rule_counter_present": true, "release_agent_rule_name": "Detect release_agent File Container Escapes",
+    "release_agent_source": "syscall", "scrape_healthy": true}]}}}'
+- name: Detect release_agent File Container Escapes_missing_condition_length
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0}, "payload": {"metadata": {"partial_failure": false}, "results": {"configured_rules":
+    [{"condition_length": 50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length":
+    100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "Debugfs Launched in Privileged Container"}, {"controls_known":
+    true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank": 4, "privilege_escalation_tag":
+    true, "rule_name": "Detect release_agent File Container Escapes"}, {"condition_length": 50, "controls_known": true, "emitted_at_configured_priority":
+    true, "enabled": true, "output_length": 100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "PTRACE
+    attached to process"}], "coverage": {"collected_pods": 1, "current_nodes": 1, "desired_nodes": 1, "distinct_nodes": 1,
+    "generation": 2, "healthy_sidekick_targets": 1, "observed_generation": 2, "ready_nodes": 1, "sidekick_targets": 1, "updated_nodes":
+    1}, "delivery": [{"destination": "loki", "recent_delivery_errors": 0, "successful_deliveries_increased": true}, {"destination":
+    "alertmanager", "recent_delivery_errors": 0, "successful_deliveries_increased": true}], "runtime_nodes": [{"debugfs_priority_rank":
+    4, "debugfs_privilege_escalation_tag": true, "debugfs_rule_counter_present": true, "debugfs_rule_name": "Debugfs Launched
+    in Privileged Container", "debugfs_source": "syscall", "expected_rule_files": 5, "loaded_rule_files_match": true, "matching_loaded_rule_files":
+    5, "node": "node-1", "pod": "falco-1", "pod_ready": true, "processed_syscalls_increased": true, "ptrace_priority_rank":
+    4, "ptrace_privilege_escalation_tag": true, "ptrace_rule_counter_present": true, "ptrace_rule_name": "PTRACE attached
+    to process", "ptrace_source": "syscall", "release_agent_priority_rank": 4, "release_agent_privilege_escalation_tag": true,
+    "release_agent_rule_counter_present": true, "release_agent_rule_name": "Detect release_agent File Container Escapes",
+    "release_agent_source": "syscall", "scrape_healthy": true}]}}}'
+- name: Detect release_agent File Container Escapes_missing_output_length
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0}, "payload": {"metadata": {"partial_failure": false}, "results": {"configured_rules":
+    [{"condition_length": 50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length":
+    100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "Debugfs Launched in Privileged Container"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "priority_rank": 4, "privilege_escalation_tag":
+    true, "rule_name": "Detect release_agent File Container Escapes"}, {"condition_length": 50, "controls_known": true, "emitted_at_configured_priority":
+    true, "enabled": true, "output_length": 100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "PTRACE
+    attached to process"}], "coverage": {"collected_pods": 1, "current_nodes": 1, "desired_nodes": 1, "distinct_nodes": 1,
+    "generation": 2, "healthy_sidekick_targets": 1, "observed_generation": 2, "ready_nodes": 1, "sidekick_targets": 1, "updated_nodes":
+    1}, "delivery": [{"destination": "loki", "recent_delivery_errors": 0, "successful_deliveries_increased": true}, {"destination":
+    "alertmanager", "recent_delivery_errors": 0, "successful_deliveries_increased": true}], "runtime_nodes": [{"debugfs_priority_rank":
+    4, "debugfs_privilege_escalation_tag": true, "debugfs_rule_counter_present": true, "debugfs_rule_name": "Debugfs Launched
+    in Privileged Container", "debugfs_source": "syscall", "expected_rule_files": 5, "loaded_rule_files_match": true, "matching_loaded_rule_files":
+    5, "node": "node-1", "pod": "falco-1", "pod_ready": true, "processed_syscalls_increased": true, "ptrace_priority_rank":
+    4, "ptrace_privilege_escalation_tag": true, "ptrace_rule_counter_present": true, "ptrace_rule_name": "PTRACE attached
+    to process", "ptrace_source": "syscall", "release_agent_priority_rank": 4, "release_agent_privilege_escalation_tag": true,
+    "release_agent_rule_counter_present": true, "release_agent_rule_name": "Detect release_agent File Container Escapes",
+    "release_agent_source": "syscall", "scrape_healthy": true}]}}}'
+- name: Detect release_agent File Container Escapes_missing_emitted_at_configured_priority
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0}, "payload": {"metadata": {"partial_failure": false}, "results": {"configured_rules":
+    [{"condition_length": 50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length":
+    100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "Debugfs Launched in Privileged Container"}, {"condition_length":
+    50, "controls_known": true, "enabled": true, "output_length": 100, "priority_rank": 4, "privilege_escalation_tag": true,
+    "rule_name": "Detect release_agent File Container Escapes"}, {"condition_length": 50, "controls_known": true, "emitted_at_configured_priority":
+    true, "enabled": true, "output_length": 100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "PTRACE
+    attached to process"}], "coverage": {"collected_pods": 1, "current_nodes": 1, "desired_nodes": 1, "distinct_nodes": 1,
+    "generation": 2, "healthy_sidekick_targets": 1, "observed_generation": 2, "ready_nodes": 1, "sidekick_targets": 1, "updated_nodes":
+    1}, "delivery": [{"destination": "loki", "recent_delivery_errors": 0, "successful_deliveries_increased": true}, {"destination":
+    "alertmanager", "recent_delivery_errors": 0, "successful_deliveries_increased": true}], "runtime_nodes": [{"debugfs_priority_rank":
+    4, "debugfs_privilege_escalation_tag": true, "debugfs_rule_counter_present": true, "debugfs_rule_name": "Debugfs Launched
+    in Privileged Container", "debugfs_source": "syscall", "expected_rule_files": 5, "loaded_rule_files_match": true, "matching_loaded_rule_files":
+    5, "node": "node-1", "pod": "falco-1", "pod_ready": true, "processed_syscalls_increased": true, "ptrace_priority_rank":
+    4, "ptrace_privilege_escalation_tag": true, "ptrace_rule_counter_present": true, "ptrace_rule_name": "PTRACE attached
+    to process", "ptrace_source": "syscall", "release_agent_priority_rank": 4, "release_agent_privilege_escalation_tag": true,
+    "release_agent_rule_counter_present": true, "release_agent_rule_name": "Detect release_agent File Container Escapes",
+    "release_agent_source": "syscall", "scrape_healthy": true}]}}}'
+- name: Detect release_agent File Container Escapes_missing_controls_known
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0}, "payload": {"metadata": {"partial_failure": false}, "results": {"configured_rules":
+    [{"condition_length": 50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length":
+    100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "Debugfs Launched in Privileged Container"}, {"condition_length":
+    50, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank": 4, "privilege_escalation_tag":
+    true, "rule_name": "Detect release_agent File Container Escapes"}, {"condition_length": 50, "controls_known": true, "emitted_at_configured_priority":
+    true, "enabled": true, "output_length": 100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "PTRACE
+    attached to process"}], "coverage": {"collected_pods": 1, "current_nodes": 1, "desired_nodes": 1, "distinct_nodes": 1,
+    "generation": 2, "healthy_sidekick_targets": 1, "observed_generation": 2, "ready_nodes": 1, "sidekick_targets": 1, "updated_nodes":
+    1}, "delivery": [{"destination": "loki", "recent_delivery_errors": 0, "successful_deliveries_increased": true}, {"destination":
+    "alertmanager", "recent_delivery_errors": 0, "successful_deliveries_increased": true}], "runtime_nodes": [{"debugfs_priority_rank":
+    4, "debugfs_privilege_escalation_tag": true, "debugfs_rule_counter_present": true, "debugfs_rule_name": "Debugfs Launched
+    in Privileged Container", "debugfs_source": "syscall", "expected_rule_files": 5, "loaded_rule_files_match": true, "matching_loaded_rule_files":
+    5, "node": "node-1", "pod": "falco-1", "pod_ready": true, "processed_syscalls_increased": true, "ptrace_priority_rank":
+    4, "ptrace_privilege_escalation_tag": true, "ptrace_rule_counter_present": true, "ptrace_rule_name": "PTRACE attached
+    to process", "ptrace_source": "syscall", "release_agent_priority_rank": 4, "release_agent_privilege_escalation_tag": true,
+    "release_agent_rule_counter_present": true, "release_agent_rule_name": "Detect release_agent File Container Escapes",
+    "release_agent_source": "syscall", "scrape_healthy": true}]}}}'
+- name: Detect release_agent File Container Escapes_bad_enabled
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0}, "payload": {"metadata": {"partial_failure": false}, "results": {"configured_rules":
+    [{"condition_length": 50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length":
+    100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "Debugfs Launched in Privileged Container"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": false, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "Detect release_agent File Container Escapes"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "PTRACE attached to process"}], "coverage": {"collected_pods": 1, "current_nodes":
+    1, "desired_nodes": 1, "distinct_nodes": 1, "generation": 2, "healthy_sidekick_targets": 1, "observed_generation": 2,
+    "ready_nodes": 1, "sidekick_targets": 1, "updated_nodes": 1}, "delivery": [{"destination": "loki", "recent_delivery_errors":
+    0, "successful_deliveries_increased": true}, {"destination": "alertmanager", "recent_delivery_errors": 0, "successful_deliveries_increased":
+    true}], "runtime_nodes": [{"debugfs_priority_rank": 4, "debugfs_privilege_escalation_tag": true, "debugfs_rule_counter_present":
+    true, "debugfs_rule_name": "Debugfs Launched in Privileged Container", "debugfs_source": "syscall", "expected_rule_files":
+    5, "loaded_rule_files_match": true, "matching_loaded_rule_files": 5, "node": "node-1", "pod": "falco-1", "pod_ready":
+    true, "processed_syscalls_increased": true, "ptrace_priority_rank": 4, "ptrace_privilege_escalation_tag": true, "ptrace_rule_counter_present":
+    true, "ptrace_rule_name": "PTRACE attached to process", "ptrace_source": "syscall", "release_agent_priority_rank": 4,
+    "release_agent_privilege_escalation_tag": true, "release_agent_rule_counter_present": true, "release_agent_rule_name":
+    "Detect release_agent File Container Escapes", "release_agent_source": "syscall", "scrape_healthy": true}]}}}'
+- name: Detect release_agent File Container Escapes_bad_privilege_escalation_tag
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0}, "payload": {"metadata": {"partial_failure": false}, "results": {"configured_rules":
+    [{"condition_length": 50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length":
+    100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "Debugfs Launched in Privileged Container"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": false, "rule_name": "Detect release_agent File Container Escapes"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "PTRACE attached to process"}], "coverage": {"collected_pods": 1, "current_nodes":
+    1, "desired_nodes": 1, "distinct_nodes": 1, "generation": 2, "healthy_sidekick_targets": 1, "observed_generation": 2,
+    "ready_nodes": 1, "sidekick_targets": 1, "updated_nodes": 1}, "delivery": [{"destination": "loki", "recent_delivery_errors":
+    0, "successful_deliveries_increased": true}, {"destination": "alertmanager", "recent_delivery_errors": 0, "successful_deliveries_increased":
+    true}], "runtime_nodes": [{"debugfs_priority_rank": 4, "debugfs_privilege_escalation_tag": true, "debugfs_rule_counter_present":
+    true, "debugfs_rule_name": "Debugfs Launched in Privileged Container", "debugfs_source": "syscall", "expected_rule_files":
+    5, "loaded_rule_files_match": true, "matching_loaded_rule_files": 5, "node": "node-1", "pod": "falco-1", "pod_ready":
+    true, "processed_syscalls_increased": true, "ptrace_priority_rank": 4, "ptrace_privilege_escalation_tag": true, "ptrace_rule_counter_present":
+    true, "ptrace_rule_name": "PTRACE attached to process", "ptrace_source": "syscall", "release_agent_priority_rank": 4,
+    "release_agent_privilege_escalation_tag": true, "release_agent_rule_counter_present": true, "release_agent_rule_name":
+    "Detect release_agent File Container Escapes", "release_agent_source": "syscall", "scrape_healthy": true}]}}}'
+- name: Detect release_agent File Container Escapes_bad_priority_rank
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0}, "payload": {"metadata": {"partial_failure": false}, "results": {"configured_rules":
+    [{"condition_length": 50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length":
+    100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "Debugfs Launched in Privileged Container"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    6, "privilege_escalation_tag": true, "rule_name": "Detect release_agent File Container Escapes"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "PTRACE attached to process"}], "coverage": {"collected_pods": 1, "current_nodes":
+    1, "desired_nodes": 1, "distinct_nodes": 1, "generation": 2, "healthy_sidekick_targets": 1, "observed_generation": 2,
+    "ready_nodes": 1, "sidekick_targets": 1, "updated_nodes": 1}, "delivery": [{"destination": "loki", "recent_delivery_errors":
+    0, "successful_deliveries_increased": true}, {"destination": "alertmanager", "recent_delivery_errors": 0, "successful_deliveries_increased":
+    true}], "runtime_nodes": [{"debugfs_priority_rank": 4, "debugfs_privilege_escalation_tag": true, "debugfs_rule_counter_present":
+    true, "debugfs_rule_name": "Debugfs Launched in Privileged Container", "debugfs_source": "syscall", "expected_rule_files":
+    5, "loaded_rule_files_match": true, "matching_loaded_rule_files": 5, "node": "node-1", "pod": "falco-1", "pod_ready":
+    true, "processed_syscalls_increased": true, "ptrace_priority_rank": 4, "ptrace_privilege_escalation_tag": true, "ptrace_rule_counter_present":
+    true, "ptrace_rule_name": "PTRACE attached to process", "ptrace_source": "syscall", "release_agent_priority_rank": 4,
+    "release_agent_privilege_escalation_tag": true, "release_agent_rule_counter_present": true, "release_agent_rule_name":
+    "Detect release_agent File Container Escapes", "release_agent_source": "syscall", "scrape_healthy": true}]}}}'
+- name: Detect release_agent File Container Escapes_bad_condition_length
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0}, "payload": {"metadata": {"partial_failure": false}, "results": {"configured_rules":
+    [{"condition_length": 50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length":
+    100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "Debugfs Launched in Privileged Container"}, {"condition_length":
+    0, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "Detect release_agent File Container Escapes"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "PTRACE attached to process"}], "coverage": {"collected_pods": 1, "current_nodes":
+    1, "desired_nodes": 1, "distinct_nodes": 1, "generation": 2, "healthy_sidekick_targets": 1, "observed_generation": 2,
+    "ready_nodes": 1, "sidekick_targets": 1, "updated_nodes": 1}, "delivery": [{"destination": "loki", "recent_delivery_errors":
+    0, "successful_deliveries_increased": true}, {"destination": "alertmanager", "recent_delivery_errors": 0, "successful_deliveries_increased":
+    true}], "runtime_nodes": [{"debugfs_priority_rank": 4, "debugfs_privilege_escalation_tag": true, "debugfs_rule_counter_present":
+    true, "debugfs_rule_name": "Debugfs Launched in Privileged Container", "debugfs_source": "syscall", "expected_rule_files":
+    5, "loaded_rule_files_match": true, "matching_loaded_rule_files": 5, "node": "node-1", "pod": "falco-1", "pod_ready":
+    true, "processed_syscalls_increased": true, "ptrace_priority_rank": 4, "ptrace_privilege_escalation_tag": true, "ptrace_rule_counter_present":
+    true, "ptrace_rule_name": "PTRACE attached to process", "ptrace_source": "syscall", "release_agent_priority_rank": 4,
+    "release_agent_privilege_escalation_tag": true, "release_agent_rule_counter_present": true, "release_agent_rule_name":
+    "Detect release_agent File Container Escapes", "release_agent_source": "syscall", "scrape_healthy": true}]}}}'
+- name: Detect release_agent File Container Escapes_bad_output_length
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0}, "payload": {"metadata": {"partial_failure": false}, "results": {"configured_rules":
+    [{"condition_length": 50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length":
+    100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "Debugfs Launched in Privileged Container"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 0, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "Detect release_agent File Container Escapes"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "PTRACE attached to process"}], "coverage": {"collected_pods": 1, "current_nodes":
+    1, "desired_nodes": 1, "distinct_nodes": 1, "generation": 2, "healthy_sidekick_targets": 1, "observed_generation": 2,
+    "ready_nodes": 1, "sidekick_targets": 1, "updated_nodes": 1}, "delivery": [{"destination": "loki", "recent_delivery_errors":
+    0, "successful_deliveries_increased": true}, {"destination": "alertmanager", "recent_delivery_errors": 0, "successful_deliveries_increased":
+    true}], "runtime_nodes": [{"debugfs_priority_rank": 4, "debugfs_privilege_escalation_tag": true, "debugfs_rule_counter_present":
+    true, "debugfs_rule_name": "Debugfs Launched in Privileged Container", "debugfs_source": "syscall", "expected_rule_files":
+    5, "loaded_rule_files_match": true, "matching_loaded_rule_files": 5, "node": "node-1", "pod": "falco-1", "pod_ready":
+    true, "processed_syscalls_increased": true, "ptrace_priority_rank": 4, "ptrace_privilege_escalation_tag": true, "ptrace_rule_counter_present":
+    true, "ptrace_rule_name": "PTRACE attached to process", "ptrace_source": "syscall", "release_agent_priority_rank": 4,
+    "release_agent_privilege_escalation_tag": true, "release_agent_rule_counter_present": true, "release_agent_rule_name":
+    "Detect release_agent File Container Escapes", "release_agent_source": "syscall", "scrape_healthy": true}]}}}'
+- name: Detect release_agent File Container Escapes_bad_controls_known
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0}, "payload": {"metadata": {"partial_failure": false}, "results": {"configured_rules":
+    [{"condition_length": 50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length":
+    100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "Debugfs Launched in Privileged Container"}, {"condition_length":
+    50, "controls_known": false, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "Detect release_agent File Container Escapes"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "PTRACE attached to process"}], "coverage": {"collected_pods": 1, "current_nodes":
+    1, "desired_nodes": 1, "distinct_nodes": 1, "generation": 2, "healthy_sidekick_targets": 1, "observed_generation": 2,
+    "ready_nodes": 1, "sidekick_targets": 1, "updated_nodes": 1}, "delivery": [{"destination": "loki", "recent_delivery_errors":
+    0, "successful_deliveries_increased": true}, {"destination": "alertmanager", "recent_delivery_errors": 0, "successful_deliveries_increased":
+    true}], "runtime_nodes": [{"debugfs_priority_rank": 4, "debugfs_privilege_escalation_tag": true, "debugfs_rule_counter_present":
+    true, "debugfs_rule_name": "Debugfs Launched in Privileged Container", "debugfs_source": "syscall", "expected_rule_files":
+    5, "loaded_rule_files_match": true, "matching_loaded_rule_files": 5, "node": "node-1", "pod": "falco-1", "pod_ready":
+    true, "processed_syscalls_increased": true, "ptrace_priority_rank": 4, "ptrace_privilege_escalation_tag": true, "ptrace_rule_counter_present":
+    true, "ptrace_rule_name": "PTRACE attached to process", "ptrace_source": "syscall", "release_agent_priority_rank": 4,
+    "release_agent_privilege_escalation_tag": true, "release_agent_rule_counter_present": true, "release_agent_rule_name":
+    "Detect release_agent File Container Escapes", "release_agent_source": "syscall", "scrape_healthy": true}]}}}'
+- name: Detect release_agent File Container Escapes_bad_emitted_at_configured_priority
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0}, "payload": {"metadata": {"partial_failure": false}, "results": {"configured_rules":
+    [{"condition_length": 50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length":
+    100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "Debugfs Launched in Privileged Container"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": false, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "Detect release_agent File Container Escapes"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "PTRACE attached to process"}], "coverage": {"collected_pods": 1, "current_nodes":
+    1, "desired_nodes": 1, "distinct_nodes": 1, "generation": 2, "healthy_sidekick_targets": 1, "observed_generation": 2,
+    "ready_nodes": 1, "sidekick_targets": 1, "updated_nodes": 1}, "delivery": [{"destination": "loki", "recent_delivery_errors":
+    0, "successful_deliveries_increased": true}, {"destination": "alertmanager", "recent_delivery_errors": 0, "successful_deliveries_increased":
+    true}], "runtime_nodes": [{"debugfs_priority_rank": 4, "debugfs_privilege_escalation_tag": true, "debugfs_rule_counter_present":
+    true, "debugfs_rule_name": "Debugfs Launched in Privileged Container", "debugfs_source": "syscall", "expected_rule_files":
+    5, "loaded_rule_files_match": true, "matching_loaded_rule_files": 5, "node": "node-1", "pod": "falco-1", "pod_ready":
+    true, "processed_syscalls_increased": true, "ptrace_priority_rank": 4, "ptrace_privilege_escalation_tag": true, "ptrace_rule_counter_present":
+    true, "ptrace_rule_name": "PTRACE attached to process", "ptrace_source": "syscall", "release_agent_priority_rank": 4,
+    "release_agent_privilege_escalation_tag": true, "release_agent_rule_counter_present": true, "release_agent_rule_name":
+    "Detect release_agent File Container Escapes", "release_agent_source": "syscall", "scrape_healthy": true}]}}}'
+- name: missing_PTRACE attached to process
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0}, "payload": {"metadata": {"partial_failure": false}, "results": {"configured_rules":
+    [{"condition_length": 50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length":
+    100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "Debugfs Launched in Privileged Container"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "Detect release_agent File Container Escapes"}], "coverage": {"collected_pods":
+    1, "current_nodes": 1, "desired_nodes": 1, "distinct_nodes": 1, "generation": 2, "healthy_sidekick_targets": 1, "observed_generation":
+    2, "ready_nodes": 1, "sidekick_targets": 1, "updated_nodes": 1}, "delivery": [{"destination": "loki", "recent_delivery_errors":
+    0, "successful_deliveries_increased": true}, {"destination": "alertmanager", "recent_delivery_errors": 0, "successful_deliveries_increased":
+    true}], "runtime_nodes": [{"debugfs_priority_rank": 4, "debugfs_privilege_escalation_tag": true, "debugfs_rule_counter_present":
+    true, "debugfs_rule_name": "Debugfs Launched in Privileged Container", "debugfs_source": "syscall", "expected_rule_files":
+    5, "loaded_rule_files_match": true, "matching_loaded_rule_files": 5, "node": "node-1", "pod": "falco-1", "pod_ready":
+    true, "processed_syscalls_increased": true, "ptrace_priority_rank": 4, "ptrace_privilege_escalation_tag": true, "ptrace_rule_counter_present":
+    true, "ptrace_rule_name": "PTRACE attached to process", "ptrace_source": "syscall", "release_agent_priority_rank": 4,
+    "release_agent_privilege_escalation_tag": true, "release_agent_rule_counter_present": true, "release_agent_rule_name":
+    "Detect release_agent File Container Escapes", "release_agent_source": "syscall", "scrape_healthy": true}]}}}'
+- name: duplicate_PTRACE attached to process
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0}, "payload": {"metadata": {"partial_failure": false}, "results": {"configured_rules":
+    [{"condition_length": 50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length":
+    100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "Debugfs Launched in Privileged Container"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "Detect release_agent File Container Escapes"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "PTRACE attached to process"}, {"condition_length": 50, "controls_known":
+    true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank": 4, "privilege_escalation_tag":
+    true, "rule_name": "PTRACE attached to process"}], "coverage": {"collected_pods": 1, "current_nodes": 1, "desired_nodes":
+    1, "distinct_nodes": 1, "generation": 2, "healthy_sidekick_targets": 1, "observed_generation": 2, "ready_nodes": 1, "sidekick_targets":
+    1, "updated_nodes": 1}, "delivery": [{"destination": "loki", "recent_delivery_errors": 0, "successful_deliveries_increased":
+    true}, {"destination": "alertmanager", "recent_delivery_errors": 0, "successful_deliveries_increased": true}], "runtime_nodes":
+    [{"debugfs_priority_rank": 4, "debugfs_privilege_escalation_tag": true, "debugfs_rule_counter_present": true, "debugfs_rule_name":
+    "Debugfs Launched in Privileged Container", "debugfs_source": "syscall", "expected_rule_files": 5, "loaded_rule_files_match":
+    true, "matching_loaded_rule_files": 5, "node": "node-1", "pod": "falco-1", "pod_ready": true, "processed_syscalls_increased":
+    true, "ptrace_priority_rank": 4, "ptrace_privilege_escalation_tag": true, "ptrace_rule_counter_present": true, "ptrace_rule_name":
+    "PTRACE attached to process", "ptrace_source": "syscall", "release_agent_priority_rank": 4, "release_agent_privilege_escalation_tag":
+    true, "release_agent_rule_counter_present": true, "release_agent_rule_name": "Detect release_agent File Container Escapes",
+    "release_agent_source": "syscall", "scrape_healthy": true}]}}}'
+- name: PTRACE attached to process_missing_enabled
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0}, "payload": {"metadata": {"partial_failure": false}, "results": {"configured_rules":
+    [{"condition_length": 50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length":
+    100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "Debugfs Launched in Privileged Container"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "Detect release_agent File Container Escapes"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "output_length": 100, "priority_rank": 4, "privilege_escalation_tag":
+    true, "rule_name": "PTRACE attached to process"}], "coverage": {"collected_pods": 1, "current_nodes": 1, "desired_nodes":
+    1, "distinct_nodes": 1, "generation": 2, "healthy_sidekick_targets": 1, "observed_generation": 2, "ready_nodes": 1, "sidekick_targets":
+    1, "updated_nodes": 1}, "delivery": [{"destination": "loki", "recent_delivery_errors": 0, "successful_deliveries_increased":
+    true}, {"destination": "alertmanager", "recent_delivery_errors": 0, "successful_deliveries_increased": true}], "runtime_nodes":
+    [{"debugfs_priority_rank": 4, "debugfs_privilege_escalation_tag": true, "debugfs_rule_counter_present": true, "debugfs_rule_name":
+    "Debugfs Launched in Privileged Container", "debugfs_source": "syscall", "expected_rule_files": 5, "loaded_rule_files_match":
+    true, "matching_loaded_rule_files": 5, "node": "node-1", "pod": "falco-1", "pod_ready": true, "processed_syscalls_increased":
+    true, "ptrace_priority_rank": 4, "ptrace_privilege_escalation_tag": true, "ptrace_rule_counter_present": true, "ptrace_rule_name":
+    "PTRACE attached to process", "ptrace_source": "syscall", "release_agent_priority_rank": 4, "release_agent_privilege_escalation_tag":
+    true, "release_agent_rule_counter_present": true, "release_agent_rule_name": "Detect release_agent File Container Escapes",
+    "release_agent_source": "syscall", "scrape_healthy": true}]}}}'
+- name: PTRACE attached to process_missing_privilege_escalation_tag
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0}, "payload": {"metadata": {"partial_failure": false}, "results": {"configured_rules":
+    [{"condition_length": 50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length":
+    100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "Debugfs Launched in Privileged Container"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "Detect release_agent File Container Escapes"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "rule_name": "PTRACE attached to process"}], "coverage": {"collected_pods": 1, "current_nodes": 1, "desired_nodes":
+    1, "distinct_nodes": 1, "generation": 2, "healthy_sidekick_targets": 1, "observed_generation": 2, "ready_nodes": 1, "sidekick_targets":
+    1, "updated_nodes": 1}, "delivery": [{"destination": "loki", "recent_delivery_errors": 0, "successful_deliveries_increased":
+    true}, {"destination": "alertmanager", "recent_delivery_errors": 0, "successful_deliveries_increased": true}], "runtime_nodes":
+    [{"debugfs_priority_rank": 4, "debugfs_privilege_escalation_tag": true, "debugfs_rule_counter_present": true, "debugfs_rule_name":
+    "Debugfs Launched in Privileged Container", "debugfs_source": "syscall", "expected_rule_files": 5, "loaded_rule_files_match":
+    true, "matching_loaded_rule_files": 5, "node": "node-1", "pod": "falco-1", "pod_ready": true, "processed_syscalls_increased":
+    true, "ptrace_priority_rank": 4, "ptrace_privilege_escalation_tag": true, "ptrace_rule_counter_present": true, "ptrace_rule_name":
+    "PTRACE attached to process", "ptrace_source": "syscall", "release_agent_priority_rank": 4, "release_agent_privilege_escalation_tag":
+    true, "release_agent_rule_counter_present": true, "release_agent_rule_name": "Detect release_agent File Container Escapes",
+    "release_agent_source": "syscall", "scrape_healthy": true}]}}}'
+- name: PTRACE attached to process_missing_priority_rank
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0}, "payload": {"metadata": {"partial_failure": false}, "results": {"configured_rules":
+    [{"condition_length": 50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length":
+    100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "Debugfs Launched in Privileged Container"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "Detect release_agent File Container Escapes"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "privilege_escalation_tag":
+    true, "rule_name": "PTRACE attached to process"}], "coverage": {"collected_pods": 1, "current_nodes": 1, "desired_nodes":
+    1, "distinct_nodes": 1, "generation": 2, "healthy_sidekick_targets": 1, "observed_generation": 2, "ready_nodes": 1, "sidekick_targets":
+    1, "updated_nodes": 1}, "delivery": [{"destination": "loki", "recent_delivery_errors": 0, "successful_deliveries_increased":
+    true}, {"destination": "alertmanager", "recent_delivery_errors": 0, "successful_deliveries_increased": true}], "runtime_nodes":
+    [{"debugfs_priority_rank": 4, "debugfs_privilege_escalation_tag": true, "debugfs_rule_counter_present": true, "debugfs_rule_name":
+    "Debugfs Launched in Privileged Container", "debugfs_source": "syscall", "expected_rule_files": 5, "loaded_rule_files_match":
+    true, "matching_loaded_rule_files": 5, "node": "node-1", "pod": "falco-1", "pod_ready": true, "processed_syscalls_increased":
+    true, "ptrace_priority_rank": 4, "ptrace_privilege_escalation_tag": true, "ptrace_rule_counter_present": true, "ptrace_rule_name":
+    "PTRACE attached to process", "ptrace_source": "syscall", "release_agent_priority_rank": 4, "release_agent_privilege_escalation_tag":
+    true, "release_agent_rule_counter_present": true, "release_agent_rule_name": "Detect release_agent File Container Escapes",
+    "release_agent_source": "syscall", "scrape_healthy": true}]}}}'
+- name: PTRACE attached to process_missing_condition_length
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0}, "payload": {"metadata": {"partial_failure": false}, "results": {"configured_rules":
+    [{"condition_length": 50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length":
+    100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "Debugfs Launched in Privileged Container"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "Detect release_agent File Container Escapes"}, {"controls_known": true,
+    "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank": 4, "privilege_escalation_tag":
+    true, "rule_name": "PTRACE attached to process"}], "coverage": {"collected_pods": 1, "current_nodes": 1, "desired_nodes":
+    1, "distinct_nodes": 1, "generation": 2, "healthy_sidekick_targets": 1, "observed_generation": 2, "ready_nodes": 1, "sidekick_targets":
+    1, "updated_nodes": 1}, "delivery": [{"destination": "loki", "recent_delivery_errors": 0, "successful_deliveries_increased":
+    true}, {"destination": "alertmanager", "recent_delivery_errors": 0, "successful_deliveries_increased": true}], "runtime_nodes":
+    [{"debugfs_priority_rank": 4, "debugfs_privilege_escalation_tag": true, "debugfs_rule_counter_present": true, "debugfs_rule_name":
+    "Debugfs Launched in Privileged Container", "debugfs_source": "syscall", "expected_rule_files": 5, "loaded_rule_files_match":
+    true, "matching_loaded_rule_files": 5, "node": "node-1", "pod": "falco-1", "pod_ready": true, "processed_syscalls_increased":
+    true, "ptrace_priority_rank": 4, "ptrace_privilege_escalation_tag": true, "ptrace_rule_counter_present": true, "ptrace_rule_name":
+    "PTRACE attached to process", "ptrace_source": "syscall", "release_agent_priority_rank": 4, "release_agent_privilege_escalation_tag":
+    true, "release_agent_rule_counter_present": true, "release_agent_rule_name": "Detect release_agent File Container Escapes",
+    "release_agent_source": "syscall", "scrape_healthy": true}]}}}'
+- name: PTRACE attached to process_missing_output_length
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0}, "payload": {"metadata": {"partial_failure": false}, "results": {"configured_rules":
+    [{"condition_length": 50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length":
+    100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "Debugfs Launched in Privileged Container"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "Detect release_agent File Container Escapes"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "priority_rank": 4, "privilege_escalation_tag":
+    true, "rule_name": "PTRACE attached to process"}], "coverage": {"collected_pods": 1, "current_nodes": 1, "desired_nodes":
+    1, "distinct_nodes": 1, "generation": 2, "healthy_sidekick_targets": 1, "observed_generation": 2, "ready_nodes": 1, "sidekick_targets":
+    1, "updated_nodes": 1}, "delivery": [{"destination": "loki", "recent_delivery_errors": 0, "successful_deliveries_increased":
+    true}, {"destination": "alertmanager", "recent_delivery_errors": 0, "successful_deliveries_increased": true}], "runtime_nodes":
+    [{"debugfs_priority_rank": 4, "debugfs_privilege_escalation_tag": true, "debugfs_rule_counter_present": true, "debugfs_rule_name":
+    "Debugfs Launched in Privileged Container", "debugfs_source": "syscall", "expected_rule_files": 5, "loaded_rule_files_match":
+    true, "matching_loaded_rule_files": 5, "node": "node-1", "pod": "falco-1", "pod_ready": true, "processed_syscalls_increased":
+    true, "ptrace_priority_rank": 4, "ptrace_privilege_escalation_tag": true, "ptrace_rule_counter_present": true, "ptrace_rule_name":
+    "PTRACE attached to process", "ptrace_source": "syscall", "release_agent_priority_rank": 4, "release_agent_privilege_escalation_tag":
+    true, "release_agent_rule_counter_present": true, "release_agent_rule_name": "Detect release_agent File Container Escapes",
+    "release_agent_source": "syscall", "scrape_healthy": true}]}}}'
+- name: PTRACE attached to process_missing_emitted_at_configured_priority
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0}, "payload": {"metadata": {"partial_failure": false}, "results": {"configured_rules":
+    [{"condition_length": 50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length":
+    100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "Debugfs Launched in Privileged Container"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "Detect release_agent File Container Escapes"}, {"condition_length":
+    50, "controls_known": true, "enabled": true, "output_length": 100, "priority_rank": 4, "privilege_escalation_tag": true,
+    "rule_name": "PTRACE attached to process"}], "coverage": {"collected_pods": 1, "current_nodes": 1, "desired_nodes": 1,
+    "distinct_nodes": 1, "generation": 2, "healthy_sidekick_targets": 1, "observed_generation": 2, "ready_nodes": 1, "sidekick_targets":
+    1, "updated_nodes": 1}, "delivery": [{"destination": "loki", "recent_delivery_errors": 0, "successful_deliveries_increased":
+    true}, {"destination": "alertmanager", "recent_delivery_errors": 0, "successful_deliveries_increased": true}], "runtime_nodes":
+    [{"debugfs_priority_rank": 4, "debugfs_privilege_escalation_tag": true, "debugfs_rule_counter_present": true, "debugfs_rule_name":
+    "Debugfs Launched in Privileged Container", "debugfs_source": "syscall", "expected_rule_files": 5, "loaded_rule_files_match":
+    true, "matching_loaded_rule_files": 5, "node": "node-1", "pod": "falco-1", "pod_ready": true, "processed_syscalls_increased":
+    true, "ptrace_priority_rank": 4, "ptrace_privilege_escalation_tag": true, "ptrace_rule_counter_present": true, "ptrace_rule_name":
+    "PTRACE attached to process", "ptrace_source": "syscall", "release_agent_priority_rank": 4, "release_agent_privilege_escalation_tag":
+    true, "release_agent_rule_counter_present": true, "release_agent_rule_name": "Detect release_agent File Container Escapes",
+    "release_agent_source": "syscall", "scrape_healthy": true}]}}}'
+- name: PTRACE attached to process_missing_controls_known
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0}, "payload": {"metadata": {"partial_failure": false}, "results": {"configured_rules":
+    [{"condition_length": 50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length":
+    100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "Debugfs Launched in Privileged Container"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "Detect release_agent File Container Escapes"}, {"condition_length":
+    50, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank": 4, "privilege_escalation_tag":
+    true, "rule_name": "PTRACE attached to process"}], "coverage": {"collected_pods": 1, "current_nodes": 1, "desired_nodes":
+    1, "distinct_nodes": 1, "generation": 2, "healthy_sidekick_targets": 1, "observed_generation": 2, "ready_nodes": 1, "sidekick_targets":
+    1, "updated_nodes": 1}, "delivery": [{"destination": "loki", "recent_delivery_errors": 0, "successful_deliveries_increased":
+    true}, {"destination": "alertmanager", "recent_delivery_errors": 0, "successful_deliveries_increased": true}], "runtime_nodes":
+    [{"debugfs_priority_rank": 4, "debugfs_privilege_escalation_tag": true, "debugfs_rule_counter_present": true, "debugfs_rule_name":
+    "Debugfs Launched in Privileged Container", "debugfs_source": "syscall", "expected_rule_files": 5, "loaded_rule_files_match":
+    true, "matching_loaded_rule_files": 5, "node": "node-1", "pod": "falco-1", "pod_ready": true, "processed_syscalls_increased":
+    true, "ptrace_priority_rank": 4, "ptrace_privilege_escalation_tag": true, "ptrace_rule_counter_present": true, "ptrace_rule_name":
+    "PTRACE attached to process", "ptrace_source": "syscall", "release_agent_priority_rank": 4, "release_agent_privilege_escalation_tag":
+    true, "release_agent_rule_counter_present": true, "release_agent_rule_name": "Detect release_agent File Container Escapes",
+    "release_agent_source": "syscall", "scrape_healthy": true}]}}}'
+- name: PTRACE attached to process_bad_enabled
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0}, "payload": {"metadata": {"partial_failure": false}, "results": {"configured_rules":
+    [{"condition_length": 50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length":
+    100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "Debugfs Launched in Privileged Container"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "Detect release_agent File Container Escapes"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": false, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "PTRACE attached to process"}], "coverage": {"collected_pods": 1, "current_nodes":
+    1, "desired_nodes": 1, "distinct_nodes": 1, "generation": 2, "healthy_sidekick_targets": 1, "observed_generation": 2,
+    "ready_nodes": 1, "sidekick_targets": 1, "updated_nodes": 1}, "delivery": [{"destination": "loki", "recent_delivery_errors":
+    0, "successful_deliveries_increased": true}, {"destination": "alertmanager", "recent_delivery_errors": 0, "successful_deliveries_increased":
+    true}], "runtime_nodes": [{"debugfs_priority_rank": 4, "debugfs_privilege_escalation_tag": true, "debugfs_rule_counter_present":
+    true, "debugfs_rule_name": "Debugfs Launched in Privileged Container", "debugfs_source": "syscall", "expected_rule_files":
+    5, "loaded_rule_files_match": true, "matching_loaded_rule_files": 5, "node": "node-1", "pod": "falco-1", "pod_ready":
+    true, "processed_syscalls_increased": true, "ptrace_priority_rank": 4, "ptrace_privilege_escalation_tag": true, "ptrace_rule_counter_present":
+    true, "ptrace_rule_name": "PTRACE attached to process", "ptrace_source": "syscall", "release_agent_priority_rank": 4,
+    "release_agent_privilege_escalation_tag": true, "release_agent_rule_counter_present": true, "release_agent_rule_name":
+    "Detect release_agent File Container Escapes", "release_agent_source": "syscall", "scrape_healthy": true}]}}}'
+- name: PTRACE attached to process_bad_privilege_escalation_tag
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0}, "payload": {"metadata": {"partial_failure": false}, "results": {"configured_rules":
+    [{"condition_length": 50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length":
+    100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "Debugfs Launched in Privileged Container"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "Detect release_agent File Container Escapes"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": false, "rule_name": "PTRACE attached to process"}], "coverage": {"collected_pods": 1, "current_nodes":
+    1, "desired_nodes": 1, "distinct_nodes": 1, "generation": 2, "healthy_sidekick_targets": 1, "observed_generation": 2,
+    "ready_nodes": 1, "sidekick_targets": 1, "updated_nodes": 1}, "delivery": [{"destination": "loki", "recent_delivery_errors":
+    0, "successful_deliveries_increased": true}, {"destination": "alertmanager", "recent_delivery_errors": 0, "successful_deliveries_increased":
+    true}], "runtime_nodes": [{"debugfs_priority_rank": 4, "debugfs_privilege_escalation_tag": true, "debugfs_rule_counter_present":
+    true, "debugfs_rule_name": "Debugfs Launched in Privileged Container", "debugfs_source": "syscall", "expected_rule_files":
+    5, "loaded_rule_files_match": true, "matching_loaded_rule_files": 5, "node": "node-1", "pod": "falco-1", "pod_ready":
+    true, "processed_syscalls_increased": true, "ptrace_priority_rank": 4, "ptrace_privilege_escalation_tag": true, "ptrace_rule_counter_present":
+    true, "ptrace_rule_name": "PTRACE attached to process", "ptrace_source": "syscall", "release_agent_priority_rank": 4,
+    "release_agent_privilege_escalation_tag": true, "release_agent_rule_counter_present": true, "release_agent_rule_name":
+    "Detect release_agent File Container Escapes", "release_agent_source": "syscall", "scrape_healthy": true}]}}}'
+- name: PTRACE attached to process_bad_priority_rank
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0}, "payload": {"metadata": {"partial_failure": false}, "results": {"configured_rules":
+    [{"condition_length": 50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length":
+    100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "Debugfs Launched in Privileged Container"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "Detect release_agent File Container Escapes"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    6, "privilege_escalation_tag": true, "rule_name": "PTRACE attached to process"}], "coverage": {"collected_pods": 1, "current_nodes":
+    1, "desired_nodes": 1, "distinct_nodes": 1, "generation": 2, "healthy_sidekick_targets": 1, "observed_generation": 2,
+    "ready_nodes": 1, "sidekick_targets": 1, "updated_nodes": 1}, "delivery": [{"destination": "loki", "recent_delivery_errors":
+    0, "successful_deliveries_increased": true}, {"destination": "alertmanager", "recent_delivery_errors": 0, "successful_deliveries_increased":
+    true}], "runtime_nodes": [{"debugfs_priority_rank": 4, "debugfs_privilege_escalation_tag": true, "debugfs_rule_counter_present":
+    true, "debugfs_rule_name": "Debugfs Launched in Privileged Container", "debugfs_source": "syscall", "expected_rule_files":
+    5, "loaded_rule_files_match": true, "matching_loaded_rule_files": 5, "node": "node-1", "pod": "falco-1", "pod_ready":
+    true, "processed_syscalls_increased": true, "ptrace_priority_rank": 4, "ptrace_privilege_escalation_tag": true, "ptrace_rule_counter_present":
+    true, "ptrace_rule_name": "PTRACE attached to process", "ptrace_source": "syscall", "release_agent_priority_rank": 4,
+    "release_agent_privilege_escalation_tag": true, "release_agent_rule_counter_present": true, "release_agent_rule_name":
+    "Detect release_agent File Container Escapes", "release_agent_source": "syscall", "scrape_healthy": true}]}}}'
+- name: PTRACE attached to process_bad_condition_length
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0}, "payload": {"metadata": {"partial_failure": false}, "results": {"configured_rules":
+    [{"condition_length": 50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length":
+    100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "Debugfs Launched in Privileged Container"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "Detect release_agent File Container Escapes"}, {"condition_length":
+    0, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "PTRACE attached to process"}], "coverage": {"collected_pods": 1, "current_nodes":
+    1, "desired_nodes": 1, "distinct_nodes": 1, "generation": 2, "healthy_sidekick_targets": 1, "observed_generation": 2,
+    "ready_nodes": 1, "sidekick_targets": 1, "updated_nodes": 1}, "delivery": [{"destination": "loki", "recent_delivery_errors":
+    0, "successful_deliveries_increased": true}, {"destination": "alertmanager", "recent_delivery_errors": 0, "successful_deliveries_increased":
+    true}], "runtime_nodes": [{"debugfs_priority_rank": 4, "debugfs_privilege_escalation_tag": true, "debugfs_rule_counter_present":
+    true, "debugfs_rule_name": "Debugfs Launched in Privileged Container", "debugfs_source": "syscall", "expected_rule_files":
+    5, "loaded_rule_files_match": true, "matching_loaded_rule_files": 5, "node": "node-1", "pod": "falco-1", "pod_ready":
+    true, "processed_syscalls_increased": true, "ptrace_priority_rank": 4, "ptrace_privilege_escalation_tag": true, "ptrace_rule_counter_present":
+    true, "ptrace_rule_name": "PTRACE attached to process", "ptrace_source": "syscall", "release_agent_priority_rank": 4,
+    "release_agent_privilege_escalation_tag": true, "release_agent_rule_counter_present": true, "release_agent_rule_name":
+    "Detect release_agent File Container Escapes", "release_agent_source": "syscall", "scrape_healthy": true}]}}}'
+- name: PTRACE attached to process_bad_output_length
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0}, "payload": {"metadata": {"partial_failure": false}, "results": {"configured_rules":
+    [{"condition_length": 50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length":
+    100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "Debugfs Launched in Privileged Container"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "Detect release_agent File Container Escapes"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 0, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "PTRACE attached to process"}], "coverage": {"collected_pods": 1, "current_nodes":
+    1, "desired_nodes": 1, "distinct_nodes": 1, "generation": 2, "healthy_sidekick_targets": 1, "observed_generation": 2,
+    "ready_nodes": 1, "sidekick_targets": 1, "updated_nodes": 1}, "delivery": [{"destination": "loki", "recent_delivery_errors":
+    0, "successful_deliveries_increased": true}, {"destination": "alertmanager", "recent_delivery_errors": 0, "successful_deliveries_increased":
+    true}], "runtime_nodes": [{"debugfs_priority_rank": 4, "debugfs_privilege_escalation_tag": true, "debugfs_rule_counter_present":
+    true, "debugfs_rule_name": "Debugfs Launched in Privileged Container", "debugfs_source": "syscall", "expected_rule_files":
+    5, "loaded_rule_files_match": true, "matching_loaded_rule_files": 5, "node": "node-1", "pod": "falco-1", "pod_ready":
+    true, "processed_syscalls_increased": true, "ptrace_priority_rank": 4, "ptrace_privilege_escalation_tag": true, "ptrace_rule_counter_present":
+    true, "ptrace_rule_name": "PTRACE attached to process", "ptrace_source": "syscall", "release_agent_priority_rank": 4,
+    "release_agent_privilege_escalation_tag": true, "release_agent_rule_counter_present": true, "release_agent_rule_name":
+    "Detect release_agent File Container Escapes", "release_agent_source": "syscall", "scrape_healthy": true}]}}}'
+- name: PTRACE attached to process_bad_controls_known
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0}, "payload": {"metadata": {"partial_failure": false}, "results": {"configured_rules":
+    [{"condition_length": 50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length":
+    100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "Debugfs Launched in Privileged Container"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "Detect release_agent File Container Escapes"}, {"condition_length":
+    50, "controls_known": false, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "PTRACE attached to process"}], "coverage": {"collected_pods": 1, "current_nodes":
+    1, "desired_nodes": 1, "distinct_nodes": 1, "generation": 2, "healthy_sidekick_targets": 1, "observed_generation": 2,
+    "ready_nodes": 1, "sidekick_targets": 1, "updated_nodes": 1}, "delivery": [{"destination": "loki", "recent_delivery_errors":
+    0, "successful_deliveries_increased": true}, {"destination": "alertmanager", "recent_delivery_errors": 0, "successful_deliveries_increased":
+    true}], "runtime_nodes": [{"debugfs_priority_rank": 4, "debugfs_privilege_escalation_tag": true, "debugfs_rule_counter_present":
+    true, "debugfs_rule_name": "Debugfs Launched in Privileged Container", "debugfs_source": "syscall", "expected_rule_files":
+    5, "loaded_rule_files_match": true, "matching_loaded_rule_files": 5, "node": "node-1", "pod": "falco-1", "pod_ready":
+    true, "processed_syscalls_increased": true, "ptrace_priority_rank": 4, "ptrace_privilege_escalation_tag": true, "ptrace_rule_counter_present":
+    true, "ptrace_rule_name": "PTRACE attached to process", "ptrace_source": "syscall", "release_agent_priority_rank": 4,
+    "release_agent_privilege_escalation_tag": true, "release_agent_rule_counter_present": true, "release_agent_rule_name":
+    "Detect release_agent File Container Escapes", "release_agent_source": "syscall", "scrape_healthy": true}]}}}'
+- name: PTRACE attached to process_bad_emitted_at_configured_priority
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0}, "payload": {"metadata": {"partial_failure": false}, "results": {"configured_rules":
+    [{"condition_length": 50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length":
+    100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "Debugfs Launched in Privileged Container"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "Detect release_agent File Container Escapes"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": false, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "PTRACE attached to process"}], "coverage": {"collected_pods": 1, "current_nodes":
+    1, "desired_nodes": 1, "distinct_nodes": 1, "generation": 2, "healthy_sidekick_targets": 1, "observed_generation": 2,
+    "ready_nodes": 1, "sidekick_targets": 1, "updated_nodes": 1}, "delivery": [{"destination": "loki", "recent_delivery_errors":
+    0, "successful_deliveries_increased": true}, {"destination": "alertmanager", "recent_delivery_errors": 0, "successful_deliveries_increased":
+    true}], "runtime_nodes": [{"debugfs_priority_rank": 4, "debugfs_privilege_escalation_tag": true, "debugfs_rule_counter_present":
+    true, "debugfs_rule_name": "Debugfs Launched in Privileged Container", "debugfs_source": "syscall", "expected_rule_files":
+    5, "loaded_rule_files_match": true, "matching_loaded_rule_files": 5, "node": "node-1", "pod": "falco-1", "pod_ready":
+    true, "processed_syscalls_increased": true, "ptrace_priority_rank": 4, "ptrace_privilege_escalation_tag": true, "ptrace_rule_counter_present":
+    true, "ptrace_rule_name": "PTRACE attached to process", "ptrace_source": "syscall", "release_agent_priority_rank": 4,
+    "release_agent_privilege_escalation_tag": true, "release_agent_rule_counter_present": true, "release_agent_rule_name":
+    "Detect release_agent File Container Escapes", "release_agent_source": "syscall", "scrape_healthy": true}]}}}'
+- name: configuration_without_operation
+  expect: PASS
+  artifact: '{"metadata": {"exit_code": 0}, "payload": {"metadata": {"partial_failure": false}, "results": {"configured_rules":
+    [{"condition_length": 50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length":
+    100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "Debugfs Launched in Privileged Container"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "Detect release_agent File Container Escapes"}, {"condition_length":
+    50, "controls_known": true, "emitted_at_configured_priority": true, "enabled": true, "output_length": 100, "priority_rank":
+    4, "privilege_escalation_tag": true, "rule_name": "PTRACE attached to process"}], "coverage": {"collected_pods": 1, "current_nodes":
+    1, "desired_nodes": 1, "distinct_nodes": 1, "generation": 2, "healthy_sidekick_targets": 1, "observed_generation": 2,
+    "ready_nodes": 1, "sidekick_targets": 1, "updated_nodes": 1}, "delivery": [{"destination": "loki", "recent_delivery_errors":
+    0, "successful_deliveries_increased": true}, {"destination": "alertmanager", "recent_delivery_errors": 0, "successful_deliveries_increased":
+    true}], "runtime_nodes": []}}}'
+- name: renamed_inventory
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0}, "payload": {"metadata": {"partial_failure": false}, "results": {"coverage": {"collected_pods":
+    1, "current_nodes": 1, "desired_nodes": 1, "distinct_nodes": 1, "generation": 2, "healthy_sidekick_targets": 1, "observed_generation":
+    2, "ready_nodes": 1, "sidekick_targets": 1, "updated_nodes": 1}, "delivery": [{"destination": "loki", "recent_delivery_errors":
+    0, "successful_deliveries_increased": true}, {"destination": "alertmanager", "recent_delivery_errors": 0, "successful_deliveries_increased":
+    true}], "renamed_configured_rules": [{"condition_length": 50, "controls_known": true, "emitted_at_configured_priority":
+    true, "enabled": true, "output_length": 100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "Debugfs
+    Launched in Privileged Container"}, {"condition_length": 50, "controls_known": true, "emitted_at_configured_priority":
+    true, "enabled": true, "output_length": 100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "Detect
+    release_agent File Container Escapes"}, {"condition_length": 50, "controls_known": true, "emitted_at_configured_priority":
+    true, "enabled": true, "output_length": 100, "priority_rank": 4, "privilege_escalation_tag": true, "rule_name": "PTRACE
+    attached to process"}], "runtime_nodes": [{"debugfs_priority_rank": 4, "debugfs_privilege_escalation_tag": true, "debugfs_rule_counter_present":
+    true, "debugfs_rule_name": "Debugfs Launched in Privileged Container", "debugfs_source": "syscall", "expected_rule_files":
+    5, "loaded_rule_files_match": true, "matching_loaded_rule_files": 5, "node": "node-1", "pod": "falco-1", "pod_ready":
+    true, "processed_syscalls_increased": true, "ptrace_priority_rank": 4, "ptrace_privilege_escalation_tag": true, "ptrace_rule_counter_present":
+    true, "ptrace_rule_name": "PTRACE attached to process", "ptrace_source": "syscall", "release_agent_priority_rank": 4,
+    "release_agent_privilege_escalation_tag": true, "release_agent_rule_counter_present": true, "release_agent_rule_name":
+    "Detect release_agent File Container Escapes", "release_agent_source": "syscall", "scrape_healthy": true}]}}}'

@@ -1,0 +1,24 @@
+key: falco_privilege_escalation_alerts_exist_uds
+name: UDS Falco Privilege Escalation Alerts Exist (KSI-IAM-SUS verifies)
+type: AUTOMATED
+role: configuration
+source: community
+statement: The three UDS stable privilege-escalation/escape rules exist with nonempty conditions and outputs, the MITRE privilege-escalation
+  tag, priority Notice or higher, and are enabled after declared rule-file overrides and rule controls. Configuration must
+  allow these priorities and have no unhandled CLI/config overrides.
+regex: ^[\s\S]*"configured_rules":\s*\[(?=[^\]]*\{(?=[^{}]*"rule_name":\s*"Debugfs Launched in Privileged Container")(?=[^{}]*"enabled":\s*true(?=\s*[,}]))(?=[^{}]*"privilege_escalation_tag":\s*true(?=\s*[,}]))(?=[^{}]*"priority_rank":\s*[0-5](?=\s*[,}]))(?=[^{}]*"condition_length":\s*[1-9]\d*(?=\s*[,}]))(?=[^{}]*"output_length":\s*[1-9]\d*(?=\s*[,}]))(?=[^{}]*"emitted_at_configured_priority":\s*true(?=\s*[,}]))(?=[^{}]*"controls_known":\s*true(?=\s*[,}]))[^{}]*\})(?![^\]]*\{[^{}]*"rule_name":\s*"Debugfs
+  Launched in Privileged Container"[^{}]*\}[^\]]*\{[^{}]*"rule_name":\s*"Debugfs Launched in Privileged Container"[^{}]*\})(?=[^\]]*\{(?=[^{}]*"rule_name":\s*"Detect
+  release_agent File Container Escapes")(?=[^{}]*"enabled":\s*true(?=\s*[,}]))(?=[^{}]*"privilege_escalation_tag":\s*true(?=\s*[,}]))(?=[^{}]*"priority_rank":\s*[0-5](?=\s*[,}]))(?=[^{}]*"condition_length":\s*[1-9]\d*(?=\s*[,}]))(?=[^{}]*"output_length":\s*[1-9]\d*(?=\s*[,}]))(?=[^{}]*"emitted_at_configured_priority":\s*true(?=\s*[,}]))(?=[^{}]*"controls_known":\s*true(?=\s*[,}]))[^{}]*\})(?![^\]]*\{[^{}]*"rule_name":\s*"Detect
+  release_agent File Container Escapes"[^{}]*\}[^\]]*\{[^{}]*"rule_name":\s*"Detect release_agent File Container Escapes"[^{}]*\})(?=[^\]]*\{(?=[^{}]*"rule_name":\s*"PTRACE
+  attached to process")(?=[^{}]*"enabled":\s*true(?=\s*[,}]))(?=[^{}]*"privilege_escalation_tag":\s*true(?=\s*[,}]))(?=[^{}]*"priority_rank":\s*[0-5](?=\s*[,}]))(?=[^{}]*"condition_length":\s*[1-9]\d*(?=\s*[,}]))(?=[^{}]*"output_length":\s*[1-9]\d*(?=\s*[,}]))(?=[^{}]*"emitted_at_configured_priority":\s*true(?=\s*[,}]))(?=[^{}]*"controls_known":\s*true(?=\s*[,}]))[^{}]*\})(?![^\]]*\{[^{}]*"rule_name":\s*"PTRACE
+  attached to process"[^{}]*\}[^\]]*\{[^{}]*"rule_name":\s*"PTRACE attached to process"[^{}]*\})[^\]]*\][\s\S]*$
+rules_summary: MATCH_COUNT EQUALS 1; required rules must match.
+validation_rules:
+- regexOperation:
+    type: MATCH_COUNT
+  criteria: EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '1'
+evidence_sets:
+- EVD-K8S-FALCO-PRIVILEGE-ESCALATION-UDS
