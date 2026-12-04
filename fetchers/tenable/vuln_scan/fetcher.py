@@ -12,11 +12,21 @@ History-selection behavior:
 Steps, one scan per invocation (the manifest fans out per scan_id):
   1. GET /scans/{id}/history and select the best completed run per above.
   2. POST /scans/{id}/export?history_id=<run> for format "nessus".
+     The history_id pins the export to the run that was checked; Tenable does
+     not document which run it exports without one.
   3. Poll /export/{file}/status until "ready".
   4. Stream /export/{file}/download to <name>.part, rename it on completion.
-     Refuse an empty <ReportHost>: empty reports resolve all open issues.
+     Refuse a report with no <ReportHost>: an aborted run or offline targets
+     still give valid XML, and an empty report processed with a cycle close
+     resolves every open issue on the assessment.
 
-Every request retries HTTP 429, 502, 503 and 504.
+Every request retries HTTP 429, 502, 503 and 504, and waits for retry-after
+when Tenable sends it.
+
+THE ONE RULE: write the tool's bytes to disk exactly as received. Paramify's
+assessment intake parses the .nessus XML natively; any re-serialization here
+is a broken import there. The <ReportHost> check reads the bytes as they
+stream past and does not change them.
 """
 from __future__ import annotations
 
@@ -80,11 +90,12 @@ def target_suffix() -> str:
 
 
 def base_url() -> str:
-    raw = os.environ.get("TENABLE_VM_URL", "").strip() or DEFAULT_BASE_URL
+    raw = os.environ.get("TENABLE_API_BASE_URL", "").strip() or DEFAULT_BASE_URL
     parts = urlsplit(raw)
     if (parts.scheme != "https" or not parts.hostname or parts.username or parts.password
             or parts.query or parts.fragment):
-        raise TenableError(f"vm_url must be a plain https:// URL (got {raw!r})", "bad_config")
+        # The API keys go to this host in a header, so never over plaintext.
+        raise TenableError(f"api_base_url must be a plain https:// URL (got {raw!r})", "bad_config")
     return raw.rstrip("/")
 
 
@@ -199,7 +210,10 @@ def check(resp: requests.Response, what: str, scan_id: str) -> None:
     if status == 200:
         return
     if status == 401:
-        raise TenableError(f"{what}: Tenable rejected the API keys (HTTP 401)", "auth_failed")
+        raise TenableError(
+            f"{what}: Tenable rejected the API keys (HTTP 401). Check that api_base_url is the "
+            "keys' platform: https://fedcloud.tenable.com (FedRAMP, the default) or "
+            "https://cloud.tenable.com (commercial)", "auth_failed")
     if status == 403:
         raise TenableError(
             f"{what}: the API keys do not have permission for scan {scan_id} (HTTP 403). "
@@ -220,7 +234,7 @@ def json_body(resp: requests.Response, what: str) -> Dict[str, Any]:
     try:
         body = resp.json()
     except ValueError:
-        raise TenableError(f"{what}: the response is not JSON; check vm_url. "
+        raise TenableError(f"{what}: the response is not JSON; check api_base_url. "
                            f"It starts: {_snippet(resp)}") from None
     if not isinstance(body, dict):
         raise TenableError(f"{what}: unexpected response shape ({type(body).__name__})")
@@ -262,6 +276,8 @@ def select_history(
     eligible: list[tuple[datetime, Dict[str, Any]]] = []
 
     for entry in histories:
+        if not isinstance(entry, dict):
+            continue
         history_id = entry.get("id")
         status = str(entry.get("status", "")).strip().lower()
         ended_at = parse_time_end(entry.get("time_end"))
@@ -303,6 +319,11 @@ def select_history(
     return selected, ended_at
 
 
+def _start_key(entry: Dict[str, Any]) -> float:
+    started = parse_time_end(entry.get("time_start"))
+    return started.timestamp() if started else 0.0
+
+
 def fetch_history(api: str, headers: Dict[str, str], scan_id: str, verify: Any) -> list[Dict[str, Any]]:
     """Return all history entries, paging until done.
 
@@ -311,6 +332,7 @@ def fetch_history(api: str, headers: Dict[str, str], scan_id: str, verify: Any) 
     that landed on a later page.
     """
     all_runs: list[Dict[str, Any]] = []
+    seen_completed = False
     for page in range(HISTORY_MAX_PAGES):
         resp = send("GET", f"{api}/scans/{scan_id}/history", "scan history request", headers,
                     verify=verify,
@@ -322,12 +344,17 @@ def fetch_history(api: str, headers: Dict[str, str], scan_id: str, verify: Any) 
         if not isinstance(runs, list):
             raise TenableError("scan history request: 'history' is not a list")
         all_runs.extend(runs)
-        starts = [r.get("time_start") or 0 for r in runs if isinstance(r, dict)]
+        seen_completed = seen_completed or any(
+            isinstance(r, dict) and str(r.get("status", "")).strip().lower() == "completed"
+            for r in runs)
+        starts = [_start_key(r) for r in runs if isinstance(r, dict)]
         newest_first = all(a >= b for a, b in zip(starts, starts[1:]))
         total = (body.get("pagination") or {}).get("total")
         last_page = (len(runs) < HISTORY_PAGE_SIZE
                      or (isinstance(total, int) and (page + 1) * HISTORY_PAGE_SIZE >= total))
-        if newest_first or last_page:
+        # A newest-first page with a completed run on it holds the newest completed
+        # run. Without one (a page of aborted or running runs), read on.
+        if (newest_first and seen_completed) or last_page:
             break
     else:
         raise TenableError(
@@ -381,7 +408,7 @@ def wait_until_ready(api: str, headers: Dict[str, str], scan_id: str, file_id: s
         if _monotonic() + poll_seconds > deadline:
             raise TenableError(
                 f"export {file_id} of scan {scan_id} was not ready after {wait_seconds:g} "
-                "seconds (export_timeout_seconds)", "target_unreachable")
+                "seconds (export_wait_seconds)", "target_unreachable")
         _sleep(poll_seconds)
 
 
@@ -446,7 +473,7 @@ def collect(output_dir: Path) -> Path:
     local_tz = configured_timezone()
     only_today = today_only_flag()
     max_age = positive_number("TENABLE_MAX_SCAN_AGE_DAYS", "max_scan_age_days", DEFAULT_MAX_SCAN_AGE_DAYS)
-    wait = positive_number("TENABLE_EXPORT_TIMEOUT_SECONDS", "export_timeout_seconds",
+    wait = positive_number("TENABLE_EXPORT_WAIT_SECONDS", "export_wait_seconds",
                            DEFAULT_EXPORT_WAIT_SECONDS, MAX_EXPORT_WAIT_SECONDS)
     poll = positive_number("TENABLE_EXPORT_POLL_SECONDS", "export_poll_seconds", DEFAULT_POLL_SECONDS)
     empty_ok = allow_empty()
@@ -458,7 +485,8 @@ def collect(output_dir: Path) -> Path:
     headers = {
         "X-ApiKeys": f"accessKey={access_key}; secretKey={secret_key}",
         "Accept": "application/json",
-        "User-Agent": "Integration/1.1 (TTEC; tenable-scan-export)",
+        # Tenable's integration format: Integration/1.0 (<vendor>; <product>; <build>).
+        "User-Agent": "Integration/1.0 (Paramify; paramify-fetchers; tenable_vuln_scan)",
     }
 
     logger.info("Connecting to %s", api)

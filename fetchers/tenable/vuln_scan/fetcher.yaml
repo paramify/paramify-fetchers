@@ -19,7 +19,7 @@ target_schema:
 runtime:
   type: python
   entry: fetcher.py
-  # export_timeout_seconds is at most 2400; the rest is for history, retries and the download.
+  # export_wait_seconds is at most 2400; the rest is for history, retries and the download.
   timeout: 3600
 
 output:
@@ -35,15 +35,16 @@ secrets:
     description: The matching Tenable VM API secret key.
 
 config_schema:
-  vm_url:
+  api_base_url:
     type: string
     required: false
-    env: TENABLE_VM_URL
+    env: TENABLE_API_BASE_URL
     default: "https://fedcloud.tenable.com"
     description: >-
       Tenable Vulnerability Management API base URL. Must be https://. Defaults
       to the FedRAMP endpoint (fedcloud.tenable.com); set to
-      https://cloud.tenable.com for the commercial endpoint.
+      https://cloud.tenable.com for the commercial endpoint. Tenable.sc
+      (Security Center) has a different API and is not supported.
   time_zone:
     type: string
     required: false
@@ -79,10 +80,10 @@ config_schema:
     description: >-
       Fail if the selected completed run ended more than this many days ago.
       The default suits a monthly scan; set it lower for a weekly one.
-  export_timeout_seconds:
+  export_wait_seconds:
     type: string
     required: false
-    env: TENABLE_EXPORT_TIMEOUT_SECONDS
+    env: TENABLE_EXPORT_WAIT_SECONDS
     default: "900"
     description: >-
       How long (in seconds) to wait for Tenable to prepare the export, at most
