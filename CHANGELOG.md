@@ -9,7 +9,22 @@ is the public API surface — the `fetcher.yaml` / category / manifest / envelop
 schemas and the `paramify` CLI — not the internal code.
 
 ## [Unreleased]
+### Breaking
+
+- **`tenable_vuln_scan` 0.3.0 connects to the FedRAMP platform by default.** The default `api_base_url` is now
+  `https://fedcloud.tenable.com`, not `https://cloud.tenable.com`. Migration: for API keys of the commercial
+  platform, set `api_base_url: https://cloud.tenable.com`; otherwise Tenable refuses the keys with HTTP 401, and the
+  error names `api_base_url`.
+
 ### Changed
+
+- **`tenable_vuln_scan` 0.3.0: run selection by day, export polling and TLS settings.** `history_today_only`
+  (`TENABLE_HISTORY_TODAY_ONLY`) fails the run when no completed run ended today in `time_zone`
+  (`TENABLE_TIME_ZONE`, default the host's zone); by default the newest completed run before now is still exported.
+  Rollover runs are left out of the history. `export_poll_seconds` (`TENABLE_EXPORT_POLL_SECONDS`, default 5) sets how
+  often the export status is checked, and `export_wait_seconds` now defaults to 900. `ssl_verify`
+  (`TENABLE_SSL_VERIFY`) can turn TLS verification off or name a CA bundle. An export with status `failed` or
+  `cancelled` fails at once, as `error` did.
 
 - **Qualys fetchers: host, asset group and asset tag limits for every Qualys fetcher.** `host_ids` and
   `asset_group_ids` move from `qualys_vmdr_vulnerability_findings` to the Qualys platform settings, joined by
