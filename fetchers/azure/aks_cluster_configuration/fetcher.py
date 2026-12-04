@@ -129,6 +129,8 @@ def project_managed_cluster(cluster) -> dict:
             model_attr(security_profile, "workload_identity"), "enabled"
         ),
         "custom_ca_trust_certificates": model_attr(security_profile, "custom_ca_trust_certificates"),
+        # Azure returned no securityProfile at all, so an empty certificate list can't be told from an unread one.
+        "security_profile_present": security_profile is not None,
         "oidc_issuer_enabled": model_attr(
             model_attr(cluster, "oidc_issuer_profile"), "enabled"
         ),
@@ -308,6 +310,8 @@ def cluster_record(cluster: dict) -> dict:
         "oidc_issuer_enabled": bool(cluster.get("oidc_issuer_enabled") or False),
         # --- trust anchors AKS adds to every Linux node's trust store (securityProfile.customCATrustCertificates) ---
         "custom_ca_trust_anchors": anchors,
+        # False when Azure returned no securityProfile: the empty list above is then unverified, not zero custom CAs.
+        "custom_ca_trust_read": cluster.get("security_profile_present") is True,
         # --- network ---
         "network_policy": cluster.get("network_policy"),
         "network_policy_enabled": bool(cluster.get("network_policy")),
@@ -404,7 +408,8 @@ def summarize_trust_anchors(clusters: list[dict] | None, approved: set[str] | No
                               "clusters_with_unapproved_trust_anchor", "clusters_with_unverified_trust_anchor"))
     anchors = {a["sha256"]: a for c in clusters for a in c.get("custom_ca_trust_anchors") or []}
     judged = approved is not None
-    # A certificate that can't be parsed is not judged either way: it is unverified, counted on its own.
+    # A certificate that can't be parsed is not judged either way: it is unverified, counted on its own. So is a
+    # cluster with no securityProfile, whose custom CA list couldn't be confirmed empty.
     unapproved = lambda a: a["readable"] and a["sha256"] not in approved  # noqa: E731
     return {
         "clusters_with_custom_ca_trust": sum(1 for c in clusters if c.get("custom_ca_trust_anchors")),
@@ -418,7 +423,8 @@ def summarize_trust_anchors(clusters: list[dict] | None, approved: set[str] | No
             1 for c in clusters if any(unapproved(a) for a in c.get("custom_ca_trust_anchors") or [])
         ) if judged else None,
         "clusters_with_unverified_trust_anchor": sum(
-            1 for c in clusters if any(not a["readable"] for a in c.get("custom_ca_trust_anchors") or [])),
+            1 for c in clusters if c.get("custom_ca_trust_read") is not True
+            or any(not a["readable"] for a in c.get("custom_ca_trust_anchors") or [])),
     }
 
 
