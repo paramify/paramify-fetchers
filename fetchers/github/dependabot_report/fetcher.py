@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Every open Dependabot alert in the organization as one CSV row, for a Paramify vulnerability assessment.
+"""Every open or dismissed Dependabot alert in the organization as one CSV row, for a Paramify vulnerability
+assessment.
 
 Lists alerts per repository, as github_dependabot_alerts does, because the organization list omits repositories with
 alerts off. The columns are documented in README.md; the shared entry point is _shared/alert_report.py.
@@ -19,7 +20,8 @@ COLUMNS = ["Title", "Severity", "GHSA ID", "CVE ID", "CVSS Score", "CVSS Vector"
 
 
 def list_alerts(client, base):
-    return client.paginate(f"{base}/dependabot/alerts", {"state": "open"})
+    """Open and dismissed alerts in one walk: this API takes a list of states. A fixed alert is not asked for."""
+    return client.paginate(f"{base}/dependabot/alerts", {"state": "open,dismissed,auto_dismissed"})
 
 
 def cvss(advisory):

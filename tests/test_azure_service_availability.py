@@ -742,5 +742,7 @@ def test_the_lookback_is_capped_at_what_resource_health_keeps(monkeypatch):
 def test_every_summary_field_is_documented():
     instructions = yaml.safe_load((AZURE / "service_availability" / "fetcher.yaml").read_text())["evidence_set"]["instructions"]
     documented = set(re.findall(r"^- (\w+) —", instructions, re.MULTILINE))
+    # Fields present only with resource_inclusions or a tag: pattern.
+    documented = {f for f in documented if not re.match(r"resource_inclusion_|not_included_|scope_(not_found|unknown)_", f)}
     _, summary, _ = run(FakeArm())
     assert set(summary) == documented

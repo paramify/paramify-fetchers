@@ -1,7 +1,8 @@
 # github_secret_scanning_report
 
 This fetcher writes every open secret scanning alert in a GitHub organization
-to a CSV file, one row for each alert. Each row links to the repository's record
+to a CSV file, one row for each alert. It also writes each alert that someone
+resolved without a revocation. Each row links to the repository's record
 from [`github_repository_inventory`](../repository_inventory/fetcher.py).
 
 **The report never contains the secret.** It holds only metadata: the secret
@@ -21,7 +22,7 @@ The rules that the three GitHub alert reports share are in
 | Tool | GitHub secret scanning |
 | Format | CSV that this fetcher builds. The columns are below. |
 | Assessment type | `VULNERABILITY` |
-| Scope | The open alerts of each repository that the target selects, for provider patterns and for the generic types that `github_secret_scanning` asks for |
+| Scope | The open alerts, and the alerts resolved without a revocation, of each repository that the target selects. This includes provider patterns and the generic types that `github_secret_scanning` asks for. Revoked secrets are not in the report. |
 | Token permission | Secret scanning alerts (repository), read-only, and Metadata |
 
 ## How the secret stays out
@@ -57,7 +58,9 @@ always equal. The `pipeline:` block in `fetcher.yaml` names this column
 | Asset ID | The repository's REST URL by numeric id. Choose it as the inventory mapping column. |
 | Repository | The repository's full name, `org/name`. |
 | Alert Number | The alert number in the repository. |
-| State | Always `open`. |
+| State | `open`, or `resolved` for a secret that someone resolved without a revocation. |
+| Dismissed Reason | GitHub's `resolution` on a resolved alert: `false_positive`, `wont_fix`, `used_in_tests`, `pattern_deleted` or `pattern_edited`. It is empty on an open alert. |
+| Dismissed At | When someone resolved the alert (`resolved_at`). It is empty on an open alert. |
 | Created At, Updated At | GitHub's timestamps for the alert. Created At is the detection date. |
 | Alert URL | The alert's page on GitHub. |
 | Title | The display name of the secret type, for example `GitHub Personal Access Token`. |
@@ -71,6 +74,21 @@ always equal. The `pipeline:` block in `fetcher.yaml` names this column
 GitHub gives a secret scanning alert no severity, so the report has no
 Severity column. In the preset, set the severity from `Validity`, or use one
 fixed value.
+
+## Resolved alerts
+
+GitHub has one closed state for a secret, `resolved`, with a `resolution`.
+Only the resolution `revoked` is a fix. Each other resolution is a decision
+about the alert, not a fix, so the report keeps the alert as a row. GitHub
+filters these alerts by one state at a time. Thus the fetcher reads the `open`
+alerts of each repository, then the `resolved` alerts, and drops the `revoked`
+ones. If either read fails, the fetcher writes no report.
+
+When someone resolves an alert, its `State` changes and its ID stays the same.
+Thus Paramify sees the same issue change state. In the preset, skip these rows
+like fixed alerts (Ignored Records on `State` or `Dismissed Reason`), or map
+them as risk-accepted. The report does not contain who resolved the alert or
+the comment.
 
 ## A repository with secret scanning off
 

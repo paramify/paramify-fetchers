@@ -48,7 +48,10 @@
   {
     "number": 3,
     "state": "dismissed",
-    "dismissed_reason": "false positive",
+    "dismissed_reason": "won't fix",
+    "dismissed_comment": "Paths are fixed at build time.",
+    "dismissed_by": {"login": "lead"},
+    "dismissed_at": "2026-08-02T12:00:00Z",
     "created_at": "2026-08-01T12:00:00Z",
     "updated_at": "2026-08-02T12:00:00Z",
     "html_url": "https://github.test/acme/api/security/code-scanning/3",

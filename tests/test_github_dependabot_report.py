@@ -1,7 +1,7 @@
 """github_dependabot_report against a fake organization (the `github_report_fake` fixture, tests/github_fake.py).
 
-Most of what is pinned here is the shared report path (_shared/alert_report.py): open alerts only, the Asset ID
-equal to the inventory's identifier, every page read, and no file at all when any read fails.
+Most of what is pinned here is the shared report path (_shared/alert_report.py): open and dismissed alerts, never
+fixed ones, the Asset ID equal to the inventory's identifier, every page read, and no file at all when any read fails.
 """
 
 from __future__ import annotations
@@ -28,37 +28,62 @@ def routes(gh, alerts=None, **extra):
     }
 
 
-def test_one_row_per_open_alert_keyed_to_the_inventory(gh):
+def test_one_row_per_open_or_dismissed_alert_keyed_to_the_inventory(gh):
     r = gh.run(NAME, routes(gh))
     assert r.code == 0 and r.status is None and len(r.files) == 1
     assert r.files[0].name == "github_dependabot_report_api_github_test_acme.csv"  # the host, off github.com
-    assert r.header == ["ID", "Asset ID", "Repository", "Alert Number", "State", "Created At", "Updated At",
-                        "Alert URL", *r.module.COLUMNS]
-    assert [row["Alert Number"] for row in r.rows] == ["2", "7"]  # the fixed alert 5 is left out
+    assert r.header == ["ID", "Asset ID", "Repository", "Alert Number", "State", "Dismissed Reason", "Dismissed At",
+                        "Created At", "Updated At", "Alert URL", *r.module.COLUMNS]
+    assert [row["Alert Number"] for row in r.rows] == ["2", "6", "7", "8"]  # the fixed alert 5 is left out
     asset = gh.inventory_asset_id(gh.repo("api", 101))
     assert asset == f"{gh.API}/repositories/101"
     assert {row["Asset ID"] for row in r.rows} == {asset}
     assert r.rows[0]["ID"] == f"{asset}/dependabot/alerts/2"
     first = r.rows[0]
+    assert (first["State"], first["Dismissed Reason"], first["Dismissed At"]) == ("open", "", "")
     assert (first["Severity"], first["CVE ID"], first["GHSA ID"]) == ("critical", "CVE-2026-0001", "GHSA-aaaa-bbbb-cccc")
     assert (first["CVSS Score"], first["CWE IDs"], first["Package"]) == ("9.8", "CWE-89", "django")
     assert first["Description"] == "A synthetic advisory description.\nSecond line."
-    second = r.rows[1]
+    second = r.rows[2]
     assert (second["CVSS Score"], second["First Patched Version"], second["EPSS Percentage"]) == ("4.2", "", "")
     assert r.leftovers == []
 
 
-def test_only_open_alerts_are_asked_for(gh):
+def test_open_and_dismissed_alerts_are_asked_for(gh):
     r = gh.run(NAME, routes(gh))
     asked = [q for path, q in r.calls if path.endswith("/dependabot/alerts")]
-    assert asked and all(q["state"] == "open" for q in asked)
+    assert asked and all(q["state"] == "open,dismissed,auto_dismissed" for q in asked)
+
+
+def test_a_dismissed_alert_stays_a_row_with_its_state_reason_and_date(gh):
+    r = gh.run(NAME, routes(gh))
+    assert r.code == 0
+    by = {row["Alert Number"]: row for row in r.rows}
+    asset = gh.inventory_asset_id(gh.repo("api", 101))
+    assert by["6"]["ID"] == f"{asset}/dependabot/alerts/6"
+    assert (by["6"]["State"], by["6"]["Dismissed Reason"], by["6"]["Dismissed At"]) == (
+        "dismissed", "tolerable_risk", "2026-09-20T10:00:00Z")
+    assert (by["6"]["Severity"], by["6"]["Package"]) == ("high", "pyyaml")
+    # An auto-triage rule gives no reason; its date is auto_dismissed_at.
+    assert (by["8"]["State"], by["8"]["Dismissed Reason"], by["8"]["Dismissed At"]) == (
+        "auto_dismissed", "", "2026-09-25T10:00:00Z")
+    assert "lead" not in r.text and "admin script" not in r.text  # no dismissed_by, no comment
+
+
+def test_dismissing_an_alert_keeps_its_row_id(gh):
+    alert = {"number": 2, "state": "open", "security_vulnerability": {"severity": "high"}}
+    before = gh.run(NAME, routes(gh, alerts=[alert]))
+    after = gh.run(NAME, routes(gh, alerts=[{**alert, "state": "dismissed", "dismissed_reason": "no_bandwidth",
+                                             "dismissed_at": "2026-11-01T00:00:00Z"}]))
+    assert [row["ID"] for row in before.rows] == [row["ID"] for row in after.rows]
+    assert (before.rows[0]["State"], after.rows[0]["State"]) == ("open", "dismissed")
 
 
 def test_a_cell_a_spreadsheet_would_run_is_quoted_as_text(gh):
     r = gh.run(NAME, routes(gh))
-    assert r.rows[1]["Title"].startswith("'=HYPERLINK(")
-    assert r.rows[1]["Description"] == "'-1 starts with a minus sign."
-    assert r.rows[1]["Asset ID"].startswith("https://")  # identifiers are never changed
+    assert r.rows[2]["Title"].startswith("'=HYPERLINK(")
+    assert r.rows[2]["Description"] == "'-1 starts with a minus sign."
+    assert r.rows[2]["Asset ID"].startswith("https://")  # identifiers are never changed
 
 
 def test_every_page_is_read(gh):

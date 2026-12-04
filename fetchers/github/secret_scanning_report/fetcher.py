@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Every open secret scanning alert in the organization as one CSV row, for a Paramify vulnerability assessment.
+"""Every open secret scanning alert in the organization, and each one resolved without a revocation, as one CSV row,
+for a Paramify vulnerability assessment.
 
 Never the secret: alerts are requested with hide_secret (github_client.secret_scanning_alerts, shared with
 github_secret_scanning), and row() copies only the metadata fields it names, so a secret GitHub sent anyway is
@@ -10,7 +11,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "_shared"))
-from alert_report import CONFIG, run_report  # noqa: E402,F401  (CONFIG: the settings the shape test checks)
+# CONFIG: the settings the shape test checks.
+from alert_report import CONFIG, run_report, walk_states  # noqa: E402,F401
 from github_client import secret_scanning_alerts  # noqa: E402
 
 NAME = "github_secret_scanning_report"
@@ -20,7 +22,8 @@ COLUMNS = ["Title", "Secret Type", "Validity", "Publicly Leaked", "Multi Repo", 
 
 
 def list_alerts(client, base):
-    return secret_scanning_alerts(client, base, {"state": "open"})
+    """Open, then resolved alerts: this API takes one state at a time. alert_report.kept drops the revoked ones."""
+    return walk_states(client, base, ["open", "resolved"], secret_scanning_alerts)
 
 
 def row(alert):
