@@ -41,6 +41,35 @@ schemas and the `paramify` CLI — not the internal code.
   every host.
 
 ### Added
+- **Pattern lists and target fields take `${env:VAR}`, so a manifest can name no resource.** Values that identify
+  an environment, such as subscription ids, resource groups and tags, can live in `.env`, and the manifest is safe
+  to publish.
+  - A pattern list (`type: patterns`, such as `resource_exclusions`), at platform or entry level, can be one
+    `${env:VAR}` as its whole value. The variable holds the patterns comma-separated, in the same grammar, and the
+    run checks them with the same rules before handing the fetcher the same string as before. Fetcher versions don't
+    change. A list that mixes patterns and references is refused, and so is a reference inside a pattern.
+  - A string target field can be `${env:VAR}`, read at run time and used exactly as a literal value: in the
+    fetcher's environment, the target label and the evidence metadata.
+  - A pattern list whose variable is unset, empty or `none` has no patterns, like an empty list, and an entry's own
+    still replaces the platform's. `validate` and the run each note which, such as
+    `resource_exclusions: no patterns (${env:VAR} is unset)`. A variable that never arrives (a missing CI secret, an
+    unset compose variable) runs with no patterns, so each evidence envelope also records the state in the new
+    `metadata.config_patterns_unread`, such as `{"resource_exclusions": "unset"}`, with `none` for no patterns on
+    purpose. The key is additive and `schema_version` stays 1.0. `paramify env --write` writes a pattern list's
+    variable commented out. An unset or empty target variable fails that target. Neither may read a
+    secret's variable.
+  - `validate`, `doctor`, the `manifest` commands, the manifest list, the update check and the TUI read `.env` as
+    `run` does. A value later
+    cleared in `.env` stops applying at the next check, even in a TUI session left open. `validate` also notes how
+    many patterns each referenced list holds, and which variables target values come from.
+  - `paramify validate --structure` checks a manifest without its values, such as one shared without its `.env`:
+    it reads no `.env` and no variable, so an unset reference isn't an error, but a malformed or partial reference, a
+    mixed list and a secret's or credential-like variable still are. With `--online`, it still reads the API token,
+    `.env` included. Without the flag, `validate` is as strict as before.
+  - `metadata.config_patterns` gives a pattern read from a reference the source `env`.
+  - `paramify manifest exclude` and `unexclude` refuse a referenced list and point to `.env`; the TUI shows one
+    read-only, with its variable. `describe` says a pattern list or string target field takes a reference.
+  - The values stay out of the manifest, but run logs and evidence metadata still show them.
 - **`azure_asset_inventory` and `azure_defender_vulnerability_report`: an Azure inventory and scan-report pair.** Both
   use `id_scheme: azure-resource-id`, so Paramify can link each Defender vulnerability finding to its Inventory item.
   - `azure_asset_inventory` (`kind: inventory`) lists every Resource Graph resource in a subscription, one record each

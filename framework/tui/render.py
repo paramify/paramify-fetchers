@@ -364,11 +364,13 @@ def entry_detail(
                 # Shown as written, like a secret: never the variable's value.
                 state = c.get("reference_state")
                 style = {"set": palette.OK, "unset": palette.WARN}.get(state, palette.FAIL)
-                value = Text(ref if state == "set" else f"{ref}  ({state})", style=style)
+                value = Text(ref if state == "set" else f"{ref}  ({c.get('no_patterns') or state})", style=style)
                 if state == "set" and source != "entry":
                     value.append(f"  ({source})", style="dim")
                 elif state == "unset" and source:
-                    value.append(f"  → {c['value']} ({source})", style="dim")
+                    # A pattern list's unset reference holds no patterns; any other gives way to the next value down.
+                    shown = "no patterns" if c.get("value") == ref else f"{c['value']} ({source})"
+                    value.append(f"  → {shown}", style="dim")
                 rows.append((c["name"], value))
             elif source == "entry":
                 rows.append((c["name"], Text(_config_value(c), style=palette.FG)))

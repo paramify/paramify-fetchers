@@ -376,6 +376,8 @@ API_TO_CLI = {
     # The entry form's pattern-list box: a whole list at once, which exclude/unexclude/set-config write piecewise.
     "set_pattern_list": "manifest exclude / manifest unexclude / manifest set-config",
     "category_patterns": "<implicit: the inherited list the form opens on; manifest show prints it>",
+    "category_value": "<implicit: the inherited list as written, a reference included; manifest show prints it>",
+    "refresh_env": "<implicit: validate and run read .env before checking references>",
     "grammar_text": "describe",
     "set_output_dir": "manifest set-output-dir",
     "remove_entry": "manifest remove",
@@ -887,10 +889,10 @@ def test_env_reference_on_a_typed_config_field_is_refused(in_repo, tmp_path, com
      "config 'owner_tag_keys' reads ${env:AZURE_CLIENT_SECRET}, which holds a secret"),
     (["set-config", "azure_storage_encryption_status", "owner_tag_keys=Owner ${env:MY_VALUE}"],
      "a ${env:} reference must be the whole value"),
-    (["set-config", "azure_front_door_tls", "scope_exclusions=${env:MY_VALUE}"],
-     "${env:} references aren't read for a pattern list"),
-    (["set-platform-config", "azure", "resource_exclusions=${env:AZURE_RESOURCE_EXCLUSIONS}"],
-     "${env:} references aren't read for a pattern list"),
+    (["set-config", "azure_front_door_tls", "scope_exclusions=qa ${env:MY_VALUE}"],
+     "config 'scope_exclusions': a ${env:} reference must be the whole value"),
+    (["set-platform-config", "azure", "resource_exclusions=${env:AZURE_CLIENT_SECRET}"],
+     "config 'resource_exclusions' reads ${env:AZURE_CLIENT_SECRET}, which holds a secret"),
 ])
 def test_env_reference_to_a_secret_or_inside_a_value_is_refused(in_repo, tmp_path, command, message):
     m = str(tmp_path / "m.yaml")
@@ -904,18 +906,29 @@ def test_env_reference_to_a_secret_or_inside_a_value_is_refused(in_repo, tmp_pat
     assert "${env:" not in json.dumps(shown)
 
 
-def test_env_reference_in_a_target_field_is_refused(in_repo, tmp_path):
+def test_a_whole_env_reference_is_stored_for_a_pattern_list_and_a_target_field(in_repo, tmp_path):
     m = str(tmp_path / "m.yaml")
     runner.invoke(app, ["manifest", "init", "-f", m])
     runner.invoke(app, ["manifest", "add", "azure_front_door_origins", "-f", m])
-    r = runner.invoke(app, ["manifest", "add-target", "azure_front_door_origins", "production_tag=${env:TAG}",
+    for command in (["set-config", "azure_front_door_origins", "scope_exclusions=${env:FD_SCOPE}"],
+                    ["set-platform-config", "azure", "resource_exclusions=${env:AZURE_RESOURCE_EXCLUSIONS}"],
+                    ["add-target", "azure_front_door_origins", "production_tag=env=prod"],
+                    ["set-target", "azure_front_door_origins", "0", "production_tag=${env:TAG}"]):
+        assert runner.invoke(app, ["manifest", *command, "-f", m, "--json"]).exit_code == 0
+    run = _json(runner.invoke(app, ["manifest", "show", "-f", m, "--json"]))["run"]
+    assert run["platforms"]["azure"]["config"] == {"resource_exclusions": "${env:AZURE_RESOURCE_EXCLUSIONS}"}
+    assert run["fetchers"][0]["config"] == {"scope_exclusions": "${env:FD_SCOPE}"}
+    assert run["fetchers"][0]["targets"] == [{"production_tag": "${env:TAG}"}]
+
+
+def test_env_reference_inside_a_target_field_is_refused(in_repo, tmp_path):
+    m = str(tmp_path / "m.yaml")
+    runner.invoke(app, ["manifest", "init", "-f", m])
+    runner.invoke(app, ["manifest", "add", "azure_front_door_origins", "-f", m])
+    r = runner.invoke(app, ["manifest", "add-target", "azure_front_door_origins", "production_tag=env=${env:TAG}",
                             "-f", m, "--json"])
-    assert r.exit_code == 1 and "target fields aren't resolved" in json.loads(r.output)["errors"][0]
-    _json(runner.invoke(app, ["manifest", "add-target", "azure_front_door_origins", "production_tag=env=prod",
-                              "-f", m, "--json"]))
-    r = runner.invoke(app, ["manifest", "set-target", "azure_front_door_origins", "0", "production_tag=${env:TAG}",
-                            "-f", m, "--json"])
-    assert r.exit_code == 1 and "target fields aren't resolved" in json.loads(r.output)["errors"][0]
+    assert r.exit_code == 1 and json.loads(r.output)["errors"] == [
+        "production_tag: a ${env:} reference must be the whole value, not part of it"]
 
 
 # --------------------------------------------------------------------------- #
