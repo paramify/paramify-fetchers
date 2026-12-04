@@ -48,6 +48,7 @@ The keys worth checking:
 | `evidence_set` | The Paramify evidence set it uploads to |
 | `inputs` | On a [comparator](comparators_guide.md#6-read-the-verdicts) only: the files from this run it compared |
 | `config_patterns` | Only when the fetcher received a [pattern list](config_injection_guide.md#5-leave-resources-out-of-scope): each pattern, its reason, and whether the entry, the platform, the field's default or an `${env:VAR}` reference (`env`) set it |
+| `config_patterns_unread` | Only when a pattern list's [`${env:VAR}` reference](config_injection_guide.md#6-keep-identifying-values-out-of-the-manifest) held no patterns: per field, `unset`, `empty` or `none` (no patterns on purpose). The fetcher got an empty list |
 
 ## 3. Spot a failed collection
 

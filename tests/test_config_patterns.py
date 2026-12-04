@@ -30,6 +30,7 @@ from framework.envelope import wrap_outputs
 from framework.runner.executor import (
     _apply_config,
     config_patterns,
+    config_patterns_unread,
     merged_config,
     run_entry,
     secret_env_vars,
@@ -436,8 +437,34 @@ def test_patterns_read_from_a_reference_reach_the_envelope_with_the_source_env(t
         "metadata"]
 
 
+@pytest.mark.parametrize("held, state", [(None, "unset"), ("", "empty"), (" , ", "empty"), ("none", "none")])
+def test_a_reference_holding_no_patterns_is_recorded_in_the_envelope(tmp_path, monkeypatch, held, state):
+    hold(monkeypatch, "MY_PATTERNS", held)
+    platform = PlatformConfig(config={"exclusions": ["rg:plat"]})  # the entry's own reference still replaces it
+    meta = run_and_wrap(tmp_path, fetcher(tmp_path), REF, platform)["metadata"]
+    assert "config_patterns" not in meta and meta["config_patterns_unread"] == {"exclusions": state}
+
+
+def test_a_reference_holding_patterns_adds_no_unread_state(tmp_path, monkeypatch):
+    monkeypatch.setenv("MY_PATTERNS", "rg:a")
+    meta = run_and_wrap(tmp_path, fetcher(tmp_path), REF)["metadata"]
+    assert "config_patterns_unread" not in meta and meta["config_patterns"] == {
+        "exclusions": [{"pattern": "rg:a", "reason": None, "source": "env"}]}
+
+
 TARGET_FETCHER_PY = ("import os, json\njson.dump({'sub': os.environ.get('SUB')}, "
                      "open(os.path.join(os.environ['EVIDENCE_DIR'], 'ev-' + os.environ['SUB'] + '.json'), 'w'))\n")
+
+
+def test_every_target_records_the_unread_state_whether_run_in_turn_or_at_once(tmp_path, monkeypatch):
+    f = dataclasses.replace(fetcher(tmp_path), supports_targets=True,
+                            target_schema={"sub": TargetField(name="sub", type="string", env="SUB")})
+    (tmp_path / "fetcher.py").write_text(TARGET_FETCHER_PY)
+    hold(monkeypatch, "MY_PATTERNS", None)
+    entry = dataclasses.replace(REF, targets=[TargetInstance({"sub": "1"}, {}), TargetInstance({"sub": "2"}, {})])
+    for concurrency in (1, 2):
+        results = run_entry(f, dataclasses.replace(entry, concurrency=concurrency), tmp_path / f"out{concurrency}")
+        assert [(r.exit_code, r.config_patterns_unread) for r in results] == [(0, {"exclusions": "unset"})] * 2
 
 
 def test_a_referenced_target_runs_exactly_like_a_literal_one(tmp_path, monkeypatch):
@@ -506,6 +533,8 @@ def test_only_pattern_lists_the_fetcher_receives_are_recorded(tmp_path):
     merged = merged_config(f, None, PlatformConfig(config={"unwired": ["rg:a"], "other": "rg:z"}),
                            ManifestEntry(use="x", config={"exclusions": ["route:a"]}))
     assert "exclusions" in merged.errors and config_patterns(merged) is None
+    unread = merged_config(f, None, PlatformConfig(config={"unwired": "${env:NOT_SET_ANYWHERE}"}), ManifestEntry(use="x"))
+    assert set(unread.no_patterns) == {"unwired"} and config_patterns_unread(unread) is None
 
 
 def test_every_target_of_a_fanout_entry_carries_the_patterns(tmp_path):

@@ -197,9 +197,12 @@ as `env=`): the runner sets that one for the fetcher itself.
 just like an empty list in the manifest. `validate` and the run each print a
 note that says which, such as
 `resource_exclusions: no patterns (${env:BOUNDARY_EXCLUSIONS} is unset)`.
-The note is how you'd spot a variable that never arrived, such as a missing
-CI secret or an unset compose `${X}`: that run goes ahead with no patterns.
-Write `VAR=none` to say "no patterns" on purpose. `paramify env --write`
+That run goes ahead with no patterns, so a variable that never arrived, such
+as a missing CI secret or an unset compose `${X}`, shows only there and in the
+evidence: each file records the state in
+[`metadata.config_patterns_unread`](envelope_guide.md#2-read-its-envelope),
+such as `{"resource_exclusions": "unset"}`. Write `VAR=none` to say
+"no patterns" on purpose; it's recorded as `none`. `paramify env --write`
 writes a pattern list's line commented out, so it means no patterns until
 you fill it in.
 

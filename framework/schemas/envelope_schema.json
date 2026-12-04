@@ -85,6 +85,11 @@
               }
             }
           }
+        },
+        "config_patterns_unread": {
+          "type": "object",
+          "description": "The pattern lists whose ${env:VAR} reference held no patterns, so the fetcher received each as an empty list, keyed by field: what the variable held. unset: the variable isn't set; empty: it is set to nothing, or only separators; none: it holds the word none, written to mean no patterns on purpose. Present only when at least one such list applies. See docs/config_injection_guide.md.",
+          "additionalProperties": { "type": "string", "enum": ["unset", "empty", "none"] }
         }
       }
     },

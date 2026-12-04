@@ -406,6 +406,14 @@ def config_patterns(merged: MergedConfig) -> Optional[Dict[str, List[dict]]]:
     return out or None
 
 
+def config_patterns_unread(merged: MergedConfig) -> Optional[Dict[str, str]]:
+    """Each pattern list the fetcher receives empty because its ${env:} reference holds no patterns, with what the
+    variable held ("unset", "empty" or "none", see patterns.held_state), for `metadata.config_patterns_unread`. None
+    when there is none, so that envelope stays as it was."""
+    out = {name: state for name, (_, state) in merged.no_patterns.items() if merged.schema[name].env}
+    return out or None
+
+
 def resolved_target(fetcher: Fetcher, target: TargetInstance, secret_vars: FrozenSet[str] = frozenset(),
                     environ: Optional[Mapping[str, str]] = None) -> Tuple[TargetInstance, List[str]]:
     """The target with each field value that is a ${env:VAR} reference read from `environ` (default os.environ), and
@@ -801,6 +809,7 @@ def _invoke(
     entry_key: Optional[str] = None,
     patterns_meta: Optional[Dict[str, List[dict]]] = None,
     running: Optional[_Running] = None,
+    patterns_unread: Optional[Dict[str, str]] = None,
 ) -> InvocationResult:
     """Run one fetcher invocation.
 
@@ -932,6 +941,7 @@ def _invoke(
         error_code=error_code,
         entry_key=entry_key,
         config_patterns=patterns_meta,
+        config_patterns_unread=patterns_unread,
     )
     _fail_for_clobber(result, [f"{rel}/{name}" if rel else name for name in overwritten], clobber)
     return result
@@ -1046,6 +1056,7 @@ def run_entry(
     merged = merged_config(fetcher, platform_spec, platform_cfg, entry, secret_vars)
     _emit_config_notes(merged, on_note)
     patterns_meta = config_patterns(merged)
+    patterns_unread = config_patterns_unread(merged)
 
     if not fetcher.supports_targets:
         secrets_seen: set = set()
@@ -1055,7 +1066,7 @@ def run_entry(
         _emit_notes(notes, on_note)
         return [_invoke(fetcher, env, None, inv_dir, on_line, secrets_seen, output_dir,
                         inputs_index, entry_key=entry_key, patterns_meta=patterns_meta,
-                        running=running)]
+                        running=running, patterns_unread=patterns_unread)]
 
     if not entry.targets:
         # No targets[] given. If every target field is optional, run once with the
@@ -1072,7 +1083,8 @@ def run_entry(
                          secrets_seen, notes, merged=merged)
         _emit_notes(notes, on_note)
         return [_invoke(fetcher, env, None, inv_dir, on_line, secrets_seen, output_dir,
-                        entry_key=entry_key, patterns_meta=patterns_meta, running=running)]
+                        entry_key=entry_key, patterns_meta=patterns_meta, running=running,
+                        patterns_unread=patterns_unread)]
 
     # Each target's ${env:} field values are read here, once; one that can't be read fails that target alone.
     target_secret_vars = secret_env_vars([fetcher], [platform_spec] if platform_spec else [], [entry]) | secret_vars
@@ -1109,7 +1121,7 @@ def run_entry(
 
     if entry.concurrency > 1 and len(entry.targets) > 1:
         return _run_concurrently(fetcher, entry, output_dir, inv_dir, setup, on_line,
-                                 entry_key, patterns_meta, running)
+                                 entry_key, patterns_meta, running, patterns_unread)
 
     results = []
     for target in entry.targets:
@@ -1118,7 +1130,8 @@ def run_entry(
             results.append(env)
             continue
         results.append(_invoke(fetcher, env, target, inv_dir, on_line, secrets_seen, output_dir,
-                               entry_key=entry_key, patterns_meta=patterns_meta, running=running))
+                               entry_key=entry_key, patterns_meta=patterns_meta, running=running,
+                               patterns_unread=patterns_unread))
     return results
 
 
@@ -1148,7 +1161,8 @@ def _target_label(target: TargetInstance) -> str:
 
 
 def _run_concurrently(fetcher, entry, output_dir, inv_dir, setup, on_line,
-                      entry_key, patterns_meta, parent: Optional[_Running] = None) -> List[InvocationResult]:
+                      entry_key, patterns_meta, parent: Optional[_Running] = None,
+                      patterns_unread: Optional[Dict[str, str]] = None) -> List[InvocationResult]:
     """Run an entry's targets up to entry.concurrency at a time.
 
     Every target is set up first, in target order and on this thread, so notes
@@ -1181,7 +1195,8 @@ def _run_concurrently(fetcher, entry, output_dir, inv_dir, setup, on_line,
 
     def work(target, env, secrets_seen, stage):
         return _invoke(fetcher, env, target, stage, line_sink(target), secrets_seen, stage,
-                       entry_key=entry_key, patterns_meta=patterns_meta, running=running)
+                       entry_key=entry_key, patterns_meta=patterns_meta, running=running,
+                       patterns_unread=patterns_unread)
 
     results: List[InvocationResult] = []
     try:

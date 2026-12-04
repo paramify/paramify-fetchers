@@ -53,8 +53,10 @@ schemas and the `paramify` CLI — not the internal code.
   - A pattern list whose variable is unset, empty or `none` has no patterns, like an empty list, and an entry's own
     still replaces the platform's. `validate` and the run each note which, such as
     `resource_exclusions: no patterns (${env:VAR} is unset)`. A variable that never arrives (a missing CI secret, an
-    unset compose variable) runs with no patterns, so those notes are how you'd notice. `paramify env --write` writes
-    a pattern list's variable commented out. An unset or empty target variable fails that target. Neither may read a
+    unset compose variable) runs with no patterns, so each evidence envelope also records the state in the new
+    `metadata.config_patterns_unread`, such as `{"resource_exclusions": "unset"}`, with `none` for no patterns on
+    purpose. The key is additive and `schema_version` stays 1.0. `paramify env --write` writes a pattern list's
+    variable commented out. An unset or empty target variable fails that target. Neither may read a
     secret's variable.
   - `validate`, the `manifest` commands, the manifest list and the TUI read `.env` as `run` does. A value later
     cleared in `.env` stops applying at the next check, even in a TUI session left open. `validate` also notes how
