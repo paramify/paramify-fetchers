@@ -1,5 +1,5 @@
 name: azure_alert_rules
-version: 0.5.0
+version: 0.5.1
 description: >-
   Shows every metric, log search and smart detector alert rule and whether
   each one actually reaches a person.
@@ -107,7 +107,7 @@ evidence_set:
 
     Commands Executed:
     - subscriptions.list() — picks a subscription when none is set
-    - providers.get() for Microsoft.Insights and Microsoft.AlertsManagement — skips an unregistered provider
+    - providers.get() for Microsoft.Insights and Microsoft.AlertsManagement — records registration and skips gated rule families. The action-rules read is attempted independently.
     - GET Microsoft.Insights/metricAlerts — metric alert rules
     - GET Microsoft.Insights/scheduledQueryRules — log search alert rules
     - GET Microsoft.AlertsManagement/smartDetectorAlertRules — smart detector rules

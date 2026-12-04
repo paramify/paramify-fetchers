@@ -123,6 +123,13 @@ schemas and the `paramify` CLI — not the internal code.
   stays a row: the three alert reports put GitHub's state, dismissal reason and dismissal date in the `State`,
   `Dismissed Reason` and `Dismissed At` columns. The row ID does not change, and the intake preset decides whether
   to skip these rows or to map them as risk-accepted. See `fetchers/github/README.md#alert-reports`.
+- **`azure_aks_cluster_configuration` 0.8.0 shows the custom CA trust anchors on AKS nodes.** Each cluster lists the
+  custom CA certificates AKS installs into its nodes' trust store (`securityProfile.customCATrustCertificates`), each
+  by SHA-256 fingerprint with its subject, issuer and expiry. With `approved_trust_anchors`
+  (`AZURE_AKS_APPROVED_TRUST_ANCHORS`: SHA-256 fingerprints, or `none` to approve no custom CA at all), the summary
+  lists the readable ones not approved and counts the clusters that have one; unset, those fields read null. A
+  certificate that cannot be parsed is not judged: `clusters_with_unverified_trust_anchor` counts the clusters that
+  have one. Only public certificate details are kept.
 - **Kubernetes Keycloak bootstrap evidence.** Reads a named Keycloak StatefulSet and its selected Pods
   for bootstrap wiring, rollout, and init completion. Deployments that mirror images at admission can configure the
   exact original template image and approved runtime digest so a registry rewrite does not mask a valid bootstrap.
@@ -223,6 +230,11 @@ schemas and the `paramify` CLI — not the internal code.
   0.8.0; `azure_front_door_origins` 0.8.3 → 0.9.0.
 
 ### Fixed
+
+- **Azure Monitor alert rules 0.5.1.** Always attempt the processing-rule read. The artifact still reports provider registration. A refused list leaves suppression unknown instead of treating the list as empty.
+- **Sentinel incident completeness** (`azure_sentinel_incidents` 0.4.1) compares ARM and Log Analytics incident IDs
+  over the shared retained window, ending one hour before collection for ingestion. Recent ARM incidents still appear
+  in the evidence and those awaiting history are counted separately.
 - **`azure_dns_resolver_policy` 0.2.0 takes `resource_inclusions` and `tag:` patterns, like every other Azure
   fetcher with `resource_exclusions`.** It merged after the change that added them to the others, so a platform-wide
   `resource_inclusions` did not reach it and `paramify manifest exclude azure …` refused every pattern.
