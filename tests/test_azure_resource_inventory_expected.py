@@ -185,7 +185,7 @@ def test_a_required_entry_that_is_not_one_exact_id_fails_the_run(monkeypatch, tm
     assert code == 1
 
 
-@pytest.mark.parametrize("bad", ["rg-in", "type:microsoft.storage/storageaccounts", "id:"])
+@pytest.mark.parametrize("bad", ["rg-in", "type:microsoft.storage/storageaccounts", "id:", "tag:Env=prod"])
 def test_an_allowed_pattern_without_a_known_prefix_fails_the_run(monkeypatch, tmp_path, bad):
     code, _, _, _ = run(monkeypatch, tmp_path, allowed=f"rg:rg-in, {bad}")
     assert code == 1

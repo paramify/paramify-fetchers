@@ -57,11 +57,18 @@ WORKDIR /app
 COPY . .
 
 # tui extra → `paramify tui` works inside the container; checkov extra → the
-# checkov scanner fetchers; aws extra → boto3 for the Inspector ECR fetchers.
-# Toggle for faster local builds:
+# checkov scanner fetchers; aws extra → boto3 for the Inspector ECR fetchers;
+# kubernetes extra → the Kubernetes API client for the kubernetes and istio
+# fetchers. Toggle for faster local builds:
 #   docker build --build-arg INSTALL_EXTRAS=tui ...
-ARG INSTALL_EXTRAS=tui,checkov,aws
+ARG INSTALL_EXTRAS=tui,checkov,aws,kubernetes
 RUN pip install --no-cache-dir -e ".[${INSTALL_EXTRAS}]"
+
+# The kubernetes and istio fetchers import the client only when they run, so a
+# missing package would not show until a run. Fail the build instead.
+RUN case ",${INSTALL_EXTRAS}," in \
+      *,kubernetes,*) python -c "import kubernetes, cryptography" ;; \
+    esac
 
 # The checkov fetchers run the `checkov` CLI, so checkov gets its own virtualenv
 # with only its executable on PATH. It pins exact versions of libraries the

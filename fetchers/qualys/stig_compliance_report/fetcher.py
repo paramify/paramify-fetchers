@@ -9,6 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "_shared"))
 from qualys_report_client import QualysError, build_client, env_bool, report_failure
+from qualys_scope import Scope
 from reports import STIG_COLUMNS, collect_stig, write_report
 
 
@@ -21,9 +22,10 @@ def main() -> int:
             raise QualysError(
                 "QUALYS_POLICY_ID must be a positive integer", "bad_config"
             )
+        scope = Scope.from_env()
         allow_empty = env_bool("QUALYS_ALLOW_EMPTY")
         client = build_client()
-        rows = collect_stig(client, policy_id)
+        rows = collect_stig(client, policy_id, scope)
         dest = (
             Path(os.environ.get("EVIDENCE_DIR", "./evidence"))
             / f"qualys_stig_compliance_report_{policy_id}.csv"

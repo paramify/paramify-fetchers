@@ -73,6 +73,7 @@ a missing grant is reported as e.g. `(needs: administration=read)`.
 | Attestations (repository) | `attestations` | release_integrity |
 | Repository security advisories (repository) | `repository_advisories` | vulnerability_disclosure. **Without it GitHub lists published advisories only, with no error**: drafts and private reports disappear and nothing says so |
 | Commit statuses (repository) | `statuses` | pull_request_checks |
+| Issues (repository) | `issues` | optional. `pull_request_checks` with `include_linked_issues: true` only. Without it GitHub refuses the whole pull request query, so leave the setting off unless the token has it |
 | Dependabot alerts (repository) | `vulnerability_alerts` | dependabot_alerts, dependabot_report |
 | Code scanning alerts (repository) | `security_events` | code_scanning_alerts, code_scanning_report |
 | Secret scanning alerts (repository) | `secret_scanning_alerts` | secret_scanning, secret_scanning_report |
