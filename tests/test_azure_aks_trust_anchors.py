@@ -74,9 +74,36 @@ def test_unreadable_certificate_is_kept_by_the_hash_of_its_bytes():
 
 
 def test_no_custom_ca_reads_as_an_empty_list():
-    cluster = NS(id="/subscriptions/x/resourceGroups/rg/providers/Microsoft.ContainerService/managedClusters/a", name="a",
-                 security_profile=None, agent_pool_profiles=[])
-    assert aks.cluster_record(aks.project_managed_cluster(cluster))["custom_ca_trust_anchors"] == []
+    rec = record()
+    assert (rec["custom_ca_trust_anchors"], rec["custom_ca_trust_read"]) == ([], True)
+
+
+def without_security_profile(name, missing):
+    """A cluster whose ARM response has no securityProfile: the attribute absent, or present as null."""
+    fields = dict(id=f"/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-example/providers/"
+                     f"Microsoft.ContainerService/managedClusters/{name}", name=name, location="regionwest",
+                  agent_pool_profiles=[])
+    if not missing:
+        fields["security_profile"] = None
+    return aks.cluster_record(aks.project_managed_cluster(NS(**fields)))
+
+
+@pytest.mark.parametrize("missing", [True, False], ids=["absent", "null"])
+def test_a_cluster_without_a_security_profile_is_unverified(missing):
+    rec = without_security_profile("aks-1", missing)
+    assert (rec["custom_ca_trust_anchors"], rec["custom_ca_trust_read"]) == ([], False)
+    none, _ = aks.parse_approved_anchors("none")
+    s = aks.summarize([rec], None, none)
+    # Zero custom CAs can't be confirmed, so the cluster fails the verifiability check rather than passing both.
+    assert s["clusters_with_unverified_trust_anchor"] == 1
+    assert (s["clusters_with_unapproved_trust_anchor"], s["clusters_with_custom_ca_trust"]) == (0, 0)
+
+
+def test_a_readable_profile_with_no_custom_ca_stays_verified():
+    none, _ = aks.parse_approved_anchors("none")
+    s = aks.summarize([record(name="aks-1"), without_security_profile("aks-2", True)], None, none)
+    assert (s["clusters_with_unverified_trust_anchor"], s["clusters_with_unapproved_trust_anchor"]) == (1, 0)
+    assert aks.summarize([record(name="aks-1")], None, none)["clusters_with_unverified_trust_anchor"] == 0
 
 
 @pytest.mark.parametrize("value, approved, invalid", [

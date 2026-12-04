@@ -189,7 +189,7 @@ evidence_set:
     - approved_trust_anchors_set — True if approved_trust_anchors is configured; null only when the cluster list could not be read
     - custom_ca_trust_anchors_unapproved — List of the SHA-256 fingerprints of readable custom CA certificates not in approved_trust_anchors (with none, every readable one); null while approved_trust_anchors is unset, as is the field below
     - clusters_with_unapproved_trust_anchor — Number of clusters with at least one readable custom CA certificate not in approved_trust_anchors
-    - clusters_with_unverified_trust_anchor — Number of clusters with at least one custom CA certificate that couldn't be read, so couldn't be judged
+    - clusters_with_unverified_trust_anchor — Number of clusters whose custom CA trust couldn't be verified: at least one custom CA certificate couldn't be read, so couldn't be judged, or Azure returned no securityProfile for the cluster, so its empty custom CA list couldn't be confirmed (the cluster's custom_ca_trust_read is false)
 
     Are clusters monitored?
     - defender_enabled_clusters — Number of clusters with Microsoft Defender for Containers security monitoring turned on in the cluster's security profile
