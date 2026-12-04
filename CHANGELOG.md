@@ -46,6 +46,45 @@ schemas and the `paramify` CLI — not the internal code.
   plugin, severity, CVSS, every CVE, and the values of compliance checks, with a `finding_id` to use as the intake
   preset's unique key. For an assessment with a CSV intake preset; the columns are in the fetcher's README. Needs
   `defusedxml`, now in the Tenable category's requirements.
+- **`aws_inspector_findings_report` 0.1.0: every active Inspector finding as one CSV, linked to Inventory.**
+  - Covers EC2 instances (package and network reachability findings), ECR images, Lambda functions and Lambda code
+    in one account and region, for a Paramify VULNERABILITY assessment through `paramify issues upload`.
+  - The `Resource ARN` column holds the ARN that `aws_config_inventory` writes for the same resource: the instance
+    ARN built from Inspector's instance ID, the Lambda function ARN without its version qualifier, and the ECR
+    repository ARN for an image finding (the digest and tags stay in their own columns). The fetcher declares it as
+    `pipeline.asset_id_field` with `id_scheme: aws-arn`. `Finding ARN` is the row identity.
+  - `scan_types` names the scan types to collect. Empty collects each enabled scan type and skips each disabled scan
+    type. A scan type in a different status (for example `SUSPENDED`) fails the run with no report. Paramify would
+    otherwise close its open issues. A named scan type that is not enabled, or no enabled scan type at all, also fails
+    the run with no report.
+  - All or nothing: any failed call or page, or an unexpected resource ID, writes no report and exits non-zero.
+  - Shares its client, pagination, finding queries and atomic CSV publication with the Inspector ECR fetchers
+    (`fetchers/aws/_shared/inspector_common.py`). Their output does not change.
+- **CrowdStrike pipeline pair: `crowdstrike_host_inventory` and `crowdstrike_spotlight_vulnerability_report` 0.1.0.**
+  - `crowdstrike_host_inventory` (`kind: inventory`) lists every host that runs the Falcon sensor, one record each,
+    keyed by the Falcon host ID (`device_id`, lowercase). New ID scheme `crowdstrike-device-id`.
+  - `crowdstrike_spotlight_vulnerability_report` (`kind: issue_report`, VULNERABILITY) builds a CSV of every open
+    Spotlight finding, one row per vulnerability per host, keyed by the Spotlight vulnerability ID. It pages Spotlight to
+    the end of the cursor, or writes no file and exits non-zero. Its `Host ID` column (Spotlight `aid`) equals the
+    inventory's `unique_asset_identifier`: choose it as "inventory mapping" in the vulnerability preset. The
+    `pipeline:` block names it as `asset_id_field`.
+  - Both reuse the category's Falcon client, and the report writes its CSV with the shared `fetchers/_lib/report_csv.py`.
+- **`github_secret_scanning_report` 0.1.0: secret scanning alerts as a vulnerability report.** The same shape
+  for secret scanning alerts, metadata only: type, validity, first location path, state and dates. The report has
+  the open alerts and the alerts resolved without a revocation (`wont_fix`, `false_positive`, `used_in_tests` and
+  others). Only a `revoked` alert leaves it. The fetcher asks for alerts with `hide_secret` and copies only named
+  fields, so the secret value never reaches the report.
+  `github_secret_scanning` now reads its alerts through the same shared function.
+- **`github_code_scanning_report` 0.1.0: code scanning alerts as a vulnerability report.** The same shape for
+  the open and dismissed code scanning alerts on each default branch, with rule, tool, location and security
+  severity columns. It reads the open alerts, then the dismissed alerts, because GitHub filters by one state.
+- **`github_dependabot_report` 0.1.0: Dependabot alerts as a vulnerability report.** An issue report that writes
+  every open or dismissed Dependabot alert in the organization as one CSV row, with the repository's inventory
+  identifier in an `Asset ID` column (`pipeline: vulnerability`, `id_scheme: github-repository-url`), so findings
+  link to `github_repository_inventory`. Any failed read writes no report. A dismissed alert is not a fix, so it
+  stays a row: the three alert reports put GitHub's state, dismissal reason and dismissal date in the `State`,
+  `Dismissed Reason` and `Dismissed At` columns. The row ID does not change, and the intake preset decides whether
+  to skip these rows or to map them as risk-accepted. See `fetchers/github/README.md#alert-reports`.
 - **Kubernetes Keycloak bootstrap evidence.** Reads a named Keycloak StatefulSet and its selected Pods
   for bootstrap wiring, rollout, and init completion. Deployments that mirror images at admission can configure the
   exact original template image and approved runtime digest so a registry rewrite does not mask a valid bootstrap.
@@ -214,6 +253,29 @@ schemas and the `paramify` CLI — not the internal code.
   collection-health half of an unversioned `fetchers/datadog/validators.csv` export, which duplicated the same
   `exit_code` check into 13 separate validators and has been removed; the posture half of that export is not carried
   over, because 3 of its 13 regexes name summary keys that are absent from the evidence the fetchers actually write.
+
+- **Twenty-eight validators for six evidence sets that had none.** Each validator checks one condition.
+  Jira incident post-mortems: `jira_incidents_resolved_have_postmortems` and `jira_incident_findings_rollup_present`.
+  Seven validators check report timing, one for each summary count: `jira_incidents_none_reported_late`,
+  `jira_incidents_initial_reports_not_late`, `jira_incidents_initial_reports_recorded_by_due`,
+  `jira_incidents_no_status_update_overdue`, `jira_incidents_reported_by_final_due`,
+  `jira_incidents_last_report_by_final_due` and `jira_incidents_category_targets_met`. Five validators fail when the
+  report timing of an incident cannot be measured: `jira_incidents_detected_time_recorded`,
+  `jira_incidents_report_time_measurable`, `jira_incidents_report_times_parseable`,
+  `jira_incidents_initial_report_due_set` and `jira_incidents_report_deadlines_parseable`. Three validators check
+  post-mortem action items: `jira_incident_postmortems_have_action_items`, `jira_incident_action_items_assigned` and
+  `jira_incident_action_items_not_overdue`. Jira site inventory: `jira_site_projects_have_leads` and
+  `jira_site_open_issues_assigned`. Jira remediation items: `jira_remediation_open_items_assigned`,
+  `jira_remediation_open_items_have_due_date` and `jira_remediation_no_open_items_overdue`. An empty selection fails
+  the first and the last. Entra sign-in logs: `entra_sign_in_logs_all_successful_sign_ins_mfa` and
+  `entra_sign_in_logs_service_principal_sign_ins_read`. Azure zone redundancy:
+  `azure_zone_redundancy_capable_resources_all_zone_redundant` and `azure_zone_redundancy_resources_in_zone_regions`.
+  GitHub access review: `github_access_review_no_outside_collaborators_with_write` and
+  `github_access_review_repository_admins_owners_only`. The posture validators do not check run health.
+  `collection_succeeded` and `azure_collection_succeeded` now also cover these six sets, and they fail a run that
+  did not read everything.
+
+### Added
 
 - **`azure_attack_simulation_training` 0.1.0: phishing simulations and the training they assign.** Reads Defender
   for Office 365 Attack Simulation Training through Microsoft Graph (`AttackSimulation.Read.All`): every simulation,
