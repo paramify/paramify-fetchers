@@ -1,0 +1,30 @@
+key: azure_aks_custom_trust_anchors_all_verifiable
+name: 'Azure AKS: Every Custom Node Trust Anchor Can Be Verified'
+type: AUTOMATED
+role: integrity
+source: community
+statement: >-
+  At least one AKS cluster is in scope, and every custom CA certificate on every cluster could be parsed as a
+  certificate, so it could be judged against approved_trust_anchors (clusters_with_unverified_trust_anchor is 0). A
+  cluster with no custom CA certificate passes, and this holds whether or not approved_trust_anchors is set. Fails when
+  any cluster has a custom CA certificate that could not be parsed, when no cluster is in scope, or when the cluster
+  list could not be read (the count is then null). Does not assert that the certificates are approved; the
+  approved-anchors validator checks that. Does not check whether the collection run succeeded.
+regex: '"clusters_with_unverified_trust_anchor":\s*(?<unverified>\d+)[\s\S]*?"total_clusters":\s*(?<total_clusters>[1-9]\d*)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
+validation_rules:
+- regexOperation:
+    type: MATCH_COUNT
+  criteria: NOT_EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+- regexOperation:
+    type: MATCH_GROUP
+    groupNumber: 1
+  criteria: EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+evidence_sets:
+- EVD-AZURE-AKS-CONFIG
