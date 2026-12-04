@@ -1354,9 +1354,18 @@ def samples_backfill(
 def validate_cmd(
     manifest: str = typer.Argument(..., help="Path to manifest yaml"),
     online: bool = typer.Option(False, "--online", help="Also check each stack and owner in the manifest against the workspace (needs an API token)"),
+    structure: bool = typer.Option(
+        False, "--structure",
+        help="Check everything but the values ${env:} references read, for a manifest without its .env: reads no .env, "
+             "and an unset reference is no error"),
     json_out: bool = typer.Option(False, "--json", help="Emit JSON"),
 ):
-    """Validate a manifest against the schema + discovered fetchers."""
+    """Validate a manifest against the schema + discovered fetchers.
+
+    With --structure, the ${env:} references are checked for shape, mixing and
+    secret names but not read, so a manifest shared without its values can be
+    checked. Without it, each must hold a usable value, as at run time.
+    """
     root = api.find_repo_root()
     try:
         mpath = api.resolve_manifest_path(root, manifest)
@@ -1375,15 +1384,16 @@ def validate_cmd(
         else:
             _err(f"Validation failed: {e}")
         raise typer.Exit(1)
-    api.refresh_env(root)  # a ${env:} reference reads a value kept in .env, as the run does
+    if not structure:
+        api.refresh_env(root)  # a ${env:} reference reads a value kept in .env, as the run does
     discovered = {"fetchers": api.discover_fetchers(root), "platforms": api.discover_platforms(root)}
-    errors = api.validate(m, root, **discovered)
+    errors = api.validate(m, root, **discovered, structure=structure)
     if online:
         try:
             errors += api.stack_errors(m, api.list_stacks(root))
         except Exception as e:  # noqa: BLE001
             errors.append(f"--online: {_upload_error_text(e)}")
-    notes = api.validate_notes(m, root, **discovered)
+    notes = api.validate_notes(m, root, **discovered, structure=structure)
     if online and api.manifest_owners(m):
         try:
             notes += api.owner_notes(m, api.list_channel_owners(root))
@@ -1399,8 +1409,9 @@ def validate_cmd(
             _err(f"  {style.dim('NOTE')}   {note}")
         raise typer.Exit(1)
     n = len(m.get("run", {}).get("fetchers", []))
+    what = "manifest structure valid; ${env:} values not read" if structure else "manifest valid"
     typer.echo(
-        f"{style.verdict(True, 'OK')}  manifest valid; {style.dim(str(n) + ' fetcher entries')}"
+        f"{style.verdict(True, 'OK')}  {what}; {style.dim(str(n) + ' fetcher entries')}"
     )
     for note in notes:
         typer.echo(f"  {style.dim('NOTE')}   {note}")

@@ -1023,6 +1023,51 @@ def test_every_command_that_validates_reads_a_target_variable_kept_in_dotenv(mon
     assert mine["errors_now"] == []
 
 
+EXAMPLE = str(REPO_ROOT / "examples" / "azure_scope_exclusions.yaml")
+EXAMPLE_VARS = ("AZURE_STORAGE_RESOURCE_EXCLUSIONS", "AZURE_SUBSCRIPTION_PRODUCTION")
+
+
+def test_validate_needs_the_examples_values_and_structure_checks_it_without_them(monkeypatch):
+    monkeypatch.chdir(REPO_ROOT)
+    for var in EXAMPLE_VARS:
+        monkeypatch.delenv(var, raising=False)
+    code, out = cli("validate", EXAMPLE)
+    assert (code, out["errors"]) == (1, ["azure_storage_encryption_status target[0]: subscription_id reads "
+                                         "${env:AZURE_SUBSCRIPTION_PRODUCTION}, which is unset or empty"])
+    monkeypatch.setattr(api, "refresh_env", lambda root: pytest.fail("--structure read .env"))
+    code, out = cli("validate", EXAMPLE, "--structure")
+    assert (code, out["errors"]) == (0, [])
+    assert out["notes"][1:] == [
+        "azure_storage_encryption_status: config.resource_exclusions (${env:AZURE_STORAGE_RESOURCE_EXCLUSIONS}, not read)",
+        "target values from ${env:}: AZURE_SUBSCRIPTION_PRODUCTION in 1 target"]
+    assert "manifest structure valid" in runner.invoke(app, ["validate", EXAMPLE, "--structure"]).output
+
+
+def test_structure_never_reads_a_variable_and_without_it_validate_is_as_strict_as_before(monkeypatch):
+    monkeypatch.chdir(REPO_ROOT)
+    monkeypatch.setenv("AZURE_STORAGE_RESOURCE_EXCLUSIONS", "route:qa-*")  # a value the list's grammar refuses
+    monkeypatch.setenv("AZURE_SUBSCRIPTION_PRODUCTION", " ")
+    code, out = cli("validate", EXAMPLE)
+    assert code == 1 and len(out["errors"]) == 2 and "route:" in out["errors"][0] and "unset or empty" in out["errors"][1]
+    assert cli("validate", EXAMPLE, "--structure")[1]["errors"] == []
+
+
+@pytest.mark.parametrize("target, config, problem", [
+    ({"subscription_id": "sub-${env:AZ_SUB}"}, {}, "a ${env:} reference must be the whole value"),
+    ({"subscription_id": "${env:az_sub}"}, {}, "is a malformed reference"),
+    ({"subscription_id": "${env:MY_API_TOKEN}"}, {}, "which holds a secret; target references can't read secrets"),
+    ({"subscription_id": "0000"}, {"resource_exclusions": ["rg:a", "${env:MY_PATTERNS}"]},
+     "item 2 is a ${env:} reference"),
+    ({"subscription_id": "0000"}, {"resource_exclusions": "${env:MY_API_TOKEN}"},
+     "which holds a secret; config references can't read secrets"),
+])
+def test_structure_still_refuses_what_the_run_would(target, config, problem):
+    m = manifest("azure_key_vault_configuration")
+    m["run"]["fetchers"][0].update(targets=[target], config=config)
+    errors = api.validate(m, REPO_ROOT, structure=True)
+    assert len(errors) == 1 and problem in errors[0]
+
+
 def test_set_platform_config_writes_a_patterns_field_as_a_list(m_path):
     assert cli("manifest", "set-platform-config", "azure", "resource_exclusions=rg:a, location:b", "-f", m_path)[0] == 0
     shown = cli("manifest", "show", "-f", m_path)[1]

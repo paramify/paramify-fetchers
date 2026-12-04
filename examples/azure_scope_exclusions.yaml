@@ -13,6 +13,7 @@
 # referenced list whose variable is unset, empty or none has no patterns:
 # validate and the run note it, and each evidence file records which in
 # `metadata.config_patterns_unread`. A referenced target's variable must be set.
+# Without the values, `paramify validate --structure` checks everything else.
 
 run:
   output_dir: ./evidence

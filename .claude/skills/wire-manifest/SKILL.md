@@ -181,8 +181,10 @@ first when several edits are involved.
   or one whole `${env:VAR}` whose variable holds them comma-separated (no
   reasons); the runner refuses a mix. A whole reference is the way to keep
   identifying values out of a publishable manifest: don't move one back into
-  the manifest. Unset, empty or `none`, it means no patterns, and `validate`
-  and the run note it.
+  the manifest. Unset, empty or `none`, it means no patterns: `validate` and
+  the run note it, and the evidence records it in
+  `metadata.config_patterns_unread`. `validate --structure` checks a manifest
+  without its values; don't treat that as proof the values are set.
 - Setting a pattern list through the fetcher's own `env:` variable in `.env`
   or the shell. The runner sets that one itself and never reads it from the
   environment; name your own variable in a reference instead.

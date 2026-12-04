@@ -53,7 +53,7 @@ paramify ksi                   # FedRAMP KSI coverage
 paramify doctor   [manifest]   # preflight: Python, CLIs/packages, manifest, upload
 paramify manifests             # discovered run manifests (manifests/*.yaml)
 paramify env      [-m manifest] # the variables a manifest needs; --write adds them to .env for testing
-paramify validate <manifest>   # validate a manifest without running
+paramify validate <manifest>   # validate a manifest without running; --structure skips the ${env:} values
 paramify run      <manifest>   # run it
 paramify runs                  # past runs under an output dir (newest first)
 paramify evidence <file>       # read one evidence file, or an issue-report sidecar

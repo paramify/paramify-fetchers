@@ -61,6 +61,10 @@ schemas and the `paramify` CLI — not the internal code.
   - `validate`, the `manifest` commands, the manifest list and the TUI read `.env` as `run` does. A value later
     cleared in `.env` stops applying at the next check, even in a TUI session left open. `validate` also notes how
     many patterns each referenced list holds, and which variables target values come from.
+  - `paramify validate --structure` checks a manifest without its values, such as one shared without its `.env`:
+    it reads no `.env` and no variable, so an unset reference isn't an error, but a malformed or partial reference, a
+    mixed list and a secret's or credential-like variable still are. Without the flag, `validate` is as strict as
+    before.
   - `metadata.config_patterns` gives a pattern read from a reference the source `env`.
   - `paramify manifest exclude` and `unexclude` refuse a referenced list and point to `.env`; the TUI shows one
     read-only, with its variable. `describe` says a pattern list or string target field takes a reference.

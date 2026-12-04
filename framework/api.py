@@ -64,6 +64,7 @@ from framework.contract import (
     PlatformConfig,
     Secret,
     TargetField,
+    TargetInstance,
     config_hint,
     effective_secrets,
     pipeline_dict,
@@ -1275,9 +1276,10 @@ def unknown_config_keys(parsed, fetchers: Mapping, platforms: Mapping) -> List[s
     return out
 
 
-def validate_notes(manifest: dict, root: Path, fetchers=None, platforms=None) -> List[str]:
+def validate_notes(manifest: dict, root: Path, fetchers=None, platforms=None, *, structure: bool = False) -> List[str]:
     """What a reader of a valid manifest should still know: which entries take each category-wide pattern list, and
-    the unknown config keys when UNKNOWN_CONFIG_KEYS_ARE_ERRORS is False."""
+    the unknown config keys when UNKNOWN_CONFIG_KEYS_ARE_ERRORS is False. `structure` (see validate) reads no
+    ${env:} reference's variable."""
     if manifest_loader.schema_errors(manifest, root):
         return []
     fetchers = discover_fetchers(root) if fetchers is None else fetchers
@@ -1299,7 +1301,8 @@ def validate_notes(manifest: dict, root: Path, fetchers=None, platforms=None) ->
             taking = [e.use for e, _ in entries if key in schemas[e.use] and key not in e.config]
             own = [e.use for e, _ in entries if key in schemas[e.use] and key in e.config]
             ignoring = [e.use for e, _ in entries if key not in schemas[e.use]]
-            note = (f"platforms.{cat}.config.{key} ({_held_patterns(value, secret_vars)}) applies to {len(taking)} of "
+            note = (f"platforms.{cat}.config.{key} ({_held_patterns(value, secret_vars, not structure)}) applies to "
+                    f"{len(taking)} of "
                     f"{len(entries)} {cat} entries: {', '.join(taking) or 'none'}")
             if own:
                 note += f"; replaced by their own list in {', '.join(own)}"
@@ -1310,9 +1313,10 @@ def validate_notes(manifest: dict, root: Path, fetchers=None, platforms=None) ->
         f = fetchers.get(entry.use)
         schema = {**(platforms[platform_category(f)].config_schema if f and platform_category(f) in platforms else {}),
                   **(f.config_schema if f else {})}
-        notes += [f"{key}: config.{name} ({_held_patterns(value, secret_vars)})" for name, value in entry.config.items()
+        notes += [f"{key}: config.{name} ({_held_patterns(value, secret_vars, not structure)})"
+                  for name, value in entry.config.items()
                   if name in schema and schema[name].type == patterns.TYPE and patterns.is_reference(value)]
-    notes += _target_reference_notes(parsed, fetchers, platforms)
+    notes += _target_reference_notes(parsed, fetchers, platforms, structure)
     if not UNKNOWN_CONFIG_KEYS_ARE_ERRORS:
         notes += unknown_config_keys(parsed, fetchers, platforms)
     notes += _duplicate_entry_notes(parsed, fetchers)
@@ -1330,9 +1334,10 @@ def validate_notes(manifest: dict, root: Path, fetchers=None, platforms=None) ->
     return notes
 
 
-def _held_patterns(value: Any, secret_vars: FrozenSet[str] = frozenset()) -> str:
-    """What a pattern list holds, for a note: its patterns, or what the ${env:VAR} it reads holds now. A variable
-    validate refuses as a secret's (in `secret_vars`, or a credential-like name) is never read: its error says why."""
+def _held_patterns(value: Any, secret_vars: FrozenSet[str] = frozenset(), read: bool = True) -> str:
+    """What a pattern list holds, for a note: its patterns, or what the ${env:VAR} it reads holds now (with `read`). A
+    variable validate refuses as a secret's (in `secret_vars`, or a credential-like name) is never read: its error says
+    why."""
     from framework.runner.executor import is_credential_env_name  # lazy: import cycle
 
     var = patterns.reference(value)
@@ -1343,6 +1348,8 @@ def _held_patterns(value: Any, secret_vars: FrozenSet[str] = frozenset()) -> str
         return f"{n} pattern{'' if n == 1 else 's'}"
     if var in secret_vars or is_credential_env_name(var):
         return f"${{env:{var}}}, a secret's variable, not read"
+    if not read:
+        return f"${{env:{var}}}, not read"
     held = patterns.read(var)
     state = patterns.held_state(held)
     if state != "patterns":
@@ -1351,9 +1358,9 @@ def _held_patterns(value: Any, secret_vars: FrozenSet[str] = frozenset()) -> str
     return f"{n} pattern{'' if n == 1 else 's'} from ${{env:{var}}}"
 
 
-def _target_reference_notes(parsed, fetchers, platforms) -> List[str]:
+def _target_reference_notes(parsed, fetchers, platforms, structure: bool = False) -> List[str]:
     """One line naming the variables target values are read from, and how many targets read each. Only references
-    validate accepts count: one it refuses is its error, not a value."""
+    validate accepts count: one it refuses is its error, not a value. `structure` reads no variable."""
     from framework.runner.executor import (  # lazy: import cycle
         resolved_target,
         secret_env_vars,
@@ -1368,7 +1375,7 @@ def _target_reference_notes(parsed, fetchers, platforms) -> List[str]:
         spec = platform_for(f, platforms)
         entry_secret_vars = secret_env_vars([f], [spec] if spec else [], [e]) | secret_vars
         for t in e.targets:
-            read = resolved_target(f, t, entry_secret_vars)[0].values
+            read = resolved_target(f, t, entry_secret_vars, _stand_ins(e.targets) if structure else None)[0].values
             accepted = {env_var_name(v) for k, v in t.values.items() if read[k] != v}
             for var in {name for name in accepted if name}:
                 counts[var] = counts.get(var, 0) + 1
@@ -1376,6 +1383,11 @@ def _target_reference_notes(parsed, fetchers, platforms) -> List[str]:
         return []
     listed = ", ".join(f"{var} in {n} target{'' if n == 1 else 's'}" for var, n in sorted(counts.items()))
     return [f"target values from ${{env:}}: {listed}"]
+
+
+def _stand_ins(targets: Iterable[TargetInstance]) -> Dict[str, str]:
+    """An environment in which every variable the targets reference is set, so they are checked without a value."""
+    return {var: "set" for t in targets for var in map(env_var_name, t.values.values()) if var}
 
 
 def _duplicate_entry_notes(parsed, fetchers) -> List[str]:
@@ -1421,7 +1433,7 @@ def _unused_concurrent_categories_notes(parsed, fetchers) -> List[str]:
             if categories else f"concurrent_categories {n} has no effect; the manifest has no fetcher entries"]
 
 
-def validate(manifest: dict, root: Path, fetchers=None, platforms=None) -> List[str]:
+def validate(manifest: dict, root: Path, fetchers=None, platforms=None, *, structure: bool = False) -> List[str]:
     """Validate a manifest dict against the schema and the discovered fetchers.
 
     Returns a list of human-readable error strings (empty == valid+runnable).
@@ -1429,6 +1441,12 @@ def validate(manifest: dict, root: Path, fetchers=None, platforms=None) -> List[
     may be passed pre-discovered (e.g. when validating many manifests in a loop)
     to avoid re-scanning the fetcher tree each call. A ${env:} reference is read from
     os.environ as the run reads it: call refresh_env first for a value kept in .env.
+
+    `structure` checks everything but what the references' variables hold, for a
+    manifest shared without its values: no variable is read, so an unset target,
+    pattern-list or config reference is no error, while a malformed or partial
+    reference, a list mixing patterns and a reference, and a secret's or
+    credential-like variable still are.
     """
     from framework.runner.executor import (  # lazy: import cycle
         merged_config,
@@ -1504,7 +1522,7 @@ def validate(manifest: dict, root: Path, fetchers=None, platforms=None) -> List[
                 errors.append(f"{key}: required config '{name}' not set ({config_hint(fetcher, name)})")
 
         # The references the runner would refuse, so a hand edit fails here rather than at run time.
-        merged = merged_config(fetcher, spec, platform_cfg, entry, secret_vars)
+        merged = merged_config(fetcher, spec, platform_cfg, entry, secret_vars, {} if structure else None)
         for name, problem in merged.errors.items():
             fdef = merged.schema.get(name)
             if merged.sources.get(name) == "platform" and fdef is not None and fdef.type == patterns.TYPE:
@@ -1512,8 +1530,9 @@ def validate(manifest: dict, root: Path, fetchers=None, platforms=None) -> List[
             else:
                 errors.append(f"{key}: {problem}")
         target_secret_vars = secret_env_vars([fetcher], [spec] if spec else [], [entry]) | secret_vars
+        stand_ins = _stand_ins(entry.targets) if structure else None
         for j, t in enumerate(entry.targets):
-            errors += [f"{key} target[{j}]: {p}" for p in resolved_target(fetcher, t, target_secret_vars)[1]]
+            errors += [f"{key} target[{j}]: {p}" for p in resolved_target(fetcher, t, target_secret_vars, stand_ins)[1]]
 
         # An issue report with no assessment collects fine but can never be
         # intaken, so the gap is reported here rather than at upload time — after
@@ -1527,7 +1546,7 @@ def validate(manifest: dict, root: Path, fetchers=None, platforms=None) -> List[
             unset = {name for name in (ASSESSMENT_ID_FIELD, CLOSE_CYCLE_FIELD)
                      if values.get(name) is None and name in first_unset}
             errors += [f"{key}: {name} reads ${{env:{first_unset[name]}}}, a reference unset in this environment"
-                       for name in sorted(unset)]
+                       for name in sorted(unset) if not structure]
             if not values.get(ASSESSMENT_ID_FIELD) and ASSESSMENT_ID_FIELD not in unset:
                 errors.append(
                     f"{key}: no {ASSESSMENT_ID_FIELD} set, so its report cannot be "
