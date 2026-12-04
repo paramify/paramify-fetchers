@@ -17,428 +17,468 @@ highlights:
   fetchers:
   - tenable_vuln_scan_csv
   draft: true
+- tag: new
+  title: Scope Azure fetchers by tag with resource_inclusions
+  detail: 'resource_exclusions takes tag: patterns too; an exclusion always wins'
+  fetchers:
+  - azure_*
+  draft: true
+- tag: fetcher
+  title: Inventory and vulnerability report pairs for pipelines
+  detail: CrowdStrike, Qualys, Azure Defender and AWS Inspector findings link to their asset
+  try: paramify catalog
+  draft: true
+- tag: fetcher
+  title: GitHub code, secret and Dependabot alerts as vulnerability reports
+  try: paramify describe github_dependabot_report
+  draft: true
+- tag: new
+  title: Qualys host, asset group and tag limits apply to every Qualys fetcher
+  detail: Set them once in the Qualys platform settings
+  fetchers:
+  - qualys_*
+  draft: true
+- tag: cli
+  title: Manifests can read patterns and targets from .env with ${env:VAR}
+  detail: Keep subscription IDs, resource groups and tags out of a shared manifest
+  draft: true
+- tag: cli
+  title: paramify upload reports batches that wait behind earlier ones
+  detail: Paramify 1.82 approves batches on a channel in order; a waiting batch reads SUBMITTED
+  draft: true
+- tag: cli
+  title: run.concurrent_categories runs several categories at once
+  detail: Output keeps manifest order; the default is 1
+  draft: true
+- tag: new
+  title: New installs get the newest release, not main
+  detail: Set PARAMIFY_REF=main when you run install.sh to follow main
+  draft: true
+- tag: new
+  title: Twenty-eight validators for six evidence sets that had none
+  draft: true
 fetchers:
 - name: aws_codebuild_pipeline_config
   version: 0.2.1
-  note: work with jq 1.8
+  note: Works with jq 1.8
   draft: true
 - name: aws_config_conformance_packs
   version: 0.6.0
-  note: runs on boto3
+  note: Runs on boto3, and reads FEDRAMP_PACK from .env
   draft: true
 - name: aws_inspector_findings_report
   version: 0.1.0
-  note: every active Inspector finding as one CSV, linked to Inventory
+  note: New. Every active Inspector finding as one CSV for a vulnerability assessment, linked to Inventory
   draft: true
 - name: aws_opensearch_encryption_status
   version: 0.2.1
-  note: work with jq 1.8
+  note: Works with jq 1.8
   draft: true
 - name: azure_activity_log_alerts
   version: 0.6.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_ai_hub_configuration
   version: 0.3.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_ai_services_configuration
   version: 0.3.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_aks_cluster_configuration
   version: 0.8.0
-  note: 'TODO: say what changed for the user'
+  note: Lists the custom CA trust anchors on nodes; approved_trust_anchors flags the ones not approved
   draft: true
 - name: azure_aks_workload_security
   version: 0.2.0
-  note: every Kubernetes read was refused ("Read origin is untrusted"), because the boundary compared the URL with…
+  note: Works with AZURE_TARGET_SUBSCRIPTION_ONLY=true, where every Kubernetes read was refused
   draft: true
 - name: azure_alert_rules
   version: 0.5.1
-  note: 'TODO: say what changed for the user'
+  note: Always reads alert processing rules; a refused list leaves suppression unknown, not empty
   draft: true
 - name: azure_api_management_configuration
   version: 0.3.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_app_gateway_backend_tls
   version: 0.3.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_app_gateway_tls_listeners
   version: 0.4.0
-  note: checks that the expected listeners exist
+  note: expected_listeners checks that the listeners each subscription must hold exist
   draft: true
 - name: azure_app_gateway_waf
   version: 0.4.0
-  note: counts listeners whose WAF is on but not confirmed enforcing
+  note: Counts listeners whose WAF is on but not confirmed enforcing (listeners_waf_not_enforcing)
   draft: true
 - name: azure_app_service_backups
   version: 0.4.0
-  note: 'TODO: say what changed for the user'
+  note: Takes resource_inclusions; boundary_excluded counts only what a pattern took out
   draft: true
 - name: azure_app_service_configuration
   version: 0.6.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_app_service_deployments
   version: 0.4.0
-  note: 'TODO: say what changed for the user'
+  note: Takes resource_inclusions; boundary_excluded counts only what a pattern took out
   draft: true
 - name: azure_app_service_plans
   version: 0.4.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_asset_inventory
   version: 0.1.0
-  note: an Azure inventory and scan-report pair
+  note: New. Every Resource Graph resource as an Inventory, so Defender findings link to their asset
   draft: true
 - name: azure_attack_simulation_training
   version: 0.1.0
-  note: phishing simulations and the training they assign
+  note: New. Phishing simulations, who they reached, and whether the assigned training was done
   draft: true
 - name: azure_backup_recovery_status
   version: 0.5.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_backup_vault_protection
   version: 0.2.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_bastion_configuration
   version: 0.3.0
-  note: a peered virtual network's subscription is no longer read in this mode
+  note: Works with AZURE_TARGET_SUBSCRIPTION_ONLY=true; VMs behind out-of-scope peerings read unknown
   draft: true
 - name: azure_change_provenance
   version: 0.4.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_container_registry_configuration
   version: 0.3.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_container_workloads_configuration
   version: 0.3.0
-  note: container counts read null when a workload list wasn't read
+  note: Container counts read null, not a partial count, when a workload list was not read
   draft: true
 - name: azure_cosmosdb_configuration
   version: 0.3.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_data_services_configuration
   version: 0.4.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_databricks_workspace_configuration
   version: 0.3.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_ddos_protection
   version: 0.3.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_defender_assessments
   version: 0.5.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_defender_sql_vulnerability_report
   version: 0.3.0
-  note: under inclusions a database follows its instance
+  note: Takes resource_inclusions; a database follows its managed instance, so tag the instance
   draft: true
 - name: azure_defender_vulnerability_findings
   version: 0.2.0
-  note: 'TODO: say what changed for the user'
+  note: 'A failed run now fails its evidence set; takes resource_inclusions and tag: exclusions'
   draft: true
 - name: azure_defender_vulnerability_report
   version: 0.1.0
-  note: an Azure inventory and scan-report pair
+  note: New. Open Defender for Cloud vulnerability findings as a CSV, linked to azure_asset_inventory
   draft: true
 - name: azure_devops_work_items
   version: 0.8.0
-  note: only a forward move out of code review counts, and reviewers that can't be judged are listed apart
+  note: Approval window for emergency changes; only a forward move out of code review counts as a review
   draft: true
 - name: azure_disk_encryption_status
   version: 0.4.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_dns_configuration
   version: 0.7.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_dns_resolver_policy
   version: 0.2.0
-  note: fetcher
+  note: 'New. DNS security policies: Block rules, threat-intel blocking, and VNets no policy covers'
   draft: true
 - name: azure_endpoint_availability
   version: 0.3.0
-  note: expected endpoints and a complete window
+  note: expected_endpoints lists URLs that must be tested; reports whether the window was fully measured
   draft: true
 - name: azure_firewall_configuration
   version: 0.2.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_flexible_server_backups
   version: 0.2.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_front_door_origins
   version: 0.9.0
-  note: name total_origins where "those origins" was ambiguous
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_front_door_tls
   version: 0.7.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_front_door_waf_coverage
   version: 0.7.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_front_door_waf_policies
   version: 0.3.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_function_app_configuration
   version: 0.3.0
-  note: 'TODO: say what changed for the user'
+  note: 'A failed run now fails its evidence set; takes resource_inclusions and tag: exclusions'
   draft: true
 - name: azure_key_vault_configuration
   version: 0.6.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_key_vault_key_rotation
   version: 0.7.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_log_analytics_deletion_rights
   version: 0.3.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_log_analytics_query_audit
   version: 0.3.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_log_analytics_workspaces
   version: 0.5.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_log_storage_immutability
   version: 0.3.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_managed_identity_configuration
   version: 0.4.0
-  note: 'TODO: say what changed for the user'
+  note: Takes resource_inclusions; kept_by_identity_rule reads not_included when inclusions left it out
   draft: true
 - name: azure_managed_redis_configuration
   version: 0.4.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_monitor_fired_alerts
   version: 0.3.0
-  note: 'TODO: say what changed for the user'
+  note: Collects fired alerts in Azure Government, and when AlertsManagement reads NotRegistered
   draft: true
 - name: azure_mysql_configuration
   version: 0.4.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_network_flow_logs
   version: 0.4.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_network_security_groups
   version: 0.7.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_policy_assignments
   version: 0.5.0
-  note: resolves built-in definitions with `AZURE_TARGET_SUBSCRIPTION_ONLY=true`
+  note: Resolves built-in definitions with AZURE_TARGET_SUBSCRIPTION_ONLY=true; takes resource_inclusions
   draft: true
 - name: azure_policy_compliance
   version: 0.7.0
-  note: the SDK boundary permitted no POST except Resource Graph, and Policy Insights serves its reads as POST
+  note: Works with AZURE_TARGET_SUBSCRIPTION_ONLY=true, where Policy Insights reads were refused
   draft: true
 - name: azure_postgresql_configuration
   version: 0.4.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_private_dns_zone_configuration
   version: 0.5.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_private_endpoint_configuration
   version: 0.4.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_rbac_custom_roles
   version: 0.4.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_rbac_role_assignments
   version: 0.5.0
-  note: 'TODO: say what changed for the user'
+  note: Takes resource_inclusions; kept_by_identity_rule names only an exclusion pattern
   draft: true
 - name: azure_redis_cache_configuration
   version: 0.4.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_residual_resources
   version: 0.4.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_resource_diagnostic_settings
   version: 0.7.0
-  note: a destination workspace in another subscription is not read in this mode
+  note: Works with AZURE_TARGET_SUBSCRIPTION_ONLY=true; workspaces in other subscriptions read unknown
   draft: true
 - name: azure_resource_inventory
   version: 0.6.0
-  note: 'allowed_resources keeps refusing tag: patterns'
+  note: 'Takes resource_inclusions; allowed_resources still refuses tag: patterns'
   draft: true
 - name: azure_resource_locks
   version: 0.2.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_sentinel_analytics_rules
   version: 0.6.0
-  note: does a match reach automation?
+  note: Marks whether each enabled rule reaches an automation rule (reaches_automation)
   draft: true
 - name: azure_sentinel_automation_rules
   version: 0.3.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_sentinel_data_sources
   version: 0.5.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_sentinel_incidents
   version: 0.4.1
-  note: 'TODO: say what changed for the user'
+  note: Completeness check allows for ingestion lag, so recent incidents no longer read as missing
   draft: true
 - name: azure_service_availability
   version: 0.2.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_service_health_advisories
   version: 0.2.0
-  note: cap events left by inclusions alone
+  note: Takes resource_inclusions; events that touch only out-of-scope resources count as not_included
   draft: true
 - name: azure_service_log_records
   version: 0.3.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_sql_encryption_status
   version: 0.3.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_sql_managed_instance_backups
   version: 0.6.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_sql_managed_instance_configuration
   version: 0.6.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_sql_managed_instance_encryption
   version: 0.5.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_sql_server_configuration
   version: 0.3.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_storage_encryption_status
   version: 0.6.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_velero_backups
   version: 0.3.0
-  note: schedule checks per storage location
+  note: Freshness, missed runs and RPO are judged per storage location; schedules can bind to one
   draft: true
 - name: azure_virtual_wan_configuration
   version: 0.3.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_vm_hardening_status
   version: 0.4.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_vnet_egress_routing
   version: 0.4.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_vpn_gateway_configuration
   version: 0.4.0
-  note: 'TODO: say what changed for the user'
+  note: 'Takes resource_inclusions to keep only tagged resources in scope; exclusions take tag: patterns'
   draft: true
 - name: azure_zone_redundancy
   version: 0.2.0
-  note: 'TODO: say what changed for the user'
+  note: 'A failed run now fails its evidence set; takes resource_inclusions and tag: exclusions'
   draft: true
 - name: crowdstrike_host_inventory
   version: 0.1.0
-  note: '`crowdstrike_host_inventory` and `crowdstrike_spotlight_vulnerability_report` 0.1.0'
+  note: New. Hosts that run the Falcon sensor as an Inventory, keyed by device ID
   draft: true
 - name: crowdstrike_spotlight_vulnerability_report
   version: 0.1.0
-  note: '`crowdstrike_host_inventory` and `crowdstrike_spotlight_vulnerability_report` 0.1.0'
+  note: New. Open Spotlight findings as a vulnerability CSV, linked to crowdstrike_host_inventory
   draft: true
 - name: github_code_scanning_report
   version: 0.1.0
-  note: code scanning alerts as a vulnerability report
+  note: New. Code scanning alerts as a vulnerability report CSV
   draft: true
 - name: github_dependabot_report
   version: 0.1.0
-  note: Dependabot alerts as a vulnerability report
+  note: New. Dependabot alerts as a vulnerability report CSV
   draft: true
 - name: github_pull_request_checks
   version: 0.3.0
-  note: can report the issues each merged pull request closes
+  note: include_linked_issues lists the issues each merged pull request closes
   draft: true
 - name: github_secret_scanning_report
   version: 0.1.0
-  note: secret scanning alerts as a vulnerability report
+  note: New. Secret scanning alerts as a vulnerability report; secret values never reach it
   draft: true
 - name: kubernetes_keycloak_bootstrap
   version: 0.1.0
-  note: 'TODO: say what changed for the user'
+  note: New. Keycloak StatefulSet bootstrap wiring, rollout and init completion; handles mirrored images
   draft: true
 - name: kubernetes_workload_images
   version: 0.1.0
-  note: lists every container image running in the cluster
+  note: New. Every container image running in the cluster; approved_image_sources counts the rest
   draft: true
 - name: qualys_host_inventory
   version: 0.1.0
-  note: a Qualys VMDR host inventory for a Paramify inventory pipeline
+  note: New. Qualys VMDR hosts as an Inventory, linked to the VMDR findings report by Host ID
   draft: true
 - name: qualys_scan_coverage
   version: 0.2.0
-  note: 'TODO: say what changed for the user'
+  note: Honors the Qualys host, asset group and tag limits; IP gaps are measured against limited groups
   draft: true
 - name: qualys_scan_schedules
   version: 0.2.0
-  note: 'TODO: say what changed for the user'
+  note: Keeps only schedules aimed at a limiting asset group or included tag; records targeted tags
   draft: true
 - name: qualys_stig_compliance_report
   version: 0.2.0
-  note: 'TODO: say what changed for the user'
+  note: Honors the Qualys host ID, asset group and include/exclude tag limits set once for the platform
   draft: true
 - name: qualys_vmdr_vulnerability_findings
   version: 0.3.0
-  note: 'TODO: say what changed for the user'
+  note: Cloud Provider and Cloud Resource ID columns; host and group limits move to platform settings
   draft: true
 - name: qualys_vulnerability_findings
   version: 0.2.0
-  note: 'TODO: say what changed for the user'
+  note: Honors the Qualys host ID, asset group and include/exclude tag limits set once for the platform
   draft: true
 - name: qualys_vulnerability_remediation
   version: 0.2.0
-  note: 'TODO: say what changed for the user'
+  note: Honors the Qualys host ID, asset group and include/exclude tag limits set once for the platform
   draft: true
 - name: tenable_vuln_scan
   version: 0.3.0
-  note: connects to the FedRAMP platform by default
+  note: Defaults to fedcloud.tenable.com; adds run selection by day, export polling and TLS settings
   draft: true
 - name: tenable_vuln_scan_csv
   version: 0.1.0
-  note: (beta) exports a Tenable VM scan as a flat CSV
+  note: New (beta). A Tenable VM scan as a flat CSV, one row per finding
   draft: true
