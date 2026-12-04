@@ -364,7 +364,7 @@ def entry_detail(
                 # Shown as written, like a secret: never the variable's value.
                 state = c.get("reference_state")
                 style = {"set": palette.OK, "unset": palette.WARN}.get(state, palette.FAIL)
-                value = Text(ref if state == "set" else f"{ref}  ({state})", style=style)
+                value = Text(ref if state == "set" else f"{ref}  ({c.get('no_patterns') or state})", style=style)
                 if state == "set" and source != "entry":
                     value.append(f"  ({source})", style="dim")
                 elif state == "unset" and source:

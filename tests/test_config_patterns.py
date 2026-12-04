@@ -34,6 +34,7 @@ from framework.runner.executor import (
     run_entry,
     secret_env_vars,
 )
+from framework.secret_resolver import view_runtime_value
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "fetchers" / "azure" / "_shared"))
@@ -252,16 +253,35 @@ def test_the_tui_flags_a_referenced_list_holding_no_patterns(monkeypatch):
     use = "azure_key_vault_configuration"
     entry = {"use": use, "config": {"resource_exclusions": "${env:KV_EXCLUSIONS}"}}
     m = {"run": {"fetchers": [entry]}}
-    for held, state in ((None, "unset"), ("", "unset"), ("none", "set"), ("rg:a", "set")):
+    for held, state in ((None, "unset"), ("", "unset"), ("none", "unset"), ("rg:a", "set")):
         hold(monkeypatch, "KV_EXCLUSIONS", held)
         view = api.effective_config(m, [use], REPO_ROOT)[use]
         field = next(f for f in view if f["name"] == "resource_exclusions")
         assert (field["reference"], field["reference_state"]) == ("${env:KV_EXCLUSIONS}", state)
-    hold(monkeypatch, "KV_EXCLUSIONS", None)
-    console = Console(width=200, record=True)
-    console.print(render.entry_detail({"name": use, "secrets": [], "config": []}, entry,
-                                      config_view=api.effective_config(m, [use], REPO_ROOT)[use]))
-    assert "${env:KV_EXCLUSIONS}  (unset)  → no patterns" in console.export_text()
+    for held, shown in ((None, "unset"), ("none", "none")):
+        hold(monkeypatch, "KV_EXCLUSIONS", held)
+        console = Console(width=200, record=True)
+        console.print(render.entry_detail({"name": use, "secrets": [], "config": []}, entry,
+                                          config_view=api.effective_config(m, [use], REPO_ROOT)[use]))
+        assert f"${{env:KV_EXCLUSIONS}}  ({shown})  → no patterns" in console.export_text()
+
+
+@pytest.mark.parametrize("held, state", [(None, "unset"), ("", "empty"), ("none", "none")])
+def test_a_reference_holding_no_patterns_shows_as_unset_and_compares_as_an_empty_list(
+        tmp_path, monkeypatch, held, state):
+    fetchers = {n: dataclasses.replace(fetcher(tmp_path), name=n) for n in ("t_a", "t_b")}
+    m = {"run": {"fetchers": [{"use": "t_a", "config": {"exclusions": "${env:MY_PATTERNS}"}},
+                              {"use": "t_b", "config": {"exclusions": []}}]}}
+    hold(monkeypatch, "MY_PATTERNS", held)
+    [ref] = [f for f in api.effective_config(m, ["t_a"], tmp_path, fetchers, {})["t_a"] if f["name"] == "exclusions"]
+    assert (ref["reference_state"], ref["no_patterns"], view_runtime_value(ref)) == ("unset", state, "")
+    shared = api.shared_config_state(m, ["t_a", "t_b"], "exclusions", tmp_path, fetchers=fetchers, platforms={})
+    assert shared["conflict"] is False
+    m["run"]["fetchers"][1]["config"]["exclusions"] = ["rg:a"]
+    for held, conflict in (("rg:a", False), ("rg:b", True)):
+        hold(monkeypatch, "MY_PATTERNS", held)
+        shared = api.shared_config_state(m, ["t_a", "t_b"], "exclusions", tmp_path, fetchers=fetchers, platforms={})
+        assert shared["conflict"] is conflict
 
 
 def test_dotenv_empty_or_commented_or_none_means_no_patterns_and_says_which(tmp_path, monkeypatch):

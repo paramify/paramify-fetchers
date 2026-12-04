@@ -4412,9 +4412,10 @@ def effective_config(
     "platforms.<category>", "default", or None when nothing supplies it. When the
     value as written is a ${env:} reference, "reference" holds it and
     "reference_state" says "set", "unset" (value and source are then the next
-    value down, as at run time; a pattern list's holds no patterns instead) or
-    "invalid". "value" is what the runner injects,
-    except that a value read from a reference is shown as the reference, never
+    value down, as at run time) or "invalid". A pattern list's reference holding
+    no patterns (unset, empty or `none`) is "unset" too, and "no_patterns" says
+    which: the list is empty, never the next value down. "value" is what the
+    runner injects, except that a value read from a reference is shown as the reference, never
     what it resolves to, and "value_from_env" is then True (see
     secret_resolver.view_runtime_value for the value itself). A field the category
     declares (and the fetcher doesn't) is included too, since it is injected into
@@ -4468,10 +4469,11 @@ def effective_config(
                                                                 ("default", fdef.default)) if v is not None),
                                    (None, None))
             if is_env_ref_attempt(top) or is_partial_env_ref(top):
-                unset_list = merged.no_patterns.get(name, ("", ""))[1] in ("unset", "empty")
                 d["reference"] = top
-                d["reference_state"] = ("unset" if unset_list else "invalid" if name in merged.errors
+                d["reference_state"] = ("unset" if name in merged.no_patterns else "invalid" if name in merged.errors
                                         else "set" if merged.sources.get(name) == top_source else "unset")
+                if name in merged.no_patterns:
+                    d["no_patterns"] = merged.no_patterns[name][1]
             fields.append(d)
         out[key] = fields
     return out
@@ -4513,8 +4515,11 @@ def shared_config_state(
                 missing.append(d["category"])
             if d["source"] is None:
                 continue
-            # Compared as the runner sees them, so ${env:TAG} and the literal it reads agree.
+            # Compared as the runner sees them, so ${env:TAG} and the literal it reads agree, and so do a
+            # pattern list that is `none` and one that is [].
             now = view_runtime_value(d)
+            if now is not None and d["type"] == patterns.TYPE:
+                now = patterns.to_env(now)
             if now not in runtime:
                 runtime.append(now)
                 values.append(d["value"])
