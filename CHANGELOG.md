@@ -327,6 +327,9 @@ schemas and the `paramify` CLI — not the internal code.
   `tagged_items_*` fields.
 
 ### Changed
+- **The installer gives the newest release, not `main`.** `install.sh` clones the
+  newest `vX.Y.Z` tag from v0.7.0-beta on. If the repo has no such tag, it clones
+  `main` as before. `PARAMIFY_REF=main` or `paramify update --to main` follows `main`.
 - **The upload reports batches that wait in line.** Paramify 1.82 approves a batch only after it approves every
   earlier batch on the same channel. When the evidence set has no channel, the line is the evidence set. A batch that
   waits reads `SUBMITTED`, also when its mode is `SUBMISSION`. A rejected batch holds the line too. Before, the
