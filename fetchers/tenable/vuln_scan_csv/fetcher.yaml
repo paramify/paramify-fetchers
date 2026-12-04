@@ -1,0 +1,110 @@
+name: tenable_vuln_scan_csv
+version: 0.1.0
+description: Exports the most recent completed Tenable VM scan run and flattens it to a CSV with one row per finding, for an assessment with a CSV intake preset.
+category: tenable
+
+kind: issue_report
+
+supports_targets: true
+
+target_schema:
+  scan_id:
+    type: string
+    required: true
+    env: TENABLE_SCAN_ID
+    description: >-
+      Numeric Tenable VM scan ID to export, e.g. "12345". The fetcher validates
+      this is a positive integer before sending any request.
+
+runtime:
+  type: python
+  entry: fetcher.py
+  # export_wait_seconds is at most 2400; the rest is for history, retries and the download.
+  timeout: 3600
+
+output:
+  type: csv
+  path: tenable_vuln_scan_csv.csv
+
+secrets:
+  - name: access_key
+    env: TENABLE_ACCESS_KEY
+    description: Tenable VM API access key of a user with at least Can View on the scans.
+  - name: secret_key
+    env: TENABLE_SECRET_KEY
+    description: The matching Tenable VM API secret key.
+
+config_schema:
+  api_base_url:
+    type: string
+    required: false
+    env: TENABLE_API_BASE_URL
+    default: "https://fedcloud.tenable.com"
+    description: >-
+      Tenable Vulnerability Management API base URL. Must be https://. Defaults
+      to the FedRAMP endpoint (fedcloud.tenable.com); set to
+      https://cloud.tenable.com for the commercial endpoint. Tenable.sc
+      (Security Center) has a different API and is not supported.
+  time_zone:
+    type: string
+    required: false
+    env: TENABLE_TIME_ZONE
+    description: >-
+      IANA time-zone name used to decide what "today" means when selecting the
+      most recent scan run, e.g. "America/New_York". Defaults to the host's
+      local time zone. Only needed when the fetcher runs in a different zone
+      than the team that schedules scans.
+  history_today_only:
+    type: string
+    required: false
+    env: TENABLE_HISTORY_TODAY_ONLY
+    default: "false"
+    description: >-
+      "true" to fail if no completed scan run ended on today's date in the
+      configured time zone. By default the fetcher falls back to the most recent
+      completed run before now when today has no run yet.
+  ssl_verify:
+    type: string
+    required: false
+    env: TENABLE_SSL_VERIFY
+    default: "true"
+    description: >-
+      "true" (default) to verify the Tenable TLS certificate. "false" to
+      disable verification (not recommended). Can also be a path to a CA bundle
+      file for environments with a custom PKI.
+  max_scan_age_days:
+    type: string
+    required: false
+    env: TENABLE_MAX_SCAN_AGE_DAYS
+    default: "35"
+    description: >-
+      Fail if the selected completed run ended more than this many days ago.
+      The default suits a monthly scan; set it lower for a weekly one.
+  export_wait_seconds:
+    type: string
+    required: false
+    env: TENABLE_EXPORT_WAIT_SECONDS
+    default: "900"
+    description: >-
+      How long (in seconds) to wait for Tenable to prepare the export, at most
+      2400. Raise it for very large scans.
+  export_poll_seconds:
+    type: string
+    required: false
+    env: TENABLE_EXPORT_POLL_SECONDS
+    default: "5"
+    description: >-
+      How often (in seconds) to check export status while waiting. Defaults to
+      5; raise it for environments with strict API rate limits.
+  allow_empty:
+    type: string
+    required: false
+    env: TENABLE_ALLOW_EMPTY
+    description: >-
+      "true" to accept a report with no hosts or no findings, which gives a CSV
+      with only the header row. Off by default: an empty report processed with
+      a cycle close resolves every open issue.
+
+issue_report:
+  assessment_type: VULNERABILITY
+  title: Tenable Vulnerability Scan (CSV)

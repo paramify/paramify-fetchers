@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import sys
 import time
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
@@ -34,6 +35,9 @@ def load():
 
 
 tenable = load()
+# The fetcher's own code is in fetchers/tenable/_shared/tenable_export.py; the
+# clock, page size and retry count to patch live there.
+shared = sys.modules["tenable_export"]
 
 
 class Resp:
@@ -112,7 +116,7 @@ class FakeTenable:
 @pytest.fixture
 def fake(monkeypatch, tmp_path):
     f = FakeTenable()
-    monkeypatch.setattr(tenable.requests, "request", f)
+    monkeypatch.setattr(shared.requests, "request", f)
     # A fake clock that sleeping advances, so a polling bug fails fast instead of hanging.
     clock = [0.0]
 
@@ -120,8 +124,8 @@ def fake(monkeypatch, tmp_path):
         f.calls.append({"method": "SLEEP", "path": seconds})
         clock[0] += seconds
 
-    monkeypatch.setattr(tenable, "_sleep", sleep)
-    monkeypatch.setattr(tenable, "_monotonic", lambda: clock[0])
+    monkeypatch.setattr(shared, "_sleep", sleep)
+    monkeypatch.setattr(shared, "_monotonic", lambda: clock[0])
     for key in ("TENABLE_API_BASE_URL", "TENABLE_MAX_SCAN_AGE_DAYS", "TENABLE_EXPORT_WAIT_SECONDS",
                 "TENABLE_EXPORT_POLL_SECONDS", "TENABLE_ALLOW_EMPTY", "TENABLE_TIME_ZONE",
                 "TENABLE_HISTORY_TODAY_ONLY", "TENABLE_SSL_VERIFY"):
@@ -166,7 +170,7 @@ def test_export_is_pinned_to_the_newest_completed_run(fake, tmp_path):
 
 def test_history_oldest_first_reads_every_page(fake, tmp_path, monkeypatch):
     # If Tenable ignores the sort, the newest run is on the last page.
-    monkeypatch.setattr(tenable, "HISTORY_PAGE_SIZE", 2)
+    monkeypatch.setattr(shared, "HISTORY_PAGE_SIZE", 2)
     pages = {0: [run(1, days_ago=30), run(2, days_ago=20)], 2: [run(3, days_ago=3)]}
     fake.set("GET", f"/scans/{SCAN}/history",
              lambda params: Resp(body={"history": pages[params["offset"]], "pagination": {"total": 3}}))
@@ -177,7 +181,7 @@ def test_history_oldest_first_reads_every_page(fake, tmp_path, monkeypatch):
 
 
 def test_history_newest_first_stops_after_one_page(fake, tmp_path, monkeypatch):
-    monkeypatch.setattr(tenable, "HISTORY_PAGE_SIZE", 2)
+    monkeypatch.setattr(shared, "HISTORY_PAGE_SIZE", 2)
     fake.set("GET", f"/scans/{SCAN}/history",
              Resp(body={"history": [run(9, days_ago=1), run(8, days_ago=8)], "pagination": {"total": 300}}))
     assert tenable.main() == 0
@@ -187,7 +191,7 @@ def test_history_newest_first_stops_after_one_page(fake, tmp_path, monkeypatch):
 def test_newest_first_page_without_a_completed_run_reads_on(fake, tmp_path, monkeypatch):
     # Page 1 is in order but holds only aborted and running runs: the newest
     # completed run is on page 2, so stopping after page 1 would fail the run.
-    monkeypatch.setattr(tenable, "HISTORY_PAGE_SIZE", 2)
+    monkeypatch.setattr(shared, "HISTORY_PAGE_SIZE", 2)
     pages = {0: [run(9, "running", days_ago=0.1), run(8, "aborted", days_ago=0.5)],
              2: [run(7, days_ago=2), run(6, days_ago=9)]}
     fake.set("GET", f"/scans/{SCAN}/history",
@@ -351,7 +355,7 @@ def test_429_every_time_is_rate_limited(fake, tmp_path):
     fake.set("GET", f"/scans/{SCAN}/history", Resp(429, text="slow down"))
     assert tenable.main() == 1
     assert status(tmp_path)["code"] == "rate_limited"
-    assert fake.paths().count(f"GET /scans/{SCAN}/history") == tenable.RETRIES + 1
+    assert fake.paths().count(f"GET /scans/{SCAN}/history") == shared.RETRIES + 1
 
 
 def test_long_retry_after_fails_instead_of_waiting(fake, tmp_path):
