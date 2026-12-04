@@ -141,6 +141,9 @@ schemas and the `paramify` CLI — not the internal code.
   0.8.0; `azure_front_door_origins` 0.8.3 → 0.9.0.
 
 ### Fixed
+- **`azure_dns_resolver_policy` 0.2.0 takes `resource_inclusions` and `tag:` patterns, like every other Azure
+  fetcher with `resource_exclusions`.** It merged after the change that added them to the others, so a platform-wide
+  `resource_inclusions` did not reach it and `paramify manifest exclude azure …` refused every pattern.
 - **Azure Monitor fired alerts (0.2.3)** attempts the read-only alert list, summary and history even when
   `Microsoft.AlertsManagement` reports `NotRegistered`. Some subscriptions can read existing alerts in this state.
   A resource-scoped history that returns 404 is tried at its resource-group scope. History requests still
