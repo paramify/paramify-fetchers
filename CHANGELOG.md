@@ -534,7 +534,7 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
-- **`wiz_attack_surface_findings` 0.2.0 no longer reports an undateable finding as one inside its remediation
+- **`wiz_attack_surface_findings` 0.1.1 no longer reports an undateable finding as one inside its remediation
   window.** `slim()` reads `firstSeenAt` or `createdAt`; with neither available `age_days` was `None`, and
   `summarize()` compared `(age_days or 0) > window`, so a finding nobody could date never counted as past its
   window and `open_past_window_by_severity` stayed empty. The `PUBLISHED` fallback selection — the one used when the

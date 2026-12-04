@@ -1,5 +1,5 @@
 name: wiz_attack_surface_findings
-version: 0.2.0
+version: 0.1.1
 description: >-
   Summarizes Wiz Attack Surface Management findings on internet-facing
   endpoints and web applications by severity, rule, technology and age. NOT
