@@ -703,3 +703,17 @@ def test_sql_backups_unread_failover_history_leaves_unmatched_patterns_null(monk
     code, evidence = run_sql(monkeypatch, tmp_path, backups, PATTERNS, activity=DENIED)
     assert evidence["summary"]["resource_exclusion_patterns_unmatched"] is None
     assert "matched nothing" not in caplog.text
+
+
+# Harnesses for the resource_inclusions checks, one per fetcher.
+
+def run_sql_configuration(monkeypatch, tmp_path, patterns):
+    return run_sql(monkeypatch, tmp_path, configuration, patterns)
+
+
+def run_sql_backups(monkeypatch, tmp_path, patterns):
+    return run_sql(monkeypatch, tmp_path, backups, patterns)
+
+
+def run_sql_encryption(monkeypatch, tmp_path, patterns):
+    return run_sql(monkeypatch, tmp_path, encryption, patterns)

@@ -1,0 +1,22 @@
+key: jira_incidents_report_deadlines_parseable
+name: 'Jira Incidents: Report Due Times Parseable'
+type: AUTOMATED
+role: configuration
+source: paramify
+statement: >-
+  Every report due time (initial report, next update, final report) and the report time compared
+  with it could be parsed, so each deadline check could run (no report_deadline_unparseable
+  finding). Counts the findings rollup, so it passes when no incident was collected;
+  jira_incident_findings_rollup_present proves the rollup was there to read. Does NOT assert that
+  any report was on time.
+regex: '"report_deadline_unparseable":\s*[1-9]'
+rules_summary: MATCH_COUNT EQUALS 0
+validation_rules:
+- regexOperation:
+    type: MATCH_COUNT
+  criteria: EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+evidence_sets:
+- EVD-JIRA-INCIDENT-POSTMORTEMS

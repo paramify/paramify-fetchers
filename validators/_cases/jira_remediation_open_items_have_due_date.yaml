@@ -1,0 +1,33 @@
+validator: jira_remediation_open_items_have_due_date
+cases:
+  - name: compliant
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"complete": true, "due_date_known": true}, "summary": {"total": 4, "open": 2, "closed": 2, "open_overdue": 0, "open_unassigned": 0, "open_without_due_date": 0, "open_due_date_unparseable": 0, "closed_after_due_date": 0, "risk_accepted": null}, "items": []}}'
+  - name: open_item_without_due_date
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"complete": true, "due_date_known": true}, "summary": {"total": 4, "open": 2, "closed": 2, "open_overdue": 0, "open_unassigned": 0, "open_without_due_date": 1, "open_due_date_unparseable": 0, "closed_after_due_date": 0, "risk_accepted": null}, "items": []}}'
+  - name: due_date_unparseable
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"complete": true, "due_date_known": true}, "summary": {"total": 4, "open": 2, "closed": 2, "open_overdue": 0, "open_unassigned": 0, "open_without_due_date": 0, "open_due_date_unparseable": 1, "closed_after_due_date": 0, "risk_accepted": null}, "items": []}}'
+  - name: empty_selection
+    expect: PASS
+    note: 'jira_remediation_open_items_assigned and jira_remediation_no_open_items_overdue fail an empty selection.'
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"complete": true, "due_date_known": true}, "summary": {"total": 0, "open": 0, "closed": 0, "open_overdue": 0, "open_unassigned": 0, "open_without_due_date": 0, "open_due_date_unparseable": 0, "closed_after_due_date": 0, "risk_accepted": null}, "items": []}}'
+  - name: due_date_field_unresolved
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"complete": true, "due_date_known": false}, "summary": {"total": 4, "open": 2, "closed": 2, "open_overdue": null, "open_unassigned": 0, "open_without_due_date": null, "open_due_date_unparseable": null, "closed_after_due_date": null, "risk_accepted": null}, "items": []}}'
+  - name: summary_null_search_incomplete
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"complete": true, "due_date_known": true}, "summary": {"total": null, "open": null, "closed": null, "open_overdue": null, "open_unassigned": null, "open_without_due_date": null, "open_due_date_unparseable": null, "closed_after_due_date": null, "risk_accepted": null}, "items": []}}'
+  - name: key_renamed_upstream
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"complete": true, "due_date_known": true}, "summary": {"total": 4, "open": 2, "closed": 2, "open_overdue": 0, "open_unassigned": 0, "open_missing_due_date": 0, "open_due_date_unparseable": 0, "closed_after_due_date": 0, "risk_accepted": null}, "items": []}}'
+  - name: new_summary_key_inserted
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"complete": true, "due_date_known": true}, "summary": {"total": 4, "open": 2, "closed": 2, "open_overdue": 0, "open_unassigned": 0, "open_without_due_date": 0, "open_due_today": 0, "open_due_date_unparseable": 0, "closed_after_due_date": 0, "risk_accepted": null}, "items": []}}'
+  - name: scaled_compliant
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"complete": true, "due_date_known": true}, "summary": {"total": 40, "open": 20, "closed": 20, "open_overdue": 0, "open_unassigned": 0, "open_without_due_date": 0, "open_due_date_unparseable": 0, "closed_after_due_date": 0, "risk_accepted": null}, "items": []}}'
+  - name: scaled_one_without_due_date
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"complete": true, "due_date_known": true}, "summary": {"total": 40, "open": 20, "closed": 20, "open_overdue": 0, "open_unassigned": 0, "open_without_due_date": 1, "open_due_date_unparseable": 0, "closed_after_due_date": 0, "risk_accepted": null}, "items": []}}'
