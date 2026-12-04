@@ -129,8 +129,8 @@ def env_groups(
     as unset, in its layer order, and refused ones (a secret's name, a
     non-string field, part of a value) are not; a config variable is required
     when its field is required and no layer gives it a value. A pattern list's
-    variable is written commented out, so it stays unset until filled in (`none`
-    for no patterns), and a target value's variable is required. Secrets through
+    variable is written commented out: left unset it means no patterns, which
+    the run notes. A target value's variable is required. Secrets through
     secret_resolver's rules, on the entry, or on each target for a per_target
     secret. Passthrough as _build_env computes it, per fetcher. A config
     field's own `env` name is not here: the runner sets it for the fetcher, and
@@ -203,16 +203,16 @@ def env_groups(
                         f"{k.replace('_', ' ')} for {entry.use} target {i}", True, entry.use)
 
         merged = merged_config(f, spec, platform_cfg, entry, environ={})
+        for field_name, (env, _) in merged.no_patterns.items():
+            # Commented: left unset, the list holds no patterns, and the run says so in a note.
+            where = entry.use if field_name in entry.config else f"the {pcat} fetchers"
+            what = _note(merged.schema[field_name].description, f"{field_name.replace('_', ' ')} for {where}", False,
+                         None)
+            add(cat, env, None, "", False, entry.use,
+                note=f"{what.removesuffix(' - optional')} - patterns, comma-separated; left unset, it means no patterns")
         for field_name, env in merged.unset:
             fdef = merged.schema.get(field_name)
             where = entry.use if field_name in entry.config else f"the {pcat} fetchers"
-            if fdef is not None and fdef.type == patterns.TYPE:
-                # Commented, so an untouched placeholder stays unset and fails the run; `VAR=none` means no patterns.
-                what = _note(fdef.description, f"{field_name.replace('_', ' ')} for {where}", False, None)
-                what = what.removesuffix(" - optional")
-                add(cat, env, None, "", False, entry.use,
-                    note=f"{what} - patterns, comma-separated; unset or empty fails the run, {env}=none means none")
-                continue
             required = bool(fdef and fdef.required and field_name not in merged.values)
             add(cat, env, fdef.description if fdef else None, f"{field_name.replace('_', ' ')} for {where}", required,
                 entry.use)

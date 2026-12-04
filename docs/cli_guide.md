@@ -232,9 +232,9 @@ doesn't map yet. It never contains a value.
   maps its secrets to (`set-secret ... OKTA_PROD_TOKEN`, a token per target),
   `${env:}` references in config values, pattern lists and target fields,
   and the passthrough variables of the category and of `run.platforms`
-  (optional). A pattern list's variable is written commented out, so it stays
-  unset (and the run fails) until you fill it in, with `none` for no patterns;
-  a target field's is required. A required secret the
+  (optional). A pattern list's variable is written commented out; left unset,
+  the list has no patterns, and the run notes that. A target field's variable
+  is required. A required secret the
   manifest does not map yet is listed apart, with how to map it
   (`paramify manifest set-secret`, or a line under a target's `secrets:`):
   a run stops on it whatever `.env` holds. A config field's own `env` name is not listed; the

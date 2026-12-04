@@ -179,9 +179,10 @@ first when several edits are involved.
 - Mixing a pattern list's patterns with a `${env:VAR}`, or putting a reference
   inside a pattern. A list is either its patterns in the manifest (with reasons)
   or one whole `${env:VAR}` whose variable holds them comma-separated (no
-  reasons; `none` for no patterns); the runner refuses a mix. A whole reference
-  is the way to keep identifying values out of a publishable manifest: don't
-  move one back into the manifest. Unset or empty, it fails the run.
+  reasons); the runner refuses a mix. A whole reference is the way to keep
+  identifying values out of a publishable manifest: don't move one back into
+  the manifest. Unset, empty or `none`, it means no patterns, and `validate`
+  and the run note it.
 - Setting a pattern list through the fetcher's own `env:` variable in `.env`
   or the shell. The runner sets that one itself and never reads it from the
   environment; name your own variable in a reference instead.

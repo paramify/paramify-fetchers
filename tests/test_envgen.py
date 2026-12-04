@@ -322,7 +322,7 @@ def test_a_pattern_list_variable_is_commented_and_a_target_variable_is_required(
     azure = {v.name: v for g in groups_for(entry, "azure_alert_rules", platforms=platforms) for v in g.vars}
     assert not azure["KV_EXCLUSIONS"].required and not azure["AZURE_RESOURCE_EXCLUSIONS"].required
     assert azure["KV_EXCLUSIONS"].note.endswith(
-        " - patterns, comma-separated; unset or empty fails the run, KV_EXCLUSIONS=none means none")
+        " - patterns, comma-separated; left unset, it means no patterns")
     assert azure["AZURE_SUBSCRIPTION_PRODUCTION"].required
     result = merge(tmp_path / ".env", groups_for(entry, "azure_alert_rules", platforms=platforms))
     lines = (tmp_path / ".env").read_text().splitlines()

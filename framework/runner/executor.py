@@ -273,6 +273,7 @@ class MergedConfig(NamedTuple):
     unset: List[Tuple[str, str]]    # (field, VAR) for every reference whose variable was unset or empty
     errors: Dict[str, str]          # per field: a reference the runner refuses
     referenced: Dict[str, str]      # per value read from a reference: the reference as written
+    no_patterns: Dict[str, Tuple[str, str]]  # per referenced pattern list with no patterns: (VAR, its held_state)
 
 
 def secret_env_vars(fetchers: Iterable[Fetcher], platform_specs: Iterable[PlatformSpec],
@@ -305,9 +306,9 @@ def merged_config(
     variable whose name looks like a credential's or that holds a secret (this
     fetcher's, or any in `secret_vars`, see secret_env_vars), which is never resolved.
     A patterns field's value is checked against the prefixes it declares. It may be one whole ${env:VAR}
-    reference holding the patterns comma-separated, checked the same way once read. Its unset or empty variable is
-    an error, never the next value down; `none` means no patterns, and the value is then "" (see
-    patterns.held_state). Any other field refuses a list or a map.
+    reference holding the patterns comma-separated, checked the same way once read. A variable that is unset, empty,
+    only separators or `none` means no patterns, never the next value down: the value is then "", as an empty list
+    would be, and no_patterns records which (see patterns.held_state). Any other field refuses a list or a map.
     Only this fetcher's fields and the issue-report keys the manifest
     carries undeclared are resolved; any other key (a sibling fetcher's, or a
     stale one) passes through as written. Extracted from _apply_config so callers that need a resolved value
@@ -329,6 +330,7 @@ def merged_config(
     unset: List[Tuple[str, str]] = []
     errors: Dict[str, str] = {}
     referenced: Dict[str, str] = {}
+    no_patterns: Dict[str, Tuple[str, str]] = {}
     for name in dict.fromkeys([*schema, *platform_values, *entry.config]):
         fdef = schema.get(name) or ConfigField(name=name)
         resolved = name in schema or name in UNDECLARED_KEYS
@@ -343,17 +345,13 @@ def merged_config(
                     errors[name] = (f"config '{name}' reads ${{env:{var}}}, which holds a secret; "
                                     f"config references can't read secrets")
                 elif var:
-                    # Unset or empty is an error, never the next value down: a list that didn't arrive must not
-                    # widen the scope. Only the word none means no patterns.
+                    # Unset, empty or none is no patterns, as an empty list is; an entry's own still replaces the
+                    # platform's. The notes say which, so it is never silent.
                     held = patterns.read(var, environ)
                     state = patterns.held_state(held)
-                    if state in ("unset", "empty"):
-                        unset.append((name, var))
-                        hint = patterns.UNSET_HINT if state == "unset" else patterns.EMPTY_HINT
-                        errors[name] = (f"config '{name}' reads ${{env:{var}}}, which is "
-                                        f"{'unset' if state == 'unset' else 'set but empty'}; {hint.format(var=var)}")
-                    elif state == "none":
+                    if state != "patterns":
                         referenced[name], value = value, ""
+                        no_patterns[name] = (var, state)
                     else:
                         referenced[name], value = value, held
                         # Checked pattern by pattern, so a reference inside the variable is refused, never read.
@@ -390,7 +388,7 @@ def merged_config(
                         errors[name] = f"config '{name}': {e}"
             values[name], sources[name] = value, source
             break
-    return MergedConfig(schema, values, sources, unset, errors, referenced)
+    return MergedConfig(schema, values, sources, unset, errors, referenced, no_patterns)
 
 
 def config_patterns(merged: MergedConfig) -> Optional[Dict[str, List[dict]]]:
@@ -981,15 +979,12 @@ def _emit_notes(
 
 
 def _emit_config_notes(merged: MergedConfig, on_note: Optional[Callable[[str], None]]) -> None:
-    """Say which config ${env:} references were unset and what applied instead, and which pattern lists a reference
-    set to `none`. An unset pattern-list reference is left out: nothing applies instead, and the entry fails on it."""
+    """Say which config ${env:} references were unset and what applied instead, and which pattern lists hold no
+    patterns because their reference's variable is unset, empty or none."""
     if on_note is None:
         return
-    for name, ref in merged.referenced.items():
-        # A referenced list whose value is "" can only have read `none` (an empty variable is an error).
-        fdef = merged.schema.get(name)
-        if fdef is not None and fdef.type == patterns.TYPE and merged.values.get(name) == "":
-            on_note(f"{name} reads {ref.strip()}, which is none: no patterns.")
+    for name, (var, state) in merged.no_patterns.items():
+        on_note(f"{name}: {patterns.no_patterns(var, state)}.")
     unset = [(name, var) for name, var in merged.unset if name not in merged.errors]
     if not unset:
         return

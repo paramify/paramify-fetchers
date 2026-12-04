@@ -197,43 +197,27 @@ def test_a_referenced_list_reaches_the_fetcher_as_the_same_string(tmp_path, monk
     assert secrets == set()  # not masked: the patterns go into the evidence metadata anyway
 
 
-def test_an_unset_referenced_list_fails_and_never_falls_back_to_the_platform_list(tmp_path, monkeypatch):
-    monkeypatch.delenv("MY_PATTERNS", raising=False)
+NO_PATTERNS = [(None, "unset"), ("", "empty"), ("   ", "empty"), (" , ,", "empty"), ("none", "none"),
+               (" NONE ", "none"), ("None", "none")]
+
+
+def hold(monkeypatch, var, held):
+    monkeypatch.setenv(var, "x" if held is None else held)  # set first, so the undo removes it either way
+    if held is None:
+        monkeypatch.delenv(var)
+
+
+@pytest.mark.parametrize("held, state", NO_PATTERNS)
+def test_an_entrys_referenced_list_holding_no_patterns_replaces_the_platform_list_and_the_run_says_so(
+        tmp_path, monkeypatch, held, state):
+    # A missing CI secret or a compose ${X} left unset arrives as one of these: it runs with no patterns, and the note
+    # is how it shows.
+    hold(monkeypatch, "MY_PATTERNS", held)
     platform = PlatformConfig(config={"exclusions": ["rg:platform"]})
     merged = merged_config(fetcher(tmp_path), None, platform, REF)
-    assert merged.errors["exclusions"] == (
-        "config 'exclusions' reads ${env:MY_PATTERNS}, which is unset; a list that isn't set fails the run rather "
-        "than run without its patterns; set MY_PATTERNS in .env or the environment to the patterns, comma-separated, "
-        "or to none for no patterns")
-    assert merged.unset == [("exclusions", "MY_PATTERNS")]
-    with pytest.raises(RuntimeError, match=re.escape("t_fetcher: config 'exclusions' reads ${env:MY_PATTERNS}")):
-        _apply_config({}, fetcher(tmp_path), None, platform, REF)
-    notes: list = []
-    with pytest.raises(RuntimeError):
-        run_entry(fetcher(tmp_path), REF, tmp_path / "out", None, platform, on_note=notes.append)
-    assert notes == []  # no "uses the platform value" note: nothing applies instead
-
-
-@pytest.mark.parametrize("held", ["", "   ", " , ,"])
-def test_an_exported_empty_referenced_list_fails_and_never_falls_back(tmp_path, monkeypatch, held):
-    # Such as a CI secret that is missing, or a compose ${X} left unset: it can't be told from an intended "none".
-    monkeypatch.setenv("MY_PATTERNS", held)
-    platform = PlatformConfig(config={"exclusions": ["rg:platform"]})
-    merged = merged_config(fetcher(tmp_path), None, platform, REF)
-    assert merged.errors["exclusions"] == (
-        "config 'exclusions' reads ${env:MY_PATTERNS}, which is set but empty; write MY_PATTERNS=none for no "
-        "patterns; an empty value fails the run, as it may be one that never arrived")
-    assert merged.unset == [("exclusions", "MY_PATTERNS")]
-    with pytest.raises(RuntimeError, match="which is set but empty"):
-        _apply_config({}, fetcher(tmp_path), None, platform, REF)
-
-
-@pytest.mark.parametrize("held", ["none", " NONE ", "None"])
-def test_none_means_no_patterns_and_the_run_says_so(tmp_path, monkeypatch, held):
-    monkeypatch.setenv("MY_PATTERNS", held)
-    platform = PlatformConfig(config={"exclusions": ["rg:platform"]})
-    merged = merged_config(fetcher(tmp_path), None, platform, REF)
-    assert merged.errors == {} and merged.values["exclusions"] == ""
+    assert (merged.errors, merged.unset) == ({}, [])
+    assert (merged.values["exclusions"], merged.sources["exclusions"]) == ("", "entry")
+    assert merged.no_patterns == {"exclusions": ("MY_PATTERNS", state)}
     env: dict = {}
     _apply_config(env, fetcher(tmp_path), None, platform, REF)
     assert env == {"EXCLUSIONS": ""}
@@ -241,10 +225,46 @@ def test_none_means_no_patterns_and_the_run_says_so(tmp_path, monkeypatch, held)
     notes: list = []
     [result] = run_entry(fetcher(tmp_path), REF, tmp_path / "out", None, platform, on_note=notes.append)
     assert result.exit_code == 0 and result.config_patterns is None
-    assert notes == ["exclusions reads ${env:MY_PATTERNS}, which is none: no patterns."]
+    assert notes == [f"exclusions: no patterns (${{env:MY_PATTERNS}} is {state})."]
 
 
-def test_dotenv_empty_or_commented_fails_and_none_there_means_no_patterns(tmp_path, monkeypatch):
+@pytest.mark.parametrize("held, state", NO_PATTERNS)
+def test_a_referenced_platform_list_holding_no_patterns_gives_none_to_the_entries_taking_it(
+        tmp_path, monkeypatch, held, state):
+    hold(monkeypatch, "PLATFORM_PATTERNS", held)
+    platform = PlatformConfig(config={"exclusions": "${env:PLATFORM_PATTERNS}"})
+    merged = merged_config(fetcher(tmp_path), None, platform, ManifestEntry(use="x"))
+    assert (merged.errors, merged.values["exclusions"], merged.sources["exclusions"]) == ({}, "", "platform")
+    (tmp_path / "fetcher.py").write_text(WRITES_ONE_FILE)
+    notes: list = []
+    [result] = run_entry(fetcher(tmp_path), ManifestEntry(use="x"), tmp_path / "out", None, platform,
+                         on_note=notes.append)
+    assert result.exit_code == 0 and result.config_patterns is None
+    assert notes == [f"exclusions: no patterns (${{env:PLATFORM_PATTERNS}} is {state})."]
+
+
+def test_the_tui_flags_a_referenced_list_holding_no_patterns(monkeypatch):
+    pytest.importorskip("textual", reason="TUI tests need the 'tui' extra")
+    from rich.console import Console
+
+    from framework.tui import render
+
+    use = "azure_key_vault_configuration"
+    entry = {"use": use, "config": {"resource_exclusions": "${env:KV_EXCLUSIONS}"}}
+    m = {"run": {"fetchers": [entry]}}
+    for held, state in ((None, "unset"), ("", "unset"), ("none", "set"), ("rg:a", "set")):
+        hold(monkeypatch, "KV_EXCLUSIONS", held)
+        view = api.effective_config(m, [use], REPO_ROOT)[use]
+        field = next(f for f in view if f["name"] == "resource_exclusions")
+        assert (field["reference"], field["reference_state"]) == ("${env:KV_EXCLUSIONS}", state)
+    hold(monkeypatch, "KV_EXCLUSIONS", None)
+    console = Console(width=200, record=True)
+    console.print(render.entry_detail({"name": use, "secrets": [], "config": []}, entry,
+                                      config_view=api.effective_config(m, [use], REPO_ROOT)[use]))
+    assert "${env:KV_EXCLUSIONS}  (unset)  → no patterns" in console.export_text()
+
+
+def test_dotenv_empty_or_commented_or_none_means_no_patterns_and_says_which(tmp_path, monkeypatch):
     monkeypatch.setattr(api, "_FILLED_FROM_DOTENV", set())
     for var in ("MY_PATTERNS", "OTHER_PATTERNS"):
         monkeypatch.setenv(var, "x")  # so the undo also removes what refresh_env sets below
@@ -254,13 +274,15 @@ def test_dotenv_empty_or_commented_fails_and_none_there_means_no_patterns(tmp_pa
     assert "MY_PATTERNS" not in os.environ  # refresh_env still copies no empty value
     assert patterns.read("MY_PATTERNS") == "" and patterns.read("OTHER_PATTERNS") is None
     assert patterns.read("MY_PATTERNS", {}) is None  # an explicit environ is read alone
-    assert "which is set but empty" in merged_config(fetcher(tmp_path), None, None, REF).errors["exclusions"]
+    assert merged_config(fetcher(tmp_path), None, None, REF).no_patterns == {"exclusions": ("MY_PATTERNS", "empty")}
     other = ManifestEntry(use="x", config={"exclusions": "${env:OTHER_PATTERNS}"})
-    assert "which is unset" in merged_config(fetcher(tmp_path), None, None, other).errors["exclusions"]
+    assert merged_config(fetcher(tmp_path), None, None, other).no_patterns == {
+        "exclusions": ("OTHER_PATTERNS", "unset")}
     (tmp_path / ".env").write_text("MY_PATTERNS=none\n")
     api.refresh_env(tmp_path)
     merged = merged_config(fetcher(tmp_path), None, None, REF)
-    assert merged.errors == {} and merged.values["exclusions"] == ""
+    assert (merged.errors, merged.values["exclusions"]) == ({}, "")
+    assert merged.no_patterns == {"exclusions": ("MY_PATTERNS", "none")}
 
 
 @pytest.mark.parametrize("held, problem", [
@@ -402,6 +424,18 @@ def test_a_referenced_target_runs_exactly_like_a_literal_one(tmp_path, monkeypat
     assert [r.exit_code == 0 for r in concurrent] == [True, True, False]
 
 
+@pytest.mark.parametrize("held", ["", "   "])
+def test_a_target_reading_an_empty_variable_fails_unlike_a_pattern_list(tmp_path, monkeypatch, held):
+    f = dataclasses.replace(fetcher(tmp_path, other=ConfigField(name="other")), supports_targets=True,
+                            target_schema={"sub": TargetField(name="sub", type="string", env="SUB")})
+    (tmp_path / "fetcher.py").write_text(TARGET_FETCHER_PY)
+    monkeypatch.setenv("SUB_EMPTY", held)
+    [result] = run_entry(f, ManifestEntry(use="x", targets=[TargetInstance({"sub": "${env:SUB_EMPTY}"}, {})]),
+                         tmp_path / "out")
+    assert (result.exit_code != 0, result.error_code) == (True, "runner_setup_failed")
+    assert result.error.endswith("target sub reads ${env:SUB_EMPTY}, which is unset or empty")
+
+
 def test_the_run_refuses_a_target_reading_another_entrys_secret(tmp_path, monkeypatch):
     # A scheduled run never calls validate, so the runner's own guard is all that keeps the token out of the target
     # label, the file name and the evidence metadata.
@@ -482,17 +516,15 @@ def test_a_pattern_one_fetcher_refuses_fails_validate_for_that_fetcher():
         "this field takes no prefixes (for azure_dns_configuration)"]
 
 
-def test_an_unset_platform_reference_is_one_error_naming_the_variable(monkeypatch):
-    monkeypatch.delenv("AZURE_RESOURCE_EXCLUSIONS", raising=False)
+@pytest.mark.parametrize("held, state", NO_PATTERNS)
+def test_a_platform_reference_holding_no_patterns_validates_with_a_note_saying_which(monkeypatch, held, state):
+    hold(monkeypatch, "AZURE_RESOURCE_EXCLUSIONS", held)
     m = manifest("azure_key_vault_configuration", "azure_alert_rules",
                  platform={"resource_exclusions": "${env:AZURE_RESOURCE_EXCLUSIONS}"})
-    [error] = api.validate(m, REPO_ROOT)
-    assert error.startswith("platforms.azure.config: config 'resource_exclusions' reads "
-                            "${env:AZURE_RESOURCE_EXCLUSIONS}, which is unset;")
-    assert error.endswith("(for azure_key_vault_configuration, azure_alert_rules)")
-    [note] = api.validate_notes(m, REPO_ROOT)
-    assert note.startswith("platforms.azure.config.resource_exclusions (${env:AZURE_RESOURCE_EXCLUSIONS}, unset) "
-                           "applies to 2 of 2")
+    assert api.validate(m, REPO_ROOT) == []
+    assert api.validate_notes(m, REPO_ROOT) == [
+        f"platforms.azure.config.resource_exclusions (no patterns: ${{env:AZURE_RESOURCE_EXCLUSIONS}} is {state}) "
+        f"applies to 2 of 2 azure entries: azure_key_vault_configuration, azure_alert_rules"]
 
 
 def test_a_set_platform_reference_validates_and_an_entry_list_still_replaces_it(monkeypatch):
@@ -514,26 +546,15 @@ def test_a_set_platform_reference_validates_and_an_entry_list_still_replaces_it(
         "resource_exclusions"] for e in parsed.entries}
     assert got == {"azure_key_vault_configuration": "rg:kv-only", "azure_alert_rules": ["rg:own"],
                    "azure_storage_encryption_status": "location:regioneast,rg:rg-out"}
-    # Unset, the entry's own reference fails that entry; the platform list doesn't stand in for it.
+    # Unset, the entry's own reference holds no patterns; the platform list doesn't stand in for it.
     monkeypatch.delenv("KV_EXCLUSIONS")
-    [error] = api.validate(m, REPO_ROOT)
-    assert error.startswith("azure_key_vault_configuration: config 'resource_exclusions' reads ${env:KV_EXCLUSIONS}")
-
-
-def test_an_empty_reference_fails_validate_and_none_is_valid_with_a_note(monkeypatch):
-    m = manifest("azure_key_vault_configuration", platform={"resource_exclusions": "${env:AZURE_RESOURCE_EXCLUSIONS}"})
-    monkeypatch.setenv("AZURE_RESOURCE_EXCLUSIONS", "")
-    [error] = api.validate(m, REPO_ROOT)
-    assert error.startswith("platforms.azure.config: config 'resource_exclusions' reads "
-                            "${env:AZURE_RESOURCE_EXCLUSIONS}, which is set but empty; write "
-                            "AZURE_RESOURCE_EXCLUSIONS=none for no patterns")
-    assert api.validate_notes(m, REPO_ROOT)[0].startswith(
-        "platforms.azure.config.resource_exclusions (${env:AZURE_RESOURCE_EXCLUSIONS}, set but empty) applies")
-    monkeypatch.setenv("AZURE_RESOURCE_EXCLUSIONS", "none")
     assert api.validate(m, REPO_ROOT) == []
-    assert api.validate_notes(m, REPO_ROOT) == [
-        "platforms.azure.config.resource_exclusions (no patterns: ${env:AZURE_RESOURCE_EXCLUSIONS} is none) "
-        "applies to 1 of 1 azure entries: azure_key_vault_configuration"]
+    assert api.validate_notes(m, REPO_ROOT)[1] == (
+        "azure_key_vault_configuration: config.resource_exclusions (no patterns: ${env:KV_EXCLUSIONS} is unset)")
+    parsed = api.manifest_loader.parse_manifest(m)
+    kv = next(e for e in parsed.entries if e.use == "azure_key_vault_configuration")
+    merged = merged_config(fetchers[kv.use], platforms["azure"], parsed.platforms["azure"], kv)
+    assert (merged.values["resource_exclusions"], merged.sources["resource_exclusions"]) == ("", "entry")
 
 
 def test_a_grammar_error_in_a_referenced_platform_list_fails_validate(monkeypatch):
@@ -594,8 +615,11 @@ def test_the_example_manifest_validates_and_notes_who_takes_the_platform_list(mo
     assert len(values) == 2
     for var in values:
         monkeypatch.delenv(var, raising=False)
+    # Unset, the referenced list holds no patterns and the referenced target fails.
     assert [e.split(" reads ")[1].split(",")[0] for e in api.validate(m, REPO_ROOT)] == [
-        "${env:AZURE_STORAGE_RESOURCE_EXCLUSIONS}", "${env:AZURE_SUBSCRIPTION_PRODUCTION}"]
+        "${env:AZURE_SUBSCRIPTION_PRODUCTION}"]
+    assert ("azure_storage_encryption_status: config.resource_exclusions (no patterns: "
+            "${env:AZURE_STORAGE_RESOURCE_EXCLUSIONS} is unset)") in api.validate_notes(m, REPO_ROOT)
     for var, value in values.items():
         monkeypatch.setenv(var, value)
     assert api.validate(m, REPO_ROOT) == []
@@ -855,18 +879,20 @@ def test_validate_reads_a_reference_kept_in_dotenv(monkeypatch, tmp_path):
     api.add_target(m, "azure_key_vault_configuration", {"subscription_id": "${env:AZ_SUB}"})
     path = tmp_path / "m.yaml"
     path.write_text(json.dumps(m))  # JSON is YAML
-    for line, state in (("AZ_EXCL=", "set but empty"), ("# AZ_EXCL=", "unset")):
+    for line, state in (("AZ_EXCL=", "empty"), ("# AZ_EXCL=", "unset"), ("AZ_EXCL=none", "none")):
         (root / ".env").write_text(f"{line}\nAZ_SUB=0000\n")
         code, out = cli("validate", str(path))
-        assert code == 1 and out["errors"][0].startswith(
-            f"platforms.azure.config: config 'resource_exclusions' reads ${{env:AZ_EXCL}}, which is {state};")
-    (root / ".env").write_text("AZ_EXCL=none\nAZ_SUB=0000\n")
+        assert (code, out["errors"]) == (0, [])
+        assert out["notes"] == [
+            f"platforms.azure.config.resource_exclusions (no patterns: ${{env:AZ_EXCL}} is {state}) applies to 1 of "
+            f"1 azure entries: azure_key_vault_configuration",
+            "target values from ${env:}: AZ_SUB in 1 target"]
+    # A target's variable, unlike a list's, must be set.
+    monkeypatch.delenv("AZ_SUB")  # filled from .env above; refresh_env never takes a value back
+    (root / ".env").write_text("AZ_EXCL=rg:a\n# AZ_SUB=\n")
     code, out = cli("validate", str(path))
-    assert (code, out["errors"]) == (0, [])
-    assert out["notes"] == [
-        "platforms.azure.config.resource_exclusions (no patterns: ${env:AZ_EXCL} is none) applies to 1 of 1 "
-        "azure entries: azure_key_vault_configuration",
-        "target values from ${env:}: AZ_SUB in 1 target"]
+    assert (code, out["errors"]) == (1, [
+        "azure_key_vault_configuration target[0]: subscription_id reads ${env:AZ_SUB}, which is unset or empty"])
 
 
 def test_set_platform_config_writes_a_patterns_field_as_a_list(m_path):

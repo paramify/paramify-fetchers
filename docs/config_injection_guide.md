@@ -192,13 +192,18 @@ AZURE_SUBSCRIPTION_PRODUCTION=00000000-0000-0000-0000-000000000001
 Name your own variable, not the one the fetcher reads (`describe` lists that
 as `env=`): the runner sets that one for the fetcher itself.
 
-**An unset or empty reference fails, so a list that didn't arrive never widens
-the scope.** `validate` names the variable, and the run fails that entry (or,
-for a target, that target). That covers `BOUNDARY_EXCLUSIONS=` in `.env` and
-an exported empty variable alike, such as a CI secret that is missing. For no
-patterns, write `BOUNDARY_EXCLUSIONS=none`; `validate` and the run both note
-it. `paramify env --write` writes a pattern list's line commented out, so it
-stays unset until you fill it in.
+**A pattern list whose variable is unset, empty or `none` has no patterns,**
+just like an empty list in the manifest. `validate` and the run each print a
+note that says which, such as
+`resource_exclusions: no patterns (${env:BOUNDARY_EXCLUSIONS} is unset)`.
+The note is how you'd spot a variable that never arrived, such as a missing
+CI secret or an unset compose `${X}`: that run goes ahead with no patterns.
+Write `VAR=none` to say "no patterns" on purpose. `paramify env --write`
+writes a pattern list's line commented out, so it means no patterns until
+you fill it in.
+
+**A target's variable must be set.** If it's unset or empty, `validate` names
+it and the run fails that target.
 
 Neither kind may read a secret's variable, but only names that look like a
 credential's and the secrets the catalog or the manifest's `secrets:` declare
@@ -209,8 +214,9 @@ so don't point a reference at one.
 holds with the same rules as a list in the manifest. `manifest exclude` and
 `unexclude` refuse a referenced list, and the TUI shows it read-only: edit the
 variable in `.env`. An entry's own list, written out or a reference, still
-replaces the platform's. In `metadata.config_patterns`, a pattern read from a
-reference has the source `env`.
+replaces the platform's, even when it has no patterns. In
+`metadata.config_patterns`, a pattern read from a reference has the source
+`env`.
 
 The values stay out of the manifest file, but run logs and evidence metadata
 still show them, so treat logs as private.
@@ -224,7 +230,8 @@ still show them, so treat logs as private.
 | `Secret reference ${env:…} could not be resolved` | Export that variable in the shell that runs `paramify`. |
 | `NOTE target selects AWS_PROFILE; ignored ambient credentials …` | Expected: a target's `profile:` overrides static AWS keys. Remove it to use them. |
 | `has the unknown prefix …` or `needs one of the prefixes …` | That list doesn't take the pattern. `paramify describe <fetcher>` shows what each list takes. |
-| `reads ${env:VAR}, which is unset` or `which is set but empty` (a pattern list), or `which is unset or empty` (a target) | Set `VAR` in `.env` or the environment. For a pattern list with no patterns, write `VAR=none`. |
+| `no patterns (${env:VAR} is unset)` or `is empty` when the list should have patterns | Set `VAR` in `.env` or the environment, comma-separated. |
+| `reads ${env:VAR}, which is unset or empty` (a target) | Set `VAR` in `.env` or the environment. |
 | `a pattern list is its patterns or one ${env:VAR} reference …, not both` | Move every pattern into the variable, or write them all in the manifest. |
 | `reads ${env:VAR}, so its patterns are kept in .env` from `manifest exclude` | Edit `VAR` in `.env`; paramify doesn't edit it. |
 | `resource inclusion pattern … matched nothing`, or `no … are in scope` | Check the tag's name and value on the resources; `resource_inclusion_patterns_unmatched` lists the patterns that matched nothing. |

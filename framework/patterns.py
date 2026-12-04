@@ -21,15 +21,12 @@ ITEM_KEYS = ("pattern", "reason")
 MIXED_REFUSAL = ("a pattern list is its patterns or one ${env:VAR} reference as the whole value, not both; "
                  "keep every pattern in the variable, comma-separated")
 PARTIAL_REFUSAL = "a ${env:} reference must be the whole value, not part of it"
-# The whole value, in any case, that a referenced list's variable holds for "no patterns". An empty variable fails
-# instead: a CI secret that is missing, or a compose ${X} left unset, arrives empty and must not widen the scope.
+# The whole value, in any case, that a referenced list's variable holds to say "no patterns" outright. Unset, empty
+# or only separators means no patterns too; each is reported as a validate note and a run note, never silent.
 NONE = "none"
-UNSET_HINT = ("a list that isn't set fails the run rather than run without its patterns; set {var} in .env or the "
-              "environment to the patterns, comma-separated, or to none for no patterns")
-EMPTY_HINT = "write {var}=none for no patterns; an empty value fails the run, as it may be one that never arrived"
 
 # Variables `.env` assigns an empty value (`VAR=`), recorded by api.refresh_env, so a pattern-list reference to one
-# is reported as set but empty rather than unset. Either way it fails.
+# is reported as empty rather than unset. Either way it holds no patterns.
 _EMPTY_IN_DOTENV: frozenset = frozenset()
 
 
@@ -171,7 +168,7 @@ def reference_problem(value: Any) -> Optional[str]:
 
 
 def set_dotenv_empty(names: Iterable[str]) -> None:
-    """Record the variables `.env` assigns an empty value, so a reference to one is reported as set but empty."""
+    """Record the variables `.env` assigns an empty value, so a reference to one is reported as empty."""
     global _EMPTY_IN_DOTENV
     _EMPTY_IN_DOTENV = frozenset(names)
 
@@ -187,13 +184,18 @@ def read(var: str, environ: Optional[Mapping[str, str]] = None) -> Optional[str]
 
 
 def held_state(held: Optional[str]) -> str:
-    """What a referenced list's variable holds (see read): "unset"; "empty", for nothing or only separators, which
-    fails like unset; "none", the word, for no patterns; or "patterns"."""
+    """What a referenced list's variable holds (see read): "patterns"; or, for no patterns, "unset", "empty" (nothing
+    or only separators) or "none" (the word)."""
     if held is None:
         return "unset"
     if held.strip().lower() == NONE:
         return "none"
     return "patterns" if parse(held)[0] else "empty"
+
+
+def no_patterns(var: str, state: str) -> str:
+    """Why a referenced list holds no patterns, for a note: "no patterns (${env:VAR} is unset)"."""
+    return f"no patterns (${{env:{var}}} is {state})"
 
 
 def count(value: Any) -> int:

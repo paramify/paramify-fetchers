@@ -50,10 +50,12 @@ schemas and the `paramify` CLI — not the internal code.
     change. A list that mixes patterns and references is refused, and so is a reference inside a pattern.
   - A string target field can be `${env:VAR}`, read at run time and used exactly as a literal value: in the
     fetcher's environment, the target label and the evidence metadata.
-  - An unset or empty reference fails `validate` and the run, naming the variable, so a list that didn't arrive (a
-    missing CI secret, an unset compose variable) never widens the scope. `VAR=none` means no patterns, and both
-    `validate` and the run note it; `paramify env --write` writes a pattern list's variable commented out. An empty
-    target variable fails that target. Neither may read a secret's variable.
+  - A pattern list whose variable is unset, empty or `none` has no patterns, like an empty list, and an entry's own
+    still replaces the platform's. `validate` and the run each note which, such as
+    `resource_exclusions: no patterns (${env:VAR} is unset)`. A variable that never arrives (a missing CI secret, an
+    unset compose variable) runs with no patterns, so those notes are how you'd notice. `paramify env --write` writes
+    a pattern list's variable commented out. An unset or empty target variable fails that target. Neither may read a
+    secret's variable.
   - `validate` reads `.env` as `run` does and notes how many patterns each referenced list holds, and which
     variables target values come from.
   - `metadata.config_patterns` gives a pattern read from a reference the source `env`.

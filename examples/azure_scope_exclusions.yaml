@@ -9,8 +9,9 @@
 # `metadata.config_patterns`. See docs/config_injection_guide.md.
 #
 # `paramify validate` checks each pattern against the prefixes its field takes, and
-# notes which entries take the platform list and which don't declare the field. An
-# unset or empty reference fails validate and the run; VAR=none means no patterns.
+# notes which entries take the platform list and which don't declare the field. A
+# referenced list whose variable is unset, empty or none has no patterns, and
+# validate and the run note it; a referenced target's variable must be set.
 
 run:
   output_dir: ./evidence

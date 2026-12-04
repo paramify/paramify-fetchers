@@ -1335,12 +1335,8 @@ def _held_patterns(value: Any) -> str:
         return f"{n} pattern{'' if n == 1 else 's'}"
     held = patterns.read(var)
     state = patterns.held_state(held)
-    if state == "unset":
-        return f"${{env:{var}}}, unset"
-    if state == "empty":
-        return f"${{env:{var}}}, set but empty"
-    if state == "none":
-        return f"no patterns: ${{env:{var}}} is none"
+    if state != "patterns":
+        return f"no patterns: ${{env:{var}}} is {state}"
     n = len(patterns.parse(held)[0])
     return f"{n} pattern{'' if n == 1 else 's'} from ${{env:{var}}}"
 
@@ -4405,7 +4401,8 @@ def effective_config(
     "platforms.<category>", "default", or None when nothing supplies it. When the
     value as written is a ${env:} reference, "reference" holds it and
     "reference_state" says "set", "unset" (value and source are then the next
-    value down, as at run time) or "invalid". "value" is what the runner injects,
+    value down, as at run time; a pattern list's holds no patterns instead) or
+    "invalid". "value" is what the runner injects,
     except that a value read from a reference is shown as the reference, never
     what it resolves to, and "value_from_env" is then True (see
     secret_resolver.view_runtime_value for the value itself). A field the category
@@ -4453,15 +4450,14 @@ def effective_config(
                 d["value_from_env"] = True
             d["source"] = labels.get(merged.sources.get(name, ""))
             # The value as written, when it is a reference: "set" when the runner resolves it,
-            # "unset" when the next value down applies (for a pattern list, unset or empty: nothing does, and the
-            # run fails),
+            # "unset" when the next value down applies (for a pattern list, unset or empty: it holds no patterns),
             # "invalid" when the runner refuses it.
             top_source, top = next(((label, v) for label, v in (("entry", entry_values.get(name)),
                                                                 ("platform", platform_values.get(name)),
                                                                 ("default", fdef.default)) if v is not None),
                                    (None, None))
             if is_env_ref_attempt(top) or is_partial_env_ref(top):
-                unset_list = fdef.type == patterns.TYPE and any(field == name for field, _ in merged.unset)
+                unset_list = merged.no_patterns.get(name, ("", ""))[1] in ("unset", "empty")
                 d["reference"] = top
                 d["reference_state"] = ("unset" if unset_list else "invalid" if name in merged.errors
                                         else "set" if merged.sources.get(name) == top_source else "unset")
@@ -4541,8 +4537,8 @@ def refresh_env(root: Path) -> List[str]:
     `validate` before they read anything.
 
     The variables .env assigns an explicit empty value (`VAR=`) are recorded
-    for pattern-list references only, so their error says "set but empty"
-    rather than "unset" (see patterns.read); both fail.
+    for pattern-list references only, so their note says "empty" rather than
+    "unset" (see patterns.read); either way the list holds no patterns.
     """
 
     path = env_file(root)

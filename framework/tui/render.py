@@ -368,7 +368,9 @@ def entry_detail(
                 if state == "set" and source != "entry":
                     value.append(f"  ({source})", style="dim")
                 elif state == "unset" and source:
-                    value.append(f"  → {c['value']} ({source})", style="dim")
+                    # A pattern list's unset reference holds no patterns; any other gives way to the next value down.
+                    shown = "no patterns" if c.get("value") == ref else f"{c['value']} ({source})"
+                    value.append(f"  → {shown}", style="dim")
                 rows.append((c["name"], value))
             elif source == "entry":
                 rows.append((c["name"], Text(_config_value(c), style=palette.FG)))
