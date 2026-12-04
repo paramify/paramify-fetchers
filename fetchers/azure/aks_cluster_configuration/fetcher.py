@@ -244,13 +244,15 @@ def trust_anchor(data: bytes, now: datetime) -> dict:
 
 
 def parse_approved_anchors(value: str | None) -> tuple[set[str] | None, list[str]]:
-    """SHA-256 fingerprints, hex with or without colons, any case; None when unset. Returns (set, invalid entries)."""
-    if value is None or not value.strip():
+    """SHA-256 fingerprints, hex with or without colons, any case; `none` alone approves no custom CA at all.
+    None when unset. Returns (set, invalid entries)."""
+    items = [v.strip() for v in (value or "").split(",") if v.strip()]
+    if not items:
         return None, []
+    if [i.lower() for i in items] == ["none"]:
+        return set(), []
     approved, invalid = set(), []
-    for item in (v.strip() for v in value.split(",")):
-        if not item:
-            continue
+    for item in items:
         fp = item.replace(":", "").lower()
         (approved.add(fp) if _FINGERPRINT.match(fp) else invalid.append(item))
     return approved, invalid
@@ -399,19 +401,24 @@ def summarize_trust_anchors(clusters: list[dict] | None, approved: set[str] | No
         return dict.fromkeys(("clusters_with_custom_ca_trust", "custom_ca_trust_anchors",
                               "custom_ca_trust_anchors_unreadable", "custom_ca_trust_anchors_expired",
                               "approved_trust_anchors_set", "custom_ca_trust_anchors_unapproved",
-                              "clusters_with_unapproved_trust_anchor"))
+                              "clusters_with_unapproved_trust_anchor", "clusters_with_unverified_trust_anchor"))
     anchors = {a["sha256"]: a for c in clusters for a in c.get("custom_ca_trust_anchors") or []}
     judged = approved is not None
+    # A certificate that can't be parsed is not judged either way: it is unverified, counted on its own.
+    unapproved = lambda a: a["readable"] and a["sha256"] not in approved  # noqa: E731
     return {
         "clusters_with_custom_ca_trust": sum(1 for c in clusters if c.get("custom_ca_trust_anchors")),
         "custom_ca_trust_anchors": len(anchors),
         "custom_ca_trust_anchors_unreadable": sum(1 for a in anchors.values() if not a["readable"]),
         "custom_ca_trust_anchors_expired": sum(1 for a in anchors.values() if a["expired"]),
         "approved_trust_anchors_set": judged,
-        "custom_ca_trust_anchors_unapproved": sorted(fp for fp in anchors if fp not in approved) if judged else None,
+        "custom_ca_trust_anchors_unapproved": sorted(fp for fp, a in anchors.items() if unapproved(a))
+        if judged else None,
         "clusters_with_unapproved_trust_anchor": sum(
-            1 for c in clusters if any(a["sha256"] not in approved for a in c.get("custom_ca_trust_anchors") or [])
+            1 for c in clusters if any(unapproved(a) for a in c.get("custom_ca_trust_anchors") or [])
         ) if judged else None,
+        "clusters_with_unverified_trust_anchor": sum(
+            1 for c in clusters if any(not a["readable"] for a in c.get("custom_ca_trust_anchors") or [])),
     }
 
 

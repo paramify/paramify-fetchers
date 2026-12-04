@@ -22,9 +22,10 @@ config_schema:
     env: AZURE_AKS_APPROVED_TRUST_ANCHORS
     description: >
       Comma-separated SHA-256 fingerprints of the CA certificates approved as custom trust anchors on AKS nodes, in
-      hex with or without colons, in any case. Each cluster's custom CA trust certificates are compared with it. There
-      is no default: while it is unset, the approval fields are null. An entry that isn't a SHA-256 fingerprint fails
-      the run as bad_config.
+      hex with or without colons, in any case, or `none` to approve no custom CA at all. Each cluster's readable
+      custom CA trust certificates are compared with it. There is no default: while it is unset, the approval fields
+      are null. An entry that isn't a SHA-256 fingerprint, or `none` next to fingerprints, fails the run as
+      bad_config.
   resource_exclusions:
     type: patterns
     prefixes: [rg, location, id, tag]
@@ -183,11 +184,12 @@ evidence_set:
     Which certificate authorities do the nodes trust beyond the OS's own list?
     - clusters_with_custom_ca_trust — Number of clusters with at least one custom CA certificate (securityProfile.customCATrustCertificates), which AKS installs into every Linux node's trust store. It covers what the cluster adds to the node trust store: not the node image's built-in CA list, and not the trust stores inside container images
     - custom_ca_trust_anchors — Number of distinct custom CA certificates across the clusters, by SHA-256 fingerprint
-    - custom_ca_trust_anchors_unreadable — Number of those that couldn't be read as a certificate; each is identified by the SHA-256 of its bytes and judged like any other
+    - custom_ca_trust_anchors_unreadable — Number of those that couldn't be read as a certificate; each is identified by the SHA-256 of its bytes and is not judged against approved_trust_anchors
     - custom_ca_trust_anchors_expired — Number of those past their expiry date when the fetcher ran
     - approved_trust_anchors_set — True if approved_trust_anchors is configured; null only when the cluster list could not be read
-    - custom_ca_trust_anchors_unapproved — List of the SHA-256 fingerprints of custom CA certificates not in approved_trust_anchors; null while approved_trust_anchors is unset, as is the field below
-    - clusters_with_unapproved_trust_anchor — Number of clusters with at least one custom CA certificate not in approved_trust_anchors
+    - custom_ca_trust_anchors_unapproved — List of the SHA-256 fingerprints of readable custom CA certificates not in approved_trust_anchors (with none, every readable one); null while approved_trust_anchors is unset, as is the field below
+    - clusters_with_unapproved_trust_anchor — Number of clusters with at least one readable custom CA certificate not in approved_trust_anchors
+    - clusters_with_unverified_trust_anchor — Number of clusters with at least one custom CA certificate that couldn't be read, so couldn't be judged
 
     Are clusters monitored?
     - defender_enabled_clusters — Number of clusters with Microsoft Defender for Containers security monitoring turned on in the cluster's security profile

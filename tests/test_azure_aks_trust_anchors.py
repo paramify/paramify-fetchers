@@ -82,6 +82,8 @@ def test_no_custom_ca_reads_as_an_empty_list():
     (None, None, []), ("  ", None, []),
     (f"{ROOT_FP.upper()}, {':'.join(PROXY_FP[i:i + 2] for i in range(0, 64, 2))}", {ROOT_FP, PROXY_FP}, []),
     (f"{ROOT_FP},abc,", {ROOT_FP}, ["abc"]),
+    ("none", set(), []), (" NONE ", set(), []), (",", None, []),
+    (f"none,{ROOT_FP}", {ROOT_FP}, ["none"]),
 ])
 def test_approved_fingerprints_accept_case_and_colons(value, approved, invalid):
     assert aks.parse_approved_anchors(value) == (approved, invalid)
@@ -96,6 +98,7 @@ def test_summary_counts_and_approval():
     assert s["approved_trust_anchors_set"] is True
     assert s["custom_ca_trust_anchors_unapproved"] == [PROXY_FP]
     assert s["clusters_with_unapproved_trust_anchor"] == 1
+    assert s["clusters_with_unverified_trust_anchor"] == 0
 
 
 def test_without_an_approved_list_the_approval_fields_are_null():
@@ -115,3 +118,18 @@ def test_no_custom_anchors_and_an_approved_list_is_zero_unapproved():
     s = aks.summarize([record(name="aks-1")], None, {ROOT_FP})
     assert (s["clusters_with_custom_ca_trust"], s["clusters_with_unapproved_trust_anchor"]) == (0, 0)
     assert s["custom_ca_trust_anchors_unapproved"] == []
+
+
+def test_approving_none_passes_only_clusters_with_no_custom_ca():
+    none, _ = aks.parse_approved_anchors("none")
+    clean = aks.summarize([record(name="aks-1"), record(name="aks-2")], None, none)
+    assert clean["approved_trust_anchors_set"] is True
+    assert (clean["clusters_with_unapproved_trust_anchor"], clean["custom_ca_trust_anchors_unapproved"]) == (0, [])
+    found = aks.summarize([record(name="aks-1"), record(PROXY_PEM, name="aks-2")], None, none)
+    assert (found["clusters_with_unapproved_trust_anchor"], found["custom_ca_trust_anchors_unapproved"]) == (1, [PROXY_FP])
+
+
+def test_an_unreadable_certificate_is_unverified_not_unapproved():
+    s = aks.summarize([record(b"not a certificate", name="aks-1"), record(name="aks-2")], None, set())
+    assert s["custom_ca_trust_anchors_unreadable"] == 1 and s["clusters_with_unverified_trust_anchor"] == 1
+    assert (s["clusters_with_unapproved_trust_anchor"], s["custom_ca_trust_anchors_unapproved"]) == (0, [])
