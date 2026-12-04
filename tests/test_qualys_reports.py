@@ -954,3 +954,72 @@ def test_tag_names_are_trimmed_before_they_reach_qualys(monkeypatch):
     scope = Scope.from_env()
     assert scope.exclude_tags == "govpreprod,gov-preprod-global"
     assert scope.lookup_params()["tag_set_include"] == "govpreprod,gov-preprod-global"
+
+
+def ec2_metadata(account="111122223333", region="us-east-1", instance="i-0123456789abcdef0", status="Success"):
+    identity = "latest/dynamic/instance-identity/document/"
+    attributes = "".join(
+        f"<ATTRIBUTE><NAME>{name}</NAME><LAST_STATUS>{status}</LAST_STATUS><VALUE>{val}</VALUE></ATTRIBUTE>"
+        for name, val in (
+            (identity + "accountId", account),
+            (identity + "region", region),
+            (identity + "instanceId", instance),
+        )
+    )
+    return f"<METADATA><EC2>{attributes}</EC2></METADATA>"
+
+
+def vm_host_with(extra):
+    responses = vm_responses()
+    body = host().replace("<DETECTION_LIST>", extra + "<DETECTION_LIST>")
+    responses[0] = Response(xml("HOST_LIST_VM_DETECTION_OUTPUT", f"<HOST_LIST>{body}</HOST_LIST>"))
+    return responses
+
+
+@pytest.mark.parametrize(
+    "region, partition",
+    [("us-east-1", "aws"), ("us-gov-west-1", "aws-us-gov"), ("cn-north-1", "aws-cn"), ("us-iso-east-1", "aws-iso")],
+)
+def test_vm_cloud_resource_id_is_the_ec2_instance_arn(region, partition):
+    c = client(*vm_host_with("<CLOUD_PROVIDER>AWS</CLOUD_PROVIDER>" + ec2_metadata(region=region)))
+    row = qr.collect_vm(c)[0]
+    assert row["Cloud Provider"] == "AWS"
+    assert row["Cloud Resource ID"] == f"arn:{partition}:ec2:{region}:111122223333:instance/i-0123456789abcdef0"
+    assert c.session.calls[0][1]["host_metadata"] == "all"
+
+
+def test_vm_cloud_resource_id_prefers_the_host_instance_id():
+    extra = "<EC2_INSTANCE_ID>i-0fedcba9876543210</EC2_INSTANCE_ID>" + ec2_metadata()
+    row = qr.collect_vm(client(*vm_host_with(extra)))[0]
+    assert row["Cloud Resource ID"].endswith(":instance/i-0fedcba9876543210")
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        "",
+        ec2_metadata(status="Error"),
+        ec2_metadata(account=""),
+        ec2_metadata(region="not a region"),
+        ec2_metadata(instance="vm-123"),
+    ],
+    ids=["not-ec2", "metadata-read-failed", "no-account", "bad-region", "bad-instance"],
+)
+def test_vm_cloud_resource_id_is_blank_without_complete_ec2_metadata(extra):
+    row = qr.collect_vm(client(*vm_host_with(extra)))[0]
+    assert row["Cloud Resource ID"] == ""
+
+
+def test_vm_entrypoint_writes_cloud_columns(monkeypatch, tmp_path):
+    c = client(*vm_responses())
+    monkeypatch.setattr(vm, "build_client", lambda: c)
+    monkeypatch.setenv("EVIDENCE_DIR", str(tmp_path / "reports"))
+    assert vm.main() == 0
+    with (tmp_path / "reports" / "qualys_vmdr_vulnerability_findings.csv").open(newline="") as handle:
+        header = next(csv.reader(handle))
+    assert {"Cloud Provider", "Cloud Resource ID"} <= set(header)
+
+
+def test_vm_cloud_resource_id_is_blank_for_providers_not_built_yet():
+    row = qr.collect_vm(client(*vm_host_with("<CLOUD_PROVIDER>Azure</CLOUD_PROVIDER>")))[0]
+    assert (row["Cloud Provider"], row["Cloud Resource ID"]) == ("Azure", "")
