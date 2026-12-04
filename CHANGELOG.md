@@ -58,6 +58,8 @@ schemas and the `paramify` CLI — not the internal code.
   `deploy/Dockerfile` (Debian, root, Debian cron) stays the default for now; the Wolfi image is planned to replace it.
 
 ### Fixed
+
+- **Azure Monitor alert rules 0.4.1.** Always attempt the processing-rule read. The artifact still reports provider registration. A refused list leaves suppression unknown instead of treating the list as empty.
 - **Azure Monitor fired alerts (0.2.3)** attempts the read-only alert list, summary and history even when
   `Microsoft.AlertsManagement` reports `NotRegistered`. Some subscriptions can read existing alerts in this state.
   A resource-scoped history that returns 404 is tried at its resource-group scope. History requests still
