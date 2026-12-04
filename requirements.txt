@@ -75,9 +75,10 @@ msgraph-sdk>=1.61.0,<2
 microsoft-kiota-http>=1.16.0,<2
 # Reads the subject and expiry of the CAs trusted for certificate sign-in.
 cryptography>=42.0.0,<51
-# kubernetes and istio: the Kubernetes API client (kubeconfig, kubelogin and in-cluster auth). Capped below
-# 37.0.2, the releases under two weeks old when added; raise the cap once a newer release has aged.
-kubernetes>=37.0.1,<37.0.2
+# kubernetes and istio: the Kubernetes API client (kubeconfig, kubelogin and in-cluster auth). Pinned to one patch
+# release; raise the cap only to a release that is at least two weeks old. Keep in step with pyproject's
+# [kubernetes] extra.
+kubernetes>=37.0.3,<37.0.4
 
 # Managed databases.
 azure-mgmt-sql>=4.0.0,<5
@@ -156,9 +157,10 @@ oci
 # external DTD; defusedxml parses it with entities and external references refused.
 defusedxml
 
-# AWS category: aws_inspector_ecr_findings and aws_inspector_ecr_report call Inspector
-# and ECR through boto3 (botocore is imported directly too), in one process. The other AWS
-# fetchers use the aws CLI and jq and do not need it. 1.38.20 is the first botocore
+# AWS category: aws_inspector_ecr_findings, aws_inspector_ecr_report,
+# aws_ecr_image_scanning and aws_config_conformance_packs call AWS through boto3
+# (botocore is imported directly too), in one process. The other AWS fetchers use the
+# aws CLI and jq and do not need it. 1.38.20 is the first botocore
 # whose Inspector model has the image usage filters.
 boto3>=1.38.20
 botocore>=1.38.20

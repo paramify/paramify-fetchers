@@ -32,6 +32,7 @@ import functools
 import importlib.util
 import json
 import os
+import re
 import shutil
 import socket
 import sys
@@ -277,6 +278,11 @@ def make_result():
 # Summary fields in the instructions, checked against a summary the code built (docs/authoring_fetcher_guide.md)
 # --------------------------------------------------------------------------- #
 
+# Present only when resource_inclusions or a tag: pattern is set, so a summary without them still matches.
+SCOPE_ONLY_FIELDS = re.compile(
+    r"^(resource_inclusion_patterns(_unmatched)?|not_included_\w+|scope_not_found_resources|scope_unknown_\w+)$")
+
+
 def documented_summary(fetcher: str) -> Dict[str, list[str]]:
     """Each field under 'Summary fields:' in a fetcher's instructions, with the breakdown values listed below it."""
     import re
@@ -310,7 +316,8 @@ def assert_summary_documented():
     def _check(fetcher: str, summary: Dict[str, Any]) -> None:
         documented = documented_summary(fetcher)
         problems = [f"not in the instructions: {k}" for k in sorted(set(summary) - set(documented))]
-        problems += [f"in the instructions but not the summary: {k}" for k in sorted(set(documented) - set(summary))]
+        problems += [f"in the instructions but not the summary: {k}" for k in sorted(set(documented) - set(summary))
+                     if not SCOPE_ONLY_FIELDS.match(k)]
         for name, values in documented.items():
             if values and isinstance(summary.get(name), dict):
                 problems += [f"{name}: value {v!r} is not listed under it" for v in sorted(set(summary[name]) - set(values))]

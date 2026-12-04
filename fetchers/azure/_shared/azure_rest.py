@@ -130,25 +130,28 @@ class AzureRestClient:
             self._tokens[resource] = cached
         return cached.token
 
-    def _validate_read_url(self, url: str, resource: str, method: str) -> bool:
-        """Reject untrusted targets before obtaining or sending a bearer token."""
+    def _validate_read_url(self, url: str, resource: str, method: str, origin: Optional[str] = None) -> bool:
+        """Reject untrusted targets before obtaining or sending a bearer token.
+
+        `origin` is the server the caller already trusts for a token audience that is not a URL (an AKS cluster's
+        API server, read through ARM, for the AKS server application ID); the URL must be on it."""
         scoped_arm = resource == self.arm and self.arm_subscription_scope is not None
         guarded = self.arm_subscription_scope is not None or resource == self.graph
         if not guarded:
             return False
-        validate_read_url(url, resource, self.arm_subscription_scope if scoped_arm else None,
+        validate_read_url(url, origin or resource, self.arm_subscription_scope if scoped_arm else None,
                           allow_subscription_root=method == "get")
         return True
 
     def _send(self, method: str, url: str, resource: str, headers: Optional[Dict[str, str]] = None,
-              retry_connect: bool = True, **kwargs: Any):
+              retry_connect: bool = True, origin: Optional[str] = None, **kwargs: Any):
         """One request, retried on throttling, transient 5xx and dropped connections, and a GET on a timeout.
 
         retry_connect False raises on the first connection failure (a connect timeout included): for a server that
         may be out of reach, where every retry waits out the whole timeout again. 429 and 5xx are still retried."""
         import requests  # lazy
 
-        guarded = self._validate_read_url(url, resource, method)
+        guarded = self._validate_read_url(url, resource, method, origin)
         if guarded:
             kwargs["allow_redirects"] = False
         timeouts = 0
@@ -203,16 +206,19 @@ class AzureRestClient:
             items.extend(body.get("value") or [])
         return items
 
-    def get_url(self, url: str, resource: str, params: Optional[Dict[str, str]] = None, verify: Any = None):
+    def get_url(self, url: str, resource: str, params: Optional[Dict[str, str]] = None, verify: Any = None,
+                origin: Optional[str] = None):
         """A GET to a service outside ARM that takes an Entra token for `resource`, such as an AKS cluster's Kubernetes
         API; `verify` is the CA bundle path for a server whose certificate a private CA signed. The raw response.
+        `origin` is the trusted server when `resource` is not a URL: with AZURE_TARGET_SUBSCRIPTION_ONLY the URL must be
+        on it, and without `origin` such a read is refused.
 
         Such a server may be out of reach (a private cluster, or authorized IP ranges that leave out the runner), so a
         connection failure is not retried and the connect timeout is short; 429 and 5xx answers are still retried."""
         kwargs: Dict[str, Any] = {"params": params, "timeout": (CONNECT_TIMEOUT, HTTP_TIMEOUT)}
         if verify is not None:
             kwargs["verify"] = verify
-        return self._send("get", url, resource, retry_connect=False, **kwargs)
+        return self._send("get", url, resource, retry_connect=False, origin=origin, **kwargs)
 
     def post(self, path: str, api_version: str) -> Dict[str, Any]:
         """An ARM read action that takes no body, such as fetchEventDetails."""
@@ -387,9 +393,10 @@ def find_workspaces(client: AzureRestClient, subscription_id: str, collector: Co
         for name in wanted:
             out = [e for e in out_of_scope if _matches(e, name)]
             if out and not any(_matches(ws, name) for ws in selected):
+                why = (f"resource exclusion pattern {out[0]['pattern']!r} takes it out of scope" if out[0]["pattern"]
+                       else f"no resource inclusion pattern takes it in ({out[0]['reason']})")
                 collector.record(f"config {WORKSPACES_ENV}", ValueError(
-                    f"workspace {name!r} is named in {WORKSPACES_ENV} but resource exclusion pattern "
-                    f"{out[0]['pattern']!r} takes it out of scope"))
+                    f"workspace {name!r} is named in {WORKSPACES_ENV} but {why}"))
     out = []
     for ws in selected:
         onboarded = collector.guard(
@@ -617,7 +624,7 @@ def run_workspaces(
                 exclusions.mark_unread()
             exclusions.warn_unmatched(logger)
             results["excluded"] = excluded
-            summary.update(exclusions.summary(excluded, ("workspace",), {"workspaces": len(found)}))
+            summary.update(exclusions.summary(excluded, ("workspace",), {"workspaces": len(found) if listed else None}))
             if not listed:  # unknown, not none, when the workspace list wasn't read
                 summary.update(excluded_workspaces=None, in_scope_workspaces=None)
         return results, summary

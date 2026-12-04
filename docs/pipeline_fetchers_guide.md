@@ -126,9 +126,10 @@ in the same change.
 |---|---|---|
 | `github-repository-url` | The repository's REST URL, built from its numeric id | `github_repository_inventory` |
 | `sophos-endpoint-id` | The Sophos Central endpoint id | `sophos_endpoint_inventory` |
-| `aws-arn` | The resource's ARN. A Config resource type with no ARN gets `aws-config:<partition>:<account>:<region>:<type>:<resource id>` instead, which matches no other fetcher | `aws_config_inventory` |
+| `aws-arn` | The resource's ARN. A Config resource type with no ARN gets `aws-config:<partition>:<account>:<region>:<type>:<resource id>` instead, which matches no other fetcher. A Qualys VMDR finding on an EC2 instance carries the instance's ARN in the `Cloud Resource ID` column of `qualys_vmdr_vulnerability_findings` | `aws_config_inventory` |
 | `azure-resource-id` | The Azure resource id, in lower case: Azure returns one resource's id in more than one case | `azure_defender_sql_vulnerability_report` (`Asset ID`) |
 | `wiz-resource-id` | The Wiz resource id (`cloudResourcesV2` `id`), one format on every cloud. A Wiz vulnerability finding carries the same id as `vulnerableAsset.id`, the `Asset ID` column of `wiz_vulnerability_findings` | `wiz_inventory` |
+| `qualys-host-id` | The Qualys host ID (`HOST/ID` in the host list), a number unique in one Qualys subscription. A Qualys VMDR finding carries the same ID in the `Host ID` column of `qualys_vmdr_vulnerability_findings` | `qualys_host_inventory` |
 | `hostname` | The host's name | no fetcher yet |
 
 ---

@@ -15,8 +15,13 @@ CONFIG = {
     "max_commits": ("GITHUB_MAX_COMMITS_PER_REPOSITORY", 5000),
     "include_titles": ("GITHUB_PR_INCLUDE_TITLES", True),
     "include_commit_messages": ("GITHUB_PR_INCLUDE_COMMIT_MESSAGES", True),
+    "include_linked_issues": ("GITHUB_PR_INCLUDE_LINKED_ISSUES", False),
 }
-REVIEWS_PAGE, CONTEXTS_PAGE, ASSOCIATED_PAGE = 50, 100, 5
+REVIEWS_PAGE, CONTEXTS_PAGE, ASSOCIATED_PAGE, LINKED_PAGE = 50, 100, 5, 10
+# Issues a merged PR closes: linked by a closing keyword or from the Development sidebar. Needs Issues: read,
+# so it is only asked for with include_linked_issues; without the permission GitHub fails the whole query.
+LINKED_ISSUES = """
+        closingIssuesReferences(first: %d) { totalCount nodes { number repository { nameWithOwner } } }""" % LINKED_PAGE
 PULL_REQUESTS = """
 query($owner: String!, $name: String!, $branch: String!, $first: Int!, $after: String) {
   repository(owner: $owner, name: $name) {
@@ -29,7 +34,7 @@ query($owner: String!, $name: String!, $branch: String!, $first: Int!, $after: S
         author { login __typename }
         mergedBy { login __typename }
         labels(first: 20) { totalCount nodes { name } }
-        reviews(first: %d) { totalCount nodes { state submittedAt author { login __typename } commit { oid } } }
+        reviews(first: %d) { totalCount nodes { state submittedAt author { login __typename } commit { oid } } }%s
         commits(last: 1) { nodes { commit { oid statusCheckRollup { contexts(first: %d) { totalCount nodes {
           __typename
           ... on CheckRun { name status conclusion startedAt completedAt }
@@ -38,7 +43,7 @@ query($owner: String!, $name: String!, $branch: String!, $first: Int!, $after: S
       }
     }
   }
-}""" % (REVIEWS_PAGE, CONTEXTS_PAGE)
+}"""
 HISTORY = """
 query($owner: String!, $name: String!, $ref: String!, $since: GitTimestamp!, $first: Int!, $after: String) {
   repository(owner: $owner, name: $name) {
@@ -59,6 +64,20 @@ query($owner: String!, $name: String!, $ref: String!, $since: GitTimestamp!, $fi
 }""" % ASSOCIATED_PAGE
 FAILED = {"failure", "timed_out", "cancelled", "action_required", "startup_failure", "stale"}
 PASSED = {"success", "neutral", "skipped"}
+
+
+def pull_requests_query(linked_issues):
+    """The merged pull requests query, with each PR's linked issues when asked for."""
+    return PULL_REQUESTS % (REVIEWS_PAGE, LINKED_ISSUES if linked_issues else "", CONTEXTS_PAGE)
+
+
+def linked_issue_refs(node):
+    """(owner/repo#number for each issue the PR closes, their total count); (None, None) when not asked for."""
+    refs = node.get("closingIssuesReferences")
+    if refs is None:
+        return None, None
+    return [f"{(i.get('repository') or {}).get('nameWithOwner')}#{i.get('number')}"
+            for i in refs.get("nodes") or [] if i], refs.get("totalCount") or 0
 
 
 def actor(node):
@@ -147,6 +166,7 @@ def pr_from_graphql(node):
     labels = node.get("labels") or {}
     complete = lambda conn: (conn.get("totalCount") or 0) <= len(conn.get("nodes") or [])  # noqa: E731
     checks_ok = head.get("oid") == node.get("headRefOid") and complete(contexts)
+    linked, linked_count = linked_issue_refs(node)
     return {
         "number": node["number"], "title": node.get("title"), "user": actor(node.get("author")),
         "merged_by": actor(node.get("mergedBy")), "merged_at": node.get("mergedAt"),
@@ -155,6 +175,7 @@ def pr_from_graphql(node):
         "labels": [{"name": n.get("name")} for n in labels.get("nodes") or []] if complete(labels) else None,
         "reviews": rest_reviews(reviews.get("nodes") or []) if complete(reviews) else None,
         "checks": rest_checks(contexts.get("nodes") or []) if checks_ok else None,
+        "linked_issues": linked, "linked_issue_count": linked_count,
     }
 
 
@@ -204,13 +225,16 @@ def pr_record(client, base, pr, required):
         "checks_pending": sorted(n for n, c in checks.items() if c == "pending"),
         "checks_unknown": sorted(n for n, c in checks.items() if c == "unknown"),
         "had_checks": bool(checks),
+        # Null when linked issues were not asked for; a PR closing more than LINKED_PAGE lists the first ones.
+        "linked_issues": pr.get("linked_issues"),
+        "linked_issue_count": pr.get("linked_issue_count"),
     }
 
 
-def merged_pull_requests(client, owner, name, branch, since, cap):
+def merged_pull_requests(client, owner, name, branch, since, cap, linked_issues=False):
     """Merged PRs into `branch` since `since`, newest first, stopping at the window. (items, truncated)"""
     # Merging updates a PR, so every PR merged in the window was updated in it; the walk stops at the first older one.
-    nodes = client.graphql_nodes(f"GraphQL pullRequests repos/{owner}/{name}", PULL_REQUESTS,
+    nodes = client.graphql_nodes(f"GraphQL pullRequests repos/{owner}/{name}", pull_requests_query(linked_issues),
                                  {"owner": owner, "name": name, "branch": branch},
                                  lambda d: ((d.get("repository") or {}).get("pullRequests")),
                                  until=lambda n: (to_epoch(n.get("updatedAt")) or since) < since)
@@ -288,7 +312,8 @@ def repo_record(client, org, repo, since, config):
     name, branch = repo["name"], repo.get("default_branch")
     base = f"repos/{org}/{name}"
     record = {"repository": name, "default_branch": branch}
-    prs, prs_truncated = merged_pull_requests(client, org, name, branch, since, config["max_pull_requests"])
+    linked = config["include_linked_issues"]
+    prs, prs_truncated = merged_pull_requests(client, org, name, branch, since, config["max_pull_requests"], linked)
     if prs is None:
         return {**record, "collected": False}
     required = required_checks(client, base, branch)
@@ -315,6 +340,9 @@ def repo_record(client, org, repo, since, config):
         [r["number"] for r in done if r["required_checks_failed"] or r["required_checks_missing"]],
         "merged_with_pending_checks": [r["number"] for r in done if r["checks_pending"]],
         "merged_without_checks": [r["number"] for r in done if not r["had_checks"]],
+        "merged_without_linked_issue": [r["number"] for r in done if not r["linked_issue_count"]] if linked else None,
+        "merged_without_linked_issue_human_authored": [
+            r["number"] for r in done if not r["linked_issue_count"] and not r["author_is_bot"]] if linked else None,
         "direct_pushes": pushes,
         "truncated": prs_truncated or pushes_truncated,
         "pull_requests": records,
@@ -322,11 +350,15 @@ def repo_record(client, org, repo, since, config):
     return record
 
 
-def summarize(records):
+def summarize(records, linked_issues=False):
     done = [r for r in records if r["collected"]]
 
     def total(key):
         return sum(len(r[key]) for r in done)
+
+    def linked_total(key):
+        # Unknown, not zero, when linked issues were not asked for.
+        return total(key) if linked_issues else None
 
     return {
         "repositories_total": len(records),
@@ -339,6 +371,11 @@ def summarize(records):
                                                   for r in done),
         "required_checks_unreadable": [r["repository"] for r in done if r["required_checks_now"] is None],
         "merged_without_checks": total("merged_without_checks"),
+        "linked_issues_collected": bool(linked_issues),
+        "merged_without_linked_issue": linked_total("merged_without_linked_issue"),
+        "merged_without_linked_issue_human_authored": linked_total("merged_without_linked_issue_human_authored"),
+        "repositories_with_unlinked_merges": [r["repository"] for r in done if r.get("merged_without_linked_issue")]
+        if linked_issues else None,
         "direct_pushes": total("direct_pushes"),
         "repositories_with_direct_pushes": [r["repository"] for r in done if r["direct_pushes"]],
         "repositories_with_unreviewed_merges": [r["repository"] for r in done if r["merged_without_approval"]],
@@ -368,7 +405,7 @@ def collect(client, org, repos, config):
     redact(records, config)
     return {
         "metadata": {"window_start": iso(since)},
-        "summary": summarize(records),
+        "summary": summarize(records, config["include_linked_issues"]),
         "repositories": records,
     }
 

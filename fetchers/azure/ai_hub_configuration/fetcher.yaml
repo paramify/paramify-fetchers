@@ -1,5 +1,5 @@
 name: azure_ai_hub_configuration
-version: 0.2.1
+version: 0.3.0
 description: >-
   Shows how exposed each Azure AI hub, project and Machine Learning workspace is, and whether its data, endpoints, compute and connections avoid stored keys.
 category: azure
@@ -7,7 +7,7 @@ category: azure
 config_schema:
   resource_exclusions:
     type: patterns
-    prefixes: [rg, location, id]
+    prefixes: [rg, location, id, tag]
     bare: false
     required: false
     env: AZURE_RESOURCE_EXCLUSIONS
@@ -16,8 +16,9 @@ config_schema:
       case-insensitive glob patterns listed in the manifest, each with a
       prefix: rg:<resource group> (read from the resource id), location:<region>
       (the region's name without spaces, such as eastus2; a resource with no
-      location never matches one) or id:<resource id> (also matches that
-      resource's child resources). * matches any run of characters and ? one
+      location never matches one), id:<resource id> (also matches that
+      resource's child resources) or tag:<name>=<value> (the resource's own
+      tags; see resource_inclusions). * matches any run of characters and ? one
       character. A matching hub, project or other workspace is listed under excluded with the
       pattern and left out of every count and verdict; its datastores, endpoints,
       computes, connections and diagnostic settings are not read. Every project of an
@@ -28,6 +29,37 @@ config_schema:
       without one of these prefixes fails the run. Set it once under platforms.azure.config for every Azure
       fetcher that has this field; fetchers without it ignore it. Each item is a
       pattern, or a pattern with a reason. Empty: every resource is in scope.
+
+  resource_inclusions:
+    type: patterns
+    prefixes: [rg, location, id, tag]
+    bare: false
+    exclusion: false
+    required: false
+    env: AZURE_RESOURCE_INCLUSIONS
+    description: >
+      Resources in the authorization boundary, the only ones left in scope:
+      tag:<name>=<value> (the resource's own tags; tag:<name> matches any value;
+      names and values compare without case, though Azure treats values as
+      case-sensitive, so tag:Env=prod also matches Prod; double-quote a name or
+      value holding a space, comma, = or :), or rg:, location: and id: patterns as
+      in resource_exclusions, which still win. Tags never pass down from a resource
+      group or a parent resource: what follows a resource out of scope under
+      resource_exclusions follows one left out here, unless it carries tags of its
+      own. A hub, project or classic workspaces and feature store no pattern matches
+      is listed under excluded as not_included (1000 of each kind; the rest are
+      counted in not_included_<kind>s_not_listed) and left out of every count and
+      verdict; the summary adds resource_inclusion_patterns,
+      resource_inclusion_patterns_unmatched, not_included_hubs,
+      not_included_projects and not_included_other_workspaces. tag: patterns read
+      every resource's tags once from Resource Graph: a failed read fails the run
+      and writes no evidence, a resource Resource Graph doesn't return (deleted, or
+      newer than the read) stays in scope and is counted in
+      scope_not_found_resources, and a record with no id or subscription is counted
+      in scope_unknown_<kind>s and fails the run. A pattern without a prefix fails
+      the run. Set it once under platforms.azure.config; manifest exclude never
+      edits it. Each item is a pattern, or a pattern with a reason. Empty: every
+      resource not excluded is in scope.
 
 supports_targets: true
 
@@ -89,7 +121,7 @@ evidence_set:
     Summary fields:
 
     Which workspaces are left out of scope?
-    - resource_exclusion_patterns — List of the configured resource_exclusions patterns (rg:, location: or id:); empty when none are set, so every workspace is in scope
+    - resource_exclusion_patterns — List of the configured resource_exclusions patterns (rg:, location:, id: or tag:); empty when none are set, so every workspace is in scope
     - resource_exclusion_patterns_unmatched — List of configured patterns that matched no workspace, such as a mistyped name; null when the workspace list could not be read
     - excluded_hubs — Number of hubs left out of scope because a pattern matched their resource group, region or id; each is listed under excluded with the pattern and gets no further reads; null when the workspace list could not be read
     - excluded_projects — Number of projects left out of scope because a pattern matched their resource group, region or id, or their hub was excluded (a project follows its hub); null when the workspace list could not be read
@@ -97,6 +129,18 @@ evidence_set:
     - in_scope_hubs — Number of hubs read and in scope; null when the workspace list could not be read
     - in_scope_projects — Number of projects read and in scope; null when the workspace list could not be read
     - in_scope_other_workspaces — Number of classic workspaces and feature stores read and in scope; null when the workspace list could not be read; 0 for all three in_scope counts means there are none or the patterns took out every workspace
+    - resource_inclusion_patterns — List of the configured resource_inclusions patterns; present only when some are set, and then only what they match is in scope
+    - resource_inclusion_patterns_unmatched — List of inclusion patterns that matched nothing; null when resource_exclusion_patterns_unmatched is
+    - not_included_hubs — Number of hubs no inclusion pattern matched, each listed under excluded as not_included and in no other count; null when excluded_hubs is; present only with resource_inclusions
+    - not_included_hubs_not_listed — Number of not-included hubs past the first 1000, counted but not listed; null when excluded_hubs is
+    - not_included_projects — Number of projects no inclusion pattern matched, each listed under excluded as not_included and in no other count; null when excluded_projects is; present only with resource_inclusions
+    - not_included_projects_not_listed — Number of not-included projects past the first 1000, counted but not listed; null when excluded_projects is
+    - not_included_other_workspaces — Number of classic workspaces and feature stores no inclusion pattern matched, each listed under excluded as not_included and in no other count; null when excluded_other_workspaces is; present only with resource_inclusions
+    - not_included_other_workspaces_not_listed — Number of not-included classic workspaces and feature stores past the first 1000, counted but not listed; null when excluded_other_workspaces is
+    - scope_not_found_resources — Number of resources a tag: pattern judged that Resource Graph didn't return (deleted, or newer than its read), kept in scope; present only with a tag: pattern
+    - scope_unknown_hubs — Number of hubs no tag: pattern or inclusion could judge (no id, or one outside any subscription), each listed under excluded as scope_unknown; the run fails; present only when one is found
+    - scope_unknown_projects — Number of projects no tag: pattern or inclusion could judge (no id, or one outside any subscription), each listed under excluded as scope_unknown; the run fails; present only when one is found
+    - scope_unknown_other_workspaces — Number of classic workspaces and feature stores no tag: pattern or inclusion could judge (no id, or one outside any subscription), each listed under excluded as scope_unknown; the run fails; present only when one is found
 
     What was checked?
     - total_workspaces — Number of in-scope Machine Learning workspaces of every kind (hubs, projects, classic workspaces and feature stores); null when the workspace list could not be read, as is every count below

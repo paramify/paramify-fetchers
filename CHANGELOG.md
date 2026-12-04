@@ -9,7 +9,188 @@ is the public API surface — the `fetcher.yaml` / category / manifest / envelop
 schemas and the `paramify` CLI — not the internal code.
 
 ## [Unreleased]
+### Changed
+
+- **Qualys fetchers: host, asset group and asset tag limits for every Qualys fetcher.** `host_ids` and
+  `asset_group_ids` move from `qualys_vmdr_vulnerability_findings` to the Qualys platform settings, joined by
+  `include_tags` and `exclude_tags`, so one value keeps assets out of every fetcher's evidence and reports; a host
+  must pass every limit that is set. `qualys_vulnerability_findings` 0.2.0, `qualys_vulnerability_remediation` 0.2.0
+  and `qualys_vmdr_vulnerability_findings` 0.2.0 pass them to the detection list, and `qualys_stig_compliance_report`
+  0.2.0 to the posture list. `qualys_scan_coverage` 0.2.0 limits the host list and, under an asset group limit,
+  measures IP gaps against the groups' IPs; under a host ID or tag limit its IP fields read null.
+  `qualys_scan_schedules` 0.2.0 records each schedule's targeted tag names, keeps only the schedules aimed at a
+  limiting group or included tag, and drops a schedule whose targeted tags are all excluded; its scan list stays
+  whole. The evidence fetchers record the limits they apply under `metadata.collection_scope`, and an invalid ID list
+  fails before any request. Qualys refuses an excluded tag without an included one, so `exclude_tags` on its own
+  lists the hosts carrying an excluded tag and drops their results; a failed lookup fails the run rather than reading
+  every host.
+
 ### Added
+- **Kubernetes Keycloak bootstrap evidence.** Reads a named Keycloak StatefulSet and its selected Pods
+  for bootstrap wiring, rollout, and init completion. Deployments that mirror images at admission can configure the
+  exact original template image and approved runtime digest so a registry rewrite does not mask a valid bootstrap.
+- **`github_pull_request_checks` 0.3.0 can report the issues each merged pull request closes.** Set
+  `include_linked_issues: true` (`GITHUB_PR_INCLUDE_LINKED_ISSUES`) and each pull request lists the issues linked by a
+  closing keyword or from the Development sidebar (`linked_issues`, `linked_issue_count`). Each repository and the
+  summary count merges that close none, in total and for human-authored pull requests. It needs the Issues
+  (repository) read permission, so it is off by default; while off, these fields read null.
+- **`kubernetes_workload_images` lists every container image running in the cluster.** For pods outside the excluded
+  namespaces, each image source (registry and repository, Docker's defaults filled in) with its tags, the digests nodes
+  pulled, and the workloads that run it. With `approved_image_sources` (`KUBERNETES_APPROVED_IMAGE_SOURCES`, glob
+  patterns), it counts containers whose source matches none; unset, those fields read null. Needs `list` on pods only.
+- **`qualys_host_inventory`: a Qualys VMDR host inventory for a Paramify inventory pipeline.** One record per host that
+  the API user sees, keyed by the Qualys host ID (new ID scheme `qualys-host-id`). That ID is the `Host ID` column of
+  `qualys_vmdr_vulnerability_findings`, so Paramify can link each finding to its Inventory item. Each record also holds
+  the name, IPv4 and IPv6 address, DNS and NetBIOS name, OS, tracking method, Qualys asset ID and last scan dates. A run
+  that misses a page or a host writes no records and exits non-zero.
+- **`status: beta` in `fetcher.yaml` marks a fetcher that is not proven yet.** The field takes `stable` (the default)
+  or `beta`. A beta fetcher gets a BETA label after its name everywhere the TUI names it (catalog, manifest table,
+  both detail panes, with a note in the details) and `[beta]` on the first line of `paramify describe`.
+  `describe --json` and the catalog carry `status` for every fetcher.
+- **A second container image on Chainguard's `wolfi-base`** (`deploy/Dockerfile.wolfi`, pinned by digest). It has the
+  same tools and settings as `deploy/Dockerfile`, with far fewer known CVEs. Python is 3.14 from the Wolfi
+  `python-3.14` package, and `aws-cli`, `kubectl` and the other tools also come from the Wolfi package repo. Build it
+  with `PARAMIFY_DOCKERFILE=Dockerfile.wolfi`. It runs as the non-root user `nonroot` (UID 65532), which can write
+  only to `/app/evidence` and `/app/manifests`; on a Linux host, a mounted evidence folder must be writable by UID
+  65532. Its scheduler is `supercronic`, which passes the container's environment to each job, so no env snapshot is
+  written to `/tmp`. The Dockerfile has two stages. In the first stage, `pip` installs the Python packages. The image
+  that runs gets only the installed packages. It does not contain `pip` or the `apk` package manager.
+  `deploy/Dockerfile` (Debian, root, Debian cron) stays the default for now; the Wolfi image is planned to replace it.
+- **Resource inclusions for Azure fetchers.** Every fetcher that takes `resource_exclusions` also takes
+  `resource_inclusions` (`AZURE_RESOURCE_INCLUSIONS`), a pattern list naming the only resources in scope, mainly by
+  tag: `tag:<name>=<value glob>`, or `tag:<name>` for any value, next to `rg:`, `location:` and `id:`. Tag names
+  compare without case, and so do tag values, though Azure treats values as case-sensitive: `tag:Env=prod` also
+  matches `Prod`. A name or value holding a space, comma, `=` or `:` is double-quoted (`tag:"Cost Center"="Shared,
+  Prod"`). A resource is in scope when an inclusion matches it and no exclusion does; exclusions win. Only a
+  resource's own tags count: a resource group's or parent's tags never pass down, while an object that can't carry
+  tags (a key vault key or secret, a storage container) and a record about a resource (a diagnostic setting, an
+  assessment, a backup) go with the resource they belong to. A parent left out only by inclusions never takes out a
+  child that carries its own tags (a NIC with its network, a flexible VM with its scale set, a container app with its
+  environment). A resource group, the subscription, a management group or the tenant root is never taken out by tags.
+  With inclusions, a grant, lock, policy assignment or exemption made on a resource group or the subscription stays in
+  scope while it holds an in-scope resource, under every kind of inclusion, and one made on a management group or the
+  root always stays, since it reaches subscriptions the run can't see. A `tag:` pattern, or an inclusion judging such
+  a record, reads each subscription's resources once, in one paged Resource Graph query; if it can't be read, or
+  doesn't return the subscription itself, the run fails and writes no evidence. A resource left out is listed under
+  `results.excluded` with the reason `not_included` (1000 per kind, the rest counted), and the summary adds
+  `resource_inclusion_patterns`, `resource_inclusion_patterns_unmatched`, `not_included_<kind>s` and
+  `not_included_<kind>s_not_listed`, plus `scope_unknown_<kind>s` for a record with no id or one outside any
+  subscription, which also fails the run. With a `tag:` pattern, a resource Resource Graph doesn't return (deleted, or
+  newer than the read) stays in scope and is counted in `scope_not_found_resources`. A kind with resources but none
+  included logs a warning. `metadata.config_patterns` records the inclusion patterns with their reasons. Under `rg:`
+  inclusions alone, a record made on the subscription always stays, with no read. A `location:` inclusion judges a
+  record with no region (a Defender finding) by the region of the resource it is about, and a global resource only as
+  `location:global`. With no inclusions set, the evidence is unchanged.
+
+### Changed
+
+- **Azure resource exclusions take `tag:` patterns, and every adopter gains `resource_inclusions`.**
+  `resource_exclusions` accepts `tag:<name>=<value glob>` beside `rg:`, `location:` and `id:`, so "everything except
+  what's tagged `Scope=Out`" needs no inclusion list. A pattern list keeps a double-quoted run whole. `manifest
+  exclude` never edits `resource_inclusions`. Each adopter's `resource_inclusions` description names its own kinds,
+  and its instructions list the inclusion summary fields. `azure_defender_sql_vulnerability_report`, an issue report,
+  takes both lists too; under inclusions a database follows its managed instance, so tagging the instance is enough,
+  and a failed tag read writes no report. In `azure_service_health_advisories`, an event left
+  out by inclusions alone reads `every_impacted_resource_not_included` and counts in `not_included_events`. In
+  `azure_app_service_backups` and `azure_app_service_deployments`, `boundary_excluded_*` counts only what a pattern
+  took out, and `not_included_*` the rest. Versions: `azure_flexible_server_backups` 0.1.0 → 0.2.0;
+  `azure_aks_workload_security`, `azure_backup_vault_protection`, `azure_defender_vulnerability_findings`,
+  `azure_firewall_configuration`, `azure_resource_locks`, `azure_service_availability`,
+  `azure_service_health_advisories` and `azure_zone_redundancy` 0.1.1 → 0.2.0; `azure_bastion_configuration`,
+  `azure_defender_sql_vulnerability_report`, `azure_endpoint_availability` and `azure_velero_backups` 0.2.0 → 0.3.0;
+  `azure_ai_hub_configuration`, `azure_api_management_configuration`, `azure_app_gateway_backend_tls`,
+  `azure_container_registry_configuration`, `azure_cosmosdb_configuration`,
+  `azure_databricks_workspace_configuration`, `azure_ddos_protection`, `azure_function_app_configuration`,
+  `azure_log_analytics_deletion_rights`, `azure_log_analytics_query_audit`, `azure_log_storage_immutability`,
+  `azure_sentinel_automation_rules`, `azure_service_log_records`, `azure_sql_encryption_status`,
+  `azure_sql_server_configuration` and `azure_virtual_wan_configuration` 0.2.1 → 0.3.0;
+  `azure_ai_services_configuration`, `azure_container_workloads_configuration` and `azure_front_door_waf_policies`
+  0.2.2 → 0.3.0; `azure_monitor_fired_alerts` 0.2.3 → 0.3.0; `azure_app_gateway_tls_listeners`, `azure_app_gateway_waf`,
+  `azure_data_services_configuration`, `azure_disk_encryption_status`, `azure_managed_identity_configuration`,
+  `azure_managed_redis_configuration`, `azure_mysql_configuration`, `azure_network_flow_logs`,
+  `azure_postgresql_configuration`, `azure_rbac_custom_roles`, `azure_redis_cache_configuration` and
+  `azure_vpn_gateway_configuration` 0.3.0 → 0.4.0; `azure_change_provenance`, `azure_sentinel_incidents` and
+  `azure_vm_hardening_status` 0.3.1 → 0.4.0; `azure_app_service_deployments`, `azure_app_service_plans`,
+  `azure_residual_resources` and `azure_vnet_egress_routing` 0.3.2 → 0.4.0; `azure_app_service_backups` and
+  `azure_private_endpoint_configuration` 0.3.3 → 0.4.0; `azure_alert_rules`, `azure_log_analytics_workspaces` and
+  `azure_sql_managed_instance_encryption` 0.4.0 → 0.5.0; `azure_backup_recovery_status`
+  and `azure_sentinel_data_sources` 0.4.1 → 0.5.0; `azure_policy_assignments` and
+  `azure_private_dns_zone_configuration` 0.4.2 → 0.5.0;
+  `azure_defender_assessments` and `azure_rbac_role_assignments` 0.4.3 → 0.5.0; `azure_activity_log_alerts`,
+  `azure_key_vault_configuration`, `azure_resource_inventory`, `azure_sentinel_analytics_rules`,
+  `azure_sql_managed_instance_backups` and `azure_storage_encryption_status` 0.5.0 → 0.6.0;
+  `azure_sql_managed_instance_configuration` 0.5.1 → 0.6.0; `azure_app_service_configuration` 0.5.2 → 0.6.0;
+  `azure_resource_diagnostic_settings` 0.6.0 → 0.7.0; `azure_policy_compliance` 0.6.1 → 0.7.0;
+  `azure_dns_configuration`, `azure_key_vault_key_rotation` and `azure_network_security_groups` 0.6.2 → 0.7.0;
+  `azure_front_door_tls` and `azure_front_door_waf_coverage` 0.6.3 → 0.7.0; `azure_aks_cluster_configuration` 0.7.0 →
+  0.8.0; `azure_front_door_origins` 0.8.3 → 0.9.0.
+
+### Fixed
+- **Azure Monitor fired alerts (0.2.3)** attempts the read-only alert list, summary and history even when
+  `Microsoft.AlertsManagement` reports `NotRegistered`. Some subscriptions can read existing alerts in this state.
+  A resource-scoped history that returns 404 is tried at its resource-group scope. History requests still
+  throttled after transport retries get one additional pass after a cooldown. Unread histories remain visible,
+  and rule collection still respects provider registration.
+- **Scoped Azure reads accept an explicit default HTTPS port.** Azure can return continuation URLs with `:443` on
+  the same trusted host. Other hosts, different effective ports, redirects and paths outside the target still fail.
+- **`azure_policy_assignments` 0.4.2 resolves built-in definitions with `AZURE_TARGET_SUBSCRIPTION_ONLY=true`.** Microsoft's
+  built-in policy and initiative definitions are at the tenant root (`/providers/Microsoft.Authorization/...`), outside
+  the subscription, so the read boundary refused them. Every assignment of a built-in had the effect `unresolved`, and
+  no assignment counted as enforcing, even one with a `deny` policy. The boundary now permits a GET of
+  `policyDefinitions` and `policySetDefinitions` (the built-in list, its next pages, and one definition), which are the
+  same public catalog in every tenant. Management-group and other subscriptions' custom definitions, other tenant-root
+  paths and writes stay refused. Reported by a customer on 0.8.0 (3 built-in assignments, all `unresolved`).
+- **Validator `azure_defender_no_deprecated_plan_reliance` passes when no deprecated plan is on.** Its rule read
+  `total_plans` as group 2, after `replacement_plan`, which sits in a negative lookahead and takes no part in the
+  match. Paramify then numbers the groups differently from JavaScript, the rule read nothing, and every artifact
+  with no deprecated plan enabled failed. `total_plans` is now captured first, as group 1, and the rule reads group 1.
+  Reproduced on a test workspace: the old form failed, the new form passed, on the same artifact. No other validator
+  in the registry has a group rule after a group that can be absent.
+- **The `jira_site_inventory` scope table lists `read:issue-status:jira`.** With `JIRA_PROJECTS` set, the fetcher reads
+  `GET /rest/api/3/project/{id}/statuses`, which needs that scope. A scoped token without it got `401 scope does not
+  match` for each project, and the run was partial. The fetcher does not change.
+- **The container images include the Kubernetes API client.** `kubernetes_workload_resilience` and
+  `istio_mesh_security` import the `kubernetes` package, but both images install from `pyproject.toml`, which did not
+  list it. In either image, both fetchers failed with `bad_config` before reading the cluster. A new `kubernetes` extra
+  installs `kubernetes` and `cryptography`, and both Dockerfiles now include it in the default `INSTALL_EXTRAS`
+  (`tui,checkov,aws,kubernetes`). The build fails if the extra is selected and the client cannot be imported. The
+  client is now pinned to 37.0.3 in both `requirements.txt` and the extra.
+- **Four Azure fetchers work with `AZURE_TARGET_SUBSCRIPTION_ONLY=true`.** In that mode the read boundary refused a
+  read that each of them needs, so the fetcher failed on every run:
+  - `azure_aks_workload_security` 0.1.1: every Kubernetes read was refused ("Read origin is untrusted"), because the
+    boundary compared the URL with the token audience, the AKS server application ID, which has no host.
+    `AzureRestClient.get_url` now takes `origin`, the server the caller trusts (here the API server in the cluster's
+    kubeconfig, read through ARM), and checks the URL against it. Without `origin`, such a read is still refused.
+  - `azure_policy_compliance` 0.6.1: the SDK boundary permitted no POST except Resource Graph, and Policy Insights
+    serves its reads as POST. It now also permits POST to `policyStates/{latest|default}/queryResults`,
+    `policyStates/{latest|default}/summarize` (their next pages included) and `remediations/{name}/listDeployments`,
+    under the same subscription check as a GET. `triggerEvaluation` and `cancel` stay refused.
+  - `azure_bastion_configuration` 0.2.0: a peered virtual network's subscription is no longer read in this mode. It is
+    listed in `results.peered_subscriptions_outside_read_scope`, and a virtual machine reachable only through it reads
+    unknown, as it does for a subscription whose hosts the credential cannot list. The run no longer fails.
+  - `azure_resource_diagnostic_settings` 0.6.0: a destination workspace in another subscription is not read in this
+    mode. Its status is `outside_read_scope`, the new summary count `log_analytics_destinations_outside_read_scope`
+    counts it, and a resource that sends only there reads unknown. The run no longer fails.
+- **`aws_codebuild_pipeline_config` 0.2.1 and `aws_opensearch_encryption_status` 0.2.1 work with jq 1.8.** Both split
+  names into batches with jq's private `_nwise`, which jq 1.8 removed. Under jq 1.8 the batching filter failed to
+  compile, no batch ran, and the fetcher reported no CodeBuild projects or OpenSearch domains without an error. The
+  batches now come from `range`, which gives the same batches on jq 1.7 and 1.8.
+
+### Added
+
+- **`qualys_vmdr_vulnerability_findings` 0.3.0: `Cloud Provider` and `Cloud Resource ID` columns.** The detection
+  list is read with `host_metadata=all`. `Cloud Provider` is the cloud Qualys reports for the host. `Cloud Resource ID`
+  is the host's resource ID in that provider's own format, such as an EC2 ARN.
+  Only AWS is built so far; Azure and Google Cloud hosts, and hosts known by address only, leave it blank.
+
+- **`collection_succeeded` now covers the 13 Datadog evidence sets.** `EVD-DD-AGENT-HOSTS`, `EVD-DD-APM-SERVICES`,
+  `EVD-DD-CONTAINERS`, `EVD-DD-INCIDENT-TIMELINES`, `EVD-DD-INCIDENTS-LIST`, `EVD-DD-INFRA-CHECKS`,
+  `EVD-DD-LOG-ARCHIVES`, `EVD-DD-LOG-INDEXES`, `EVD-DD-LOG-PIPELINES`, `EVD-DD-MONITORS`, `EVD-DD-SIEM-CONFIG`,
+  `EVD-DD-SIEM-RULES` and `EVD-DD-SIEM-SIGNALS` are listed against the shared completeness validator, so a failed run
+  of any Datadog fetcher fails its evidence set. Its regex, statement and rules are unchanged. This replaces the
+  collection-health half of an unversioned `fetchers/datadog/validators.csv` export, which duplicated the same
+  `exit_code` check into 13 separate validators and has been removed; the posture half of that export is not carried
+  over, because 3 of its 13 regexes name summary keys that are absent from the evidence the fetchers actually write.
 
 - **Twenty-eight validators for six evidence sets that had none.** Each validator checks one condition.
   Jira incident post-mortems: `jira_incidents_resolved_have_postmortems` and `jira_incident_findings_rollup_present`.
@@ -55,6 +236,50 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Changed
 
+- **`azure_devops_work_items` 0.8.0: only a forward move out of code review counts, and reviewers that can't be
+  judged are listed apart.** A move out of a `code_review_states` state is a review only if it goes **forward**, to a
+  later state in the item type's workflow order (the order approval already uses: by state category, then as Azure
+  DevOps lists the type's states). A move back is no one's review, whoever makes it. A move between states with no
+  known place in that order is read as unknown, never as a review. Each move out of review now records `forward` and
+  `by_service_account`, and each judged item records `moved_forward`, `reviewer_unknown` and
+  `moved_by_service_account`.
+  - `code_review_items_not_reviewed` now lists every judged item that isn't in review now and was never moved forward
+    out of review: one that never entered a review state, one only sent back, or one whose only moves out of review
+    have an unknown direction. It used to list only items that never entered a review state.
+  - `code_review_items_moved_out` counts items moved forward out of review, and
+    `code_review_items_reviewed_by_change_author` lists the items a changeset's author moved forward. The author list
+    now reads null only when `code_review_history_collected` isn't true.
+  - New `code_review_items_reviewer_unknown` lists the items whose reviewer can't be judged: the mover has no login, a
+    linked changeset's authors couldn't be read, or a move out of review has an unknown direction. One such item no
+    longer makes the author list null for every item. A new validator, `azure_devops_code_review_reviewer_known`,
+    needs it to be empty and at least one item moved forward out of review.
+  - New `code_review_items_moved_by_service_account` lists the items moved forward out of review by a build service,
+    the system or a service principal, as the mover's Azure DevOps subject descriptor marks it. It's evidence only,
+    and reads null when a forward mover has no descriptor.
+  - The statements of `azure_devops_changes_went_through_code_review` and
+    `azure_devops_code_review_not_by_change_author` describe the forward rule; their regexes are unchanged.
+  - The instructions keep one short line per summary field, at 16,175 of 20,000 characters, and the longer
+    explanations move to a new README for the fetcher.
+
+- **`azure_devops_work_items` 0.7.0: whether changes went through code review by someone other than their
+  author.** `code_review_states` names the states that count as code review, such as "Code Review", matched without
+  regard to case; whoever moves an item out of one of them is taken as its reviewer. `code_review_types` limits the
+  check to the named work item types; empty, every type is judged. Set, each judged item linked to an in-scope
+  changeset records, from the state history already read, whether it entered a review state, whether it is in one
+  now, and each move out of one: who made it, when, and whether that person made or checked in any changeset the
+  item links, on any branch. A not_included changeset keeps its authors in `results.excluded` for this.
+  `code_review_items` counts those items, `code_review_items_not_reviewed` lists the ones that never entered a review
+  state, `code_review_items_in_review` counts the ones in review now (not a failure), `code_review_items_moved_out`
+  counts the ones moved out of review at least once, and `code_review_items_reviewed_by_change_author` lists the ones
+  a changeset's author moved out of review.
+  `code_review_history_collected` says whether every needed state history and changeset was read. The lists read
+  null when a state history or any linked changeset can't be read, or when a login needed to compare people is
+  missing.
+  Without `code_review_states`, as by default, nothing is judged. No new API call. Two validators read the lists:
+  `azure_devops_changes_went_through_code_review` and `azure_devops_code_review_not_by_change_author`, which also
+  needs at least one item moved out of review; both fail until `code_review_states` is set. The fetcher now also lists KSI-PIY-RSD. A few summary field descriptions are
+  shorter, so the instructions stay under 20,000 characters.
+
 - **`azure_devops_work_items` 0.6.0: change items' owners and dates, and an approval window for emergency changes.**
   `change_items_open`, `change_items_open_unassigned` and `change_items_overdue` do for every change item what the
   `tagged_items_*` fields do for security work. `emergency_approval_days` sets the days after an emergency item's first
@@ -96,6 +321,107 @@ schemas and the `paramify` CLI — not the internal code.
   when any of the three lists is unread. The fetcher also maps to KSI-SVC-VRI.
 
 - **The pipeline upload's access-denied message names the app's permissions.** It said the key needs `PIPELINE_INTAKE`, `PIPELINE_PROCESS` and `PIPELINE_CLOSE`; it now says View Pipelines, Queue Pipeline Processing, View Pipeline Jobs, and Retry and Cancel Pipeline Jobs. The issues uploader, Wiz STIG and Defender SQL READMEs match.
+
+### Added
+
+- **`azure_app_gateway_tls_listeners` 0.3.0 checks that the expected listeners exist.** The new optional
+  `expected_listeners` target field (`AZURE_APPGW_EXPECTED_LISTENERS`) takes comma-separated `name:<glob>` or
+  `host:<glob>` patterns. It is set on each subscription target, because each target is checked against its own
+  subscription's gateways only: list on each target the listeners that subscription must hold. The summary adds
+  `expected_listeners`, `expected_listeners_missing` and `expected_listeners_missing_patterns`. There is no default:
+  unset, the missing count is null. An entry without a `name:` or `host:` prefix is recorded as a failure and also
+  leaves the count null, so a typo can't shorten the list. A listener on an excluded gateway does not count.
+  - New validator `azure_appgw_expected_listeners_present` (`EVD-AZURE-APPGW-TLS-LISTENERS`,
+    `expected_listeners_missing` is 0). **It fails, and so does the TLS listeners set, on every target where
+    `expected_listeners` is unset.** It is community-made, so a manifest entry does not track it unless its
+    `validators:` list names it; a validator sync without a manifest (`paramify validators sync` with no `-m`, or
+    `paramify upload --with-validators`) does create it and attach it to the set. Set `expected_listeners` on every
+    target before you track or sync it.
+- **`azure_app_gateway_waf` 0.3.0 counts listeners whose WAF is on but not confirmed enforcing.** The new summary
+  field `listeners_waf_not_enforcing` counts the web listeners that have a WAF (not `none`, not Disabled) whose
+  `waf_enforcing` is not true: Detection mode, a path rule that routes through a Detection policy, or a policy that
+  could not be read (401, 403, 404, or outside the target subscription), so its mode is unknown.
+  `listeners_waf_detection_only` is unchanged and counts none of the last two.
+  - New validator `azure_appgw_waf_no_detection_only` (`EVD-AZURE-APPGW-WAF`): `listeners_waf_not_enforcing` is 0,
+    with at least one web listener. For deployments where Prevention mode is expected; like the other WAF
+    validators it is community-made and tracked only when a manifest entry lists it.
+
+### Changed
+
+- **`azure_sentinel_analytics_rules` 0.5.0: does a match reach automation?** The fetcher now lists each workspace's
+  automation rules and marks every analytics rule `reaches_automation`: true when an active automation rule triggered
+  on a new incident (for a rule that creates incidents) or a new alert runs for it with no conditions, or only
+  rule-id conditions that include it; null when other conditions make it depend on each alert's data; false
+  otherwise. `rules_reaching_automation`, `rules_possibly_reaching_automation`,
+  `rules_not_reaching_automation` (enabled rules only) and `all_enabled_rules_reach_automation` summarize it. The
+  counts are named outside the `enabled_rules_*` run of keys so validators that read those keys in order still match. A refused automation listing is noted and leaves them null. An automation rule that only closes the incident
+  doesn't count, an alert trigger counts only for Scheduled, NRT and Microsoft security rules, and rule-id conditions
+  match the full rule id, workspace and subscription included (a bare name is only possible). Fusion, Microsoft
+  security, ML behavior analytics and threat intelligence rules count as creating incidents. Each rule lists the
+  matched automation rules' action types in `automation_rule_actions`, a flat list of strings such as
+  `"SOC: RunPlaybook"`. The verdict is null when a failed read could have hidden rules.
+
+### Changed
+
+- **`azure_endpoint_availability` 0.2.0: expected endpoints and a complete window.** A new `expected_endpoints` setting
+  lists the URLs that must be tested; expected endpoints that no enabled, in-scope test requests are reported, and
+  `expected_endpoints_fully_measured` counts those with a result in every hour. `availability_hours_missing` shows
+  missing samples apart from the averages, and `measurement_window_complete` says whether every expected endpoint
+  (or every enabled test) was measured for the whole lookback. Unset, the expected-endpoint counts stay null. An entry
+  can add the response a test must expect, as `URL@status` (such as `@401` for an endpoint that requires
+  credentials); `expected_responses_unchecked` counts expected responses that no test requesting that URL checks for,
+  and a test with `IgnoreHttpStatusCode` set does not check one. URLs match after the scheme and host are lowercased
+  and the default port (`:443`, `:80`) and a trailing slash are removed. Any invalid entry, or a value of only commas,
+  fails the run as bad_config and makes the whole setting unusable, so the expected-endpoint counts and
+  `measurement_window_complete` are null instead of judged on the entries that remain. The results list each expected
+  endpoint with the tests that request it, whether it was fully measured and whether its expected response is checked.
+
+### Changed
+
+- **`azure_velero_backups` 0.2.0: schedule checks per storage location.** Freshness, missed runs, the RPO and expected
+  schedules are judged per account/container/prefix, so one location's backups no longer hide another's missed run.
+  `expected_schedules` entries can be bound to one location (`schedule:hours@account/container[/prefix]`); an unbound
+  entry is checked in every location found, and when no location is found at all it is still checked once, as
+  `schedule@none-found` with no backups, so the expectation counts as missing rather than disappearing. An expected
+  schedule whose storage could not be read, or whose location discovery did not finish, stays listed in
+  `results.schedules` with its backups, missed runs and RPO verdict null (unknown), never 0. Each schedule has one
+  interval per location: an identical repeated entry is checked once, and overlapping entries (same schedule, same
+  location or either unbound) with different intervals fail the run as `bad_config` in either order; bound entries
+  for different locations may use different intervals. Schedule name lists now give `schedule@location`.
+
+### Changed
+
+- **`aws_config_conformance_packs` 0.6.0 runs on boto3.** One Python process with one Config client replaces a shell
+  script that started the AWS CLI and `jq` for every API page. Resource evaluations are still requested one rule at a
+  time, but eight rules are read at once, so a pack with a hundred or more rules no longer spends most of its time
+  starting processes. The output, its file name, the IAM actions and the failure codes are unchanged, except that an
+  unknown `fedramp_pack` now reports `bad_config`. It needs the `aws` extra (boto3), which the Docker image already
+  installs.
+- **`aws_config_conformance_packs` reads `FEDRAMP_PACK` from `.env`.** The shell script read it before loading `.env`,
+  so a value there was ignored; it now selects the pack. A value already set in the environment still wins.
+
+### Added
+
+- **`run.concurrent_categories` runs the entries of up to that many categories at once.** Categories start in the order they first appear in the manifest. Entries of one category still
+  run one after another, in manifest order, and comparators run last. Output lines, events, envelopes and
+  `_run_metadata.json` keep manifest order, and a file name two entries share still fails the later entry, so the run
+  reads as a serial one. Default `1`; `paramify validate` notes the setting when the manifest has only one
+  category.
+
+### Added
+
+- **`azure_dns_resolver_policy` fetcher.** Reads each Azure DNS security policy (DNS resolver policy) with its
+  security rules, linked virtual networks and diagnostic settings, and every virtual network in the subscription.
+  Counts enabled rules by action, policies with an enabled Block rule, policies blocking Azure's threat-intelligence
+  list (AzureDnsThreatIntel, visible only through the 2025-10-01-preview API; the fetcher falls back to 2025-05-01
+  and leaves those fields null where a cloud doesn't serve the preview), virtual networks no blocking policy covers,
+  and policies whose query logs go nowhere. Enabled Allow and Alert rules of higher priority that may let any of a
+  Block rule's domains through are named in `possibly_overridden_by`; the Block rule's `takes_effect` and the coverage
+  it feeds read null only when they might let all of its domains through (one matches the root `.`, one's domains
+  can't be seen, or together they cover every known blocked domain). An Allow rule on named internal domains above a
+  threat-intelligence Block leaves it in effect. Only virtual network links that finished provisioning count, and with
+  the policy list unread, each network's coverage is null. Domain lists are counted, not copied. Takes
+  `resource_exclusions`. Mapped to KSI-CNA-RNT and KSI-MLA-LET.
 
 ## [0.8.0-beta] - 2026-11-30
 ### Changed

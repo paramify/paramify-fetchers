@@ -260,6 +260,12 @@ def summarize(gateways: list[dict], listeners: list[dict], policies: list[dict],
         "listeners_waf_detection_only": sum(
             1 for li in listeners if li["waf_state"] == "Enabled" and li["waf_mode"] == "Detection"
         ),
+        # A WAF that is on (or whose state is unknown) but not confirmed enforcing: Detection mode, a policy that
+        # could not be read, or a path rule that routes through a Detection or unread policy.
+        "listeners_waf_not_enforcing": sum(
+            1 for li in listeners
+            if li["waf_source"] != "none" and li["waf_state"] != "Disabled" and li["waf_enforcing"] is not True
+        ),
         "listeners_waf_disabled": sum(1 for li in listeners if li["waf_state"] == "Disabled"),
         "listeners_without_waf": sum(1 for li in listeners if li["waf_source"] == "none"),
         "public_listeners_not_enforcing": sum(

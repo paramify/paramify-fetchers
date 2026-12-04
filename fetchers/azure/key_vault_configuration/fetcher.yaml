@@ -1,5 +1,5 @@
 name: azure_key_vault_configuration
-version: 0.5.0
+version: 0.6.0
 description: >-
   Shows how each key vault grants access, whether deleted vaults and secrets can be recovered, how it's exposed to the network, and whether its audit events are logged.
 category: azure
@@ -7,7 +7,7 @@ category: azure
 config_schema:
   resource_exclusions:
     type: patterns
-    prefixes: [rg, location, id]
+    prefixes: [rg, location, id, tag]
     bare: false
     required: false
     env: AZURE_RESOURCE_EXCLUSIONS
@@ -16,14 +16,43 @@ config_schema:
       case-insensitive glob patterns listed in the manifest, each with a
       prefix: rg:<resource group> (read from the resource id), location:<region>
       (the region's name without spaces, such as eastus2; a resource with no
-      location never matches one) or id:<resource id> (also matches that
-      resource's child resources). * matches any run of characters and ? one
+      location never matches one), id:<resource id> (also matches that
+      resource's child resources) or tag:<name>=<value> (the resource's own
+      tags; see resource_inclusions). * matches any run of characters and ? one
       character. A matching key vault is listed under excluded with the pattern
       and left out of every count and verdict; its diagnostic settings are not
       read, so a vault the identity can't read doesn't fail the run. A pattern
       without one of these prefixes fails the run. Set it once under platforms.azure.config for every Azure
       fetcher that has this field; fetchers without it ignore it. Each item is a
       pattern, or a pattern with a reason. Empty: every resource is in scope.
+
+  resource_inclusions:
+    type: patterns
+    prefixes: [rg, location, id, tag]
+    bare: false
+    exclusion: false
+    required: false
+    env: AZURE_RESOURCE_INCLUSIONS
+    description: >
+      Resources in the authorization boundary, the only ones left in scope:
+      tag:<name>=<value> (the resource's own tags; tag:<name> matches any value;
+      names and values compare without case, though Azure treats values as
+      case-sensitive, so tag:Env=prod also matches Prod; double-quote a name or
+      value holding a space, comma, = or :), or rg:, location: and id: patterns as
+      in resource_exclusions, which still win. Tags never pass down from a resource
+      group or a parent resource. A key vault no pattern matches is listed under
+      excluded as not_included (1000 of each kind; the rest are counted in
+      not_included_<kind>s_not_listed) and left out of every count and verdict; the
+      summary adds resource_inclusion_patterns,
+      resource_inclusion_patterns_unmatched and not_included_key_vaults. tag:
+      patterns read every resource's tags once from Resource Graph: a failed read
+      fails the run and writes no evidence, a resource Resource Graph doesn't return
+      (deleted, or newer than the read) stays in scope and is counted in
+      scope_not_found_resources, and a record with no id or subscription is counted
+      in scope_unknown_key_vaults and fails the run. A pattern without a prefix
+      fails the run. Set it once under platforms.azure.config; manifest exclude
+      never edits it. Each item is a pattern, or a pattern with a reason. Empty:
+      every resource not excluded is in scope.
 
 supports_targets: true
 
@@ -80,10 +109,16 @@ evidence_set:
     Summary fields:
 
     Which vaults are left out of scope?
-    - resource_exclusion_patterns — List of the configured resource_exclusions patterns (rg:, location: or id:); empty when none are set, so every vault is in scope
+    - resource_exclusion_patterns — List of the configured resource_exclusions patterns (rg:, location:, id: or tag:); empty when none are set, so every vault is in scope
     - resource_exclusion_patterns_unmatched — List of configured patterns that matched no key vault, such as a mistyped name; null when the key vault list could not be read
     - excluded_key_vaults — Number of key vaults left out of scope because a pattern matched their resource group, region or id; each is listed under excluded with the pattern, no other count includes them, and their diagnostic settings are never read; null when the key vault list could not be read
     - in_scope_key_vaults — Number of key vaults read and in scope; null when the key vault list could not be read; 0 means there are none or the patterns took out every vault, which a check can catch by requiring more than 0
+    - resource_inclusion_patterns — List of the configured resource_inclusions patterns; present only when some are set, and then only what they match is in scope
+    - resource_inclusion_patterns_unmatched — List of inclusion patterns that matched nothing; null when resource_exclusion_patterns_unmatched is
+    - not_included_key_vaults — Number of key vaults no inclusion pattern matched, each listed under excluded as not_included and in no other count; null when excluded_key_vaults is; present only with resource_inclusions
+    - not_included_key_vaults_not_listed — Number of not-included key vaults past the first 1000, counted but not listed; null when excluded_key_vaults is
+    - scope_not_found_resources — Number of resources a tag: pattern judged that Resource Graph didn't return (deleted, or newer than its read), kept in scope; present only with a tag: pattern
+    - scope_unknown_key_vaults — Number of key vaults no tag: pattern or inclusion could judge (no id, or one outside any subscription), each listed under excluded as scope_unknown; the run fails; present only when one is found
 
     Which vaults were checked?
     - total_key_vaults — Number of in-scope key vaults; every count and percentage below covers only these; null when the key vault list could not be read, as is every count and percentage below
