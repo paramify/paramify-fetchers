@@ -45,6 +45,8 @@ VM_COLUMNS = [
     "Record ID",
     "Host ID",
     "Asset ID",
+    "Cloud Provider",
+    "Cloud Resource ID",
     "Host Name",
     "IP",
     "Operating System",
@@ -154,6 +156,51 @@ def hostname(host) -> str:
         or value(host, "IP")
         or value(host, "ID")
     )
+
+
+# Partition of an AWS region, for ARNs; any other region is in the "aws" partition.
+AWS_PARTITIONS = (
+    ("us-gov-", "aws-us-gov"),
+    ("cn-", "aws-cn"),
+    ("us-isob-", "aws-iso-b"),
+    ("us-iso-", "aws-iso"),
+)
+EC2_IDENTITY = "latest/dynamic/instance-identity/document/"
+
+
+def cloud_resource_id(host) -> str:
+    """The host's resource ID in its cloud provider's own format, or blank.
+
+    Only AWS is built for now: an EC2 instance gets its instance ARN. Azure and
+    Google Cloud hosts are left blank until their builders are added.
+    """
+    return ec2_instance_arn(host)
+
+
+def ec2_instance_arn(host) -> str:
+    """The EC2 instance ARN from the host's EC2 metadata, or blank for any other host."""
+    attributes = {
+        value(item, "NAME"): value(item, "VALUE")
+        for item in host.findall("METADATA/EC2/ATTRIBUTE")
+        if value(item, "LAST_STATUS") in ("", "Success")
+    }
+    instance = value(host, "EC2_INSTANCE_ID") or attributes.get(
+        EC2_IDENTITY + "instanceId", ""
+    )
+    account = attributes.get(EC2_IDENTITY + "accountId") or attributes.get(
+        "ownerId", ""
+    )
+    region = attributes.get(EC2_IDENTITY + "region", "")
+    if not (
+        re.fullmatch(r"i-[0-9a-f]{8,17}", instance)
+        and re.fullmatch(r"\d{12}", account)
+        and re.fullmatch(r"[a-z]{2}(?:-[a-z]+)+-\d", region)
+    ):
+        return ""
+    partition = next(
+        (name for prefix, name in AWS_PARTITIONS if region.startswith(prefix)), "aws"
+    )
+    return f"arn:{partition}:ec2:{region}:{account}:instance/{instance}"
 
 
 def batches(items, size):
@@ -429,6 +476,7 @@ def collect_vm(client, scope=Scope()):
         "show_results": 1,
         "show_reopened_info": 1,
         "show_asset_id": 1,
+        "host_metadata": "all",
     }
     limits = scope.with_exclusions(partial(tagged_host_ids, client))
     params.update(limits.params())
@@ -457,6 +505,8 @@ def collect_vm(client, scope=Scope()):
                     ),
                     "Host ID": host_id,
                     "Asset ID": value(host, "ASSET_ID"),
+                    "Cloud Provider": value(host, "CLOUD_PROVIDER"),
+                    "Cloud Resource ID": cloud_resource_id(host),
                     "Host Name": hostname(host),
                     "IP": value(host, "IP"),
                     "Operating System": value(host, "OS"),

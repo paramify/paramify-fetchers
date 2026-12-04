@@ -812,3 +812,21 @@ def test_immutability_a_refused_container_list_leaves_unmatched_patterns_null(mo
     assert code == 1
     assert _evidence(tmp_path, immutability.NAME)["summary"]["resource_exclusion_patterns_unmatched"] is None
     assert "matched nothing" not in caplog.text
+
+
+# Harnesses for the resource_inclusions checks, one per fetcher.
+
+def _workspace_harness(m, detail):
+    def run(monkeypatch, tmp_path, patterns):
+        code, evidence, _, read = run_workspaces(m, monkeypatch, tmp_path, patterns, detail)
+        return code, evidence, read
+
+    return run
+
+
+run_deletion_rights = _workspace_harness(deletion, _deletion_detail)
+run_query_audit = _workspace_harness(query_audit, _audit_detail)
+run_analytics_rules = _workspace_harness(analytics, _analytics_detail)
+run_automation_rules = _workspace_harness(automation, _automation_detail)
+run_data_sources = _workspace_harness(data_sources, _data_sources_detail)
+run_incidents = _workspace_harness(incidents, _incident_detail)
