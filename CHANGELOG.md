@@ -26,6 +26,9 @@ schemas and the `paramify` CLI — not the internal code.
   every host.
 
 ### Added
+- **`kubernetes_falco_configuration` collects UDS Falco evidence.** Read the loaded rule configuration,
+  scheduled sensor health, and Loki and Alertmanager forwarding metrics through the cluster's
+  Kubernetes and Prometheus APIs.
 - **Kubernetes Keycloak bootstrap evidence.** Reads a named Keycloak StatefulSet and its selected Pods
   for bootstrap wiring, rollout, and init completion. Deployments that mirror images at admission can configure the
   exact original template image and approved runtime digest so a registry rewrite does not mask a valid bootstrap.

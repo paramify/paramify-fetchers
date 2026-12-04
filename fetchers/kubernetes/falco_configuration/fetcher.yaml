@@ -1,0 +1,85 @@
+name: kubernetes_falco_configuration
+version: 0.1.2
+category: kubernetes
+source: community
+status: beta
+description: Shows UDS Falco rule configuration, scheduled sensor coverage, scrape and rule-file health, syscall activity, and forwarding metrics for Loki and Alertmanager.
+
+supports_targets: true
+target_schema:
+  context:
+    type: string
+    required: false
+    env: KUBERNETES_CONTEXT
+    description: Kubernetes context. Defaults to the current kubeconfig context.
+  namespace:
+    type: string
+    required: false
+    default: falco
+    env: FALCO_NAMESPACE
+    description: Namespace containing Falco and Falcosidekick.
+config_schema:
+  http_transport:
+    type: string
+    required: false
+    default: port_forward
+    env: FALCO_HTTP_TRANSPORT
+    description: Use a temporary loopback port-forward or choose proxy for a Kubernetes Service proxy that reaches Prometheus.
+  monitoring_namespace:
+    type: string
+    required: false
+    default: monitoring
+    env: FALCO_MONITORING_NAMESPACE
+    description: Namespace containing the approved Prometheus read endpoint.
+  prometheus_service:
+    type: string
+    required: false
+    default: kube-prometheus-stack-prometheus
+    env: FALCO_PROMETHEUS_SERVICE
+    description: Service for the approved Prometheus read endpoint.
+  prometheus_port:
+    type: integer
+    required: false
+    default: 9090
+    env: FALCO_PROMETHEUS_PORT
+    description: Port of the approved Prometheus read endpoint.
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: kubernetes_falco_configuration.json
+  aggregation: per_target
+
+secrets: []
+ksis:
+  - KSI-IAM-SUS
+evidence_set:
+  reference_id: EVD-K8S-FALCO-PRIVILEGE-ESCALATION-UDS
+  name: UDS Falco Privilege Escalation Rules and Runtime Evidence
+  instructions: |
+    Script: kubernetes/falco_configuration/fetcher.py
+
+    Access: list ConfigMaps, DaemonSets and Pods in the Falco namespace. For the
+    default transport, read the approved monitoring Service and its Pod and
+    scope pods/portforward to that Pod. The proxy transport instead uses get on
+    the named services/proxy endpoint. Use a read-only endpoint when Prometheus
+    enables HTTP writes or lifecycle actions.
+
+    Commands Executed:
+    - kubectl get configmaps, daemonsets, pods — read mounted rule configuration and observe the Falco population.
+    - kubectl port-forward service — open a temporary loopback connection for Prometheus GET requests.
+    - kubectl get --raw — read through a Kubernetes Service proxy when the proxy transport is selected.
+    - GET /api/v1/targets and /api/v1/query — read active scrape targets, syscall and rule metrics, and forwarding counters.
+
+    Output: kubernetes_falco_configuration.json — rule configuration, sensor and forwarding observations with original source responses and a failure ledger.
+
+    Summary fields:
+
+    Which rules, sensors and forwarding destinations were observed?
+    - configured_rules — rule enablement, priority and resolved overrides.
+    - runtime_nodes — scrape health, loaded file digests and ten-minute syscall activity for each scheduled sensor.
+    - coverage — scheduled, ready and observed sensor counts and Falcosidekick scrape totals.
+    - delivery — Loki and Alertmanager forwarding counters over the reviewed time windows.
