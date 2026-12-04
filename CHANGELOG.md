@@ -9,6 +9,8 @@ is the public API surface — the `fetcher.yaml` / category / manifest / envelop
 schemas and the `paramify` CLI — not the internal code.
 
 ## [Unreleased]
+
+## [0.9.0-beta] - 2026-12-04
 ### Breaking
 
 - **`tenable_vuln_scan` 0.3.0 connects to the FedRAMP platform by default.** The default `api_base_url` is now
@@ -7057,7 +7059,8 @@ change before 1.0 (see [`docs/versioning.md`](https://github.com/paramify/parami
 - TUI restyled — border titles, status pills, denser controls, and hatched empty
   states.
 
-[Unreleased]: https://github.com/paramify/paramify-fetchers/compare/v0.8.0-beta...HEAD
+[Unreleased]: https://github.com/paramify/paramify-fetchers/compare/v0.9.0-beta...HEAD
+[0.9.0-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.8.0-beta...v0.9.0-beta
 [0.8.0-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.7.0-beta...v0.8.0-beta
 [0.7.0-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.6.0-beta...v0.7.0-beta
 [0.6.0-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.5.1-beta...v0.6.0-beta

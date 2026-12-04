@@ -1,0 +1,444 @@
+# What `paramify update` shows for v0.9.0-beta. The full list is the
+# CHANGELOG's [0.9.0-beta] section; this is the part a user acts on.
+# Format and rules: releases/README.md.
+version: 0.9.0-beta
+date: 2026-12-04
+highlights:
+- tag: breaking
+  title: tenable_vuln_scan connects to fedcloud.tenable.com by default
+  fix: For commercial keys, set api_base_url to https://cloud.tenable.com
+  fetchers:
+  - tenable_vuln_scan
+  draft: true
+- tag: fetcher
+  title: Tenable scans as a flat CSV, one row per finding
+  detail: For assessments whose intake preset reads CSV columns
+  try: paramify describe tenable_vuln_scan_csv
+  fetchers:
+  - tenable_vuln_scan_csv
+  draft: true
+fetchers:
+- name: aws_codebuild_pipeline_config
+  version: 0.2.1
+  note: work with jq 1.8
+  draft: true
+- name: aws_config_conformance_packs
+  version: 0.6.0
+  note: runs on boto3
+  draft: true
+- name: aws_inspector_findings_report
+  version: 0.1.0
+  note: every active Inspector finding as one CSV, linked to Inventory
+  draft: true
+- name: aws_opensearch_encryption_status
+  version: 0.2.1
+  note: work with jq 1.8
+  draft: true
+- name: azure_activity_log_alerts
+  version: 0.6.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_ai_hub_configuration
+  version: 0.3.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_ai_services_configuration
+  version: 0.3.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_aks_cluster_configuration
+  version: 0.8.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_aks_workload_security
+  version: 0.2.0
+  note: every Kubernetes read was refused ("Read origin is untrusted"), because the boundary compared the URL with…
+  draft: true
+- name: azure_alert_rules
+  version: 0.5.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_api_management_configuration
+  version: 0.3.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_app_gateway_backend_tls
+  version: 0.3.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_app_gateway_tls_listeners
+  version: 0.4.0
+  note: checks that the expected listeners exist
+  draft: true
+- name: azure_app_gateway_waf
+  version: 0.4.0
+  note: counts listeners whose WAF is on but not confirmed enforcing
+  draft: true
+- name: azure_app_service_backups
+  version: 0.4.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_app_service_configuration
+  version: 0.6.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_app_service_deployments
+  version: 0.4.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_app_service_plans
+  version: 0.4.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_asset_inventory
+  version: 0.1.0
+  note: an Azure inventory and scan-report pair
+  draft: true
+- name: azure_attack_simulation_training
+  version: 0.1.0
+  note: phishing simulations and the training they assign
+  draft: true
+- name: azure_backup_recovery_status
+  version: 0.5.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_backup_vault_protection
+  version: 0.2.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_bastion_configuration
+  version: 0.3.0
+  note: a peered virtual network's subscription is no longer read in this mode
+  draft: true
+- name: azure_change_provenance
+  version: 0.4.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_container_registry_configuration
+  version: 0.3.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_container_workloads_configuration
+  version: 0.3.0
+  note: container counts read null when a workload list wasn't read
+  draft: true
+- name: azure_cosmosdb_configuration
+  version: 0.3.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_data_services_configuration
+  version: 0.4.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_databricks_workspace_configuration
+  version: 0.3.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_ddos_protection
+  version: 0.3.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_defender_assessments
+  version: 0.5.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_defender_sql_vulnerability_report
+  version: 0.3.0
+  note: under inclusions a database follows its instance
+  draft: true
+- name: azure_defender_vulnerability_findings
+  version: 0.2.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_defender_vulnerability_report
+  version: 0.1.0
+  note: an Azure inventory and scan-report pair
+  draft: true
+- name: azure_devops_work_items
+  version: 0.8.0
+  note: only a forward move out of code review counts, and reviewers that can't be judged are listed apart
+  draft: true
+- name: azure_disk_encryption_status
+  version: 0.4.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_dns_configuration
+  version: 0.7.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_dns_resolver_policy
+  version: 0.2.0
+  note: fetcher
+  draft: true
+- name: azure_endpoint_availability
+  version: 0.3.0
+  note: expected endpoints and a complete window
+  draft: true
+- name: azure_firewall_configuration
+  version: 0.2.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_flexible_server_backups
+  version: 0.2.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_front_door_origins
+  version: 0.9.0
+  note: name total_origins where "those origins" was ambiguous
+  draft: true
+- name: azure_front_door_tls
+  version: 0.7.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_front_door_waf_coverage
+  version: 0.7.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_front_door_waf_policies
+  version: 0.3.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_function_app_configuration
+  version: 0.3.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_key_vault_configuration
+  version: 0.6.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_key_vault_key_rotation
+  version: 0.7.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_log_analytics_deletion_rights
+  version: 0.3.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_log_analytics_query_audit
+  version: 0.3.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_log_analytics_workspaces
+  version: 0.5.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_log_storage_immutability
+  version: 0.3.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_managed_identity_configuration
+  version: 0.4.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_managed_redis_configuration
+  version: 0.4.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_monitor_fired_alerts
+  version: 0.3.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_mysql_configuration
+  version: 0.4.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_network_flow_logs
+  version: 0.4.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_network_security_groups
+  version: 0.7.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_policy_assignments
+  version: 0.5.0
+  note: resolves built-in definitions with `AZURE_TARGET_SUBSCRIPTION_ONLY=true`
+  draft: true
+- name: azure_policy_compliance
+  version: 0.7.0
+  note: the SDK boundary permitted no POST except Resource Graph, and Policy Insights serves its reads as POST
+  draft: true
+- name: azure_postgresql_configuration
+  version: 0.4.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_private_dns_zone_configuration
+  version: 0.5.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_private_endpoint_configuration
+  version: 0.4.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_rbac_custom_roles
+  version: 0.4.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_rbac_role_assignments
+  version: 0.5.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_redis_cache_configuration
+  version: 0.4.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_residual_resources
+  version: 0.4.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_resource_diagnostic_settings
+  version: 0.7.0
+  note: a destination workspace in another subscription is not read in this mode
+  draft: true
+- name: azure_resource_inventory
+  version: 0.6.0
+  note: 'allowed_resources keeps refusing tag: patterns'
+  draft: true
+- name: azure_resource_locks
+  version: 0.2.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_sentinel_analytics_rules
+  version: 0.6.0
+  note: does a match reach automation?
+  draft: true
+- name: azure_sentinel_automation_rules
+  version: 0.3.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_sentinel_data_sources
+  version: 0.5.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_sentinel_incidents
+  version: 0.4.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_service_availability
+  version: 0.2.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_service_health_advisories
+  version: 0.2.0
+  note: cap events left by inclusions alone
+  draft: true
+- name: azure_service_log_records
+  version: 0.3.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_sql_encryption_status
+  version: 0.3.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_sql_managed_instance_backups
+  version: 0.6.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_sql_managed_instance_configuration
+  version: 0.6.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_sql_managed_instance_encryption
+  version: 0.5.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_sql_server_configuration
+  version: 0.3.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_storage_encryption_status
+  version: 0.6.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_velero_backups
+  version: 0.3.0
+  note: schedule checks per storage location
+  draft: true
+- name: azure_virtual_wan_configuration
+  version: 0.3.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_vm_hardening_status
+  version: 0.4.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_vnet_egress_routing
+  version: 0.4.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_vpn_gateway_configuration
+  version: 0.4.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_zone_redundancy
+  version: 0.2.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: crowdstrike_host_inventory
+  version: 0.1.0
+  note: '`crowdstrike_host_inventory` and `crowdstrike_spotlight_vulnerability_report` 0.1.0'
+  draft: true
+- name: crowdstrike_spotlight_vulnerability_report
+  version: 0.1.0
+  note: '`crowdstrike_host_inventory` and `crowdstrike_spotlight_vulnerability_report` 0.1.0'
+  draft: true
+- name: github_code_scanning_report
+  version: 0.1.0
+  note: code scanning alerts as a vulnerability report
+  draft: true
+- name: github_dependabot_report
+  version: 0.1.0
+  note: Dependabot alerts as a vulnerability report
+  draft: true
+- name: github_pull_request_checks
+  version: 0.3.0
+  note: can report the issues each merged pull request closes
+  draft: true
+- name: github_secret_scanning_report
+  version: 0.1.0
+  note: secret scanning alerts as a vulnerability report
+  draft: true
+- name: kubernetes_keycloak_bootstrap
+  version: 0.1.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: kubernetes_workload_images
+  version: 0.1.0
+  note: lists every container image running in the cluster
+  draft: true
+- name: qualys_host_inventory
+  version: 0.1.0
+  note: a Qualys VMDR host inventory for a Paramify inventory pipeline
+  draft: true
+- name: qualys_scan_coverage
+  version: 0.2.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: qualys_scan_schedules
+  version: 0.2.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: qualys_stig_compliance_report
+  version: 0.2.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: qualys_vmdr_vulnerability_findings
+  version: 0.3.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: qualys_vulnerability_findings
+  version: 0.2.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: qualys_vulnerability_remediation
+  version: 0.2.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: tenable_vuln_scan
+  version: 0.3.0
+  note: connects to the FedRAMP platform by default
+  draft: true
+- name: tenable_vuln_scan_csv
+  version: 0.1.0
+  note: (beta) exports a Tenable VM scan as a flat CSV
+  draft: true
