@@ -41,6 +41,31 @@ schemas and the `paramify` CLI — not the internal code.
   every host.
 
 ### Added
+- **CrowdStrike pipeline pair: `crowdstrike_host_inventory` and `crowdstrike_spotlight_vulnerability_report` 0.1.0.**
+  - `crowdstrike_host_inventory` (`kind: inventory`) lists every host that runs the Falcon sensor, one record each,
+    keyed by the Falcon host ID (`device_id`, lowercase). New ID scheme `crowdstrike-device-id`.
+  - `crowdstrike_spotlight_vulnerability_report` (`kind: issue_report`, VULNERABILITY) builds a CSV of every open
+    Spotlight finding, one row per vulnerability per host, keyed by the Spotlight vulnerability ID. It pages Spotlight to
+    the end of the cursor, or writes no file and exits non-zero. Its `Host ID` column (Spotlight `aid`) equals the
+    inventory's `unique_asset_identifier`: choose it as "inventory mapping" in the vulnerability preset. The
+    `pipeline:` block names it as `asset_id_field`.
+  - Both reuse the category's Falcon client, and the report writes its CSV with the shared `fetchers/_lib/report_csv.py`.
+- **`github_secret_scanning_report` 0.1.0: secret scanning alerts as a vulnerability report.** The same shape
+  for secret scanning alerts, metadata only: type, validity, first location path, state and dates. The report has
+  the open alerts and the alerts resolved without a revocation (`wont_fix`, `false_positive`, `used_in_tests` and
+  others). Only a `revoked` alert leaves it. The fetcher asks for alerts with `hide_secret` and copies only named
+  fields, so the secret value never reaches the report.
+  `github_secret_scanning` now reads its alerts through the same shared function.
+- **`github_code_scanning_report` 0.1.0: code scanning alerts as a vulnerability report.** The same shape for
+  the open and dismissed code scanning alerts on each default branch, with rule, tool, location and security
+  severity columns. It reads the open alerts, then the dismissed alerts, because GitHub filters by one state.
+- **`github_dependabot_report` 0.1.0: Dependabot alerts as a vulnerability report.** An issue report that writes
+  every open or dismissed Dependabot alert in the organization as one CSV row, with the repository's inventory
+  identifier in an `Asset ID` column (`pipeline: vulnerability`, `id_scheme: github-repository-url`), so findings
+  link to `github_repository_inventory`. Any failed read writes no report. A dismissed alert is not a fix, so it
+  stays a row: the three alert reports put GitHub's state, dismissal reason and dismissal date in the `State`,
+  `Dismissed Reason` and `Dismissed At` columns. The row ID does not change, and the intake preset decides whether
+  to skip these rows or to map them as risk-accepted. See `fetchers/github/README.md#alert-reports`.
 - **Kubernetes Keycloak bootstrap evidence.** Reads a named Keycloak StatefulSet and its selected Pods
   for bootstrap wiring, rollout, and init completion. Deployments that mirror images at admission can configure the
   exact original template image and approved runtime digest so a registry rewrite does not mask a valid bootstrap.
