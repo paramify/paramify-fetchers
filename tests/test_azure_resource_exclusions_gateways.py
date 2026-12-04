@@ -791,6 +791,37 @@ def test_a_flow_log_run_that_read_nothing_reports_the_network_figures_null(monke
     assert (summary["virtual_networks_read"], summary["total_virtual_networks"]) == (False, None)
 
 
+# --- harnesses for the resource_inclusions adopter tests ---
+
+def run_app_gateway_backend_tls(monkeypatch, tmp_path, patterns):
+    return _run_gateway_fetcher(backend, monkeypatch, tmp_path, patterns, "azure_app_gateway_backend_tls")
+
+
+def run_app_gateway_tls_listeners(monkeypatch, tmp_path, patterns):
+    return _run_gateway_fetcher(listeners, monkeypatch, tmp_path, patterns, "azure_app_gateway_tls_listeners")
+
+
+def run_app_gateway_waf(monkeypatch, tmp_path, patterns):
+    gateways, _ = _waf_scenario(monkeypatch)
+    return _run_gateway_fetcher(waf, monkeypatch, tmp_path, patterns, "azure_app_gateway_waf", gateways)
+
+
+def run_ddos_protection(monkeypatch, tmp_path, patterns):
+    return _run_ddos(monkeypatch, tmp_path, patterns)
+
+
+def run_network_flow_logs(monkeypatch, tmp_path, patterns):
+    return _run_flow(monkeypatch, tmp_path, patterns)
+
+
+def run_virtual_wan_configuration(monkeypatch, tmp_path, patterns):
+    return _run_wan(monkeypatch, tmp_path, patterns)
+
+
+def run_vpn_gateway_configuration(monkeypatch, tmp_path, patterns):
+    return _run_vpn(monkeypatch, tmp_path, patterns)
+
+
 # --- a bare pattern fails every fetcher ---
 
 def _runners():

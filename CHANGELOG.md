@@ -56,6 +56,74 @@ schemas and the `paramify` CLI — not the internal code.
   written to `/tmp`. The Dockerfile has two stages. In the first stage, `pip` installs the Python packages. The image
   that runs gets only the installed packages. It does not contain `pip` or the `apk` package manager.
   `deploy/Dockerfile` (Debian, root, Debian cron) stays the default for now; the Wolfi image is planned to replace it.
+- **Resource inclusions for Azure fetchers.** Every fetcher that takes `resource_exclusions` also takes
+  `resource_inclusions` (`AZURE_RESOURCE_INCLUSIONS`), a pattern list naming the only resources in scope, mainly by
+  tag: `tag:<name>=<value glob>`, or `tag:<name>` for any value, next to `rg:`, `location:` and `id:`. Tag names
+  compare without case, and so do tag values, though Azure treats values as case-sensitive: `tag:Env=prod` also
+  matches `Prod`. A name or value holding a space, comma, `=` or `:` is double-quoted (`tag:"Cost Center"="Shared,
+  Prod"`). A resource is in scope when an inclusion matches it and no exclusion does; exclusions win. Only a
+  resource's own tags count: a resource group's or parent's tags never pass down, while an object that can't carry
+  tags (a key vault key or secret, a storage container) and a record about a resource (a diagnostic setting, an
+  assessment, a backup) go with the resource they belong to. A parent left out only by inclusions never takes out a
+  child that carries its own tags (a NIC with its network, a flexible VM with its scale set, a container app with its
+  environment). A resource group, the subscription, a management group or the tenant root is never taken out by tags.
+  With inclusions, a grant, lock, policy assignment or exemption made on a resource group or the subscription stays in
+  scope while it holds an in-scope resource, under every kind of inclusion, and one made on a management group or the
+  root always stays, since it reaches subscriptions the run can't see. A `tag:` pattern, or an inclusion judging such
+  a record, reads each subscription's resources once, in one paged Resource Graph query; if it can't be read, or
+  doesn't return the subscription itself, the run fails and writes no evidence. A resource left out is listed under
+  `results.excluded` with the reason `not_included` (1000 per kind, the rest counted), and the summary adds
+  `resource_inclusion_patterns`, `resource_inclusion_patterns_unmatched`, `not_included_<kind>s` and
+  `not_included_<kind>s_not_listed`, plus `scope_unknown_<kind>s` for a record with no id or one outside any
+  subscription, which also fails the run. With a `tag:` pattern, a resource Resource Graph doesn't return (deleted, or
+  newer than the read) stays in scope and is counted in `scope_not_found_resources`. A kind with resources but none
+  included logs a warning. `metadata.config_patterns` records the inclusion patterns with their reasons. Under `rg:`
+  inclusions alone, a record made on the subscription always stays, with no read. A `location:` inclusion judges a
+  record with no region (a Defender finding) by the region of the resource it is about, and a global resource only as
+  `location:global`. With no inclusions set, the evidence is unchanged.
+
+### Changed
+
+- **Azure resource exclusions take `tag:` patterns, and every adopter gains `resource_inclusions`.**
+  `resource_exclusions` accepts `tag:<name>=<value glob>` beside `rg:`, `location:` and `id:`, so "everything except
+  what's tagged `Scope=Out`" needs no inclusion list. A pattern list keeps a double-quoted run whole. `manifest
+  exclude` never edits `resource_inclusions`. Each adopter's `resource_inclusions` description names its own kinds,
+  and its instructions list the inclusion summary fields. `azure_defender_sql_vulnerability_report`, an issue report,
+  takes both lists too; under inclusions a database follows its managed instance, so tagging the instance is enough,
+  and a failed tag read writes no report. In `azure_service_health_advisories`, an event left
+  out by inclusions alone reads `every_impacted_resource_not_included` and counts in `not_included_events`. In
+  `azure_app_service_backups` and `azure_app_service_deployments`, `boundary_excluded_*` counts only what a pattern
+  took out, and `not_included_*` the rest. Versions: `azure_flexible_server_backups` 0.1.0 → 0.2.0;
+  `azure_aks_workload_security`, `azure_backup_vault_protection`, `azure_defender_vulnerability_findings`,
+  `azure_firewall_configuration`, `azure_resource_locks`, `azure_service_availability`,
+  `azure_service_health_advisories` and `azure_zone_redundancy` 0.1.1 → 0.2.0; `azure_bastion_configuration`,
+  `azure_defender_sql_vulnerability_report`, `azure_endpoint_availability` and `azure_velero_backups` 0.2.0 → 0.3.0;
+  `azure_ai_hub_configuration`, `azure_api_management_configuration`, `azure_app_gateway_backend_tls`,
+  `azure_container_registry_configuration`, `azure_cosmosdb_configuration`,
+  `azure_databricks_workspace_configuration`, `azure_ddos_protection`, `azure_function_app_configuration`,
+  `azure_log_analytics_deletion_rights`, `azure_log_analytics_query_audit`, `azure_log_storage_immutability`,
+  `azure_sentinel_automation_rules`, `azure_service_log_records`, `azure_sql_encryption_status`,
+  `azure_sql_server_configuration` and `azure_virtual_wan_configuration` 0.2.1 → 0.3.0;
+  `azure_ai_services_configuration`, `azure_container_workloads_configuration` and `azure_front_door_waf_policies`
+  0.2.2 → 0.3.0; `azure_monitor_fired_alerts` 0.2.3 → 0.3.0; `azure_app_gateway_tls_listeners`, `azure_app_gateway_waf`,
+  `azure_data_services_configuration`, `azure_disk_encryption_status`, `azure_managed_identity_configuration`,
+  `azure_managed_redis_configuration`, `azure_mysql_configuration`, `azure_network_flow_logs`,
+  `azure_postgresql_configuration`, `azure_rbac_custom_roles`, `azure_redis_cache_configuration` and
+  `azure_vpn_gateway_configuration` 0.3.0 → 0.4.0; `azure_change_provenance`, `azure_sentinel_incidents` and
+  `azure_vm_hardening_status` 0.3.1 → 0.4.0; `azure_app_service_deployments`, `azure_app_service_plans`,
+  `azure_residual_resources` and `azure_vnet_egress_routing` 0.3.2 → 0.4.0; `azure_app_service_backups` and
+  `azure_private_endpoint_configuration` 0.3.3 → 0.4.0; `azure_alert_rules`, `azure_log_analytics_workspaces` and
+  `azure_sql_managed_instance_encryption` 0.4.0 → 0.5.0; `azure_backup_recovery_status`
+  and `azure_sentinel_data_sources` 0.4.1 → 0.5.0; `azure_policy_assignments` and
+  `azure_private_dns_zone_configuration` 0.4.2 → 0.5.0;
+  `azure_defender_assessments` and `azure_rbac_role_assignments` 0.4.3 → 0.5.0; `azure_activity_log_alerts`,
+  `azure_key_vault_configuration`, `azure_resource_inventory`, `azure_sentinel_analytics_rules`,
+  `azure_sql_managed_instance_backups` and `azure_storage_encryption_status` 0.5.0 → 0.6.0;
+  `azure_sql_managed_instance_configuration` 0.5.1 → 0.6.0; `azure_app_service_configuration` 0.5.2 → 0.6.0;
+  `azure_resource_diagnostic_settings` 0.6.0 → 0.7.0; `azure_policy_compliance` 0.6.1 → 0.7.0;
+  `azure_dns_configuration`, `azure_key_vault_key_rotation` and `azure_network_security_groups` 0.6.2 → 0.7.0;
+  `azure_front_door_tls` and `azure_front_door_waf_coverage` 0.6.3 → 0.7.0; `azure_aks_cluster_configuration` 0.7.0 →
+  0.8.0; `azure_front_door_origins` 0.8.3 → 0.9.0.
 
 ### Fixed
 - **Azure Monitor fired alerts (0.2.3)** attempts the read-only alert list, summary and history even when
