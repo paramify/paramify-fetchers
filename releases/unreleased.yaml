@@ -7,3 +7,8 @@ highlights:
     title: tenable_vuln_scan connects to fedcloud.tenable.com by default
     fix: For commercial keys, set api_base_url to https://cloud.tenable.com
     fetchers: [tenable_vuln_scan]
+  - tag: fetcher
+    title: Tenable scans as a flat CSV, one row per finding
+    detail: For assessments whose intake preset reads CSV columns
+    try: paramify describe tenable_vuln_scan_csv
+    fetchers: [tenable_vuln_scan_csv]
