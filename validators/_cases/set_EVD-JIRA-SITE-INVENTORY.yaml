@@ -1,0 +1,11 @@
+evidence_set: EVD-JIRA-SITE-INVENTORY
+cases:
+  - name: all_compliant
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"complete": true}, "summary": {"projects": {"total": 2, "by_type": {"software": 2}, "without_lead": 0}, "service_desks": 0, "issues": {"total": 5, "open": 2, "resolved": 3, "open_unassigned": 0, "by_project": {"OPS": 5}, "by_issue_type": {"Task": 5}, "by_status_category": {"done": 3, "new": 2}, "by_priority": {"Medium": 5}, "resolution_hours": {"overall": {"count": 3, "median": 4, "mean": 4, "max": 6}, "by_priority": {}}}}, "projects": [{"key": "OPS", "lead": "A Lead"}], "issues": []}}'
+  - name: collection_failed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 1, "status": "error"}, "payload": {"metadata": {"complete": true}, "summary": {"projects": {"total": 2, "by_type": {"software": 2}, "without_lead": 0}, "service_desks": 0, "issues": {"total": 5, "open": 2, "resolved": 3, "open_unassigned": 0, "by_project": {"OPS": 5}, "by_issue_type": {"Task": 5}, "by_status_category": {"done": 3, "new": 2}, "by_priority": {"Medium": 5}, "resolution_hours": {"overall": {"count": 3, "median": 4, "mean": 4, "max": 6}, "by_priority": {}}}}, "projects": [{"key": "OPS", "lead": "A Lead"}], "issues": []}}'
+  - name: new_summary_key_inserted
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"complete": true}, "summary": {"projects": {"total": 2, "by_type": {"software": 2}, "without_lead": 0}, "service_desks": 0, "issues": {"total": 5, "in_progress": 0, "open": 2, "resolved": 3, "open_unassigned": 0, "by_project": {"OPS": 5}, "by_issue_type": {"Task": 5}, "by_status_category": {"done": 3, "new": 2}, "by_priority": {"Medium": 5}, "resolution_hours": {"overall": {"count": 3, "median": 4, "mean": 4, "max": 6}, "by_priority": {}}}}, "projects": [{"key": "OPS", "lead": "A Lead"}], "issues": []}}'

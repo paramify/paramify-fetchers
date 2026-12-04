@@ -9,7 +9,22 @@ is the public API surface — the `fetcher.yaml` / category / manifest / envelop
 schemas and the `paramify` CLI — not the internal code.
 
 ## [Unreleased]
+### Breaking
+
+- **`tenable_vuln_scan` 0.3.0 connects to the FedRAMP platform by default.** The default `api_base_url` is now
+  `https://fedcloud.tenable.com`, not `https://cloud.tenable.com`. Migration: for API keys of the commercial
+  platform, set `api_base_url: https://cloud.tenable.com`; otherwise Tenable refuses the keys with HTTP 401, and the
+  error names `api_base_url`.
+
 ### Changed
+
+- **`tenable_vuln_scan` 0.3.0: run selection by day, export polling and TLS settings.** `history_today_only`
+  (`TENABLE_HISTORY_TODAY_ONLY`) fails the run when no completed run ended today in `time_zone`
+  (`TENABLE_TIME_ZONE`, default the host's zone); by default the newest completed run before now is still exported.
+  Rollover runs are left out of the history. `export_poll_seconds` (`TENABLE_EXPORT_POLL_SECONDS`, default 5) sets how
+  often the export status is checked, and `export_wait_seconds` now defaults to 900. `ssl_verify`
+  (`TENABLE_SSL_VERIFY`) can turn TLS verification off or name a CA bundle. An export with status `failed` or
+  `cancelled` fails at once, as `error` did.
 
 - **Qualys fetchers: host, asset group and asset tag limits for every Qualys fetcher.** `host_ids` and
   `asset_group_ids` move from `qualys_vmdr_vulnerability_findings` to the Qualys platform settings, joined by
@@ -26,6 +41,67 @@ schemas and the `paramify` CLI — not the internal code.
   every host.
 
 ### Added
+- **`azure_asset_inventory` and `azure_defender_vulnerability_report`: an Azure inventory and scan-report pair.** Both
+  use `id_scheme: azure-resource-id`, so Paramify can link each Defender vulnerability finding to its Inventory item.
+  - `azure_asset_inventory` (`kind: inventory`) lists every Resource Graph resource in a subscription, one record each
+    under `payload.data`, keyed by the resource ID in lowercase, with `asset_type` (the resource type), name, location,
+    resource group, subscription, kind, SKU, provisioning state and tags. It runs the `Resources` query of
+    `azure_resource_inventory`. Any failed page, missing ID or repeated ID writes no records and fails the run.
+  - `azure_defender_vulnerability_report` (`kind: issue_report`, `VULNERABILITY`) writes every open Defender for Cloud
+    vulnerability finding on container images and servers to a CSV, one row per finding on each resource. It runs the
+    open-findings query of `azure_defender_vulnerability_findings` with no cap: it reads every page, or writes no
+    report and fails the run. Its `Asset ID` column holds the same lowercase resource ID; choose it as "inventory
+    mapping" in the vulnerability preset. It declares `pipeline: {type: vulnerability, id_scheme: azure-resource-id,
+    asset_id_field: Asset ID}` and still uploads with `paramify issues upload`. Zero findings fail unless
+    `allow_empty` is set.
+  - Both take `resource_exclusions` and `resource_inclusions` with `rg:`, `location:`, `id:` and `tag:` patterns. Set
+    them once under `platforms.azure.config`. The report compares each pattern with the region and tags of the
+    resource that a finding is on, so both fetchers leave out the same resources. A failed read of the regions or
+    tags writes no report. See `fetchers/azure/defender_vulnerability_report/README.md`.
+- **`tenable_vuln_scan_csv` (beta) exports a Tenable VM scan as a flat CSV.** It selects and exports the run the same way
+  `tenable_vuln_scan` does, then writes one row per finding instead of the `.nessus` XML: host properties, port and
+  plugin, severity, CVSS, every CVE, and the values of compliance checks, with a `finding_id` to use as the intake
+  preset's unique key. For an assessment with a CSV intake preset; the columns are in the fetcher's README. Needs
+  `defusedxml`, now in the Tenable category's requirements.
+- **`aws_inspector_findings_report` 0.1.0: every active Inspector finding as one CSV, linked to Inventory.**
+  - Covers EC2 instances (package and network reachability findings), ECR images, Lambda functions and Lambda code
+    in one account and region, for a Paramify VULNERABILITY assessment through `paramify issues upload`.
+  - The `Resource ARN` column holds the ARN that `aws_config_inventory` writes for the same resource: the instance
+    ARN built from Inspector's instance ID, the Lambda function ARN without its version qualifier, and the ECR
+    repository ARN for an image finding (the digest and tags stay in their own columns). The fetcher declares it as
+    `pipeline.asset_id_field` with `id_scheme: aws-arn`. `Finding ARN` is the row identity.
+  - `scan_types` names the scan types to collect. Empty collects each enabled scan type and skips each disabled scan
+    type. A scan type in a different status (for example `SUSPENDED`) fails the run with no report. Paramify would
+    otherwise close its open issues. A named scan type that is not enabled, or no enabled scan type at all, also fails
+    the run with no report.
+  - All or nothing: any failed call or page, or an unexpected resource ID, writes no report and exits non-zero.
+  - Shares its client, pagination, finding queries and atomic CSV publication with the Inspector ECR fetchers
+    (`fetchers/aws/_shared/inspector_common.py`). Their output does not change.
+- **CrowdStrike pipeline pair: `crowdstrike_host_inventory` and `crowdstrike_spotlight_vulnerability_report` 0.1.0.**
+  - `crowdstrike_host_inventory` (`kind: inventory`) lists every host that runs the Falcon sensor, one record each,
+    keyed by the Falcon host ID (`device_id`, lowercase). New ID scheme `crowdstrike-device-id`.
+  - `crowdstrike_spotlight_vulnerability_report` (`kind: issue_report`, VULNERABILITY) builds a CSV of every open
+    Spotlight finding, one row per vulnerability per host, keyed by the Spotlight vulnerability ID. It pages Spotlight to
+    the end of the cursor, or writes no file and exits non-zero. Its `Host ID` column (Spotlight `aid`) equals the
+    inventory's `unique_asset_identifier`: choose it as "inventory mapping" in the vulnerability preset. The
+    `pipeline:` block names it as `asset_id_field`.
+  - Both reuse the category's Falcon client, and the report writes its CSV with the shared `fetchers/_lib/report_csv.py`.
+- **`github_secret_scanning_report` 0.1.0: secret scanning alerts as a vulnerability report.** The same shape
+  for secret scanning alerts, metadata only: type, validity, first location path, state and dates. The report has
+  the open alerts and the alerts resolved without a revocation (`wont_fix`, `false_positive`, `used_in_tests` and
+  others). Only a `revoked` alert leaves it. The fetcher asks for alerts with `hide_secret` and copies only named
+  fields, so the secret value never reaches the report.
+  `github_secret_scanning` now reads its alerts through the same shared function.
+- **`github_code_scanning_report` 0.1.0: code scanning alerts as a vulnerability report.** The same shape for
+  the open and dismissed code scanning alerts on each default branch, with rule, tool, location and security
+  severity columns. It reads the open alerts, then the dismissed alerts, because GitHub filters by one state.
+- **`github_dependabot_report` 0.1.0: Dependabot alerts as a vulnerability report.** An issue report that writes
+  every open or dismissed Dependabot alert in the organization as one CSV row, with the repository's inventory
+  identifier in an `Asset ID` column (`pipeline: vulnerability`, `id_scheme: github-repository-url`), so findings
+  link to `github_repository_inventory`. Any failed read writes no report. A dismissed alert is not a fix, so it
+  stays a row: the three alert reports put GitHub's state, dismissal reason and dismissal date in the `State`,
+  `Dismissed Reason` and `Dismissed At` columns. The row ID does not change, and the intake preset decides whether
+  to skip these rows or to map them as risk-accepted. See `fetchers/github/README.md#alert-reports`.
 - **Kubernetes Keycloak bootstrap evidence.** Reads a named Keycloak StatefulSet and its selected Pods
   for bootstrap wiring, rollout, and init completion. Deployments that mirror images at admission can configure the
   exact original template image and approved runtime digest so a registry rewrite does not mask a valid bootstrap.
@@ -129,6 +205,9 @@ schemas and the `paramify` CLI — not the internal code.
 - **Sentinel incident completeness** (`azure_sentinel_incidents` 0.4.1) compares ARM and Log Analytics incident IDs
   over the shared retained window, ending one hour before collection for ingestion. Recent ARM incidents still appear
   in the evidence and those awaiting history are counted separately.
+- **`azure_dns_resolver_policy` 0.2.0 takes `resource_inclusions` and `tag:` patterns, like every other Azure
+  fetcher with `resource_exclusions`.** It merged after the change that added them to the others, so a platform-wide
+  `resource_inclusions` did not reach it and `paramify manifest exclude azure …` refused every pattern.
 - **Azure Monitor fired alerts (0.2.3)** attempts the read-only alert list, summary and history even when
   `Microsoft.AlertsManagement` reports `NotRegistered`. Some subscriptions can read existing alerts in this state.
   A resource-scoped history that returns 404 is tried at its resource-group scope. History requests still
@@ -195,6 +274,29 @@ schemas and the `paramify` CLI — not the internal code.
   `exit_code` check into 13 separate validators and has been removed; the posture half of that export is not carried
   over, because 3 of its 13 regexes name summary keys that are absent from the evidence the fetchers actually write.
 
+- **Twenty-eight validators for six evidence sets that had none.** Each validator checks one condition.
+  Jira incident post-mortems: `jira_incidents_resolved_have_postmortems` and `jira_incident_findings_rollup_present`.
+  Seven validators check report timing, one for each summary count: `jira_incidents_none_reported_late`,
+  `jira_incidents_initial_reports_not_late`, `jira_incidents_initial_reports_recorded_by_due`,
+  `jira_incidents_no_status_update_overdue`, `jira_incidents_reported_by_final_due`,
+  `jira_incidents_last_report_by_final_due` and `jira_incidents_category_targets_met`. Five validators fail when the
+  report timing of an incident cannot be measured: `jira_incidents_detected_time_recorded`,
+  `jira_incidents_report_time_measurable`, `jira_incidents_report_times_parseable`,
+  `jira_incidents_initial_report_due_set` and `jira_incidents_report_deadlines_parseable`. Three validators check
+  post-mortem action items: `jira_incident_postmortems_have_action_items`, `jira_incident_action_items_assigned` and
+  `jira_incident_action_items_not_overdue`. Jira site inventory: `jira_site_projects_have_leads` and
+  `jira_site_open_issues_assigned`. Jira remediation items: `jira_remediation_open_items_assigned`,
+  `jira_remediation_open_items_have_due_date` and `jira_remediation_no_open_items_overdue`. An empty selection fails
+  the first and the last. Entra sign-in logs: `entra_sign_in_logs_all_successful_sign_ins_mfa` and
+  `entra_sign_in_logs_service_principal_sign_ins_read`. Azure zone redundancy:
+  `azure_zone_redundancy_capable_resources_all_zone_redundant` and `azure_zone_redundancy_resources_in_zone_regions`.
+  GitHub access review: `github_access_review_no_outside_collaborators_with_write` and
+  `github_access_review_repository_admins_owners_only`. The posture validators do not check run health.
+  `collection_succeeded` and `azure_collection_succeeded` now also cover these six sets, and they fail a run that
+  did not read everything.
+
+### Added
+
 - **`azure_attack_simulation_training` 0.1.0: phishing simulations and the training they assign.** Reads Defender
   for Office 365 Attack Simulation Training through Microsoft Graph (`AttackSimulation.Read.All`): every simulation,
   the users of each simulation in the lookback (92 days by default), and the simulation coverage, training coverage
@@ -215,6 +317,19 @@ schemas and the `paramify` CLI — not the internal code.
   `tagged_items_*` fields.
 
 ### Changed
+- **The upload reports batches that wait in line.** Paramify 1.82 approves a batch only after it approves every
+  earlier batch on the same channel. When the evidence set has no channel, the line is the evidence set. A batch that
+  waits reads `SUBMITTED`, also when its mode is `SUBMISSION`. A rejected batch holds the line too. Before, the
+  upload reported such a batch as approved on submission. Now:
+  - The plan gives a warning for each open, submitted or rejected batch ahead of the entry's batch. A person or
+    another tool can make these batches. More than three batches ahead give one more warning with the count.
+  - After the submit, the upload reads the line again. This read also finds batches from earlier entries of the same
+    upload. It also finds batches that a person made after the plan. The upload reports
+    `SUBMITTED: waiting behind BCH-…`. The new `waiting_behind` field of the entry lists these batches.
+  - A pipeline batch that waits is not approved. The TUI's `[WAIT]` line names the batches ahead.
+  - The message for a held batch and the fix for a rejected batch say that the batch holds the line.
+  Observe reads the open, submitted and rejected batches of the set (three reads). Before, it read the open batches
+  on the target only. See [Batches wait in line](docs/uploader_guide.md#batches-wait-in-line).
 
 - **`azure_devops_work_items` 0.8.0: only a forward move out of code review counts, and reviewers that can't be
   judged are listed apart.** A move out of a `code_review_states` state is a review only if it goes **forward**, to a

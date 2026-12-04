@@ -1,0 +1,28 @@
+key: github_access_review_no_outside_collaborators_with_write
+name: GitHub Outside Collaborators Hold No Write or Admin Access
+type: AUTOMATED
+role: configuration
+source: paramify
+statement: >-
+  github_access_review read the collaborators of at least one in-scope repository (a repository has
+  collected true), and no outside collaborator, meaning an account that is not an organization
+  member, has write or admin access to any of them (summary.outside_collaborators_with_write is
+  empty). Outside collaborators fall outside the organization's identity provider and its account
+  lifecycle, so write access stays with managed accounts. Fails when no repository was collected.
+  Supports KSI-IAM-ELP and KSI-IAM-AAM. Does NOT check read access by outside collaborators,
+  members' rights, repositories outside the configured filter, pending invitations, or repositories
+  that could not be read (summary.not_collected lists them, and that run exits 1, so
+  collection_succeeded fails it). Does not check whether the collection run succeeded;
+  collection_succeeded does.
+
+# github_access_review writes keys in its own order: summary.outside_collaborators_with_write, then
+# repositories[].collected.
+regex: '"outside_collaborators_with_write":\s*\[\s*\][\s\S]*?"collected":\s*true\b'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-GITHUB-ACCESS-REVIEW

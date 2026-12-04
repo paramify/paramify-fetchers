@@ -1,0 +1,23 @@
+key: jira_incident_action_items_not_overdue
+name: 'Jira Incidents: No Post-mortem Action Item Overdue'
+type: AUTOMATED
+role: configuration
+source: paramify
+statement: >-
+  No post-mortem action item is open past its due date (no overdue_action_items finding). Counts
+  the findings rollup, so it passes when no incident was collected;
+  jira_incident_findings_rollup_present proves the rollup was there to read. Does NOT assert that
+  the action items are assigned (jira_incident_action_items_assigned checks that), that an action
+  item has a due date, that a post-mortem has action items at all, or anything about action items
+  that could not be read.
+regex: '"overdue_action_items":\s*[1-9]'
+rules_summary: MATCH_COUNT EQUALS 0
+validation_rules:
+- regexOperation:
+    type: MATCH_COUNT
+  criteria: EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+evidence_sets:
+- EVD-JIRA-INCIDENT-POSTMORTEMS
