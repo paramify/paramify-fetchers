@@ -98,6 +98,7 @@ from framework.probe import probe_categories
 from framework.run_files import is_evidence_file
 from framework.runner import dependency_graph, manifest_loader
 from framework.secret_resolver import (
+    env_var_name,
     is_env_ref_attempt,
     is_partial_env_ref,
     view_runtime_value,
@@ -1106,11 +1107,21 @@ def _existing_pattern_holder(m: dict, scope: str, target: str) -> Optional[dict]
     return (block or {}).get("config")
 
 
+def _refuse_reference(value: Any, field: str, where: str) -> None:
+    """A list held as a ${env:VAR} reference is edited in .env, never by paramify, so add and remove refuse it."""
+    var = patterns.reference(value)
+    if var:
+        raise ValueError(f"{where}.{field} reads ${{env:{var}}}, so its patterns are kept in .env (or the "
+                         f"environment), not the manifest; edit {var} there, comma-separated. paramify doesn't edit "
+                         f".env")
+    problem = patterns.reference_problem(value)
+    if problem:
+        raise ValueError(f"{where}.{field}: {problem}")
+
+
 def _pattern_items(holder: Optional[dict], field: str, where: str) -> List[patterns.Item]:
     value = (holder or {}).get(field)
-    if patterns.is_reference(value):
-        raise ValueError(f"{where}.{field} is {value!r}; {patterns.ENV_REF_REFUSAL} "
-                         f"(clear it first: paramify manifest unexclude ... --field {field} --all)")
+    _refuse_reference(value, field, where)
     items, problems = patterns.parse(value)
     if problems:
         raise ValueError(f"{where}.{field}: {problems[0]}")
@@ -1136,6 +1147,12 @@ def add_pattern(m: dict, scope: str, target: str, field: str, pattern: str, reas
     held = _existing_pattern_holder(m, scope, target)
     where = pattern_location(scope, target)
     own = held is not None and field in held
+    var = patterns.reference(category_value(m, category, field)) if scope == "entry" and not own else None
+    if var:
+        # Copying it in would replace the reference with a list that holds none of its patterns.
+        raise ValueError(f"{target} takes platforms.{category}.config.{field}, which reads ${{env:{var}}}; a list "
+                         f"of its own would replace it. Add the pattern to {var} in .env, or give {target} a "
+                         f"reference of its own ({field}: ${{env:VAR}}). paramify doesn't edit .env")
     copied = [] if own or scope != "entry" else inherited_patterns(m, category, field)
     items = _pattern_items(held, field, where) if own else list(copied)
     pattern, reason = pattern.strip(), (reason or "").strip() or None
@@ -1160,6 +1177,8 @@ def remove_pattern(m: dict, scope: str, target: str, field: str, pattern: Option
     holder = _existing_pattern_holder(m, scope, target)
     if not holder or field not in holder:
         return None
+    # --all too: dropping a reference would quietly drop every pattern it holds.
+    _refuse_reference(holder[field], field, pattern_location(scope, target))
     if pattern is None:
         gone = patterns.count(holder[field])
         kept: List[patterns.Item] = []
@@ -1169,7 +1188,7 @@ def remove_pattern(m: dict, scope: str, target: str, field: str, pattern: Option
         if len(kept) == len(items):
             return None
         gone = len(items) - len(kept)
-    if kept or scope == "entry" and category_patterns(m, category, field):
+    if kept or scope == "entry" and category_lists(m, category, field):
         holder[field] = [it.as_manifest() for it in kept]
     else:
         del holder[field]
@@ -1180,7 +1199,7 @@ def set_pattern_list(m: dict, use: str, field: str, items: List[patterns.Item], 
                      entry_key: Optional[str] = None) -> None:
     """Give a fetcher its own pattern list. An empty one stays as [] while its category lists patterns, so those don't
     come back to it, and is dropped otherwise. `entry_key` (`x#1`) picks one of several entries that use `use`."""
-    if items or category_patterns(m, category, field):
+    if items or category_lists(m, category, field):
         set_fetcher_config(m, use, field, [it.as_manifest() for it in items], entry_key=entry_key)
     else:
         held = (_existing_entry(m, use, entry_key) or {}).get("config")
@@ -1188,10 +1207,22 @@ def set_pattern_list(m: dict, use: str, field: str, items: List[patterns.Item], 
             held.pop(field, None)
 
 
+def category_value(m: dict, category: Optional[str], field: str) -> Any:
+    """platforms.<category>.config.<field> as written: a list, a string, a ${env:} reference, or None."""
+    return ((_existing_pattern_holder(m, "platform", category) if category else None) or {}).get(field)
+
+
 def category_patterns(m: dict, category: Optional[str], field: str) -> List[patterns.Item]:
-    """The patterns platforms.<category>.config.<field> holds; none for a reference, which is never read."""
-    value = ((_existing_pattern_holder(m, "platform", category) if category else None) or {}).get(field)
-    return [] if patterns.is_reference(value) else patterns.parse(value)[0]
+    """The patterns platforms.<category>.config.<field> holds in the manifest; none for a reference, whose patterns
+    are in the environment."""
+    value = category_value(m, category, field)
+    return [] if patterns.is_reference(value) or patterns.reference_problem(value) else patterns.parse(value)[0]
+
+
+def category_lists(m: dict, category: Optional[str], field: str) -> bool:
+    """Does the category give its fetchers a list that an emptied list of their own must keep from coming back: one
+    with patterns, or a reference?"""
+    return patterns.is_reference(category_value(m, category, field)) or bool(category_patterns(m, category, field))
 
 
 # --------------------------------------------------------------------------- #
@@ -1263,16 +1294,20 @@ def validate_notes(manifest: dict, root: Path, fetchers=None, platforms=None) ->
             taking = [e.use for e, _ in entries if key in schemas[e.use] and key not in e.config]
             own = [e.use for e, _ in entries if key in schemas[e.use] and key in e.config]
             ignoring = [e.use for e, _ in entries if key not in schemas[e.use]]
-            n = patterns.count(value)
-            held = "a ${env:} reference, refused" if patterns.is_reference(value) else \
-                f"{n} pattern{'' if n == 1 else 's'}"
-            note = (f"platforms.{cat}.config.{key} ({held}) applies to {len(taking)} of "
+            note = (f"platforms.{cat}.config.{key} ({_held_patterns(value)}) applies to {len(taking)} of "
                     f"{len(entries)} {cat} entries: {', '.join(taking) or 'none'}")
             if own:
                 note += f"; replaced by their own list in {', '.join(own)}"
             if ignoring:
                 note += f"; not a setting of {', '.join(ignoring)}"
             notes.append(note)
+    for entry, key in zip(parsed.entries, manifest_loader.entry_keys(parsed.entries)):
+        f = fetchers.get(entry.use)
+        schema = {**(platforms[platform_category(f)].config_schema if f and platform_category(f) in platforms else {}),
+                  **(f.config_schema if f else {})}
+        notes += [f"{key}: config.{name} ({_held_patterns(value)})" for name, value in entry.config.items()
+                  if name in schema and schema[name].type == patterns.TYPE and patterns.is_reference(value)]
+    notes += _target_reference_notes(parsed, fetchers)
     if not UNKNOWN_CONFIG_KEYS_ARE_ERRORS:
         notes += unknown_config_keys(parsed, fetchers, platforms)
     notes += _duplicate_entry_notes(parsed, fetchers)
@@ -1288,6 +1323,39 @@ def validate_notes(manifest: dict, root: Path, fetchers=None, platforms=None) ->
         notes += [f"{key}: ignores run.paramify {setting}: direct; pipeline files always go in a batch"
                   for setting in manifest_loader.ignored_run_direct(parsed, entry)]
     return notes
+
+
+def _held_patterns(value: Any) -> str:
+    """What a pattern list holds, for a note: its patterns, or what the ${env:VAR} it reads holds now."""
+    var = patterns.reference(value)
+    if var is None:
+        if patterns.reference_problem(value):
+            return "a ${env:} reference that isn't read"
+        n = patterns.count(value)
+        return f"{n} pattern{'' if n == 1 else 's'}"
+    held = patterns.read(var)
+    if held is None:
+        return f"${{env:{var}}}, unset"
+    n = len(patterns.parse(held)[0])
+    if not n:
+        return f"no patterns: ${{env:{var}}} is set but empty"
+    return f"{n} pattern{'' if n == 1 else 's'} from ${{env:{var}}}"
+
+
+def _target_reference_notes(parsed, fetchers) -> List[str]:
+    """One line naming the variables target values are read from, and how many targets read each."""
+    counts: Dict[str, int] = {}
+    for e in parsed.entries:
+        if e.use not in fetchers:
+            continue
+        for t in e.targets:
+            for var in {name for name in map(env_var_name, t.values.values()) if name}:
+                if (os.environ.get(var) or "").strip():
+                    counts[var] = counts.get(var, 0) + 1
+    if not counts:
+        return []
+    listed = ", ".join(f"{var} in {n} target{'' if n == 1 else 's'}" for var, n in sorted(counts.items()))
+    return [f"target values from ${{env:}}: {listed}"]
 
 
 def _duplicate_entry_notes(parsed, fetchers) -> List[str]:
@@ -1339,10 +1407,12 @@ def validate(manifest: dict, root: Path, fetchers=None, platforms=None) -> List[
     Returns a list of human-readable error strings (empty == valid+runnable).
     Mirrors the checks the runner enforces before executing. `fetchers`/`platforms`
     may be passed pre-discovered (e.g. when validating many manifests in a loop)
-    to avoid re-scanning the fetcher tree each call.
+    to avoid re-scanning the fetcher tree each call. A ${env:} reference is read from
+    os.environ as the run reads it: call refresh_env first for a value kept in .env.
     """
     from framework.runner.executor import (  # lazy: import cycle
         merged_config,
+        resolved_target,
         secret_env_vars,
     )
 
@@ -1421,9 +1491,9 @@ def validate(manifest: dict, root: Path, fetchers=None, platforms=None) -> List[
                 shared.setdefault((platform_category(fetcher), problem), []).append(entry.use)
             else:
                 errors.append(f"{key}: {problem}")
+        target_secret_vars = secret_env_vars([fetcher], [spec] if spec else [], [entry]) | secret_vars
         for j, t in enumerate(entry.targets):
-            errors += [f"{key} target[{j}]: {k} is {v!r}, but target fields aren't resolved, so ${{env:}} "
-                       f"references don't work there" for k, v in t.values.items() if is_env_ref_attempt(v) or is_partial_env_ref(v)]
+            errors += [f"{key} target[{j}]: {p}" for p in resolved_target(fetcher, t, target_secret_vars)[1]]
 
         # An issue report with no assessment collects fine but can never be
         # intaken, so the gap is reported here rather than at upload time — after
@@ -4369,14 +4439,16 @@ def effective_config(
                 d["value_from_env"] = True
             d["source"] = labels.get(merged.sources.get(name, ""))
             # The value as written, when it is a reference: "set" when the runner resolves it,
-            # "unset" when the next value down applies, "invalid" when the runner refuses it.
+            # "unset" when the next value down applies (for a pattern list nothing does, and the run fails),
+            # "invalid" when the runner refuses it.
             top_source, top = next(((label, v) for label, v in (("entry", entry_values.get(name)),
                                                                 ("platform", platform_values.get(name)),
                                                                 ("default", fdef.default)) if v is not None),
                                    (None, None))
             if is_env_ref_attempt(top) or is_partial_env_ref(top):
+                unset_list = fdef.type == patterns.TYPE and any(field == name for field, _ in merged.unset)
                 d["reference"] = top
-                d["reference_state"] = ("invalid" if name in merged.errors
+                d["reference_state"] = ("unset" if unset_list else "invalid" if name in merged.errors
                                         else "set" if merged.sources.get(name) == top_source else "unset")
             fields.append(d)
         out[key] = fields
@@ -4450,17 +4522,24 @@ def refresh_env(root: Path) -> List[str]:
     overrides: a line still empty when it ran (`OKTA_API_TOKEN=`) leaves the
     variable set to "", so a value typed in later would never be read. A
     non-empty export always wins; an empty .env value is never copied; a value
-    this function set earlier is refreshed. Called by `run` and `doctor`
-    before they read anything.
+    this function set earlier is refreshed. Called by `run`, `doctor` and
+    `validate` before they read anything.
+
+    The variables .env assigns an explicit empty value (`VAR=`) are recorded
+    for pattern-list references only, which read one as "no patterns" (see
+    patterns.read); a secret or config reference still reads it as unset.
     """
 
     path = env_file(root)
     # The words python-dotenv (1.2) accepts in its private _load_dotenv_disabled; the demo's offline guard sets it.
     disabled = os.environ.get("PYTHON_DOTENV_DISABLED", "").casefold() in {"1", "true", "t", "yes", "y"}
     if disabled or not path.is_file():
+        patterns.set_dotenv_empty(())
         return []
+    text = path.read_text()
+    patterns.set_dotenv_empty(envgen.assigned_empty(text))
     filled = []
-    for name, value in envgen.assigned(path.read_text()).items():
+    for name, value in envgen.assigned(text).items():
         if value and (name in _FILLED_FROM_DOTENV or not (os.environ.get(name) or "").strip()):
             os.environ[name] = value
             _FILLED_FROM_DOTENV.add(name)

@@ -41,6 +41,25 @@ schemas and the `paramify` CLI — not the internal code.
   every host.
 
 ### Added
+- **Pattern lists and target fields take `${env:VAR}`, so a manifest can name no resource.** Values that identify
+  an environment, such as subscription ids, resource groups and tags, can live in `.env`, and the manifest is safe
+  to publish.
+  - A pattern list (`type: patterns`, such as `resource_exclusions`), at platform or entry level, can be one
+    `${env:VAR}` as its whole value. The variable holds the patterns comma-separated, in the same grammar, and the
+    run checks them with the same rules before handing the fetcher the same string as before. Fetcher versions don't
+    change. A list that mixes patterns and references is refused, and so is a reference inside a pattern.
+  - A string target field can be `${env:VAR}`, read at run time and used exactly as a literal value: in the
+    fetcher's environment, the target label and the evidence metadata.
+  - An unset reference fails `validate` and the run, naming the variable, so a forgotten exclusion list never widens
+    the scope. An explicit `VAR=` in `.env` means no patterns, and `validate` notes it; `paramify env --write` writes
+    a pattern list's variable commented out. An empty target variable fails that target. Neither may read a secret's
+    variable.
+  - `validate` reads `.env` as `run` does and notes how many patterns each referenced list holds, and which
+    variables target values come from.
+  - `metadata.config_patterns` gives a pattern read from a reference the source `env`.
+  - `paramify manifest exclude` and `unexclude` refuse a referenced list and point to `.env`; the TUI shows one
+    read-only, with its variable. `describe` says a pattern list or string target field takes a reference.
+  - The values stay out of the manifest, but run logs and evidence metadata still show them.
 - **`aws_inspector_findings_report` 0.1.0: every active Inspector finding as one CSV, linked to Inventory.**
   - Covers EC2 instances (package and network reachability findings), ECR images, Lambda functions and Lambda code
     in one account and region, for a Paramify VULNERABILITY assessment through `paramify issues upload`.

@@ -63,6 +63,11 @@ def assigned(text: str) -> Dict[str, str]:
     return {k: v or "" for k, v in dotenv_values(stream=io.StringIO(text)).items()}
 
 
+def assigned_empty(text: str) -> List[str]:
+    """The names `text` assigns an explicit empty value (`VAR=`); a bare `VAR` line assigns none."""
+    return [k for k, v in dotenv_values(stream=io.StringIO(text)).items() if v == ""]
+
+
 def _first_sentence(text: Optional[str]) -> str:
     flat = " ".join((text or "").split())
     for m in re.finditer(r"[.!?](?=\s|$)", flat):
@@ -123,7 +128,9 @@ def env_groups(
     empty environment, so every ${env:} reference it would look up is reported
     as unset, in its layer order, and refused ones (a secret's name, a
     non-string field, part of a value) are not; a config variable is required
-    when its field is required and no layer gives it a value. Secrets through
+    when its field is required and no layer gives it a value. A pattern list's
+    variable is never written as required (`VAR=` there means no patterns), and
+    a target value's variable always is. Secrets through
     secret_resolver's rules, on the entry, or on each target for a per_target
     secret. Passthrough as _build_env computes it, per fetcher. A config
     field's own `env` name is not here: the runner sets it for the fetcher, and
@@ -140,7 +147,8 @@ def env_groups(
     by_cat: Dict[str, EnvGroup] = {}
     unmapped: List[Unmapped] = []
 
-    def add(cat: str, name: str, description: Optional[str], fallback: str, required: bool, who: str) -> None:
+    def add(cat: str, name: str, description: Optional[str], fallback: str, required: bool, who: str,
+            note: Optional[str] = None) -> None:
         existing = seen.get(name)
         if existing is not None:
             if who not in existing.fetchers:
@@ -156,7 +164,7 @@ def env_groups(
                 (spec.display_name if spec and spec.display_name else cat),
                 _first_sentence(spec.description if spec else None),
             )
-        var = EnvVar(name, _note(description, fallback, required, None), required, fetchers=[who])
+        var = EnvVar(name, note or _note(description, fallback, required, None), required, fetchers=[who])
         seen[name] = var
         g.vars.append(var)
 
@@ -186,12 +194,27 @@ def env_groups(
                     secret(cat, entry.use, s, t.secrets.get(s.name), i)
             else:
                 secret(cat, entry.use, s, None)
+        # A target value read from a reference: unset or empty fails that target, so it is required.
+        for i, t in enumerate(entry.targets):
+            for k, v in t.values.items():
+                if (env := env_var_name(v)) is not None:
+                    tdef = f.target_schema.get(k)
+                    add(cat, env, tdef.description if tdef else None,
+                        f"{k.replace('_', ' ')} for {entry.use} target {i}", True, entry.use)
 
         merged = merged_config(f, spec, platform_cfg, entry, environ={})
         for field_name, env in merged.unset:
             fdef = merged.schema.get(field_name)
-            required = bool(fdef and fdef.required and field_name not in merged.values)
             where = entry.use if field_name in entry.config else f"the {pcat} fetchers"
+            if fdef is not None and fdef.type == patterns.TYPE:
+                # Commented, so an untouched placeholder stays unset and fails the run: only a `VAR=` someone
+                # writes means no patterns.
+                what = _note(fdef.description, f"{field_name.replace('_', ' ')} for {where}", False, None)
+                what = what.removesuffix(" - optional")
+                add(cat, env, None, "", False, entry.use,
+                    note=f"{what} - patterns, comma-separated; unset fails the run, {env}= means none")
+                continue
+            required = bool(fdef and fdef.required and field_name not in merged.values)
             add(cat, env, fdef.description if fdef else None, f"{field_name.replace('_', ' ')} for {where}", required,
                 entry.use)
 

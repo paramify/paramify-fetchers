@@ -55,8 +55,9 @@ did-you-mean hint.
 A string config field can also be `${env:VAR}`, read from the environment at
 run time. If `VAR` is unset or empty, the next value down applies (platform
 config, then the default), and the run prints a note. Integer and boolean
-fields and target fields don't take `${env:VAR}` (a target's secrets do), and
-`manifest` and `validate` refuse one there.
+fields don't take `${env:VAR}`, and `manifest` and `validate` refuse one there.
+String target fields and pattern lists take one too, but an unset one fails
+instead: see [step 6](#6-keep-identifying-values-out-of-the-manifest).
 
 The reference must be the whole value: `qa.* ${env:VAR}` is refused. So is a
 reference to a variable whose name looks like a credential's (it contains
@@ -67,8 +68,9 @@ reference to any variable that holds a secret: one a fetcher or category in the
 catalog declares, or one a `secrets:` reference anywhere in the manifest reads.
 The run masks the value it reads out of the fetcher's logs and the run metadata,
 but a fetcher may still write it into its evidence. A
-[pattern list](#5-leave-resources-out-of-scope) takes no `${env:VAR}`, and the
-runner never reads one from `.env` or the shell.
+[pattern list](#5-leave-resources-out-of-scope) reaches a fetcher only from
+the manifest or a reference there, never from a variable of the fetcher's own
+in `.env` or the shell.
 
 ## 3. Check it
 
@@ -157,6 +159,53 @@ records the patterns and reasons its fetcher received in
 Full samples: [`azure_scope_exclusions.yaml`](../examples/azure_scope_exclusions.yaml),
 [`azure_resource_inclusions.yaml`](../examples/azure_resource_inclusions.yaml).
 
+## 6. Keep identifying values out of the manifest
+
+A manifest can be safe to publish: it says which fetchers run and how, and the
+values that identify an environment (subscription ids, resource group names,
+tags) live in the private `.env` as `${env:VAR}` references.
+
+- **A pattern list** can be one reference as its whole value. The variable
+  holds the patterns comma-separated, in the same grammar, quoted tags included,
+  with no reasons. A list mixing patterns and references is refused.
+- **A string target field** can be one reference too, such as a subscription id.
+
+```yaml
+# manifest
+platforms:
+  azure:
+    config:
+      resource_exclusions: ${env:AZURE_RESOURCE_EXCLUSIONS}
+fetchers:
+  - use: azure_resource_inventory
+    targets:
+      - subscription_id: ${env:AZURE_SUBSCRIPTION_PRODUCTION}
+```
+
+```bash
+# .env
+AZURE_RESOURCE_EXCLUSIONS=location:regioneast,rg:rg-sandbox-*,tag:"Cost Center"=Shared
+AZURE_SUBSCRIPTION_PRODUCTION=00000000-0000-0000-0000-000000000001
+```
+
+**An unset reference fails, so a forgotten exclusion list never widens the
+scope.** `validate` names the variable, and the run fails that entry (or, for
+a target, that target). An explicit `AZURE_RESOURCE_EXCLUSIONS=` means no
+patterns, and `validate` notes it. `paramify env --write` writes a pattern
+list's line commented out, so it stays unset until you fill it in. An empty
+target variable fails like an unset one. Neither kind may read a secret's
+variable.
+
+`validate` and the TUI read `.env` as the run does, and check what a variable
+holds with the same rules as a list in the manifest. `manifest exclude` and
+`unexclude` refuse a referenced list, and the TUI shows it read-only: edit the
+variable in `.env`. An entry's own list, written out or a reference, still
+replaces the platform's. In `metadata.config_patterns`, a pattern read from a
+reference has the source `env`.
+
+The values stay out of the manifest file, but run logs and evidence metadata
+still show them, so treat logs as private.
+
 ---
 
 ## Troubleshooting
@@ -166,7 +215,9 @@ Full samples: [`azure_scope_exclusions.yaml`](../examples/azure_scope_exclusions
 | `Secret reference ${env:…} could not be resolved` | Export that variable in the shell that runs `paramify`. |
 | `NOTE target selects AWS_PROFILE; ignored ambient credentials …` | Expected: a target's `profile:` overrides static AWS keys. Remove it to use them. |
 | `has the unknown prefix …` or `needs one of the prefixes …` | That list doesn't take the pattern. `paramify describe <fetcher>` shows what each list takes. |
-| `${env:} references aren't read for a pattern list` | Write the patterns in the manifest with `paramify manifest exclude`. |
+| `reads ${env:VAR}, which is unset` (a pattern list) or `which is unset or empty` (a target) | Set `VAR` in `.env` or the environment. For a pattern list, `VAR=` means no patterns. |
+| `a pattern list is its patterns or one ${env:VAR} reference …, not both` | Move every pattern into the variable, or write them all in the manifest. |
+| `reads ${env:VAR}, so its patterns are kept in .env` from `manifest exclude` | Edit `VAR` in `.env`; paramify doesn't edit it. |
 | `resource inclusion pattern … matched nothing`, or `no … are in scope` | Check the tag's name and value on the resources; `resource_inclusion_patterns_unmatched` lists the patterns that matched nothing. |
 | `resourcegraph.resources (tags in subscription …)` failed, no evidence written | The credential can't query Resource Graph there, or can't see the subscription (`returned no row for subscription`). A `tag:` pattern or an inclusion needs Reader on every subscription whose resources it judges. |
 | `resource scope` failed: `… of unknown scope` | A record with no id, or one outside any subscription, couldn't be judged by `tag:`; `scope_unknown_<kind>s` counts them. |

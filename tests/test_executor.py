@@ -277,7 +277,7 @@ def _manifest(use, config=None, platform=None, target=None):
     return m
 
 
-# A plain string config field; the exclusion fields are pattern lists, which take no references at all.
+# A plain string config field; the exclusion fields are pattern lists, whose unset references fail instead.
 STRING_FETCHER, STRING_FIELD = "azure_storage_encryption_status", "owner_tag_keys"
 
 
@@ -287,16 +287,18 @@ STRING_FETCHER, STRING_FIELD = "azure_storage_encryption_status", "owner_tag_key
     pytest.param(STRING_FETCHER, {STRING_FIELD: "${env:lower}"}, None, None,
                  f"{STRING_FETCHER}: config '{STRING_FIELD}': Malformed", id="malformed"),
     pytest.param("azure_front_door_origins", None, None, {"production_tag": "${env:TAG}"},
-                 "azure_front_door_origins target[0]: production_tag is '${env:TAG}', but target fields aren't resolved",
+                 "azure_front_door_origins target[0]: production_tag reads ${env:TAG}, which is unset or empty",
                  id="target-field"),
     pytest.param("azure_front_door_origins", {"scope_exclusions": "${env:SCOPE_PATTERNS}"}, None, None,
-                 "azure_front_door_origins: config 'scope_exclusions': ${env:} references aren't read for a "
-                 "pattern list", id="pattern-list"),
+                 "azure_front_door_origins: config 'scope_exclusions' reads ${env:SCOPE_PATTERNS}, which is unset",
+                 id="pattern-list"),
     pytest.param("azure_key_vault_configuration", None, {"resource_exclusions": "${env:AZURE_RESOURCE_EXCLUSIONS}"},
-                 None, "platforms.azure.config: config 'resource_exclusions': ${env:} references aren't read",
-                 id="platform-pattern-list"),
+                 None, "platforms.azure.config: config 'resource_exclusions' reads ${env:AZURE_RESOURCE_EXCLUSIONS}, "
+                 "which is unset", id="platform-pattern-list"),
 ])
-def test_validate_reports_references_the_runner_refuses(use, config, platform, target, message):
+def test_validate_reports_references_the_runner_refuses(monkeypatch, use, config, platform, target, message):
+    for var in ("TAG", "SCOPE_PATTERNS", "AZURE_RESOURCE_EXCLUSIONS"):
+        monkeypatch.delenv(var, raising=False)
     errors = api.validate(_manifest(use, config, platform, target), REPO_ROOT)
     assert any(e.startswith(message) for e in errors), errors
 

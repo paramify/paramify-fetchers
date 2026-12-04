@@ -315,6 +315,21 @@ def test_a_config_value_that_references_a_variable_is_included():
     assert not okta["OKTA_ADMINS"].required  # unset, the field falls back to its default
 
 
+def test_a_pattern_list_variable_is_commented_and_a_target_variable_is_required(tmp_path):
+    entry = {"use": "azure_key_vault_configuration", "config": {"resource_exclusions": "${env:KV_EXCLUSIONS}"},
+             "targets": [{"subscription_id": "${env:AZURE_SUBSCRIPTION_PRODUCTION}"}]}
+    platforms = {"azure": {"config": {"resource_exclusions": "${env:AZURE_RESOURCE_EXCLUSIONS}"}}}
+    azure = {v.name: v for g in groups_for(entry, "azure_alert_rules", platforms=platforms) for v in g.vars}
+    assert not azure["KV_EXCLUSIONS"].required and not azure["AZURE_RESOURCE_EXCLUSIONS"].required
+    assert azure["KV_EXCLUSIONS"].note.endswith(
+        " - patterns, comma-separated; unset fails the run, KV_EXCLUSIONS= means none")
+    assert azure["AZURE_SUBSCRIPTION_PRODUCTION"].required
+    result = merge(tmp_path / ".env", groups_for(entry, "azure_alert_rules", platforms=platforms))
+    lines = (tmp_path / ".env").read_text().splitlines()
+    assert "# KV_EXCLUSIONS=" in lines and "# AZURE_RESOURCE_EXCLUSIONS=" in lines
+    assert "AZURE_SUBSCRIPTION_PRODUCTION=" in lines and "AZURE_SUBSCRIPTION_PRODUCTION" in result.missing
+
+
 def test_cli_reads_the_manifests_references(tmp_path):
     res = CliRunner().invoke(cli.app, ["env", "--manifest", str(ROOT / "examples" / "minimal_run.yaml"),
                                        "--path", str(tmp_path / ".env")])

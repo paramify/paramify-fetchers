@@ -42,11 +42,11 @@ def test_an_emptied_list_stays_empty_only_while_the_category_lists_patterns():
 # The TUI form
 # --------------------------------------------------------------------------- #
 
-def _manifest(tmp_path: Path, own=None, use=USE, field="resource_exclusions") -> Path:
+def _manifest(tmp_path: Path, own=None, use=USE, field="resource_exclusions", platform=BOUNDARY) -> Path:
     m = api.init_manifest()
     api.set_output_dir(m, str(tmp_path / "evidence"))
     api.add_entry(m, use)
-    api.set_platform_config(m, "azure", "resource_exclusions", BOUNDARY)
+    api.set_platform_config(m, "azure", "resource_exclusions", platform)
     if own is not None:
         api.set_fetcher_config(m, use, field, own)
     path = tmp_path / "patterns-test.yaml"
@@ -54,7 +54,8 @@ def _manifest(tmp_path: Path, own=None, use=USE, field="resource_exclusions") ->
     return path
 
 
-def _edit(tmp_path: Path, own=None, text=None, save=True, use=USE, field="resource_exclusions"):
+def _edit(tmp_path: Path, own=None, text=None, save=True, use=USE, field="resource_exclusions", platform=BOUNDARY,
+          read_only=None):
     """Open the entry form, optionally replace the list's text, save; return what it showed and the saved manifest."""
     pytest.importorskip("textual", reason="TUI tests need the 'tui' extra")
     from textual.widgets import Label, TextArea
@@ -63,7 +64,7 @@ def _edit(tmp_path: Path, own=None, text=None, save=True, use=USE, field="resour
     from framework.tui.components.forms import FieldRow
     from framework.tui.modals import FormModal
 
-    path = _manifest(tmp_path, own, use, field)
+    path = _manifest(tmp_path, own, use, field, platform)
 
     async def main():
         app = FetcherApp(manifest_path=str(path), root_override=str(REPO_ROOT))
@@ -79,6 +80,8 @@ def _edit(tmp_path: Path, own=None, text=None, save=True, use=USE, field="resour
             [row] = [r for r in app.screen.query(FieldRow) if r.spec["key"] == field]
             area = row.query_one(TextArea)
             shown = area.text, [str(lb.render()) for lb in app.screen.query(Label)]
+            if read_only is not None:
+                read_only.append(area.read_only)
             if callable(text):
                 area.text = text(area.text)
             elif text is not None:
@@ -134,6 +137,27 @@ def test_a_reason_on_several_lines_reads_as_one_line_so_it_never_becomes_a_patte
     assert entry["scope_exclusions"] == [{"pattern": "staging", "reason": "Outside boundary"}, "qa"]
 
 
-def test_an_untouched_list_the_field_refuses_does_not_block_the_rest_of_the_form(tmp_path):
-    _, still_open, entry, _ = _edit(tmp_path, own="${env:SOME_LIST}")
+def test_a_referenced_list_shows_read_only_with_its_variable_and_a_save_keeps_it(tmp_path):
+    read_only: list = []
+    (text, labels), still_open, entry, _ = _edit(tmp_path, own="${env:SOME_LIST}", text=lambda t: t + "\nrg:x",
+                                                 read_only=read_only)
+    assert text == "${env:SOME_LIST}" and read_only == [True]
+    assert any("this entry reads ${env:SOME_LIST}: read-only here; edit SOME_LIST in .env" in lb for lb in labels)
     assert not still_open and entry == {"resource_exclusions": "${env:SOME_LIST}"}
+
+
+def test_an_inherited_referenced_list_shows_read_only_and_a_save_writes_nothing(tmp_path):
+    read_only: list = []
+    (text, labels), still_open, entry, platform = _edit(tmp_path, platform="${env:AZ_EXCL}", text="rg:x",
+                                                        read_only=read_only)
+    assert text == "${env:AZ_EXCL}" and read_only == [True]
+    assert any("inherits platforms.azure, which reads ${env:AZ_EXCL}: read-only here" in lb for lb in labels)
+    assert not still_open and entry == {} and platform["resource_exclusions"] == "${env:AZ_EXCL}"
+
+
+def test_an_emptied_list_stays_empty_while_the_category_list_is_a_reference():
+    m = api.init_manifest()
+    api.add_entry(m, USE)
+    api.set_platform_config(m, "azure", "resource_exclusions", "${env:AZ_EXCL}")
+    api.set_pattern_list(m, USE, "resource_exclusions", [], "azure")
+    assert m["run"]["fetchers"][0]["config"] == {"resource_exclusions": []}

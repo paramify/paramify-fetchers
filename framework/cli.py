@@ -247,23 +247,25 @@ def _parse_kv(arg: str, path, json_out: bool):
 
 
 def _coerce_or_fail(value: str, typ: str, key: str, path, json_out: bool, target: bool = False):
+    what = key if target else f"config '{key}'"
+    var = env_var_name(value)
+    if var and is_credential_env_name(var):
+        _fail(path, f"{what} reads ${{env:{var}}}, which holds a secret; {'target' if target else 'config'} "
+                    f"references can't read secrets", json_out)
     if typ == patterns.TYPE:
-        if "${env:" in value:
-            _fail(path, f"config '{key}': {patterns.ENV_REF_REFUSAL}", json_out)
-        return patterns.from_cli(value)
-    # The runner resolves ${env:VAR} in string config fields only, so anywhere else
+        # One whole reference is stored as written; its patterns stay in the environment.
+        problem = patterns.reference_problem(value)
+        if problem:
+            _fail(path, f"{what}: {problem}", json_out)
+        return value.strip() if var else patterns.from_cli(value)
+    # The runner resolves ${env:VAR} in string config and target fields only, so anywhere else
     # a reference would be saved as literal text (or coerced to false).
     if is_env_ref_attempt(value) or is_partial_env_ref(value):
-        if target:
-            _fail(path, f"{key}: target fields aren't resolved, so ${{env:}} references don't work there", json_out)
         if is_partial_env_ref(value):
-            _fail(path, f"config '{key}': a ${{env:}} reference must be the whole value, not part of it", json_out)
-        var = env_var_name(value)
-        if var and is_credential_env_name(var):
-            _fail(path, f"config '{key}' reads ${{env:{var}}}, which holds a secret; config references can't read "
-                        f"secrets", json_out)
+            _fail(path, f"{what}: a ${{env:}} reference must be the whole value, not part of it", json_out)
         if typ != "string":
-            _fail(path, f"config '{key}' is {typ}; ${{env:}} references work on string config fields only", json_out)
+            _fail(path, f"{what} is {typ}; ${{env:}} references work on string {'target' if target else 'config'} "
+                        f"fields only", json_out)
         return value
     try:
         return _coerce(value, typ)
@@ -829,9 +831,12 @@ def describe_cmd(
                 )
                 var = f"  {style.dim('env=')}{style.env(fld['env'])}" if fld.get("env") else ""
                 if fld.get("type") == patterns.TYPE:
-                    # Written in the manifest only; the env var is the runner's hand-off, not a user setting.
+                    # The env var is the runner's hand-off, not a user setting; a ${env:VAR} names the user's own.
                     takes = api.grammar_text(fld.get("prefixes") or (), fld.get("bare", True), fld.get("globs", True))
-                    var = f"  {style.dim('takes=')}{style.env(takes)}"
+                    var = (f"  {style.dim('takes=')}{style.env(takes)}"
+                           f"{style.dim(', or one ${env:VAR} holding them comma-separated')}")
+                elif label == "target_schema" and fld.get("type") == "string":
+                    var += style.dim("  or ${env:VAR}")
                 typer.echo(
                     f"    - {style.env(fld['name'])} {style.dim('(' + fld['type'] + ',')} "
                     f"{req}{style.dim(')')}{extra}{var}"
@@ -1370,6 +1375,7 @@ def validate_cmd(
         else:
             _err(f"Validation failed: {e}")
         raise typer.Exit(1)
+    api.refresh_env(root)  # a ${env:} reference reads a value kept in .env, as the run does
     discovered = {"fetchers": api.discover_fetchers(root), "platforms": api.discover_platforms(root)}
     errors = api.validate(m, root, **discovered)
     if online:
@@ -2229,20 +2235,29 @@ def manifest_unexclude(
         _fail(path, "give a pattern, or --all with --field", json_out)
     if field and field not in fields and field not in mixed:
         _fail(path, f"{field!r} is not a pattern list of {target}", json_out)
-    try:
-        removed = {n: api.remove_pattern(m, scope, target, n, None if all_ else pattern, category) for n in names}
-    except ValueError as e:
-        _fail(path, str(e), json_out)
+    # A list held as a reference is refused; without --field, only when no other list holds the pattern.
+    removed, refused = {}, []
+    for n in names:
+        try:
+            removed[n] = api.remove_pattern(m, scope, target, n, None if all_ else pattern, category)
+        except ValueError as e:
+            if field:
+                _fail(path, str(e), json_out)
+            refused.append(str(e))
     hit = [n for n, k in removed.items() if k is not None]
-    if not hit:
-        _fail(path, f"{pattern or field} is not in {target}'s pattern lists", json_out)
-    # An emptied fetcher list stays as [] while its category lists patterns, so they don't come back to it.
     own = next((e.get("config") or {} for e in m["run"].get("fetchers") or [] if e.get("use") == target), {})
+    if not hit:
+        refused += [f"{target} takes platforms.{category}.config.{n}, which reads {api.category_value(m, category, n)}; "
+                    f"edit {patterns.reference(api.category_value(m, category, n))} in .env. paramify doesn't edit .env"
+                    for n in names if scope == "entry" and n not in own
+                    and patterns.is_reference(api.category_value(m, category, n))]
+        _fail(path, refused[0] if refused else f"{pattern or field} is not in {target}'s pattern lists", json_out)
+    # An emptied fetcher list stays as [] while its category lists patterns, so they don't come back to it.
     kept_empty = [n for n in hit if scope == "entry" and own.get(n) == []]
     if not json_out:
         for n in kept_empty:
             typer.echo(f"{target} keeps {n}: [], so platforms.{category}.config.{n} still doesn't apply to it "
-                       f"({_pattern_names(api.category_patterns(m, category, n))}); to take it again, delete "
+                       f"({patterns.display(api.category_value(m, category, n))}); to take it again, delete "
                        f"{n} from {target}'s config")
     gone = ", ".join(f"{api.pattern_location(scope, target)}.{n}" for n in hit)
     _save_and_report(m, path, root, json_out, verb=f"Removed {pattern or 'every pattern'} from {gone}:",

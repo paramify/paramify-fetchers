@@ -133,6 +133,7 @@ class RunPage(Vertical):
             self.app.open_environment(
                 notice=f"The run didn't start. {_names(missing)} {agree(n, 'needs', 'need')} a value first.")
             return
+        api.refresh_env(self.app.root_path)  # a ${env:} reference reads .env, as the run does
         errors = api.validate(self.app.manifest, self.app.root_path)
         if errors:
             def go(ok: bool) -> None:

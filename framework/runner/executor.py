@@ -16,6 +16,7 @@ The runner's contract with a fetcher:
   pass no category secrets, config or passthrough env
 """
 
+import dataclasses
 import json
 import os
 import secrets
@@ -30,6 +31,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import contextmanager
 from pathlib import Path
 from typing import (
+    Any,
     Callable,
     Dict,
     FrozenSet,
@@ -268,7 +270,7 @@ class MergedConfig(NamedTuple):
     schema: Dict[str, ConfigField]
     values: Dict[str, object]       # what the runner injects, references resolved
     sources: Dict[str, str]         # per value: "entry", "platform" or "default"
-    unset: List[Tuple[str, str]]    # (field, VAR) for every reference whose variable was unset or empty
+    unset: List[Tuple[str, str]]    # (field, VAR) per reference whose variable was unset (or empty, on a non-patterns field)
     errors: Dict[str, str]          # per field: a reference the runner refuses
     referenced: Dict[str, str]      # per value read from a reference: the reference as written
 
@@ -302,8 +304,10 @@ def merged_config(
     field, a malformed one, one that is only part of the value, and one reading a
     variable whose name looks like a credential's or that holds a secret (this
     fetcher's, or any in `secret_vars`, see secret_env_vars), which is never resolved.
-    A patterns field's value is checked against the prefixes it declares and takes no reference at all;
-    any other field refuses a list or a map.
+    A patterns field's value is checked against the prefixes it declares. It may be one whole ${env:VAR}
+    reference holding the patterns comma-separated, checked the same way once read. Its unset variable is an error,
+    never the next value down, and an empty one means no patterns (see patterns.read). Any other field refuses a
+    list or a map.
     Only this fetcher's fields and the issue-report keys the manifest
     carries undeclared are resolved; any other key (a sibling fetcher's, or a
     stale one) passes through as written. Extracted from _apply_config so callers that need a resolved value
@@ -335,10 +339,26 @@ def merged_config(
                 continue
             var = env_var_name(value)
             if resolved and fdef.type == patterns.TYPE:
-                # Written in the manifest only: a ${env:} reference is refused, never resolved.
-                problems = patterns.problems(value, fdef.prefixes, fdef.bare, fdef.globs)
-                if problems:
-                    errors[name] = f"config '{name}': " + "; ".join(problems)
+                if var and (var in secret_vars or is_credential_env_name(var)):
+                    errors[name] = (f"config '{name}' reads ${{env:{var}}}, which holds a secret; "
+                                    f"config references can't read secrets")
+                elif var:
+                    # Unset is an error, never the next value down: a missing list must not widen the scope.
+                    held = patterns.read(var, environ)
+                    if held is None:
+                        unset.append((name, var))
+                        errors[name] = (f"config '{name}' reads ${{env:{var}}}, which is unset; "
+                                        f"{patterns.UNSET_HINT.format(var=var)}")
+                    else:
+                        referenced[name], value = value, held
+                        # Checked pattern by pattern, so a reference inside the variable is refused, never read.
+                        found = patterns.check(patterns.parse(held)[0], fdef.prefixes, fdef.bare, fdef.globs)
+                        if found:
+                            errors[name] = f"config '{name}' from ${{env:{var}}}: " + "; ".join(found)
+                else:
+                    found = patterns.problems(value, fdef.prefixes, fdef.bare, fdef.globs)
+                    if found:
+                        errors[name] = f"config '{name}': " + "; ".join(found)
             elif resolved and isinstance(value, (list, dict)):
                 given = "list" if isinstance(value, list) else "map"
                 where = {"entry": f"{fetcher.name}.config", "platform": f"platforms.{fetcher.category}.config",
@@ -369,18 +389,49 @@ def merged_config(
 
 
 def config_patterns(merged: MergedConfig) -> Optional[Dict[str, List[dict]]]:
-    """Each pattern list the fetcher receives, item by item with its reason and the layer that set it ("entry",
-    "platform" or "default"), for `metadata.config_patterns`. None when it receives no pattern, so that envelope
-    stays as it was."""
+    """Each pattern list the fetcher receives, item by item with its reason and where it was set ("entry",
+    "platform" or "default", or "env" for one read from a ${env:} reference), for `metadata.config_patterns`. None
+    when it receives no pattern, so that envelope stays as it was."""
     out: Dict[str, List[dict]] = {}
     for name, fdef in merged.schema.items():
         if fdef.type != patterns.TYPE or not fdef.env or name in merged.errors or name not in merged.values:
             continue
-        source = merged.sources[name]
+        source = "env" if name in merged.referenced else merged.sources[name]
         items = patterns.parse(merged.values[name])[0]
         if items:
             out[name] = [{"pattern": i.pattern, "reason": i.reason, "source": source} for i in items]
     return out or None
+
+
+def resolved_target(fetcher: Fetcher, target: TargetInstance, secret_vars: FrozenSet[str] = frozenset(),
+                    environ: Optional[Mapping[str, str]] = None) -> Tuple[TargetInstance, List[str]]:
+    """The target with each field value that is a ${env:VAR} reference read from `environ` (default os.environ), and
+    what stops one being read: a reference that is only part of the value or malformed, one on a field that isn't a
+    string, one reading a secret's variable (see merged_config), and one whose variable is unset or empty. The read
+    value is used as a literal one would be: in the fetcher's env, its target label and the evidence metadata."""
+    env = os.environ if environ is None else environ
+    values: Dict[str, Any] = {}
+    problems: List[str] = []
+    for name, value in target.values.items():
+        values[name] = value
+        if not (is_env_ref_attempt(value) or is_partial_env_ref(value)):
+            continue
+        var = env_var_name(value)
+        fdef = fetcher.target_schema.get(name)
+        if is_partial_env_ref(value):
+            problems.append(f"{name}: a ${{env:}} reference must be the whole value, not part of it")
+        elif var is None:
+            problems.append(f"{name}: {value.strip()!r} is a malformed reference; write ${{env:VAR}}, VAR in "
+                            f"uppercase letters, digits and underscores")
+        elif var in secret_vars or is_credential_env_name(var):
+            problems.append(f"{name} reads ${{env:{var}}}, which holds a secret; target references can't read secrets")
+        elif fdef is not None and fdef.type != "string":
+            problems.append(f"{name} is {fdef.type}; ${{env:}} references work on string target fields only")
+        elif not (env.get(var) or "").strip():
+            problems.append(f"{name} reads ${{env:{var}}}, which is unset or empty")
+        else:
+            values[name] = env[var]
+    return TargetInstance(values=values, secrets=target.secrets), problems
 
 
 def _apply_config(
@@ -420,13 +471,15 @@ def _apply_config(
         value = merged.values[name]
         env[fdef.env] = patterns.to_env(value) if fdef.type == patterns.TYPE else _coerce_env(value)
     # A value read from a reference is masked out of captured output like a secret; the evidence is the fetcher's own.
+    # A pattern list isn't: its patterns go into metadata.config_patterns as they would from the manifest.
     if secret_sink is not None:
-        secret_sink.update(str(merged.values[name]) for name in merged.referenced)
+        secret_sink.update(str(merged.values[name]) for name in merged.referenced
+                           if merged.schema.get(name) is None or merged.schema[name].type != patterns.TYPE)
 
     passthrough = set(platform_spec.passthrough_env if platform_spec else [])
     if platform_cfg:
         passthrough.update(platform_cfg.passthrough_env)
-    # A pattern list comes from the manifest only, never from the shell.
+    # A pattern list comes from the manifest, or the variable a reference there names, never from a passthrough.
     passthrough -= {fdef.env for fdef in merged.schema.values() if fdef.type == patterns.TYPE and fdef.env}
     for var in passthrough:
         if var in os.environ:
@@ -923,17 +976,19 @@ def _emit_notes(
 
 
 def _emit_config_notes(merged: MergedConfig, on_note: Optional[Callable[[str], None]]) -> None:
-    """Say which config ${env:} references were unset and what applied instead."""
-    if on_note is None or not merged.unset:
+    """Say which config ${env:} references were unset and what applied instead. An unset pattern-list reference is
+    left out: nothing applies instead, and the entry fails on it."""
+    unset = [(name, var) for name, var in merged.unset if name not in merged.errors]
+    if on_note is None or not unset:
         return
     refs: Dict[str, List[str]] = {}
-    for name, var in merged.unset:
+    for name, var in unset:
         refs.setdefault(name, []).append(f"${{env:{var}}}")
     applied = {"platform": "the platform value", "default": "the default"}
     fields = "; ".join(f"{name} ({', '.join(r)}) uses {applied.get(merged.sources.get(name, ''), 'no value')}"
                        for name, r in refs.items())
-    plural = "s" if len(merged.unset) > 1 else ""
-    on_note(f"{len(merged.unset)} config reference{plural} unset: {fields}.")
+    plural = "s" if len(unset) > 1 else ""
+    on_note(f"{len(unset)} config reference{plural} unset: {fields}.")
 
 
 def run_entry(
@@ -1012,9 +1067,24 @@ def run_entry(
         return [_invoke(fetcher, env, None, inv_dir, on_line, secrets_seen, output_dir,
                         entry_key=entry_key, patterns_meta=patterns_meta, running=running)]
 
+    # Each target's ${env:} field values are read here, once; one that can't be read fails that target alone.
+    target_secret_vars = secret_env_vars([fetcher], [platform_spec] if platform_spec else [], [entry]) | secret_vars
+    unread: Dict[int, str] = {}
+    targets: List[TargetInstance] = []
+    for written in entry.targets:
+        target, problems = resolved_target(fetcher, written, target_secret_vars)
+        if problems:
+            target = written
+            unread[id(target)] = "; ".join(problems)
+        targets.append(target)
+    entry = dataclasses.replace(entry, targets=targets)
+
     def setup(target: TargetInstance, env_dir: Path):
         """The env and seen secrets for one target, or the failed result if it cannot be set up."""
         secrets_seen: set = set()
+        if id(target) in unread:
+            reason = f"runner: failed to set up target invocation: {fetcher.name}: target {unread[id(target)]}"
+            return _not_started(fetcher, target, entry_key, reason, "runner_setup_failed"), None
         try:
             notes: List[Tuple[str, str]] = []
             shadowed: List[Tuple[str, str]] = []
