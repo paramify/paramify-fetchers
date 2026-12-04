@@ -41,7 +41,7 @@ If you have a question about this repo, ask DeepWiki. It answers in plain Englis
     <td align="center" width="128"><a href="fetchers/sentinelone/"><img src="fetchers/logos/sentinelone.svg" alt="SentinelOne" width="48" height="48"></a><br><sub>SentinelOne</sub></td>
     <td align="center" width="128"><a href="fetchers/knowbe4/"><img src="fetchers/logos/knowbe4.svg" alt="KnowBe4" width="48" height="48"></a><br><sub>KnowBe4</sub></td>
     <td align="center" width="128"><a href="fetchers/gitlab/"><img src="fetchers/logos/gitlab.svg" alt="GitLab" width="48" height="48"></a><br><sub>GitLab</sub></td>
-    <td align="center" width="128"><a href="fetchers/k8s/"><img src="fetchers/logos/kubernetes.svg" alt="Kubernetes" width="48" height="48"></a><br><sub>Kubernetes</sub></td>
+    <td align="center" width="128"><a href="fetchers/k8s/"><img src="fetchers/logos/kubernetes.svg" alt="Kubernetes (EKS)" width="48" height="48"></a><br><sub>Kubernetes (EKS)</sub></td>
   </tr>
   <tr>
     <td align="center" width="128"><a href="fetchers/rippling/"><picture><source media="(prefers-color-scheme: dark)" srcset="fetchers/logos/rippling-dark.svg"><img src="fetchers/logos/rippling.svg" alt="Rippling" width="48" height="48"></picture></a><br><sub>Rippling</sub></td>
@@ -63,6 +63,15 @@ If you have a question about this repo, ask DeepWiki. It answers in plain Englis
     <td align="center" width="128"><a href="fetchers/sophos/"><img src="fetchers/logos/sophos.png" alt="Sophos" width="48" height="48"></a><br><sub>Sophos</sub></td>
     <td align="center" width="128"><a href="fetchers/cornerstone/"><img src="fetchers/logos/cornerstone.png" alt="Cornerstone" width="48" height="48"></a><br><sub>Cornerstone</sub></td>
     <td align="center" width="128"><a href="fetchers/nist_cmvp/"><picture><source media="(prefers-color-scheme: dark)" srcset="fetchers/logos/nist_cmvp-dark.svg"><img src="fetchers/logos/nist_cmvp.svg" alt="NIST CMVP" width="48" height="48"></picture></a><br><sub>NIST CMVP</sub></td>
+    <td align="center" width="128"><a href="fetchers/tenable/"><picture><source media="(prefers-color-scheme: dark)" srcset="fetchers/logos/tenable-dark.svg"><img src="fetchers/logos/tenable.svg" alt="Tenable" width="48" height="48"></picture></a><br><sub>Tenable</sub></td>
+    <td align="center" width="128"><a href="fetchers/alertmanager/"><img src="fetchers/logos/alertmanager.svg" alt="Alertmanager" width="48" height="48"></a><br><sub>Alertmanager</sub></td>
+    <td align="center" width="128"><a href="fetchers/istio/"><img src="fetchers/logos/istio.svg" alt="Istio" width="48" height="48"></a><br><sub>Istio</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="128"><a href="fetchers/keycloak/"><img src="fetchers/logos/keycloak.svg" alt="Keycloak" width="48" height="48"></a><br><sub>Keycloak</sub></td>
+    <td align="center" width="128"><a href="fetchers/loki/"><img src="fetchers/logos/loki.svg" alt="Loki" width="48" height="48"></a><br><sub>Loki</sub></td>
+    <td align="center" width="128"><a href="fetchers/openscap/"><picture><source media="(prefers-color-scheme: dark)" srcset="fetchers/logos/openscap-dark.svg"><img src="fetchers/logos/openscap.svg" alt="OpenSCAP" width="48" height="48"></picture></a><br><sub>OpenSCAP</sub></td>
+    <td align="center" width="128"><a href="fetchers/kubernetes/"><img src="fetchers/logos/kubernetes.svg" alt="Kubernetes" width="48" height="48"></a><br><sub>Kubernetes</sub></td>
   </tr>
 </table>
 
@@ -87,14 +96,6 @@ More integrations are in progress. To ask for a new platform or fetcher, post in
 <table>
   <tr>
     <td align="center" width="128"><img src="fetchers/logos/qualys.svg" alt="SSL Labs" width="48" height="48"><br><sub>SSL Labs</sub></td>
-    <td align="center" width="128"><picture><source media="(prefers-color-scheme: dark)" srcset="fetchers/logos/tenable-dark.svg"><img src="fetchers/logos/tenable.svg" alt="Tenable" width="48" height="48"></picture><br><sub>Tenable</sub></td>
-    <td align="center" width="128"><img src="fetchers/logos/alertmanager.svg" alt="Alertmanager" width="48" height="48"><br><sub>Alertmanager</sub></td>
-    <td align="center" width="128"><img src="fetchers/logos/istio.svg" alt="Istio" width="48" height="48"><br><sub>Istio</sub></td>
-    <td align="center" width="128"><img src="fetchers/logos/keycloak.svg" alt="Keycloak" width="48" height="48"><br><sub>Keycloak</sub></td>
-    <td align="center" width="128"><img src="fetchers/logos/loki.svg" alt="Loki" width="48" height="48"><br><sub>Loki</sub></td>
-  </tr>
-  <tr>
-    <td align="center" width="128"><picture><source media="(prefers-color-scheme: dark)" srcset="fetchers/logos/openscap-dark.svg"><img src="fetchers/logos/openscap.svg" alt="OpenSCAP" width="48" height="48"></picture><br><sub>OpenSCAP</sub></td>
   </tr>
 </table>
 

@@ -91,14 +91,16 @@ def _schedules() -> list[dict]:
     return [
         {"ID": "1", "ACTIVE": "1", "TITLE": "Weekly internal", "OPTION_PROFILE": "Authenticated Scan",
          "SCHEDULE": '<WEEKLY frequency_weeks="1" weekdays="0"/>', "LAUNCH_TYPE": "recurring",
-         "ASSET_GROUPS": ["All"], "NEXTLAUNCH_UTC": _iso(-2)},
+         "ASSET_GROUPS": ["All"], "NEXTLAUNCH_UTC": _iso(-2), "TAGS": ["901"]},
         {"ID": "2", "ACTIVE": "1", "TITLE": "Quarterly external", "OPTION_PROFILE": "Initial Options",
          "SCHEDULE": '<MONTHLY frequency_months="3" day_of_month="1"/>', "LAUNCH_TYPE": "recurring",
          "ASSET_GROUPS": ["DMZ"], "NEXTLAUNCH_UTC": _iso(-20)},
         {"ID": "3", "ACTIVE": "0", "TITLE": "Old daily", "OPTION_PROFILE": "Authenticated Scan",
-         "SCHEDULE": '<DAILY frequency_days="1"/>', "LAUNCH_TYPE": "recurring", "ASSET_GROUPS": ["Lab"]},
+         "SCHEDULE": '<DAILY frequency_days="1"/>', "LAUNCH_TYPE": "recurring", "ASSET_GROUPS": ["Lab"],
+         "TAGS": ["901", "902"]},
         {"ID": "4", "ACTIVE": "1", "TITLE": "Mystery profile", "OPTION_PROFILE": "Not In List",
-         "SCHEDULE": '<DAILY frequency_days="7"/>', "LAUNCH_TYPE": "recurring", "ASSET_GROUPS": ["All"]},
+         "SCHEDULE": '<DAILY frequency_days="7"/>', "LAUNCH_TYPE": "recurring", "ASSET_GROUPS": ["All"],
+         "TAGS": ["902"]},
     ]
 
 
@@ -122,6 +124,8 @@ STATE: dict = {}
 def _reset() -> None:
     STATE.clear()
     STATE.update(hosts=_hosts(), detections=_detections(), groups=["All", "DMZ", "Lab"], page_size=2,
+                 group_members={"DMZ": {"104", "105"}}, group_ips={"DMZ": ["10.0.1.5", "10.0.2.0-10.0.2.3"]},
+                 host_tags={"101": {"901"}, "102": {"902"}, "103": {"901", "902"}},
                  ips=["10.0.0.1-10.0.0.10", "10.0.1.5", "10.0.2.0-10.0.2.3"], excluded=["10.0.0.10"],
                  schedules=_schedules(), profiles=_option_profiles(), scans=_scans(),
                  fail={}, throttle={}, wait="0", log=[], bad_next=False, drop_id_min=False, entity=False,
@@ -188,8 +192,41 @@ class QualysDouble(BaseHTTPRequestHandler):
         self._send(200, handler(self, path, q))
 
 
+def _id_set(raw: str | None) -> set[int] | None:
+    """IDs named by an ids/ag_ids parameter such as 1,3-5; None when the parameter is absent."""
+    if raw is None:
+        return None
+    ids: set[int] = set()
+    for item in raw.split(","):
+        lo, _, hi = item.partition("-")
+        ids.update(range(int(lo), int(hi or lo) + 1))
+    return ids
+
+
+def _in_scope(host_id: str, q: dict) -> bool:
+    """Whether a host passes the ids and ag_ids limits, as Qualys applies them."""
+    ids, groups = _id_set(q.get("ids")), _id_set(q.get("ag_ids"))
+    if ids is not None and int(host_id) not in ids:
+        return False
+    if q.get("use_tags") == "1":
+        tags = STATE["host_tags"].get(host_id, set())
+        if q.get("tag_set_include") and not tags & set(q["tag_set_include"].split(",")):
+            return False
+        if q.get("tag_set_exclude") and tags & set(q["tag_set_exclude"].split(",")):
+            return False
+    if groups is not None:
+        titles = {t for i, t in enumerate(STATE["groups"], start=1) if i in groups}
+        return any(host_id in STATE["group_members"].get(t, set()) for t in titles)
+    return True
+
+
 def _groups(h: QualysDouble, path: str, q: dict) -> str:
-    rows = "".join(f"<ASSET_GROUP><ID>{i}</ID>{_el('TITLE', t)}</ASSET_GROUP>" for i, t in enumerate(STATE["groups"]))
+    wanted = _id_set(q.get("ids"))
+    with_ips = "IP_SET" in q.get("show_attributes", "")
+    rows = "".join(
+        f"<ASSET_GROUP><ID>{i}</ID>{_el('TITLE', t)}{_ip_set(STATE['group_ips'].get(t, [])) if with_ips else ''}"
+        "</ASSET_GROUP>"
+        for i, t in enumerate(STATE["groups"], start=1) if wanted is None or i in wanted)
     return _doc("ASSET_GROUP_LIST_OUTPUT", f"<ASSET_GROUP_LIST>{rows}</ASSET_GROUP_LIST>")
 
 
@@ -199,7 +236,7 @@ def _host_xml(host: dict, inner: str = "") -> str:
 
 
 def _host_list(h: QualysDouble, path: str, q: dict) -> str:
-    page, warning = h._page(path, q, STATE["hosts"], "ID")
+    page, warning = h._page(path, q, [x for x in STATE["hosts"] if _in_scope(x["ID"], q)], "ID")
     return _doc("HOST_LIST_OUTPUT", f"<HOST_LIST>{''.join(_host_xml(x) for x in page)}</HOST_LIST>", warning)
 
 
@@ -223,7 +260,7 @@ def _detection_list(h: QualysDouble, path: str, q: dict) -> str:
     wanted = set((q.get("status") or "New,Active,Re-Opened").split(","))
     since = q.get("detection_updated_since")
     hosts = []
-    for host in STATE["hosts"]:
+    for host in (x for x in STATE["hosts"] if _in_scope(x["ID"], q)):
         dets = [d for d in STATE["detections"].get(host["ID"], []) if d["STATUS"] in wanted
                 and (q.get("include_ignored") == "1" or d["IS_IGNORED"] == "0")
                 and (q.get("include_disabled") == "1" or d["IS_DISABLED"] == "0")
@@ -253,10 +290,12 @@ def _schedule_list(h: QualysDouble, path: str, q: dict) -> str:
     rows = []
     for s in STATE["schedules"]:
         groups = "".join(_el("ASSET_GROUP_TITLE", g) for g in s["ASSET_GROUPS"])
+        tags = (f"<ASSET_TAGS><TAG_INCLUDE_SELECTOR>any</TAG_INCLUDE_SELECTOR>"
+                f"<TAG_SET_INCLUDE>{','.join(s['TAGS'])}</TAG_SET_INCLUDE></ASSET_TAGS>" if s.get("TAGS") else "")
         rows.append(
             f"<SCAN><ID>{s['ID']}</ID><ACTIVE>{s['ACTIVE']}</ACTIVE>{_el('TITLE', s['TITLE'])}"
             f"{_el('USER_LOGIN', 'acme_mgr')}<TARGET><![CDATA[{', '.join(s['ASSET_GROUPS'])}]]></TARGET>"
-            f"<ASSET_GROUP_TITLE_LIST>{groups}</ASSET_GROUP_TITLE_LIST>"
+            f"<ASSET_GROUP_TITLE_LIST>{groups}</ASSET_GROUP_TITLE_LIST>{tags}"
             f"<OPTION_PROFILE>{_el('TITLE', s['OPTION_PROFILE'])}<DEFAULT_FLAG>0</DEFAULT_FLAG></OPTION_PROFILE>"
             f"<SCHEDULE>{s['SCHEDULE']}<START_DATE_UTC>{_iso(400)}</START_DATE_UTC><START_HOUR>2</START_HOUR>"
             f"{_el('NEXTLAUNCH_UTC', s.get('NEXTLAUNCH_UTC'))}<LAUNCH_TYPE>{s['LAUNCH_TYPE']}</LAUNCH_TYPE></SCHEDULE>"
@@ -822,3 +861,147 @@ def test_vulnerability_remediation_server_error_fails(qualys: str, tmp_path: Pat
     code, ev, status = run_fetcher("vulnerability_remediation", qualys, tmp_path)
     assert code == 1 and status["code"] == "bad_config"
     assert ev["summary"] is None
+
+
+# --------------------------------------------------------------------------- #
+# collection scope (host_ids / asset_group_ids)
+# --------------------------------------------------------------------------- #
+
+def _calls(path: str) -> list[dict]:
+    return [e["query"] for e in STATE["log"] if e["path"] == path]
+
+
+def test_unlimited_runs_record_no_scope(qualys: str, tmp_path: Path) -> None:
+    code, ev, _ = run_fetcher("vulnerability_findings", qualys, tmp_path)
+    assert code == 0
+    assert ev["metadata"]["collection_scope"] == {"host_ids": None, "asset_group_ids": None,
+                                                  "include_tags": None, "exclude_tags": None,
+                                                  "hosts_excluded_by_tag": None}
+    assert not any({"ids", "ag_ids", "use_tags"} & set(q) for q in _calls("/api/5.0/fo/asset/host/vm/detection/"))
+
+
+def test_vulnerability_findings_read_only_the_limited_hosts(qualys: str, tmp_path: Path) -> None:
+    code, ev, status = run_fetcher("vulnerability_findings", qualys, tmp_path, QUALYS_HOST_IDS="101")
+    assert code == 0, status
+    assert (ev["summary"]["open_detections"], ev["summary"]["hosts_with_open_detections"]) == (3, 1)
+    assert ev["metadata"]["collection_scope"]["host_ids"] == "101"
+    assert all(q["ids"] == "101" for q in _calls("/api/5.0/fo/asset/host/vm/detection/"))
+
+
+def test_vulnerability_remediation_reads_only_the_limited_groups(qualys: str, tmp_path: Path) -> None:
+    STATE["group_members"]["DMZ"] = {"102"}
+    code, ev, status = run_fetcher("vulnerability_remediation", qualys, tmp_path, QUALYS_ASSET_GROUP_IDS="2")
+    assert code == 0, status
+    assert ev["summary"]["fixed_detections"] == 2
+    assert all(q["ag_ids"] == "2" for q in _calls("/api/5.0/fo/asset/host/vm/detection/"))
+
+
+def test_scan_coverage_measures_ip_gaps_against_the_limited_groups(qualys: str, tmp_path: Path) -> None:
+    code, ev, status = run_fetcher("scan_coverage", qualys, tmp_path, QUALYS_ASSET_GROUP_IDS="2")
+    assert code == 0, status
+    s = ev["summary"]
+    assert s["total_hosts"] == 2
+    assert (s["subscription_ipv4_addresses"], s["subscription_ipv4_addresses_without_host_record"]) == (5, 4)
+    assert ev["ipv4_ranges_without_host_record"] == ["10.0.2.0-10.0.2.3"]
+    assert not _calls("/api/2.0/fo/asset/ip/")
+    assert all(q["ag_ids"] == "2" for q in _calls("/api/5.0/fo/asset/host/"))
+    group_reads = [q for q in _calls("/api/2.0/fo/asset/group/") if "IP_SET" in q.get("show_attributes", "")]
+    assert [q["ids"] for q in group_reads] == ["2"]
+
+
+def test_scan_coverage_host_limit_leaves_ip_coverage_null(qualys: str, tmp_path: Path) -> None:
+    code, ev, status = run_fetcher("scan_coverage", qualys, tmp_path, QUALYS_HOST_IDS="101-102")
+    assert code == 0, status
+    s = ev["summary"]
+    assert s["total_hosts"] == 2
+    assert s["subscription_ipv4_addresses"] is None and s["subscription_ipv4_addresses_without_host_record"] is None
+    assert not _calls("/api/2.0/fo/asset/ip/")
+
+
+def test_scan_schedules_keep_only_schedules_aimed_at_the_limited_groups(qualys: str, tmp_path: Path) -> None:
+    code, ev, status = run_fetcher("scan_schedules", qualys, tmp_path, QUALYS_ASSET_GROUP_IDS="2")
+    assert code == 0, status
+    assert ev["summary"]["total_schedules"] == 1
+    assert [s["title"] for s in ev["schedules"]] == ["Quarterly external"]
+
+
+def test_scan_schedules_ignore_a_host_limit(qualys: str, tmp_path: Path) -> None:
+    code, ev, status = run_fetcher("scan_schedules", qualys, tmp_path, QUALYS_HOST_IDS="101")
+    assert code == 0, status
+    assert ev["summary"]["total_schedules"] == 4
+    # Schedules are not filtered by host, so the evidence does not claim a host limit.
+    assert ev["metadata"]["collection_scope"]["host_ids"] is None
+
+
+@pytest.mark.parametrize("short", ["scan_coverage", "scan_schedules", "vulnerability_findings",
+                                   "vulnerability_remediation"])
+@pytest.mark.parametrize(("env", "value"), [("QUALYS_HOST_IDS", "web1"), ("QUALYS_ASSET_GROUP_IDS", "5-2"),
+                                            ("QUALYS_INCLUDE_TAGS", "web,,db"), ("QUALYS_EXCLUDE_TAGS", ",")])
+def test_bad_limits_fail_before_any_request(qualys: str, tmp_path: Path, short: str, env: str, value: str) -> None:
+    code, ev, status = run_fetcher(short, qualys, tmp_path, **{env: value})
+    assert code == 1 and status["code"] == "bad_config"
+    assert env in status["error"]
+    assert STATE["log"] == []
+
+
+def test_vulnerability_findings_read_only_hosts_with_an_included_tag(qualys: str, tmp_path: Path) -> None:
+    code, ev, status = run_fetcher("vulnerability_findings", qualys, tmp_path, QUALYS_INCLUDE_TAGS="901")
+    assert code == 0, status
+    assert (ev["summary"]["open_detections"], ev["summary"]["hosts_with_open_detections"]) == (4, 2)
+    q = _calls("/api/5.0/fo/asset/host/vm/detection/")[0]
+    assert (q["use_tags"], q["tag_set_by"], q["tag_include_selector"], q["tag_set_include"]) == ("1", "name", "any", "901")
+    assert "tag_set_exclude" not in q
+
+
+def test_vulnerability_findings_leave_out_hosts_with_an_excluded_tag(qualys: str, tmp_path: Path) -> None:
+    code, ev, status = run_fetcher("vulnerability_findings", qualys, tmp_path, QUALYS_EXCLUDE_TAGS="902")
+    assert code == 0, status
+    assert (ev["summary"]["open_detections"], ev["summary"]["hosts_with_open_detections"]) == (3, 1)
+    scope = ev["metadata"]["collection_scope"]
+    assert (scope["exclude_tags"], scope["hosts_excluded_by_tag"]) == ("902", 2)
+    # Qualys refuses tag_set_exclude on its own, so the excluded hosts are looked up and dropped here.
+    lookup = [q for q in _calls("/api/5.0/fo/asset/host/") if q.get("use_tags") == "1"]
+    assert [(q["tag_set_by"], q["tag_set_include"]) for q in lookup] == [("name", "902")]
+    assert not any("use_tags" in q for q in _calls("/api/5.0/fo/asset/host/vm/detection/"))
+
+
+def test_included_and_excluded_tags_go_to_qualys_together(qualys: str, tmp_path: Path) -> None:
+    code, ev, status = run_fetcher("vulnerability_findings", qualys, tmp_path,
+                                   QUALYS_INCLUDE_TAGS="901", QUALYS_EXCLUDE_TAGS="902")
+    assert code == 0, status
+    assert (ev["summary"]["open_detections"], ev["summary"]["hosts_with_open_detections"]) == (3, 1)
+    q = _calls("/api/5.0/fo/asset/host/vm/detection/")[0]
+    assert (q["tag_set_include"], q["tag_set_exclude"]) == ("901", "902")
+    assert ev["metadata"]["collection_scope"]["hosts_excluded_by_tag"] is None
+    assert not _calls("/api/5.0/fo/asset/host/")
+
+
+def test_failed_exclusion_lookup_fails_instead_of_reading_everything(qualys: str, tmp_path: Path) -> None:
+    STATE["fail"]["/api/5.0/fo/asset/host/"] = (403, "2012", "not allowed")
+    code, ev, status = run_fetcher("vulnerability_findings", qualys, tmp_path, QUALYS_EXCLUDE_TAGS="902")
+    assert code == 1 and ev["summary"] is None
+    assert not _calls("/api/5.0/fo/asset/host/vm/detection/")
+
+
+def test_scan_coverage_tag_limit_leaves_ip_coverage_null(qualys: str, tmp_path: Path) -> None:
+    code, ev, status = run_fetcher("scan_coverage", qualys, tmp_path, QUALYS_EXCLUDE_TAGS="902")
+    assert code == 0, status
+    assert ev["summary"]["total_hosts"] == 3
+    assert ev["summary"]["subscription_ipv4_addresses"] is None
+    assert not _calls("/api/2.0/fo/asset/ip/")
+
+
+def test_scan_schedules_keep_only_schedules_aimed_at_an_included_tag(qualys: str, tmp_path: Path) -> None:
+    code, ev, status = run_fetcher("scan_schedules", qualys, tmp_path, QUALYS_INCLUDE_TAGS="901")
+    assert code == 0, status
+    assert sorted(s["title"] for s in ev["schedules"]) == ["Old daily", "Weekly internal"]
+    assert next(s for s in ev["schedules"] if s["title"] == "Old daily")["include_tags"] == ["901", "902"]
+
+
+def test_scan_schedules_drop_only_schedules_aimed_wholly_at_excluded_tags(qualys: str, tmp_path: Path) -> None:
+    code, ev, status = run_fetcher("scan_schedules", qualys, tmp_path, QUALYS_EXCLUDE_TAGS="902")
+    assert code == 0, status
+    assert sorted(s["title"] for s in ev["schedules"]) == ["Old daily", "Quarterly external", "Weekly internal"]
+    # Schedules are filtered by tag name, so the excluded-tag host lookup never runs.
+    assert not [q for q in _calls("/api/5.0/fo/asset/host/") if q.get("use_tags") == "1"]
+    assert ev["metadata"]["collection_scope"]["hosts_excluded_by_tag"] is None

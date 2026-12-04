@@ -226,7 +226,6 @@ def main() -> int:
             registration[ns] = provider_registration_status(collector, subscription_id, cred, ns)
         rest = collector.guard("arm_rest.ARMPipelineClient (init)", lambda: arm_rest_client(cred))
         insights = registration["Microsoft.Insights"] != NOT_REGISTERED
-        alerts_mgmt = registration["Microsoft.AlertsManagement"] != NOT_REGISTERED
         raw_rules: list[tuple[str, dict]] = []
         if rest is not None:
             unread = False
@@ -249,14 +248,14 @@ def main() -> int:
                 group_records = groups["groups"] if groups else []
                 unread = unread or groups is None
                 read["action_groups"] = groups is not None
-            if alerts_mgmt:
-                apr = collector.guard(
-                    "Microsoft.AlertsManagement/actionRules list",
-                    lambda: collect_processing_rules(rest, subscription_id, now),
-                )
-                processing_rules = apr["rules"] if apr else []
-                unread = unread or apr is None
-                read["processing_rules"] = apr is not None
+            # Registration state is provenance. An omitted action-rules read cannot establish no suppression.
+            apr = collector.guard(
+                "Microsoft.AlertsManagement/actionRules list",
+                lambda: collect_processing_rules(rest, subscription_id, now),
+            )
+            processing_rules = apr["rules"] if apr else []
+            unread = unread or apr is None
+            read["processing_rules"] = apr is not None
             raw_rules, excluded = exclusions.split(
                 raw_rules, "alert_rule", resource_id=lambda t: t[1].get("id"), location=lambda t: t[1].get("location"),
                 resource_group=lambda t: None, name=lambda t: t[1].get("name"))
@@ -318,7 +317,8 @@ def main() -> int:
 
     filename = f"azure_alert_rules_{sanitize_for_filename(subscription_id or 'unknown')}.json"
     path = write_evidence(output_dir, filename, evidence)
-    logger.info("Evidence saved to %s (%d rules)", path, len(rules))
+    if path:
+        logger.info("Evidence saved to %s (%d rules)", path, len(rules))
 
     if not collector.ok:
         report_failure(failure_reason(collector.failures), classify_failure_code(collector.failures))

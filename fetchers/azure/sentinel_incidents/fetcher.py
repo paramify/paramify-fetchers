@@ -604,6 +604,36 @@ def security_incident_query(
         return []
 
 
+def incident_completeness(incidents, latest_rows, start: datetime, end: datetime) -> Dict[str, Any]:
+    """Match incident IDs inside the retained window, after allowing time for log ingestion."""
+    arm_created = {
+        row["name"].lower() for row in incidents
+        if row.get("name") and (created := parse_time(row.get("created_time_utc"))) and start <= created <= end
+    }
+    result = {
+        "compared_from": start.isoformat().replace("+00:00", "Z"),
+        "compared_through": end.isoformat().replace("+00:00", "Z"),
+        "arm_created": len(arm_created),
+        "kql_created": None,
+        "counts_agree": None,
+        "arm_awaiting_history": None,
+    }
+    if latest_rows is not None:
+        kql_created = {
+            row["IncidentName"].lower() for row in latest_rows
+            if row.get("IncidentName") and (created := parse_time(row.get("CreatedTime"))) and start <= created <= end
+        }
+        history_names = {row["IncidentName"].lower() for row in latest_rows if row.get("IncidentName")}
+        awaiting_history = sum(
+            1 for row in incidents
+            if row.get("name") and (created := parse_time(row.get("created_time_utc")))
+            and created >= start and created > end and row["name"].lower() not in history_names
+        )
+        result.update(kql_created=len(kql_created), counts_agree=arm_created == kql_created,
+                      arm_awaiting_history=awaiting_history)
+    return result
+
+
 def collect(client, ws: Dict[str, Any], collector) -> Dict[str, Any]:
     days = int_config(LOOKBACK_ENV, DEFAULT_LOOKBACK_DAYS)
     now = datetime.now(timezone.utc)
@@ -694,13 +724,6 @@ def collect(client, ws: Dict[str, Any], collector) -> Dict[str, Any]:
             incidents.append(incident)
     incidents.sort(key=lambda i: i.get("created_time_utc") or "", reverse=True)
 
-    # Only the span both sources still hold is comparable.
-    compare_from = max(cutoff, retained_from)
-    arm_created = sum(1 for i in incidents if (parse_time(i.get("created_time_utc")) or cutoff) >= compare_from)
-    kql_created = (
-        sum(1 for r in latest_rows if (parse_time(r.get("CreatedTime")) or cutoff) >= compare_from)
-        if latest_rows is not None else None
-    )
     return {
         "lookback_days": days,
         "security_incident_retention_days": retention,
@@ -710,12 +733,7 @@ def collect(client, ws: Dict[str, Any], collector) -> Dict[str, Any]:
         **incident_summary(incidents, now, cutoff, history is not None, closes_read),
         "monthly": monthly_metrics(everything, incidents, rows_by, cutoff, now, history_from) if history is not None else None,
         **recurrence([i for i in incidents if created_in(i, cutoff)]),
-        "completeness": {
-            "compared_from": compare_from.strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "arm_created": arm_created,
-            "kql_created": kql_created,
-            "counts_agree": kql_created == arm_created if kql_created is not None else None,
-        },
+        "completeness": incident_completeness(incidents, latest_rows, history_from, ingested_by),
         "notes": notes,
         "limitations": list(LIMITATIONS),
     }
@@ -743,12 +761,12 @@ def main() -> int:
     # run_workspaces, except that summarize learns whether discovery failed, so finding none isn't read as none there.
     def per_workspace(client, subscription_id: str, collector) -> tuple:
         excluded: List[Dict[str, Any]] = []
+        exclusions.record_invalid(collector)
         failures = len(collector.failures)
         found = find_workspaces(client, subscription_id, collector, exclusions, excluded)
         discovered = len(collector.failures) == failures
         listed = found is not None
         found = found or []
-        exclusions.record_invalid(collector)
         if not listed:
             exclusions.mark_unread()
         exclusions.warn_unmatched(logger)
@@ -764,7 +782,7 @@ def main() -> int:
                    "workspaces_without_sentinel": without_sentinel, "excluded": excluded}
         summary = {"workspaces_collected": len(workspaces), **summarize(workspaces, discovered),
                    "workspaces_without_sentinel": len(without_sentinel),
-                   **exclusions.summary(excluded, ("workspace",), {"workspaces": len(found)})}
+                   **exclusions.summary(excluded, ("workspace",), {"workspaces": len(found) if listed else None})}
         if not listed:  # unknown, not none, when the workspace list wasn't read
             summary.update(excluded_workspaces=None, in_scope_workspaces=None)
         return results, summary

@@ -24,7 +24,8 @@ KNOWLEDGE_BASE = "/api/4.0/fo/knowledge_base/vuln/"
 QVS = "/api/3.0/fo/knowledge_base/qvs/"
 POLICIES = "/api/2.0/fo/compliance/policy/"
 POSTURE = "/api/2.0/fo/compliance/posture/info/"
-ENDPOINTS = {DETECTIONS, KNOWLEDGE_BASE, QVS, POLICIES, POSTURE}
+HOSTS = "/api/5.0/fo/asset/host/"
+ENDPOINTS = {DETECTIONS, KNOWLEDGE_BASE, QVS, POLICIES, POSTURE, HOSTS}
 
 
 # Assessment reports need bounded XML/JSON responses and strict pagination.
@@ -96,17 +97,12 @@ def env_bool(name: str, default: bool = False) -> bool:
     return raw == "true"
 
 
-def id_list(raw: str) -> str:
-    if raw and not re.fullmatch(
-        r"[1-9]\d*(?:-[1-9]\d*)?(?:,[1-9]\d*(?:-[1-9]\d*)?)*", raw
-    ):
-        raise QualysError(
-            "IDs must be comma-separated positive integers or ranges", "bad_config"
-        )
-    for item in raw.split(",") if raw else []:
-        if "-" in item and int(item.split("-")[0]) > int(item.split("-")[1]):
-            raise QualysError("ID ranges must be ascending", "bad_config")
-    return raw
+def tagged_host_ids(client, params: dict):
+    """The ID of each host the host list returns for the excluded-tag lookup `params`."""
+    params = {"details": "Basic", "truncation_limit": client.page_size, **params}
+    for response in client.pages(HOSTS, params, "HOST_LIST_OUTPUT"):
+        for host in response.findall("HOST_LIST/HOST"):
+            yield value(host, "ID", required=True)
 
 
 def parse_xml(body: bytes):
