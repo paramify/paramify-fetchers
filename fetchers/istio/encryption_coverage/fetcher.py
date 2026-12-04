@@ -217,7 +217,8 @@ def audit(resources, required=(), excluded=(), required_gateways=()):
     for gateway in resources.get("gateway_api_gateways", []):
         class_name = gateway["spec"].get("gatewayClassName")
         controller = classes.get(class_name)
-        if controller and not controller.startswith("istio.io/"):
+        controller_domain, separator, controller_name = (controller or "").partition("/")
+        if separator and controller_name and controller_domain != "istio.io":
             exclusions.append({"gateway": gateway, "reason": "GatewayClass belongs to another controller"})
             continue
         listeners = gateway["spec"].get("listeners", [])

@@ -98,3 +98,14 @@ def test_bad_configuration_fails_before_reads(monkeypatch):
     monkeypatch.setenv("ISTIO_COVERAGE_EXCEPTIONS", "{}")
     monkeypatch.setattr(fetcher.source, "kubectl", lambda *_: pytest.fail("unexpected Kubernetes read"))
     assert fetcher.main() == 1
+
+
+def test_unrecognized_gateway_controller_remains_unverified(scenario):
+    resources, _ = scenario
+    resources["gateway_classes"] = [{"name": "edge", "spec": {"controllerName": "istio.io"}}]
+    resources["gateway_api_gateways"] = [
+        {"namespace": "bootstrap", "name": "edge", "spec": {"gatewayClassName": "edge"}},
+    ]
+    reported = fetcher.audit(resources)
+    assert not reported["scope"]["gateway_exclusions"]
+    assert reported["gateway_checks"][0]["tls13"] is False
