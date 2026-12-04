@@ -119,6 +119,27 @@ BUILT_IN_DATA_TYPES: Dict[str, List[Tuple[str, str]]] = {
 logger = logging.getLogger(NAME)
 
 
+UEBA_TABLES = ("BehaviorAnalytics", "Anomalies")
+
+
+def project_settings(settings: Optional[List[Dict[str, Any]]]) -> Dict[str, Any]:
+    """UEBA, entity analytics and Anomalies from the workspace's Security Insights settings; all null when unread.
+
+    A setting that is off is usually missing from the list, so missing reads as off, never as unknown.
+    """
+    if settings is None:
+        return {"ueba_data_sources": None, "entity_analytics_providers": None, "anomalies_enabled": None,
+                "ueba_enabled": None}
+    by_kind = {(s.get("kind") or s.get("name") or ""): (s.get("properties") or {}) for s in settings}
+    sources = sorted(by_kind.get("Ueba", {}).get("dataSources") or [])
+    return {
+        "ueba_data_sources": sources,
+        "entity_analytics_providers": sorted(by_kind.get("EntityAnalytics", {}).get("entityProviders") or []),
+        "anomalies_enabled": by_kind.get("Anomalies", {}).get("isEnabled") is True,
+        "ueba_enabled": bool(sources),
+    }
+
+
 def project_connector(connector: Dict[str, Any]) -> Dict[str, Any]:
     props = connector.get("properties") or {}
     data_types = {
@@ -460,6 +481,11 @@ def collect(client, ws: Dict[str, Any], collector) -> Dict[str, Any]:
         preview = client.list(f"{path}/dataConnectors", SI_PREVIEW_API)
     except Exception as exc:  # noqa: BLE001 — adds Content Hub definitions and kinds the stable listing omits
         notes.append(f"preview listing at {SI_PREVIEW_API} failed, so Content Hub connectors and preview-only kinds may be missing: {exc}")
+    settings = None
+    try:
+        settings = client.list(f"{path}/settings", SI_PREVIEW_API)
+    except Exception as exc:  # noqa: BLE001 — settings are only on the preview API; unread leaves them null, not off
+        notes.append(f"settings listing at {SI_PREVIEW_API} failed, so UEBA, entity analytics and anomaly settings are unknown: {exc}")
     definitions = collector.guard(
         f"securityinsights.dataConnectorDefinitions.list({ws['name']})",
         lambda: client.list(f"{path}/dataConnectorDefinitions", SI_API),
@@ -552,7 +578,11 @@ def collect(client, ws: Dict[str, Any], collector) -> Dict[str, Any]:
     alerting = {c["name"] for c in conns if sends_alerts(c)}
     quiet = [c["connected"] is False and c["alert_only"] and bool(alerting.intersection(c["connections"])) for c in finished]
     projected = [{k: v for k, v in c.items() if k != "_raw"} for c in conns]
+    ingesting = {t["table"] for t in tables or [] if t["last_ingested"]}
     return {
+        **project_settings(settings),
+        "behavior_analytics_ingesting": "BehaviorAnalytics" in ingesting if tables is not None else None,
+        "anomalies_ingesting": "Anomalies" in ingesting if tables is not None else None,
         "ingestion_window_days": days,
         "data_connectors": projected,
         "data_connectors_total": len(projected) if connectors is not None and preview is not None else None,
@@ -599,6 +629,12 @@ def _strict_total(workspaces: List[Dict[str, Any]], field: str) -> Optional[int]
     return sum(len(v) if isinstance(v, list) else v for v in values) if values and None not in values else None
 
 
+def _strict_count(workspaces: List[Dict[str, Any]], field: str) -> Optional[int]:
+    """Workspaces where the field is true or non-empty; None when any workspace's value is unknown, or none was read."""
+    values = [w.get(field) for w in workspaces]
+    return sum(1 for v in values if v) if values and None not in values else None
+
+
 def summarize(workspaces: List[Dict[str, Any]]) -> Dict[str, Any]:
     counts: List[int] = [w["sources_ingesting"] for w in workspaces if w.get("sources_ingesting") is not None]
     return {
@@ -613,6 +649,10 @@ def summarize(workspaces: List[Dict[str, Any]]) -> Dict[str, Any]:
         "connectors_configured_without_data": _strict_total(workspaces, "connectors_configured_without_data"),
         "workspaces_with_health_monitoring": sum(1 for w in workspaces if w.get("health_monitoring") is True),
         "connectors_unhealthy": _total(workspaces, "connectors_unhealthy"),
+        "workspaces_with_ueba": _strict_count(workspaces, "ueba_enabled"),
+        "workspaces_with_entity_analytics": _strict_count(workspaces, "entity_analytics_providers"),
+        "workspaces_with_anomalies_enabled": _strict_count(workspaces, "anomalies_enabled"),
+        "workspaces_with_behavior_analytics_data": _strict_count(workspaces, "behavior_analytics_ingesting"),
     }
 
 

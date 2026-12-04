@@ -26,6 +26,11 @@ schemas and the `paramify` CLI — not the internal code.
   every host.
 
 ### Added
+- **`azure_sentinel_data_sources` 0.5.0 shows whether behavior analytics is on and producing output.** Each Sentinel
+  workspace reports its UEBA data sources, entity analytics providers and Anomalies setting (read from the Security
+  Insights settings, which only the preview API serves), and whether the BehaviorAnalytics and Anomalies tables
+  received data in the window. The summary counts workspaces with each. If the settings can't be read, those fields
+  are null with a note, and the rest of the run is unaffected.
 - **Kubernetes Keycloak bootstrap evidence.** Reads a named Keycloak StatefulSet and its selected Pods
   for bootstrap wiring, rollout, and init completion. Deployments that mirror images at admission can configure the
   exact original template image and approved runtime digest so a registry rewrite does not mask a valid bootstrap.
