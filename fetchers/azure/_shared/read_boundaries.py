@@ -22,6 +22,16 @@ def target_subscription_scope() -> Optional[str]:
     return scope if strict == "true" else None
 
 
+# Microsoft's built-in policy and initiative definitions live at the tenant root,
+# outside every subscription, but they are the same public catalog in every tenant
+# and say nothing about another subscription. A GET of one of them, or of the
+# built-in list, is permitted in the strict mode. Management-group and other
+# subscriptions' custom definitions stay refused.
+_BUILT_IN_DEFINITION_PATH = re.compile(
+    r"/providers/microsoft\.authorization/(?:policydefinitions|policysetdefinitions)(?:/[^/]+)?"
+)
+
+
 def validate_read_url(
     url: str, resource: str, subscription_scope: Optional[str] = None,
     *, allow_subscription_root: bool = False,
@@ -30,7 +40,8 @@ def validate_read_url(
     target, origin = urlsplit(url), urlsplit(resource)
     if (
         target.scheme != "https"
-        or target.netloc.lower() != origin.netloc.lower()
+        or origin.scheme != "https"
+        or target.netloc.lower().removesuffix(":443") != origin.netloc.lower().removesuffix(":443")
         or target.username is not None
         or target.password is not None
         or target.fragment
@@ -49,6 +60,7 @@ def validate_read_url(
             or not (
                 path.lower().startswith(f"/subscriptions/{scope}/".lower())
                 or (allow_subscription_root and path.lower() == f"/subscriptions/{scope}".lower())
+                or _BUILT_IN_DEFINITION_PATH.fullmatch(path.lower())
             )
             or any(part in (".", "..") for part in path.split("/"))
             or "\\" in path

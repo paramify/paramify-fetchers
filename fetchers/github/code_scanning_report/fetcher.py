@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Every open code scanning alert in the organization as one CSV row, for a Paramify vulnerability assessment.
+"""Every open or dismissed code scanning alert in the organization as one CSV row, for a Paramify vulnerability
+assessment.
 
 Lists alerts per repository, as github_code_scanning_alerts does. GitHub lists the alerts of the default branch when
 no ref is given. The columns are documented in README.md; the shared entry point is _shared/alert_report.py.
@@ -9,7 +10,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "_shared"))
-from alert_report import CONFIG, run_report  # noqa: E402,F401  (CONFIG: the settings the shape test checks)
+# CONFIG: the settings the shape test checks.
+from alert_report import CONFIG, run_report, walk_states  # noqa: E402,F401
 
 NAME = "github_code_scanning_report"
 KIND = "code-scanning/alerts"
@@ -17,8 +19,13 @@ COLUMNS = ["Title", "Severity", "Rule Severity", "Rule ID", "Rule Tags", "Tool",
            "Start Line", "End Line", "Ref", "Commit SHA"]
 
 
+def walk(client, base, query):
+    return client.paginate(f"{base}/code-scanning/alerts", query)
+
+
 def list_alerts(client, base):
-    return client.paginate(f"{base}/code-scanning/alerts", {"state": "open"})
+    """Open, then dismissed alerts: this API takes one state at a time. A fixed alert is not asked for."""
+    return walk_states(client, base, ["open", "dismissed"], walk)
 
 
 def row(alert):

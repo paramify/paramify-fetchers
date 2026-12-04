@@ -22,9 +22,9 @@ organization, each with its own token and API host.
 | `github_access_review` | Owners, members, outside collaborators, invitations, teams and their repository grants, repository admins | IAM-ELP, IAM-AAM |
 | `github_non_user_credentials` | Deploy keys, installed apps, fine-grained tokens, Actions secret names and ages when the token can list them, webhook TLS and signing | IAM-SNU, SVC-ASM |
 | `github_repository_inventory` | **Inventory** (`kind: inventory`): one record per repository with visibility, state, security features and custom property values; all or nothing | PIY-GIV |
-| `github_dependabot_report` | **Issue report** (`kind: issue_report`): every open Dependabot alert as one CSV row, linked to the inventory by `Asset ID`; all or nothing ([alert reports](#alert-reports)) | none |
-| `github_code_scanning_report` | **Issue report**: every open code scanning alert on each default branch as one CSV row, linked to the inventory by `Asset ID`; all or nothing ([alert reports](#alert-reports)) | none |
-| `github_secret_scanning_report` | **Issue report**: every open secret scanning alert as one CSV row (metadata only, never the secret), linked to the inventory by `Asset ID`; all or nothing ([alert reports](#alert-reports)) | none |
+| `github_dependabot_report` | **Issue report** (`kind: issue_report`): every open or dismissed Dependabot alert as one CSV row, linked to the inventory by `Asset ID`; all or nothing ([alert reports](#alert-reports)) | none |
+| `github_code_scanning_report` | **Issue report**: every open or dismissed code scanning alert on each default branch as one CSV row, linked to the inventory by `Asset ID`; all or nothing ([alert reports](#alert-reports)) | none |
+| `github_secret_scanning_report` | **Issue report**: every open secret scanning alert, and each one resolved without a revocation, as one CSV row (metadata only, never the secret), linked to the inventory by `Asset ID`; all or nothing ([alert reports](#alert-reports)) | none |
 | `github_actions_security` | Allowed actions and SHA pinning policy, the workflow token's default, fork PR approval, self-hosted runners and runner groups, OIDC subject claims, and what each workflow file does (unpinned actions, permissions blocks, privileged triggers checking out PR code, untrusted input in scripts, OIDC) | SCR-MIT, CMT-VTD, IAM-SNU, CNA-MAT |
 | `github_release_integrity` | Build provenance on each release asset (by digest), immutable releases, release tags locked by tag rulesets | SVC-VRI, SCR-MIT |
 | `github_deployment_controls` | Environments' reviewers, self-review, wait timers, branch policies and admin bypass; production deployments in a window with commit, creator, whether Actions made them and who approved them | CMT-RMV, CMT-VTD, CMT-LMC |
@@ -73,6 +73,7 @@ a missing grant is reported as e.g. `(needs: administration=read)`.
 | Attestations (repository) | `attestations` | release_integrity |
 | Repository security advisories (repository) | `repository_advisories` | vulnerability_disclosure. **Without it GitHub lists published advisories only, with no error**: drafts and private reports disappear and nothing says so |
 | Commit statuses (repository) | `statuses` | pull_request_checks |
+| Issues (repository) | `issues` | optional. `pull_request_checks` with `include_linked_issues: true` only. Without it GitHub refuses the whole pull request query, so leave the setting off unless the token has it |
 | Dependabot alerts (repository) | `vulnerability_alerts` | dependabot_alerts, dependabot_report |
 | Code scanning alerts (repository) | `security_events` | code_scanning_alerts, code_scanning_report |
 | Secret scanning alerts (repository) | `secret_scanning_alerts` | secret_scanning, secret_scanning_report |
@@ -158,13 +159,14 @@ rulesets appear in `bypass_actors_unreadable` rather than as bypass-free.
 
 ## Alert reports
 
-The alert reports are issue reports (`kind: issue_report`): `github_dependabot_report`,
-`github_code_scanning_report` and `github_secret_scanning_report`.
-Each one writes the open alerts of one kind to a CSV file for a Paramify
-vulnerability assessment, one row for each alert. Each report reads the same
-target, the same repositories and the same token as the evidence fetchers. It
-also uses the same client, so the pagination, retry and feature-state rules
-below are the same. The README of each report gives its columns.
+The alert reports are issue reports (`kind: issue_report`):
+`github_dependabot_report`, `github_code_scanning_report` and
+`github_secret_scanning_report`. Each one writes the open and dismissed alerts
+of one kind to a CSV file for a Paramify vulnerability assessment, one row for
+each alert. Each report reads the same target, the same repositories and the
+same token as the evidence fetchers. It also uses the same client, so the
+pagination, retry and feature-state rules below are the same. The README of
+each report gives its columns.
 
 - **Inventory link.** The `Asset ID` column holds the repository's REST URL by
   numeric id, for example `https://api.github.com/repositories/123456789`. It
@@ -176,9 +178,15 @@ below are the same. The README of each report gives its columns.
   `https://api.github.com/repositories/123456789/dependabot/alerts/7`. It is
   unique for each host, alert kind, repository and alert, and a rename does
   not change it. Use it as the unique key for deduplication.
-- **Open alerts only.** Paramify closes each issue that the latest report does
-  not contain. Thus, when an alert is fixed or dismissed, it leaves the report
-  and Paramify closes its issue.
+- **Open and dismissed alerts.** Paramify closes each issue that the latest
+  report does not contain. Thus a fixed alert leaves the report, and Paramify
+  closes its issue. A dismissed alert is not fixed, so it stays in the report.
+  Its `State` column changes, and the `Dismissed Reason` and `Dismissed At`
+  columns get GitHub's values. The row ID does not change, so Paramify sees
+  the same issue change state. The intake preset decides what a dismissed row
+  becomes. It can skip the row like a fixed alert (Ignored Records on
+  `State`), or it can map the row as risk-accepted. The report never contains
+  who dismissed an alert or the comment.
 - **All or nothing.** The fetcher reads every page for every repository. If one
   read fails, or the token sees fewer repositories than the organization
   reports, the fetcher writes no file and exits non-zero. Thus a failed run
@@ -189,7 +197,7 @@ below are the same. The README of each report gives its columns.
   same answer as "disabled", not as a failure. The fetcher logs these
   repositories as a warning. If someone turns a feature off, its alerts leave
   the report and Paramify closes their issues.
-- **No open alerts.** A run with no open alerts fails with `bad_config`,
+- **No alerts.** A run with no open or dismissed alerts fails with `bad_config`,
   because an empty report closes every open issue in the assessment. After you
   check the scope, set `allow_empty: true` to write a report with only the
   header.

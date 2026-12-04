@@ -1,9 +1,9 @@
 name: github_code_scanning_report
 version: 0.1.0
 description: >-
-  Every open code scanning alert on each default branch in a GitHub
-  organization as one CSV row per alert, keyed to the repository inventory,
-  for a Paramify vulnerability assessment.
+  Every open or dismissed code scanning alert on each default branch in a
+  GitHub organization as one CSV row, keyed to the repository inventory, for
+  a Paramify vulnerability assessment.
 category: github
 
 kind: issue_report
@@ -51,7 +51,7 @@ target_schema:
     default: false
     env: GITHUB_INCLUDE_ARCHIVED
     description: >-
-      Include archived repositories. Left out, their open alerts leave the
+      Include archived repositories. Left out, their alerts leave the
       report, and Paramify closes those issues.
 
 runtime:
@@ -71,7 +71,8 @@ config_schema:
     default: false
     env: GITHUB_REPORT_ALLOW_EMPTY
     description: >-
-      Write a header-only report when the organization has no open alerts.
+      Write a header-only report when the organization has no open or
+      dismissed alerts.
       Off by default, because an empty report closes every open issue in the
       assessment.
 

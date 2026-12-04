@@ -19,13 +19,17 @@ statement: >
 # backreference, quoted, so Containers never matches ContainersX); Dns needs
 # VirtualMachines on P2 in summary.enabled_plan_sub_plans; total_plans > 0.
 # enabled_plan_sub_plans and enabled_plans sort after deprecated_plans_enabled.
-regex: '^\s*\{(?=[\s\S]*?"deprecated_plans_enabled":\s*\{)(?![\s\S]*?"deprecated_plans_enabled":\s*\{[^{}]*?"\w+":\s*\[(?:\s*\]|[^\]]*?"(?<replacement_plan>\w+)"(?![\s\S]*?"enabled_plans":\s*\[[^\]]*"\k<replacement_plan>")))(?![\s\S]*?"deprecated_plans_enabled":\s*\{[^{}]*?"Dns":(?![\s\S]*?"enabled_plan_sub_plans":\s*\{[^{}]*?"VirtualMachines":\s*"P2"))(?=[\s\S]*?"total_plans":\s*(?<total_plans>\d+))'
-rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[2] GREATER_THAN 0
+# total_plans is captured first, as group 1. Paramify numbers the groups differently
+# from JavaScript when replacement_plan (inside a negative lookahead) takes no part in
+# the match: with total_plans as group 2, the rule read nothing and every artifact
+# with no deprecated plan failed (seen on a customer, reproduced on stage 2026-12-03).
+regex: '^\s*\{(?=[\s\S]*?"total_plans":\s*(?<total_plans>\d+))(?=[\s\S]*?"deprecated_plans_enabled":\s*\{)(?![\s\S]*?"deprecated_plans_enabled":\s*\{[^{}]*?"\w+":\s*\[(?:\s*\]|[^\]]*?"(?<replacement_plan>\w+)"(?![\s\S]*?"enabled_plans":\s*\[[^\]]*"\k<replacement_plan>")))(?![\s\S]*?"deprecated_plans_enabled":\s*\{[^{}]*?"Dns":(?![\s\S]*?"enabled_plan_sub_plans":\s*\{[^{}]*?"VirtualMachines":\s*"P2"))'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] GREATER_THAN 0
 validation_rules:
   - regexOperation: { type: MATCH_COUNT }
     criteria: NOT_EQUALS
     value: { type: CUSTOM_TEXT, customText: "0" }
-  - regexOperation: { type: MATCH_GROUP, groupNumber: 2 }   # total_plans
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }   # total_plans
     criteria: GREATER_THAN
     value: { type: CUSTOM_TEXT, customText: "0" }
 
