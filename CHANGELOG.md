@@ -126,6 +126,9 @@ schemas and the `paramify` CLI — not the internal code.
   0.8.0; `azure_front_door_origins` 0.8.3 → 0.9.0.
 
 ### Fixed
+- **Sentinel incident completeness** (`azure_sentinel_incidents` 0.4.1) compares ARM and Log Analytics incident IDs
+  over the shared retained window, ending one hour before collection for ingestion. Recent ARM incidents still appear
+  in the evidence and those awaiting history are counted separately.
 - **Azure Monitor fired alerts (0.2.3)** attempts the read-only alert list, summary and history even when
   `Microsoft.AlertsManagement` reports `NotRegistered`. Some subscriptions can read existing alerts in this state.
   A resource-scoped history that returns 404 is tried at its resource-group scope. History requests still
