@@ -133,6 +133,8 @@ gcp = [
 oci = ["oci"]
 # Qualys returns XML that names an external DTD; the fetchers parse it with defusedxml.
 qualys = ["defusedxml"]
+# tenable_vuln_scan_csv flattens the .nessus XML; parsed with entities and external references refused.
+tenable = ["defusedxml"]
 # The Inspector ECR, ECR image scanning and Config conformance pack fetchers call AWS through boto3;
 # the other AWS fetchers use the aws CLI.
 # 1.38.20 is the first botocore whose Inspector model has the image usage filters.
