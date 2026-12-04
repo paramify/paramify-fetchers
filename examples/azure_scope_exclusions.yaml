@@ -10,7 +10,7 @@
 #
 # `paramify validate` checks each pattern against the prefixes its field takes, and
 # notes which entries take the platform list and which don't declare the field. An
-# unset reference fails validate and the run; VAR= in .env means no patterns.
+# unset or empty reference fails validate and the run; VAR=none means no patterns.
 
 run:
   output_dir: ./evidence

@@ -1307,7 +1307,7 @@ def validate_notes(manifest: dict, root: Path, fetchers=None, platforms=None) ->
                   **(f.config_schema if f else {})}
         notes += [f"{key}: config.{name} ({_held_patterns(value)})" for name, value in entry.config.items()
                   if name in schema and schema[name].type == patterns.TYPE and patterns.is_reference(value)]
-    notes += _target_reference_notes(parsed, fetchers)
+    notes += _target_reference_notes(parsed, fetchers, platforms)
     if not UNKNOWN_CONFIG_KEYS_ARE_ERRORS:
         notes += unknown_config_keys(parsed, fetchers, platforms)
     notes += _duplicate_entry_notes(parsed, fetchers)
@@ -1334,24 +1334,37 @@ def _held_patterns(value: Any) -> str:
         n = patterns.count(value)
         return f"{n} pattern{'' if n == 1 else 's'}"
     held = patterns.read(var)
-    if held is None:
+    state = patterns.held_state(held)
+    if state == "unset":
         return f"${{env:{var}}}, unset"
+    if state == "empty":
+        return f"${{env:{var}}}, set but empty"
+    if state == "none":
+        return f"no patterns: ${{env:{var}}} is none"
     n = len(patterns.parse(held)[0])
-    if not n:
-        return f"no patterns: ${{env:{var}}} is set but empty"
     return f"{n} pattern{'' if n == 1 else 's'} from ${{env:{var}}}"
 
 
-def _target_reference_notes(parsed, fetchers) -> List[str]:
-    """One line naming the variables target values are read from, and how many targets read each."""
+def _target_reference_notes(parsed, fetchers, platforms) -> List[str]:
+    """One line naming the variables target values are read from, and how many targets read each. Only references
+    validate accepts count: one it refuses is its error, not a value."""
+    from framework.runner.executor import (  # lazy: import cycle
+        resolved_target,
+        secret_env_vars,
+    )
+
+    secret_vars = secret_env_vars(fetchers.values(), platforms.values(), parsed.entries)
     counts: Dict[str, int] = {}
     for e in parsed.entries:
-        if e.use not in fetchers:
+        f = fetchers.get(e.use)
+        if f is None:
             continue
+        spec = platform_for(f, platforms)
+        entry_secret_vars = secret_env_vars([f], [spec] if spec else [], [e]) | secret_vars
         for t in e.targets:
-            for var in {name for name in map(env_var_name, t.values.values()) if name}:
-                if (os.environ.get(var) or "").strip():
-                    counts[var] = counts.get(var, 0) + 1
+            read = resolved_target(f, t, entry_secret_vars)[0].values
+            for var in {env_var_name(v) for k, v in t.values.items() if env_var_name(v) and read[k] != v}:
+                counts[var] = counts.get(var, 0) + 1
     if not counts:
         return []
     listed = ", ".join(f"{var} in {n} target{'' if n == 1 else 's'}" for var, n in sorted(counts.items()))
@@ -4439,7 +4452,8 @@ def effective_config(
                 d["value_from_env"] = True
             d["source"] = labels.get(merged.sources.get(name, ""))
             # The value as written, when it is a reference: "set" when the runner resolves it,
-            # "unset" when the next value down applies (for a pattern list nothing does, and the run fails),
+            # "unset" when the next value down applies (for a pattern list, unset or empty: nothing does, and the
+            # run fails),
             # "invalid" when the runner refuses it.
             top_source, top = next(((label, v) for label, v in (("entry", entry_values.get(name)),
                                                                 ("platform", platform_values.get(name)),
@@ -4526,8 +4540,8 @@ def refresh_env(root: Path) -> List[str]:
     `validate` before they read anything.
 
     The variables .env assigns an explicit empty value (`VAR=`) are recorded
-    for pattern-list references only, which read one as "no patterns" (see
-    patterns.read); a secret or config reference still reads it as unset.
+    for pattern-list references only, so their error says "set but empty"
+    rather than "unset" (see patterns.read); both fail.
     """
 
     path = env_file(root)

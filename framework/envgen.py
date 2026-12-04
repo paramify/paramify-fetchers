@@ -129,8 +129,8 @@ def env_groups(
     as unset, in its layer order, and refused ones (a secret's name, a
     non-string field, part of a value) are not; a config variable is required
     when its field is required and no layer gives it a value. A pattern list's
-    variable is never written as required (`VAR=` there means no patterns), and
-    a target value's variable always is. Secrets through
+    variable is written commented out, so it stays unset until filled in (`none`
+    for no patterns), and a target value's variable is required. Secrets through
     secret_resolver's rules, on the entry, or on each target for a per_target
     secret. Passthrough as _build_env computes it, per fetcher. A config
     field's own `env` name is not here: the runner sets it for the fetcher, and
@@ -207,12 +207,11 @@ def env_groups(
             fdef = merged.schema.get(field_name)
             where = entry.use if field_name in entry.config else f"the {pcat} fetchers"
             if fdef is not None and fdef.type == patterns.TYPE:
-                # Commented, so an untouched placeholder stays unset and fails the run: only a `VAR=` someone
-                # writes means no patterns.
+                # Commented, so an untouched placeholder stays unset and fails the run; `VAR=none` means no patterns.
                 what = _note(fdef.description, f"{field_name.replace('_', ' ')} for {where}", False, None)
                 what = what.removesuffix(" - optional")
                 add(cat, env, None, "", False, entry.use,
-                    note=f"{what} - patterns, comma-separated; unset fails the run, {env}= means none")
+                    note=f"{what} - patterns, comma-separated; unset or empty fails the run, {env}=none means none")
                 continue
             required = bool(fdef and fdef.required and field_name not in merged.values)
             add(cat, env, fdef.description if fdef else None, f"{field_name.replace('_', ' ')} for {where}", required,

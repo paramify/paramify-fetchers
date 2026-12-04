@@ -172,29 +172,38 @@ tags) live in the private `.env` as `${env:VAR}` references.
 
 ```yaml
 # manifest
-platforms:
-  azure:
-    config:
-      resource_exclusions: ${env:AZURE_RESOURCE_EXCLUSIONS}
-fetchers:
-  - use: azure_resource_inventory
-    targets:
-      - subscription_id: ${env:AZURE_SUBSCRIPTION_PRODUCTION}
+run:
+  platforms:
+    azure:
+      config:
+        resource_exclusions: ${env:BOUNDARY_EXCLUSIONS}
+  fetchers:
+    - use: azure_resource_inventory
+      targets:
+        - subscription_id: ${env:AZURE_SUBSCRIPTION_PRODUCTION}
 ```
 
 ```bash
 # .env
-AZURE_RESOURCE_EXCLUSIONS=location:regioneast,rg:rg-sandbox-*,tag:"Cost Center"=Shared
+BOUNDARY_EXCLUSIONS=location:regioneast,rg:rg-sandbox-*,tag:"Cost Center"=Shared
 AZURE_SUBSCRIPTION_PRODUCTION=00000000-0000-0000-0000-000000000001
 ```
 
-**An unset reference fails, so a forgotten exclusion list never widens the
-scope.** `validate` names the variable, and the run fails that entry (or, for
-a target, that target). An explicit `AZURE_RESOURCE_EXCLUSIONS=` means no
-patterns, and `validate` notes it. `paramify env --write` writes a pattern
-list's line commented out, so it stays unset until you fill it in. An empty
-target variable fails like an unset one. Neither kind may read a secret's
-variable.
+Name your own variable, not the one the fetcher reads (`describe` lists that
+as `env=`): the runner sets that one for the fetcher itself.
+
+**An unset or empty reference fails, so a list that didn't arrive never widens
+the scope.** `validate` names the variable, and the run fails that entry (or,
+for a target, that target). That covers `BOUNDARY_EXCLUSIONS=` in `.env` and
+an exported empty variable alike, such as a CI secret that is missing. For no
+patterns, write `BOUNDARY_EXCLUSIONS=none`; `validate` and the run both note
+it. `paramify env --write` writes a pattern list's line commented out, so it
+stays unset until you fill it in.
+
+Neither kind may read a secret's variable, but only names that look like a
+credential's and the secrets the catalog or the manifest's `secrets:` declare
+are refused. A secret kept under a plain name, such as `DB_DSN`, isn't caught,
+so don't point a reference at one.
 
 `validate` and the TUI read `.env` as the run does, and check what a variable
 holds with the same rules as a list in the manifest. `manifest exclude` and
@@ -215,7 +224,7 @@ still show them, so treat logs as private.
 | `Secret reference ${env:…} could not be resolved` | Export that variable in the shell that runs `paramify`. |
 | `NOTE target selects AWS_PROFILE; ignored ambient credentials …` | Expected: a target's `profile:` overrides static AWS keys. Remove it to use them. |
 | `has the unknown prefix …` or `needs one of the prefixes …` | That list doesn't take the pattern. `paramify describe <fetcher>` shows what each list takes. |
-| `reads ${env:VAR}, which is unset` (a pattern list) or `which is unset or empty` (a target) | Set `VAR` in `.env` or the environment. For a pattern list, `VAR=` means no patterns. |
+| `reads ${env:VAR}, which is unset` or `which is set but empty` (a pattern list), or `which is unset or empty` (a target) | Set `VAR` in `.env` or the environment. For a pattern list with no patterns, write `VAR=none`. |
 | `a pattern list is its patterns or one ${env:VAR} reference …, not both` | Move every pattern into the variable, or write them all in the manifest. |
 | `reads ${env:VAR}, so its patterns are kept in .env` from `manifest exclude` | Edit `VAR` in `.env`; paramify doesn't edit it. |
 | `resource inclusion pattern … matched nothing`, or `no … are in scope` | Check the tag's name and value on the resources; `resource_inclusion_patterns_unmatched` lists the patterns that matched nothing. |

@@ -21,11 +21,15 @@ ITEM_KEYS = ("pattern", "reason")
 MIXED_REFUSAL = ("a pattern list is its patterns or one ${env:VAR} reference as the whole value, not both; "
                  "keep every pattern in the variable, comma-separated")
 PARTIAL_REFUSAL = "a ${env:} reference must be the whole value, not part of it"
-UNSET_HINT = ("an unset pattern list fails the run rather than run without its patterns; set {var} in .env or the "
-              "environment to the patterns, comma-separated, or to nothing ({var}=) for no patterns")
+# The whole value, in any case, that a referenced list's variable holds for "no patterns". An empty variable fails
+# instead: a CI secret that is missing, or a compose ${X} left unset, arrives empty and must not widen the scope.
+NONE = "none"
+UNSET_HINT = ("a list that isn't set fails the run rather than run without its patterns; set {var} in .env or the "
+              "environment to the patterns, comma-separated, or to none for no patterns")
+EMPTY_HINT = "write {var}=none for no patterns; an empty value fails the run, as it may be one that never arrived"
 
-# Variables `.env` assigns an empty value (`VAR=`), recorded by api.refresh_env. Only a pattern-list reference reads
-# them: an explicit empty assignment means "no patterns", while a variable nothing assigns stays unset.
+# Variables `.env` assigns an empty value (`VAR=`), recorded by api.refresh_env, so a pattern-list reference to one
+# is reported as set but empty rather than unset. Either way it fails.
 _EMPTY_IN_DOTENV: frozenset = frozenset()
 
 
@@ -167,7 +171,7 @@ def reference_problem(value: Any) -> Optional[str]:
 
 
 def set_dotenv_empty(names: Iterable[str]) -> None:
-    """Record the variables `.env` assigns an empty value, so a reference to one reads as "no patterns"."""
+    """Record the variables `.env` assigns an empty value, so a reference to one is reported as set but empty."""
     global _EMPTY_IN_DOTENV
     _EMPTY_IN_DOTENV = frozenset(names)
 
@@ -180,6 +184,16 @@ def read(var: str, environ: Optional[Mapping[str, str]] = None) -> Optional[str]
     if value is not None:
         return value
     return "" if environ is None and var in _EMPTY_IN_DOTENV else None
+
+
+def held_state(held: Optional[str]) -> str:
+    """What a referenced list's variable holds (see read): "unset"; "empty", for nothing or only separators, which
+    fails like unset; "none", the word, for no patterns; or "patterns"."""
+    if held is None:
+        return "unset"
+    if held.strip().lower() == NONE:
+        return "none"
+    return "patterns" if parse(held)[0] else "empty"
 
 
 def count(value: Any) -> int:
