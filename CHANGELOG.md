@@ -41,6 +41,10 @@ schemas and the `paramify` CLI — not the internal code.
   every host.
 
 ### Added
+- **`github_actions_security` 0.4.0 supports repository-only collection.** Use
+  `repository_only: true` and list the repositories explicitly to read their
+  effective Actions policy and workflow files without organization permissions.
+
 - **`azure_asset_inventory` and `azure_defender_vulnerability_report`: an Azure inventory and scan-report pair.** Both
   use `id_scheme: azure-resource-id`, so Paramify can link each Defender vulnerability finding to its Inventory item.
   - `azure_asset_inventory` (`kind: inventory`) lists every Resource Graph resource in a subscription, one record each

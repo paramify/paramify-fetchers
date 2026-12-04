@@ -2076,6 +2076,61 @@ def actions_routes(files=None, repo_perms=None, org_perms=None, runners=None):
     return routes
 
 
+def test_actions_security_repository_only(fake, monkeypatch, tmp_path):
+    routes = actions_routes({"app": {"ci.yml": SAFE_WORKFLOW, "deploy.yml": OIDC_WORKFLOW},
+                             "site": {"ci.yml": SAFE_WORKFLOW}})
+    routes[f"repos/{ORG}/app"] = repo("app", full_name=f"{ORG}/app")
+    routes[f"repos/{ORG}/app/actions/oidc/customization/sub"] = {
+        "use_default": False, "include_claim_keys": [],
+    }
+    session = fake({path: value for path, value in routes.items() if not path.startswith("orgs/")})
+    code, evidence, _ = run_fetcher("actions_security", monkeypatch, tmp_path, GITHUB_REPOSITORY_ONLY="true",
+                                    GITHUB_REPOSITORIES="APP,app")
+    assert code == 0
+    assert evidence["metadata"]["repository_only"] is True
+    assert evidence["organization"] is None
+    record, = evidence["repositories"]
+    assert record["repository"] == "app" and record["collected"]
+    assert record["sha_pinning_required"] is False
+    assert record["oidc_subject"]["effective_claim_keys"] is None
+    assert record["self_hosted_runners"] is None
+    assert evidence["summary"]["organization_sha_pinning_required"] is None
+    assert evidence["summary"]["workflows_total"] == 2
+    assert session.calls[1] == ("graphql", {"owner": ORG, "n0": "app"})
+    assert all(path == "graphql" or path.startswith(f"repos/{ORG}/") and path.split("/")[2].lower() == "app"
+               for path, _ in session.calls)
+
+
+@pytest.mark.parametrize("repositories", ["", "../other", "."])
+def test_repository_only_requires_explicit_repository_names(fake, monkeypatch, tmp_path, repositories):
+    session = fake(actions_routes())
+    monkeypatch.setenv("GITHUB_ORG", ORG)
+    monkeypatch.setenv("GITHUB_TOKEN", "test-token")
+    monkeypatch.setenv("GITHUB_API_URL", API)
+    monkeypatch.setenv("EVIDENCE_DIR", str(tmp_path))
+    monkeypatch.setenv("FETCHER_STATUS_FILE", str(tmp_path / "status.json"))
+    monkeypatch.setenv("GITHUB_REPOSITORY_ONLY", "true")
+    monkeypatch.setenv("GITHUB_REPOSITORIES", repositories)
+    fetcher = MODS["actions_security"]
+    assert gc.run(fetcher.NAME, fetcher.collect, fetcher.CONFIG) == 1
+    assert json.loads((tmp_path / "status.json").read_text())["code"] == "bad_config"
+    assert session.calls == []
+
+
+@pytest.mark.parametrize("lookup", [
+    (404, {"message": "Not Found"}), (301, {"message": "Moved Permanently"}),
+    repo("app", full_name="other/app"),
+])
+def test_repository_only_refuses_missing_or_moved_repository(fake, monkeypatch, tmp_path, lookup):
+    session = fake({f"repos/{ORG}/app": lookup})
+    code, evidence, _ = run_fetcher("actions_security", monkeypatch, tmp_path, GITHUB_REPOSITORY_ONLY="true",
+                                    GITHUB_REPOSITORIES="app")
+    assert code == 1
+    assert evidence["metadata"]["partial_failure"] is True
+    assert not evidence.get("repositories")
+    assert [path for path, _ in session.calls] == [f"repos/{ORG}/app"]
+
+
 def test_workflow_files_are_read_and_judged(fake, monkeypatch, tmp_path):
     files = {"app": {"ci.yml": SAFE_WORKFLOW, "triage.yaml": RISKY_WORKFLOW, "notes.md": "x", "sub": None},
              "site": {"deploy.yml": OIDC_WORKFLOW}}
