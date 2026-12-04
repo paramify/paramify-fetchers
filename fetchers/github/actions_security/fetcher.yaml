@@ -1,5 +1,5 @@
 name: github_actions_security
-version: 0.3.0
+version: 0.4.0
 description: >-
   GitHub Actions supply-chain controls: which actions may run and whether
   they must be pinned to a commit, the workflow token's default access, fork
@@ -59,6 +59,16 @@ output:
   aggregation: per_target
 
 config_schema:
+  repository_only:
+    type: boolean
+    required: false
+    default: false
+    env: GITHUB_REPOSITORY_ONLY
+    description: >-
+      Read effective Actions settings and default-branch workflows for explicitly
+      listed repositories. Requires repositories. Organization policy, inherited
+      OIDC claim keys, and runner inventory that requires broader access are not
+      verified. Workflow references to self-hosted runners are still reported.
   include_self_hosted_runners:
     type: boolean
     required: false
@@ -67,7 +77,8 @@ config_schema:
     description: >-
       List self-hosted runners and runner groups. The organization's runners
       and groups need the Self-hosted runners (organization) read permission;
-      set false to run without it, and runner fields are null.
+      set false to run without it, and runner fields are null. Repository-only
+      mode also leaves the runner inventory fields null.
 
 secrets: []
 

@@ -11,7 +11,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "_shared"))
 from github_client import run, workflow_file_texts  # noqa: E402
 
 NAME = "github_actions_security"
-CONFIG = {"include_self_hosted_runners": ("GITHUB_INCLUDE_SELF_HOSTED_RUNNERS", True)}
+CONFIG = {"include_self_hosted_runners": ("GITHUB_INCLUDE_SELF_HOSTED_RUNNERS", True),
+          "repository_only": ("GITHUB_REPOSITORY_ONLY", False)}
 FULL_SHA = re.compile(r"[0-9a-f]{40}\Z")
 # Triggers that run with the base repository's secrets and a write token on an event an outsider can cause.
 PRIVILEGED_TRIGGERS = ("pull_request_target", "workflow_run")
@@ -236,14 +237,12 @@ def repo_record(client, org, repo, files, include_runners, org_template):
     }
 
 
-def collect(client, org, repos, config):
-    login, include = org["login"], config["include_self_hosted_runners"]
+def organization_record(client, login, include):
     base = f"orgs/{login}"
     perms = client.get(f"{base}/actions/permissions")
-    files = workflow_files(client, login, repos)
-    if perms is None or files is None:
+    if perms is None:
         return None
-    organization = {
+    return {
         "enabled_repositories": perms.get("enabled_repositories"),
         "allowed_actions": perms.get("allowed_actions"),
         "selected_actions": selected(client, base, perms.get("allowed_actions")),
@@ -259,25 +258,38 @@ def collect(client, org, repos, config):
         "runner_groups": runner_groups(client, base, include),
         "oidc_subject_template": oidc_template(client, base),
     }
-    records = [repo_record(client, login, r, files, include, organization["oidc_subject_template"]) for r in repos]
+
+
+def collect(client, org, repos, config):
+    login = org["login"]
+    repository_only = config.get("repository_only", False)
+    include = config["include_self_hosted_runners"] and not repository_only
+    files = workflow_files(client, login, repos)
+    if files is None:
+        return None
+    organization = None if repository_only else organization_record(client, login, include)
+    if organization is None and not repository_only:
+        return None
+    org_settings = organization or {}
+    template = org_settings.get("oidc_subject_template")
+    records = [repo_record(client, login, r, files, include, template) for r in repos]
     done = [r for r in records if r["collected"]]
     active = [r for r in done if r["actions_enabled"]]
     flows = [(r["repository"], w) for r in active for w in r["workflows"]]
     parsed = [(repo, w) for repo, w in flows if w["parsed"]]
-    token = organization["workflow_token"] or {}
-    groups = organization["runner_groups"]
-    template = organization["oidc_subject_template"]
+    token = org_settings.get("workflow_token") or {}
+    groups = org_settings.get("runner_groups")
     oidc = [r for r in done if r.get("oidc_subject")]
 
     def group_names(test):
         return None if groups is None else sorted(g["name"] for g in groups if test(g))
     return {
         "summary": {
-            "organization_allowed_actions": organization["allowed_actions"],
-            "organization_sha_pinning_required": organization["sha_pinning_required"],
+            "organization_allowed_actions": org_settings.get("allowed_actions"),
+            "organization_sha_pinning_required": org_settings.get("sha_pinning_required"),
             "organization_default_workflow_permissions": token.get("default_workflow_permissions"),
             "organization_workflow_token_can_approve_prs": token.get("can_approve_pull_request_reviews"),
-            "fork_pr_contributor_approval": organization["fork_pr_contributor_approval"],
+            "fork_pr_contributor_approval": org_settings.get("fork_pr_contributor_approval"),
             "repositories_with_actions": len(active),
             "repositories_allowing_all_actions": sorted(r["repository"] for r in active
                                                         if r["allowed_actions"] == "all"),
@@ -303,8 +315,8 @@ def collect(client, org, repos, config):
             "workflows_using_oidc": sorted(f"{repo}:{w['file']}" for repo, w in parsed if w["oidc"]),
             "workflows_on_self_hosted_runners": sorted(f"{repo}:{w['file']}" for repo, w in parsed
                                                        if w["self_hosted"]),
-            "self_hosted_runners_organization": None if organization["self_hosted_runners"] is None
-            else len(organization["self_hosted_runners"]),
+            "self_hosted_runners_organization": None if org_settings.get("self_hosted_runners") is None
+            else len(org_settings["self_hosted_runners"]),
             "self_hosted_runners_repository": None if not include
             else sum(len(r["self_hosted_runners"]) for r in done),
             # A public repository's runner executes code from anyone who can open a pull request.

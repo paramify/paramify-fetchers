@@ -112,6 +112,14 @@ or takes `managed_user_accounts: true`, and then reports the two-factor
 fields as `null` with `two_factor_note`. It does not read the identity
 provider.
 
+`actions_security` supports `config.repository_only: true` with an explicit
+`repositories` target. In that mode it uses repository permissions only:
+Metadata, Administration and Contents (read), plus Actions (read) when a
+workflow uses OIDC. It reports effective repository policy and analyzes
+default-branch workflow files. Organization and enterprise enforcement,
+inherited OIDC claim keys and runner inventory stay unverified. The workflow
+analysis still identifies references to self-hosted runners.
+
 `access_review` reads members, teams and organization roles across the whole
 organization; a `repositories` filter narrows only the per-repository
 section. Set `scope_to_repositories: true` to keep only the teams and roles
