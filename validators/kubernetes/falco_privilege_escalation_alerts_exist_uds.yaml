@@ -2,6 +2,7 @@ key: falco_privilege_escalation_alerts_exist_uds
 name: UDS Falco Privilege Escalation Alerts Exist (KSI-IAM-SUS verifies)
 type: AUTOMATED
 role: configuration
+source: community
 statement: The three UDS stable privilege-escalation/escape rules exist with nonempty conditions and outputs, the MITRE privilege-escalation
   tag, priority Notice or higher, and are enabled after declared rule-file overrides and rule controls. Configuration must
   allow these priorities and have no unhandled CLI/config overrides.

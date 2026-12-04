@@ -2,6 +2,7 @@ key: falco_privilege_escalation_alerts_working_uds
 name: UDS Falco Sensor and Forwarding Health (KSI-IAM-SUS validates)
 type: AUTOMATED
 role: configuration
+source: community
 statement: 'The escalation baseline is configured and enabled, with ready Falco sensors on every scheduled node, current Prometheus
   scrape health, matching loaded rule-file hashes and syscall processing within ten minutes. Falcosidekick targets are healthy
   and report successful Loki and Alertmanager delivery within 24 hours without delivery errors in ten minutes. Rule-match
