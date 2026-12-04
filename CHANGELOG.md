@@ -26,9 +26,12 @@ schemas and the `paramify` CLI — not the internal code.
   every host.
 
 ### Added
+- **`kubernetes_uds_admission_presence` checks prescribed policy and binding names.** It uses both lists from
+  the same Runtime Snapshot and emits a separate admission evidence artifact.
 - **Kubernetes Keycloak bootstrap evidence.** Reads a named Keycloak StatefulSet and its selected Pods
   for bootstrap wiring, rollout, and init completion. Deployments that mirror images at admission can configure the
   exact original template image and approved runtime digest so a registry rewrite does not mask a valid bootstrap.
+- **UDS Kubernetes runtime snapshot.** Read a configured kubeconfig context and verify the cluster UID before collecting scoped resource lists.
 - **`github_pull_request_checks` 0.3.0 can report the issues each merged pull request closes.** Set
   `include_linked_issues: true` (`GITHUB_PR_INCLUDE_LINKED_ISSUES`) and each pull request lists the issues linked by a
   closing keyword or from the Development sidebar (`linked_issues`, `linked_issue_count`). Each repository and the

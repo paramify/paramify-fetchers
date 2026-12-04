@@ -86,3 +86,19 @@ is matched against the registry and repository with the tag and digest removed, 
 own host, so `*/hardened.example/*` matches `hardened.example/app` pulled through any mirror. It reads image references
 only, not the images: it shows where each image comes from and which digest each node pulled, not what an image
 contains.
+
+## UDS admission policy and binding presence
+
+Add `kubernetes_uds_admission_presence` to a run with one
+`kubernetes_uds_runtime_snapshot` target. Set the comparator's
+`expected_names` to a JSON array containing the declared policy names, such as
+`'["example-storage-policy"]'`. Each name must occur as a
+ValidatingAdmissionPolicy and a ValidatingAdmissionPolicyBinding. The
+comparator counts those names from the same-run snapshot and produces a
+separate admission evidence file. It uses no Kubernetes connection.
+
+If either admission list is denied, missing, or truncated, the result has
+unknown counts. If both lists are readable and a different snapshot read
+fails, the result can still show the observed names, with collection health
+failed. Presence alone leaves CEL behavior, binding actions and runtime
+enforcement unevaluated.
