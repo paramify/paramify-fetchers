@@ -1363,7 +1363,8 @@ def _target_reference_notes(parsed, fetchers, platforms) -> List[str]:
         entry_secret_vars = secret_env_vars([f], [spec] if spec else [], [e]) | secret_vars
         for t in e.targets:
             read = resolved_target(f, t, entry_secret_vars)[0].values
-            for var in {env_var_name(v) for k, v in t.values.items() if env_var_name(v) and read[k] != v}:
+            accepted = {env_var_name(v) for k, v in t.values.items() if read[k] != v}
+            for var in {name for name in accepted if name}:
                 counts[var] = counts.get(var, 0) + 1
     if not counts:
         return []
