@@ -8,6 +8,7 @@ it, and a Paramify inventory pipeline turns each record into an Inventory item.
 **You need:** [the repo installed](../README.md#install) ·
 [an API key](../uploaders/paramify_evidence/README.md#paramify-api-key) ·
 an inventory fetcher ([`aws_config_inventory`](../fetchers/aws/config_inventory/fetcher.yaml),
+[`azure_asset_inventory`](../fetchers/azure/asset_inventory/README.md),
 [`crowdstrike_host_inventory`](../fetchers/crowdstrike/host_inventory/README.md),
 `github_repository_inventory`, `sophos_endpoint_inventory`,
 [`wiz_inventory`](../fetchers/wiz/inventory/README.md) and
