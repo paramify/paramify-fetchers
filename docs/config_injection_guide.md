@@ -212,8 +212,9 @@ are refused. A secret kept under a plain name, such as `DB_DSN`, isn't caught,
 so don't point a reference at one.
 
 `validate` and the TUI read `.env` as the run does, and check what a variable
-holds with the same rules as a list in the manifest. A variable exported in
-the shell wins over the same name in `.env`. `manifest exclude` and
+holds with the same rules as a list in the manifest. A non-empty variable
+exported in the shell wins over the same name in `.env`; an empty export
+doesn't, and `.env` fills it. `manifest exclude` and
 `unexclude` refuse a referenced list, and the TUI shows it read-only: edit the
 variable in `.env`. An entry's own list, written out or a reference, still
 replaces the platform's, even when it has no patterns. In
