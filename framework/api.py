@@ -37,6 +37,7 @@ from typing import (
     Any,
     Callable,
     Dict,
+    FrozenSet,
     Iterable,
     List,
     Mapping,
@@ -1282,6 +1283,10 @@ def validate_notes(manifest: dict, root: Path, fetchers=None, platforms=None) ->
     fetchers = discover_fetchers(root) if fetchers is None else fetchers
     platforms = discover_platforms(root) if platforms is None else platforms
     parsed = manifest_loader.parse_manifest(manifest)
+    from framework.runner.executor import secret_env_vars  # lazy: import cycle
+
+    # The set validate and the run refuse, so a note never reads a secret's variable (see _held_patterns).
+    secret_vars = secret_env_vars(fetchers.values(), platforms.values(), parsed.entries)
     notes = []
     for cat, block in parsed.platforms.items():
         entries = [(e, fetchers[e.use]) for e in parsed.entries
@@ -1294,7 +1299,7 @@ def validate_notes(manifest: dict, root: Path, fetchers=None, platforms=None) ->
             taking = [e.use for e, _ in entries if key in schemas[e.use] and key not in e.config]
             own = [e.use for e, _ in entries if key in schemas[e.use] and key in e.config]
             ignoring = [e.use for e, _ in entries if key not in schemas[e.use]]
-            note = (f"platforms.{cat}.config.{key} ({_held_patterns(value)}) applies to {len(taking)} of "
+            note = (f"platforms.{cat}.config.{key} ({_held_patterns(value, secret_vars)}) applies to {len(taking)} of "
                     f"{len(entries)} {cat} entries: {', '.join(taking) or 'none'}")
             if own:
                 note += f"; replaced by their own list in {', '.join(own)}"
@@ -1305,7 +1310,7 @@ def validate_notes(manifest: dict, root: Path, fetchers=None, platforms=None) ->
         f = fetchers.get(entry.use)
         schema = {**(platforms[platform_category(f)].config_schema if f and platform_category(f) in platforms else {}),
                   **(f.config_schema if f else {})}
-        notes += [f"{key}: config.{name} ({_held_patterns(value)})" for name, value in entry.config.items()
+        notes += [f"{key}: config.{name} ({_held_patterns(value, secret_vars)})" for name, value in entry.config.items()
                   if name in schema and schema[name].type == patterns.TYPE and patterns.is_reference(value)]
     notes += _target_reference_notes(parsed, fetchers, platforms)
     if not UNKNOWN_CONFIG_KEYS_ARE_ERRORS:
@@ -1325,14 +1330,19 @@ def validate_notes(manifest: dict, root: Path, fetchers=None, platforms=None) ->
     return notes
 
 
-def _held_patterns(value: Any) -> str:
-    """What a pattern list holds, for a note: its patterns, or what the ${env:VAR} it reads holds now."""
+def _held_patterns(value: Any, secret_vars: FrozenSet[str] = frozenset()) -> str:
+    """What a pattern list holds, for a note: its patterns, or what the ${env:VAR} it reads holds now. A variable
+    validate refuses as a secret's (in `secret_vars`, or a credential-like name) is never read: its error says why."""
+    from framework.runner.executor import is_credential_env_name  # lazy: import cycle
+
     var = patterns.reference(value)
     if var is None:
         if patterns.reference_problem(value):
             return "a ${env:} reference that isn't read"
         n = patterns.count(value)
         return f"{n} pattern{'' if n == 1 else 's'}"
+    if var in secret_vars or is_credential_env_name(var):
+        return f"${{env:{var}}}, a secret's variable, not read"
     held = patterns.read(var)
     state = patterns.held_state(held)
     if state != "patterns":

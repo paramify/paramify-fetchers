@@ -557,6 +557,28 @@ def test_a_set_platform_reference_validates_and_an_entry_list_still_replaces_it(
     assert (merged.values["resource_exclusions"], merged.sources["resource_exclusions"]) == ("", "entry")
 
 
+@pytest.mark.parametrize("var", ["PRB_API_TOKEN", "SHARED_PLAIN"])
+def test_validate_notes_never_read_a_secrets_variable_or_count_what_it_holds(monkeypatch, var):
+    # PRB_API_TOKEN looks like a credential; SHARED_PLAIN doesn't, but a manifest secrets: entry maps it.
+    monkeypatch.setenv(var, "rg:aaa,rg:bbb,rg:ccc")
+    m = manifest("azure_key_vault_configuration", "azure_storage_encryption_status", "okta_authenticators")
+    api.set_secret(m, "okta_authenticators", "api_token", "SHARED_PLAIN")
+    ref = f"${{env:{var}}}"
+    m["run"]["platforms"] = {"azure": {"config": {"resource_exclusions": ref}}}
+    next(e for e in m["run"]["fetchers"] if e["use"] == "azure_storage_encryption_status")["config"] = {
+        "resource_exclusions": ref}
+    read: list = []
+    real = patterns.read
+    monkeypatch.setattr(patterns, "read", lambda v, environ=None: read.append(v) or real(v, environ))
+    assert sum(f"reads {ref}, which holds a secret" in e for e in api.validate(m, REPO_ROOT)) == 2
+    notes = [n for n in api.validate_notes(m, REPO_ROOT) if "resource_exclusions" in n]
+    assert var not in read
+    assert notes == [
+        f"platforms.azure.config.resource_exclusions ({ref}, a secret's variable, not read) applies to 1 of 2 azure "
+        f"entries: azure_key_vault_configuration; replaced by their own list in azure_storage_encryption_status",
+        f"azure_storage_encryption_status: config.resource_exclusions ({ref}, a secret's variable, not read)"]
+
+
 def test_a_grammar_error_in_a_referenced_platform_list_fails_validate(monkeypatch):
     monkeypatch.setenv("AZURE_RESOURCE_EXCLUSIONS", "rg:a route:qa")
     m = manifest("azure_key_vault_configuration", platform={"resource_exclusions": "${env:AZURE_RESOURCE_EXCLUSIONS}"})

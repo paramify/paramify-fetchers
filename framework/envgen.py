@@ -22,7 +22,7 @@ from dotenv import dotenv_values
 from framework import paramify_auth, patterns
 from framework.contract import effective_secrets, platform_category, platform_for
 from framework.runner import manifest_loader
-from framework.runner.executor import merged_config
+from framework.runner.executor import merged_config, resolved_target, secret_env_vars
 from framework.secret_resolver import env_var_name, is_env_ref_attempt
 
 
@@ -130,7 +130,8 @@ def env_groups(
     non-string field, part of a value) are not; a config variable is required
     when its field is required and no layer gives it a value. A pattern list's
     variable is written commented out: left unset it means no patterns, which
-    the run notes. A target value's variable is required. Secrets through
+    the run notes. A target value's variable is required, unless the run would
+    refuse to read it (a secret's, a non-string field). Secrets through
     secret_resolver's rules, on the entry, or on each target for a per_target
     secret. Passthrough as _build_env computes it, per fetcher. A config
     field's own `env` name is not here: the runner sets it for the fetcher, and
@@ -144,6 +145,8 @@ def env_groups(
     }})
     groups: List[EnvGroup] = [_paramify_group()]
     seen: Dict[str, EnvVar] = {v.name: v for v in groups[0].vars}
+    # The secrets' variables validate and the run refuse a config or target reference to read.
+    secret_vars = secret_env_vars(fetchers.values(), platforms.values(), parsed.entries)
     by_cat: Dict[str, EnvGroup] = {}
     unmapped: List[Unmapped] = []
 
@@ -194,15 +197,19 @@ def env_groups(
                     secret(cat, entry.use, s, t.secrets.get(s.name), i)
             else:
                 secret(cat, entry.use, s, None)
-        # A target value read from a reference: unset or empty fails that target, so it is required.
+        # A target value read from a reference: unset or empty fails that target, so it is required. One the run
+        # refuses (a secret's variable, a non-string field) is never read, so it isn't listed: resolved_target reads
+        # only the accepted ones from a stand-in environment.
         for i, t in enumerate(entry.targets):
-            for k, v in t.values.items():
-                if (env := env_var_name(v)) is not None:
+            refs = {k: env for k, v in t.values.items() if (env := env_var_name(v)) is not None}
+            read = resolved_target(f, t, secret_vars, {env: "set" for env in refs.values()})[0].values
+            for k, env in refs.items():
+                if read[k] != t.values[k]:
                     tdef = f.target_schema.get(k)
                     add(cat, env, tdef.description if tdef else None,
                         f"{k.replace('_', ' ')} for {entry.use} target {i}", True, entry.use)
 
-        merged = merged_config(f, spec, platform_cfg, entry, environ={})
+        merged = merged_config(f, spec, platform_cfg, entry, secret_vars, environ={})
         for field_name, (env, _) in merged.no_patterns.items():
             # Commented: left unset, the list holds no patterns, and the run says so in a note.
             where = entry.use if field_name in entry.config else f"the {pcat} fetchers"

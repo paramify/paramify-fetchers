@@ -330,6 +330,22 @@ def test_a_pattern_list_variable_is_commented_and_a_target_variable_is_required(
     assert "AZURE_SUBSCRIPTION_PRODUCTION=" in lines and "AZURE_SUBSCRIPTION_PRODUCTION" in result.missing
 
 
+def test_a_reference_the_run_refuses_to_read_is_not_listed():
+    # A credential-like name, and a plain one another entry maps as a secret: validate and the run refuse both, so
+    # --write would add a line nothing reads.
+    entry = {"use": "azure_key_vault_configuration",
+             "config": {"resource_exclusions": "${env:SHARED_PLAIN}"},
+             "targets": [{"subscription_id": "${env:PRB_SUB_TOKEN}"}, {"subscription_id": "${env:SHARED_PLAIN}"},
+                         {"subscription_id": "${env:AZURE_SUBSCRIPTION_PRODUCTION}"}]}
+    okta = {"use": "okta_authenticators", "secrets": {"api_token": "${env:SHARED_PLAIN}"}}
+    groups, _ = needs(entry, okta)
+    listed = {v.name: v for g in groups for v in g.vars}
+    assert "PRB_SUB_TOKEN" not in listed
+    assert listed["AZURE_SUBSCRIPTION_PRODUCTION"].required
+    # SHARED_PLAIN is listed for the secret it holds, never as a subscription id or a pattern list.
+    assert listed["SHARED_PLAIN"].fetchers == ["okta_authenticators"]
+
+
 def test_cli_reads_the_manifests_references(tmp_path):
     res = CliRunner().invoke(cli.app, ["env", "--manifest", str(ROOT / "examples" / "minimal_run.yaml"),
                                        "--path", str(tmp_path / ".env")])

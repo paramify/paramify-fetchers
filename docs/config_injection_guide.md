@@ -56,8 +56,9 @@ A string config field can also be `${env:VAR}`, read from the environment at
 run time. If `VAR` is unset or empty, the next value down applies (platform
 config, then the default), and the run prints a note. Integer and boolean
 fields don't take `${env:VAR}`, and `manifest` and `validate` refuse one there.
-String target fields and pattern lists take one too, but an unset one fails
-instead: see [step 6](#6-keep-identifying-values-out-of-the-manifest).
+String target fields and pattern lists take one too. An unset or empty target
+fails; an unset, empty or `none` pattern list holds no patterns, with a note.
+See [step 6](#6-keep-identifying-values-out-of-the-manifest).
 
 The reference must be the whole value: `qa.* ${env:VAR}` is refused. So is a
 reference to a variable whose name looks like a credential's (it contains
@@ -211,7 +212,8 @@ are refused. A secret kept under a plain name, such as `DB_DSN`, isn't caught,
 so don't point a reference at one.
 
 `validate` and the TUI read `.env` as the run does, and check what a variable
-holds with the same rules as a list in the manifest. `manifest exclude` and
+holds with the same rules as a list in the manifest. A variable exported in
+the shell wins over the same name in `.env`. `manifest exclude` and
 `unexclude` refuse a referenced list, and the TUI shows it read-only: edit the
 variable in `.env`. An entry's own list, written out or a reference, still
 replaces the platform's, even when it has no patterns. In

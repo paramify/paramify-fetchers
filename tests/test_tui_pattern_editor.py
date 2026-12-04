@@ -161,3 +161,75 @@ def test_an_emptied_list_stays_empty_while_the_category_list_is_a_reference():
     api.set_platform_config(m, "azure", "resource_exclusions", "${env:AZ_EXCL}")
     api.set_pattern_list(m, USE, "resource_exclusions", [], "azure")
     assert m["run"]["fetchers"][0]["config"] == {"resource_exclusions": []}
+
+
+# --------------------------------------------------------------------------- #
+# .env: the TUI's validate reads a target variable kept only there, as the run does
+# --------------------------------------------------------------------------- #
+
+def _dotenv_root(tmp_path: Path, monkeypatch) -> tuple:
+    """A repo root whose .env alone holds the variable a target reads, and a manifest with that target."""
+    monkeypatch.setattr(api, "_FILLED_FROM_DOTENV", set())
+    monkeypatch.setenv("TUI_SUB", "x")  # set first, so the undo also removes what refresh_env sets
+    monkeypatch.delenv("TUI_SUB")
+    root = tmp_path / "repo"
+    root.mkdir()
+    for name in ("fetchers", "framework"):
+        (root / name).symlink_to(REPO_ROOT / name)
+    (root / ".env").write_text("TUI_SUB=00000000-0000-0000-0000-000000000001\n")
+    m = api.init_manifest()
+    api.set_output_dir(m, str(tmp_path / "evidence"))
+    api.add_entry(m, USE)
+    api.add_target(m, USE, {"subscription_id": "${env:TUI_SUB}"})
+    path = root / "refs.yaml"
+    api.dump_manifest(m, path, root)
+    # Without .env read first, validate refuses the target.
+    assert api.validate(api.read_manifest(path), root) == [
+        f"{USE} target[0]: subscription_id reads ${{env:TUI_SUB}}, which is unset or empty"]
+    return root, path
+
+
+def test_the_manifest_panel_reads_a_target_variable_kept_in_dotenv(tmp_path, monkeypatch):
+    pytest.importorskip("textual", reason="TUI tests need the 'tui' extra")
+    from framework.tui.app import FetcherApp
+    from framework.tui.screens.manifest import ManifestPanel
+
+    root, path = _dotenv_root(tmp_path, monkeypatch)
+
+    async def main():
+        app = FetcherApp(manifest_path=str(path), root_override=str(root))
+        async with app.run_test(size=SIZE) as pilot:
+            await pilot.pause()
+            await pilot.press("1")
+            await pilot.pause()
+            return list(app.screen.query_one(ManifestPanel)._errors)
+
+    assert asyncio.run(main()) == []
+
+
+def test_the_run_page_reads_a_target_variable_kept_in_dotenv_before_its_check(tmp_path, monkeypatch):
+    pytest.importorskip("textual", reason="TUI tests need the 'tui' extra")
+    from framework.tui.app import FetcherApp
+    from framework.tui.modals import ConfirmModal
+    from framework.tui.screens.run import RunPage
+
+    root, path = _dotenv_root(tmp_path, monkeypatch)
+    started: list = []
+    monkeypatch.setattr(RunPage, "_start_run", lambda self: started.append(True))
+
+    async def main():
+        app = FetcherApp(manifest_path=str(path), root_override=str(root))
+        async with app.run_test(size=SIZE) as pilot:
+            await pilot.pause()
+            await pilot.press("2")
+            await pilot.pause()
+            page = app.screen.query_one(RunPage)
+            # The panel's own check read .env already; the run page must not lean on it.
+            monkeypatch.delenv("TUI_SUB", raising=False)
+            api._FILLED_FROM_DOTENV.discard("TUI_SUB")
+            page.action_run_manifest()
+            await pilot.pause()
+            return isinstance(app.screen, ConfirmModal)
+
+    asked = asyncio.run(main())
+    assert (started, asked) == ([True], False)
