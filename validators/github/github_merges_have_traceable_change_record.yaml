@@ -1,0 +1,32 @@
+key: github_merges_have_traceable_change_record
+name: GitHub Merged Pull Requests Have a Traceable Change Record
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  Every pull request merged into a default branch in the window has a traceable change record
+  (merged_without_change_record is 0): it links a work item the fetcher verified (an issue it closes, or a
+  GitHub issue link or #number that resolves to an issue, open or closed), or it fills in every configured
+  template section (change_record_sections) with text other than the template's own prompts. Bot-authored pull
+  requests follow the same rule. Fails when any merge has neither, or when change records were not collected
+  (the field is null unless include_change_records is on). Does not assert that the record is accurate, that the
+  work item approved the change, or how the change was classified, and a Linear link alone does not make a
+  record traceable. Does not check whether the collection run succeeded.
+regex: '"merged_without_change_record":\s*(?<untraceable>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
+validation_rules:
+- regexOperation:
+    type: MATCH_COUNT
+  criteria: NOT_EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+- regexOperation:
+    type: MATCH_GROUP
+    groupNumber: 1
+  criteria: EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+evidence_sets:
+- EVD-GITHUB-PR-CHECKS

@@ -1,0 +1,31 @@
+key: github_merges_work_item_links_verifiable
+name: GitHub Merged Pull Request Work-Item Links Can Be Verified
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  No pull request merged into a default branch in the window links a work item the fetcher could not verify
+  (merged_with_unverifiable_work_item_link is 0): every GitHub issue link or #number resolves to an issue, and
+  there are no Linear links, which are not looked up and so always read as unverified. Fails on a link to an
+  issue that does not exist, a link to a pull request instead of an issue, a link into a repository the token
+  cannot read, or a Linear link, and when change records were not collected (the field is null unless
+  include_change_records is on). Does not assert that every pull request links a work item: a standalone change
+  record has none. Does not check whether the collection run succeeded.
+regex: '"merged_with_unverifiable_work_item_link":\s*(?<unverifiable>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
+validation_rules:
+- regexOperation:
+    type: MATCH_COUNT
+  criteria: NOT_EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+- regexOperation:
+    type: MATCH_GROUP
+    groupNumber: 1
+  criteria: EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+evidence_sets:
+- EVD-GITHUB-PR-CHECKS
