@@ -11,6 +11,12 @@ def labels(value):
     )
 
 
+def has_fields(entry, required):
+    return (isinstance(entry, dict) and required <= entry.keys()
+            and not (entry.keys() - required - {"reason"})
+            and ("reason" not in entry or (isinstance(entry["reason"], str) and bool(entry["reason"].strip()))))
+
+
 def parse_policy(text):
     if text is None:
         return {}, {}
@@ -22,22 +28,25 @@ def parse_policy(text):
         if not isinstance(policy[key], list):
             raise ValueError(f"{key} must be a list")
     for entry in policy["workload_exceptions"]:
-        if (not isinstance(entry, dict) or set(entry) != {"namespace", "deployment", "labels"}
+        if (not has_fields(entry, {"namespace", "deployment", "labels"})
                 or not all(isinstance(entry[key], str) and re.fullmatch(r"[a-z0-9][a-z0-9.-]*", entry[key])
                            for key in ("namespace", "deployment"))
-                or not labels(entry["labels"]) or entry["namespace"] in workloads):
+                or not labels(entry["labels"])):
             raise ValueError("Each workload exception needs a distinct exact namespace, deployment and labels")
-        workloads[entry["namespace"]] = entry
+        identity = (entry["namespace"], entry["deployment"])
+        if identity in workloads:
+            raise ValueError("Duplicate workload exception")
+        workloads[identity] = entry
     for entry in policy["port_exceptions"]:
-        if (not isinstance(entry, dict) or set(entry) != {"namespace", "policy", "port", "selector"}
+        if (not has_fields(entry, {"namespace", "policy", "port", "selector"})
                 or not all(isinstance(entry[key], str) and re.fullmatch(r"[a-z0-9][a-z0-9.-]*", entry[key])
                            for key in ("namespace", "policy"))
                 or type(entry["port"]) is not int or not 1 <= entry["port"] <= 65535
                 or not labels(entry["selector"])):
             raise ValueError("Each port exception needs an exact namespace, policy, port and selector")
-        identity = (entry["namespace"], entry["policy"])
+        identity = (entry["namespace"], entry["policy"], str(entry["port"]))
         if identity in ports:
-            raise ValueError("A policy can have only one port exception")
+            raise ValueError("Duplicate port exception")
         ports[identity] = entry
     return workloads, ports
 
@@ -63,8 +72,7 @@ def workload_subjects(payload, configured):
         if row["check"] == "namespace_default" and row["mode"] == "STRICT" and row["passed"] is True
     }
     allowed = set()
-    for namespace, entry in configured.items():
-        deployment = entry["deployment"]
+    for (namespace, deployment), entry in configured.items():
 
         def matches(subject):
             return (subject["namespace"] == namespace and subject.get("host_network") is False
@@ -104,28 +112,33 @@ def assess(payload, policy):
     matched_ports = []
     for row in port_failures:
         identity = (row["namespace"], row["policy"])
-        exception = ports.get(identity)
+        exception = ports.get((*identity, row["port"]))
         if complete and exception is not None and row.get("passed") is False and row["mode"] == "PERMISSIVE":
-            port = str(exception["port"])
-            expected = {
-                "mtls": {"mode": "STRICT"},
-                "portLevelMtls": {port: {"mode": "PERMISSIVE"}},
-                "selector": {"matchLabels": exception["selector"]},
-            }
-            if row["port"] == port and policies.get(identity) == expected:
+            spec = policies.get(identity, {})
+            if (spec.get("mtls") == {"mode": "STRICT"}
+                    and spec.get("selector") == {"matchLabels": exception["selector"]}
+                    and spec.get("portLevelMtls", {}).get(row["port"]) == {"mode": "PERMISSIVE"}):
                 matched_ports.append(row)
+    unapproved_enrollment = [row for row in enrollment_failures if row not in matched_enrollment]
+    unapproved_ports = [row for row in port_failures if row not in matched_ports]
+    enrollment_known = complete and bool(enrollment)
+    ports_known = complete and any(row["check"] == "namespace_default" for row in mtls)
     return {
+        "summary": {
+            "exceptions_configured": bool(workloads or ports),
+            "unapproved_enrollment_count": len(unapproved_enrollment) if enrollment_known else None,
+            "unapproved_port_count": len(unapproved_ports) if ports_known else None,
+            "matched_enrollment_count": len(matched_enrollment) if enrollment_known else None,
+            "matched_port_count": len(matched_ports) if ports_known else None,
+        },
         "exception_assessment": {
             "configured_workloads": list(workloads.values()),
             "configured_ports": list(ports.values()),
             "matched_enrollment": matched_enrollment,
             "matched_ports": matched_ports,
-            "unapproved_enrollment": [row for row in enrollment_failures if row not in matched_enrollment],
-            "unapproved_ports": [row for row in port_failures if row not in matched_ports],
+            "unapproved_enrollment": unapproved_enrollment,
+            "unapproved_ports": unapproved_ports,
         },
-        # Keep these flags last so text Validators can locate them at the end of the native envelope.
-        "exception_aware_enrollment_passed": complete and bool(enrollment)
-        and len(enrollment_failures) == len(matched_enrollment),
-        "exception_aware_ports_passed": complete and any(row["check"] == "namespace_default" for row in mtls)
-        and len(port_failures) == len(matched_ports),
+        "exception_aware_enrollment_passed": not unapproved_enrollment if enrollment_known else None,
+        "exception_aware_ports_passed": not unapproved_ports if ports_known else None,
     }

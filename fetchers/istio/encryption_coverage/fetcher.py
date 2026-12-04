@@ -138,8 +138,8 @@ def gateway_posture(gateway):
             "tls_gaps": tls_gaps, "redirect_gaps": redirect_gaps}
 
 
-def audit(resources, required=(), excluded=(), required_gateways=()):
-    root = resources["mesh_config"].get("rootNamespace", "istio-system")
+def audit(resources, required=(), excluded=(), required_gateways=(), root_fallback="istio-system"):
+    root = resources["mesh_config"].get("rootNamespace") or root_fallback
     policies = resources["peer_authentications"]
     mesh_mode = mesh_default_mode(policies, root)
     excluded = set(excluded) | {root, "kube-system", "kube-public", "kube-node-lease"}
@@ -287,11 +287,12 @@ def collect(context, settings, required, excluded, required_gateways=()):
                 source.kubectl(context, "get", full, "-A", "-o", "json"))["items"]] if full in installed else []
     except (RuntimeError, OSError, ValueError, KeyError, source.subprocess.TimeoutExpired) as exc:
         errors.append(f"Gateway API discovery/collection: {exc}")
-    coverage = audit(resources, required, excluded, required_gateways)
+    coverage = audit(resources, required, excluded, required_gateways,
+                     root_fallback=settings.get("root_namespace") or settings["istio_namespace"])
     if errors:
         for key, value in coverage["summary"].items():
             if isinstance(value, bool):
-                coverage["summary"][key] = False
+                coverage["summary"][key] = None
     payload.update(coverage)
     payload["limitations"] = [
         "Configuration coverage only: no TLS handshake, certificate validation, or plaintext rejection probes.",
@@ -306,13 +307,21 @@ def collect(context, settings, required, excluded, required_gateways=()):
 def main():
     try:
         policy = exceptions.parse_policy(os.environ.get("ISTIO_COVERAGE_EXCEPTIONS"))
-        context = source.kubectl(None, "config", "current-context").strip()
+        context = (os.environ.get("ISTIO_KUBE_CONTEXT") or "").strip()
+        if not context:
+            context = source.kubectl(None, "config", "current-context").strip()
         if not context:
             raise ValueError("No kubeconfig context selected")
-        settings = {"istio_namespace": "istio-system"}
+        settings = {
+            "istio_namespace": (os.environ.get("ISTIO_CONTROL_PLANE_NAMESPACE") or "").strip() or "istio-system",
+            "mesh_configmap": (os.environ.get("ISTIO_MESH_CONFIGMAP") or "").strip() or "istio",
+            "root_namespace": (os.environ.get("ISTIO_ROOT_NAMESPACE") or "").strip() or None,
+        }
         payload = collect(context, settings, [], [])
-        payload.update(exceptions.assess(payload, policy))
-        output = Path(os.environ.get("EVIDENCE_DIR", "./evidence")) / "k8s_istio_encryption_coverage_uds.json"
+        assessment = exceptions.assess(payload, policy)
+        payload["summary"].update(assessment.pop("summary"))
+        payload.update(assessment)
+        output = Path(os.environ.get("EVIDENCE_DIR", "./evidence")) / "istio_encryption_coverage.json"
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(json.dumps(payload, indent=2) + "\n")
         if payload["collection_errors"]:

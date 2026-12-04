@@ -27,7 +27,7 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
-- **Istio encryption coverage for UDS-style deployments.** Preserve raw workload enrollment
+- **Istio encryption coverage with deployment-supplied exceptions.** Preserve raw workload enrollment
   and port policy observations and evaluate exact, optional exceptions supplied by the deployment owner.
 - **Kubernetes Keycloak bootstrap evidence.** Reads a named Keycloak StatefulSet and its selected Pods
   for bootstrap wiring, rollout, and init completion. Deployments that mirror images at admission can configure the

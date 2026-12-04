@@ -1,5 +1,5 @@
-name: k8s_istio_encryption_coverage_uds
-version: 0.4.0
+name: istio_encryption_coverage
+version: 0.1.0
 description: >-
   Checks Istio encryption and workload enrollment, recording raw findings and exact customer-supplied exceptions.
 category: istio
@@ -11,7 +11,7 @@ runtime:
   entry: fetcher.py
 output:
   type: json
-  path: k8s_istio_encryption_coverage_uds.json
+  path: istio_encryption_coverage.json
 secrets: []
 config_schema:
   coverage_exceptions:
@@ -21,29 +21,57 @@ config_schema:
     description: >-
       JSON object with workload_exceptions and port_exceptions arrays. A workload entry
       has namespace, deployment and labels. A port entry has namespace, policy, port
-      and selector. Workload exceptions require STRICT mesh and namespace defaults and current controller UIDs.
-      Use only reviewed exceptions. Omit for strict evaluation.
+      and selector. Entries may include a reason. Workload exceptions require STRICT mesh
+      and namespace defaults and current controller UIDs. Omit for strict evaluation.
 ksis:
   - KSI-SVC-SIN
 evidence_set:
-  reference_id: EVD-K8S-ISTIO-ENCRYPTION-COVERAGE-UDS
-  name: Kubernetes Istio Encryption Coverage UDS
+  reference_id: EVD-ISTIO-ENCRYPTION-COVERAGE
+  name: Istio Encryption Coverage
   instructions: |
     Script: istio/encryption_coverage/fetcher.py
 
-    Access: A standard kubeconfig with permission to list Istio policies, namespaces, Pods,
-    workload controllers and Istio and Gateway API gateways/classes, and to read the Istio mesh
-    ConfigMap. Requires kubectl on the runner.
+    Access: kubectl and a kubeconfig. Allow list on core namespaces, pods, and replicationcontrollers;
+    apps deployments, statefulsets, daemonsets, and replicasets; batch jobs and cronjobs;
+    security.istio.io peerauthentications and authorizationpolicies; networking.istio.io gateways
+    and destinationrules; gateway.networking.k8s.io gatewayclasses and gateways when installed.
+    Allow get on the selected mesh ConfigMap in the Istio control-plane namespace and Kubernetes API discovery.
 
     Commands Executed:
-    - kubectl config current-context — identify the selected cluster connection.
-    - kubectl get and api-resources — read workload inventory and Istio configuration.
+    - kubectl config current-context — select the kubeconfig context when none is configured.
+    - kubectl get namespaces — identify the namespace population and mesh labels.
+    - kubectl get pods — inspect running workload enrollment and ownership.
+    - kubectl get deployments — inspect workload templates and Deployment owners.
+    - kubectl get statefulsets — inspect StatefulSet enrollment.
+    - kubectl get daemonsets — inspect DaemonSet enrollment and readiness counts.
+    - kubectl get jobs — inspect Job enrollment.
+    - kubectl get cronjobs — inspect scheduled workload templates.
+    - kubectl get replicasets — inspect ReplicaSet enrollment and owner links.
+    - kubectl get replicationcontrollers — inspect legacy workload templates.
+    - kubectl get peerauthentications.security.istio.io — evaluate mTLS defaults and port overrides.
+    - kubectl get authorizationpolicies.security.istio.io — preserve workload authorization configuration.
+    - kubectl get gateways.networking.istio.io — inspect Istio gateway TLS and redirects.
+    - kubectl get destinationrules.networking.istio.io — preserve declared destination TLS configuration.
+    - kubectl api-resources --api-group=gateway.networking.k8s.io — discover supported Gateway API resources.
+    - kubectl get gatewayclasses.gateway.networking.k8s.io — identify Gateway API controllers.
+    - kubectl get gateways.gateway.networking.k8s.io — identify Gateway API listeners requiring separate qualification.
+    - kubectl get configmap — read mesh settings from the configured control-plane namespace.
 
-    Output: k8s_istio_encryption_coverage_uds.json — raw findings, exact matches and exception-aware results.
+    Output: istio_encryption_coverage.json — raw findings, exact matches and exception-aware results.
 
     Summary fields:
 
-    Do observations meet the baseline or match the configured exceptions?
-    - exception_aware_enrollment_passed — no unapproved enrollment gaps in a complete collection
-    - exception_aware_ports_passed — no unapproved port overrides in a complete collection
-    - exception_assessment — configured exceptions, exact matches and unapproved observations
+    What did collection observe?
+    - expected_namespaces — number of audited namespaces
+    - audited_gateways — number of audited gateways
+    - all_expected_namespaces_strict — whether all observed namespaces meet strict mTLS
+    - all_expected_namespaces_enrolled — whether all observed namespaces and workloads are enrolled
+    - all_gateways_tls13 — whether all observed gateways require TLS 1.3
+    - all_gateways_http_redirects — whether all observed gateways redirect HTTP to HTTPS
+
+    Which findings match configured exceptions?
+    - exceptions_configured — whether the deployment supplied any exceptions
+    - unapproved_enrollment_count — enrollment gaps outside the approved scope, or null when unknown
+    - unapproved_port_count — port overrides outside the approved scope, or null when unknown
+    - matched_enrollment_count — enrollment gaps matching configured exceptions, or null when unknown
+    - matched_port_count — port overrides matching configured exceptions, or null when unknown

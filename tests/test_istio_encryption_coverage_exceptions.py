@@ -61,7 +61,11 @@ def test_exact_exceptions_preserve_actual_observations(scenario, assert_summary_
     assert assessed["exception_aware_ports_passed"] is True
     assert len(assessed["exception_assessment"]["matched_enrollment"]) == 4
     assert len(assessed["exception_assessment"]["matched_ports"]) == 1
-    assert_summary_documented("istio/encryption_coverage", assessed)
+    assert assessed["summary"] == {
+        "exceptions_configured": True, "unapproved_enrollment_count": 0, "unapproved_port_count": 0,
+        "matched_enrollment_count": 4, "matched_port_count": 1,
+    }
+    assert_summary_documented("istio/encryption_coverage", {**payload["summary"], **assessed["summary"]})
 
 
 @pytest.mark.parametrize("field,replacement", [
@@ -124,7 +128,7 @@ def test_collects_controller_uids_and_writes_results_after_raw_observations(scen
     monkeypatch.setenv("ISTIO_COVERAGE_EXCEPTIONS", config)
     monkeypatch.setenv("EVIDENCE_DIR", str(tmp_path))
     assert fetcher.main() == 0
-    payload = json.loads((tmp_path / "k8s_istio_encryption_coverage_uds.json").read_text())
+    payload = json.loads((tmp_path / "istio_encryption_coverage.json").read_text())
     assert [row["uid"] for row in payload["resources"]["workload_controllers"]] == ["deployment-uid", "rs-uid"]
     assert list(payload)[-2:] == ["exception_aware_enrollment_passed", "exception_aware_ports_passed"]
     assert payload["exception_aware_enrollment_passed"] is True
@@ -144,9 +148,66 @@ def test_unapproved_port_fails(scenario, field, replacement):
 
 
 def test_no_implicit_exceptions_or_partial_pass(scenario):
-    for _, evaluation in (results(scenario[0], None), results(*scenario, errors=["denied"])):
-        assert evaluation["exception_aware_enrollment_passed"] is False
-        assert evaluation["exception_aware_ports_passed"] is False
+    _, strict = results(scenario[0], None)
+    assert strict["exception_aware_enrollment_passed"] is False
+    assert strict["exception_aware_ports_passed"] is False
+    assert strict["summary"]["exceptions_configured"] is False
+    _, partial = results(*scenario, errors=["denied"])
+    assert partial["exception_aware_enrollment_passed"] is None
+    assert partial["exception_aware_ports_passed"] is None
+    assert partial["summary"]["exceptions_configured"] is True
+    assert all(value is None for field, value in partial["summary"].items() if field.endswith("_count"))
+
+
+def test_multiple_exact_exceptions_and_reasons(scenario):
+    resources, config = scenario
+    policy = json.loads(config)
+    policy["workload_exceptions"][0]["reason"] = "Bootstrap dependency"
+    policy["workload_exceptions"].append({
+        "namespace": "bootstrap", "deployment": "watcher", "labels": {"app": "watcher"},
+    })
+    resources["workload_controllers"].append({
+        "namespace": "bootstrap", "name": "watcher", "kind": "Deployment",
+        "labels": {"app": "watcher"}, "host_network": False, "uid": "watcher-uid",
+    })
+    policy["port_exceptions"].append({
+        **policy["port_exceptions"][0], "port": 9443, "reason": "Webhook health endpoint",
+    })
+    resources["peer_authentications"][1]["spec"]["portLevelMtls"]["9443"] = {"mode": "PERMISSIVE"}
+    _, assessed = results(resources, json.dumps(policy))
+    assert assessed["summary"]["unapproved_enrollment_count"] == 0
+    assert assessed["summary"]["matched_port_count"] == 2
+    assert assessed["summary"]["unapproved_port_count"] == 0
+    assert assessed["exception_assessment"]["configured_workloads"] == policy["workload_exceptions"]
+    assert assessed["exception_assessment"]["configured_ports"] == policy["port_exceptions"]
+
+
+def test_revision_settings_and_partial_source_result(monkeypatch, tmp_path):
+    monkeypatch.setenv("ISTIO_KUBE_CONTEXT", "selected")
+    monkeypatch.setenv("ISTIO_CONTROL_PLANE_NAMESPACE", "mesh-control")
+    monkeypatch.setenv("ISTIO_MESH_CONFIGMAP", "istio-revision")
+    monkeypatch.setenv("EVIDENCE_DIR", str(tmp_path))
+    calls = []
+
+    def query(context, *args):
+        calls.append((context, args))
+        if args[:2] == ("get", "pods"):
+            raise RuntimeError("denied")
+        if args[:2] == ("get", "configmap"):
+            return '{"data":{"mesh":"rootNamespace: mesh-control"}}'
+        if args[0] == "api-resources":
+            return ""
+        return '{"items":[]}'
+
+    monkeypatch.setattr(fetcher.source, "kubectl", query)
+    assert fetcher.main() == 1
+    assert calls and all(context == "selected" for context, _ in calls)
+    assert ("selected", ("get", "configmap", "istio-revision", "-n", "mesh-control", "-o", "json")) in calls
+    payload = json.loads((tmp_path / "istio_encryption_coverage.json").read_text())
+    assert payload["collection_errors"]
+    assert payload["summary"]["all_expected_namespaces_strict"] is None
+    assert payload["summary"]["unapproved_enrollment_count"] is None
+    assert payload["exception_aware_ports_passed"] is None
 
 
 def test_bad_configuration_fails_before_reads(monkeypatch):

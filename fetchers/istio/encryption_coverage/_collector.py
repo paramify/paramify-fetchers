@@ -67,7 +67,8 @@ def collect(context, settings):
             data[key] = []
             errors.append(f"{resource}: {exc}")
     try:
-        cm = json.loads(kubectl(context, "get", "configmap", "istio", "-n", settings["istio_namespace"], "-o", "json"))
+        cm = json.loads(kubectl(context, "get", "configmap", settings["mesh_configmap"],
+                                "-n", settings["istio_namespace"], "-o", "json"))
         data["mesh_config"] = yaml.safe_load(cm["data"]["mesh"])
         if not isinstance(data["mesh_config"], dict):
             raise ValueError("Istio mesh ConfigMap does not contain a mapping")
