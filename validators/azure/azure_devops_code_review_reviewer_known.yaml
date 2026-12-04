@@ -1,0 +1,29 @@
+key: azure_devops_code_review_reviewer_known
+name: Azure DevOps Code Reviewer Known for Every Reviewed Work Item
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  At least one work item linked to an in-scope TFVC changeset was moved forward out of a configured review state,
+  and for every such item moved out of review it is known whether the reviewer made or checked in any changeset it
+  links (code_review_items_reviewer_unknown is an empty list). That list names an item, unless a forward move by a
+  changeset author already names it in code_review_items_reviewed_by_change_author, when a forward mover has no
+  login, a linked changeset's authors couldn't be read, or a move out of review goes between states whose place in
+  the type's workflow order is unknown, which is read as unknown rather than as a review. It is null when
+  code_review_states isn't set, or when an item's state history or linked changeset couldn't be read. Supports
+  KSI-PIY-RSD by keeping items whose reviewer can't be judged from passing the author check unseen. Does not prove:
+  that the reviewer is someone other than the change's author (a sibling validator checks that); that every item
+  entered a review state (a sibling validator); that the reviewer read the code, is authorized to, or is a person
+  rather than a service account (listed separately as evidence); changes not linked to a work item, or linked only
+  to Git commits or pull requests; items whose linked changesets were all left out as not readable; items of types
+  that code_review_types leaves out; or that the collection run succeeded (the shared collection validator).
+
+regex: '"code_review_items_moved_out":\s*(?<code_review_items_moved_out>[1-9]\d*)[\s\S]*?"code_review_items_reviewer_unknown":\s*\[\s*\]'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-AZURE-DEVOPS-WORK-ITEMS

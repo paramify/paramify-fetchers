@@ -9,6 +9,7 @@ import statistics
 import sys
 from collections import Counter
 from datetime import datetime, timedelta, timezone
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Iterable, Optional
 
@@ -17,6 +18,7 @@ from dotenv import load_dotenv
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "_lib"))
 from fetcher_status import report_failure  # noqa: E402
 from qualys_client import QualysClient, QualysError, text  # noqa: E402
+from qualys_scope import HOST_LIST_PATH, Scope  # noqa: E402
 
 if TYPE_CHECKING:
     from xml.etree.ElementTree import Element
@@ -25,6 +27,7 @@ SEVERITIES = ("5", "4", "3", "2", "1")
 NOT_RETURNED = "not_returned"
 DEFAULT_REMEDIATION_DAYS = "5:30,4:30,3:90,2:180,1:180"
 ASSET_GROUP_PATH = "/api/2.0/fo/asset/group/"
+HOST_PATH = "/api/5.0/fo/asset/host/"
 DETECTION_PATH = "/api/5.0/fo/asset/host/vm/detection/"
 PAGE_SIZE = "1000"
 
@@ -130,19 +133,41 @@ def host_identity(host: Element) -> dict:
     }
 
 
-def detection_params(**extra: str) -> dict:
+def list_hosts(client: QualysClient, scope: Optional[Scope] = None, **extra: str) -> Iterable[Element]:
+    """Every HOST element of the host list, with all details, across every page, less any host the scope drops."""
+    params = {"action": "list", "details": "All", "show_tags": "0", "truncation_limit": PAGE_SIZE}
+    if scope is not None:
+        params.update(scope.params())
+    params.update(extra)
+    for host in client.records(HOST_PATH, params, "HOST", "list_hosts"):
+        if scope is None or scope.keeps(text(host, "ID")):
+            yield host
+
+
+def detection_params(scope: Scope, **extra: str) -> dict:
     params = {"action": "list", "show_results": "0", "show_reopened_info": "1", "show_igs": "0",
               "include_ignored": "1", "include_disabled": "1", "truncation_limit": PAGE_SIZE}
+    params.update(scope.params())
     params.update(extra)
     return params
 
 
-def detections(client: QualysClient, params: dict, operation: str) -> Iterable[tuple[dict, Element]]:
-    """(host identity, DETECTION element) for every detection, across every page."""
+def detections(client: QualysClient, params: dict, operation: str,
+               scope: Optional[Scope] = None) -> Iterable[tuple[dict, Element]]:
+    """(host identity, DETECTION element) for every detection, across every page, less any excluded host."""
     for host in client.records(DETECTION_PATH, params, "HOST", operation):
         identity = host_identity(host)
+        if scope is not None and not scope.keeps(identity["host_id"]):
+            continue
         for det in host.iter("DETECTION"):
             yield identity, det
+
+
+def tagged_host_ids(client: QualysClient, params: dict) -> Iterable[Optional[str]]:
+    """The ID of each host the host list returns for the excluded-tag lookup `params`."""
+    return (text(h, "ID") for h in client.records(
+        HOST_LIST_PATH, {"action": "list", "details": "Basic", "truncation_limit": PAGE_SIZE, **params},
+        "HOST", "list_excluded_tag_hosts"))
 
 
 def detection_record(identity: dict, det: Element, now: datetime, timeframes: dict[str, int]) -> dict:
@@ -208,11 +233,14 @@ def cutoff(now: datetime, days: int) -> datetime:
     return now - timedelta(days=days)
 
 
-Collect = Callable[[QualysClient, Ledger, datetime], tuple[dict, dict, int]]
+Collect = Callable[[QualysClient, Ledger, datetime, Scope], tuple[dict, dict, int]]
 
 
-def run(logger_name: str, output_file: str, collect: Collect) -> int:
-    """Read scope, collect, write the evidence, and report any failure."""
+def run(logger_name: str, output_file: str, collect: Collect, drops_hosts: bool = True) -> int:
+    """Read scope, collect, write the evidence, and report any failure.
+
+    `drops_hosts` False skips the excluded-tag host lookup, for a fetcher that never filters by host.
+    """
     logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"),
                         format="%(asctime)s %(levelname)s %(name)s %(message)s")
     logger = logging.getLogger(logger_name)
@@ -226,11 +254,15 @@ def run(logger_name: str, output_file: str, collect: Collect) -> int:
     scope: dict = {"scope_all": None, "visible_asset_groups": None, "asset_group_titles": None}
     collected = 0
     fatal: Optional[QualysError] = None
+    limits: Optional[Scope] = None
 
     try:
+        limits = Scope.from_env()
         client = QualysClient.from_env()
         scope = read_scope(client, ledger)
-        body, summary, collected = collect(client, ledger, now)
+        if drops_hosts:
+            limits = limits.with_exclusions(partial(tagged_host_ids, client))
+        body, summary, collected = collect(client, ledger, now, limits)
     except QualysError as e:
         fatal = e
         ledger.add(e)
@@ -249,6 +281,7 @@ def run(logger_name: str, output_file: str, collect: Collect) -> int:
             "partial_failure": bool(ledger.failures),
             "api_failures": ledger.failures,
             "api_user_scope": scope,
+            "collection_scope": limits.describe(drops_hosts) if limits else None,
             "population": {"collected": collected, "pages": client.pages if client else 0,
                            "complete": fatal is None and not ledger.failures},
         },

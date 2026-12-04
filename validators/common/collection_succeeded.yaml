@@ -80,8 +80,29 @@ evidence_sets:
   - EVD-GITHUB-DEPLOYMENT-CONTROLS
   - EVD-GITHUB-WORKFLOW-RUNS
   - EVD-GITHUB-IMAGE-SIGNING
+  - EVD-GITHUB-ACCESS-REVIEW
   - EVD-GITHUB-CODE-SCANNING
   - EVD-GITHUB-DEPENDABOT-ALERTS
   - EVD-CHECKOV-KUBERNETES
   - EVD-NIST-CMVP-MODULE-VALIDATION
+  - EVD-JIRA-INCIDENT-POSTMORTEMS
+  - EVD-JIRA-SITE-INVENTORY
+  - EVD-JIRA-REMEDIATION-ITEMS
+  # Datadog. Every one of the 13 sets writes the same envelope, and all 13
+  # carried exit_code 0 on the 2026-11-25 run this was checked against. These
+  # replace the collection-health half that a stale CSV export
+  # (fetchers/datadog/validators.csv) duplicated into 13 separate validators.
+  - EVD-DD-AGENT-HOSTS
+  - EVD-DD-APM-SERVICES
+  - EVD-DD-CONTAINERS
+  - EVD-DD-INCIDENT-TIMELINES
+  - EVD-DD-INCIDENTS-LIST
+  - EVD-DD-INFRA-CHECKS
+  - EVD-DD-LOG-ARCHIVES
+  - EVD-DD-LOG-INDEXES
+  - EVD-DD-LOG-PIPELINES
+  - EVD-DD-MONITORS
+  - EVD-DD-SIEM-CONFIG
+  - EVD-DD-SIEM-RULES
+  - EVD-DD-SIEM-SIGNALS
   - EVD-WIZ-ATTACK-SURFACE

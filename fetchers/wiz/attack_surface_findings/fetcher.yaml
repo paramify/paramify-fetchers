@@ -1,5 +1,5 @@
 name: wiz_attack_surface_findings
-version: 0.1.0
+version: 0.2.0
 description: >-
   Summarizes Wiz Attack Surface Management findings on internet-facing
   endpoints and web applications by severity, rule, technology and age. NOT
@@ -82,7 +82,10 @@ evidence_set:
     Script: wiz/attack_surface_findings/fetcher.py. Read-only service account (read:attack_surface; Wiz ASM
     license). Pages the attackSurfaceFindings connection. Summarizes findings by
     status and severity, exposed resources with open findings, top rules and
-    technologies, and open findings past the remediation window.
+    technologies, and open findings past the remediation window. An open finding
+    whose first-seen date the tenant did not return is left out of that
+    past-the-window count and tallied in open_findings_without_age instead, so an
+    age nobody could read is never reported as a finding inside its window.
   description: >-
     Wiz external attack surface and web application findings, evidencing that
     exposed applications are scanned for weaknesses.

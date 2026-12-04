@@ -52,7 +52,7 @@ FIELDS = [
     ("weaknesses", ["id", "name"]),
 ]
 PUBLISHED = [
-    "id", "name", "type", "severity", "status", "origin",
+    "id", "name", "type", "severity", "status", "origin", "firstSeenAt", "createdAt",
     ("resource", ["id", "name", "type"]),
     ("technologies", ["id", "name"]),
     ("weaknesses", ["id", "name"]),
@@ -83,8 +83,14 @@ def slim(f: Dict[str, Any], now: datetime) -> Dict[str, Any]:
 def summarize(rows: List[Dict[str, Any]], open_statuses: List[str], sample_size: int = 25) -> Dict[str, Any]:
     windows = sla_days()
     open_rows = [r for r in rows if (r.get("status") or "OPEN").upper() in open_statuses]
-    past = Counter(r["severity"] for r in open_rows
-                   if r.get("severity") in windows and (r.get("age_days") or 0) > windows[r["severity"]])
+    # A finding whose first-seen date could not be read has age_days None, and `(age or 0)
+    # > window` is False for every window -- so an unmeasurable age used to read exactly
+    # like a fresh finding and silently kept open_past_window_by_severity empty. Those
+    # findings are excluded here and counted instead, so "nothing is overdue" is never
+    # concluded from findings nobody could date.
+    datable = [r for r in open_rows if r.get("age_days") is not None]
+    past = Counter(r["severity"] for r in datable
+                   if r.get("severity") in windows and r["age_days"] > windows[r["severity"]])
     worst = sorted(open_rows, key=lambda r: (SEVERITIES.index(r["severity"]) if r.get("severity") in SEVERITIES
                                              else 99, -(r.get("age_days") or 0)))[:sample_size]
     return {
@@ -97,6 +103,7 @@ def summarize(rows: List[Dict[str, Any]], open_statuses: List[str], sample_size:
         "top_technologies": Counter(t for r in open_rows for t in r.get("technologies") or []).most_common(10),
         "remediation_windows_days": windows,
         "open_past_window_by_severity": dict(past),
+        "open_findings_without_age": len(open_rows) - len(datable),
         "highest_risk_sample": worst,
     }
 

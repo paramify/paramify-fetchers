@@ -1,0 +1,24 @@
+key: jira_incident_postmortems_have_action_items
+name: 'Jira Incidents: Every Post-mortem Has Action Items'
+type: AUTOMATED
+role: configuration
+source: paramify
+statement: >-
+  Every post-mortem of an incident has at least one action item, as a sub-task or a linked
+  action-item issue, so lessons learned become tracked work (no postmortem_without_action_items
+  finding). Counts the findings rollup, so it passes when no incident was collected;
+  jira_incident_findings_rollup_present proves the rollup was there to read. Does NOT assert that
+  the action items are assigned or on time (jira_incident_action_items_assigned and
+  jira_incident_action_items_not_overdue check those), or anything about action items that could
+  not be read (summary.unknown.action_items_not_visible).
+regex: '"postmortem_without_action_items":\s*[1-9]'
+rules_summary: MATCH_COUNT EQUALS 0
+validation_rules:
+- regexOperation:
+    type: MATCH_COUNT
+  criteria: EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+evidence_sets:
+- EVD-JIRA-INCIDENT-POSTMORTEMS

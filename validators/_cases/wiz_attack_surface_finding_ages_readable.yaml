@@ -1,0 +1,35 @@
+# Artifacts are synthetic and minimal -- the envelope plus the keys the regex touches.
+# No real tenant evidence. This fetcher has never been run against a tenant with Wiz
+# ASM data, so every artifact below that carries findings is hand-built.
+
+validator: wiz_attack_surface_finding_ages_readable
+cases:
+  - name: all_findings_dateable
+    expect: PASS
+    # Three open findings, all carrying a first-seen date.
+    artifact: '{"schema_version": "1.0", "metadata": {"fetcher_name": "wiz_attack_surface_findings", "category": "wiz", "status": "success", "exit_code": 0, "evidence_set": {"reference_id": "EVD-WIZ-ATTACK-SURFACE"}}, "payload": {"status": "success", "source": "wiz", "operations": ["attackSurfaceFindings"], "record_count": 3, "analysis": {"findings_total": 3, "by_status": {"OPEN": 3}, "open_findings": 3, "open_by_severity": {"HIGH": 3}, "exposed_resources_with_open_findings": 2, "top_open_rules": [["TLS 1.0 enabled", 2]], "top_technologies": [["nginx", 3]], "remediation_windows_days": {"CRITICAL": 30, "HIGH": 30, "MEDIUM": 90, "LOW": 180}, "open_past_window_by_severity": {}, "open_findings_without_age": 0, "highest_risk_sample": [{"id": "asm-1", "severity": "HIGH", "age_days": 12, "status": "OPEN"}]}, "data": [], "records_included": true, "api_failures": [], "metadata": {"partial_failure": false, "api_failures": []}, "retrieved_at": "2026-11-25T16:14:42Z"}}'
+
+  - name: clean_estate
+    expect: PASS
+    # No open findings, so none are undateable.
+    artifact: '{"schema_version": "1.0", "metadata": {"fetcher_name": "wiz_attack_surface_findings", "category": "wiz", "status": "success", "exit_code": 0, "evidence_set": {"reference_id": "EVD-WIZ-ATTACK-SURFACE"}}, "payload": {"status": "partial_or_empty", "source": "wiz", "operations": ["attackSurfaceFindings"], "record_count": 0, "analysis": {"findings_total": 0, "by_status": {}, "open_findings": 0, "open_by_severity": {}, "exposed_resources_with_open_findings": 0, "top_open_rules": [], "top_technologies": [], "remediation_windows_days": {"CRITICAL": 30, "HIGH": 30, "MEDIUM": 90, "LOW": 180}, "open_past_window_by_severity": {}, "open_findings_without_age": 0, "highest_risk_sample": []}, "data": [], "records_included": true, "api_failures": [], "metadata": {"partial_failure": false, "api_failures": []}, "retrieved_at": "2026-11-25T16:14:42Z"}}'
+
+  - name: overdue_but_dateable
+    expect: PASS
+    # Ten overdue CRITICALs still pass: this asserts the ages were readable, never that posture is good.
+    artifact: '{"schema_version": "1.0", "metadata": {"fetcher_name": "wiz_attack_surface_findings", "category": "wiz", "status": "success", "exit_code": 0, "evidence_set": {"reference_id": "EVD-WIZ-ATTACK-SURFACE"}}, "payload": {"status": "success", "source": "wiz", "operations": ["attackSurfaceFindings"], "record_count": 3, "analysis": {"findings_total": 3, "by_status": {"OPEN": 3}, "open_findings": 3, "open_by_severity": {"HIGH": 3}, "exposed_resources_with_open_findings": 2, "top_open_rules": [["TLS 1.0 enabled", 2]], "top_technologies": [["nginx", 3]], "remediation_windows_days": {"CRITICAL": 30, "HIGH": 30, "MEDIUM": 90, "LOW": 180}, "open_past_window_by_severity": {"HIGH": 2}, "open_findings_without_age": 0, "highest_risk_sample": [{"id": "asm-1", "severity": "HIGH", "age_days": 12, "status": "OPEN"}]}, "data": [], "records_included": true, "api_failures": [], "metadata": {"partial_failure": false, "api_failures": []}, "retrieved_at": "2026-11-25T16:14:42Z"}}'
+
+  - name: one_finding_without_age
+    expect: FAIL
+    # The reviewer's case: one open CRITICAL the tenant returned no timestamp for.
+    artifact: '{"schema_version": "1.0", "metadata": {"fetcher_name": "wiz_attack_surface_findings", "category": "wiz", "status": "success", "exit_code": 0, "evidence_set": {"reference_id": "EVD-WIZ-ATTACK-SURFACE"}}, "payload": {"status": "success", "source": "wiz", "operations": ["attackSurfaceFindings"], "record_count": 1, "analysis": {"findings_total": 1, "by_status": {"OPEN": 1}, "open_findings": 1, "open_by_severity": {"HIGH": 1}, "exposed_resources_with_open_findings": 2, "top_open_rules": [["TLS 1.0 enabled", 2]], "top_technologies": [["nginx", 1]], "remediation_windows_days": {"CRITICAL": 30, "HIGH": 30, "MEDIUM": 90, "LOW": 180}, "open_past_window_by_severity": {}, "open_findings_without_age": 1, "highest_risk_sample": [{"id": "asm-1", "severity": "HIGH", "age_days": 12, "status": "OPEN"}]}, "data": [], "records_included": true, "api_failures": [], "metadata": {"partial_failure": false, "api_failures": []}, "retrieved_at": "2026-11-25T16:14:42Z"}}'
+
+  - name: ten_without_age_at_scale
+    expect: FAIL
+    # Ten undateable findings among thirty. Fails even though two HIGHs were measured as overdue.
+    artifact: '{"schema_version": "1.0", "metadata": {"fetcher_name": "wiz_attack_surface_findings", "category": "wiz", "status": "success", "exit_code": 0, "evidence_set": {"reference_id": "EVD-WIZ-ATTACK-SURFACE"}}, "payload": {"status": "success", "source": "wiz", "operations": ["attackSurfaceFindings"], "record_count": 30, "analysis": {"findings_total": 30, "by_status": {"OPEN": 30}, "open_findings": 30, "open_by_severity": {"HIGH": 30}, "exposed_resources_with_open_findings": 2, "top_open_rules": [["TLS 1.0 enabled", 2]], "top_technologies": [["nginx", 30]], "remediation_windows_days": {"CRITICAL": 30, "HIGH": 30, "MEDIUM": 90, "LOW": 180}, "open_past_window_by_severity": {"HIGH": 2}, "open_findings_without_age": 10, "highest_risk_sample": [{"id": "asm-1", "severity": "HIGH", "age_days": 12, "status": "OPEN"}]}, "data": [], "records_included": true, "api_failures": [], "metadata": {"partial_failure": false, "api_failures": []}, "retrieved_at": "2026-11-25T16:14:42Z"}}'
+
+  - name: field_absent
+    expect: FAIL
+    # An older envelope, or the key renamed. Must not pass vacuously.
+    artifact: '{"schema_version": "1.0", "metadata": {"fetcher_name": "wiz_attack_surface_findings", "category": "wiz", "status": "success", "exit_code": 0, "evidence_set": {"reference_id": "EVD-WIZ-ATTACK-SURFACE"}}, "payload": {"status": "success", "source": "wiz", "operations": ["attackSurfaceFindings"], "record_count": 3, "analysis": {"findings_total": 3, "by_status": {"OPEN": 3}, "open_findings": 3, "open_by_severity": {"HIGH": 3}, "exposed_resources_with_open_findings": 2, "top_open_rules": [["TLS 1.0 enabled", 2]], "top_technologies": [["nginx", 3]], "remediation_windows_days": {"CRITICAL": 30, "HIGH": 30, "MEDIUM": 90, "LOW": 180}, "open_past_window_by_severity": {}, "highest_risk_sample": [{"id": "asm-1", "severity": "HIGH", "age_days": 12, "status": "OPEN"}]}, "data": [], "records_included": true, "api_failures": [], "metadata": {"partial_failure": false, "api_failures": []}, "retrieved_at": "2026-11-25T16:14:42Z"}}'

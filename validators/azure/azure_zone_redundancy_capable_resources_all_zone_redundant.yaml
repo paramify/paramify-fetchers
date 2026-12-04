@@ -1,0 +1,28 @@
+key: azure_zone_redundancy_capable_resources_all_zone_redundant
+name: Azure Zone-Capable Resources All Zone-Redundant
+type: AUTOMATED
+role: configuration
+source: paramify
+statement: >-
+  azure_zone_redundancy read the in-scope compute, network, storage, database and backup resources
+  and their regions' zone support, and every resource that can be zone redundant and runs in a
+  region with availability zones is zone redundant
+  (summary.all_zone_capable_resources_zone_redundant is true). The figure is null, so this validator
+  fails, when the resource list or the region list could not be read, no in-scope resource is zone
+  capable, or a capable resource's zone configuration is unknown. Supports KSI-CNA-OFA. Does NOT
+  prove that a zone failure was tested, that workloads inside a cluster or scale set are spread
+  across its zones, or that a resource excluded through resource_exclusions is outside the boundary.
+  Does not check whether the collection run succeeded; azure_collection_succeeded does.
+
+regex: '"all_zone_capable_resources_zone_redundant":\s*(?<all_zone_capable_resources_zone_redundant>true|false|null)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS true
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }   # all_zone_capable_resources_zone_redundant
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "true" }
+
+evidence_sets:
+  - EVD-AZURE-ZONE-REDUNDANCY

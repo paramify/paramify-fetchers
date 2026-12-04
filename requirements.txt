@@ -75,9 +75,10 @@ msgraph-sdk>=1.61.0,<2
 microsoft-kiota-http>=1.16.0,<2
 # Reads the subject and expiry of the CAs trusted for certificate sign-in.
 cryptography>=42.0.0,<51
-# kubernetes and istio: the Kubernetes API client (kubeconfig, kubelogin and in-cluster auth). Capped below
-# 37.0.2, the releases under two weeks old when added; raise the cap once a newer release has aged.
-kubernetes>=37.0.1,<37.0.2
+# kubernetes and istio: the Kubernetes API client (kubeconfig, kubelogin and in-cluster auth). Pinned to one patch
+# release; raise the cap only to a release that is at least two weeks old. Keep in step with pyproject's
+# [kubernetes] extra.
+kubernetes>=37.0.3,<37.0.4
 
 # Managed databases.
 azure-mgmt-sql>=4.0.0,<5
@@ -154,6 +155,7 @@ oci
 
 # Qualys category (fetchers/qualys/*) — the VM/PC API answers in XML that names an
 # external DTD; defusedxml parses it with entities and external references refused.
+# tenable_vuln_scan_csv parses the .nessus export with it too.
 defusedxml
 
 # AWS category: aws_inspector_ecr_findings, aws_inspector_ecr_report,
