@@ -25,7 +25,7 @@ output:
 config_schema:
   resource_exclusions:
     type: patterns
-    prefixes: [rg, location, id]
+    prefixes: [rg, location, id, tag]
     bare: false
     required: false
     env: AZURE_RESOURCE_EXCLUSIONS
@@ -34,14 +34,41 @@ config_schema:
       inventory, as case-insensitive glob patterns listed in the manifest, each
       with a prefix: rg:<resource group> (read from the resource id),
       location:<region> (the region's name without spaces, such as eastus2; a
-      resource with no location never matches one) or id:<resource id> (also
-      matches that resource's child resources). * matches any run of characters
-      and ? one character. A matching resource gets no record and is listed under
-      results.excluded with the pattern. A pattern without one of these prefixes
-      fails the run. Set it once under platforms.azure.config for every Azure
-      fetcher that has this field, so this inventory and
+      resource with no location never matches one), id:<resource id> (also
+      matches that resource's child resources) or tag:<name>=<value> (the
+      resource's own tags; see resource_inclusions). * matches any run of
+      characters and ? one character. A matching resource gets no record and is
+      listed under results.excluded with the pattern. A pattern without one of
+      these prefixes fails the run. Set it once under platforms.azure.config for
+      every Azure fetcher that has this field, so this inventory and
       azure_defender_vulnerability_report leave out the same resources.
       Each item is a pattern, or a pattern with a reason. Empty: every resource is in scope.
+
+  resource_inclusions:
+    type: patterns
+    prefixes: [rg, location, id, tag]
+    bare: false
+    exclusion: false
+    required: false
+    env: AZURE_RESOURCE_INCLUSIONS
+    description: >
+      Resources in the authorization boundary, the only ones left in the
+      inventory: tag:<name>=<value> (the resource's own tags; tag:<name> matches
+      any value; names and values compare without case, though Azure treats
+      values as case-sensitive, so tag:Env=prod also matches Prod; double-quote a
+      name or value holding a space, comma, = or :), or rg:, location: and id:
+      patterns as in resource_exclusions, which still win. Tags never pass down
+      from a resource group or a parent resource. A resource no pattern matches
+      gets no record and is listed under results.excluded as not_included (1000
+      at most; the rest are counted in not_included_resources_not_listed).
+      tag: patterns read every resource's tags once from Resource Graph: a failed
+      read fails the run and writes no evidence. A resource that this read does
+      not hold (newer than the read) is judged by the tags in its own record, as
+      azure_defender_vulnerability_report judges it. A pattern without a prefix
+      fails the run. Set it once under platforms.azure.config, so this inventory and
+      azure_defender_vulnerability_report keep the same resources; manifest
+      exclude never edits it. Each item is a pattern, or a pattern with a reason.
+      Empty: every resource not excluded is in scope.
 
 target_schema:
   subscription_id:
@@ -76,8 +103,23 @@ evidence_set:
     Commands Executed:
     - subscriptions.list() — picks a subscription when none is set
     - Resource Graph Resources (every page) — every resource with its type, location, resource group, tags, SKU, kind and provisioning state; the same query as azure_resource_inventory
+    - Resource Graph Resources | union ResourceContainers — every resource's own tags and region, read once and only when resource_exclusions or resource_inclusions holds a tag: pattern, or resource_inclusions holds a location: pattern
 
-    Output: azure_asset_inventory_<subscription>.json — one record per resource under payload.data, keyed by unique_asset_identifier, the Azure resource ID in lowercase (the same value as the Asset ID column of azure_defender_vulnerability_report), with asset_type (the resource type, such as microsoft.compute/virtualmachines), resource_id (the ID as Azure returned it), name, location, resource_group, subscription_id, kind, sku_name, sku_tier, provisioning_state and tags; resources a resource_exclusions pattern matches get no record; a run that could not read every page writes no records, and the uploader does not send it.
+    Output: azure_asset_inventory_<subscription>.json — one record per resource under payload.data, keyed by unique_asset_identifier, the Azure resource ID in lowercase (the same value as the Asset ID column of azure_defender_vulnerability_report), with asset_type (the resource type, such as microsoft.compute/virtualmachines), resource_id (the ID as Azure returned it), name, location, resource_group, subscription_id, kind, sku_name, sku_tier, provisioning_state and tags; resources a resource_exclusions pattern matches, or no resource_inclusions pattern matches, get no record and are listed under results.excluded; a run that could not read every page writes no records, and the uploader does not send it.
+
+    Summary fields:
+
+    Which resources are left out of scope?
+    - resource_exclusion_patterns — List of the configured resource_exclusions patterns (rg:, location:, id: or tag:); empty when none are set, so every resource is in scope
+    - resource_exclusion_patterns_unmatched — List of configured patterns that matched no resource, such as a mistyped name; null when the resources could not be read
+    - excluded_resources — Number of resources left out of scope because a pattern matched; each is listed under excluded with the pattern and gets no record; null when the resources could not be read
+    - in_scope_resources — Number of resources read and in scope, one record each; null when the resources could not be read
+    - resource_inclusion_patterns — List of the configured resource_inclusions patterns; present only when some are set, and then only what they match is in scope
+    - resource_inclusion_patterns_unmatched — List of inclusion patterns that matched nothing; null when resource_exclusion_patterns_unmatched is
+    - not_included_resources — Number of resources no inclusion pattern matched, each listed under excluded as not_included and in no other count; null when excluded_resources is; present only with resource_inclusions
+    - not_included_resources_not_listed — Number of not-included resources past the first 1000, counted but not listed; null when excluded_resources is
+    - scope_not_found_resources — Number of resources a tag: pattern could not judge because no tags were found for them, kept in scope; 0 here, because each resource's own record carries its tags; present only with a tag: pattern
+    - scope_unknown_resources — Number of resources no tag: pattern or inclusion could judge (no id, or one outside any subscription), each listed under excluded as scope_unknown; the run fails; present only when one is found
   description: >-
     Every resource in the Azure subscription that Resource Graph lists, as one
     inventory record each for an Inventory pipeline.

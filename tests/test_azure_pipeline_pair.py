@@ -24,6 +24,9 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 AZURE = REPO_ROOT / "fetchers" / "azure"
 sys.path.insert(0, str(AZURE / "_shared"))
 
+import tag_index  # noqa: E402
+from resource_exclusions import own_tags  # noqa: E402
+
 
 def _load(name):
     spec = importlib.util.spec_from_file_location(f"azure_{name}_under_test", AZURE / name / "fetcher.py")
@@ -61,7 +64,8 @@ class FakeGraph:
             raise RuntimeError("(429) TooManyRequests")
         if " id in~ (" in request.query:
             named = request.query.lower()
-            data = [{"id": r["id"], "location": r["location"]} for r in self.lookup if f"@'{r['id'].lower()}'" in named]
+            data = [{"id": r["id"], "location": r["location"], "tags": r.get("tags")}
+                    for r in self.lookup if f"@'{r['id'].lower()}'" in named]
             return SimpleNamespace(total_records=len(data), result_truncated="false", data=data, skip_token=None)
         start = int(request.options.skip_token or 0)
         end = start + self.page_size
@@ -81,7 +85,8 @@ def env(monkeypatch, tmp_path):
                             lambda c: {"subscription_id": SUB, "subscription_source": "target"})
         monkeypatch.setattr(module, "credential", lambda: object())
         monkeypatch.setattr(module, "load_dotenv", lambda *a, **k: False)
-    for name in ("AZURE_RESOURCE_EXCLUSIONS", "AZURE_VULN_REPORT_ALLOW_EMPTY", "AZURE_VULN_MAX_FINDINGS"):
+    for name in ("AZURE_RESOURCE_EXCLUSIONS", "AZURE_RESOURCE_INCLUSIONS", "AZURE_VULN_REPORT_ALLOW_EMPTY",
+                 "AZURE_VULN_MAX_FINDINGS"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("FETCHER_STATUS_FILE", str(tmp_path / "status.json"))
 
@@ -96,7 +101,20 @@ def run_inventory(monkeypatch, tmp_path, graph):
     out = tmp_path / "evidence"
     monkeypatch.setenv("EVIDENCE_DIR", str(out))
     code = inv.main()
-    return code, json.loads((out / f"azure_asset_inventory_{SUB}.json").read_text())
+    path = out / f"azure_asset_inventory_{SUB}.json"
+    return code, json.loads(path.read_text()) if path.exists() else None
+
+
+def tag_read(monkeypatch, rows=RESOURCES, fail=False):
+    """The tag index's one Resource Graph read (tag_index.load_subscription) answers from rows, or fails."""
+    def load(subscription_id):
+        if fail:
+            raise RuntimeError("(AuthorizationFailed) Resource Graph read refused")
+        held = {tag_index.key(f"/subscriptions/{subscription_id}"): ({}, None)}
+        held.update({tag_index.key(r["id"]): (own_tags(r.get("tags")), r.get("location")) for r in rows})
+        return held
+
+    monkeypatch.setattr(tag_index, "load_subscription", load)
 
 
 def run_report(monkeypatch, tmp_path, graph):
@@ -333,3 +351,94 @@ def test_a_location_exclusion_leaves_the_same_resources_out_of_both(monkeypatch,
     reported = {r["Asset ID"] for r in report["rows"]}
     assert reported == {rep.arm_id_key(f["parentId"]) for f in FINDINGS} - excluded
     assert reported and reported <= {r["unique_asset_identifier"] for r in payload["data"]}
+
+
+HOST = f"/subscriptions/{SUB}/resourcegroups/rg-onprem/providers/microsoft.hybridcompute/machines/host-01"
+
+
+@pytest.mark.parametrize("exclusions, inclusions, left_out", [
+    (None, "location:eastus", {HOST}),  # a finding has no region: the report reads its resource's
+    (None, "rg:rg-app", {HOST}),
+    ("tag:env=prod", None, {ACR}),  # only acrContoso carries env=prod
+    (None, "tag:ENV=Prod", {VM, HOST}),  # names and values compare without case
+    (None, "tag:env", {VM, HOST}),  # vm-Runner has no tags (null) and host-01 has none ({})
+    ("id:*/registries/acrcontoso", "location:eastus", {ACR, HOST}),  # an exclusion still wins over an inclusion
+    ("tag:owner", "tag:env=prod, rg:rg-onprem, location:eastus2", {VM}),
+], ids=["location-inclusion", "rg-inclusion", "tag-exclusion", "tag-inclusion", "tag-name-inclusion",
+        "exclusion-and-inclusion", "tag-exclusion-and-inclusions"])
+def test_inclusions_and_tags_leave_the_same_resources_out_of_both(monkeypatch, tmp_path, exclusions, inclusions,
+                                                                  left_out):
+    """resource_exclusions and resource_inclusions, tag: patterns included, judge a finding by the resource it is on,
+    so the report's Asset IDs stay inventory ids and every resource the inventory leaves out leaves the report."""
+    for name, value in (("AZURE_RESOURCE_EXCLUSIONS", exclusions), ("AZURE_RESOURCE_INCLUSIONS", inclusions)):
+        if value:
+            monkeypatch.setenv(name, value)
+    tag_read(monkeypatch)
+    inv_code, payload = run_inventory(monkeypatch, tmp_path, FakeGraph(RESOURCES))
+    rep_code, report = run_report(monkeypatch, tmp_path, FakeGraph(FINDINGS, lookup=RESOURCES))
+    assert inv_code == rep_code == 0
+    inventory_ids = {r["unique_asset_identifier"] for r in payload["data"]}
+    excluded = {e["id"].lower() for e in payload["results"]["excluded"]}
+    assert left_out <= excluded and not left_out & inventory_ids
+    reported = {r["Asset ID"] for r in report["rows"]}
+    assert reported == {rep.arm_id_key(f["parentId"]) for f in FINDINGS} - excluded
+    assert reported and reported <= inventory_ids
+
+
+def test_a_resource_newer_than_the_tag_read_is_judged_by_the_same_tags_in_both(monkeypatch, tmp_path):
+    """The tag read does not hold acrContoso, so the inventory falls back to its record's tags; the report falls back
+    to the same Resources row's tags from its lookup, and both leave the registry out."""
+    monkeypatch.setenv("AZURE_RESOURCE_EXCLUSIONS", "tag:env=prod")
+    tag_read(monkeypatch, rows=[r for r in RESOURCES if "acrContoso" not in r["id"]])
+    inv_code, payload = run_inventory(monkeypatch, tmp_path, FakeGraph(RESOURCES))
+    rep_code, report = run_report(monkeypatch, tmp_path, FakeGraph(FINDINGS, lookup=RESOURCES))
+    assert inv_code == rep_code == 0
+    assert [e["id"].lower() for e in payload["results"]["excluded"]] == [ACR]
+    assert ACR not in {r["Asset ID"] for r in report["rows"]} and len(report["rows"]) == 2
+
+
+def test_report_scope_counts_follow_the_inventory(monkeypatch, tmp_path):
+    """The report's own scope summary (it writes none) counts a finding left out by resource, as the inventory does."""
+    monkeypatch.setenv("AZURE_RESOURCE_INCLUSIONS", "tag:env=prod, tag:nowhere")
+    tag_read(monkeypatch)
+    seen = {}
+    in_scope = rep.in_scope
+
+    def capture(*args):
+        seen["kept"], seen["excluded"], seen["summary"] = in_scope(*args)
+        return seen["kept"], seen["excluded"], seen["summary"]
+
+    monkeypatch.setattr(rep, "in_scope", capture)
+    assert run_report(monkeypatch, tmp_path, FakeGraph(FINDINGS, lookup=RESOURCES))[0] == 0
+    summary = seen["summary"]
+    assert (summary["in_scope_findings"], summary["not_included_findings"], summary["excluded_findings"]) == (2, 2, 0)
+    assert summary["resource_inclusion_patterns_unmatched"] == ["tag:nowhere"]
+    assert sorted({(e["id"].lower(), e["reason"]) for e in seen["excluded"]}) == [
+        (VM, "not_included"), (HOST, "not_included")]
+
+
+@pytest.mark.parametrize("variable, pattern", [
+    ("AZURE_RESOURCE_INCLUSIONS", "tag:env=prod"),
+    ("AZURE_RESOURCE_EXCLUSIONS", "tag:env=prod"),
+])
+def test_a_failed_tag_read_writes_no_report_and_withholds_the_inventory(monkeypatch, tmp_path, variable, pattern):
+    monkeypatch.setenv(variable, pattern)
+    tag_read(monkeypatch, fail=True)
+    code, report = run_report(monkeypatch, tmp_path, FakeGraph(FINDINGS, lookup=RESOURCES))
+    assert code == 1 and report is None
+    assert not list(tmp_path.rglob("*.csv"))
+    assert "Resource Graph read refused" in status(tmp_path)["error"]
+    (tmp_path / "status.json").unlink()
+    code, payload = run_inventory(monkeypatch, tmp_path, FakeGraph(RESOURCES))
+    assert code == 1 and payload is None  # write_evidence writes nothing once no resource's scope is known
+    assert "records withheld" in status(tmp_path)["error"]
+
+
+def test_report_a_finding_without_a_resource_under_a_tag_pattern_writes_nothing(monkeypatch, tmp_path):
+    """No resource id: no tag can judge it, so it is of unknown scope and the run fails rather than drop it."""
+    monkeypatch.setenv("AZURE_RESOURCE_EXCLUSIONS", "tag:env=prod")
+    tag_read(monkeypatch)
+    rows = FINDINGS + [{**FINDINGS[0], "id": FINDINGS[0]["id"] + "x", "parentId": None}]
+    code, report = run_report(monkeypatch, tmp_path, FakeGraph(rows, lookup=RESOURCES))
+    assert code == 1 and report is None
+    assert "no issue report written" in status(tmp_path)["error"]

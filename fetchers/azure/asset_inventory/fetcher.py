@@ -10,8 +10,12 @@ unique_asset_identifier is the Azure resource id in lowercase (azure_common.arm_
 case-insensitive, and Defender for Cloud, ARM and Resource Graph do not always agree on the casing, so
 azure_defender_vulnerability_report puts the same lowercase id in its `Asset ID` column. The two match exactly.
 
-THE ONE RULE: all or nothing. A failed call, a row without an id or two rows with one id withholds every record
-(`data: []`, `records_included: false`) and exits non-zero.
+resource_exclusions and resource_inclusions (rg:, location:, id: and tag: patterns, through the shared ResourceScope)
+judge each resource by its id, resource group, region and tags. azure_defender_vulnerability_report judges each finding
+by the same values of the resource it is on, so the two leave out the same resources.
+
+THE ONE RULE: all or nothing. A failed call (the tag read for a tag: pattern included), a row without an id or two
+rows with one id withholds every record (`data: []`, `records_included: false`) and exits non-zero.
 """
 
 import logging
@@ -137,6 +141,8 @@ def main() -> int:
         exclusions.mark_unread()
     else:
         records, excluded = exclusions.split(collected["records"], "resource", resource_id=lambda r: r["resource_id"])
+    # summary() hands a failed tag read, or a resource of unknown scope, to the collector, so it comes first.
+    summary = exclusions.summary(excluded, ("resource",), {"resources": None if collected is None else len(records)})
     exclusions.warn_unmatched(logger)
 
     complete = collector.ok
@@ -152,7 +158,7 @@ def main() -> int:
             "total_records_reported": None if collected is None else collected["total_records"],
             "excluded": excluded if complete else [],
         },
-        summary=exclusions.summary(excluded, ("resource",), {"resources": None if collected is None else len(records)}),
+        summary=summary,
     )
     # The inventory contract (framework/schemas/inventory_schema.json): the records, withheld on any failure.
     payload["record_count"] = len(records)

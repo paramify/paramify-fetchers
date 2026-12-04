@@ -53,9 +53,11 @@ schemas and the `paramify` CLI — not the internal code.
     report and fails the run. Its `Asset ID` column holds the same lowercase resource ID; choose it as "inventory
     mapping" in the vulnerability preset. It declares `pipeline: {type: vulnerability, id_scheme: azure-resource-id,
     asset_id_field: Asset ID}` and still uploads with `paramify issues upload`. Zero findings fail unless
-    `allow_empty` is set. Set `resource_exclusions` once for both fetchers. The report compares a `location:` pattern
-    with the region of the resource that a finding is on, so both fetchers leave out the same resources. See
-    `fetchers/azure/defender_vulnerability_report/README.md`.
+    `allow_empty` is set.
+  - Both take `resource_exclusions` and `resource_inclusions` with `rg:`, `location:`, `id:` and `tag:` patterns. Set
+    them once under `platforms.azure.config`. The report compares each pattern with the region and tags of the
+    resource that a finding is on, so both fetchers leave out the same resources. A failed read of the regions or
+    tags writes no report. See `fetchers/azure/defender_vulnerability_report/README.md`.
 - **`aws_inspector_findings_report` 0.1.0: every active Inspector finding as one CSV, linked to Inventory.**
   - Covers EC2 instances (package and network reachability findings), ECR images, Lambda functions and Lambda code
     in one account and region, for a Paramify VULNERABILITY assessment through `paramify issues upload`.

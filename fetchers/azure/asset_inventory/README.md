@@ -39,15 +39,23 @@ to its Inventory item.
 | `subscription_id` (target) | `AZURE_SUBSCRIPTION_ID` | the first enabled subscription that the credential can see |
 | `environment` (target) | `AZURE_ENVIRONMENT` | none. A label for the payload metadata |
 | `resource_exclusions` | `AZURE_RESOURCE_EXCLUSIONS` | none. Every resource is in scope |
+| `resource_inclusions` | `AZURE_RESOURCE_INCLUSIONS` | none. Every resource that is not excluded is in scope |
 
 Set one target for each subscription. Each target writes its own file.
 
-`resource_exclusions` takes `rg:`, `location:` and `id:` glob patterns. A
-resource that a pattern matches gets no record. The payload lists it under
-`results.excluded` with the pattern. Set the patterns once under
-`platforms.azure.config`, so that this inventory and the vulnerability report
-use the same scope. The report compares a `location:` pattern with the region
-of the resource that each finding is on.
+`resource_exclusions` takes `rg:`, `location:`, `id:` and `tag:` glob
+patterns. A resource that a pattern matches gets no record. The payload lists
+it under `results.excluded` with the pattern.
+
+`resource_inclusions` takes the same patterns. When you set it, only the
+resources that it matches stay in scope. An exclusion still wins. The payload
+lists each other resource under `results.excluded` as `not_included`. A `tag:`
+pattern compares the resource's own tags. Tags do not pass down from a resource
+group.
+
+Set both lists once under `platforms.azure.config`, so that this inventory and
+the vulnerability report use the same scope. The report compares each pattern
+with the resource that each finding is on, with the same region and tags.
 
 ```yaml
 run:
@@ -125,7 +133,9 @@ The output is all or nothing. These conditions fail the run (exit 1):
   Graph reported.
 - More than 1,000 pages (1,000,000 resources).
 - A row without an ID, or two rows with the same ID.
-- No subscription, no credential, or a bad `resource_exclusions` pattern.
+- A failed read of the resource tags, when a `tag:` pattern is set.
+- No subscription, no credential, or a bad `resource_exclusions` or
+  `resource_inclusions` pattern.
 
 The file is still written, with `records_included: false` and no records.
 `metadata.api_failures` names the cause, and the uploader does not send the
