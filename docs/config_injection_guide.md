@@ -218,10 +218,12 @@ so don't point a reference at one.
 `paramify validate --structure`. It reads no `.env` and no variable, so an
 unset reference isn't an error. It still refuses a malformed or partial
 reference, a list that mixes patterns and a reference, and a secret's or
-credential-like variable. Without the flag, every reference must hold a value
-the run can use.
+credential-like variable. With `--online` as well, it still reads the API
+token, and so `.env`. Without the flag, `validate` reads each reference as the
+run does.
 
-`validate`, the `manifest` commands and the TUI read `.env` as the run does,
+`validate`, `doctor`, the `manifest` commands, the manifest list, the update
+check and the TUI read `.env` as the run does,
 and check what a variable holds with the same rules as a list in the manifest.
 A non-empty variable exported in the shell wins over the same name in `.env`;
 an empty export doesn't, and `.env` fills it. A value you clear in `.env`

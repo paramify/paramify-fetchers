@@ -1357,14 +1357,15 @@ def validate_cmd(
     structure: bool = typer.Option(
         False, "--structure",
         help="Check everything but the values ${env:} references read, for a manifest without its .env: reads no .env, "
-             "and an unset reference is no error"),
+             "and an unset reference is no error. With --online, the API token is still read, .env included"),
     json_out: bool = typer.Option(False, "--json", help="Emit JSON"),
 ):
     """Validate a manifest against the schema + discovered fetchers.
 
     With --structure, the ${env:} references are checked for shape, mixing and
     secret names but not read, so a manifest shared without its values can be
-    checked. Without it, each must hold a usable value, as at run time.
+    checked; with --online, the API token is still read, .env included. Without
+    it, validate reads each reference as the run does.
     """
     root = api.find_repo_root()
     try:

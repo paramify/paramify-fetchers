@@ -465,6 +465,13 @@ def test_every_target_records_the_unread_state_whether_run_in_turn_or_at_once(tm
     for concurrency in (1, 2):
         results = run_entry(f, dataclasses.replace(entry, concurrency=concurrency), tmp_path / f"out{concurrency}")
         assert [(r.exit_code, r.config_patterns_unread) for r in results] == [(0, {"exclusions": "unset"})] * 2
+    # A fetcher that takes targets, run with none: one ambient invocation.
+    ambient = dataclasses.replace(f, target_schema={"sub": TargetField(name="sub", type="string", env="SUB",
+                                                                       required=False)})
+    (tmp_path / "fetcher.py").write_text("import os\nopen(os.path.join(os.environ['EVIDENCE_DIR'], 'ev.json'), "
+                                         "'w').write('{}')\n")
+    [result] = run_entry(ambient, REF, tmp_path / "out-ambient")
+    assert (result.exit_code, result.target, result.config_patterns_unread) == (0, None, {"exclusions": "unset"})
 
 
 def test_a_referenced_target_runs_exactly_like_a_literal_one(tmp_path, monkeypatch):
