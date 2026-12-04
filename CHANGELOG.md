@@ -202,6 +202,8 @@ schemas and the `paramify` CLI — not the internal code.
   0.8.0; `azure_front_door_origins` 0.8.3 → 0.9.0.
 
 ### Fixed
+
+- **Azure Monitor alert rules 0.5.1.** Always attempt the processing-rule read. The artifact still reports provider registration. A refused list leaves suppression unknown instead of treating the list as empty.
 - **`azure_dns_resolver_policy` 0.2.0 takes `resource_inclusions` and `tag:` patterns, like every other Azure
   fetcher with `resource_exclusions`.** It merged after the change that added them to the others, so a platform-wide
   `resource_inclusions` did not reach it and `paramify manifest exclude azure …` refused every pattern.
