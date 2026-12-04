@@ -38,10 +38,14 @@ def inherited_mode(policy, inherited):
     return inherited if mode == "UNSET" else mode
 
 
-def namespace_posture(namespace, policies, root):
-    """Report unconditional defaults, policy modes, and all weakening port overrides."""
+def mesh_default_mode(policies, root):
     defaults = [p for p in policies if p["namespace"] == root and not p["spec"].get("selector")]
-    mode = inherited_mode(defaults[0], "PERMISSIVE") if len(defaults) == 1 else "UNKNOWN"
+    return inherited_mode(defaults[0], "PERMISSIVE") if len(defaults) == 1 else "UNKNOWN"
+
+
+def namespace_posture(namespace, policies, root, mesh_mode):
+    """Report unconditional defaults, policy modes, and all weakening port overrides."""
+    mode = mesh_mode
     local = [p for p in policies if p["namespace"] == namespace]
     ns_defaults = [p for p in local if not p["spec"].get("selector")]
     if namespace != root and ns_defaults:
@@ -136,6 +140,8 @@ def gateway_posture(gateway):
 
 def audit(resources, required=(), excluded=(), required_gateways=()):
     root = resources["mesh_config"].get("rootNamespace", "istio-system")
+    policies = resources["peer_authentications"]
+    mesh_mode = mesh_default_mode(policies, root)
     excluded = set(excluded) | {root, "kube-system", "kube-public", "kube-node-lease"}
     ns_objects = {n["name"]: n for n in resources["namespaces"]}
     running = [p for p in resources["pods"] if p["phase"] == "Running"]
@@ -148,7 +154,7 @@ def audit(resources, required=(), excluded=(), required_gateways=()):
     expected = (discovered - excluded) | set(required)
     namespace_checks = []
     for name in sorted(expected):
-        check = namespace_posture(name, resources["peer_authentications"], root)
+        check = namespace_posture(name, policies, root, mesh_mode)
         labels = ns_objects.get(name, {}).get("labels", {})
         labeled = name in mesh_labeled
         ns_pods = [p for p in running if p["namespace"] == name]
@@ -223,7 +229,7 @@ def audit(resources, required=(), excluded=(), required_gateways=()):
             continue
         listeners = gateway["spec"].get("listeners", [])
         if (controller == "istio.io/mesh-controller" and listeners
-                and all(l.get("protocol") == "HBONE" for l in listeners)):
+                and all(listener.get("protocol") == "HBONE" for listener in listeners)):
             exclusions.append({"gateway": gateway, "reason": "Internal HBONE waypoint, not an HTTPS ingress gateway"})
             continue
         reason = "Gateway API TLS minimum/route redirects are not verified by this collector"
@@ -244,7 +250,8 @@ def audit(resources, required=(), excluded=(), required_gateways=()):
         "scope": {"required_namespaces": sorted(required), "required_gateways": sorted(required_gateways),
                   "excluded_namespaces": sorted(excluded),
                   "excluded_discovered_namespaces": sorted(discovered & excluded - set(required)),
-                  "gateway_exclusions": exclusions, "mesh_root_namespace": root},
+                  "gateway_exclusions": exclusions, "mesh_root_namespace": root,
+                  "mesh_default_mtls_mode": mesh_mode},
     }
 
 
@@ -262,6 +269,7 @@ def collect(context, settings, required, excluded, required_gateways=()):
                 meta = template.get("metadata", {})
                 resources["workload_controllers"].append({
                     "name": item["metadata"]["name"], "namespace": item["metadata"]["namespace"],
+                    "uid": item["metadata"].get("uid"),
                     "kind": item["kind"], "labels": meta.get("labels", {}),
                     "owner_references": item["metadata"].get("ownerReferences", []),
                     "annotations": {k: v for k, v in meta.get("annotations", {}).items()

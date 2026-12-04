@@ -21,7 +21,8 @@ config_schema:
     description: >-
       JSON object with workload_exceptions and port_exceptions arrays. A workload entry
       has namespace, deployment and labels. A port entry has namespace, policy, port
-      and selector. Use only reviewed exceptions. Omit for strict evaluation.
+      and selector. Workload exceptions require STRICT mesh and namespace defaults and current controller UIDs.
+      Use only reviewed exceptions. Omit for strict evaluation.
 ksis:
   - KSI-SVC-SIN
 evidence_set:

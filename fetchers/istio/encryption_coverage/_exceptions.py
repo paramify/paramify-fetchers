@@ -42,17 +42,20 @@ def parse_policy(text):
     return workloads, ports
 
 
-def controlled_by(subject, kind, name):
-    if not isinstance(subject, dict):
+def controlled_by(subject, controller):
+    uid = controller.get("uid")
+    if not isinstance(uid, str) or not uid:
         return False
     owners = [owner for owner in subject.get("owner_references", []) if owner.get("controller") is True]
-    return len(owners) == 1 and (owners[0].get("apiVersion"), owners[0].get("kind"), owners[0].get("name")) == (
-        "apps/v1", kind, name,
-    )
+    return len(owners) == 1 and all(owners[0].get(key) == value for key, value in (
+        ("apiVersion", "apps/v1"), ("kind", controller["kind"]), ("name", controller["name"]), ("uid", uid),
+    ))
 
 
 def workload_subjects(payload, configured):
     """Build exact approved subject identities from the observed owner chain."""
+    if payload["scope"]["mesh_default_mtls_mode"] != "STRICT":
+        return set()
     resources = payload["resources"]
     controllers = resources["workload_controllers"]
     strict_namespaces = {
@@ -70,15 +73,15 @@ def workload_subjects(payload, configured):
         roots = [row for row in controllers if row["kind"] == "Deployment" and row["name"] == deployment
                  and matches(row) and not any(owner.get("controller") is True
                                              for owner in row.get("owner_references", []))]
-        if len(roots) != 1 or namespace not in strict_namespaces:
+        if len(roots) != 1 or not roots[0].get("uid") or namespace not in strict_namespaces:
             continue
         allowed.update({(namespace, "Namespace", namespace, "namespace_enrollment"),
                         (namespace, "Deployment", deployment, "workload_enrollment")})
-        replicasets = {row["name"] for row in controllers if row["kind"] == "ReplicaSet" and matches(row)
-                       and controlled_by(row, "Deployment", deployment)}
-        allowed.update((namespace, "ReplicaSet", name, "workload_enrollment") for name in replicasets)
+        replicasets = [row for row in controllers if row["kind"] == "ReplicaSet" and matches(row)
+                       and row.get("uid") and controlled_by(row, roots[0])]
+        allowed.update((namespace, "ReplicaSet", row["name"], "workload_enrollment") for row in replicasets)
         for pod in resources["pods"]:
-            if matches(pod) and any(controlled_by(pod, "ReplicaSet", name) for name in replicasets):
+            if matches(pod) and any(controlled_by(pod, row) for row in replicasets):
                 allowed.add((namespace, "Pod", pod["name"], "mesh_capture"))
     return allowed
 
@@ -112,10 +115,6 @@ def assess(payload, policy):
             if row["port"] == port and policies.get(identity) == expected:
                 matched_ports.append(row)
     return {
-        "exception_aware_enrollment_passed": complete and bool(enrollment)
-        and len(enrollment_failures) == len(matched_enrollment),
-        "exception_aware_ports_passed": complete and any(row["check"] == "namespace_default" for row in mtls)
-        and len(port_failures) == len(matched_ports),
         "exception_assessment": {
             "configured_workloads": list(workloads.values()),
             "configured_ports": list(ports.values()),
@@ -124,4 +123,9 @@ def assess(payload, policy):
             "unapproved_enrollment": [row for row in enrollment_failures if row not in matched_enrollment],
             "unapproved_ports": [row for row in port_failures if row not in matched_ports],
         },
+        # Keep these flags last so text Validators can locate them at the end of the native envelope.
+        "exception_aware_enrollment_passed": complete and bool(enrollment)
+        and len(enrollment_failures) == len(matched_enrollment),
+        "exception_aware_ports_passed": complete and any(row["check"] == "namespace_default" for row in mtls)
+        and len(port_failures) == len(matched_ports),
     }
