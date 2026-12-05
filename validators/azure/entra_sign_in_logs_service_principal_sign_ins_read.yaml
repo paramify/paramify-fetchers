@@ -1,0 +1,27 @@
+key: entra_sign_in_logs_service_principal_sign_ins_read
+name: "Entra Sign-in Logs: Service Principal Sign-Ins Exported and Read"
+type: AUTOMATED
+role: configuration
+source: paramify
+statement: >-
+  Entra exports service-principal sign-ins (AADServicePrincipalSignInLogs) to the Log Analytics
+  workspace, azure_entra_sign_in_logs read them in every workspace that holds the table
+  (summary.service_principal_sign_in_logs_read is true), and at least one service-principal sign-in
+  was recorded in the lookback, so non-user authentication is logged and available for review.
+  Fails when the table is not exported, could not be read, or holds no sign-in in the lookback.
+  Supports KSI-IAM-SNU and KSI-MLA-LET. Does NOT assess how each service principal authenticates
+  (secret, certificate or federated credential), whether its failed sign-ins were investigated, or
+  managed identity sign-ins, which Entra logs in a separate table. Does not check whether the
+  collection run succeeded; azure_collection_succeeded does.
+
+# Sorted keys: service_principal_sign_in_logs_read precedes service_principal_sign_ins in the
+# summary. The count is null when the table was not read, so a non-zero digit proves both.
+regex: '"service_principal_sign_in_logs_read":\s*true\b[\s\S]*?"service_principal_sign_ins":\s*(?<service_principal_sign_ins>[1-9]\d*)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-AZURE-ENTRA-SIGN-IN-LOGS

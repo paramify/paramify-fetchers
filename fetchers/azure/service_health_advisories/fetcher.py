@@ -23,7 +23,12 @@ from azure_common import (  # noqa: E402
     sorted_counts,
 )
 from azure_rest import parse_time, run_subscription  # noqa: E402
-from resource_exclusions import ResourceExclusions  # noqa: E402
+from resource_exclusions import (  # noqa: E402
+    NOT_INCLUDED,
+    OUT_OF_SCOPE_REASONS,
+    ResourceExclusions,
+    cap_not_included,
+)
 from resource_graph import query_all, resource_graph_client  # noqa: E402
 from scope_exclusions import excluded_item  # noqa: E402
 
@@ -83,6 +88,8 @@ IMPACTED_QUERY = (
 
 EVENT_KIND = "event"
 RESOURCE_KIND = "impacted_resource"
+# An event whose resources all left because no inclusion matched them, not because a pattern took one out.
+EVENT_NOT_INCLUDED = "every_impacted_resource_not_included"
 DETAILS_ACTION = "Microsoft.ResourceHealth/events/fetchEventDetails/action"
 ADVISORY_RESOURCES_ACTION = "Microsoft.ResourceHealth/events/listSecurityAdvisoryImpactedResources/action"
 
@@ -248,7 +255,7 @@ def with_reads(event: dict, details_status: str, resources_status: str, resource
 
 
 def apply_scope(scope: ResourceExclusions, events: list[dict]) -> tuple[list[dict], list[dict]]:
-    """(in-scope events, excluded entries). An event whose every listed resource is excluded leaves with them."""
+    """(in-scope events, excluded entries). An event whose every listed resource is out of scope leaves with them."""
     kept, excluded = [], []
     for event in events:
         if not event["impacted_resources"]:
@@ -261,7 +268,9 @@ def apply_scope(scope: ResourceExclusions, events: list[dict]) -> tuple[list[dic
         )
         excluded += [{**entry, "tracking_id": event["tracking_id"]} for entry in out]
         if out and not resources:
-            excluded.append(excluded_item(EVENT_KIND, event["title"], None, "every_impacted_resource_excluded",
+            reason = EVENT_NOT_INCLUDED if all(e["reason"] == NOT_INCLUDED for e in out) else \
+                "every_impacted_resource_excluded"
+            excluded.append(excluded_item(EVENT_KIND, event["title"], None, reason,
                                           tracking_id=event["tracking_id"], event_type=event["event_type"]))
             continue
         kept.append({**event, "impacted_resources": resources, "excluded_impacted_resources": len(out)})
@@ -479,19 +488,29 @@ def collect_subscription(client, subscription_id: str, collector: Collector) -> 
         "provider_registration_status": registration,
         "limitations": LIMITATIONS,
     }
-    boundary = scope.summary(excluded, (EVENT_KIND, RESOURCE_KIND), {})
-    # One entry per event that names the resource; the count is of distinct resources, like impacted_resources.
-    boundary["excluded_impacted_resources"] = len({arm_id_key(x["id"]) or _lower(x["name"])
-                                                   for x in excluded if x["kind"] == RESOURCE_KIND})
-    if not resources_known:
-        boundary["excluded_impacted_resources"] = None
-    if not (events_read and older_read):
-        boundary["excluded_events"] = None
+    # An event left by inclusions alone counts as not included.
+    boundary = scope.summary([{**x, "reason": NOT_INCLUDED} if x["reason"] == EVENT_NOT_INCLUDED else x
+                              for x in excluded], (EVENT_KIND, RESOURCE_KIND), {})
+
+    def distinct(left_out):
+        # One entry per event that names the resource; the count is of distinct resources, like impacted_resources.
+        return len({arm_id_key(x["id"]) or _lower(x["name"])
+                    for x in excluded if x["kind"] == RESOURCE_KIND and left_out(x["reason"])})
+
+    boundary["excluded_impacted_resources"] = distinct(lambda reason: reason not in OUT_OF_SCOPE_REASONS)
+    if "not_included_impacted_resources" in boundary:
+        boundary["not_included_impacted_resources"] = distinct(lambda reason: reason == NOT_INCLUDED)
+    for field, known in (("impacted_resources", resources_known), ("events", events_read and older_read)):
+        for prefix in ("excluded_", "not_included_"):
+            if not known and prefix + field in boundary:
+                boundary[prefix + field] = None
     summary = {
         **summarize(events, events_read, billing, lookback_days, older_read, not_found),
         "provider_registration_status": registration,
         **boundary,
     }
+    # Events left by inclusions alone are capped like not-included resources; write_evidence then has nothing to cap.
+    cap_not_included({"results": results, "summary": summary}, (NOT_INCLUDED, EVENT_NOT_INCLUDED))
     return results, summary
 
 

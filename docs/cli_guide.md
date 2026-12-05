@@ -53,7 +53,7 @@ paramify ksi                   # FedRAMP KSI coverage
 paramify doctor   [manifest]   # preflight: Python, CLIs/packages, manifest, upload
 paramify manifests             # discovered run manifests (manifests/*.yaml)
 paramify env      [-m manifest] # the variables a manifest needs; --write adds them to .env for testing
-paramify validate <manifest>   # validate a manifest without running
+paramify validate <manifest>   # validate a manifest without running; --structure skips the ${env:} values
 paramify run      <manifest>   # run it
 paramify runs                  # past runs under an output dir (newest first)
 paramify evidence <file>       # read one evidence file, or an issue-report sidecar
@@ -230,8 +230,11 @@ doesn't map yet. It never contains a value.
 
 - It lists what a run actually reads: the `${env:}` references the manifest
   maps its secrets to (`set-secret ... OKTA_PROD_TOKEN`, a token per target),
-  `${env:}` references in config values, and the passthrough variables of
-  the category and of `run.platforms` (optional). A required secret the
+  `${env:}` references in config values, pattern lists and target fields,
+  and the passthrough variables of the category and of `run.platforms`
+  (optional). A pattern list's variable is written commented out; left unset,
+  the list has no patterns, and the run notes that. A target field's variable
+  is required. A required secret the
   manifest does not map yet is listed apart, with how to map it
   (`paramify manifest set-secret`, or a line under a target's `secrets:`):
   a run stops on it whatever `.env` holds. A config field's own `env` name is not listed; the

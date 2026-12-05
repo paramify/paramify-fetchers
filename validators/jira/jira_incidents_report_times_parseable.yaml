@@ -1,0 +1,22 @@
+key: jira_incidents_report_times_parseable
+name: 'Jira Incidents: Detected and Reported Times Parseable'
+type: AUTOMATED
+role: configuration
+source: paramify
+statement: >-
+  No incident has a detected or reported time that could not be parsed, so the minutes from
+  detection to report can be measured (no detected_or_reported_time_unparseable finding). Applies
+  to the minutes_from_detection report rule. Counts the findings rollup, so it passes when no
+  incident was collected; jira_incident_findings_rollup_present proves the rollup was there to
+  read. Does NOT assert that any report was on time.
+regex: '"detected_or_reported_time_unparseable":\s*[1-9]'
+rules_summary: MATCH_COUNT EQUALS 0
+validation_rules:
+- regexOperation:
+    type: MATCH_COUNT
+  criteria: EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+evidence_sets:
+- EVD-JIRA-INCIDENT-POSTMORTEMS

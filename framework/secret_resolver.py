@@ -104,9 +104,12 @@ def is_partial_env_ref(value) -> bool:
 
 def view_runtime_value(field: Optional[dict]):
     """The value the runner uses for one api.effective_config() field, which shows a reference as written: the
-    reference resolved when it is the value, None when the runner refuses the field, else the value itself."""
+    reference resolved when it is the value, "" for a pattern list's reference holding no patterns, None when the
+    runner refuses the field, else the value itself."""
     if not field or field.get("reference_state") == "invalid":
         return None
+    if field.get("no_patterns"):
+        return ""
     if field.get("value_from_env"):
         try:
             return resolve(field["value"])
