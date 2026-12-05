@@ -10,6 +10,12 @@ schemas and the `paramify` CLI — not the internal code.
 
 ## [Unreleased]
 
+### Fixed
+
+- Azure Alert Rules and Activity Log Alerts report unknown processing-rule
+  coverage when an Azure Monitor list page omits its rules array or returns a
+  non-array value.
+
 ## [0.9.0-beta] - 2026-12-04
 ### Breaking
 
