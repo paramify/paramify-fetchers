@@ -19,7 +19,9 @@ secret value); the caller turns it into a ${env:VAR} reference via api.set_secre
 `kind == "patterns"` is a text area, one `pattern  # reason` per line (see
 patterns.to_lines). Its spec adds "prefixes", "bare" and "globs" (the field's grammar)
 and "note" (where the list comes from). get_value() is None while the text
-holds the patterns it opened with, else the list as manifest items.
+holds the patterns it opened with, else the list as manifest items. With
+"readonly" (a list read from a ${env:VAR} reference, whose patterns are in .env)
+it shows its value and get_value() is always None.
 """
 
 from __future__ import annotations
@@ -76,7 +78,8 @@ class FieldRow(Vertical):
             if spec.get("note"):
                 yield Label(spec["note"], classes="field-note")
             yield TextArea(spec.get("value") or "", placeholder=spec.get("placeholder", ""), soft_wrap=False,
-                           show_line_numbers=False, id="field-input", classes="patterns-input")
+                           show_line_numbers=False, read_only=bool(spec.get("readonly")), id="field-input",
+                           classes="patterns-input")
         elif kind == "bool":
             yield Switch(value=bool(spec.get("value")), id="field-input")
         elif kind == "select":
@@ -105,7 +108,7 @@ class FieldRow(Vertical):
             if value and not re.fullmatch(self.spec["pattern"], str(value)):
                 return [self.spec.get("pattern_help") or "isn't valid"]
             return []
-        if self.spec.get("kind") != "patterns":
+        if self.spec.get("kind") != "patterns" or self.spec.get("readonly"):
             return []
         items, shape = patterns.from_lines(self.query_one(TextArea).text)
         if shape or self.get_value() is None:
@@ -117,6 +120,8 @@ class FieldRow(Vertical):
     def get_value(self) -> Any:
         kind = self.spec.get("kind", "text")
         if kind == "patterns":
+            if self.spec.get("readonly"):
+                return None
             items = patterns.from_lines(self.query_one(TextArea).text)[0]
             if items == patterns.from_lines(self.spec.get("value") or "")[0]:
                 return None

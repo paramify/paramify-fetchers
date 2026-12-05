@@ -89,10 +89,12 @@ def _no_dotenv_from_the_working_tree(monkeypatch):
     `api.run` and `api.doctor` fill unset variables from `<root>/.env`. A
     developer's file often holds real tokens (CI never has one), and with the
     real repo root they would land in os.environ for every later test in the
-    process. For that root only, act as if there is none.
+    process. For that root only, act as if there is none. The empty assignments
+    a pattern-list reference reads start empty in every test too.
     """
-    from framework import api
+    from framework import api, patterns
 
+    monkeypatch.setattr(patterns, "_EMPTY_IN_DOTENV", frozenset())
     real = api.refresh_env
 
     def refresh_env(root):

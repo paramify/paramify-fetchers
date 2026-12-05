@@ -42,11 +42,11 @@ def test_an_emptied_list_stays_empty_only_while_the_category_lists_patterns():
 # The TUI form
 # --------------------------------------------------------------------------- #
 
-def _manifest(tmp_path: Path, own=None, use=USE, field="resource_exclusions") -> Path:
+def _manifest(tmp_path: Path, own=None, use=USE, field="resource_exclusions", platform=BOUNDARY) -> Path:
     m = api.init_manifest()
     api.set_output_dir(m, str(tmp_path / "evidence"))
     api.add_entry(m, use)
-    api.set_platform_config(m, "azure", "resource_exclusions", BOUNDARY)
+    api.set_platform_config(m, "azure", "resource_exclusions", platform)
     if own is not None:
         api.set_fetcher_config(m, use, field, own)
     path = tmp_path / "patterns-test.yaml"
@@ -54,7 +54,8 @@ def _manifest(tmp_path: Path, own=None, use=USE, field="resource_exclusions") ->
     return path
 
 
-def _edit(tmp_path: Path, own=None, text=None, save=True, use=USE, field="resource_exclusions"):
+def _edit(tmp_path: Path, own=None, text=None, save=True, use=USE, field="resource_exclusions", platform=BOUNDARY,
+          read_only=None):
     """Open the entry form, optionally replace the list's text, save; return what it showed and the saved manifest."""
     pytest.importorskip("textual", reason="TUI tests need the 'tui' extra")
     from textual.widgets import Label, TextArea
@@ -63,7 +64,7 @@ def _edit(tmp_path: Path, own=None, text=None, save=True, use=USE, field="resour
     from framework.tui.components.forms import FieldRow
     from framework.tui.modals import FormModal
 
-    path = _manifest(tmp_path, own, use, field)
+    path = _manifest(tmp_path, own, use, field, platform)
 
     async def main():
         app = FetcherApp(manifest_path=str(path), root_override=str(REPO_ROOT))
@@ -79,6 +80,8 @@ def _edit(tmp_path: Path, own=None, text=None, save=True, use=USE, field="resour
             [row] = [r for r in app.screen.query(FieldRow) if r.spec["key"] == field]
             area = row.query_one(TextArea)
             shown = area.text, [str(lb.render()) for lb in app.screen.query(Label)]
+            if read_only is not None:
+                read_only.append(area.read_only)
             if callable(text):
                 area.text = text(area.text)
             elif text is not None:
@@ -134,6 +137,99 @@ def test_a_reason_on_several_lines_reads_as_one_line_so_it_never_becomes_a_patte
     assert entry["scope_exclusions"] == [{"pattern": "staging", "reason": "Outside boundary"}, "qa"]
 
 
-def test_an_untouched_list_the_field_refuses_does_not_block_the_rest_of_the_form(tmp_path):
-    _, still_open, entry, _ = _edit(tmp_path, own="${env:SOME_LIST}")
+def test_a_referenced_list_shows_read_only_with_its_variable_and_a_save_keeps_it(tmp_path):
+    read_only: list = []
+    (text, labels), still_open, entry, _ = _edit(tmp_path, own="${env:SOME_LIST}", text=lambda t: t + "\nrg:x",
+                                                 read_only=read_only)
+    assert text == "${env:SOME_LIST}" and read_only == [True]
+    assert any("this entry reads ${env:SOME_LIST}: read-only here; edit SOME_LIST in .env" in lb for lb in labels)
     assert not still_open and entry == {"resource_exclusions": "${env:SOME_LIST}"}
+
+
+def test_an_inherited_referenced_list_shows_read_only_and_a_save_writes_nothing(tmp_path):
+    read_only: list = []
+    (text, labels), still_open, entry, platform = _edit(tmp_path, platform="${env:AZ_EXCL}", text="rg:x",
+                                                        read_only=read_only)
+    assert text == "${env:AZ_EXCL}" and read_only == [True]
+    assert any("inherits platforms.azure, which reads ${env:AZ_EXCL}: read-only here" in lb for lb in labels)
+    assert not still_open and entry == {} and platform["resource_exclusions"] == "${env:AZ_EXCL}"
+
+
+def test_an_emptied_list_stays_empty_while_the_category_list_is_a_reference():
+    m = api.init_manifest()
+    api.add_entry(m, USE)
+    api.set_platform_config(m, "azure", "resource_exclusions", "${env:AZ_EXCL}")
+    api.set_pattern_list(m, USE, "resource_exclusions", [], "azure")
+    assert m["run"]["fetchers"][0]["config"] == {"resource_exclusions": []}
+
+
+# --------------------------------------------------------------------------- #
+# .env: the TUI's validate reads a target variable kept only there, as the run does
+# --------------------------------------------------------------------------- #
+
+def _dotenv_root(tmp_path: Path, monkeypatch) -> tuple:
+    """A repo root whose .env alone holds the variable a target reads, and a manifest with that target."""
+    monkeypatch.setattr(api, "_FILLED_FROM_DOTENV", {})
+    monkeypatch.setenv("TUI_SUB", "x")  # set first, so the undo also removes what refresh_env sets
+    monkeypatch.delenv("TUI_SUB")
+    root = tmp_path / "repo"
+    root.mkdir()
+    for name in ("fetchers", "framework"):
+        (root / name).symlink_to(REPO_ROOT / name)
+    (root / ".env").write_text("TUI_SUB=00000000-0000-0000-0000-000000000001\n")
+    m = api.init_manifest()
+    api.set_output_dir(m, str(tmp_path / "evidence"))
+    api.add_entry(m, USE)
+    api.add_target(m, USE, {"subscription_id": "${env:TUI_SUB}"})
+    path = root / "refs.yaml"
+    api.dump_manifest(m, path, root)
+    # Without .env read first, validate refuses the target.
+    assert api.validate(api.read_manifest(path), root) == [
+        f"{USE} target[0]: subscription_id reads ${{env:TUI_SUB}}, which is unset or empty"]
+    return root, path
+
+
+def test_the_manifest_panel_reads_a_target_variable_kept_in_dotenv(tmp_path, monkeypatch):
+    pytest.importorskip("textual", reason="TUI tests need the 'tui' extra")
+    from framework.tui.app import FetcherApp
+    from framework.tui.screens.manifest import ManifestPanel
+
+    root, path = _dotenv_root(tmp_path, monkeypatch)
+
+    async def main():
+        app = FetcherApp(manifest_path=str(path), root_override=str(root))
+        async with app.run_test(size=SIZE) as pilot:
+            await pilot.pause()
+            await pilot.press("1")
+            await pilot.pause()
+            return list(app.screen.query_one(ManifestPanel)._errors)
+
+    assert asyncio.run(main()) == []
+
+
+def test_the_run_page_reads_a_target_variable_kept_in_dotenv_before_its_check(tmp_path, monkeypatch):
+    pytest.importorskip("textual", reason="TUI tests need the 'tui' extra")
+    from framework.tui.app import FetcherApp
+    from framework.tui.modals import ConfirmModal
+    from framework.tui.screens.run import RunPage
+
+    root, path = _dotenv_root(tmp_path, monkeypatch)
+    started: list = []
+    monkeypatch.setattr(RunPage, "_start_run", lambda self: started.append(True))
+
+    async def main():
+        app = FetcherApp(manifest_path=str(path), root_override=str(root))
+        async with app.run_test(size=SIZE) as pilot:
+            await pilot.pause()
+            await pilot.press("2")
+            await pilot.pause()
+            page = app.screen.query_one(RunPage)
+            # The panel's own check read .env already; the run page must not lean on it.
+            monkeypatch.delenv("TUI_SUB", raising=False)
+            api._FILLED_FROM_DOTENV.pop("TUI_SUB", None)
+            page.action_run_manifest()
+            await pilot.pause()
+            return isinstance(app.screen, ConfirmModal)
+
+    asked = asyncio.run(main())
+    assert (started, asked) == ([True], False)

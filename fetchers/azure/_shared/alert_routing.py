@@ -299,6 +299,9 @@ def collect_processing_rules(rest, subscription_id: str, now: datetime) -> dict:
     from arm_rest import list_all
 
     listed = list_all(
-        rest, f"/subscriptions/{subscription_id}/providers/Microsoft.AlertsManagement/actionRules", PROCESSING_RULE_API
+        rest,
+        f"/subscriptions/{subscription_id}/providers/Microsoft.AlertsManagement/actionRules",
+        PROCESSING_RULE_API,
+        require_value_array=True,
     )
     return {"rules": [processing_rule_record(r, now) for r in listed["items"]], "pages": listed["pages"]}

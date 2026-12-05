@@ -551,6 +551,18 @@ def test_validate_passes_once_an_assessment_is_set(tmp_path):
     assert api.validate(manifest, tmp_path) == []
 
 
+def test_structure_takes_an_assessment_reference_that_validate_names_as_unset(tmp_path, monkeypatch):
+    write_issue_report_fetcher(tmp_path)
+    monkeypatch.delenv("SCAN_ASSESSMENT", raising=False)
+    manifest = {"run": {"output_dir": str(tmp_path / "out"), "fetchers": [
+        {"use": "t_vuln_scan",
+         "config": {ASSESSMENT_ID_FIELD: "${env:SCAN_ASSESSMENT}", CLOSE_CYCLE_FIELD: "never"}}
+    ]}}
+    assert api.validate(manifest, tmp_path) == [
+        f"t_vuln_scan: {ASSESSMENT_ID_FIELD} reads ${{env:SCAN_ASSESSMENT}}, a reference unset in this environment"]
+    assert api.validate(manifest, tmp_path, structure=True) == []
+
+
 def test_validate_asks_for_a_close_policy(tmp_path):
     """No default: closing auto-closes the issues a cycle never saw, so whether a
     run closes is a fact about the customer, not something to guess."""
