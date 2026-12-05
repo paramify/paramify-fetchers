@@ -5,12 +5,13 @@ role: configuration
 source: community
 statement: >
   No backend setting that a routing rule or path rule uses connects unencrypted (HTTP or TCP), or
-  turns off certificate validation or the server name check (insecure_backend_settings_in_use is 0).
+  turns off certificate validation or the server name check (the summary's
+  insecure_backend_settings_in_use is 0).
   Unused settings are not judged. Shows how the gateway connects to its backends, not the backends'
-  own TLS configuration. Fails if the count appears other than exactly once. Does not check whether
+  own TLS configuration. Requires exactly one summary match. Does not check whether
   the collection run succeeded.
 
-regex: '"insecure_backend_settings_in_use":\s*(?<insecure_backend_settings_in_use>\d+)'
+regex: '"summary"\s*:\s*\{[^{}]*?"insecure_backend_settings_in_use"\s*:\s*(?<insecure_backend_settings_in_use>\d+)\s*[,}]'
 rules_summary: MATCH_COUNT EQUALS 1; MATCH_GROUP[1] EQUALS 0
 validation_rules:
   - regexOperation: { type: MATCH_COUNT }
