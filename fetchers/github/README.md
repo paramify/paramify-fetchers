@@ -451,7 +451,7 @@ reference is looked up once per run: `verified` (an issue, open or closed),
 `broken` (no such issue), or `unverified`, with a reason:
 `repository_not_readable`, `lookup_denied` (for example another
 organization's IP allow list; the run goes on), `lookup_failed` or
-`lookup_limit_reached`. Linear links are always `unverified` with
+`lookup_limit_reached`. Linear links default to `unverified` with
 `linear_not_looked_up`. A Markdown link is read by its destination, not its
 label, so `[#553](https://github.com/other/repo/pull/553)` is not read as
 `#553` in this repository. A pull request link, or a `#number` that turns out
@@ -462,6 +462,26 @@ work item and not a broken link. So
 verify. A pull request is traceable when a work item is verified, or when
 every section is filled. Bot-authored pull requests follow the same rule and
 are counted separately.
+
+### Optional Linear issue lookup
+
+Set `linear_workspace` to the workspace slug in matching Linear issue URLs and
+provide the optional fetcher secret `linear_access_token` as a Linear OAuth
+access token with read scope. When invoking the fetcher directly, use
+`GITHUB_PR_LINEAR_WORKSPACE` and `LINEAR_ACCESS_TOKEN`. Keep
+`include_change_records` enabled. Leave the workspace unset for the default
+behavior without Linear API calls.
+
+The fetcher queries only issue ID, identifier and canonical URL at
+`https://api.linear.app/graphql`. It checks that the identifier and workspace
+match the linked issue, then marks it `verified` and retains its UUID and URL.
+This verifies the issue identity. A linked pull request still uses the original
+description as the source of the relationship.
+
+The fetcher caches each lookup and limits a run to 200 Linear queries.
+A missing token, mismatched workspace, denied or incomplete response, or lookup
+limit leaves the link `unverified`. GitHub evidence collection continues and
+the token stays out of the artifact.
 
 ## Cost and run time
 

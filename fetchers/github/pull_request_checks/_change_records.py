@@ -14,7 +14,7 @@ TEMPLATE_PATHS = (".github/pull_request_template.md", ".github/PULL_REQUEST_TEMP
                   "docs/pull_request_template.md", "docs/PULL_REQUEST_TEMPLATE.md")
 COMMENT = re.compile(r"<!--.*?-->", re.S)
 HEADING = re.compile(r"^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$")
-LINEAR = re.compile(r"https?://linear\.app/[\w.-]+/issue/([A-Za-z][A-Za-z0-9]*-\d+)")
+LINEAR = re.compile(r"https?://linear\.app/([\w.-]+)/issue/([A-Za-z][A-Za-z0-9]*-\d+)(?![\w-])")
 MAX_LOOKUPS = 2000  # work-item lookups in one run; past this, links read as unverified
 
 
@@ -27,6 +27,9 @@ def check_settings(settings):
     """A problem with the change record settings, or None. Called before any API request."""
     if settings.get("include_change_records") and not parse_sections(settings.get("change_record_sections")):
         return "GITHUB_PR_CHANGE_RECORD_SECTIONS must name at least one heading when change records are on"
+    workspace = settings.get("linear_workspace", "")
+    if workspace and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", workspace):
+        return "GITHUB_PR_LINEAR_WORKSPACE must be the workspace slug from the Linear issue URL"
     return None
 
 
@@ -94,7 +97,7 @@ def link_destinations(text):
     return MD_REFERENCE_LINK.sub(" ", text)
 
 
-def work_item_refs(text, owner, repo, web_host):
+def work_item_refs(text, owner, repo, web_host, *, linear_workspaces=None):
     """References in the text, once each, full URLs before short forms: ("github", "owner/repo#n") for an issue
     link or #number,
     ("github_pull", "owner/repo#n") for a pull request link, and ("linear", "linear:KEY-n")."""
@@ -117,7 +120,9 @@ def work_item_refs(text, owner, repo, web_host):
                 refs.append((kind, ref))
         text = pattern.sub(" ", text)
     for match in LINEAR.finditer(text):
-        ref = f"linear:{match[1].upper()}"
+        ref = f"linear:{match[2].upper()}"
+        if linear_workspaces is not None:
+            linear_workspaces.setdefault(ref, set()).add(match[1].casefold())
         if ref not in seen:
             seen.add(ref)
             refs.append(("linear", ref))
@@ -142,8 +147,9 @@ class Verifier:
     lookup failed, or the lookup limit was reached. Only a lookup that fails outright is a run failure; a denied
     one is not, so one unreachable link does not stop the collection."""
 
-    def __init__(self, client):
+    def __init__(self, client, linear=None):
         self.client, self.cache, self.repos, self.lookups = client, {}, {}, 0
+        self.linear = linear
 
     def _repo_state(self, full):
         if full not in self.repos:
@@ -196,7 +202,7 @@ def read_template(client, full):
     return None, None
 
 
-def change_record(body, closing_refs, template, headings, owner, repo, host, verifier):
+def change_record(body, closing_refs, template, headings, owner, repo, host, verifier, linear=None):
     """The change record of one merged PR. Traceable when a work item is verified, or when every configured
     section is filled in (a standalone record). A #number or link that turns out to be a pull request is listed in
     pull_request_references, not as a work item: it is neither a work item nor a broken link."""
@@ -206,13 +212,16 @@ def change_record(body, closing_refs, template, headings, owner, repo, host, ver
     for ref in closing_refs or []:
         items.append({"ref": ref, "type": "github_issue", "source": "closing", "status": "verified", "state": None})
     known = {i["ref"] for i in items}
-    for kind, ref in work_item_refs(strip_template(body, template), owner, repo, host):
+    workspaces = {} if linear is not None else None
+    refs = work_item_refs(strip_template(body, template), owner, repo, host, linear_workspaces=workspaces)
+    for kind, ref in refs:
         if ref in known:
             continue
         known.add(ref)
         if kind == "linear":
-            items.append({"ref": ref, "type": "linear", "source": "description", "status": "unverified",
-                          "reason": "linear_not_looked_up"})
+            result = (linear.check(ref.split(":", 1)[1], workspaces[ref]) if linear is not None else
+                      {"status": "unverified", "reason": "linear_not_looked_up"})
+            items.append({"ref": ref, "type": "linear", "source": "description", **result})
             continue
         if kind == "github_pull":
             # A pull request link names a pull request by its URL: no lookup is needed to know it is not an issue.
