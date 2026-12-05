@@ -1,5 +1,5 @@
 name: github_pull_request_checks
-version: 0.4.0
+version: 0.5.0
 description: >-
   How changes reached each repository's default branch in a recent window:
   every merged pull request with its approvals and check results (and, when
@@ -118,8 +118,8 @@ config_schema:
       description text itself is not kept. Work items are issues it closes,
       GitHub issue links and #numbers (each looked up: verified; broken when no
       such issue exists; unverified, with a reason, when the repository cannot
-      be read or the lookup is denied or fails), and Linear issue links (always
-      unverified). A pull request link, or a #number that is a pull request,
+      be read or the lookup is denied or fails), and Linear issue links (optionally looked up in a
+      configured workspace). A pull request link, or a #number that is a pull request,
       is listed under pull_request_references, not as a work item. Markdown
       links are read by their destination, not their label. A denied lookup does not
       stop the run. A pull request is traceable with a verified work item, or
@@ -135,7 +135,22 @@ config_schema:
       `Description,Steps to validate,Related work`. Matching ignores case and a
       trailing colon. Required when include_change_records is on.
 
-secrets: []
+  linear_workspace:
+    type: string
+    required: false
+    env: GITHUB_PR_LINEAR_WORKSPACE
+    description: >-
+      Workspace slug from Linear issue URLs. With include_change_records and
+      a read-only Linear OAuth token, verify issue identifiers in this
+      workspace. Leave unset to report Linear links without querying Linear.
+
+secrets:
+  - name: linear_access_token
+    env: LINEAR_ACCESS_TOKEN
+    required: false
+    description: >-
+      Linear OAuth access token with read scope for the configured workspace.
+      Used only for issue identity lookups at api.linear.app.
 
 ksis:
   - KSI-CMT-LMC

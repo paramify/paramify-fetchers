@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """How changes reached each default branch in a window: merged pull requests with their reviews and checks, and direct pushes."""
 
+import os
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -10,6 +11,7 @@ from github_client import iso, run, to_epoch  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _change_records as cr  # noqa: E402
+from _linear_lookup import LinearLookup  # noqa: E402
 
 NAME = "github_pull_request_checks"
 CONFIG = {
@@ -21,6 +23,7 @@ CONFIG = {
     "include_linked_issues": ("GITHUB_PR_INCLUDE_LINKED_ISSUES", False),
     "include_change_records": ("GITHUB_PR_INCLUDE_CHANGE_RECORDS", False),
     "change_record_sections": ("GITHUB_PR_CHANGE_RECORD_SECTIONS", ""),
+    "linear_workspace": ("GITHUB_PR_LINEAR_WORKSPACE", ""),
 }
 REVIEWS_PAGE, CONTEXTS_PAGE, ASSOCIATED_PAGE, LINKED_PAGE = 50, 100, 5, 10
 # Issues a merged PR closes: linked by a closing keyword or from the Development sidebar. Needs Issues: read,
@@ -376,7 +379,7 @@ def add_change_records(client, owner, name, prs, records, config, record, verifi
     for pr, r in zip(prs, records):
         if r["collected"]:
             r["change_record"] = cr.change_record(pr.get("body"), pr.get("linked_issues"), template, headings,
-                                                  owner, name, host, verifier)
+                                                  owner, name, host, verifier, verifier.linear)
 
 
 check_settings = cr.check_settings
@@ -469,7 +472,11 @@ def redact(records, config):
 def collect(client, org, repos, config):
     since_dt = datetime.now(timezone.utc) - timedelta(days=config["days_back"])
     since = since_dt.timestamp()
-    verifier = cr.Verifier(client) if config["include_change_records"] else None
+    verifier = None
+    if config["include_change_records"]:
+        workspace = config.get("linear_workspace")
+        linear = LinearLookup(workspace, os.environ.get("LINEAR_ACCESS_TOKEN", "").strip()) if workspace else None
+        verifier = cr.Verifier(client, linear)
     records = [repo_record(client, org["login"], repo, since, config, verifier) for repo in repos]
     redact(records, config)
     return {

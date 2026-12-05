@@ -10,6 +10,12 @@ schemas and the `paramify` CLI — not the internal code.
 
 ## [Unreleased]
 
+### Added
+
+- **GitHub pull request checks 0.5.0** optionally verify Linear issue identities in one configured workspace
+  using a read-only Linear OAuth token. Failed, denied and mismatched lookups remain unverified and GitHub
+  collection continues. Runs without a configured Linear workspace keep the previous behavior.
+
 ### Fixed
 
 - **Azure Monitor alert rules 0.5.2 and Activity Log Alerts 0.6.1** read a list page that omits its `value`

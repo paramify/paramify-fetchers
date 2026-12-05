@@ -775,6 +775,107 @@ def test_change_records_read_link_destinations(fake, monkeypatch, tmp_path):
     assert ev["summary"]["merged_with_broken_work_item_link"] == 0
 
 
+def test_change_records_verify_linear_with_a_scoped_read_only_query(fake, monkeypatch, tmp_path):
+    first, second, mixed = (pr(n, 2) for n in range(1, 4))
+    issue_url = "https://linear.app/example/issue/ABC-42/sample"
+    first["body"] = filled(steps="", related=f"[ABC-42]({issue_url})")
+    second["body"] = filled(steps="", related=issue_url)
+    mixed["body"] = filled(steps="", related=issue_url + " https://linear.app/other/issue/ABC-42")
+    fake(change_routes([first, second, mixed]))
+    calls = []
+    issue_id = "12345678-1234-1234-1234-123456789abc"
+
+    def post(url, **kwargs):
+        calls.append((url, kwargs))
+        response = requests.Response()
+        response.status_code = 200
+        response._content = json.dumps({"data": {"issue": {
+            "id": issue_id, "identifier": "ABC-42", "url": issue_url
+        }}}).encode()
+        return response
+
+    monkeypatch.setattr(requests, "post", post)
+    code, evidence, _ = run_fetcher(
+        "pull_request_checks", monkeypatch, tmp_path,
+        GITHUB_PR_INCLUDE_CHANGE_RECORDS="true", GITHUB_PR_CHANGE_RECORD_SECTIONS=SECTIONS,
+        GITHUB_PR_LINEAR_WORKSPACE="example", LINEAR_ACCESS_TOKEN="test-linear-token",
+    )
+    assert code == 0
+    assert len(calls) == 1
+    url, request = calls[0]
+    assert url == "https://api.linear.app/graphql"
+    assert request["headers"] == {"Authorization": "Bearer test-linear-token"}
+    assert request["json"]["variables"] == {"id": "ABC-42"}
+    assert request["json"]["query"] == "query VerifyIssue($id: String!) { issue(id: $id) { id identifier url } }"
+    assert request["allow_redirects"] is False
+    records = {row["number"]: row["change_record"] for row in evidence["repositories"][0]["pull_requests"]}
+    assert records[1]["work_items"] == records[2]["work_items"] == [{
+        "ref": "linear:ABC-42", "type": "linear", "source": "description",
+        "status": "verified", "linear_issue_id": issue_id, "url": issue_url,
+    }]
+    assert records[1]["traceable_by"] == records[2]["traceable_by"] == "verified_work_item"
+    assert records[3]["work_items"][0]["reason"] == "linear_workspace_mismatch"
+    assert not records[3]["traceable"]
+    assert evidence["summary"]["merged_with_broken_work_item_link"] == 0
+    assert evidence["summary"]["merged_with_unverified_work_item_link"] == 1
+    assert "test-linear-token" not in json.dumps(evidence)
+
+
+@pytest.mark.parametrize(("status", "payload", "reason"), [
+    (403, {}, "lookup_denied"),
+    (429, {}, "lookup_failed"),
+    (302, {}, "lookup_failed"),
+    (200, {"errors": [{"message": "not visible"}], "data": {"issue": None}}, "lookup_failed"),
+    (200, {"data": {"issue": None}}, "linear_issue_unconfirmed"),
+    (200, {"data": {"issue": {
+        "id": "12345678-1234-1234-1234-123456789abc", "identifier": "ABC-42",
+        "url": "https://linear.app/other/issue/ABC-42",
+    }}}, "linear_workspace_mismatch"),
+])
+def test_linear_lookup_retains_unverified_responses(monkeypatch, status, payload, reason):
+    response = requests.Response()
+    response.status_code = status
+    response._content = json.dumps(payload).encode()
+    monkeypatch.setattr(requests, "post", lambda *args, **kwargs: response)
+    lookup = MODS["pull_request_checks"].LinearLookup("example", "fake-token")
+    assert lookup.check("ABC-42", {"example"}) == {"status": "unverified", "reason": reason}
+
+
+def test_linear_lookup_with_missing_secret_or_other_workspace_makes_no_request(monkeypatch):
+    def unexpected(*args, **kwargs):
+        pytest.fail("unexpected Linear request")
+
+    monkeypatch.setattr(requests, "post", unexpected)
+    lookup = MODS["pull_request_checks"].LinearLookup("example", "")
+    assert lookup.check("ABC-42", {"example"})["reason"] == "linear_lookup_not_configured"
+    assert lookup.check("ABC-42", {"other"})["reason"] == "linear_workspace_mismatch"
+
+
+def test_linear_lookup_caches_denied_links_without_blocking_another_issue(monkeypatch):
+    calls = []
+
+    def post(url, **kwargs):
+        identifier = kwargs["json"]["variables"]["id"]
+        calls.append(identifier)
+        response = requests.Response()
+        if identifier == "ABC-1":
+            response.status_code = 403
+        else:
+            response.status_code = 200
+            response._content = json.dumps({"data": {"issue": {
+                "id": "12345678-1234-1234-1234-123456789abc", "identifier": identifier,
+                "url": f"https://linear.app/example/issue/{identifier}",
+            }}}).encode()
+        return response
+
+    monkeypatch.setattr(requests, "post", post)
+    lookup = MODS["pull_request_checks"].LinearLookup("example", "fake-token")
+    assert lookup.check("ABC-1", {"example"})["reason"] == "lookup_denied"
+    assert lookup.check("ABC-1", {"example"})["reason"] == "lookup_denied"
+    assert lookup.check("ABC-2", {"example"})["status"] == "verified"
+    assert calls == ["ABC-1", "ABC-2"]
+
+
 def test_change_records_without_a_template_still_catch_empty_sections(fake, monkeypatch, tmp_path):
     p = pr(1, 2)
     p["body"] = filled(steps="  ")
