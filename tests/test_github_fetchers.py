@@ -36,6 +36,7 @@ def _load(name):
 
 
 MODS = {name: _load(name) for name in FETCHERS}
+cr = sys.modules["_change_records"]  # loaded by the pull_request_checks fetcher
 gc = sys.modules["github_client"]
 API = "https://api.github.test"
 ORG = "acme"
@@ -739,6 +740,39 @@ def test_change_records_count_untraceable_merges(fake, monkeypatch, tmp_path):
     assert "Rotate the key" not in text and "Ran the check" not in text  # the description is not kept
     # Each issue is looked up once per run.
     assert sum(1 for p, _ in f.calls if p == f"repos/{ORG}/app/issues/12") == 1
+
+
+def test_markdown_links_are_read_by_destination_not_label():
+    refs = cr.work_item_refs(
+        "Upstream: [#553](https://github.com/other-org/fetchers/pull/553) and "
+        "[#7743](https://github.com/other-org/tool/issues/7743 \"title\"), "
+        "![shot](https://github.com/other-org/tool/issues/8), [#9][r1], #12\n"
+        "[r1]: https://github.com/other-org/tool/issues/9\n"
+        "[ABC-42](https://linear.app/example/issue/abc-42/title)", ORG, "app", "github.com")
+    assert refs == [("github", "other-org/tool#7743"), ("github", "other-org/tool#8"), ("github", "other-org/tool#9"),
+                    ("github_pull", "other-org/fetchers#553"), ("github", f"{ORG}/app#12"), ("linear", "linear:ABC-42")]
+
+
+def test_change_records_read_link_destinations(fake, monkeypatch, tmp_path):
+    p = pr(1, 2)
+    web = cr.web_host(API)
+    p["body"] = filled(related=f"[#553](https://{web}/other-org/fetchers/pull/553), "
+                               f"[#5](https://{web}/other-org/tool/issues/5)")
+    routes = change_routes([p])
+    routes["repos/other-org/tool"] = {"name": "tool"}
+    routes["repos/other-org/tool/issues/5"] = (403, {"message": "The organization has an IP allow list enabled."})
+    f = fake(routes)
+    code, ev, _ = run_fetcher("pull_request_checks", monkeypatch, tmp_path, GITHUB_PR_INCLUDE_CHANGE_RECORDS="true",
+                              GITHUB_PR_CHANGE_RECORD_SECTIONS=SECTIONS)
+    assert code == 0
+    record = ev["repositories"][0]["pull_requests"][0]["change_record"]
+    assert record["pull_request_references"] == [{"ref": "other-org/fetchers#553", "source": "description",
+                                                  "state": None}]
+    assert [(i["ref"], i["status"], i.get("reason")) for i in record["work_items"]] == [
+        ("other-org/tool#5", "unverified", "lookup_denied")]
+    # The labels are not read as #numbers in this repository, and a pull request link needs no lookup.
+    assert not any(c.startswith(f"repos/{ORG}/app/issues/") or "fetchers" in c for c, _ in f.calls)
+    assert ev["summary"]["merged_with_broken_work_item_link"] == 0
 
 
 def test_change_records_without_a_template_still_catch_empty_sections(fake, monkeypatch, tmp_path):

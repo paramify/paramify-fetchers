@@ -452,8 +452,11 @@ reference is looked up once per run: `verified` (an issue, open or closed),
 `repository_not_readable`, `lookup_denied` (for example another
 organization's IP allow list; the run goes on), `lookup_failed` or
 `lookup_limit_reached`. Linear links are always `unverified` with
-`linear_not_looked_up`. A `#number` that is a pull request is listed under
-`pull_request_references`: it is not a work item and not a broken link. So
+`linear_not_looked_up`. A Markdown link is read by its destination, not its
+label, so `[#553](https://github.com/other/repo/pull/553)` is not read as
+`#553` in this repository. A pull request link, or a `#number` that turns out
+to be a pull request, is listed under `pull_request_references`: it is not a
+work item and not a broken link. So
 `merged_with_broken_work_item_link` lists links to fix, and
 `merged_with_unverified_work_item_link` lists links that need another way to
 verify. A pull request is traceable when a work item is verified, or when

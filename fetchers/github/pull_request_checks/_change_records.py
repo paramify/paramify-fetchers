@@ -81,28 +81,46 @@ def strip_template(body, template):
                      if re.sub(r"\s+", " ", line).strip() not in keep)
 
 
+# Markdown links. The destination is what the link points to; the label is display text, often a bare "#553"
+# that names an issue or pull request in another repository. So a link is read by its destination only.
+MD_INLINE_LINK = re.compile(r"!?\[(?:[^\[\]]|\[[^\]]*\])*\]\(\s*<?([^()\s<>]+)>?(?:\s+(?:\"[^\"]*\"|'[^']*'))?\s*\)")
+MD_REFERENCE_LINK = re.compile(r"!?\[(?:[^\[\]]|\[[^\]]*\])*\]\[[^\]]*\]")
+
+
+def link_destinations(text):
+    """The text with each inline Markdown link replaced by its destination and each reference-style link's label
+    removed (its definition line, "[id]: url", stays and is read as a bare URL)."""
+    text = MD_INLINE_LINK.sub(lambda m: f" {m[1]} ", text)
+    return MD_REFERENCE_LINK.sub(" ", text)
+
+
 def work_item_refs(text, owner, repo, web_host):
-    """Work-item references in the text: ("github", "owner/repo#n") and ("linear", "linear:KEY-n"), in order, once each."""
+    """References in the text, once each, full URLs before short forms: ("github", "owner/repo#n") for an issue
+    link or #number,
+    ("github_pull", "owner/repo#n") for a pull request link, and ("linear", "linear:KEY-n")."""
     host = re.escape(web_host)
     patterns = [
-        (re.compile(rf"https?://{host}/([\w.-]+)/([\w.-]+)/issues/(\d+)"), lambda m: f"{m[1]}/{m[2]}#{m[3]}"),
-        (re.compile(r"(?<![\w/.-])([\w.-]+)/([\w.-]+)#(\d+)\b"), lambda m: f"{m[1]}/{m[2]}#{m[3]}"),
-        (re.compile(r"(?<![\w/&#])#(\d+)\b"), lambda m: f"{owner}/{repo}#{m[1]}"),
+        ("github", re.compile(rf"https?://{host}/([\w.-]+)/([\w.-]+)/issues/(\d+)"), lambda m: f"{m[1]}/{m[2]}#{m[3]}"),
+        ("github_pull", re.compile(rf"https?://{host}/([\w.-]+)/([\w.-]+)/pulls?/(\d+)"),
+         lambda m: f"{m[1]}/{m[2]}#{m[3]}"),
+        ("github", re.compile(r"(?<![\w/.-])([\w.-]+)/([\w.-]+)#(\d+)\b"), lambda m: f"{m[1]}/{m[2]}#{m[3]}"),
+        ("github", re.compile(r"(?<![\w/&#])#(\d+)\b"), lambda m: f"{owner}/{repo}#{m[1]}"),
     ]
     refs, seen = [], set()
+    text = link_destinations(text)
     # Full URLs first, then remove them so their path is not read again as a short reference.
-    for pattern, build in patterns:
+    for kind, pattern, build in patterns:
         for match in pattern.finditer(text):
-            ref = ("github", build(match))
+            ref = build(match)
             if ref not in seen:
                 seen.add(ref)
-                refs.append(ref)
+                refs.append((kind, ref))
         text = pattern.sub(" ", text)
     for match in LINEAR.finditer(text):
-        ref = ("linear", f"linear:{match[1].upper()}")
+        ref = f"linear:{match[1].upper()}"
         if ref not in seen:
             seen.add(ref)
-            refs.append(ref)
+            refs.append(("linear", ref))
     return refs
 
 
@@ -195,6 +213,10 @@ def change_record(body, closing_refs, template, headings, owner, repo, host, ver
         if kind == "linear":
             items.append({"ref": ref, "type": "linear", "source": "description", "status": "unverified",
                           "reason": "linear_not_looked_up"})
+            continue
+        if kind == "github_pull":
+            # A pull request link names a pull request by its URL: no lookup is needed to know it is not an issue.
+            pulls.append({"ref": ref, "source": "description", "state": None})
             continue
         result = verifier.check(ref)
         if result["status"] == "pull_request":
