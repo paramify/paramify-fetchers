@@ -45,9 +45,13 @@ schemas and the `paramify` CLI — not the internal code.
 - **`github_pull_request_checks` 0.4.0: change records on merged pull requests.** With
   `include_change_records`, each merged pull request reports which `change_record_sections` it filled in (an
   unchanged template prompt reads as not filled) and the work items it links, closing or not: GitHub issues are
-  looked up and read as verified, broken or unverified, and Linear links as unverified. A pull request is
-  traceable with a verified work item or with every section filled; the summary counts untraceable merges, split
-  by human and bot authors, and merges with broken or unverified links. The description text is not kept.
+  looked up and read as verified, broken (no such issue) or unverified, and Linear links as unverified. A
+  `#number` that is a pull request is listed under `pull_request_references`, not as a broken link. A lookup
+  another organization denies (for example with an IP allow list) leaves that link unverified and the run
+  continues. A pull request is traceable with a verified work item or with every section filled; the summary
+  counts untraceable merges, split by human and bot authors, merges with broken links, merges with unverified
+  links (with `unverified_work_item_links_by_reason`) and merges that reference pull requests. The description
+  text is not kept.
 - **`azure_asset_inventory` and `azure_defender_vulnerability_report`: an Azure inventory and scan-report pair.** Both
   use `id_scheme: azure-resource-id`, so Paramify can link each Defender vulnerability finding to its Inventory item.
   - `azure_asset_inventory` (`kind: inventory`) lists every Resource Graph resource in a subscription, one record each

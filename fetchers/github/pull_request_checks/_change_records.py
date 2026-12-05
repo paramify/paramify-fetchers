@@ -112,39 +112,58 @@ def web_host(api_url):
     return "github.com" if host == "api.github.com" else host
 
 
+# Why a work-item link could not be verified. Each needs a different follow-up, so each is counted on its own.
+UNVERIFIED_REASONS = ("linear_not_looked_up", "lookup_denied", "repository_not_readable", "lookup_failed",
+                      "lookup_limit_reached")
+
+
 class Verifier:
-    """Looks up each GitHub reference once: verified (an issue), broken (no such issue, or a pull request),
-    or unverified (the repository cannot be read, or the lookup limit was reached)."""
+    """Looks up each GitHub reference once. The result is verified (an issue, open or closed), pull_request (the
+    number is a pull request, not a work item), broken (no such issue), or unverified with a reason: the
+    repository cannot be read, the lookup was denied (for example by another organization's IP allow list), the
+    lookup failed, or the lookup limit was reached. Only a lookup that fails outright is a run failure; a denied
+    one is not, so one unreachable link does not stop the collection."""
 
     def __init__(self, client):
         self.client, self.cache, self.repos, self.lookups = client, {}, {}, 0
 
-    def _repo_readable(self, full):
+    def _repo_state(self, full):
         if full not in self.repos:
             self.lookups += 1
-            found, _ = self.client.lookup(f"repos/{full}")
-            self.repos[full] = found
+            self.repos[full] = self.client.probe(f"repos/{full}")[0]
         return self.repos[full]
 
     def check(self, ref):
         if ref in self.cache:
             return self.cache[ref]
         full, number = ref.rsplit("#", 1)
-        if self.lookups >= MAX_LOOKUPS:
-            result = {"status": "unverified", "reason": "lookup limit reached"}
-        elif not self._repo_readable(full):
-            result = {"status": "unverified", "reason": "repository not readable"}
+        repo = self._repo_state(full) if full in self.repos or self.lookups < MAX_LOOKUPS else None
+        if repo is None:
+            result = {"status": "unverified", "reason": "lookup_limit_reached"}
+        elif repo != "found":
+            result = {"status": "unverified", "reason": {"not_found": "repository_not_readable",
+                                                         "denied": "lookup_denied"}.get(repo, "lookup_failed")}
+        elif self.lookups >= MAX_LOOKUPS:
+            result = {"status": "unverified", "reason": "lookup_limit_reached"}
         else:
             self.lookups += 1
-            found, issue = self.client.lookup(f"repos/{full}/issues/{number}")
-            if not found:
-                result = {"status": "broken", "reason": "no such issue"}
+            state, issue = self.client.probe(f"repos/{full}/issues/{number}")
+            if state == "not_found":
+                result = {"status": "broken", "reason": "no_such_issue"}
+            elif state == "denied":
+                result = {"status": "unverified", "reason": "lookup_denied"}
+            elif state != "found":
+                result = {"status": "unverified", "reason": "lookup_failed"}
             elif (issue or {}).get("pull_request"):
-                result = {"status": "broken", "reason": "a pull request, not an issue"}
+                result = {"status": "pull_request", "state": _state(issue)}
             else:
-                result = {"status": "verified", "state": str((issue or {}).get("state") or "").upper() or None}
+                result = {"status": "verified", "state": _state(issue)}
         self.cache[ref] = result
         return result
+
+
+def _state(issue):
+    return str((issue or {}).get("state") or "").upper() or None
 
 
 def read_template(client, full):
@@ -161,10 +180,11 @@ def read_template(client, full):
 
 def change_record(body, closing_refs, template, headings, owner, repo, host, verifier):
     """The change record of one merged PR. Traceable when a work item is verified, or when every configured
-    section is filled in (a standalone record)."""
+    section is filled in (a standalone record). A #number or link that turns out to be a pull request is listed in
+    pull_request_references, not as a work item: it is neither a work item nor a broken link."""
     sections = section_states(body, template, headings)
     complete = all(state == "filled" for state in sections.values())
-    items = []
+    items, pulls = [], []
     for ref in closing_refs or []:
         items.append({"ref": ref, "type": "github_issue", "source": "closing", "status": "verified", "state": None})
     known = {i["ref"] for i in items}
@@ -174,14 +194,19 @@ def change_record(body, closing_refs, template, headings, owner, repo, host, ver
         known.add(ref)
         if kind == "linear":
             items.append({"ref": ref, "type": "linear", "source": "description", "status": "unverified",
-                          "reason": "Linear links are not looked up"})
+                          "reason": "linear_not_looked_up"})
+            continue
+        result = verifier.check(ref)
+        if result["status"] == "pull_request":
+            pulls.append({"ref": ref, "source": "description", "state": result.get("state")})
         else:
-            items.append({"ref": ref, "type": "github_issue", "source": "description", **verifier.check(ref)})
+            items.append({"ref": ref, "type": "github_issue", "source": "description", **result})
     verified = any(i["status"] == "verified" for i in items)
     return {
         "sections": sections,
         "sections_complete": complete,
         "work_items": items,
+        "pull_request_references": pulls,
         "verified_work_item": verified,
         "traceable": verified or complete,
         "traceable_by": "verified_work_item" if verified else "standalone_record" if complete else None,

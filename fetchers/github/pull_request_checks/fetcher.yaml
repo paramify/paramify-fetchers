@@ -116,12 +116,14 @@ config_schema:
       section counts as filled when it holds text other than the template's own
       prompts; empty, absent and unchanged sections show as such. The
       description text itself is not kept. Work items are issues it closes,
-      GitHub issue links and #numbers (each looked up: verified, broken when no
-      such issue exists or it is a pull request, unverified when the repository
-      cannot be read), and Linear issue links (always unverified). A pull
-      request is traceable with a verified work item, or with every section
-      filled. Needs Issues: read, and Contents: read for the template. Off by
-      default; while off, the change record fields read null.
+      GitHub issue links and #numbers (each looked up: verified; broken when no
+      such issue exists; unverified, with a reason, when the repository cannot
+      be read or the lookup is denied or fails), and Linear issue links (always
+      unverified). A #number that is a pull request is listed under
+      pull_request_references, not as a work item. A denied lookup does not
+      stop the run. A pull request is traceable with a verified work item, or
+      with every section filled. Needs Issues: read, and Contents: read for the
+      template. Off by default; while off, the change record fields read null.
   change_record_sections:
     type: string
     required: false

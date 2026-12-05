@@ -448,10 +448,17 @@ the other places GitHub looks); without one, only empty and absent sections
 are caught. Work items are the issues the pull request closes, GitHub issue
 links and `#numbers` in the description, and Linear issue links. Each GitHub
 reference is looked up once per run: `verified` (an issue, open or closed),
-`broken` (no such issue, or a pull request), or `unverified` (the repository
-cannot be read). Linear links are always `unverified`. A pull request is
-traceable when a work item is verified, or when every section is filled.
-Bot-authored pull requests follow the same rule and are counted separately.
+`broken` (no such issue), or `unverified`, with a reason:
+`repository_not_readable`, `lookup_denied` (for example another
+organization's IP allow list; the run goes on), `lookup_failed` or
+`lookup_limit_reached`. Linear links are always `unverified` with
+`linear_not_looked_up`. A `#number` that is a pull request is listed under
+`pull_request_references`: it is not a work item and not a broken link. So
+`merged_with_broken_work_item_link` lists links to fix, and
+`merged_with_unverified_work_item_link` lists links that need another way to
+verify. A pull request is traceable when a work item is verified, or when
+every section is filled. Bot-authored pull requests follow the same rule and
+are counted separately.
 
 ## Cost and run time
 

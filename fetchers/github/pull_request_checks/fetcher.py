@@ -390,9 +390,18 @@ CHANGE_LISTS = {
     "merged_with_broken_work_item_link": lambda r: any(i["status"] == "broken" for i in r["change_record"]["work_items"]),
     "merged_with_unverified_work_item_link": lambda r: any(i["status"] == "unverified"
                                                            for i in r["change_record"]["work_items"]),
-    "merged_with_unverifiable_work_item_link": lambda r: any(i["status"] != "verified"
-                                                             for i in r["change_record"]["work_items"]),
+    "merged_with_pull_request_reference": lambda r: bool(r["change_record"]["pull_request_references"]),
 }
+
+
+def unverified_by_reason(repos):
+    """Unverified work-item links in the collected repositories' PRs, counted by why they could not be verified."""
+    counts = dict.fromkeys(cr.UNVERIFIED_REASONS, 0)
+    for pr in (p for repo in repos for p in repo.get("pull_requests") or []):
+        for item in (pr.get("change_record") or {}).get("work_items") or []:
+            if item["status"] == "unverified":
+                counts[item["reason"]] = counts.get(item["reason"], 0) + 1
+    return counts
 
 
 def change_record_lists(done, changes):
@@ -429,6 +438,7 @@ def summarize(records, linked_issues=False, change_records=False):
         if linked_issues else None,
         "change_records_collected": bool(change_records),
         **{key: sum(len(r[key] or []) for r in done) if change_records else None for key in CHANGE_LISTS},
+        "unverified_work_item_links_by_reason": unverified_by_reason(done) if change_records else None,
         "repositories_with_untraceable_merges": [r["repository"] for r in done if r.get("merged_without_change_record")]
         if change_records else None,
         "repositories_without_pull_request_template": [r["repository"] for r in done
