@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
@@ -32,6 +33,29 @@ RULE = {"id": f"{RG}/providers/Microsoft.Insights/metricAlerts/r1", "name": "r1"
 SUPPRESS_ALL = {"id": f"{RG}/providers/Microsoft.AlertsManagement/actionRules/apr", "name": "apr",
                 "properties": {"enabled": True, "scopes": [RG], "actions": [{"actionType": "RemoveAllActionGroups"}]}}
 SUPPRESSION_FIELDS = rules_fetcher.SUPPRESSION_FIELDS
+
+
+@pytest.mark.parametrize("malformed_page", [{}, {"value": None}, {"value": {}}])
+@pytest.mark.parametrize("page_number", [1, 2])
+def test_malformed_processing_rule_page_is_unreadable(monkeypatch, malformed_page, page_number):
+    import arm_rest
+
+    pages = iter(
+        ([{"value": [], "nextLink": "next-page"}] if page_number == 2 else []) + [malformed_page]
+    )
+    monkeypatch.setattr(arm_rest, "get_json", lambda *_: next(pages))
+    with pytest.raises(ValueError, match=f"no value array on page {page_number}"):
+        routing.collect_processing_rules(object(), "s1", datetime.now(timezone.utc))
+
+
+def test_processing_rule_pages_read_explicit_empty_array(monkeypatch):
+    import arm_rest
+
+    pages = iter([{"value": [], "nextLink": "next-page"}, {"value": []}])
+    monkeypatch.setattr(arm_rest, "get_json", lambda *_: next(pages))
+    assert routing.collect_processing_rules(object(), "s1", datetime.now(timezone.utc)) == {
+        "rules": [], "pages": 2,
+    }
 
 
 def _run(monkeypatch, tmp_path, processing, refuse_processing=False, rule=RULE, alerts_registration="registered"):
