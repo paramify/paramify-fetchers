@@ -12,9 +12,11 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
-- Azure Alert Rules and Activity Log Alerts report unknown processing-rule
-  coverage when an Azure Monitor list page omits its rules array or returns a
-  non-array value.
+- **Azure Monitor alert rules 0.5.2 and Activity Log Alerts 0.6.1** read a list page that omits its `value`
+  array, or returns a null or non-array `value`, as a failed read, on the first page or a later one. Processing
+  rules then report unknown suppression; the alert rule lists (alert rules only) and the action group list (both
+  fetchers) are reported as not read, and the run fails, instead of counting zero. A page with an empty `value`
+  array still counts as zero.
 
 ## [0.9.0-beta] - 2026-12-04
 ### Breaking

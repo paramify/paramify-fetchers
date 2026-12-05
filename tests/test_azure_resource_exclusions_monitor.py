@@ -77,7 +77,7 @@ def run_alert_rules_reads(monkeypatch, tmp_path, patterns, extra_rules=(), proce
     monkeypatch.setattr(m, "credential", lambda: object())
     monkeypatch.setattr(m, "provider_registration_status", lambda *a: "registered")
     monkeypatch.setattr(m, "arm_rest_client", lambda cred: object())
-    def list_all(rest, path, api):
+    def list_all(rest, path, api, **_):
         if refuse_rules and path.endswith("metricAlerts"):
             raise PermissionError("(AuthorizationFailed) 403")
         return {"items": rules if path.endswith("metricAlerts") else [], "pages": 1}

@@ -236,7 +236,9 @@ def main() -> int:
                     continue
                 listed = collector.guard(
                     f"{path} list",
-                    lambda path=path, api=api: list_all(rest, f"/subscriptions/{subscription_id}/providers/{path}", api),
+                    lambda path=path, api=api: list_all(
+                        rest, f"/subscriptions/{subscription_id}/providers/{path}", api, require_value_array=True
+                    ),
                 )
                 unread = unread or listed is None
                 read["alert_rules"] = read["alert_rules"] and listed is not None

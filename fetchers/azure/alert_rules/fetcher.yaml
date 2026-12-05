@@ -1,5 +1,5 @@
 name: azure_alert_rules
-version: 0.5.1
+version: 0.5.2
 description: >-
   Shows every metric, log search and smart detector alert rule and whether
   each one actually reaches a person.
