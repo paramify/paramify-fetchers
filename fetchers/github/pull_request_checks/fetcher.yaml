@@ -1,10 +1,10 @@
 name: github_pull_request_checks
-version: 0.3.0
+version: 0.4.0
 description: >-
   How changes reached each repository's default branch in a recent window:
   every merged pull request with its approvals and check results (and, when
-  asked for, the issues it closes), and every commit that arrived without a
-  pull request.
+  asked for, the issues it closes and its change record), and every commit
+  that arrived without a pull request.
 category: github
 
 supports_targets: true
@@ -105,6 +105,35 @@ config_schema:
       it GitHub refuses the pull request query and the repository is not
       collected. Off by default, so existing tokens keep working; while off,
       the linked-issue fields read null.
+  include_change_records:
+    type: boolean
+    required: false
+    default: false
+    env: GITHUB_PR_INCLUDE_CHANGE_RECORDS
+    description: >-
+      Report each merged pull request's change record: which of the
+      change_record_sections it filled in, and the work items it links. A
+      section counts as filled when it holds text other than the template's own
+      prompts; empty, absent and unchanged sections show as such. The
+      description text itself is not kept. Work items are issues it closes,
+      GitHub issue links and #numbers (each looked up: verified; broken when no
+      such issue exists; unverified, with a reason, when the repository cannot
+      be read or the lookup is denied or fails), and Linear issue links (always
+      unverified). A pull request link, or a #number that is a pull request,
+      is listed under pull_request_references, not as a work item. Markdown
+      links are read by their destination, not their label. A denied lookup does not
+      stop the run. A pull request is traceable with a verified work item, or
+      with every section filled. Needs Issues: read, and Contents: read for the
+      template. Off by default; while off, the change record fields read null.
+  change_record_sections:
+    type: string
+    required: false
+    env: GITHUB_PR_CHANGE_RECORD_SECTIONS
+    description: >-
+      Comma-separated markdown headings of the pull request template that a
+      standalone change record must fill in, such as
+      `Description,Steps to validate,Related work`. Matching ignores case and a
+      trailing colon. Required when include_change_records is on.
 
 secrets: []
 
@@ -118,9 +147,9 @@ evidence_set:
   instructions: >-
     Script: github/pull_request_checks/fetcher.py. Per repository, pull
     requests merged into the default branch within days_back: approvals
-    (latest review per reviewer, author excluded, bots marked), merger,
-    labels, check outcomes on the merged head, and failed or missing required
-    checks. `direct_pushes` lists commits on the default branch's first-parent
-    line that no pull request into that branch merged. The window is by commit
-    date. A window over the configured maximums fails as truncated. With
-    include_linked_issues, each pull request lists the issues it closes.
+    (author excluded, bots marked), merger, labels, check outcomes on the
+    merged head, and failed or missing required checks. `direct_pushes` lists
+    default-branch commits that no pull request merged. A window over the
+    configured maximums fails as truncated. Options: include_linked_issues
+    lists the issues each pull request closes; include_change_records reports
+    the template sections each one filled and verifies its work-item links.

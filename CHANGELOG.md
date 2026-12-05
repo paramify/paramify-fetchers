@@ -52,6 +52,17 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`github_pull_request_checks` 0.4.0: change records on merged pull requests.** With
+  `include_change_records`, each merged pull request reports which `change_record_sections` it filled in (an
+  unchanged template prompt reads as not filled) and the work items it links, closing or not: GitHub issues are
+  looked up and read as verified, broken (no such issue) or unverified, and Linear links as unverified. A
+  pull request link, or a `#number` that is a pull request, is listed under `pull_request_references`, not as a
+  broken link. Markdown links are read by their destination, so a `#553` label on a link to another repository
+  is not read as `#553` in this one. A lookup another organization denies (for example with an IP allow list)
+  leaves that link unverified and the run continues. A pull request is traceable with a verified work item or with every section filled; the summary
+  counts untraceable merges, split by human and bot authors, merges with broken links, merges with unverified
+  links (with `unverified_work_item_links_by_reason`) and merges that reference pull requests. The description
+  text is not kept.
 - **Istio encryption coverage with deployment-supplied exceptions.** Preserve raw workload enrollment
   and port policy observations and evaluate exact, optional exceptions supplied by the deployment owner.
 - **Pattern lists and target fields take `${env:VAR}`, so a manifest can name no resource.** Values that identify

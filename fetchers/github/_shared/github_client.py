@@ -355,6 +355,25 @@ class GitHubClient:
             return False, None
         return True, resp.json()
 
+    def probe(self, path: str, params: Optional[dict] = None) -> Tuple[str, Any]:
+        """(state, body) for an object that may be out of the token's reach, such as an issue in another
+        organization. state is "found" (body set), "not_found" (404 or 410), "denied" (403 or 451 that is not a
+        rate limit, for example an organization's IP allow list; not recorded as a failure, and GitHub's message is
+        kept in last_message), or "failed" (recorded, as in lookup)."""
+        resp, error = self._send(self._url(path), params)
+        if resp is None:
+            self.fail(f"GET {path}", "RequestError", error or "", "target_unreachable")
+            return "failed", None
+        if resp.status_code in (404, 410):
+            return "not_found", None
+        if resp.status_code in (403, 451) and not _rate_limited(resp):
+            self.last_message = _message(resp)
+            return "denied", None
+        if resp.status_code >= 300:
+            self._classify(path, resp)
+            return "failed", None
+        return "found", resp.json()
+
     def get(self, path: str, params: Optional[dict] = None) -> Any:
         """A single object. Any non-2xx is a failure, known state or not."""
         state, body = self.read(path, params)

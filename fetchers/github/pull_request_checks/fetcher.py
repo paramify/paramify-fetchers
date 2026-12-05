@@ -8,6 +8,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "_shared"))
 from github_client import iso, run, to_epoch  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _change_records as cr  # noqa: E402
+
 NAME = "github_pull_request_checks"
 CONFIG = {
     "days_back": ("GITHUB_PR_DAYS_BACK", 30),
@@ -16,6 +19,8 @@ CONFIG = {
     "include_titles": ("GITHUB_PR_INCLUDE_TITLES", True),
     "include_commit_messages": ("GITHUB_PR_INCLUDE_COMMIT_MESSAGES", True),
     "include_linked_issues": ("GITHUB_PR_INCLUDE_LINKED_ISSUES", False),
+    "include_change_records": ("GITHUB_PR_INCLUDE_CHANGE_RECORDS", False),
+    "change_record_sections": ("GITHUB_PR_CHANGE_RECORD_SECTIONS", ""),
 }
 REVIEWS_PAGE, CONTEXTS_PAGE, ASSOCIATED_PAGE, LINKED_PAGE = 50, 100, 5, 10
 # Issues a merged PR closes: linked by a closing keyword or from the Development sidebar. Needs Issues: read,
@@ -29,7 +34,7 @@ query($owner: String!, $name: String!, $branch: String!, $first: Int!, $after: S
                  first: $first, after: $after) {
       pageInfo { hasNextPage endCursor }
       nodes {
-        number title updatedAt mergedAt headRefOid
+        number title updatedAt mergedAt headRefOid%s
         mergeCommit { oid }
         author { login __typename }
         mergedBy { login __typename }
@@ -66,9 +71,10 @@ FAILED = {"failure", "timed_out", "cancelled", "action_required", "startup_failu
 PASSED = {"success", "neutral", "skipped"}
 
 
-def pull_requests_query(linked_issues):
-    """The merged pull requests query, with each PR's linked issues when asked for."""
-    return PULL_REQUESTS % (REVIEWS_PAGE, LINKED_ISSUES if linked_issues else "", CONTEXTS_PAGE)
+def pull_requests_query(linked_issues, bodies=False):
+    """The merged pull requests query, with each PR's linked issues, and its description, when asked for."""
+    return PULL_REQUESTS % (" body" if bodies else "", REVIEWS_PAGE,
+                            LINKED_ISSUES if linked_issues or bodies else "", CONTEXTS_PAGE)
 
 
 def linked_issue_refs(node):
@@ -176,6 +182,7 @@ def pr_from_graphql(node):
         "reviews": rest_reviews(reviews.get("nodes") or []) if complete(reviews) else None,
         "checks": rest_checks(contexts.get("nodes") or []) if checks_ok else None,
         "linked_issues": linked, "linked_issue_count": linked_count,
+        **({"body": node.get("body") or ""} if "body" in node else {}),
     }
 
 
@@ -231,10 +238,10 @@ def pr_record(client, base, pr, required):
     }
 
 
-def merged_pull_requests(client, owner, name, branch, since, cap, linked_issues=False):
+def merged_pull_requests(client, owner, name, branch, since, cap, linked_issues=False, bodies=False):
     """Merged PRs into `branch` since `since`, newest first, stopping at the window. (items, truncated)"""
     # Merging updates a PR, so every PR merged in the window was updated in it; the walk stops at the first older one.
-    nodes = client.graphql_nodes(f"GraphQL pullRequests repos/{owner}/{name}", pull_requests_query(linked_issues),
+    nodes = client.graphql_nodes(f"GraphQL pullRequests repos/{owner}/{name}", pull_requests_query(linked_issues, bodies),
                                  {"owner": owner, "name": name, "branch": branch},
                                  lambda d: ((d.get("repository") or {}).get("pullRequests")),
                                  until=lambda n: (to_epoch(n.get("updatedAt")) or since) < since)
@@ -308,16 +315,24 @@ def direct_pushes(client, owner, name, branch, since, merge_shas, cap):
     return pushed, len(seen) > cap
 
 
-def repo_record(client, org, repo, since, config):
+def repo_record(client, org, repo, since, config, verifier=None):
     name, branch = repo["name"], repo.get("default_branch")
     base = f"repos/{org}/{name}"
     record = {"repository": name, "default_branch": branch}
-    linked = config["include_linked_issues"]
-    prs, prs_truncated = merged_pull_requests(client, org, name, branch, since, config["max_pull_requests"], linked)
+    linked, changes = config["include_linked_issues"], config["include_change_records"]
+    prs, prs_truncated = merged_pull_requests(client, org, name, branch, since, config["max_pull_requests"], linked,
+                                              changes)
     if prs is None:
         return {**record, "collected": False}
     required = required_checks(client, base, branch)
     records = [pr_record(client, base, pr, required) for pr in prs]
+    if changes:
+        add_change_records(client, org, name, prs, records, config, record, verifier)
+    if not linked:
+        # Closing references were read for the change records only; the linked-issue fields stay off.
+        for r in records:
+            if r["collected"]:
+                r.update(linked_issues=None, linked_issue_count=None)
     pushes, pushes_truncated = direct_pushes(client, org, name, branch, since,
                                              {p.get("merge_commit_sha") for p in prs}, config["max_commits"])
     if pushes is None:
@@ -343,6 +358,7 @@ def repo_record(client, org, repo, since, config):
         "merged_without_linked_issue": [r["number"] for r in done if not r["linked_issue_count"]] if linked else None,
         "merged_without_linked_issue_human_authored": [
             r["number"] for r in done if not r["linked_issue_count"] and not r["author_is_bot"]] if linked else None,
+        **change_record_lists(done, changes),
         "direct_pushes": pushes,
         "truncated": prs_truncated or pushes_truncated,
         "pull_requests": records,
@@ -350,7 +366,51 @@ def repo_record(client, org, repo, since, config):
     return record
 
 
-def summarize(records, linked_issues=False):
+def add_change_records(client, owner, name, prs, records, config, record, verifier):
+    """Each collected PR's change record, from its description and closing references. The text is not kept."""
+    full = f"{owner}/{name}"
+    path, template = cr.read_template(client, full)
+    record["pull_request_template"] = path
+    headings = cr.parse_sections(config["change_record_sections"])
+    host = cr.web_host(client.api_url)
+    for pr, r in zip(prs, records):
+        if r["collected"]:
+            r["change_record"] = cr.change_record(pr.get("body"), pr.get("linked_issues"), template, headings,
+                                                  owner, name, host, verifier)
+
+
+check_settings = cr.check_settings
+
+CHANGE_LISTS = {
+    "merged_without_change_record": lambda r: not r["change_record"]["traceable"],
+    "merged_without_change_record_human_authored": lambda r: not r["change_record"]["traceable"]
+    and not r["author_is_bot"],
+    "merged_without_change_record_bot_authored": lambda r: not r["change_record"]["traceable"] and r["author_is_bot"],
+    "merged_without_work_item_link": lambda r: not r["change_record"]["work_items"],
+    "merged_with_broken_work_item_link": lambda r: any(i["status"] == "broken" for i in r["change_record"]["work_items"]),
+    "merged_with_unverified_work_item_link": lambda r: any(i["status"] == "unverified"
+                                                           for i in r["change_record"]["work_items"]),
+    "merged_with_pull_request_reference": lambda r: bool(r["change_record"]["pull_request_references"]),
+}
+
+
+def unverified_by_reason(repos):
+    """Unverified work-item links in the collected repositories' PRs, counted by why they could not be verified."""
+    counts = dict.fromkeys(cr.UNVERIFIED_REASONS, 0)
+    for pr in (p for repo in repos for p in repo.get("pull_requests") or []):
+        for item in (pr.get("change_record") or {}).get("work_items") or []:
+            if item["status"] == "unverified":
+                counts[item["reason"]] = counts.get(item["reason"], 0) + 1
+    return counts
+
+
+def change_record_lists(done, changes):
+    """Per repository, the PR numbers in each change record finding; null when change records are off."""
+    return {key: [r["number"] for r in done if "change_record" in r and test(r)] if changes else None
+            for key, test in CHANGE_LISTS.items()}
+
+
+def summarize(records, linked_issues=False, change_records=False):
     done = [r for r in records if r["collected"]]
 
     def total(key):
@@ -376,6 +436,14 @@ def summarize(records, linked_issues=False):
         "merged_without_linked_issue_human_authored": linked_total("merged_without_linked_issue_human_authored"),
         "repositories_with_unlinked_merges": [r["repository"] for r in done if r.get("merged_without_linked_issue")]
         if linked_issues else None,
+        "change_records_collected": bool(change_records),
+        **{key: sum(len(r[key] or []) for r in done) if change_records else None for key in CHANGE_LISTS},
+        "unverified_work_item_links_by_reason": unverified_by_reason(done) if change_records else None,
+        "repositories_with_untraceable_merges": [r["repository"] for r in done if r.get("merged_without_change_record")]
+        if change_records else None,
+        "repositories_without_pull_request_template": [r["repository"] for r in done
+                                                       if not r.get("pull_request_template")]
+        if change_records else None,
         "direct_pushes": total("direct_pushes"),
         "repositories_with_direct_pushes": [r["repository"] for r in done if r["direct_pushes"]],
         "repositories_with_unreviewed_merges": [r["repository"] for r in done if r["merged_without_approval"]],
@@ -401,14 +469,15 @@ def redact(records, config):
 def collect(client, org, repos, config):
     since_dt = datetime.now(timezone.utc) - timedelta(days=config["days_back"])
     since = since_dt.timestamp()
-    records = [repo_record(client, org["login"], repo, since, config) for repo in repos]
+    verifier = cr.Verifier(client) if config["include_change_records"] else None
+    records = [repo_record(client, org["login"], repo, since, config, verifier) for repo in repos]
     redact(records, config)
     return {
         "metadata": {"window_start": iso(since)},
-        "summary": summarize(records, config["include_linked_issues"]),
+        "summary": summarize(records, config["include_linked_issues"], config["include_change_records"]),
         "repositories": records,
     }
 
 
 if __name__ == "__main__":
-    sys.exit(run(NAME, collect, CONFIG))
+    sys.exit(run(NAME, collect, CONFIG, check=check_settings))

@@ -10,6 +10,7 @@ tests pin each verdict.
 
 from __future__ import annotations
 
+import base64
 import importlib.util
 import json
 import sys
@@ -35,6 +36,7 @@ def _load(name):
 
 
 MODS = {name: _load(name) for name in FETCHERS}
+cr = sys.modules["_change_records"]  # loaded by the pull_request_checks fetcher
 gc = sys.modules["github_client"]
 API = "https://api.github.test"
 ORG = "acme"
@@ -181,6 +183,9 @@ def graphql_from_rest(routes, query, variables):
         for n in nodes:
             if isinstance(n, tuple):
                 return n
+        if " body" in query:
+            for n, p in zip(nodes, page["nodes"]):
+                n["body"] = p.get("body")
         if "closingIssuesReferences" in query:
             for n, p in zip(nodes, page["nodes"]):
                 refs = [r.rsplit("#", 1) for r in p.get("linked_issues") or []]
@@ -617,6 +622,171 @@ def test_linked_issues_count_merges_that_close_none(fake, monkeypatch, tmp_path)
     assert s["linked_issues_collected"] is True
     assert (s["merged_without_linked_issue"], s["merged_without_linked_issue_human_authored"]) == (2, 1)
     assert s["repositories_with_unlinked_merges"] == ["app"]
+
+
+# --- pull_request_checks: change records -------------------------------------------
+
+PR_TEMPLATE = """## Description
+<!-- What changed and why -->
+Describe the change.
+
+## Steps to validate
+- [ ] Tested locally
+
+## Related work
+Link the issue, such as #123, or say why a small fix needs none.
+"""
+SECTIONS = "Description,Steps to validate,Related work"
+
+
+def filled(description="Rotate the key.", steps="Ran the check: passed.", related="Small fix, no issue needed."):
+    return f"## Description\n{description}\n\n## Steps to validate\n{steps}\n\n## Related work\n{related}\n"
+
+
+def change_routes(pulls):
+    routes = pr_routes(pulls, {}, {})
+    base = f"repos/{ORG}/app"
+    routes[base] = {"name": "app"}
+    routes[f"{base}/contents/.github/pull_request_template.md"] = {
+        "encoding": "base64", "content": base64.b64encode(PR_TEMPLATE.encode()).decode()}
+    routes[f"{base}/issues/12"] = {"number": 12, "state": "open"}
+    routes[f"{base}/issues/99"] = {"number": 99, "state": "closed", "pull_request": {"url": "x"}}
+    return routes
+
+
+def test_change_records_are_off_by_default_and_read_no_description(fake, monkeypatch, tmp_path):
+    f = fake(change_routes([pr(1, 2)]))
+    code, ev, _ = run_fetcher("pull_request_checks", monkeypatch, tmp_path)
+    assert code == 0 and not any(" body" in q for q in f.queries)
+    s, r = ev["summary"], ev["repositories"][0]
+    assert s["change_records_collected"] is False and s["merged_without_change_record"] is None
+    assert r["merged_without_change_record"] is None and "change_record" not in r["pull_requests"][0]
+
+
+def test_change_records_need_section_headings(fake, monkeypatch, tmp_path):
+    f = fake(change_routes([pr(1, 2)]))
+    monkeypatch.setenv("FETCHER_STATUS_FILE", str(tmp_path / "status.json"))
+    for k, v in {"GITHUB_ORG": ORG, "GITHUB_TOKEN": "t", "GITHUB_API_URL": API, "EVIDENCE_DIR": str(tmp_path),
+                 "GITHUB_PR_INCLUDE_CHANGE_RECORDS": "true"}.items():
+        monkeypatch.setenv(k, v)
+    pc = MODS["pull_request_checks"]
+    assert gc.run(pc.NAME, pc.collect, pc.CONFIG, check=pc.check_settings) == 1
+    assert json.loads((tmp_path / "status.json").read_text())["code"] == "bad_config" and f.calls == []
+
+
+def test_change_records_count_untraceable_merges(fake, monkeypatch, tmp_path):
+    standalone, linked, untouched, to_pr, linear, bot, closing, private, denied = (pr(n, 2) for n in range(1, 10))
+    standalone["body"] = filled()
+    linked["body"] = filled(description="Describe the change.", related="Part of #12")
+    untouched["body"] = PR_TEMPLATE
+    to_pr["body"] = filled(steps="- [ ] Tested locally", related="See #77 and #99")
+    linear["body"] = filled(steps="", related="https://linear.app/example/issue/abc-42/title")
+    bot.update(body="", user={"login": "renovate[bot]", "type": "Bot"})
+    closing.update(body="", linked_issues=[f"{ORG}/app#12"])
+    private["body"] = filled(related="other/secret#3")
+    denied["body"] = filled(related="Upstream: other-org/tool#5")
+    routes = change_routes([standalone, linked, untouched, to_pr, linear, bot, closing, private, denied])
+    # Another organization's IP allow list refuses the issue lookup: the link is unverified, the run goes on.
+    routes["repos/other-org/tool"] = {"name": "tool"}
+    routes["repos/other-org/tool/issues/5"] = (403, {"message": "The organization has an IP allow list enabled."})
+    f = fake(routes)
+    code, ev, _ = run_fetcher("pull_request_checks", monkeypatch, tmp_path, GITHUB_PR_INCLUDE_CHANGE_RECORDS="true",
+                              GITHUB_PR_CHANGE_RECORD_SECTIONS=SECTIONS)
+    assert code == 0 and any(" body" in q for q in f.queries)
+    r = ev["repositories"][0]
+    by = {p["number"]: p["change_record"] for p in r["pull_requests"]}
+    assert by[1]["traceable_by"] == "standalone_record" and by[1]["work_items"] == []
+    assert by[2]["traceable_by"] == "verified_work_item" and by[2]["sections"]["Description"] == "template"
+    assert by[2]["work_items"] == [{"ref": f"{ORG}/app#12", "type": "github_issue", "source": "description",
+                                    "status": "verified", "state": "OPEN"}]
+    # An untouched template is not filled in, and its example #123 is not read as a link.
+    assert set(by[3]["sections"].values()) == {"template"} and by[3]["work_items"] == []
+    assert by[4]["sections"]["Steps to validate"] == "template"
+    assert by[4]["work_items"] == [{"ref": f"{ORG}/app#77", "type": "github_issue", "source": "description",
+                                    "status": "broken", "reason": "no_such_issue"}]
+    # A #number that is a pull request is listed apart: neither a work item nor a broken link.
+    assert by[4]["pull_request_references"] == [{"ref": f"{ORG}/app#99", "source": "description", "state": "CLOSED"}]
+    assert by[5]["sections"]["Steps to validate"] == "empty"
+    assert by[5]["work_items"] == [{"ref": "linear:ABC-42", "type": "linear", "source": "description",
+                                    "status": "unverified", "reason": "linear_not_looked_up"}]
+    assert set(by[6]["sections"].values()) == {"absent"} and by[6]["traceable"] is False
+    assert by[7]["traceable_by"] == "verified_work_item" and by[7]["work_items"][0]["source"] == "closing"
+    # A complete record stands alone even when its link cannot be verified.
+    assert by[8]["traceable_by"] == "standalone_record"
+    assert by[8]["work_items"][0] | {"ref": None} == {"ref": None, "type": "github_issue", "source": "description",
+                                                     "status": "unverified", "reason": "repository_not_readable"}
+    assert by[9]["work_items"][0]["status"] == "unverified" and by[9]["work_items"][0]["reason"] == "lookup_denied"
+    assert ev["metadata"]["api_failures"] == [] and ev["metadata"]["partial_failure"] is False
+    assert r["pull_request_template"] == ".github/pull_request_template.md"
+    assert r["merged_without_change_record"] == [3, 4, 5, 6]
+    assert r["merged_without_change_record_human_authored"] == [3, 4, 5]
+    assert r["merged_without_change_record_bot_authored"] == [6]
+    assert r["merged_with_broken_work_item_link"] == [4]
+    assert r["merged_with_unverified_work_item_link"] == [5, 8, 9]
+    assert r["merged_with_pull_request_reference"] == [4]
+    s = ev["summary"]
+    assert s["change_records_collected"] is True
+    assert (s["merged_without_change_record"], s["merged_without_change_record_human_authored"],
+            s["merged_without_change_record_bot_authored"]) == (4, 3, 1)
+    assert (s["merged_with_broken_work_item_link"], s["merged_with_unverified_work_item_link"],
+            s["merged_with_pull_request_reference"]) == (1, 3, 1)
+    assert s["unverified_work_item_links_by_reason"] == {
+        "linear_not_looked_up": 1, "lookup_denied": 1, "repository_not_readable": 1, "lookup_failed": 0,
+        "lookup_limit_reached": 0}
+    assert s["repositories_with_untraceable_merges"] == ["app"] and s["repositories_without_pull_request_template"] == []
+    # Closing references read for the change record leave the linked-issue fields off.
+    assert r["merged_without_linked_issue"] is None and r["pull_requests"][0]["linked_issues"] is None
+    text = json.dumps(ev)
+    assert "Rotate the key" not in text and "Ran the check" not in text  # the description is not kept
+    # Each issue is looked up once per run.
+    assert sum(1 for p, _ in f.calls if p == f"repos/{ORG}/app/issues/12") == 1
+
+
+def test_markdown_links_are_read_by_destination_not_label():
+    refs = cr.work_item_refs(
+        "Upstream: [#553](https://github.com/other-org/fetchers/pull/553) and "
+        "[#7743](https://github.com/other-org/tool/issues/7743 \"title\"), "
+        "![shot](https://github.com/other-org/tool/issues/8), [#9][r1], #12\n"
+        "[r1]: https://github.com/other-org/tool/issues/9\n"
+        "[ABC-42](https://linear.app/example/issue/abc-42/title)", ORG, "app", "github.com")
+    assert refs == [("github", "other-org/tool#7743"), ("github", "other-org/tool#8"), ("github", "other-org/tool#9"),
+                    ("github_pull", "other-org/fetchers#553"), ("github", f"{ORG}/app#12"), ("linear", "linear:ABC-42")]
+
+
+def test_change_records_read_link_destinations(fake, monkeypatch, tmp_path):
+    p = pr(1, 2)
+    web = cr.web_host(API)
+    p["body"] = filled(related=f"[#553](https://{web}/other-org/fetchers/pull/553), "
+                               f"[#5](https://{web}/other-org/tool/issues/5)")
+    routes = change_routes([p])
+    routes["repos/other-org/tool"] = {"name": "tool"}
+    routes["repos/other-org/tool/issues/5"] = (403, {"message": "The organization has an IP allow list enabled."})
+    f = fake(routes)
+    code, ev, _ = run_fetcher("pull_request_checks", monkeypatch, tmp_path, GITHUB_PR_INCLUDE_CHANGE_RECORDS="true",
+                              GITHUB_PR_CHANGE_RECORD_SECTIONS=SECTIONS)
+    assert code == 0
+    record = ev["repositories"][0]["pull_requests"][0]["change_record"]
+    assert record["pull_request_references"] == [{"ref": "other-org/fetchers#553", "source": "description",
+                                                  "state": None}]
+    assert [(i["ref"], i["status"], i.get("reason")) for i in record["work_items"]] == [
+        ("other-org/tool#5", "unverified", "lookup_denied")]
+    # The labels are not read as #numbers in this repository, and a pull request link needs no lookup.
+    assert not any(c.startswith(f"repos/{ORG}/app/issues/") or "fetchers" in c for c, _ in f.calls)
+    assert ev["summary"]["merged_with_broken_work_item_link"] == 0
+
+
+def test_change_records_without_a_template_still_catch_empty_sections(fake, monkeypatch, tmp_path):
+    p = pr(1, 2)
+    p["body"] = filled(steps="  ")
+    routes = change_routes([p])
+    del routes[f"repos/{ORG}/app/contents/.github/pull_request_template.md"]
+    fake(routes)
+    _, ev, _ = run_fetcher("pull_request_checks", monkeypatch, tmp_path, GITHUB_PR_INCLUDE_CHANGE_RECORDS="true",
+                           GITHUB_PR_CHANGE_RECORD_SECTIONS=SECTIONS)
+    r = ev["repositories"][0]
+    assert r["pull_request_template"] is None
+    assert r["pull_requests"][0]["change_record"]["sections"]["Steps to validate"] == "empty"
+    assert ev["summary"]["repositories_without_pull_request_template"] == ["app"]
 
 
 def test_a_window_beyond_the_maximum_fails_as_truncated(fake, monkeypatch, tmp_path):
@@ -1783,6 +1953,23 @@ def test_empty_and_unparseable_bodies(fake):
     client.read("err")
     assert "<html>Bad Gateway</html>" in client.failures[1]["message"]
     assert client.paginate("ok")[0] == "failed" and client.failures[2]["type"] == "InvalidJSON"
+
+
+def test_probe_reports_a_denied_lookup_without_failing(fake):
+    far = str(int(time.time()) + 100000)
+    client = client_for(fake, {"gone": (404, {"message": "Not Found"}), "obj": {"a": 1},
+                               "walled": (403, {"message": "The organization has an IP allow list enabled."}),
+                               "legal": (451, {"message": "Repository access blocked"}),
+                               "boom": (500, {"message": "x"}),
+                               "limited": (403, {"message": "API rate limit exceeded"},
+                                           {"X-RateLimit-Remaining": "0", "X-RateLimit-Reset": far})})
+    assert client.probe("obj") == ("found", {"a": 1})
+    assert client.probe("gone") == ("not_found", None)
+    assert client.probe("walled") == ("denied", None) and "IP allow list" in client.last_message
+    assert client.probe("legal") == ("denied", None) and client.failures == []
+    assert client.probe("boom") == ("failed", None) and client.failures[-1]["type"] == "HTTP 500"
+    # A rate limit is not a denial: it fails the run as before.
+    assert client.probe("limited") == ("failed", None) and len(client.failures) == 2
 
 
 def test_lookup_and_get_on_states(fake):
