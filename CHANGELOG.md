@@ -43,6 +43,9 @@ schemas and the `paramify` CLI — not the internal code.
   every host.
 
 ### Added
+
+- **Istio encryption coverage with deployment-supplied exceptions.** Preserve raw workload enrollment
+  and port policy observations and evaluate exact, optional exceptions supplied by the deployment owner.
 - **Pattern lists and target fields take `${env:VAR}`, so a manifest can name no resource.** Values that identify
   an environment, such as subscription ids, resource groups and tags, can live in `.env`, and the manifest is safe
   to publish.
@@ -241,6 +244,9 @@ schemas and the `paramify` CLI — not the internal code.
   0.8.0; `azure_front_door_origins` 0.8.3 → 0.9.0.
 
 ### Fixed
+- **Istio encryption coverage** requires a STRICT mesh default and current Kubernetes controller
+  UIDs before approving workload exceptions. The collection summary follows the raw assessment so
+  text Validators can distinguish it from similarly named fields in nested configuration.
 
 - **Azure Monitor alert rules 0.5.1.** Always attempt the processing-rule read. The artifact still reports provider registration. A refused list leaves suppression unknown instead of treating the list as empty.
 - **Sentinel incident completeness** (`azure_sentinel_incidents` 0.4.1) compares ARM and Log Analytics incident IDs
