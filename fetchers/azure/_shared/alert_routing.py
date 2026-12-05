@@ -271,7 +271,12 @@ def tri_state(values: Iterable[Optional[bool]]) -> Optional[bool]:
 def collect_action_groups(rest, subscription_id: str) -> dict:
     from arm_rest import list_all
 
-    listed = list_all(rest, f"/subscriptions/{subscription_id}/providers/Microsoft.Insights/actionGroups", ACTION_GROUP_API)
+    listed = list_all(
+        rest,
+        f"/subscriptions/{subscription_id}/providers/Microsoft.Insights/actionGroups",
+        ACTION_GROUP_API,
+        require_value_array=True,
+    )
     return {"groups": [action_group_record(g) for g in listed["items"]], "pages": listed["pages"]}
 
 
