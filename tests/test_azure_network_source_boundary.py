@@ -209,7 +209,7 @@ def test_alert_sources_keep_foreign_group_reference_without_read(
         monkeypatch.setattr(
             native,
             "list_all",
-            lambda client, path, api: {
+            lambda client, path, api, **_: {
                 "items": [raw] if path.endswith("/metricAlerts") else [],
                 "pages": 1,
             },

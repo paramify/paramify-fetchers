@@ -58,6 +58,68 @@ def test_processing_rule_pages_read_explicit_empty_array(monkeypatch):
     }
 
 
+def _pages(page_number, last):
+    """Page 1 alone, or an explicit empty page 1 that links to page 2."""
+    return iter(([{"value": [], "nextLink": "next-page"}] if page_number == 2 else []) + [last])
+
+
+@pytest.mark.parametrize("malformed_page", [{}, {"value": None}, {"value": {}}])
+@pytest.mark.parametrize("page_number", [1, 2])
+def test_malformed_action_group_page_is_unreadable(monkeypatch, malformed_page, page_number):
+    import arm_rest
+
+    pages = _pages(page_number, malformed_page)
+    monkeypatch.setattr(arm_rest, "get_json", lambda *_: next(pages))
+    with pytest.raises(ValueError, match=f"no value array on page {page_number}"):
+        routing.collect_action_groups(object(), "s1")
+
+
+def test_action_group_pages_read_explicit_empty_array(monkeypatch):
+    import arm_rest
+
+    pages = _pages(2, {"value": []})
+    monkeypatch.setattr(arm_rest, "get_json", lambda *_: next(pages))
+    assert routing.collect_action_groups(object(), "s1") == {"groups": [], "pages": 2}
+
+
+def _run_with_rule_pages(monkeypatch, tmp_path, rule_pages):
+    """The alert_rules fetcher with the real list_all over metricAlerts pages; every other list is empty."""
+    import arm_rest
+
+    m = rules_fetcher
+    monkeypatch.delenv("AZURE_RESOURCE_EXCLUSIONS", raising=False)
+    monkeypatch.setattr(m, "load_dotenv", lambda: None)
+    monkeypatch.setattr(m, "resolve_subscription", lambda c: {"subscription_id": "s1", "subscription_source": "env"})
+    monkeypatch.setattr(m, "credential", lambda: object())
+    monkeypatch.setattr(m, "provider_registration_status", lambda collector, sub, cred, ns: "registered")
+    monkeypatch.setattr(m, "arm_rest_client", lambda cred: object())
+    monkeypatch.setattr(m, "collect_action_groups", lambda rest, sub: {"groups": []})
+    monkeypatch.setattr(m, "collect_processing_rules", lambda rest, sub, now: {"rules": []})
+    pages = iter(rule_pages)
+    def get_json(client, url):
+        return next(pages) if "metricAlerts" in url or url == "next-page" else {"value": []}
+
+    monkeypatch.setattr(arm_rest, "get_json", get_json)
+    monkeypatch.setenv("EVIDENCE_DIR", str(tmp_path))
+    code = m.main()
+    return code, json.loads((tmp_path / "azure_alert_rules_s1.json").read_text())
+
+
+@pytest.mark.parametrize("malformed_page", [{}, {"value": None}, {"value": {}}])
+@pytest.mark.parametrize("page_number", [1, 2])
+def test_malformed_alert_rule_page_fails_the_read(monkeypatch, tmp_path, malformed_page, page_number):
+    code, evidence = _run_with_rule_pages(monkeypatch, tmp_path, list(_pages(page_number, malformed_page)))
+    assert code == 1
+    assert any("no value array" in json.dumps(f) for f in evidence["metadata"]["api_failures"])
+    assert evidence["summary"]["in_scope_alert_rules"] is None
+
+
+def test_alert_rule_pages_read_explicit_empty_array(monkeypatch, tmp_path):
+    code, evidence = _run_with_rule_pages(monkeypatch, tmp_path, list(_pages(2, {"value": []})))
+    assert code == 0 and evidence["metadata"]["api_failures"] == []
+    assert evidence["summary"]["total_alert_rules"] == 0 and evidence["summary"]["in_scope_alert_rules"] == 0
+
+
 def _run(monkeypatch, tmp_path, processing, refuse_processing=False, rule=RULE, alerts_registration="registered"):
     group = {"id": GROUP, "name": "ag1", "enabled": True, "deliverable": True, "notifies_people": True,
              "receivers": [], "receiver_kinds": ["email"]}
@@ -77,7 +139,8 @@ def _run(monkeypatch, tmp_path, processing, refuse_processing=False, rule=RULE, 
         lambda collector, sub, cred, ns: alerts_registration if ns == "Microsoft.AlertsManagement" else "registered",
     )
     monkeypatch.setattr(m, "arm_rest_client", lambda cred: object())
-    monkeypatch.setattr(m, "list_all", lambda rest, path, api: {"items": [rule] if path.endswith("metricAlerts") else [], "pages": 1})
+    monkeypatch.setattr(m, "list_all", lambda rest, path, api, **_: {
+        "items": [rule] if path.endswith("metricAlerts") else [], "pages": 1})
     monkeypatch.setattr(m, "collect_action_groups", lambda rest, sub: {"groups": [group]})
     monkeypatch.setattr(m, "collect_processing_rules", processing_rules)
     monkeypatch.setenv("EVIDENCE_DIR", str(tmp_path))
