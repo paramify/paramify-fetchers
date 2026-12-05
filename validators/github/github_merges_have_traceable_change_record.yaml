@@ -9,9 +9,11 @@ statement: >-
   GitHub issue link or #number that resolves to an issue, open or closed), or it fills in every configured
   template section (change_record_sections) with text other than the template's own prompts. Bot-authored pull
   requests follow the same rule. Fails when any merge has neither, or when change records were not collected
-  (the field is null unless include_change_records is on). Does not assert that the record is accurate, that the
-  work item approved the change, or how the change was classified, and a Linear link alone does not make a
-  record traceable. Does not check whether the collection run succeeded.
+  (the field is null unless include_change_records is on). Broken and unverified links remain visible in
+  merged_with_broken_work_item_link and merged_with_unverified_work_item_link, with lookup reasons in
+  unverified_work_item_links_by_reason. Those findings affect traceability only when the merge has no
+  verified work item or standalone record. Does not assert record accuracy, approval, classification, or
+  collection success.
 regex: '"merged_without_change_record":\s*(?<untraceable>\d+)'
 rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
 validation_rules:
