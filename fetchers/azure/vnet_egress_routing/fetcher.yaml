@@ -115,7 +115,7 @@ evidence_set:
   reference_id: EVD-AZURE-VNET-EGRESS
   name: Azure VNet Egress Routing
   instructions: |
-    Script: azure/vnet_egress_routing/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/vnet_egress_routing/fetcher.py
 
     Access: Reader on the subscription. Optional: Reader on the other subscriptions a Virtual WAN hub may sit in; without it, spokes whose hub is there read virtual_hub_unresolved. Reader does not grant effective route table reads, so the evidence is the configured routing, not the effective routes, and gateway-learned BGP routes are not visible.
 

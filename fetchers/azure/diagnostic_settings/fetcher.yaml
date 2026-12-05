@@ -42,7 +42,7 @@ evidence_set:
   reference_id: EVD-AZURE-DIAG-SETTINGS
   name: Azure Activity Log Diagnostic Settings
   instructions: |
-    Script: azure/diagnostic_settings/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/diagnostic_settings/fetcher.py
 
     Access: Reader or Monitoring Reader on the subscription.
 

@@ -121,7 +121,7 @@ evidence_set:
   reference_id: EVD-WIZ-INVENTORY
   name: Wiz Cloud Resource Inventory
   instructions: |
-    Script: wiz/inventory/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/wiz/inventory/fetcher.py
 
     Access: A Wiz service account (Custom Integration, GraphQL API) with the read-only scope read:resources.
 

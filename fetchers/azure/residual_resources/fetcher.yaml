@@ -111,7 +111,7 @@ evidence_set:
   reference_id: EVD-AZURE-RESIDUAL-RESOURCES
   name: Azure Residual Resources
   instructions: |
-    Script: azure/residual_resources/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/residual_resources/fetcher.py
 
     Access: Reader on the subscription, plus Microsoft Graph Directory.Read.All (application permission, admin-consented) when it runs as a service principal or managed identity; a signed-in member user needs nothing extra. Without it the deleted-principal check fails and so does the run. Only role assignments made at the subscription or below are reviewed; those inherited from a management group or the tenant root, and Azure Lighthouse delegations, are not.
 

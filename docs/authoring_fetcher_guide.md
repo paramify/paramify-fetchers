@@ -81,7 +81,7 @@ evidence_set:
   reference_id: EVD-OKTA-PASSWORD-POLICY
   name: Okta Password Policy
   instructions: |                         # plain text; layout below
-    Script: okta/password_policy/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/okta/password_policy/fetcher.py
 
     Access: The Read-Only Administrator role in Okta.
 
@@ -117,7 +117,10 @@ set.
   "Lists…", "Labels each…"), and don't repeat the fetcher's name.
 - **`instructions`**: a `|` block with these sections in order, a blank line
   between each:
-  - **Script:** the entry's path under `fetchers/`, alone on its line.
+  - **Script:** the entry's URL on GitHub —
+    `https://github.com/paramify/paramify-fetchers/blob/main/<tree>/<category>/<short_name>/<entry>`,
+    where `<tree>` is `fetchers` or `comparators` — alone on its line, so a
+    reader of the evidence set in Paramify can open the code.
   - **Access:** the role or permission it needs, then any optional access and
     what reads as unknown without it ("Optional: …; without it, …"). Leave out
     how it signs in.
@@ -181,7 +184,7 @@ example. `tests/test_contracts.py` checks:
   instead.
 
 A fetcher on `TEXT_FORMAT_PENDING` only needs instructions that open with the
-`Script:` path, until its text is rewritten and it leaves the list.
+`Script:` URL, until its text is rewritten and it leaves the list.
 
 ## 3. Write `fetcher.py` and smoke-test it
 

@@ -115,7 +115,7 @@ evidence_set:
   reference_id: EVD-AZURE-SQLMI-BACKUPS
   name: Azure SQL Managed Instance Backups
   instructions: |
-    Script: azure/sql_managed_instance_backups/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/sql_managed_instance_backups/fetcher.py
 
     Access: Reader on the subscription, which also covers reading the Activity Log.
 

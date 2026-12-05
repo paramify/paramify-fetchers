@@ -37,6 +37,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 FETCHERS_ROOT = REPO_ROOT / "fetchers"
 COMPARATORS_ROOT = REPO_ROOT / "comparators"
 SCHEMAS_ROOT = REPO_ROOT / "framework" / "schemas"
+GITHUB_BLOB_URL = "https://github.com/paramify/paramify-fetchers/blob/main"
 
 
 def _fetcher_yamls() -> list[Path]:
@@ -203,12 +204,15 @@ def test_every_evidence_fetcher_has_a_frequency() -> None:
 
 
 def _script_line(yaml_path: Path, spec: dict) -> str:
-    return f"Script: {yaml_path.parent.parent.name}/{yaml_path.parent.name}/{spec['runtime']['entry']}"
+    """`Script: ` plus the entry's URL on GitHub, so a reader of the evidence set in
+    Paramify can open the code it came from."""
+    tree, category, short_name = yaml_path.parts[-4:-1]
+    return f"Script: {GITHUB_BLOB_URL}/{tree}/{category}/{short_name}/{spec['runtime']['entry']}"
 
 
 def test_instructions_open_with_the_entry_path() -> None:
-    """Instructions open with `Script: <category>/<short_name>/<entry>`, ended by a period or
-    the end of the line, so a reader can find the code."""
+    """Instructions open with `Script: <entry's GitHub URL>`, ended by a period or
+    the end of the line, so a reader can open the code."""
     bad: list[str] = []
     for yaml_path in FETCHER_YAMLS:
         spec = yaml.safe_load(yaml_path.read_text())
@@ -686,7 +690,7 @@ def test_summary_check_catches_each_drift(change, problem, assert_summary_docume
 
 
 _ALERT_RULES_YAML = FETCHERS_ROOT / "azure" / "alert_rules" / "fetcher.yaml"
-_GOOD_TEXT = """Script: azure/alert_rules/fetcher.py
+_GOOD_TEXT = """Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/alert_rules/fetcher.py
 
 Access: Reader on the subscription.
 
@@ -717,7 +721,8 @@ _BREAKDOWN = "for each kind:\n  - metric (a metric alert rule)\n  - log (a log s
      "each summary field line"),
     ("- rules_by_kind — Number of alert rules for each kind:", "- total_rules — Number of rules for each kind:",
      None, "listed twice"),
-    ("Script: azure/alert_rules/fetcher.py", "Script: fetcher.py", None, "do not open with"),
+    ("https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/alert_rules/fetcher.py", "azure/alert_rules/fetcher.py",
+     None, "do not open with"),
     ("metric alert rules\n", "`metric` alert rules\n", None, "markdown"),
     ("Which rules exist?", "Which rules exist", None, "must start with a question"),
     ("Number of alert rules\n", "Number of alert rules" + " x" * 400 + "\n", None, "summary field line has"),

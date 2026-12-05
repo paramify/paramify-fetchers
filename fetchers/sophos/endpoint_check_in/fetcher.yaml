@@ -34,7 +34,7 @@ evidence_set:
   reference_id: EVD-SOPHOS-ENDPOINT-CHECK-IN
   name: Sophos Central Endpoint Check-In
   instructions: |
-    Script: sophos/endpoint_check_in/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/sophos/endpoint_check_in/fetcher.py
 
     Access: A Sophos Central API credential with the Service Principal Read-Only role.
 

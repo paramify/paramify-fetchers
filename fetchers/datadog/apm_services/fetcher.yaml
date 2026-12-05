@@ -37,4 +37,4 @@ ksis:
 evidence_set:
   reference_id: EVD-DD-APM-SERVICES
   name: Datadog APM Services
-  instructions: 'Script: datadog/apm_services/fetcher.py. Calls GET /api/v2/services/definitions with pagination. Extracts service name, team, tier, languages, and contact presence. Writes JSON catalog.'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/apm_services/fetcher.py. Calls GET /api/v2/services/definitions with pagination. Extracts service name, team, tier, languages, and contact presence. Writes JSON catalog.'

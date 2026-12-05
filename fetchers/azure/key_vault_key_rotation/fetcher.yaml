@@ -102,7 +102,7 @@ evidence_set:
   reference_id: EVD-AZURE-KEYVAULT-ROTATION
   name: Azure Key Vault Key Rotation
   instructions: |
-    Script: azure/key_vault_key_rotation/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/key_vault_key_rotation/fetcher.py
 
     Access: Reader on the subscription. Optional: Key Vault Reader on each vault (RBAC vaults) or an access policy with key and certificate list and get (access-policy vaults); without it, that vault's certificates read not_authorized and key rotation comes from the management plane only. An access policy with certificate list but not get lists the certificates with their auto-renew unknown. A vault firewall or private endpoint that blocks the collector also answers 403, so that vault reads not_authorized and inaccessible even with the role in place.
 

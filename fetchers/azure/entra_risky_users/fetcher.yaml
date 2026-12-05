@@ -47,7 +47,7 @@ evidence_set:
   reference_id: EVD-AZURE-ENTRA-RISKY-USERS
   name: Azure Entra ID Risky Users
   instructions: |
-    Script: azure/entra_risky_users/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/entra_risky_users/fetcher.py
 
     Access: Microsoft Graph IdentityRiskyUser.Read.All, SecurityAlert.Read.All and RoleManagement.Read.Directory (or Directory.Read.All), on a tenant with Entra ID P2. Without SecurityAlert.Read.All the run fails as not_authorized, and the risky users and their history are still written. Optional: User.Read.All (or Directory.Read.All); without it, account_enabled reads null and the account counts as enabled.
 
