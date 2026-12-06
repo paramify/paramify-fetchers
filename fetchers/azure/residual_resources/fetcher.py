@@ -36,6 +36,7 @@ logger = logging.getLogger("azure_residual_resources")
 GRAPH_BATCH = 1000
 DEFAULT_STALE_SLOT_DAYS = 90
 FIC_API_VERSION = "2023-01-31"
+KEY_VAULT_API_VERSION = "2024-11-01"
 # Groups from another tenant (CSP/GDAP partners); this tenant's directory can never return them.
 FOREIGN_PRINCIPAL_TYPES = frozenset({"foreigngroup"})
 _PROJECT = " | project id = tostring(id), name, type, resourceGroup, location, tags | order by id asc"
@@ -127,7 +128,7 @@ def _guid(resource_id) -> str:
     return (resource_id or "").rstrip("/").rsplit("/", 1)[-1].lower()
 
 
-def resource_record(row: dict, kind: str) -> dict:
+def resource_record(row: dict, kind: str | None) -> dict:
     tags = row.get("tags")
     return {
         "id": row.get("id"),
@@ -169,8 +170,10 @@ def slot_record(row: dict, days: int, now: datetime):
     }
 
 
-def identity_record(row: dict, attached: int, roles: int, federated) -> dict:
-    unused = attached == 0 and roles == 0 and federated == 0
+def identity_record(row: dict, attached, roles, federated, policy_vaults) -> dict:
+    counts = (attached, roles, federated, policy_vaults)
+    unused = all(count == 0 for count in counts)
+    evaluation = "configured_access" if any(counts) else "unused" if unused else "unevaluated"
     return {
         **resource_record(row, "unused_identity" if unused else None),
         "principal_id": row.get("principalId") or None,
@@ -178,6 +181,8 @@ def identity_record(row: dict, attached: int, roles: int, federated) -> dict:
         "attached_resources": attached,
         "role_assignments": roles,
         "federated_credentials": federated,
+        "key_vault_access_policy_vaults": policy_vaults,
+        "access_evaluation": evaluation,
     }
 
 
@@ -240,34 +245,58 @@ def role_definition_names(subscription_id, cred) -> dict:
 
 
 def federated_credential_count(arm, identity_id: str) -> int:
-    return len(list_all(arm, f"{identity_id}/federatedIdentityCredentials", FIC_API_VERSION)["items"])
+    return len(list_all(arm, f"{identity_id}/federatedIdentityCredentials", FIC_API_VERSION,
+                        require_value_array=True)["items"])
 
 
-def identity_records(subscription_id, cred, collector: Collector, identities: list, references: list, assignments: list,
-                     exclusions: ResourceExclusions | None = None):
-    """Identity records; federated credentials are read only for in-scope identities nothing else uses."""
-    attached = Counter(identity for _, identity in {(r.get("id"), r.get("identityId")) for r in references})
-    roles = Counter((a.get("principalId") or "").lower() for a in assignments)
-    arm = None
+def key_vault_policy_counts(vaults: list) -> Counter:
+    # Count vaults rather than policy entries, so duplicate entries cannot inflate a reference count.
+    grants = set()
+    for vault in vaults:
+        props = vault.get("properties") or {}
+        mode = props.get("enableRbacAuthorization")
+        if mode is True:
+            continue
+        vault_id, policies = vault.get("id"), props.get("accessPolicies")
+        if mode is not False or not vault_id or not isinstance(policies, list):
+            raise ValueError("Key Vault authorization mode or access policy list is missing")
+        for policy in policies:
+            principal = policy.get("objectId") if isinstance(policy, dict) else None
+            if not isinstance(principal, str) or not principal:
+                raise ValueError("Key Vault access policy is missing its principal object ID")
+            grants.add((vault_id.lower(), principal.lower()))
+    return Counter(principal for _, principal in grants)
+
+
+def identity_records(arm, collector: Collector, identities: list, references, assignments, policy_counts,
+                     exclusions: ResourceExclusions):
+    """Read federation only where it could establish that an in-scope identity is unused."""
+    attached = Counter(identity for _, identity in {
+        ((r.get("id") or "").lower(), (r.get("identityId") or "").lower()) for r in references or []
+    })
+    roles = Counter((a.get("principalId") or "").lower() for a in assignments or [])
+    identities, excluded = exclusions.split(identities, "managed_identity", resource_group=lambda r: r.get("resourceGroup"))
+    for entry in excluded:
+        entry.update(access_evaluation="unevaluated", federated_credentials=None)
+
     records = []
     for row in identities:
-        n_attached = attached[(row.get("id") or "").lower()]
-        n_roles = roles[(row.get("principalId") or "").lower()] if row.get("principalId") else 0
+        identity_id = (row.get("id") or "").lower()
+        principal = (row.get("principalId") or "").lower()
+        if not identity_id or not principal:
+            collector.record("user_assigned_identities", ValueError("Managed identity is missing its resource or principal ID"))
+        n_attached = attached[identity_id] if references is not None and identity_id else None
+        n_roles = roles[principal] if assignments is not None and principal else None
+        n_policies = policy_counts[principal] if policy_counts is not None and principal else None
         federated = None
-        if n_attached == 0 and n_roles == 0:
-            if exclusions and exclusions.match(row.get("id"), row.get("location"), row.get("resourceGroup")):
-                # Out of scope: listed under excluded without reading its federated credentials.
-                records.append({**identity_record(row, n_attached, n_roles, None), "orphan_kind": "unused_identity"})
-                continue
-            if arm is None:
-                # Resource Graph does not index federatedIdentityCredentials.
-                arm = arm_rest_client(cred)
+        if arm is not None and n_attached == n_roles == n_policies == 0:
+            # Resource Graph does not index federatedIdentityCredentials.
             federated = collector.guard(
                 f"managedidentity.federatedIdentityCredentials.list({row.get('name')})",
                 lambda: federated_credential_count(arm, row["id"]),
             )
-        records.append(identity_record(row, n_attached, n_roles, federated))
-    return records
+        records.append(identity_record(row, n_attached, n_roles, federated, n_policies))
+    return records, excluded
 
 
 async def existing_principals(collector: Collector, cred, ids: list, home_tenant=None):
@@ -313,7 +342,7 @@ def collect(subscription_id, cred, collector: Collector, exclusions: ResourceExc
     exclusions = exclusions if exclusions is not None else ResourceExclusions()
     client = collector.guard("resourcegraph.ResourceGraphClient (init)", lambda: resource_graph_client(cred))
     if client is None:
-        return [], [], {}, "failed", {}
+        return [], [], {}, "failed", {}, [], []
 
     sources, resources = {}, []
 
@@ -346,17 +375,30 @@ def collect(subscription_id, cred, collector: Collector, exclusions: ResourceExc
     rows = _run("role_assignments", ASSIGNMENTS_QUERY)
     identities = _run("user_assigned_identities", IDENTITIES_QUERY)
     references = _run("identity_references", IDENTITY_REFERENCES_QUERY)
+    arm = collector.guard("arm_rest_client", lambda: arm_rest_client(cred))
+
+    def _read_vault_policies():
+        # Read from ARM directly: Resource Graph may still show a policy just removed in a change.
+        path = f"/subscriptions/{subscription_id}/providers/Microsoft.KeyVault/vaults"
+        result = list_all(arm, path, KEY_VAULT_API_VERSION, require_value_array=True)
+        counts = key_vault_policy_counts(result["items"])
+        sources["key_vault_access_policies"] = {"operation": f"GET {path}",
+                                               "rows": len(result["items"]), "pages": result["pages"]}
+        return counts
+
+    policy_counts = collector.guard("keyvault.vaults.list_by_subscription", _read_vault_policies) if arm else None
+    identity_rows, excluded_identities = identity_records(
+        arm, collector, identities or [], references, rows, policy_counts, exclusions
+    )
     checked = {"slots": in_scope_count(slots, exclusions), "stale_slot_days": days,
-               "identities": in_scope_count(identities or [], exclusions)}
-    if identities is not None and references is not None and rows is not None:
-        identity_rows = identity_records(subscription_id, cred, collector, identities, references, rows, exclusions)
-        resources.extend(r for r in identity_rows if r["orphan_kind"])
+               "identities": len(identity_rows)}
+    resources.extend(r for r in identity_rows if r["orphan_kind"])
 
     role_names = collector.guard(
         "authorization.role_definitions.list", lambda: role_definition_names(subscription_id, cred), default={}
     )
     if rows is None:
-        return resources, [], sources, "failed", checked
+        return resources, [], sources, "failed", checked, identity_rows, excluded_identities
 
     home = (_run("subscription", SUBSCRIPTION_QUERY) or [{}])[0].get("tenantId") or None
     ids = sorted({(r.get("principalId") or "").lower() for r in rows if r.get("principalId") and not foreign(r)})
@@ -368,6 +410,8 @@ def collect(subscription_id, cred, collector: Collector, exclusions: ResourceExc
         sources,
         "failed" if found is None else "complete",
         checked,
+        identity_rows,
+        excluded_identities,
     )
 
 
@@ -389,8 +433,9 @@ def main() -> int:
     exclusions.record_invalid(collector)
 
     resources, assignments, sources, principal_check, checked = [], [], {}, "not_run", {}
+    identities, excluded_identities = [], []
     if subscription_id and cred is not None:
-        resources, assignments, sources, principal_check, checked = collect(
+        resources, assignments, sources, principal_check, checked, identities, excluded_identities = collect(
             subscription_id, cred, collector, exclusions)
     elif not subscription_id:
         collector.record(
@@ -405,14 +450,21 @@ def main() -> int:
     resources, excluded = exclusions.split(resources, "orphaned_resource")
     assignments, excluded_assignments = exclusions.split(
         assignments, "role_assignment", name=lambda a: _guid(a["id"]) or None)
-    excluded += excluded_assignments
+    excluded += excluded_assignments + excluded_identities
     listed = {*ORPHAN_QUERIES, "resource_groups", "occupied_resource_groups", "deployment_slots", "role_assignments",
-              "user_assigned_identities", "identity_references"}
-    orphans_read = listed <= set(sources)
+              "user_assigned_identities", "identity_references", "key_vault_access_policies"}
+    orphans_read = listed <= set(sources) and not any(
+        row["access_evaluation"] == "unevaluated" for row in identities
+    )
     if not orphans_read:
         exclusions.mark_unread()
     exclusions.warn_unmatched(logger)
 
+    scope_counts = exclusions.summary(excluded, ("orphaned_resource", "role_assignment", "managed_identity"), {
+        "orphaned_resources": len(resources) if orphans_read else None,
+        "role_assignments": len(assignments) if "role_assignments" in sources else None,
+        "managed_identities": len(identities) if "user_assigned_identities" in sources else None,
+    })
     evidence = build_payload(
         subscription_id=subscription_id,
         subscription_source=sub["subscription_source"],
@@ -420,14 +472,13 @@ def main() -> int:
         results={
             "orphaned_resources": resources,
             "role_assignments": assignments,
+            "managed_identities": identities,
             "sources": sources,
             "excluded": excluded,
         },
         summary={
             **summarize(resources, assignments, principal_check, checked),
-            **exclusions.summary(excluded, ("orphaned_resource", "role_assignment"), {
-                "orphaned_resources": len(resources) if orphans_read else None,
-                "role_assignments": len(assignments) if "role_assignments" in sources else None}),
+            **scope_counts,
         },
     )
 

@@ -319,7 +319,7 @@ def test_slot_record(state, age_days, reasons):
     (0, 0, None, False),
 ])
 def test_identity_record(attached, roles, federated, unused):
-    record = rr.identity_record({"id": IDENTITY, "name": "id", "principalId": "p", "clientId": "c"}, attached, roles, federated)
+    record = rr.identity_record({"id": IDENTITY, "name": "id", "principalId": "p", "clientId": "c"}, attached, roles, federated, 0)
     assert (record["orphan_kind"] == "unused_identity") is unused
     assert record["federated_credentials"] == federated
 
@@ -362,8 +362,9 @@ def test_residual_summary_fields_match_the_instructions(assert_summary_documente
     deleted = rr.assignment_record(assignment(), {}, set())
     summary = {
         **rr.summarize(resources, [deleted], "complete", {"identities": 1, "slots": 1, "stale_slot_days": 90}),
-        **rr.ResourceExclusions().summary([], ("orphaned_resource", "role_assignment"),
-                                          {"orphaned_resources": len(resources), "role_assignments": 1}),
+        **rr.ResourceExclusions().summary([], ("orphaned_resource", "role_assignment", "managed_identity"),
+                                          {"orphaned_resources": len(resources), "role_assignments": 1,
+                                           "managed_identities": 1}),
     }
     assert_summary_documented("azure/residual_resources", summary)
 
