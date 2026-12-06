@@ -201,10 +201,15 @@ class Marketplace:
 
     # -- feed ---------------------------------------------------------------
 
-    def feed(self) -> Dict[str, Any]:
-        # Age is the OLDER of the two status files: a validator reading it must
-        # fail if either one stopped refreshing.
-        stamps = [_parse_time(self.data_last_change), _parse_time(self.changelog_exported)]
+    def feed(self, vendors: List[Dict[str, Any]]) -> Dict[str, Any]:
+        # The changelog decides whenever a package has a transition. Keep the
+        # older timestamp check when a vendor needs the legacy lookup or when
+        # its identity is unresolved and absence cannot be verified by one feed.
+        sources = [CHANGELOG_FILE]
+        stamps = [_parse_time(self.changelog_exported)]
+        if not vendors or any(v.get("package_id") not in self.changelog for v in vendors):
+            sources.append(DATA_FILE)
+            stamps.append(_parse_time(self.data_last_change))
         known = [s for s in stamps if s is not None]
         # Floored at 0: a runner clock behind FedRAMP's export would otherwise
         # write -1, which the freshness regex cannot match.
@@ -215,6 +220,7 @@ class Marketplace:
             "changelog_exported": self.changelog_exported,
             "cso_pkg_exported": self.cso_pkg_exported,
             "listed_products": len(self.products),
+            "status_freshness_sources": sources,
             "feed_age_hours": age,
         }
 
@@ -516,7 +522,7 @@ def build_evidence(vendors: List[Dict[str, Any]], market: Marketplace, **header:
         "collected_at": current_timestamp(),
         **header,
         "summary": summarize(vendors),
-        "feed": market.feed(),
+        "feed": market.feed(vendors),
         "vendors": vendors,
     }
 
