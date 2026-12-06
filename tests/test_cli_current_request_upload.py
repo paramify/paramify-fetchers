@@ -149,15 +149,17 @@ def test_incompatible_options_fail_without_workspace_writes(fake, tmp_path, opti
     assert code == 1 and option in str(result)
     assert not writes(fake)
 
-def test_request_closes_during_upload_and_leaves_batch_unsubmitted(fake, tmp_path):
+@pytest.mark.parametrize(("closed_after", "uploaded"), [("a.json", 1), ("b.json", 2)])
+def test_request_closes_during_upload_and_leaves_batch_unsubmitted(fake, tmp_path, closed_after, uploaded):
     destination(fake)
     run = two_files(tmp_path)
 
     def close(event):
-        if event["event"] == "upload_file" and event["file"] == "b.json":
+        if event["event"] == "upload_file" and event["file"] == closed_after:
             fake._requests[-1]["status"] = "CLOSED"
 
     result = api.upload_run(run, Path.cwd(), current_request_only=True, on_event=close)
     assert not result["ok"] and not submits(fake)
+    assert len(fake._artifacts) == uploaded
     assert fake._batches[0]["status"] == "OPEN"
     assert result["entries"]["x"]["state"] == "held"

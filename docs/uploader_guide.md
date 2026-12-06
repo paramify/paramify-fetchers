@@ -76,9 +76,9 @@ paramify upload /path/to/run --current-request-only --json
 
 Each batch must target the single current open request on the selected channel.
 The command fails before delivery if batch access is unavailable or the plan
-cannot use that route. It checks the request again before uploading or resuming
-a batch and before submission. If the request closes, run a new plan to see
-the available route. Files already delivered directly do not count as delivery
+cannot use that route. It checks the request again before creating or resuming
+a batch, before each file upload, and before submission. If the request closes,
+run a new plan to see the available route. Files already delivered directly do not count as delivery
 to a request.
 
 This mode creates and submits request batches and uploads artifacts. Evidence Set

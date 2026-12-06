@@ -358,6 +358,10 @@ def _create_batch(resources: Any, ar_id: Optional[str], ev_id: str,
 
 # ---- provider -------------------------------------------------------------- #
 
+class _RequestClosed(Exception):
+    """The planned request stopped being the current open request."""
+
+
 class DeliveryProvider:
     name: str = "delivery"
     runs_after: tuple[str, ...] = ("evidence_sets", "validators")
@@ -829,9 +833,16 @@ class DeliveryProvider:
 
         # Step 3: upload what the batch does not have yet.
         present |= set(p.get("before_batches") or [])  # sent before batches existed
-        error = self._send(action_id, p, run, present,
-                           lambda name, content, meta: resources.upload_to_batch(
-                               run.batch_id, name, content, _batch_meta(meta)))
+
+        def upload_file(name: str, content: bytes, meta: Dict[str, Any]) -> None:
+            if self._current_request_only and not self._request_is_current(p, resources):
+                raise _RequestClosed
+            resources.upload_to_batch(run.batch_id, name, content, _batch_meta(meta))
+
+        try:
+            error = self._send(action_id, p, run, present, upload_file)
+        except _RequestClosed:
+            return self._held(action_id, run, "the request closed before all files were uploaded")
         if error is not None:
             return self._failed(action_id, error, run, resources, ev_id, f"batch {run.name}")
 
