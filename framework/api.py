@@ -2259,6 +2259,7 @@ def plan_upload(
     with_validators: bool = False,
     manifest_path: Optional[Path] = None,
     owner: Optional[str] = None,
+    current_request_only: bool = False,
 ) -> Plan:
     """The upload plan for one run directory; nothing is written.
 
@@ -2271,12 +2272,14 @@ def plan_upload(
     The plan notes each Paramify setting (stack, owner, approval, no_request,
     delivery) that `manifest_path` now sets differently from the run. Without
     it, the run's own manifest is used; with neither, nothing is compared. The
-    run's settings still apply.
+    run's settings still apply. With `current_request_only`, check that the
+    delivery targets a current open request on an existing set. Requires an
+    online plan and disables Evidence Set writes and validator sync.
     """
     return _sync_upload.plan_upload(
         run_dir, root, _upload_config(root, config_path), online=online, stack=stack,
         only_file=only_file, custom_tags=custom_tags, with_validators=with_validators,
-        manifest_path=manifest_path, owner=owner,
+        manifest_path=manifest_path, owner=owner, current_request_only=current_request_only,
     )
 
 
@@ -2297,6 +2300,7 @@ def upload_run(
     deprecations: Sequence[str] = (),
     manifest_path: Optional[Path] = None,
     owner: Optional[str] = None,
+    current_request_only: bool = False,
 ) -> dict:
     """Upload one run directory to Paramify, one batch per manifest entry.
 
@@ -2312,12 +2316,14 @@ def upload_run(
     already hold them; `deprecations` are notes for `upload_log.json`.
     `manifest_path` is as for plan_upload: the plan notes the settings it now
     sets differently from the run. `stack` and `owner` are as for plan_upload.
+    `current_request_only` permits only current request batch delivery and
+    fails if its target changes during apply.
     """
     return _sync_upload.run_upload(
         run_dir, root, _upload_config(root, config_path), dry_run=dry_run, on_event=on_event,
         custom_tags=custom_tags, stack=stack, only_file=only_file, with_validators=with_validators,
         upload_cfg=upload_cfg, token=token, base_url=base_url, deprecations=deprecations,
-        manifest_path=manifest_path, owner=owner,
+        manifest_path=manifest_path, owner=owner, current_request_only=current_request_only,
     )
 
 

@@ -10,6 +10,11 @@ schemas and the `paramify` CLI — not the internal code.
 
 ## [Unreleased]
 
+### Added
+
+- **`paramify upload --current-request-only`** delivers only to current open request batches on existing
+  Evidence Sets. It fails on unavailable or changed routing and preserves existing Evidence Set settings.
+
 ### Fixed
 
 - **Azure Monitor alert rules 0.5.2 and Activity Log Alerts 0.6.1** read a list page that omits its `value`
