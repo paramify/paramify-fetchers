@@ -67,4 +67,5 @@ evidence_set:
     which is named in suggested_package_ids but never substituted.
 
     summary carries the counts the validators read; feed.feed_age_hours is the
-    age of the older of the two status files.
+    age of the status changelog, or the older of the changelog and data.json
+    when any vendor needs the legacy lookup. Unresolved vendors also require both.

@@ -114,7 +114,35 @@ def test_summary_and_feed(market):
     s = mp.summarize(records)
     assert (s["vendors_not_certified"], s["vendors_not_certified_or_in_process"]) == (3, 2)
     assert (s["vendors_delisted_or_not_listed"], s["vendors_in_remediation"], s["vendors_unresolved"]) == (1, 1, 1)
-    assert market.feed()["feed_age_hours"] == 24
+    assert market.feed(records)["feed_age_hours"] == 24
+
+
+@pytest.mark.parametrize("package_ids,expected_age", [
+    (["FR0000000001", "FR0000000011"], 6),
+    (["FR0000000001", "FR0000000002"], 480),
+    (["FR9999999999"], 480),
+    ([None], 480),
+])
+def test_feed_freshness_uses_legacy_only_when_needed(market, package_ids, expected_age):
+    market.data_last_change = "2026-09-23T02:00:00Z"
+    records = [market.record(pid, pid) if pid else {"vendor_name": "Unresolved", "package_id": None}
+               for pid in package_ids]
+
+    evidence = mp.build_evidence(records, market)
+
+    assert evidence["feed"]["feed_age_hours"] == expected_age
+    assert evidence["feed"]["data_last_change"] == market.data_last_change
+    assert evidence["feed"]["changelog_exported"] == market.changelog_exported
+
+
+def test_feed_freshness_stays_unverified_when_required_timestamp_is_missing(market):
+    changelog_vendor = market.record("Changelog vendor", "FR0000000001")
+    legacy_vendor = market.record("Legacy vendor", "FR0000000002")
+    market.data_last_change = None
+    assert mp.build_evidence([changelog_vendor], market)["feed"]["feed_age_hours"] == 6
+    assert mp.build_evidence([legacy_vendor], market)["feed"]["feed_age_hours"] is None
+    market.changelog_exported = None
+    assert mp.build_evidence([changelog_vendor], market)["feed"]["feed_age_hours"] is None
 
 
 def test_parse_pairs():
@@ -133,7 +161,7 @@ def test_class_keeps_a_trailing_qualifier():
 
 def test_feed_age_is_never_negative(market):
     market.now = datetime(2026, 10, 12, 1, 55, tzinfo=timezone.utc)  # 5 minutes before the older stamp
-    assert market.feed()["feed_age_hours"] == 0
+    assert market.feed([market.record("Legacy vendor", "FR0000000002")])["feed_age_hours"] == 0
 
 
 @pytest.mark.parametrize("pid", ["FR1", "MSO365MTA", "AGENCYHUDSAAS"])
