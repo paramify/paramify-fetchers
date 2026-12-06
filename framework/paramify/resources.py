@@ -75,6 +75,7 @@ class ArtifactRequest:
     evidence_id: str
     requested_date: date
     due_date: date
+    status: str = ""
 
 
 @dataclass(frozen=True)
@@ -142,6 +143,7 @@ def _request(d: Dict[str, Any]) -> ArtifactRequest:
         evidence_id=d.get("evidenceId") or "",
         requested_date=date.fromisoformat(d["requestedDate"][:10]),
         due_date=date.fromisoformat(d["dueDate"][:10]),
+        status=d.get("status") or "",
     )
 
 
