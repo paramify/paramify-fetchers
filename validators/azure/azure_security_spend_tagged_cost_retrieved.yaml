@@ -1,0 +1,24 @@
+key: azure_security_spend_tagged_cost_retrieved
+name: 'Azure Security Spend: Cost of Security-Tagged Resources Retrieved'
+type: AUTOMATED
+role: configuration
+source: community
+statement: >
+  Supports KSI-PIY-RIS: Cost Management returned actual cost recorded under the security tag for at
+  least one tagged resource in the window (tagged_resources_with_cost is 1 or more). A tagged resource
+  with no cost doesn't fail it: cost carries a tag only from when the tag is applied, so a newly tagged
+  resource has none for earlier months, and free resources have none at all. Fails when no tagged
+  resource has cost yet (as on a run soon after tagging, while cost data catches up), and when the
+  cost query was refused or failed, the resources couldn't be read, or the tag isn't configured (the
+  count is then null). Does not check that every tagged resource has cost, how much was spent, or
+  whether the collection run succeeded.
+
+regex: '"tagged_resources_with_cost":\s*(?<tagged_resources_with_cost>[1-9]\d*)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-AZURE-SECURITY-SPEND
