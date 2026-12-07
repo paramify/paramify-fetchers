@@ -74,7 +74,7 @@ azure-mgmt-authorization>=4.0.0,<5
 msgraph-sdk>=1.61.0,<2
 microsoft-kiota-http>=1.16.0,<2
 # Reads the subject and expiry of the CAs trusted for certificate sign-in.
-cryptography>=42.0.0,<51
+cryptography>=42.0.0,<52
 # kubernetes and istio: the Kubernetes API client (kubeconfig, kubelogin and in-cluster auth). Pinned to one patch
 # release; raise the cap only to a release that is at least two weeks old. Keep in step with pyproject's
 # [kubernetes] extra.
