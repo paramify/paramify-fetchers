@@ -243,6 +243,7 @@ class ManifestPanel(ButtonRowNav, Vertical):
         except Exception:  # never let a discovery failure kill the UI
             discovered = {"fetchers": {}, "platforms": {}}
         try:
+            api.refresh_env(self.app.root_path)  # a ${env:} reference reads .env, as the run does
             self._errors = api.validate(self._manifest, self.app.root_path, **discovered)
         except Exception as exc:  # never let a validation crash kill the UI
             self._errors = [f"couldn't check the manifest: {exc}"]
@@ -476,13 +477,22 @@ class ManifestPanel(ButtonRowNav, Vertical):
 
     @staticmethod
     def _patterns_spec(field: dict, cfg: dict, m: dict, category: Optional[str]) -> dict:
-        """A pattern list opens on the entry's own list, or on the category's, which it inherits until edited."""
+        """A pattern list opens on the entry's own list, or on the category's, which it inherits until edited. A list
+        read from a ${env:VAR} reference, its own or the one it inherits, shows read-only: its patterns are in .env."""
         name = field["name"]
         where = f"platforms.{category}"
         inherited = api.category_patterns(m, category, name)
         n = len(inherited)
         held = f"{n} pattern{'' if n == 1 else 's'}"
-        if name in cfg:
+        own_ref = name in cfg and patterns.is_reference(cfg[name])
+        ref = cfg[name] if own_ref else None if name in cfg else api.category_value(m, category, name)
+        readonly = patterns.is_reference(ref)
+        if readonly:
+            var = patterns.reference(ref)
+            value = ref.strip()
+            note = (f"{'this entry reads' if own_ref else f'inherits {where}, which reads'} ${{env:{var}}}: read-only "
+                    f"here; edit {var} in .env, comma-separated")
+        elif name in cfg:
             value = patterns.to_lines(cfg[name])
             note = "this entry's own list"
             if inherited:
@@ -504,6 +514,7 @@ class ManifestPanel(ButtonRowNav, Vertical):
             "bare": field.get("bare", True),
             "globs": field.get("globs", True),
             "note": note,
+            "readonly": readonly,
         }
 
     # -- events ----------------------------------------------------------- #

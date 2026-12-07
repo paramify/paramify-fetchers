@@ -1,5 +1,5 @@
 name: azure_activity_log_alerts
-version: 0.6.0
+version: 0.6.1
 description: >-
   Shows which security-relevant control-plane operations, App Service changes and changes to protected log storage an enabled activity log alert covers, and whether those alerts reach a person.
 category: azure

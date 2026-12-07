@@ -1,0 +1,57 @@
+name: aws_iam_role_detail
+version: 0.1.0
+description: Shows one named IAM role's creation date, last activity, ARN, maximum session duration, trust policy, attached and inline permissions, permissions boundary, and tags.
+category: aws
+
+supports_targets: true
+
+runtime:
+  type: bash
+  entry: fetcher.sh
+
+output:
+  type: json
+  path: aws_iam_role_detail.json
+  aggregation: per_target
+
+target_schema:
+  role:
+    type: string
+    required: true
+    env: IAM_ROLE
+    description: Role name or full role ARN, such as example-Role or arn:aws-us-gov:iam::111111111111:role/example-Role. An ARN is reduced to its role name, which is what the IAM API takes.
+  region:
+    type: string
+    required: false
+    env: AWS_DEFAULT_REGION
+    description: Optional. Global service — only sets the API endpoint region, does not scope results.
+  profile:
+    type: string
+    required: false
+    env: AWS_PROFILE
+    description: Optional. AWS named profile for multi-account fanout; falls back to the ambient identity (IRSA / instance role / SSO / env) when omitted.
+
+secrets: []
+
+ksis:
+  - KSI-IAM-ELP
+  - KSI-IAM-SNU
+
+evidence_set:
+  reference_id: EVD-IAM-ROLE-DETAIL
+  name: IAM Role Detail
+  instructions: |
+    Script: aws/iam_role_detail/fetcher.sh
+
+    Access: iam:GetRole, iam:ListAttachedRolePolicies, iam:ListRolePolicies, iam:GetRolePolicy, iam:GetPolicy and iam:GetPolicyVersion, all carried by ReadOnlyAccess and SecurityAudit. Optional: sts:GetCallerIdentity; without it the account id and caller ARN recorded alongside the evidence read as unknown.
+
+    Commands Executed:
+    - aws sts get-caller-identity — record which account the role was read from
+    - aws iam get-role — creation date, last activity, ARN, maximum session duration, description, trust policy, permissions boundary and tags
+    - aws iam list-attached-role-policies — the managed policies attached to the role
+    - aws iam list-role-policies — the names of the policies embedded in the role
+    - aws iam get-role-policy — the permission statements of each inline policy (per inline policy)
+    - aws iam get-policy — the default version of each attached managed policy and of the permissions boundary (per policy)
+    - aws iam get-policy-version — the permission statements behind each of those policies (per policy)
+
+    Output: aws_iam_role_detail_<profile>_<role>.json — one record for the named role holding its identity and age, when IAM last saw it used, how long a session may last, who may assume it, every managed and inline permission statement it carries, the boundary that caps them, and its tags. Last activity is null for a role IAM has not recorded in use within its trailing tracking window, which is not the same as a role never used. Days since last used is that date measured against the collection time, floored to whole days and never negative, and is null whenever the date is. An empty policy list means the role carries none; a null policy list means the call that would have filled it failed, and the run is marked failed with the reason recorded alongside the evidence.
