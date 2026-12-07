@@ -297,19 +297,22 @@ def test_throttling_waits_for_the_cost_management_hint(env, tmp_path):
     assert fake.sleeps == [7.0]
 
 
-def test_tag_unset_reads_nothing_and_never_passes(env, tmp_path, monkeypatch, caplog):
+@pytest.mark.parametrize("setting", [None, "", "   "])
+def test_tag_unset_reads_nothing_and_fails_as_bad_config(env, tmp_path, monkeypatch, setting):
     fake = env([])
-    monkeypatch.delenv(spend.TAG_ENV)
+    if setting is None:
+        monkeypatch.delenv(spend.TAG_ENV)
+    else:
+        monkeypatch.setenv(spend.TAG_ENV, setting)
     code, evidence, status = run(tmp_path)
     summary = evidence["summary"]
-    assert code == 0 and status is None
+    assert code == 1 and status["code"] == "bad_config" and spend.TAG_ENV in status["error"]
     assert summary["security_tag"] is None
     assert summary["resource_read"] == "not_configured" and summary["cost_query"] == "not_configured"
     figures = {k: v for k, v in summary.items() if k not in ("resource_read", "cost_query", "lookback_months",
                                                              "window_start", "window_end")}
     assert set(figures.values()) == {None}
     assert fake.cost.calls == [] and fake.graph.requests == []
-    assert any(spend.TAG_ENV in r.getMessage() for r in caplog.records)
 
 
 @pytest.mark.parametrize("setting", ["Purpose", "Purpose=", "Purpose=Sec*", "=Security", '"Purpose=Security'])
@@ -356,6 +359,17 @@ def test_lookback_months_setting(env, tmp_path, monkeypatch, setting, months, co
 def test_the_window_crosses_a_year():
     assert spend.month_start(date(2026, 2, 10), 2) == date(2025, 12, 1)
     assert spend.month_start(date(2026, 1, 31), 12) == date(2025, 1, 1)
+
+
+def test_a_month_before_the_window_is_listed_so_the_months_add_up(env, tmp_path):
+    # Anniversary billing: a billing period that starts before the window comes back under its own month.
+    env([page([[40.0, billing(3), VAULT, "USD"], [10.0, billing(1), VAULT, "USD"]])])
+    code, evidence, _ = run(tmp_path)
+    summary = evidence["summary"]
+    assert code == 0 and summary["tagged_cost_total"] == 50.0
+    assert [m["month"] for m in summary["monthly_cost"]] == [month(3), month(2), month(1), month(0)]
+    assert sum(m["cost"] for m in summary["monthly_cost"]) == pytest.approx(summary["tagged_cost_total"])
+    assert summary["monthly_cost"][0] == {"month": month(3), "cost": 40.0}
 
 
 @pytest.mark.parametrize("value,expected", [

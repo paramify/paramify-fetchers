@@ -37,9 +37,11 @@ logger = logging.getLogger(NAME)
 
 
 def configured_tag(collector: Collector) -> Optional[Tuple[str, str, str]]:
-    """(name, value, the setting as written); None when unset, or malformed, which fails the run as bad_config."""
+    """(name, value, the setting as written); None when unset or malformed, either of which fails the run as bad_config."""
     raw = (os.environ.get(TAG_ENV) or "").strip()
     if not raw:
+        collector.record(f"config {TAG_ENV}", ValueError(
+            f"invalid setting {TAG_ENV}: not set, so no resource or cost was read (expected name=value)"))
         return None
     parsed = tag_name_value(raw)
     if parsed is None or not parsed[1] or GLOB_CHARS & set(parsed[1]):
@@ -166,8 +168,6 @@ def collect(client, subscription_id: str, collector: Collector,
                                "tagged_containers": None, "cost_resources_not_tagged_now": None,
                                "cost_without_resource_id": None, "cost_query_pages": None}
     if tag is None:
-        if not os.environ.get(TAG_ENV, "").strip():
-            logger.warning("%s is not set: nothing was read, and every figure is null", TAG_ENV)
         return results, summary
     name, value, raw = tag
     results["tag_name"] = name
@@ -223,8 +223,9 @@ def collect(client, subscription_id: str, collector: Collector,
     single = len(currencies) <= 1
     summary["cost_currency"] = next(iter(currencies)) if len(currencies) == 1 else None
     summary["tagged_cost_total"] = money(sum((row["cost"] for row in rows), 0.0)) if single else None
+    # A billing period that starts before the window comes back under its own month, so list every month returned.
     summary["monthly_cost"] = [{"month": m, "cost": money(sum((r["cost"] for r in rows if r["month"] == m), 0.0))
-                                if single else None} for m in labels]
+                                if single else None} for m in sorted(set(labels) | {r["month"] for r in rows})]
     results["cost_without_resource_id"] = money(sum((row["cost"] for row in rows if not row["resource_id"]), 0.0))
     if held is not None:
         not_tagged = sorted(set(by_resource) - set(tagged))

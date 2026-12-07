@@ -27,7 +27,7 @@ config_schema:
       Names and values match resources without case, as tag: patterns do. The
       value is one exact value: * ? and [ fail the run as bad_config, as does a
       name with no value. Unset: nothing is read, resource_read and cost_query
-      read not_configured, every figure is null, and the run still succeeds.
+      read not_configured, every figure is null, and the run fails as bad_config.
   lookback_months:
     type: integer
     required: false
@@ -68,7 +68,7 @@ evidence_set:
   instructions: |
     Script: azure/security_spend/fetcher.py
 
-    Access: Reader on the subscription, for Resource Graph, and Cost Management Reader on the subscription, for the cost query (an Enterprise Agreement billing account must also have AO view charges on). Without the cost role, cost_query reads not_authorized, the cost figures read null and the run fails. The tag is set in SECURITY_SPEND_TAG; unset, resource_read and cost_query read not_configured and every figure reads null. The evidence shows the resources carrying the tag and the cost Cost Management records under it. It doesn't show that the tag marks every security resource, or why a tagged resource has no cost: Cost Management records a tag only on usage after the tag was applied (tag inheritance rewrites the current month only), so a newly tagged resource has no earlier cost under it, and free resources and some resource types have no cost rows at all.
+    Access: Reader on the subscription, for Resource Graph, and Cost Management Reader on the subscription, for the cost query (an Enterprise Agreement billing account must also have AO view charges on). Without the cost role, cost_query reads not_authorized, the cost figures read null and the run fails. The tag is set in SECURITY_SPEND_TAG; unset or malformed, nothing is read, resource_read and cost_query read not_configured, every figure reads null and the run fails as bad_config. The evidence shows the resources carrying the tag and the cost Cost Management records under it. It doesn't show that the tag marks every security resource, or why a tagged resource has no cost: Cost Management records a tag only on usage after the tag was applied (tag inheritance rewrites the current month only), so a newly tagged resource has no earlier cost under it, and free resources and some resource types have no cost rows at all.
 
     Commands Executed:
     - Resource Graph query Resources | union ResourceContainers, projecting id, tags and location — every resource, resource group and the subscription, with their own tags, to find those carrying the tag
@@ -80,8 +80,8 @@ evidence_set:
 
     What was read?
     - security_tag — The tag set in SECURITY_SPEND_TAG, as name=value; null when unset or malformed
-    - resource_read — Whether the resources carrying the tag were read: read, not_configured (no valid tag set; nothing is read) or not_read (the Resource Graph read failed, or returned no row for the subscription itself, which is how an unreadable subscription answers; the run fails)
-    - cost_query — Whether the cost under the tag was read: read, not_configured (no valid tag set), not_authorized (Cost Management refused the query with 403, or 401 RBACAccessDenied: the credential lacks a cost role; the run fails) or not_read (the query failed otherwise, or a page was malformed; the run fails)
+    - resource_read — Whether the resources carrying the tag were read: read, not_configured (no valid tag set; nothing is read and the run fails as bad_config) or not_read (the Resource Graph read failed, or returned no row for the subscription itself, which is how an unreadable subscription answers; the run fails)
+    - cost_query — Whether the cost under the tag was read: read, not_configured (no valid tag set; the run fails as bad_config), not_authorized (Cost Management refused the query with 403, or 401 RBACAccessDenied: the credential lacks a cost role; the run fails) or not_read (the query failed otherwise, or a page was malformed; the run fails)
     - lookback_months — Calendar months of cost read, the current month included (3 unless SECURITY_SPEND_LOOKBACK_MONTHS sets it, 1 to 12)
     - window_start — Date the cost window starts: the first day of the earliest month read, in UTC
     - window_end — Date the cost window ends: the day of the run, in UTC
@@ -99,4 +99,4 @@ evidence_set:
     How much was spent?
     - tagged_cost_total — Actual cost recorded under the tag in the window, in cost_currency, rounded to 2 places; charges with no resource id are included. null unless cost_query is read, or when the rows carry more than one currency
     - cost_currency — Currency code of the cost rows; null when there are no rows, when they carry more than one currency, or cost_query isn't read
-    - monthly_cost — List of each month in the window (yyyy-mm) with the actual cost recorded under the tag that month, 0 for a month with none; each cost is null when the rows carry more than one currency; the list is null unless cost_query is read
+    - monthly_cost — List of each month in the window (yyyy-mm) with the actual cost recorded under the tag that month, 0 for a month with none. A month before window_start can also appear when a billing period starts before the window, so every cost in tagged_cost_total is listed under a month; each cost is null when the rows carry more than one currency; the list is null unless cost_query is read
