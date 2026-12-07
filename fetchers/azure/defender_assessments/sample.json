@@ -1,0 +1,115 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "azure_defender_assessments",
+  "fetcher_version": "0.4.0",
+  "source": "live",
+  "captured_on": "2026-12-06",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.assessments[]",
+      "records": 292,
+      "fields": {
+        "assessment_type": 292,
+        "categories": 292,
+        "days_open": 147,
+        "display_name": 292,
+        "first_evaluation_date": 292,
+        "id": 292,
+        "implementation_effort": 136,
+        "name": 292,
+        "past_sla": 147,
+        "policy_definition_id": 290,
+        "resource_id": 292,
+        "resource_source": 292,
+        "severity": 292,
+        "severity_source": 292,
+        "sla_days": 147,
+        "status_cause": 25,
+        "status_change_date": 292,
+        "status_code": 292,
+        "status_description": 25,
+        "threats": 110,
+        "user_impact": 136
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "datetime": "2026-12-06T17:21:58Z",
+      "environment": "staging",
+      "partial_failure": false,
+      "subscription_id": "00000000-0000-4000-8000-111111111111",
+      "subscription_source": "target"
+    },
+    "results": {
+      "assessments": [
+        {
+          "assessment_type": "BuiltIn",
+          "categories": [
+            "Compute"
+          ],
+          "days_open": null,
+          "display_name": "Azure running container images should have vulnerabilities resolved",
+          "first_evaluation_date": "2026-09-24T22:14:32Z",
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-tier3-rg/providers/Microsoft.ContainerService/managedClusters/example/providers/Microsoft.Security/assessments/00000000-0000-4000-8000-222222222222",
+          "implementation_effort": "Moderate",
+          "name": "00000000-0000-4000-8000-222222222222",
+          "past_sla": null,
+          "policy_definition_id": "/providers/Microsoft.Authorization/policyDefinitions/00000000-0000-4000-8000-333333333333",
+          "resource_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-tier3-rg/providers/Microsoft.ContainerService/managedClusters/example",
+          "resource_source": "Azure",
+          "severity": "High",
+          "severity_source": "assessment",
+          "sla_days": null,
+          "status_cause": "Unscanned",
+          "status_change_date": "2026-09-24T22:14:32Z",
+          "status_code": "NotApplicable",
+          "status_description": "Image is not located in any of the supported container registries",
+          "threats": [
+            "AccountBreach",
+            "DataExfiltration",
+            "DataSpillage"
+          ],
+          "user_impact": "Low"
+        }
+      ],
+      "excluded": [],
+      "provider_registration_status": "registered"
+    },
+    "summary": {
+      "excluded_assessments": 0,
+      "healthy_count": 124,
+      "healthy_percentage": 42,
+      "in_scope_assessments": 292,
+      "not_applicable_count": 21,
+      "provider_registration_status": "registered",
+      "resource_exclusion_patterns": [],
+      "resource_exclusion_patterns_unmatched": [],
+      "severity_from_catalogue_count": 0,
+      "severity_unknown_count": 0,
+      "sla_days_by_severity": {
+        "High": 30,
+        "Low": 180,
+        "Medium": 90
+      },
+      "total_assessments": 292,
+      "unhealthy_by_severity": {
+        "High": 7,
+        "Low": 102,
+        "Medium": 38
+      },
+      "unhealthy_count": 147,
+      "unhealthy_days_open_unknown_count": 0,
+      "unhealthy_past_sla_by_severity": {
+        "High": 1,
+        "Low": 0,
+        "Medium": 0
+      },
+      "unhealthy_past_sla_count": 1,
+      "unhealthy_severity_from_catalogue_count": 0,
+      "unhealthy_severity_unknown_count": 0
+    }
+  }
+}

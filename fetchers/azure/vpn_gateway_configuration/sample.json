@@ -1,0 +1,117 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "azure_vpn_gateway_configuration",
+  "fetcher_version": "0.2.0",
+  "source": "live",
+  "captured_on": "2026-12-07",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.virtual_network_gateways[]",
+      "records": 1,
+      "fields": {
+        "active_active": 1,
+        "bgp_asn": 1,
+        "disable_ip_sec_replay_protection": 1,
+        "enable_bgp": 1,
+        "gateway_type": 1,
+        "id": 1,
+        "location": 1,
+        "name": 1,
+        "p2s": 1,
+        "p2s_enabled": 1,
+        "provisioning_state": 1,
+        "resource_group": 1,
+        "sku_name": 1,
+        "sku_tier": 1,
+        "tags": 1,
+        "vpn_gateway_generation": 1,
+        "vpn_type": 1
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "datetime": "2026-12-07T02:17:03Z",
+      "environment": "staging",
+      "partial_failure": false,
+      "subscription_id": "00000000-0000-4000-8000-111111111111",
+      "subscription_source": "target"
+    },
+    "results": {
+      "connections": [],
+      "excluded": [],
+      "local_network_gateways": [],
+      "provider_registration_status": "registered",
+      "virtual_network_gateways": [
+        {
+          "active_active": false,
+          "bgp_asn": 65515,
+          "disable_ip_sec_replay_protection": false,
+          "enable_bgp": true,
+          "gateway_type": "Vpn",
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-hub/providers/Microsoft.Network/virtualNetworkGateways/admin-vpn",
+          "location": "usgovarizona",
+          "name": "admin-vpn",
+          "p2s": {
+            "aad_tenant": "https://login.microsoftonline.us/00000000-0000-4000-8000-222222222222",
+            "ipsec_policies": [],
+            "radius_servers": 0,
+            "revoked_certificates": 0,
+            "root_certificates": 1,
+            "vpn_authentication_types": [
+              "AAD",
+              "Certificate"
+            ],
+            "vpn_client_address_prefixes": [
+              "10.0.0.1/24"
+            ],
+            "vpn_client_protocols": [
+              "OpenVPN"
+            ]
+          },
+          "p2s_enabled": true,
+          "provisioning_state": "Succeeded",
+          "resource_group": "staging-example-hub",
+          "sku_name": "VpnGw2AZ",
+          "sku_tier": "VpnGw2AZ",
+          "tags": {
+            "App": "example",
+            "Component": "admin-vpn",
+            "DeploymentType": "example",
+            "Owner": "example"
+          },
+          "vpn_gateway_generation": "Generation2",
+          "vpn_type": "RouteBased"
+        }
+      ]
+    },
+    "summary": {
+      "active_active_gateways": 0,
+      "azure_default_ipsec_policy_connections": 0,
+      "connected_connections": 0,
+      "excluded_connections": 0,
+      "excluded_local_network_gateways": 0,
+      "excluded_virtual_network_gateways": 0,
+      "explicit_ipsec_policy_connections": 0,
+      "ike_version_unknown_connections": 0,
+      "ikev1_connections": 0,
+      "ikev2_connections": 0,
+      "ikev2_percentage": 0,
+      "in_scope_connections": 0,
+      "in_scope_local_network_gateways": 0,
+      "in_scope_virtual_network_gateways": 1,
+      "ipsec_connections": 0,
+      "p2s_enabled_gateways": 1,
+      "provider_registration_status": "registered",
+      "resource_exclusion_patterns": [],
+      "resource_exclusion_patterns_unmatched": [],
+      "total_connections": 0,
+      "total_gateways": 1,
+      "total_local_network_gateways": 0,
+      "vpn_gateways": 1,
+      "weak_ipsec_policy_connections": 0
+    }
+  }
+}

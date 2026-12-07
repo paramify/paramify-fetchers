@@ -1,0 +1,200 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "azure_network_flow_logs",
+  "fetcher_version": "0.2.0",
+  "source": "live",
+  "captured_on": "2026-12-07",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.flow_logs[]",
+      "records": 5,
+      "fields": {
+        "enabled": 5,
+        "enabled_filtering_criteria": 0,
+        "format_type": 5,
+        "format_version": 5,
+        "id": 5,
+        "legacy_nsg_flow_log": 5,
+        "location": 5,
+        "name": 5,
+        "provisioning_state": 5,
+        "retained_indefinitely": 5,
+        "retention_days": 5,
+        "retention_policy_enabled": 5,
+        "storage_account_id": 5,
+        "storage_account_name": 5,
+        "storage_account_resource_group": 5,
+        "target_attached": 5,
+        "target_resource_id": 5,
+        "target_resource_name": 5,
+        "target_type": 5,
+        "traffic_analytics_enabled": 5,
+        "traffic_analytics_interval_minutes": 5,
+        "traffic_analytics_workspace_id": 5
+      }
+    },
+    {
+      "path": "results.network_watchers[]",
+      "records": 1,
+      "fields": {
+        "id": 1,
+        "location": 1,
+        "name": 1,
+        "provisioning_state": 1
+      }
+    },
+    {
+      "path": "results.virtual_networks[]",
+      "records": 5,
+      "fields": {
+        "coverage": 5,
+        "id": 5,
+        "location": 5,
+        "name": 5,
+        "network_watcher_in_region": 5,
+        "resource_group": 5,
+        "subnets": 5
+      }
+    },
+    {
+      "path": "results.virtual_networks[].subnets[]",
+      "records": 12,
+      "fields": {
+        "address_prefix": 12,
+        "coverage": 12,
+        "flow_log_sources": 12,
+        "id": 12,
+        "in_use": 12,
+        "name": 12,
+        "network_security_group_id": 8,
+        "nsg_supported": 12
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "datetime": "2026-12-07T02:06:08Z",
+      "environment": "staging",
+      "partial_failure": false,
+      "subscription_id": "00000000-0000-4000-8000-111111111111",
+      "subscription_source": "target"
+    },
+    "results": {
+      "excluded": [],
+      "flow_logs": [
+        {
+          "enabled": true,
+          "enabled_filtering_criteria": null,
+          "format_type": "JSON",
+          "format_version": 2,
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/NetworkWatcherRG/providers/Microsoft.Network/networkWatchers/NetworkWatcher_usgovarizona/flowLogs/hub-vnet",
+          "legacy_nsg_flow_log": false,
+          "location": "usgovarizona",
+          "name": "hub-vnet",
+          "provisioning_state": "Succeeded",
+          "retained_indefinitely": false,
+          "retention_days": 7,
+          "retention_policy_enabled": true,
+          "storage_account_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-hub/providers/Microsoft.Storage/storageAccounts/hubvnetlogsexample",
+          "storage_account_name": "hubvnetlogsexample",
+          "storage_account_resource_group": "staging-example-hub",
+          "target_attached": true,
+          "target_resource_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-hub/providers/Microsoft.Network/virtualNetworks/hub-vnet",
+          "target_resource_name": "hub-vnet",
+          "target_type": "virtual_network",
+          "traffic_analytics_enabled": true,
+          "traffic_analytics_interval_minutes": 10,
+          "traffic_analytics_workspace_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-operations/providers/Microsoft.OperationalInsights/workspaces/example"
+        }
+      ],
+      "network_watchers": [
+        {
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/NetworkWatcherRG/providers/Microsoft.Network/networkWatchers/NetworkWatcher_usgovarizona",
+          "location": "usgovarizona",
+          "name": "NetworkWatcher_usgovarizona",
+          "provisioning_state": "Succeeded"
+        }
+      ],
+      "provider_registration_status": "registered",
+      "virtual_networks": [
+        {
+          "coverage": "full",
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-hub/providers/Microsoft.Network/virtualNetworks/hub-vnet",
+          "location": "usgovarizona",
+          "name": "hub-vnet",
+          "network_watcher_in_region": true,
+          "resource_group": "staging-example-hub",
+          "subnets": [
+            {
+              "address_prefix": "10.0.0.1/27",
+              "coverage": "vnet",
+              "flow_log_sources": [
+                "vnet"
+              ],
+              "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-hub/providers/Microsoft.Network/virtualNetworks/hub-vnet/subnets/jumpbox-subnet",
+              "in_use": true,
+              "name": "jumpbox-subnet",
+              "network_security_group_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-hub/providers/Microsoft.Network/networkSecurityGroups/jumpbox-subnet-nsg",
+              "nsg_supported": true
+            }
+          ]
+        }
+      ]
+    },
+    "summary": {
+      "disabled_flow_logs": 0,
+      "enabled_flow_logs": 5,
+      "enabled_flow_logs_filtered": 0,
+      "enabled_flow_logs_on_unattached_targets": 0,
+      "enabled_flow_logs_retained_indefinitely": 0,
+      "enabled_flow_logs_retained_under_365_days": 5,
+      "enabled_flow_logs_retained_under_90_days": 5,
+      "enabled_flow_logs_target_unknown": 0,
+      "enabled_flow_logs_traffic_analytics_every_10_minutes": 5,
+      "enabled_flow_logs_with_traffic_analytics": 5,
+      "excluded_flow_logs": 0,
+      "excluded_network_watchers": 0,
+      "excluded_subnets": 0,
+      "excluded_virtual_networks": 0,
+      "flow_logs_by_target_type": {
+        "virtual_network": 5
+      },
+      "in_scope_flow_logs": 5,
+      "in_scope_network_watchers": 1,
+      "in_scope_subnets": 12,
+      "in_scope_virtual_networks": 5,
+      "legacy_nsg_flow_logs": 0,
+      "minimum_retention_days": 7,
+      "provider_registration_status": "registered",
+      "regions_with_virtual_networks": [
+        "usgovarizona"
+      ],
+      "regions_with_virtual_networks_without_network_watcher": [],
+      "regions_without_network_watcher_count": 0,
+      "resource_exclusion_patterns": [],
+      "resource_exclusion_patterns_unmatched": [],
+      "subnets_covered": 12,
+      "subnets_covered_percentage": 100,
+      "subnets_in_use": 9,
+      "subnets_in_use_coverage_unknown": 0,
+      "subnets_in_use_covered": 9,
+      "subnets_in_use_covered_filtered": 0,
+      "subnets_in_use_covered_percentage": 100,
+      "subnets_in_use_not_covered": 0,
+      "subnets_in_use_nsg_not_supported": 3,
+      "subnets_in_use_without_nsg": 1,
+      "total_flow_logs": 5,
+      "total_network_watchers": 1,
+      "total_subnets": 12,
+      "total_virtual_networks": 5,
+      "virtual_networks_coverage_unknown": 0,
+      "virtual_networks_fully_covered": 5,
+      "virtual_networks_not_covered": 0,
+      "virtual_networks_partially_covered": 0,
+      "virtual_networks_read": true,
+      "vnet_flow_logs": 5
+    }
+  }
+}
