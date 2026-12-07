@@ -1,0 +1,75 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "kubernetes_workload_images",
+  "fetcher_version": "0.1.0",
+  "source": "live",
+  "captured_on": "2026-12-05",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.images[]",
+      "records": 48,
+      "fields": {
+        "approved": 48,
+        "approved_by": 48,
+        "container_count": 48,
+        "digests": 48,
+        "registry": 48,
+        "source": 48,
+        "tags": 47,
+        "workloads": 48
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "datetime": "2026-12-05T05:58:00Z",
+      "partial_failure": false
+    },
+    "results": {
+      "approved_image_sources": [
+        "exampleacrexample.azurecr.us/example-org-exampleexample",
+        "exampleacrexample.azurecr.us/example-1.com/authservice-fips",
+        "exampleacrexample.azurecr.us/example-1.com/example-artifact-cas-fips"
+      ],
+      "excluded_namespaces": [
+        "kube-node-lease",
+        "kube-public",
+        "kube-system"
+      ],
+      "images": [
+        {
+          "approved": true,
+          "approved_by": "exampleacrexample.azurecr.us/grafana/tempo",
+          "container_count": 10,
+          "digests": [
+            "sha256:0000000000000000000000000000000000000000000000000000000000000001"
+          ],
+          "registry": "exampleacrexample.azurecr.us",
+          "source": "exampleacrexample.azurecr.us/grafana/tempo",
+          "tags": [
+            "2.10.4-example-example"
+          ],
+          "workloads": [
+            "tempo-distributed/ReplicaSet/tempo-distributed-compactor-example",
+            "tempo-distributed/ReplicaSet/tempo-distributed-distributor-example",
+            "tempo-distributed/ReplicaSet/tempo-distributed-metrics-generator-example"
+          ]
+        }
+      ]
+    },
+    "summary": {
+      "approved_image_sources_set": true,
+      "containers": 131,
+      "containers_from_unapproved_source": 0,
+      "containers_without_digest": 0,
+      "images": 48,
+      "images_by_registry": {
+        "exampleacrexample.azurecr.us": 48
+      },
+      "pods": 105,
+      "unapproved_images": []
+    }
+  }
+}

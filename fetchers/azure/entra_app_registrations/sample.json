@@ -1,0 +1,128 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "azure_entra_app_registrations",
+  "fetcher_version": "0.2.1",
+  "source": "live",
+  "captured_on": "2026-12-07",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.app_registrations[]",
+      "records": 54,
+      "fields": {
+        "all_credentials_healthy": 54,
+        "app_id": 54,
+        "certificate_credential_count": 54,
+        "created_date_time": 54,
+        "credential_count": 54,
+        "credentials": 19,
+        "display_name": 54,
+        "has_credential_expiring_soon": 54,
+        "has_credential_without_expiry": 54,
+        "has_credentials": 54,
+        "has_expired_credential": 54,
+        "id": 54,
+        "is_single_tenant": 54,
+        "password_credential_count": 54,
+        "sign_in_audience": 54
+      }
+    },
+    {
+      "path": "results.app_registrations[].credentials[]",
+      "records": 24,
+      "fields": {
+        "certificate_type": 1,
+        "credential_type": 24,
+        "days_until_expiry": 24,
+        "display_name": 24,
+        "end_date_time": 24,
+        "expired": 24,
+        "expiring_soon": 24,
+        "has_expiry": 24,
+        "healthy": 24,
+        "issued_beyond_approved_lifetime": 24,
+        "key_id": 24,
+        "lifetime_days": 24,
+        "rotation_threshold_days": 24,
+        "start_date_time": 24,
+        "usage": 1
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "datetime": "2026-12-07T01:55:58Z",
+      "environment": "staging",
+      "partial_failure": false,
+      "subscription_id": "00000000-0000-4000-8000-111111111111",
+      "subscription_source": "target_correlation_only",
+      "tenant_domain": "example-2.com",
+      "tenant_id": "00000000-0000-4000-8000-222222222222",
+      "tenant_name": "example-tenant-name",
+      "tenant_source": "organization"
+    },
+    "results": {
+      "app_registrations": [
+        {
+          "all_credentials_healthy": true,
+          "app_id": "00000000-0000-4000-8000-333333333333",
+          "certificate_credential_count": 0,
+          "created_date_time": "2025-10-24T00:56:42Z",
+          "credential_count": 3,
+          "credentials": [
+            {
+              "certificate_type": null,
+              "credential_type": "password",
+              "days_until_expiry": 441,
+              "display_name": "example-tf",
+              "end_date_time": "2028-02-21T04:19:07.263074Z",
+              "expired": false,
+              "expiring_soon": false,
+              "has_expiry": true,
+              "healthy": true,
+              "issued_beyond_approved_lifetime": true,
+              "key_id": "00000000-0000-4000-8000-444444444444",
+              "lifetime_days": 730,
+              "rotation_threshold_days": 30,
+              "start_date_time": "2026-02-21T04:19:07.263074Z",
+              "usage": null
+            }
+          ],
+          "display_name": "evidence-store",
+          "has_credential_expiring_soon": false,
+          "has_credential_without_expiry": false,
+          "has_credentials": true,
+          "has_expired_credential": false,
+          "id": "00000000-0000-4000-8000-555555555555",
+          "is_single_tenant": true,
+          "password_credential_count": 3,
+          "sign_in_audience": "AzureADMyOrg"
+        }
+      ],
+      "evaluated_at": "2026-12-07T01:55:56Z"
+    },
+    "summary": {
+      "approved_lifetime_days": 365,
+      "apps_with_all_credentials_healthy": 11,
+      "apps_with_credentials": 19,
+      "apps_with_credentials_expiring_soon": 0,
+      "apps_with_credentials_without_expiry": 0,
+      "apps_with_expired_credentials": 8,
+      "apps_without_credentials": 35,
+      "certificate_credentials": 1,
+      "credential_rotation_compliance_percentage": 58,
+      "credentials_expiring_soon": 0,
+      "credentials_issued_beyond_approved_lifetime": 11,
+      "credentials_without_expiry": 0,
+      "credentials_without_lifetime": 0,
+      "expired_credentials": 10,
+      "healthy_credentials": 14,
+      "multi_tenant_apps": 0,
+      "password_credentials": 23,
+      "rotation_threshold_days": 30,
+      "total_app_registrations": 54,
+      "total_credentials": 24
+    }
+  }
+}

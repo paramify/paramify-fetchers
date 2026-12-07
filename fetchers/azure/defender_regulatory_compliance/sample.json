@@ -1,0 +1,169 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "azure_defender_regulatory_compliance",
+  "fetcher_version": "0.1.0",
+  "source": "live",
+  "captured_on": "2026-12-06",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.standards[]",
+      "records": 2,
+      "fields": {
+        "control_count": 2,
+        "controls": 2,
+        "controls_by_state": 2,
+        "failed_controls": 2,
+        "id": 2,
+        "is_microsoft_cloud_security_benchmark": 2,
+        "name": 2,
+        "passed_controls": 2,
+        "skipped_controls": 2,
+        "state": 2,
+        "unsupported_controls": 2
+      }
+    },
+    {
+      "path": "results.standards[].controls[]",
+      "records": 520,
+      "fields": {
+        "assessment_count": 520,
+        "assessments": 79,
+        "assessments_by_state": 520,
+        "description": 520,
+        "failed_assessments": 520,
+        "failed_resources": 520,
+        "id": 520,
+        "name": 520,
+        "passed_assessments": 520,
+        "skipped_assessments": 520,
+        "state": 520
+      }
+    },
+    {
+      "path": "results.standards[].controls[].assessments[]",
+      "records": 618,
+      "fields": {
+        "assessment_details_link": 618,
+        "assessment_type": 618,
+        "description": 618,
+        "failed_resources": 618,
+        "id": 618,
+        "name": 618,
+        "passed_resources": 618,
+        "skipped_resources": 618,
+        "state": 618,
+        "unsupported_resources": 0
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "datetime": "2026-12-06T17:22:34Z",
+      "environment": "staging",
+      "partial_failure": false,
+      "subscription_id": "00000000-0000-4000-8000-111111111111",
+      "subscription_source": "target"
+    },
+    "results": {
+      "provider_registration_status": "registered",
+      "regulatory_compliance_status": "available",
+      "standards": [
+        {
+          "control_count": 435,
+          "controls": [
+            {
+              "assessment_count": 37,
+              "assessments": [
+                {
+                  "assessment_details_link": "https://portal.azure.us/#blade/Microsoft_Azure_Security/RecommendationsBlade/assessmentKey/00000000-0000-4000-8000-222222222222/initiativeId/FedRAMP-M",
+                  "assessment_type": "AssessmentResult",
+                  "description": "IoT Hub device provisioning service instances should use private link",
+                  "failed_resources": 0,
+                  "id": "/subscriptions/00000000-0000-4000-8000-111111111111/providers/Microsoft.Security/regulatoryComplianceStandards/FedRAMP-M/regulatoryComplianceControls/SC.7.*/regulatoryComplianceAssessments/00000000-0000-4000-8000-222222222222",
+                  "name": "00000000-0000-4000-8000-222222222222",
+                  "passed_resources": 0,
+                  "skipped_resources": 0,
+                  "state": "Passed",
+                  "unsupported_resources": null
+                }
+              ],
+              "assessments_by_state": {
+                "Failed": 5,
+                "Passed": 29,
+                "Skipped": 3,
+                "Unsupported": 0
+              },
+              "description": "Additional assessments for SC-7 - Boundary Protection",
+              "failed_assessments": 5,
+              "failed_resources": 43,
+              "id": "/subscriptions/00000000-0000-4000-8000-111111111111/providers/Microsoft.Security/regulatoryComplianceStandards/FedRAMP-M/regulatoryComplianceControls/SC.7.*",
+              "name": "SC.7.*",
+              "passed_assessments": 29,
+              "skipped_assessments": 3,
+              "state": "Failed"
+            }
+          ],
+          "controls_by_state": {
+            "Failed": 27,
+            "Passed": 12,
+            "Skipped": 0,
+            "Unsupported": 396
+          },
+          "failed_controls": 27,
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/providers/Microsoft.Security/regulatoryComplianceStandards/FedRAMP-M",
+          "is_microsoft_cloud_security_benchmark": false,
+          "name": "FedRAMP-M",
+          "passed_controls": 12,
+          "skipped_controls": 0,
+          "state": "Failed",
+          "unsupported_controls": 396
+        }
+      ]
+    },
+    "summary": {
+      "assessments_by_state": {
+        "Failed": 83,
+        "Passed": 510,
+        "Skipped": 25,
+        "Unsupported": 0
+      },
+      "control_pass_percentage": 51,
+      "controls_by_state": {
+        "Failed": 38,
+        "Passed": 41,
+        "Skipped": 0,
+        "Unsupported": 441
+      },
+      "failed_controls": 38,
+      "failed_resources": 372,
+      "mcsb_control_pass_percentage": 72,
+      "mcsb_failed_control_names": [
+        "BR.1",
+        "BR.2",
+        "DP.8"
+      ],
+      "mcsb_failed_controls": 11,
+      "mcsb_passed_controls": 29,
+      "mcsb_standard_present": true,
+      "mcsb_state": "Failed",
+      "mcsb_total_controls": 85,
+      "provider_registration_status": "registered",
+      "regulatory_compliance_status": "available",
+      "standards_by_state": {
+        "Failed": 2,
+        "Passed": 0,
+        "Skipped": 0,
+        "Unsupported": 0
+      },
+      "standards_failed": [
+        "FedRAMP-M",
+        "Microsoft-cloud-security-benchmark"
+      ],
+      "total_assessments": 618,
+      "total_controls": 520,
+      "total_standards": 2
+    }
+  }
+}
