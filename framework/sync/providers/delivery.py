@@ -333,7 +333,8 @@ _APPROVAL_TEXT = {
 
 
 def _create_batch(resources: Any, ar_id: Optional[str], ev_id: str,
-                  when_to_approve: Optional[str]) -> Tuple[Batch, Optional[str]]:
+                  when_to_approve: Optional[str], *,
+                  allow_approval_fallback: bool = True) -> Tuple[Batch, Optional[str]]:
     """Create the batch with its approval; returns it and a note when the approval could not be set.
 
     Each new batch gets the entry's `approval` (default SUBMISSION), not the
@@ -347,7 +348,8 @@ def _create_batch(resources: Any, ar_id: Optional[str], ev_id: str,
     try:
         return resources.create_batch(**target, when_to_approve=when_to_approve), None
     except ApiError as exc:
-        if exc.status != 400 or "Unrecognized key" not in exc.message or "whenToApprove" not in exc.message:
+        if (not allow_approval_fallback or exc.status != 400 or "Unrecognized key" not in exc.message
+                or "whenToApprove" not in exc.message):
             raise
     made = resources.create_batch(**target)
     return made, (f"this workspace's API cannot set a batch's approval, so {made.reference_id} "
@@ -355,6 +357,10 @@ def _create_batch(resources: Any, ar_id: Optional[str], ev_id: str,
 
 
 # ---- provider -------------------------------------------------------------- #
+
+class _RequestClosed(Exception):
+    """The planned request stopped being the current open request."""
+
 
 class DeliveryProvider:
     name: str = "delivery"
@@ -366,9 +372,11 @@ class DeliveryProvider:
         today: Callable[[], date] = date.today,
         on_event: Optional[Callable[[dict], None]] = None,
         capability: Optional[Capability] = None,
+        current_request_only: bool = False,
     ) -> None:
         self._run_state = run_state
         self._capability = capability  # None: batches are assumed (offline)
+        self._current_request_only = current_request_only
         self._today = today
         self._on_event = on_event
         self._payload_mode = "envelope"
@@ -470,7 +478,10 @@ class DeliveryProvider:
         target: Optional[ArtifactRequest] = None
         if channel is not None:
             obs.requests = reader.artifact_requests(ev.id)
-            obs.current_ids = {r.id for r in reader.artifact_requests(ev.id, current=True)}
+            obs.current_ids = {
+                r.id for r in reader.artifact_requests(ev.id, current=True)
+                if not self._current_request_only or (r.status == "OPEN" and r.evidence_id == ev.id)
+            }
             request = resolve_request(e, channel, obs.requests, obs.current_ids, self._today())
             if isinstance(request, (Refusal, DirectRoute)):
                 return obs  # refused, or sent direct: no batches to read
@@ -595,6 +606,14 @@ class DeliveryProvider:
             request, ar_id, target_warning = _batch_target(mine, channel, obs)
             if mine.status in DONE:
                 target_warning = None
+        if self._current_request_only and route.request is not None and channel is not None:
+            open_on_channel = {
+                r.id for r in obs.requests if r.channel_id == channel.id and r.id in obs.current_ids
+            }
+            if open_on_channel != {ar_id} or ar_id != route_ar:
+                return action("refuse", "the selected channel needs one current open artifact request; "
+                              "an existing batch must belong to that request")
+            payload["channel_id"] = channel.id
         if target_warning:
             warnings.append(target_warning)
         line_channel = channel if channel is not None and ar_id is not None else None
@@ -658,9 +677,16 @@ class DeliveryProvider:
         resent = [f for f in missing if f.original_file_name in resend]
         if resent:
             warnings.append(PIPELINE_RESEND.format(n=len(resent)))
+        approval = e.approval
+        if self._current_request_only and obs.evidence is not None:
+            if not e.approval_explicit:
+                approval = obs.evidence.approval
+            if not approval:
+                return action("refuse", "batch approval policy could not be verified")
+            payload["expected_approval"] = approval
         if mine is None:
-            payload["when_to_approve"] = e.approval
-            tail = f"new batch ({_APPROVAL_TEXT.get(e.approval, f'approval {e.approval}')})"
+            payload["when_to_approve"] = (None if self._current_request_only and not e.approval_explicit else approval)
+            tail = f"new batch ({_APPROVAL_TEXT.get(approval, f'approval {approval}')})"
         else:
             payload.update(resume_batch_id=mine.id, files=[_file_json(f) for f in missing])
             tail = f"resume {mine.reference_id} ({len(missing)} missing)" if missing \
@@ -686,6 +712,12 @@ class DeliveryProvider:
             return self._noop(action.id, p, action.summary)
         if action.verb != "deliver":
             return Outcome(action.id, "failed", message=f"unexpected verb {action.verb}")
+        if self._current_request_only:
+            if (p.get("target") != "ARTIFACT_REQUEST" or not p.get("planned_current")
+                    or not self._request_is_current(p, resources)):
+                return Outcome(action.id, "refused", _Delivered(mode=None).result("refused"),
+                               "the planned artifact request is no longer the current open request; plan again")
+            return self._deliver(action.id, p, resources, "")
         if p.get("target") == DIRECT:  # no batch, so no request to re-check
             return self._deliver_direct(action.id, p, resources, resolve)
         note = ""
@@ -713,6 +745,11 @@ class DeliveryProvider:
                     return self._deliver_direct(action.id, again.payload, resources, resolve, note)
                 p = resolve(again.payload)
         return self._deliver(action.id, p, resources, note)
+
+    def _request_is_current(self, p: Dict[str, Any], resources: Any) -> bool:
+        current = resources.artifact_requests(p["evidence_id"], current=True)
+        return {r.id for r in current if r.status == "OPEN" and r.evidence_id == p["evidence_id"]
+                and r.channel_id == p["channel_id"]} == {p["artifact_request_id"]}
 
     def _replan(self, p: Dict[str, Any], resources: Any) -> Action:
         """This entry's action from a fresh read, once (the caller does not loop)."""
@@ -762,6 +799,11 @@ class DeliveryProvider:
                 event["reason"] = reason
             self._on_event(event)
 
+    def _verify_open_batch(self, batch: Batch, p: Dict[str, Any]) -> None:
+        if (batch.evidence_id != p["evidence_id"] or batch.artifact_request_id != p["artifact_request_id"]
+                or batch.status != "OPEN" or batch.when_to_approve != p["expected_approval"]):
+            raise ValueError("open batch identity, request, or approval policy did not match the plan")
+
     def _deliver(self, action_id: str, p: Dict[str, Any], resources: Any, note: str) -> Outcome:
         run = self._started(p)
         ev_id, ar_id = p["evidence_id"], p.get("artifact_request_id")
@@ -770,14 +812,19 @@ class DeliveryProvider:
         try:
             if p.get("resume_batch_id"):
                 run.batch_id = p["resume_batch_id"]
+                if self._current_request_only:
+                    self._verify_open_batch(resources.batch(run.batch_id), p)
                 present = {a.original_file_name for a in resources.artifacts(ev_id, batch_id=run.batch_id)}
             else:
-                made, settings_note = _create_batch(resources, ar_id, ev_id, p.get("when_to_approve"))
+                made, settings_note = _create_batch(resources, ar_id, ev_id, p.get("when_to_approve"),
+                                                    allow_approval_fallback=not self._current_request_only)
                 if settings_note:
                     note = f"{note}; {settings_note}" if note else settings_note
                 run.batch_id, run.batch_reference, run.status = made.id, made.reference_id, made.status
                 if self._run_state is not None:
                     self._run_state.record_batch(p["entry_key"], made.id)
+                if self._current_request_only:
+                    self._verify_open_batch(made, p)
                 present = set()
         except ApiError as exc:
             if exc.kind is ErrorKind.TEMPORARY:  # an outage, not a configuration gap
@@ -786,9 +833,16 @@ class DeliveryProvider:
 
         # Step 3: upload what the batch does not have yet.
         present |= set(p.get("before_batches") or [])  # sent before batches existed
-        error = self._send(action_id, p, run, present,
-                           lambda name, content, meta: resources.upload_to_batch(
-                               run.batch_id, name, content, _batch_meta(meta)))
+
+        def upload_file(name: str, content: bytes, meta: Dict[str, Any]) -> None:
+            if self._current_request_only and not self._request_is_current(p, resources):
+                raise _RequestClosed
+            resources.upload_to_batch(run.batch_id, name, content, _batch_meta(meta))
+
+        try:
+            error = self._send(action_id, p, run, present, upload_file)
+        except _RequestClosed:
+            return self._held(action_id, run, "the request closed before all files were uploaded")
         if error is not None:
             return self._failed(action_id, error, run, resources, ev_id, f"batch {run.name}")
 
@@ -801,6 +855,8 @@ class DeliveryProvider:
             return Outcome(action_id, "failed", run.result("failed"), ALL_DROPPED)
         submitted: Optional[Batch] = None
         try:
+            if self._current_request_only and not self._request_is_current(p, resources):
+                return self._held(action_id, run, "the request closed before submission")
             submitted = resources.submit_batch(run.batch_id)
         except ApiError as exc:
             if exc.kind is not ErrorKind.TEMPORARY:
