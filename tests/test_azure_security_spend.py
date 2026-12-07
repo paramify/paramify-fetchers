@@ -8,7 +8,7 @@ import sys
 from collections import namedtuple
 from datetime import date, datetime, timezone
 from pathlib import Path
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
 
 import pytest
 
@@ -113,6 +113,11 @@ class FakeCred:
 @pytest.fixture
 def env(monkeypatch, tmp_path):
     monkeypatch.setattr(azure_rest, "pinned_credential", lambda sub: FakeCred())
+    # query_all builds its request from the SDK's models; stub them so this runs without the azure extra, as CI's test job does.
+    models = ModuleType("azure.mgmt.resourcegraph.models")
+    models.QueryRequest = lambda **kw: SimpleNamespace(**kw)
+    models.QueryRequestOptions = lambda **kw: SimpleNamespace(**kw)
+    monkeypatch.setitem(sys.modules, "azure.mgmt.resourcegraph.models", models)
     monkeypatch.setattr(azure_rest, "REPO_ROOT", tmp_path / "repo")
     sleeps: list = []
     monkeypatch.setattr(azure_rest.time, "sleep", sleeps.append)
