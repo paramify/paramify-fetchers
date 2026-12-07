@@ -1976,7 +1976,7 @@ def test_no_tags_flag_on_every_tagging_command(path):
 
 def _status_fixture(second_ready: bool = False) -> dict:
     def row(name, ref, set_id, arts, script, validators, ready):
-        return {"name": name, "kind": "evidence",
+        return {"name": name, "label": name, "kind": "evidence",
                 "evidence_set": {"reference_id": ref, "name": name, "id": set_id,
                                  "exists": set_id is not None, "artifact_count": arts},
                 "script": script, "validators": validators, "pairs": [], "ready": ready}

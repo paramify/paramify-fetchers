@@ -95,21 +95,23 @@ def override_for(metadata: Dict, overrides: Dict) -> Dict:
     return overrides.get(metadata.get("fetcher_name"), {}) or {}
 
 
+_OVERRIDABLE = ("reference_id", "name", "instructions", "description", "frequency")
+
+
 def resolve_evidence_set(metadata: Dict, overrides: Dict) -> Optional[Dict]:
     """Merge the envelope's evidence_set with any per-fetcher customer override."""
     es = metadata.get("evidence_set")
     if not es:
         return None
-    ov = override_for(metadata, overrides)
-    resolved = dict(es)
-    # A per-target set's reference_id and name come from the target. One override for
-    # the whole fetcher would put every target's evidence in the same set.
-    keys = ("instructions", "description", "frequency") if es.get("per_target") else \
-        ("reference_id", "name", "instructions", "description", "frequency")
-    for key in keys:
-        if key in ov:
-            resolved[key] = ov[key]
-    return resolved
+    return override_evidence_set(es, override_for(metadata, overrides))
+
+
+def override_evidence_set(es: Dict, override: Dict) -> Dict:
+    """An evidence set (envelope shape) with a fetcher's upload.yaml override applied.
+    A per-target set keeps its own reference_id and name: one override for the whole
+    fetcher would put every target's evidence in the same set."""
+    own = ("reference_id", "name") if es.get("per_target") else ()
+    return {**es, **{k: v for k, v in override.items() if k in _OVERRIDABLE and k not in own}}
 
 
 # Where a set's frequency can come from, first set wins. An explicit `frequency`
@@ -372,9 +374,9 @@ def desired_from_run(
                 problem = f"cannot read as JSON ({e})"
         metadata = envelope["metadata"] if problem is None else {}
         base = overwrote.get(path.name) or file_entry.get(path.name) or metadata.get("fetcher_name") or path.stem
-        es_md = metadata.get("evidence_set")
-        per_target = isinstance(es_md, dict) and es_md.get("per_target") and es_md.get("reference_id")
-        key = f"{base}@{es_md['reference_id']}" if per_target else base
+        es_md = metadata.get("evidence_set") or {}
+        target_set = es_md.get("reference_id") if es_md.get("per_target") else None
+        key = f"{base}@{target_set}" if target_set else base
         base_of[key] = base
         groups.setdefault(key, []).append((path, metadata, problem, envelope))
 

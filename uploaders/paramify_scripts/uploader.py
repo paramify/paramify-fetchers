@@ -124,14 +124,9 @@ def _discover_specs(root: Path, include: Optional[set] = None) -> List[Dict]:
     for f in sorted(discover_fetchers(root).values(), key=lambda x: x.name):
         if include is not None and f.name not in include:
             continue
-        if not f.evidence_set:
-            logger.warning("%s: no evidence_set; skipping (nothing to associate a script to)", f.name)
-            continue
-        if f.evidence_set.per_target:
-            # Each target has its own set, named from the manifest's targets, which a
-            # repo-wide sync does not read. Creating EVD-...-{name} would be wrong.
-            logger.info("%s: evidence set is per target; skipping (no single set to associate a script to)",
-                        f.name)
+        es = f.script_set
+        if es is None:
+            logger.warning("%s: no single evidence set to associate a script to; skipping", f.name)
             continue
         entry = f.entry_path
         if not entry.exists():
@@ -148,11 +143,7 @@ def _discover_specs(root: Path, include: Optional[set] = None) -> List[Dict]:
             "version": str(f.version),
             "entry": f.runtime_entry,
             "code": code,
-            "evidence_set": {
-                "reference_id": f.evidence_set.reference_id,
-                "name": f.evidence_set.name,
-                "frequency": f.evidence_set.frequency,
-            },
+            "evidence_set": {"reference_id": es.reference_id, "name": es.name, "frequency": es.frequency},
         })
     return specs
 

@@ -368,17 +368,17 @@ def test_generic_pages_when_page_size_and_records_path_are_set(generic):
     assert [c["params"]["offset"] for c in calls] == [0, 2]
 
 
+NAMED = {"SERVICENOW_TARGET_NAME": "cases", "SERVICENOW_API_URL": URL}
+
+
 @pytest.mark.parametrize("target, reason", [
     ({"SERVICENOW_API_URL": URL}, "SERVICENOW_TARGET_NAME is not set"),
-    ({"SERVICENOW_PAGE_SIZE": "lots"}, "page_size must be a whole number"),
-    ({"SERVICENOW_PAGE_SIZE": "0", "SERVICENOW_RECORDS_PATH": "result"}, "page_size must be 1 or more"),
-    ({"SERVICENOW_PAGE_SIZE": "100"}, "page_size needs records_path"),
-    ({"SERVICENOW_RECORDS_PATH": "result.records"}, "records_path is used only with page_size"),
+    ({**NAMED, "SERVICENOW_PAGE_SIZE": "lots"}, "page_size must be a whole number"),
+    ({**NAMED, "SERVICENOW_PAGE_SIZE": "0", "SERVICENOW_RECORDS_PATH": "result"}, "page_size must be 1 or more"),
+    ({**NAMED, "SERVICENOW_PAGE_SIZE": "100"}, "a paged endpoint needs records_path"),
+    ({**NAMED, "SERVICENOW_RECORDS_PATH": "result.records"}, "records_path is used only by a paged endpoint"),
 ])
 def test_generic_bad_target_is_bad_config(generic, target, reason):
-    target = {"SERVICENOW_TARGET_NAME": "cases", "SERVICENOW_API_URL": URL, **target}
-    if reason.startswith("SERVICENOW_TARGET_NAME"):
-        target.pop("SERVICENOW_TARGET_NAME")
     code, files, calls, status = generic([], target)
     assert code == 1 and files == {} and calls == []
     assert status["code"] == "bad_config"
@@ -393,16 +393,18 @@ def test_generic_target_env_vars_are_its_target_schema():
 
 def test_generic_gives_each_target_its_own_evidence_set():
     from framework.config_loader import discover_fetchers
+    from framework.targets import entry_evidence_sets
 
-    fetcher = discover_fetchers(REPO_ROOT)["servicenow_scripted_rest"]
-    sets = fetcher.evidence_sets_for([
-        {"name": "priority-cases", "title": "Priority Cases"},
-        {"name": "security cases"},
-        {"name": "cases"},
-    ])
-    assert [(s.reference_id, s.name) for s in sets] == [
+    fetchers = discover_fetchers(REPO_ROOT)
+    fetcher = fetchers["servicenow_scripted_rest"]
+    entry = {"use": "servicenow_scripted_rest", "targets": [
+        {"name": "priority-cases", "title": "Priority Cases", "url": URL},
+        {"name": "security cases", "url": URL},
+        {"name": "cases", "url": URL},
+    ]}
+    assert [(s.reference_id, s.name) for s in entry_evidence_sets(entry, fetcher)] == [
         ("EVD-SERVICENOW-PRIORITY-CASES", "ServiceNow Priority Cases"),
         ("EVD-SERVICENOW-SECURITY-CASES", "ServiceNow security cases"),
         # The same set servicenow_cases uploads to, so moving to a target keeps its history.
-        ("EVD-SERVICENOW-CASES", "ServiceNow cases"),
+        (fetchers["servicenow_cases"].evidence_set.reference_id, "ServiceNow cases"),
     ]

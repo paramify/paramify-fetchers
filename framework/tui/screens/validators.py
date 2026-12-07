@@ -35,6 +35,7 @@ from textual.widgets import Label, Static
 
 from framework import api, ask_claude
 from framework.config_loader import discover_fetchers
+from framework.targets import entry_evidence_sets, set_label
 from framework.tui import palette
 from framework.tui.components.table import DataTable
 from framework.tui.modals import ConfirmModal, ReportModal
@@ -44,7 +45,6 @@ from framework.validators import (
     available_for,
     default_keys,
     discover_validators,
-    entry_evidence_sets,
     write_regex,
 )
 
@@ -741,8 +741,8 @@ class ValidatorsPage(Vertical):
                 ref = es.reference_id
                 avail = sorted(available_for(ref, registry),
                                key=lambda v: (v.source != "paramify", v.role != "completeness", v.key))
-                self._fetchers.append({"entry": entry, "name": name, "ref": ref, "available": avail,
-                                       "source": fetcher.source, "fetcher": fetcher})
+                self._fetchers.append({"entry": entry, "name": set_label(name, fetcher, es), "ref": ref,
+                                       "available": avail, "source": fetcher.source, "fetcher": fetcher})
         self._draw_fetchers()
 
     def _want_results(self, item: dict) -> None:

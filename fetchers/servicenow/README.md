@@ -44,9 +44,9 @@ run:
 
 | Target field | Required | Description |
 |---|---|---|
-| `name` | Yes | Short, permanent name for the endpoint. It sets the evidence set and the file name. **If you change it, the evidence goes to a new evidence set.** Two targets must have different names. |
+| `name` | Yes | Short, permanent name for the endpoint. It sets the evidence set and the file name. **If you change it, the evidence goes to a new evidence set.** Two targets must have different names. Write it in the manifest, not as `${env:VAR}`. |
 | `url` | Yes | Full `https://` URL of the endpoint. Write it as `${env:VAR}` to keep it out of the manifest. |
-| `title` | No | Display name of the evidence set, after "ServiceNow ". Defaults to `name`. Used only when the set is created. |
+| `title` | No | Display name of the evidence set, after "ServiceNow ". Defaults to `name`. Used only when the set is created. Write it in the manifest, not as `${env:VAR}`. |
 | `last_run` | No | Watermark (`YYYY-MM-DD HH:MM:SS`), sent as `sysparm_last_run`. Omit for a full pull. |
 | `page_size` | No | For an endpoint that pages with `limit` and `offset`: the page size, at or below the endpoint's maximum. Needs `records_path`. |
 | `records_path` | No | For a paged endpoint: the dotted path to the list of records in each page, for example `result.records`. |

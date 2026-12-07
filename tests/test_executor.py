@@ -443,11 +443,11 @@ def test_a_variable_a_sibling_entrys_secret_reads_is_refused(tmp_path, monkeypat
     ("SCOPE_PATTERNS", False), ("PATH_PREFIX", False), ("KEYVAULT_NAME", False), ("PROD_TAG", False),
 ])
 def test_config_references_refuse_credential_like_names(name, refused):
-    from framework.runner.executor import _is_sensitive_env_name, is_credential_env_name
+    from framework.secret_resolver import is_credential_env_name, is_sensitive_env_name
 
     assert is_credential_env_name(name) is refused
     # The masking heuristic is unchanged, so selectors such as AWS_ACCESS_KEY_ID stay readable in output.
-    assert _is_sensitive_env_name("AWS_ACCESS_KEY_ID") is False and is_credential_env_name("AWS_ACCESS_KEY_ID") is True
+    assert is_sensitive_env_name("AWS_ACCESS_KEY_ID") is False and is_credential_env_name("AWS_ACCESS_KEY_ID") is True
 
 
 def test_shared_config_state_compares_references_as_the_runner_reads_them(tmp_path, monkeypatch):

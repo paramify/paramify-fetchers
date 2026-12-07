@@ -26,7 +26,8 @@ target_schema:
       Short, permanent name for this endpoint, for example priority-cases. It
       sets the evidence set (EVD-SERVICENOW-PRIORITY-CASES) and the evidence
       file name. A changed name sends the evidence to a new evidence set. Two
-      targets must have different names.
+      targets must have different names. Write it in the manifest, not as
+      ${env:VAR}.
   url:
     type: string
     required: true
@@ -42,6 +43,7 @@ target_schema:
     description: >-
       Display name of the evidence set after "ServiceNow ", for example
       Priority Cases. Defaults to the name. Used only when the set is created.
+      Write it in the manifest, not as ${env:VAR}.
   last_run:
     type: string
     required: false

@@ -25,8 +25,8 @@ from framework.contract import (
     TargetInstance,
 )
 from framework.envelope import build_metadata
-from framework.runner.executor import resolved_target
-from framework.validators import entry_evidence_sets, manifest_reference_ids
+from framework.targets import entry_evidence_sets, resolved_target
+from framework.validators import manifest_reference_ids
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 ENVELOPE_SCHEMA = json.loads((REPO_ROOT / "framework/schemas/envelope_schema.json").read_text())
@@ -51,46 +51,37 @@ def make_fetcher(es=PER_TARGET, **ov) -> Fetcher:
     return Fetcher(**d)
 
 
-# ---------- the template ----------
+# ---------- a target's set ----------
 
-def test_a_plain_set_is_not_per_target_and_is_returned_unchanged():
-    es = EvidenceSet(reference_id="EVD-X", name="X")
-    assert not es.per_target
-    assert es.for_target({"name": "anything"}) is es
-
-
-@pytest.mark.parametrize("values, ref, name", [
+@pytest.mark.parametrize("target, ref, name", [
     ({"name": "cases"}, "EVD-SN-CASES", "ServiceNow cases"),
     ({"name": "priority cases"}, "EVD-SN-PRIORITY-CASES", "ServiceNow priority cases"),
     ({"name": "  Sec_Ops / P1  "}, "EVD-SN-SEC-OPS-P1", "ServiceNow Sec_Ops / P1"),
     ({"name": "cases", "title": "Customer Cases"}, "EVD-SN-CASES", "ServiceNow Customer Cases"),
     ({"name": "cases", "title": "  "}, "EVD-SN-CASES", "ServiceNow cases"),
 ])
-def test_placeholders_fill_from_the_target(values, ref, name):
-    es = PER_TARGET.for_target(values)
+def test_a_target_fills_the_set_from_its_fields(target, ref, name):
+    es = make_fetcher().evidence_set_for(target)
     assert (es.reference_id, es.name, es.frequency) == (ref, name, "DAILY")
 
 
-@pytest.mark.parametrize("values", [{}, {"name": ""}, {"name": "   "}, {"name": "!!/"}])
-def test_a_target_that_cannot_fill_reference_id_is_refused(values):
-    with pytest.raises(ValueError, match="target field 'name'"):
-        PER_TARGET.for_target(values)
+@pytest.mark.parametrize("target", [None, {}, {"name": ""}, {"name": "   "}, {"name": "!!/"}])
+def test_a_target_that_cannot_fill_reference_id_has_no_set(target):
+    assert make_fetcher().evidence_set_for(target) is None
 
 
-def test_template_fields_lists_each_field_once_in_order():
-    assert PER_TARGET.template_fields() == ["name", "title"]
-
-
-def test_evidence_sets_for_gives_one_set_per_target_without_repeats_or_unfillable():
-    sets = make_fetcher().evidence_sets_for([{"name": "a"}, {"name": "b"}, {"name": "A"}, {"name": ""}])
-    assert [s.reference_id for s in sets] == ["EVD-SN-A", "EVD-SN-B"]
-
-
-def test_evidence_sets_for_uses_target_schema_defaults():
+def test_a_target_schema_default_fills_the_set():
     f = make_fetcher(target_schema={
-        "name": TargetField(name="name", type="string", required=False, default="all"),
+        "name": TargetField(name="name", type="string", required=True),
+        "title": TargetField(name="title", type="string", required=False, default="All Cases"),
     })
-    assert [s.reference_id for s in f.evidence_sets_for([{}])] == ["EVD-SN-ALL"]
+    assert f.evidence_set_for({"name": "a"}).name == "ServiceNow All Cases"
+
+
+def test_a_plain_fetcher_gives_its_one_set_whatever_the_target():
+    es = EvidenceSet(reference_id="EVD-X", name="X")
+    f = make_fetcher(es=es)
+    assert f.evidence_set_for({"name": "a"}) == f.evidence_set_for(None) == es
 
 
 # ---------- the loader ----------
@@ -128,6 +119,7 @@ def test_loader_accepts_a_per_target_set(tmp_path):
     ({"evidence_set": {"reference_id": "EVD-X-{region}", "name": "X"}}, "region"),
     ({"evidence_set": {"reference_id": "EVD-X-{name}", "name": "X {label}"}}, "label"),
     ({"evidence_set": {"reference_id": "EVD-X-{title}", "name": "X"}}, "required target field"),
+    ({"kind": "inventory", "pipeline": {"type": "inventory", "id_scheme": "qualys-host-id"}}, "a pipeline reads one set"),
 ])
 def test_loader_refuses_a_per_target_set_it_cannot_always_fill(tmp_path, over, message):
     with pytest.raises(ValueError, match=message):
@@ -158,41 +150,49 @@ def test_envelope_from_a_target_that_cannot_fill_the_set_carries_no_set():
     assert "evidence_set" not in meta
 
 
-def test_envelope_of_a_plain_fetcher_is_unchanged():
-    es = EvidenceSet(reference_id="EVD-X", name="X")
-    meta = build_metadata(_result({"name": "a"}), make_fetcher(es=es), "run")
-    assert meta["evidence_set"]["reference_id"] == "EVD-X"
+def test_envelope_marks_only_a_per_target_set():
+    meta = build_metadata(_result({"name": "a", "url": "u"}), make_fetcher(), "run")
+    assert meta["evidence_set"]["per_target"] is True
+    plain = build_metadata(_result(None), make_fetcher(es=EvidenceSet(reference_id="EVD-X", name="X")), "run")
+    assert plain["evidence_set"]["reference_id"] == "EVD-X" and not plain["evidence_set"].get("per_target")
 
 
 # ---------- the runner ----------
 
-def test_runner_refuses_a_target_that_cannot_fill_the_set():
-    _, problems = resolved_target(make_fetcher(), TargetInstance(values={"name": "  ", "url": "u"}, secrets={}),
-                                  environ={})
-    assert any("target field 'name'" in p for p in problems)
+@pytest.mark.parametrize("values", [
+    {"name": "  "},
+    {"name": "${env:SN_NAME}"},
+    {"name": "cases-${env:SN_NAME}"},
+    {"name": "cases", "title": "${env:SN_NAME}"},   # an optional field the set's name uses
+])
+def test_runner_refuses_a_target_whose_set_is_not_written_in_the_manifest(values):
+    target = TargetInstance(values={**values, "url": "u"}, secrets={})
+    _, problems = resolved_target(make_fetcher(), target, environ={"SN_NAME": "cases"})
+    assert any("EVD-SN-{name}" in p for p in problems)
 
 
-def test_runner_fills_the_set_from_a_target_field_read_from_the_environment():
-    target = TargetInstance(values={"name": "${env:SN_NAME}", "url": "u"}, secrets={})
-    resolved, problems = resolved_target(make_fetcher(), target, environ={"SN_NAME": "cases"})
-    assert problems == [] and resolved.values["name"] == "cases"
+def test_runner_still_reads_other_target_fields_from_the_environment():
+    target = TargetInstance(values={"name": "cases", "url": "${env:SN_URL}"}, secrets={})
+    resolved, problems = resolved_target(make_fetcher(), target, environ={"SN_URL": "https://x"})
+    assert problems == [] and resolved.values["url"] == "https://x"
 
 
 # ---------- manifest readers ----------
 
 MANIFEST = {"run": {"fetchers": [
     {"use": "servicenow_scripted_rest", "targets": [
-        {"name": "priority-cases", "url": "https://a"},
-        {"name": "${env:SN_SECOND_NAME}", "url": "https://b"},
-        {"name": "${env:SN_UNSET_NAME}", "url": "https://c"},
+        {"name": "priority-cases", "url": "${env:SN_URL}"},
+        {"name": "security-cases", "url": "https://b"},
+        {"name": "${env:SN_NAME}", "url": "https://c"},     # refused by the runner: no set
+        {"name": "other", "title": "${env:SN_NAME}", "url": "https://e"},  # refused too
+        {"name": "Priority Cases", "url": "https://d"},      # the same set as the first
     ]},
     {"use": "servicenow_changes"},
 ]}}
 
 
-def test_manifest_reference_ids_expand_each_target(monkeypatch):
-    monkeypatch.setenv("SN_SECOND_NAME", "security-cases")
-    monkeypatch.delenv("SN_UNSET_NAME", raising=False)
+def test_manifest_reference_ids_list_each_targets_set_without_the_environment(monkeypatch):
+    monkeypatch.setenv("SN_NAME", "leaked")
     refs = manifest_reference_ids(MANIFEST, discover_fetchers(REPO_ROOT))
     assert refs == {"EVD-SERVICENOW-PRIORITY-CASES", "EVD-SERVICENOW-SECURITY-CASES", "EVD-SERVICENOW-CHANGES"}
 
@@ -211,14 +211,16 @@ def test_scripts_sync_skips_a_per_target_fetcher():
     assert [s["fetcher_name"] for s in specs] == ["servicenow_cases"]
 
 
+def test_scripts_preflight_counts_only_fetchers_with_one_set(monkeypatch, tmp_path):
+    from framework import api
+
+    monkeypatch.chdir(tmp_path)
+    count = api.scripts_sync_preflight(REPO_ROOT, include={"servicenow_scripted_rest", "servicenow_cases"},
+                                       dry_run=True)["fetcher_count"]
+    assert count == 1
+
+
 # ---------- upload.yaml overrides ----------
-
-def test_envelope_marks_a_per_target_set():
-    meta = build_metadata(_result({"name": "a", "url": "u"}), make_fetcher(), "run")
-    assert meta["evidence_set"]["per_target"] is True
-    plain = build_metadata(_result(None), make_fetcher(es=EvidenceSet(reference_id="EVD-X", name="X")), "run")
-    assert "per_target" not in plain["evidence_set"]
-
 
 def test_a_fetcher_wide_override_does_not_merge_per_target_sets():
     from framework.sync.providers.desired import resolve_evidence_set

@@ -101,6 +101,7 @@ from framework.run_files import is_evidence_file
 from framework.runner import dependency_graph, manifest_loader
 from framework.secret_resolver import (
     env_var_name,
+    is_credential_env_name,
     is_env_ref_attempt,
     is_partial_env_ref,
     view_runtime_value,
@@ -108,6 +109,8 @@ from framework.secret_resolver import (
 from framework.sync import upload as _sync_upload
 from framework.sync.model import Plan
 from framework.sync.providers.delivery_routing import PIPELINE_DIRECT
+from framework.sync.providers.desired import override_evidence_set
+from framework.targets import entry_evidence_sets, resolved_target, set_label
 
 _STDERR_TAIL_CHARS = 4000
 
@@ -1338,8 +1341,6 @@ def _held_patterns(value: Any, secret_vars: FrozenSet[str] = frozenset(), read: 
     """What a pattern list holds, for a note: its patterns, or what the ${env:VAR} it reads holds now (with `read`). A
     variable validate refuses as a secret's (in `secret_vars`, or a credential-like name) is never read: its error says
     why."""
-    from framework.runner.executor import is_credential_env_name  # lazy: import cycle
-
     var = patterns.reference(value)
     if var is None:
         if patterns.reference_problem(value):
@@ -1361,10 +1362,7 @@ def _held_patterns(value: Any, secret_vars: FrozenSet[str] = frozenset(), read: 
 def _target_reference_notes(parsed, fetchers, platforms, structure: bool = False) -> List[str]:
     """One line naming the variables target values are read from, and how many targets read each. Only references
     validate accepts count: one it refuses is its error, not a value. `structure` reads no variable."""
-    from framework.runner.executor import (  # lazy: import cycle
-        resolved_target,
-        secret_env_vars,
-    )
+    from framework.runner.executor import secret_env_vars  # lazy: import cycle
 
     secret_vars = secret_env_vars(fetchers.values(), platforms.values(), parsed.entries)
     counts: Dict[str, int] = {}
@@ -1450,7 +1448,6 @@ def validate(manifest: dict, root: Path, fetchers=None, platforms=None, *, struc
     """
     from framework.runner.executor import (  # lazy: import cycle
         merged_config,
-        resolved_target,
         secret_env_vars,
     )
 
@@ -2856,7 +2853,7 @@ def scripts_sync_preflight(
     for f in discover_fetchers(root).values():
         if include is not None and f.name not in include:
             continue
-        if f.evidence_set and not f.evidence_set.per_target and f.entry_path.exists():
+        if f.script_set and f.entry_path.exists():
             fetcher_count += 1
     if fetcher_count == 0:
         scope = "in the manifest " if include is not None else ""
@@ -4310,26 +4307,22 @@ def paramify_status(root: Path, manifest_path: Path, config_path: Optional[Path]
             continue
         if fetcher.evidence_set is None:
             continue  # discovery: reports what exists, never uploaded
-        per_target = fetcher.evidence_set.per_target
-        found_override = overrides.get(use)
-        # A per-target set ignores a fetcher-wide reference_id or name override, as the upload does.
-        override: dict = found_override if isinstance(found_override, dict) and not per_target else {}
-        # One row per evidence set: a per-target set gives a row for each target.
-        for es in _registry.entry_evidence_sets(entry, fetcher):
-            ref = es.reference_id
+        override = overrides.get(use)
+        for es in entry_evidence_sets(entry, fetcher):
+            resolved = override_evidence_set(
+                {"reference_id": es.reference_id, "name": es.name, "per_target": fetcher.per_target_sets},
+                override if isinstance(override, dict) else {})
             rows.append({
                 "name": use,
-                # A per-target row says which set it is: the fetcher name alone repeats.
-                "label": f"{use} {ref}" if per_target else use,
+                "label": set_label(use, fetcher, es),
                 "kind": fetcher.kind,
-                "per_target": per_target,
-                "evidence_set": {"reference_id": override.get("reference_id") or ref,
-                                 "name": override.get("name") or es.name,
+                "scripted": fetcher.script_set is not None,
+                "evidence_set": {"reference_id": resolved["reference_id"], "name": resolved["name"],
                                  "id": None, "exists": None, "artifact_count": None},
                 "script": None,
                 "validators": [
                     {"key": v.key, "role": v.role or "", "name": v.name, "paired": None}
-                    for v in _registry.tracked_for(entry, ref, registry)  # what the entry tracks
+                    for v in _registry.tracked_for(entry, es.reference_id, registry)  # what the entry tracks
                 ],
                 "pairs": [],
                 "ready": False,
@@ -4414,8 +4407,7 @@ def paramify_status(root: Path, manifest_path: Path, config_path: Optional[Path]
                             "function": fn["type"],
                         })
         row["ready"] = (
-            # A per-target set gets no script: the scripts sync can't know a manifest's targets.
-            (row["script"] == "in_sync" or row["per_target"])
+            (row["script"] == "in_sync" or not row["scripted"])
             and all(v["paired"] for v in row["validators"])
             and row["evidence_set"]["artifact_count"] > 0
         )

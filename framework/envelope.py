@@ -57,18 +57,10 @@ def build_metadata(result: InvocationResult, fetcher: Fetcher, run_id: str) -> d
             meta["error"] = error
         if result.error_code:
             meta["error_code"] = result.error_code
-    es = fetcher.evidence_set
-    if es is not None and es.per_target:
-        try:
-            es = es.for_target(fetcher.target_values(result.target))
-        except ValueError as e:
-            # resolved_target refuses such a target before it runs, so this is a
-            # run from outside the runner. Send the evidence to no set, not a wrong one.
-            logger.warning("%s: %s; the evidence carries no evidence set", fetcher.name, e)
-            es = None
+    es = fetcher.evidence_set_for(result.target)
     if es:
         es_meta: Dict[str, Any] = {"reference_id": es.reference_id, "name": es.name, "frequency": es.frequency}
-        if es is not fetcher.evidence_set:  # filled from the target
+        if fetcher.per_target_sets:
             es_meta["per_target"] = True
         if es.instructions is not None:
             es_meta["instructions"] = es.instructions

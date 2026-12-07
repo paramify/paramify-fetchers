@@ -2,7 +2,7 @@
 
 import json
 from pathlib import Path
-from typing import Any, Dict, List, Sequence
+from typing import Any, Dict, List, Mapping, Sequence
 
 from jsonschema import Draft202012Validator
 
@@ -21,6 +21,15 @@ def schema_errors(data: dict, repo_root: Path) -> List[str]:
     return [
         f"{'.'.join(str(p) for p in e.absolute_path) or '<root>'}: {e.message}"
         for e in validator.iter_errors(data)
+    ]
+
+
+def parse_targets(entry: Mapping[str, Any]) -> List[TargetInstance]:
+    """A manifest entry's targets: each one's field values, and its `secrets` apart."""
+    return [
+        TargetInstance(values={k: v for k, v in t.items() if k != "secrets"}, secrets=t.get("secrets") or {})
+        for t in entry.get("targets") or []
+        if isinstance(t, dict)
     ]
 
 
@@ -45,12 +54,7 @@ def parse_manifest(data: dict) -> Manifest:
 
     entries = []
     for entry in run["fetchers"]:
-        targets = []
-        for t in entry.get("targets") or []:
-            secrets = t.get("secrets", {})
-            values = {k: v for k, v in t.items() if k != "secrets"}
-            targets.append(TargetInstance(values=values, secrets=secrets))
-
+        targets = parse_targets(entry)
         entries.append(ManifestEntry(
             use=entry["use"],
             config=entry.get("config") or {},
