@@ -1,0 +1,172 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "istio_mesh_security",
+  "fetcher_version": "0.1.0",
+  "source": "live",
+  "captured_on": "2026-12-05",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.authorization_policies[]",
+      "records": 85,
+      "fields": {
+        "action": 85,
+        "allows_all": 85,
+        "default_deny": 85,
+        "dry_run": 85,
+        "ref": 85,
+        "rules": 85
+      }
+    },
+    {
+      "path": "results.gateway_servers[]",
+      "records": 12,
+      "fields": {
+        "https_redirect": 12,
+        "min_tls_version": 6,
+        "plaintext": 12,
+        "protocol": 12,
+        "server": 12,
+        "tls_mode": 6,
+        "weak_tls": 12
+      }
+    },
+    {
+      "path": "results.istiod[]",
+      "records": 1,
+      "fields": {
+        "deployment": 1,
+        "revision": 1,
+        "source": 1,
+        "workload_cert_ttl": 1
+      }
+    },
+    {
+      "path": "results.peer_authentications[]",
+      "records": 5,
+      "fields": {
+        "created": 5,
+        "mode": 5,
+        "port_level": 3,
+        "ref": 5,
+        "selector": 5
+      }
+    },
+    {
+      "path": "results.root_certificates[]",
+      "records": 1,
+      "fields": {
+        "not_after": 1,
+        "subject": 1
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "control_plane_namespace": "istio-system",
+      "datetime": "2026-12-05T06:14:41Z",
+      "partial_failure": false,
+      "root_namespace": "istio-system"
+    },
+    "results": {
+      "authorization_policies": [
+        {
+          "action": "ALLOW",
+          "allows_all": false,
+          "default_deny": false,
+          "dry_run": false,
+          "ref": "authservice/protect-authservice-ingress-all-pods-intranamespace",
+          "rules": 1
+        }
+      ],
+      "control_plane_namespace": "istio-system",
+      "gateway_servers": [
+        {
+          "https_redirect": false,
+          "min_tls_version": "TLSV1_3",
+          "plaintext": false,
+          "protocol": "HTTPS",
+          "server": "istio-admin-gateway/admin-gateway:443",
+          "tls_mode": "SIMPLE",
+          "weak_tls": false
+        }
+      ],
+      "istiod": [
+        {
+          "deployment": "istio-system/istiod",
+          "revision": "default",
+          "source": "default",
+          "workload_cert_ttl": "24h"
+        }
+      ],
+      "mesh_config": "istio-system/istio",
+      "peer_authentications": [
+        {
+          "created": "2026-09-28T19:17:42Z",
+          "mode": "STRICT",
+          "port_level": {
+            "10250": {
+              "mode": "PERMISSIVE"
+            }
+          },
+          "ref": "monitoring/prometheus-operator-webhook",
+          "selector": true
+        }
+      ],
+      "root_certificates": [
+        {
+          "not_after": "2036-09-25T19:09:17Z",
+          "subject": "O=cluster.local"
+        }
+      ],
+      "root_namespace": "istio-system",
+      "root_namespace_source": "mesh config"
+    },
+    "summary": {
+      "authorization_deny_policies": 2,
+      "authorization_policies": 85,
+      "authorization_policies_allowing_all": [
+        "external-secrets/protect-external-secrets-ingress-all-pods-anywhere"
+      ],
+      "authorization_policies_dry_run": [],
+      "destination_rules_tls_disabled": [],
+      "gateway_servers": 12,
+      "gateway_servers_plaintext": [],
+      "gateway_servers_weak_tls": [],
+      "gateways": 2,
+      "mesh_default_deny": false,
+      "mesh_mtls_mode": "STRICT",
+      "mesh_mtls_policy": "istio-system/default-istio-system",
+      "mtls_policies_ignored": [],
+      "mtls_weaker_overrides": 3,
+      "mtls_weaker_overrides_names": [
+        "monitoring/prometheus-operator-webhook:10250 PERMISSIVE",
+        "example-system/permissive-example-webhook-watcher:3000 PERMISSIVE",
+        "example-system/permissive-example-webhook:3000 PERMISSIVE"
+      ],
+      "namespaces": 34,
+      "namespaces_in_mesh": 25,
+      "namespaces_in_mesh_with_default_deny": 0,
+      "namespaces_in_mesh_without_default_deny": [
+        "admission-policies",
+        "authservice",
+        "certificate-enrollment"
+      ],
+      "namespaces_not_in_mesh": [
+        "admission-test",
+        "aks-command",
+        "default"
+      ],
+      "outbound_traffic_policy": "ALLOW_ANY",
+      "root_certificate_days_remaining": 3582,
+      "root_certificate_expires": "2036-09-25T19:09:17Z",
+      "root_certificates": 1,
+      "strict_mtls_everywhere": false,
+      "virtual_services_on_gateways": 14,
+      "workload_cert_ttl": "24h",
+      "workload_cert_ttl_hours": 24.0,
+      "workload_cert_ttl_source": "default"
+    }
+  }
+}

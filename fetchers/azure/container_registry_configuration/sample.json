@@ -1,0 +1,182 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "azure_container_registry_configuration",
+  "fetcher_version": "0.2.0",
+  "source": "live",
+  "captured_on": "2026-12-05",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.registries[]",
+      "records": 2,
+      "fields": {
+        "admin_user_enabled": 2,
+        "anonymous_pull_enabled": 2,
+        "customer_managed_key": 2,
+        "data_endpoint_enabled": 2,
+        "encryption_status": 2,
+        "id": 2,
+        "location": 2,
+        "login_server": 2,
+        "monitor_diagnostic_settings": 2,
+        "name": 2,
+        "network_rule_bypass_options": 2,
+        "network_rule_set": 2,
+        "network_rules_default_deny": 2,
+        "policies": 2,
+        "private_endpoint_connections": 2,
+        "private_link_in_use": 2,
+        "public_network_access": 2,
+        "public_network_access_enabled": 2,
+        "resource_group": 2,
+        "sku": 2,
+        "zone_redundancy": 2
+      }
+    },
+    {
+      "path": "results.registries[].monitor_diagnostic_settings[]",
+      "records": 2,
+      "fields": {
+        "event_hub_name": 0,
+        "id": 2,
+        "logs": 2,
+        "metrics": 2,
+        "name": 2,
+        "storage_account_id": 0,
+        "storage_account_name": 0,
+        "workspace_id": 2
+      }
+    },
+    {
+      "path": "results.registries[].monitor_diagnostic_settings[].logs[]",
+      "records": 4,
+      "fields": {
+        "category": 4,
+        "category_group": 0,
+        "enabled": 4
+      }
+    },
+    {
+      "path": "results.registries[].monitor_diagnostic_settings[].metrics[]",
+      "records": 2,
+      "fields": {
+        "category": 2,
+        "enabled": 2
+      }
+    },
+    {
+      "path": "results.registries[].private_endpoint_connections[]",
+      "records": 2,
+      "fields": {
+        "id": 2,
+        "name": 2,
+        "provisioning_state": 2,
+        "status": 2,
+        "type": 2
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "datetime": "2026-12-05T06:07:46Z",
+      "environment": "staging",
+      "partial_failure": false,
+      "subscription_id": "00000000-0000-4000-8000-111111111111",
+      "subscription_source": "target"
+    },
+    "results": {
+      "excluded": [],
+      "provider_registration_status": "registered",
+      "registries": [
+        {
+          "admin_user_enabled": true,
+          "anonymous_pull_enabled": false,
+          "customer_managed_key": false,
+          "data_endpoint_enabled": false,
+          "encryption_status": "disabled",
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-tier3-rg/providers/Microsoft.ContainerRegistry/registries/exampleacrexample",
+          "location": "usgovarizona",
+          "login_server": "exampleacrexample.azurecr.us",
+          "monitor_diagnostic_settings": [
+            {
+              "event_hub_name": null,
+              "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourcegroups/staging-example-tier3-rg/providers/microsoft.containerregistry/registries/exampleacrexample/providers/microsoft.insights/diagnosticSettings/installation-registry-audit",
+              "logs": [
+                {
+                  "category": "ContainerRegistryLoginEvents",
+                  "category_group": null,
+                  "enabled": true
+                }
+              ],
+              "metrics": [
+                {
+                  "category": "AllMetrics",
+                  "enabled": false
+                }
+              ],
+              "name": "installation-registry-audit",
+              "storage_account_id": null,
+              "storage_account_name": null,
+              "workspace_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-operations/providers/Microsoft.OperationalInsights/workspaces/example"
+            }
+          ],
+          "name": "exampleacrexample",
+          "network_rule_bypass_options": "AzureServices",
+          "network_rule_set": {
+            "default_action": "Allow",
+            "ip_rules": []
+          },
+          "network_rules_default_deny": false,
+          "policies": {
+            "azure_ad_authentication_as_arm_policy_status": "enabled",
+            "export_policy_status": "enabled",
+            "quarantine_policy_status": "disabled",
+            "retention_policy_days": 7,
+            "retention_policy_status": "disabled",
+            "trust_policy_status": "disabled",
+            "trust_policy_type": "Notary"
+          },
+          "private_endpoint_connections": [
+            {
+              "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-tier3-rg/providers/Microsoft.ContainerRegistry/registries/exampleacrexample/privateEndpointConnections/exampleacrexample.00000000000000000000000000000001",
+              "name": "exampleacrexample.00000000000000000000000000000001",
+              "provisioning_state": "Succeeded",
+              "status": "Approved",
+              "type": "Microsoft.ContainerRegistry/registries/privateEndpointConnections"
+            }
+          ],
+          "private_link_in_use": true,
+          "public_network_access": "Enabled",
+          "public_network_access_enabled": true,
+          "resource_group": "staging-example-tier3-rg",
+          "sku": "Premium",
+          "zone_redundancy": "Disabled"
+        }
+      ]
+    },
+    "summary": {
+      "admin_user_disabled_percentage": 0,
+      "admin_user_enabled_registries": 2,
+      "anonymous_pull_enabled_registries": 0,
+      "content_trust_registries": 0,
+      "customer_managed_key_registries": 0,
+      "excluded_registries": 0,
+      "in_scope_registries": 2,
+      "network_rules_default_deny_registries": 0,
+      "premium_sku_registries": 2,
+      "private_link_registries": 2,
+      "private_network_access_percentage": 50,
+      "private_network_access_registries": 1,
+      "provider_registration_status": "registered",
+      "public_network_access_registries": 1,
+      "quarantine_policy_registries": 0,
+      "registries_with_diagnostic_settings": 2,
+      "registries_with_enabled_logs": 2,
+      "resource_exclusion_patterns": [],
+      "resource_exclusion_patterns_unmatched": [],
+      "retention_policy_registries": 0,
+      "total_registries": 2
+    }
+  }
+}

@@ -1,0 +1,92 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "azure_log_storage_immutability",
+  "fetcher_version": "0.2.0",
+  "source": "live",
+  "captured_on": "2026-12-07",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.accounts[]",
+      "records": 4,
+      "fields": {
+        "account": 4,
+        "account_default_policy": 1,
+        "account_version_level_immutability": 4,
+        "blob_soft_delete_days": 4,
+        "id": 4,
+        "log_containers": 4,
+        "versioning_enabled": 4
+      }
+    },
+    {
+      "path": "results.accounts[].log_containers[]",
+      "records": 9,
+      "fields": {
+        "allow_protected_append_writes": 1,
+        "container": 9,
+        "legal_hold": 9,
+        "locked": 9,
+        "log_type": 9,
+        "policy_source": 1,
+        "protected": 9,
+        "retention_days": 1,
+        "time_based_policy_state": 1,
+        "version_level_immutability": 9
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "datetime": "2026-12-07T02:06:44Z",
+      "environment": "staging",
+      "partial_failure": false,
+      "subscription_id": "00000000-0000-4000-8000-111111111111",
+      "subscription_source": "target"
+    },
+    "results": {
+      "accounts": [
+        {
+          "account": "hubvnetlogsexample",
+          "account_default_policy": null,
+          "account_version_level_immutability": false,
+          "blob_soft_delete_days": 0,
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-hub/providers/Microsoft.Storage/storageAccounts/hubvnetlogsexample",
+          "log_containers": [
+            {
+              "allow_protected_append_writes": null,
+              "container": "insights-logs-flowlogflowevent",
+              "legal_hold": false,
+              "locked": false,
+              "log_type": "resource_logs",
+              "policy_source": null,
+              "protected": false,
+              "retention_days": null,
+              "time_based_policy_state": null,
+              "version_level_immutability": false
+            }
+          ],
+          "versioning_enabled": false
+        }
+      ],
+      "excluded": []
+    },
+    "summary": {
+      "accounts_with_log_containers": 4,
+      "excluded_containers": 0,
+      "excluded_storage_accounts": 0,
+      "in_scope_containers": 9,
+      "in_scope_storage_accounts": 14,
+      "legal_hold": 0,
+      "locked_policy": 0,
+      "log_containers": 9,
+      "min_retention_days": 365,
+      "resource_exclusion_patterns": [],
+      "resource_exclusion_patterns_unmatched": [],
+      "storage_accounts_scanned": 14,
+      "unlocked_policy_only": 1,
+      "unprotected": 9
+    }
+  }
+}

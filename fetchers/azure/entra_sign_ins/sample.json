@@ -1,0 +1,198 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "azure_entra_sign_ins",
+  "fetcher_version": "0.1.0",
+  "source": "live",
+  "captured_on": "2026-12-04",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.apps[]",
+      "records": 4,
+      "fields": {
+        "app_display_name": 4,
+        "app_id": 4,
+        "conditional_access_failures": 4,
+        "failed": 4,
+        "risky": 4,
+        "sign_ins": 4,
+        "successful": 4,
+        "successful_legacy_authentication": 4,
+        "successful_multi_factor": 4,
+        "successful_phishing_resistant": 4,
+        "successful_single_factor": 4,
+        "successful_windows_device": 4,
+        "successful_without_conditional_access": 4
+      }
+    },
+    {
+      "path": "results.exception_sign_ins[]",
+      "records": 21,
+      "fields": {
+        "app_display_name": 21,
+        "app_id": 21,
+        "applied_conditional_access_policies": 20,
+        "authentication_requirement": 21,
+        "client_app_used": 21,
+        "conditional_access_status": 21,
+        "created_date_time": 21,
+        "error_code": 21,
+        "exception_reasons": 21,
+        "id": 21,
+        "ip_address": 0,
+        "legacy_authentication": 21,
+        "methods": 1,
+        "phishing_resistant": 21,
+        "risk_event_types": 0,
+        "risk_level_during_sign_in": 21,
+        "risk_state": 21,
+        "succeeded": 21,
+        "user_id": 21,
+        "user_principal_name": 21,
+        "windows_device_logon": 21
+      }
+    },
+    {
+      "path": "results.users[]",
+      "records": 8,
+      "fields": {
+        "conditional_access_failures": 8,
+        "failed": 8,
+        "methods": 1,
+        "risky": 8,
+        "sign_ins": 8,
+        "successful": 8,
+        "successful_legacy_authentication": 8,
+        "successful_multi_factor": 8,
+        "successful_phishing_resistant": 8,
+        "successful_single_factor": 8,
+        "successful_windows_device": 8,
+        "successful_without_conditional_access": 8,
+        "user_id": 8,
+        "user_principal_name": 8
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "datetime": "2026-12-04T18:32:50Z",
+      "environment": "staging",
+      "partial_failure": false,
+      "subscription_id": "00000000-0000-4000-8000-111111111111",
+      "subscription_source": "target_correlation_only",
+      "tenant_domain": "example-2.com",
+      "tenant_id": "00000000-0000-4000-8000-222222222222",
+      "tenant_name": "example-tenant-name",
+      "tenant_source": "organization"
+    },
+    "results": {
+      "apps": [
+        {
+          "app_display_name": "Azure Government Portal",
+          "app_id": "00000000-0000-4000-8000-333333333333",
+          "conditional_access_failures": 0,
+          "failed": 1,
+          "risky": 0,
+          "sign_ins": 19,
+          "successful": 18,
+          "successful_legacy_authentication": 0,
+          "successful_multi_factor": 18,
+          "successful_phishing_resistant": 0,
+          "successful_single_factor": 0,
+          "successful_windows_device": 0,
+          "successful_without_conditional_access": 18
+        }
+      ],
+      "exception_sign_ins": [
+        {
+          "app_display_name": "Azure VPN",
+          "app_id": "00000000-0000-4000-8000-444444444444",
+          "applied_conditional_access_policies": [],
+          "authentication_requirement": "multiFactorAuthentication",
+          "client_app_used": "Mobile Apps and Desktop clients",
+          "conditional_access_status": "notApplied",
+          "created_date_time": "2026-12-04T14:58:21Z",
+          "error_code": 0,
+          "exception_reasons": [
+            "no_conditional_access"
+          ],
+          "id": "00000000-0000-4000-8000-555555555555",
+          "ip_address": null,
+          "legacy_authentication": false,
+          "methods": [
+            "Mobile app notification",
+            "Password"
+          ],
+          "phishing_resistant": false,
+          "risk_event_types": [],
+          "risk_level_during_sign_in": "none",
+          "risk_state": "none",
+          "succeeded": true,
+          "user_id": "00000000-0000-4000-8000-666666666666",
+          "user_principal_name": "user1@example.com",
+          "windows_device_logon": false
+        }
+      ],
+      "users": [
+        {
+          "conditional_access_failures": 0,
+          "failed": 0,
+          "methods": {
+            "Mobile app notification": 1,
+            "Password": 1
+          },
+          "risky": 0,
+          "sign_ins": 2,
+          "successful": 2,
+          "successful_legacy_authentication": 0,
+          "successful_multi_factor": 2,
+          "successful_phishing_resistant": 0,
+          "successful_single_factor": 0,
+          "successful_windows_device": 0,
+          "successful_without_conditional_access": 2,
+          "user_id": "00000000-0000-4000-8000-666666666666",
+          "user_principal_name": "user1@example.com"
+        }
+      ]
+    },
+    "summary": {
+      "apps_signed_in_to": 4,
+      "apps_with_single_factor_sign_ins": 0,
+      "conditional_access_failures": 0,
+      "exception_sign_ins": 21,
+      "exception_sign_ins_listed": 21,
+      "failed_sign_ins": 1,
+      "lookback_days": 1,
+      "methods_used": {
+        "Mobile app notification": 1,
+        "Password": 1
+      },
+      "multi_factor_percentage": 100,
+      "risk_levels_available": true,
+      "risky_sign_ins": 0,
+      "risky_sign_ins_by_level": {},
+      "risky_sign_ins_by_state": {},
+      "sign_in_logs": "read",
+      "sign_ins_complete": true,
+      "sign_ins_truncated": false,
+      "successful_legacy_authentication_sign_ins": 0,
+      "successful_multi_factor_sign_ins": 21,
+      "successful_phishing_resistant_sign_ins": 0,
+      "successful_sign_ins": 21,
+      "successful_sign_ins_with_unknown_requirement": 0,
+      "successful_sign_ins_without_conditional_access": 21,
+      "successful_single_factor_sign_ins": 0,
+      "successful_windows_device_sign_ins": 0,
+      "total_sign_ins": 22,
+      "users_listed": 8,
+      "users_signing_in": 8,
+      "users_using_phishing_resistant_methods": 0,
+      "users_with_risky_sign_ins": 0,
+      "users_with_sign_ins_without_conditional_access": 8,
+      "users_with_single_factor_sign_ins": 0,
+      "window_end": "2026-12-04T18:32:48Z",
+      "window_start": "2026-12-03T18:32:48Z"
+    }
+  }
+}
