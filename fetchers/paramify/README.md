@@ -120,3 +120,22 @@ surface. `tests/test_ver_timestamps.py` pins all of this.
   exits non-zero.
 - **Milestones** are read from the `milestones` array embedded in the `/issues`
   response; there are no per-issue milestone calls.
+
+## Tagged validator results
+
+`paramify_validator_results` (evidence set `EVD-PARAMIFY-TAGGED-VALIDATOR-RESULTS`)
+is not a VER report. For every validator carrying the custom tag named in
+`validator_tag` (`PARAMIFY_VALIDATOR_TAG`), it records the result on the latest
+artifact of each evidence set the validator is paired with, so one validator on
+this set can fail when any tagged validator fails and ignore the untagged ones.
+
+- **Workspace-wide, not per program:** it takes no targets and doesn't use
+  `cert_package_uri` or the report period.
+- **Unset tag:** the run writes evidence saying the tag isn't configured, with
+  every count null, and exits non-zero. A tag no workspace tag matches does the
+  same.
+- **Its own set is skipped,** so its validator never reads its own last result.
+- **Results lag by one run:** Paramify evaluates an artifact after upload.
+- **No paging:** the three endpoints it reads don't page in the 0.19.0 spec; a
+  response that shows more pages fails the run rather than reporting part of the
+  workspace.

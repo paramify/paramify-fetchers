@@ -1,0 +1,28 @@
+key: paramify_tagged_validators_none_failing
+name: Tagged Validators Have No Failing Result
+type: AUTOMATED
+role: configuration
+statement: >
+  No validator carrying the configured custom tag returned FAIL or ERROR on the latest artifact
+  of any evidence set it is paired with, and at least one returned PASS, FAIL or ERROR. Supports
+  KSI-PIY-RIS. Does not count NOT_SET, pending, not-run, artifact-less or stale results as
+  failing, does not show that every relevant validator carries the tag, and reads Paramify's
+  results as of the run before. Fails when any tagged result is FAIL or ERROR, and when the
+  count is null: the tag is unset or missing from the workspace, no tagged validator has a
+  decided result, or a read failed. Does not check whether the collection run succeeded.
+
+# failing_results is written only in the summary and is null whenever the run
+# proves nothing, so the presence rule fails an unset tag, an empty population
+# or a failed read rather than reading them as zero failures.
+regex: '"failing_results":\s*(?<failing_results>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }   # failing_results
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-PARAMIFY-TAGGED-VALIDATOR-RESULTS
