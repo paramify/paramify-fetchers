@@ -4,9 +4,10 @@ These are the in-memory shapes the runner uses; the on-disk yaml/json shapes are
 documented in framework/schemas/*.json and parsed by config_loader / manifest_loader.
 """
 
-from dataclasses import dataclass, field
+import re
+from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional, Tuple, TypeVar
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, TypeVar
 
 
 @dataclass
@@ -97,19 +98,78 @@ FREQUENCY_WORDS = {
 }
 
 
+# A placeholder in a per-target evidence set's reference_id or name: {field},
+# or {field|other} for the first of the named target fields that has a value.
+_PLACEHOLDER = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*(?:\|[A-Za-z_][A-Za-z0-9_]*)*)\}")
+
+
+def _reference_part(value: str) -> str:
+    """A target value as part of a reference_id: upper case, and each run of other
+    characters than A-Z and 0-9 as one hyphen. `priority cases` is PRIORITY-CASES."""
+    return re.sub(r"[^A-Z0-9]+", "-", value.upper()).strip("-")
+
+
 @dataclass
 class EvidenceSet:
-    """Paramify evidence-set identity for a fetcher (1 fetcher = 1 evidence set).
+    """Paramify evidence-set identity for a fetcher.
 
     Shipped default declared in fetcher.yaml; the runner carries it into the
     envelope and the uploader get-or-creates the set by reference_id. Customers
     override reference_id per program in the uploader config, not here.
+
+    Usually 1 fetcher = 1 evidence set. A fanout fetcher can instead give each
+    target its own set: a `{field}` placeholder in reference_id (and in name)
+    takes that target field's value, so EVD-SERVICENOW-{name} becomes
+    EVD-SERVICENOW-PRIORITY-CASES for the target named priority-cases. See
+    `per_target` and `for_target`.
     """
     reference_id: str
     name: str
     instructions: Optional[str] = None
     description: Optional[str] = None
     frequency: str = DEFAULT_EVIDENCE_FREQUENCY
+
+    @property
+    def per_target(self) -> bool:
+        """True when reference_id names target fields, so each target has its own set."""
+        return bool(_PLACEHOLDER.search(self.reference_id))
+
+    def template_fields(self) -> List[str]:
+        """Every target field that reference_id and name name, in order, without repeats."""
+        out: List[str] = []
+        for text in (self.reference_id, self.name):
+            for m in _PLACEHOLDER.finditer(text):
+                for name in m.group(1).split("|"):
+                    if name not in out:
+                        out.append(name)
+        return out
+
+    def for_target(self, values: Optional[Mapping[str, Any]]) -> "EvidenceSet":
+        """This set with its placeholders filled from one target's values.
+
+        A set that is not per_target is returned as it is. Raises ValueError when a
+        placeholder has no usable value (none, blank, or for reference_id no letter or
+        digit): the evidence would otherwise go to a set that is not the target's.
+        """
+        if not self.per_target:
+            return self
+        values = values or {}
+
+        def fill(text: str, part) -> str:
+            def one(m: "re.Match[str]") -> str:
+                names = m.group(1).split("|")
+                for name in names:
+                    value = part(str(values.get(name) or "").strip())
+                    if value:
+                        return value
+                raise ValueError(
+                    f"evidence set {self.reference_id!r} needs target field "
+                    f"{' or '.join(repr(n) for n in names)}, and the target has no usable value for it"
+                )
+            return _PLACEHOLDER.sub(one, text)
+
+        return replace(self, reference_id=fill(self.reference_id, _reference_part),
+                       name=fill(self.name, lambda v: v))
 
 
 @dataclass
@@ -237,6 +297,34 @@ class Fetcher:
     @property
     def entry_path(self) -> Path:
         return self.path / self.runtime_entry
+
+    def target_values(self, values: Optional[Mapping[str, Any]]) -> Dict[str, Any]:
+        """A target's values with each target_schema default filled in for a field it leaves out."""
+        out = {n: f.default for n, f in self.target_schema.items() if f.default is not None}
+        out.update(values or {})
+        return out
+
+    def evidence_sets_for(self, targets: Optional[Sequence[Mapping[str, Any]]]) -> List["EvidenceSet"]:
+        """The evidence sets that these targets' evidence goes to, in target order, without repeats.
+
+        A fetcher with one evidence set gives that set, whatever the targets. A
+        per-target set gives one set for each target that fills it; a target that
+        can't is left out (the runner refuses to run it).
+        """
+        es = self.evidence_set
+        if es is None:
+            return []
+        if not es.per_target:
+            return [es]
+        out: List[EvidenceSet] = []
+        for values in targets or []:
+            try:
+                resolved = es.for_target(self.target_values(values))
+            except ValueError:
+                continue
+            if all(r.reference_id != resolved.reference_id for r in out):
+                out.append(resolved)
+        return out
 
     @property
     def is_comparator(self) -> bool:

@@ -10,6 +10,22 @@ schemas and the `paramify` CLI — not the internal code.
 
 ## [Unreleased]
 
+### Added
+
+- **A fanout fetcher can give each target its own evidence set.** In `fetcher.yaml`, a `{field}` placeholder in
+  `evidence_set.reference_id` (and in `name`) takes that target field's value: `EVD-SERVICENOW-{name}` is
+  `EVD-SERVICENOW-PRIORITY-CASES` for the target named `priority cases`. `{a|b}` takes the first field with a
+  value. The loader refuses a placeholder that is not a required target field, and the runner refuses a target
+  that cannot fill the set. The envelope carries the target's set with `per_target: true`, and the upload sends one
+  batch to each target's set (delivery key `<entry>@<reference_id>`). Validator scoping,
+  `paramify status` and the TUI give one row for each target's set. The scripts sync skips these fetchers, and
+  the uploader ignores a fetcher-wide `reference_id` or `name` override for their sets.
+- **`servicenow_scripted_rest` 0.1.0** reads any number of ServiceNow Scripted REST endpoints, one target for
+  each, into one evidence set for each target (`EVD-SERVICENOW-<name>`). Ten endpoints are ten targets, not ten
+  fetchers. Target fields: `name`, `url`, and optional `title`, `last_run`, `page_size` and `records_path`. It
+  uses the same engine and failure codes as `servicenow_cases` and `servicenow_changes`. A target named `cases` or
+  `changes` uses the same evidence set as those fetchers.
+
 ### Fixed
 
 - **Azure Monitor alert rules 0.5.2 and Activity Log Alerts 0.6.1** read a list page that omits its `value`

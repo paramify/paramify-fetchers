@@ -28,14 +28,18 @@
         },
         "evidence_set": {
           "type": "object",
-          "description": "Paramify evidence-set identity copied from the fetcher's fetcher.yaml, so the file is self-describing for upload. Present only when the fetcher declares an evidence_set block.",
+          "description": "Paramify evidence-set identity copied from the fetcher's fetcher.yaml, so the file is self-describing for upload. Present only when the fetcher declares an evidence_set block. For a per-target set, reference_id and name are filled from this invocation's target.",
           "required": ["reference_id", "name"],
           "properties": {
             "reference_id": { "type": "string" },
             "name": { "type": "string" },
             "instructions": { "type": "string" },
             "description": { "type": "string" },
-            "frequency": { "type": "string" }
+            "frequency": { "type": "string" },
+            "per_target": {
+              "type": "boolean",
+              "description": "True when the set is the target's own (fetcher.yaml reference_id names target fields). The uploader then ignores a fetcher-wide reference_id or name override, which would put every target in one set."
+            }
           }
         },
         "pipeline": {

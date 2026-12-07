@@ -2856,7 +2856,7 @@ def scripts_sync_preflight(
     for f in discover_fetchers(root).values():
         if include is not None and f.name not in include:
             continue
-        if f.evidence_set and f.entry_path.exists():
+        if f.evidence_set and not f.evidence_set.per_target and f.entry_path.exists():
             fetcher_count += 1
     if fetcher_count == 0:
         scope = "in the manifest " if include is not None else ""
@@ -4310,23 +4310,30 @@ def paramify_status(root: Path, manifest_path: Path, config_path: Optional[Path]
             continue
         if fetcher.evidence_set is None:
             continue  # discovery: reports what exists, never uploaded
-        ref = fetcher.evidence_set.reference_id
+        per_target = fetcher.evidence_set.per_target
         found_override = overrides.get(use)
-        override: dict = found_override if isinstance(found_override, dict) else {}
-        rows.append({
-            "name": use,
-            "kind": fetcher.kind,
-            "evidence_set": {"reference_id": override.get("reference_id") or ref,
-                             "name": override.get("name") or fetcher.evidence_set.name,
-                             "id": None, "exists": None, "artifact_count": None},
-            "script": None,
-            "validators": [
-                {"key": v.key, "role": v.role or "", "name": v.name, "paired": None}
-                for v in _registry.tracked_for(entry, ref, registry)  # what the entry tracks
-            ],
-            "pairs": [],
-            "ready": False,
-        })
+        # A per-target set ignores a fetcher-wide reference_id or name override, as the upload does.
+        override: dict = found_override if isinstance(found_override, dict) and not per_target else {}
+        # One row per evidence set: a per-target set gives a row for each target.
+        for es in _registry.entry_evidence_sets(entry, fetcher):
+            ref = es.reference_id
+            rows.append({
+                "name": use,
+                # A per-target row says which set it is: the fetcher name alone repeats.
+                "label": f"{use} {ref}" if per_target else use,
+                "kind": fetcher.kind,
+                "per_target": per_target,
+                "evidence_set": {"reference_id": override.get("reference_id") or ref,
+                                 "name": override.get("name") or es.name,
+                                 "id": None, "exists": None, "artifact_count": None},
+                "script": None,
+                "validators": [
+                    {"key": v.key, "role": v.role or "", "name": v.name, "paired": None}
+                    for v in _registry.tracked_for(entry, ref, registry)  # what the entry tracks
+                ],
+                "pairs": [],
+                "ready": False,
+            })
 
     status: dict = {
         "workspace": {"base_url": readiness.get("base_url"),
@@ -4407,7 +4414,8 @@ def paramify_status(root: Path, manifest_path: Path, config_path: Optional[Path]
                             "function": fn["type"],
                         })
         row["ready"] = (
-            row["script"] == "in_sync"
+            # A per-target set gets no script: the scripts sync can't know a manifest's targets.
+            (row["script"] == "in_sync" or row["per_target"])
             and all(v["paired"] for v in row["validators"])
             and row["evidence_set"]["artifact_count"] > 0
         )

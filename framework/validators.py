@@ -10,6 +10,7 @@ intersect that fetcher's `evidence_set.reference_id`. See docs/validators_guide.
 """
 
 import json
+import os
 from pathlib import Path
 from typing import Dict, Iterable, List, Set
 
@@ -17,7 +18,8 @@ import yaml
 from jsonschema import Draft202012Validator
 
 from framework import yaml_io
-from framework.contract import Fetcher, Validator
+from framework.contract import EvidenceSet, Fetcher, Validator
+from framework.secret_resolver import env_var_name
 
 
 def _load_schema(repo_root: Path) -> dict:
@@ -84,6 +86,27 @@ def discover_validators(repo_root: Path) -> Dict[str, Validator]:
     return out
 
 
+def entry_evidence_sets(entry: dict, fetcher: Fetcher) -> List[EvidenceSet]:
+    """The evidence sets one manifest entry's evidence goes to.
+
+    One set for most fetchers. A fetcher with a per-target set gives one set for each
+    of the entry's targets; a target field written as ${env:VAR} is read from the
+    environment, and a target whose set can't be filled is left out.
+    """
+    targets = []
+    for t in (entry.get("targets") if isinstance(entry, dict) else None) or []:
+        if not isinstance(t, dict):
+            continue
+        values = {}
+        for k, v in t.items():
+            if k == "secrets":
+                continue
+            var = env_var_name(v)
+            values[k] = os.environ.get(var) if var else v
+        targets.append(values)
+    return fetcher.evidence_sets_for(targets)
+
+
 def manifest_reference_ids(
     manifest: dict, fetchers: Dict[str, Fetcher], *, include_pipeline: bool = False
 ) -> Set[str]:
@@ -93,8 +116,8 @@ def manifest_reference_ids(
     for entry in (manifest.get("run") or {}).get("fetchers") or []:
         name = entry.get("use") if isinstance(entry, dict) else None
         fetcher = fetchers.get(name) if name else None
-        if fetcher and fetcher.evidence_set and (include_pipeline or not fetcher.is_pipeline):
-            refs.add(fetcher.evidence_set.reference_id)
+        if fetcher and (include_pipeline or not fetcher.is_pipeline):
+            refs.update(es.reference_id for es in entry_evidence_sets(entry, fetcher))
     return refs
 
 
@@ -107,7 +130,8 @@ def select_validators(
 
 def pipeline_reference_ids(fetchers: Dict[str, Fetcher]) -> Set[str]:
     """The reference_ids of evidence sets that feed a pipeline."""
-    return {f.evidence_set.reference_id for f in fetchers.values() if f.is_pipeline and f.evidence_set}
+    return {f.evidence_set.reference_id for f in fetchers.values()
+            if f.is_pipeline and f.evidence_set and not f.evidence_set.per_target}
 
 
 def pipeline_conflicts(validators: Iterable[Validator], fetchers: Dict[str, Fetcher]) -> List[str]:
@@ -157,15 +181,16 @@ def manifest_tracked_sets(manifest: dict, fetchers: Dict[str, Fetcher],
     for entry in (manifest.get("run") or {}).get("fetchers") or []:
         name = entry.get("use") if isinstance(entry, dict) else None
         fetcher = fetchers.get(name) if name else None
-        if not fetcher or not fetcher.evidence_set or fetcher.is_pipeline:
+        if not fetcher or fetcher.is_pipeline:
             continue
-        ref = fetcher.evidence_set.reference_id
-        if refs is not None and ref not in refs:
-            continue
-        for v in tracked_for(entry, ref, validators):
-            sets = out.setdefault(v.key, [])
-            if ref not in sets:
-                sets.append(ref)
+        for es in entry_evidence_sets(entry, fetcher):
+            ref = es.reference_id
+            if refs is not None and ref not in refs:
+                continue
+            for v in tracked_for(entry, ref, validators):
+                sets = out.setdefault(v.key, [])
+                if ref not in sets:
+                    sets.append(ref)
     return out
 
 

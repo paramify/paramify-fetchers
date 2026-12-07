@@ -1,0 +1,90 @@
+name: servicenow_scripted_rest
+version: 0.1.0
+description: >-
+  Lists the records that one ServiceNow Scripted REST endpoint serves, with
+  one target and one evidence set for each endpoint.
+category: servicenow
+
+supports_targets: true
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: servicenow_scripted_rest_<name>.json
+  aggregation: per_target
+
+target_schema:
+  # One target per endpoint. The target's name is the evidence set's identity.
+  name:
+    type: string
+    required: true
+    env: SERVICENOW_TARGET_NAME
+    description: >-
+      Short, permanent name for this endpoint, for example priority-cases. It
+      sets the evidence set (EVD-SERVICENOW-PRIORITY-CASES) and the evidence
+      file name. A changed name sends the evidence to a new evidence set. Two
+      targets must have different names.
+  url:
+    type: string
+    required: true
+    env: SERVICENOW_API_URL
+    description: >-
+      Full URL of the endpoint, including the scoped-app path, for example
+      https://<instance>.service-now.com/api/x_acme/paramify_evidence/priority_cases.
+      Must be https. Write it as ${env:VAR} to keep it out of the manifest.
+  title:
+    type: string
+    required: false
+    env: SERVICENOW_TARGET_TITLE
+    description: >-
+      Display name of the evidence set after "ServiceNow ", for example
+      Priority Cases. Defaults to the name. Used only when the set is created.
+  last_run:
+    type: string
+    required: false
+    env: SERVICENOW_LAST_RUN
+    description: >-
+      Watermark timestamp (YYYY-MM-DD HH:MM:SS), sent as sysparm_last_run. When
+      set, the endpoint returns only records modified since this time. Omit for
+      a full pull. The fetcher keeps no watermark of its own, so an incremental
+      pull gives partial evidence.
+  page_size:
+    type: integer
+    required: false
+    env: SERVICENOW_PAGE_SIZE
+    description: >-
+      For an endpoint that pages with limit and offset parameters: the page
+      size, at or below the endpoint's maximum. Omit for an endpoint that
+      returns all records in one response. Needs records_path.
+  records_path:
+    type: string
+    required: false
+    env: SERVICENOW_RECORDS_PATH
+    description: >-
+      For a paged endpoint: the dotted path from the response body to the list
+      of records in each page, for example result.records.
+
+secrets:
+- name: username
+  env: SERVICENOW_USERNAME
+  description: ServiceNow username for basic auth.
+- name: password
+  env: SERVICENOW_PASSWORD
+  description: ServiceNow password for basic auth.
+
+evidence_set:
+  reference_id: EVD-SERVICENOW-{name}
+  name: ServiceNow {title|name}
+  instructions: |-
+    Script: servicenow/scripted_rest/fetcher.py
+
+    Access: A ServiceNow service account, over basic auth, with the role that the endpoint's Scripted REST API requires.
+
+    Commands Executed:
+    - GET <target url> — the records the endpoint serves, with sysparm_last_run when last_run is set
+    - GET <target url>?limit=<page_size>&offset=<n> — each page of a paged endpoint, until a page shorter than page_size
+
+    Output: servicenow_scripted_rest_<name>.json — the endpoint's JSON response unchanged (for a paged endpoint record_count, page_count and records), in the target's own evidence set EVD-SERVICENOW-<name>.

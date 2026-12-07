@@ -442,6 +442,14 @@ def resolved_target(fetcher: Fetcher, target: TargetInstance, secret_vars: Froze
             problems.append(f"{name} reads ${{env:{var}}}, which is unset or empty")
         else:
             values[name] = env[var]
+    es = fetcher.evidence_set
+    if es is not None and es.per_target and not problems:
+        # A per-target evidence set takes its reference id from the target's fields.
+        # A target that can't fill it would send its evidence to no set, or another's.
+        try:
+            es.for_target(fetcher.target_values(values))
+        except ValueError as e:
+            problems.append(str(e))
     return TargetInstance(values=values, secrets=target.secrets), problems
 
 

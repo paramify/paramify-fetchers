@@ -14,6 +14,7 @@ from jsonschema import Draft202012Validator
 
 from framework import yaml_io
 from framework.contract import (
+    _PLACEHOLDER,
     DEFAULT_EVIDENCE_FREQUENCY,
     ConfigField,
     EvidenceSet,
@@ -154,6 +155,25 @@ def _parse_secrets(raw) -> list:
     ]
 
 
+def _check_per_target_set(es: EvidenceSet, supports_targets: bool,
+                          target_schema: Dict[str, TargetField], path: Path) -> None:
+    """A per-target evidence set must name only target fields, on a fanout fetcher,
+    and its reference_id must start from a required one: an optional field can be
+    left out, and the target's evidence would then reach no set."""
+    where = path / "fetcher.yaml"
+    if not supports_targets:
+        raise ValueError(f"{where}: evidence_set.reference_id names target fields, "
+                         "but the fetcher does not set supports_targets: true")
+    unknown = [n for n in es.template_fields() if n not in target_schema]
+    if unknown:
+        raise ValueError(f"{where}: evidence_set names {', '.join(unknown)}, "
+                         "which target_schema does not declare")
+    for alternatives in _PLACEHOLDER.findall(es.reference_id):
+        if not any(target_schema[n].required for n in alternatives.split("|")):
+            raise ValueError(f"{where}: evidence_set.reference_id placeholder {{{alternatives}}} "
+                             "needs a required target field")
+
+
 def _parse_fetcher(data: dict, path: Path) -> Fetcher:
     secrets = _parse_secrets(data.get("secrets"))
 
@@ -181,6 +201,9 @@ def _parse_fetcher(data: dict, path: Path) -> Fetcher:
             description=raw_es.get("description") or data["description"],
             frequency=raw_es.get("frequency", DEFAULT_EVIDENCE_FREQUENCY),
         )
+
+    if evidence_set is not None and evidence_set.per_target:
+        _check_per_target_set(evidence_set, data.get("supports_targets", False), target_schema, path)
 
     issue_report = None
     raw_ir = data.get("issue_report")

@@ -44,6 +44,7 @@ from framework.validators import (
     available_for,
     default_keys,
     discover_validators,
+    entry_evidence_sets,
     write_regex,
 )
 
@@ -734,13 +735,14 @@ class ValidatorsPage(Vertical):
         for entry in (manifest.get("run") or {}).get("fetchers") or []:
             name = entry.get("use") if isinstance(entry, dict) else None
             fetcher = fetchers.get(name) if name else None
-            if not fetcher or not fetcher.evidence_set or fetcher.is_pipeline:
+            if not fetcher or fetcher.is_pipeline:
                 continue
-            ref = fetcher.evidence_set.reference_id
-            avail = sorted(available_for(ref, registry),
-                           key=lambda v: (v.source != "paramify", v.role != "completeness", v.key))
-            self._fetchers.append({"entry": entry, "name": name, "ref": ref, "available": avail,
-                                   "source": fetcher.source, "fetcher": fetcher})
+            for es in entry_evidence_sets(entry, fetcher):
+                ref = es.reference_id
+                avail = sorted(available_for(ref, registry),
+                               key=lambda v: (v.source != "paramify", v.role != "completeness", v.key))
+                self._fetchers.append({"entry": entry, "name": name, "ref": ref, "available": avail,
+                                       "source": fetcher.source, "fetcher": fetcher})
         self._draw_fetchers()
 
     def _want_results(self, item: dict) -> None:

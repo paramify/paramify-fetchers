@@ -1640,7 +1640,7 @@ def _status_cells(row: dict, online: bool, errors: Optional[dict] = None) -> Lis
         script = "?" if row["script"] is None and "scripts" in errors else _SCRIPT_LABELS.get(row["script"] or "", "-")
         cap_cell = "?" if "capabilities" in errors or sets_unknown else (str(caps) if caps else "-")
         arts = "?" if evidence_set["artifact_count"] is None else str(evidence_set["artifact_count"])
-    return [row["name"], set_cell, script, val, cap_cell, arts, "READY" if row["ready"] else ""]
+    return [row.get("label") or row["name"], set_cell, script, val, cap_cell, arts, "READY" if row["ready"] else ""]
 
 
 def status_totals(status: dict) -> str:

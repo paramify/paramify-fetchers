@@ -1,15 +1,69 @@
 # ServiceNow Fetchers
 
-Three fetchers pull evidence from ServiceNow REST APIs using basic auth with a
-shared service-account credential.
+These fetchers pull evidence from ServiceNow Scripted REST APIs. They use basic
+auth with a service-account credential.
 
 Each fetcher takes the **full endpoint URL**, path included. The path is not
 assembled from a base URL, because these are scoped-application APIs and the
-scope prefix differs per instance — there is no path that is correct everywhere.
+scope prefix differs per instance.
 
-The cases and changes fetchers use one shared engine, `_shared/scripted_rest.py`. A fetcher only
-declares its endpoint. The engine does the request and the checks. See
-[Add an endpoint](#add-an-endpoint).
+**For a new endpoint, use `servicenow_scripted_rest`.** It reads one endpoint
+for each target, and each target has its own evidence set. Ten endpoints are
+ten targets in the manifest, not ten fetchers. See
+[`servicenow_scripted_rest`](#servicenow_scripted_rest-one-target-for-each-endpoint).
+
+The cases, changes and scripted REST fetchers use one shared engine,
+`_shared/scripted_rest.py`. The engine does the request and the checks.
+
+---
+
+## `servicenow_scripted_rest`: one target for each endpoint
+
+Each target is one endpoint. The target's `name` sets its evidence set,
+`EVD-SERVICENOW-<NAME>`, and its evidence file,
+`servicenow_scripted_rest_<name>.json`.
+
+```yaml
+run:
+  fetchers:
+  - use: servicenow_scripted_rest
+    secrets:
+      username: ${env:SERVICENOW_USERNAME}
+      password: ${env:SERVICENOW_PASSWORD}
+    targets:
+    - name: priority-cases                     # EVD-SERVICENOW-PRIORITY-CASES
+      title: Priority Cases                    # set name: ServiceNow Priority Cases
+      url: ${env:SERVICENOW_PRIORITY_CASES_URL}
+    - name: security-cases                     # EVD-SERVICENOW-SECURITY-CASES
+      url: https://<instance>.service-now.com/api/x_acme/paramify_evidence/security_cases
+    - name: changes                            # EVD-SERVICENOW-CHANGES
+      url: ${env:SERVICENOW_CHANGES_API_URL}
+      page_size: 500
+      records_path: result.records
+```
+
+| Target field | Required | Description |
+|---|---|---|
+| `name` | Yes | Short, permanent name for the endpoint. It sets the evidence set and the file name. **If you change it, the evidence goes to a new evidence set.** Two targets must have different names. |
+| `url` | Yes | Full `https://` URL of the endpoint. Write it as `${env:VAR}` to keep it out of the manifest. |
+| `title` | No | Display name of the evidence set, after "ServiceNow ". Defaults to `name`. Used only when the set is created. |
+| `last_run` | No | Watermark (`YYYY-MM-DD HH:MM:SS`), sent as `sysparm_last_run`. Omit for a full pull. |
+| `page_size` | No | For an endpoint that pages with `limit` and `offset`: the page size, at or below the endpoint's maximum. Needs `records_path`. |
+| `records_path` | No | For a paged endpoint: the dotted path to the list of records in each page, for example `result.records`. |
+
+A target named `cases` or `changes` uses the same evidence set as
+`servicenow_cases` or `servicenow_changes`. To move from those fetchers, replace
+the entry with a target of that name. The evidence set and its history stay
+the same.
+
+The scripts sync (`paramify upload --scripts`) does not attach the fetcher's
+script to these evidence sets. Each set comes from the manifest's targets, and
+the scripts sync does not read them. A fetcher-wide `reference_id` or `name`
+override in `upload.yaml` is ignored for these sets, because it would put all
+targets in one set.
+
+If an endpoint uses a different service account, add a second
+`servicenow_scripted_rest` entry with its own `username` and `password`.
 
 ---
 
@@ -70,14 +124,15 @@ meaningfully assert against.
 
 | Fetcher | Output file |
 |---|---|
+| `servicenow_scripted_rest` | `$EVIDENCE_DIR/servicenow_scripted_rest_<name>.json`, one for each target |
 | `servicenow_cases` | `$EVIDENCE_DIR/servicenow_cases.json` |
 | `servicenow_changes` | `$EVIDENCE_DIR/servicenow_changes.json` |
 | `servicenow_after_action_reports` | `$EVIDENCE_DIR/servicenow_after_action_reports.json` |
 
-`servicenow_cases` and `servicenow_changes` write the JSON response from the API without changing its
-content. The runner wraps each file in an evidence envelope.
+`servicenow_scripted_rest`, `servicenow_cases` and `servicenow_changes` write the JSON response from the API
+without changing its content. The runner wraps each file in an evidence envelope.
 
-A run of either of these two fails, and writes no evidence file, when:
+A run of one of these three fails, and writes no evidence file, when:
 
 | Condition | Failure code |
 |---|---|
@@ -90,6 +145,7 @@ A run of either of these two fails, and writes no evidence file, when:
 | Other HTTP 4xx, for example a wrong URL | `bad_config` |
 | A 200 response that is not JSON, for example a login or hibernation page | `bad_config` |
 | A 200 response with `result.status` other than `success` | none |
+| `servicenow_scripted_rest` only: no target `name`, or `page_size` and `records_path` not set together | `bad_config` |
 | The evidence file cannot be written | `internal_error` |
 
 `servicenow_after_action_reports` writes the raw JSON response without any
@@ -135,6 +191,11 @@ example `username: ${env:SERVICENOW_RECOVERY_USERNAME}`.
 ---
 
 ## Add an endpoint
+
+For most endpoints, do not add a fetcher. Add a target to
+`servicenow_scripted_rest` (see above). Add a fetcher only when the endpoint
+needs a fixed evidence set that ships with the catalog, for example for a KSI
+mapping or a validator:
 
 1. Copy `changes/` to a new directory, for example `incidents/`.
 2. In `fetcher.yaml`, change `name`, `description`, `output.path`, the

@@ -127,6 +127,12 @@ def _discover_specs(root: Path, include: Optional[set] = None) -> List[Dict]:
         if not f.evidence_set:
             logger.warning("%s: no evidence_set; skipping (nothing to associate a script to)", f.name)
             continue
+        if f.evidence_set.per_target:
+            # Each target has its own set, named from the manifest's targets, which a
+            # repo-wide sync does not read. Creating EVD-...-{name} would be wrong.
+            logger.info("%s: evidence set is per target; skipping (no single set to associate a script to)",
+                        f.name)
+            continue
         entry = f.entry_path
         if not entry.exists():
             logger.warning("%s: entry file %s not found; skipping", f.name, f.runtime_entry)

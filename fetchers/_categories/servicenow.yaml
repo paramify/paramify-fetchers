@@ -4,3 +4,5 @@ description: >
   incident after action reports pulled from scoped-application REST APIs using a
   shared service-account credential over basic auth. Each fetcher takes the full
   endpoint URL, because the scoped-app path differs per instance.
+  servicenow_scripted_rest reads any number of endpoints, one target and one
+  evidence set for each.
