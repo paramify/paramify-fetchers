@@ -11,6 +11,7 @@ from __future__ import annotations
 import csv
 import importlib.util
 import io
+import re
 import tempfile
 from pathlib import Path
 
@@ -252,6 +253,16 @@ def test_long_cells_are_not_truncated(tmp_path):
                              f"<exploit_available>false</exploit_available><attachment>{long}</attachment>".encode())
     header, rows = convert(tmp_path, content)
     assert "attachment" in header and rows[2]["attachment"] == long
+
+
+def test_header_names_are_sanitized(tmp_path):
+    odd = (b'<ReportHost name="odd"><HostProperties><tag name="=cmd|calc">1</tag><tag name="a&#10;b">2</tag>'
+           b'<tag>3</tag></HostProperties><ReportItem port="0" protocol="tcp" severity="0" pluginID="1" pluginName="p">'
+           b'<y:other xmlns:y="urn:y">4</y:other></ReportItem></ReportHost>')
+    header, rows = convert(tmp_path, HEAD + odd + TAIL)
+    assert all(re.fullmatch(r"[a-z0-9_]+", cell) for cell in header)
+    assert header[25:] == ["other", "host_a_b", "host_cmd_calc", "host_field"]
+    assert [rows[0][c] for c in header[25:]] == ["4", "2", "1", "3"]
 
 
 def test_user_agent_names_this_fetcher(fake, tmp_path, temp_root):  # noqa: F811
