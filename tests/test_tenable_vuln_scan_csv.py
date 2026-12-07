@@ -38,12 +38,15 @@ def load():
 
 tenable_csv = load()
 
-NESSUS = b"""<?xml version="1.0" ?>
+HEAD = b"""<?xml version="1.0" ?>
 <NessusClientData_v2 xmlns:cm="http://www.nessus.org/cm"><Report name="weekly">
-<ReportHost name="web-1.example.test"><HostProperties>
+"""
+# Fields beyond the 25 named columns sit on some items and one host only.
+WEB = b"""<ReportHost name="web-1.example.test"><HostProperties>
   <tag name="host-ip">10.0.0.1</tag><tag name="host-fqdn">web-1.example.test</tag>
-  <tag name="operating-system">Linux Kernel 6.1</tag></HostProperties>
-  <ReportItem port="443" svc_name="www" protocol="tcp" severity="3" pluginID="100001" pluginName="OpenSSL &lt; 3.0.9">
+  <tag name="operating-system">Linux Kernel 6.1</tag><tag name="os">linux</tag>
+  <tag name="HOST_START">Tue Sep  1 02:00:00 2026</tag><tag name="Credentialed_Scan">true</tag></HostProperties>
+  <ReportItem port="443" svc_name="www" protocol="tcp" severity="3" pluginID="100001" pluginName="OpenSSL &lt; 3.0.9" pluginFamily="General">
     <risk_factor>High</risk_factor><cvss_base_score>7.5</cvss_base_score><cvss3_base_score>8.1</cvss3_base_score>
     <cve>CVE-2023-0001</cve><cve>CVE-2023-0002</cve>
     <synopsis>The remote service uses an old OpenSSL.</synopsis>
@@ -51,15 +54,20 @@ NESSUS = b"""<?xml version="1.0" ?>
 Line two.</description>
     <solution>Upgrade OpenSSL.</solution>
     <plugin_output>Installed: 3.0.1, "quoted"</plugin_output>
+    <exploit_available>true</exploit_available><plugin_name>OpenSSL &lt; 3.0.9</plugin_name>
+    <xref>IAVA:2023-A-0001</xref><xref>CWE:79</xref>
+    <see_also>https://a.example.test
+https://b.example.test</see_also>
   </ReportItem>
   <ReportItem port="80" svc_name="www" protocol="tcp" severity="3" pluginID="100001" pluginName="OpenSSL &lt; 3.0.9">
     <risk_factor>High</risk_factor><cve>CVE-2023-0001</cve>
   </ReportItem>
   <ReportItem port="0" svc_name="general" protocol="tcp" severity="0" pluginID="19506" pluginName="Nessus Scan Information">
-    <risk_factor>None</risk_factor>
+    <risk_factor>None</risk_factor><exploit_available>false</exploit_available>
   </ReportItem>
 </ReportHost>
-<ReportHost name="10.0.0.2"><HostProperties><tag name="host-ip">10.0.0.2</tag></HostProperties>
+"""
+TEN = b"""<ReportHost name="10.0.0.2"><HostProperties><tag name="host-ip">10.0.0.2</tag></HostProperties>
   <ReportItem port="22" svc_name="ssh" protocol="tcp" severity="4" pluginID="100002" pluginName="SSH weak keys">
     <risk_factor>Critical</risk_factor>
   </ReportItem>
@@ -71,6 +79,7 @@ Line two.</description>
     <cm:compliance-actual-value>8</cm:compliance-actual-value>
     <cm:compliance-policy-value>15</cm:compliance-policy-value>
     <cm:compliance-solution>Set PASS_MIN_LEN to 15.</cm:compliance-solution>
+    <cm:compliance-info>CIS 1.1</cm:compliance-info>
   </ReportItem>
   <ReportItem port="0" svc_name="general" protocol="tcp" severity="0" pluginID="21157" pluginName="Unix Compliance Checks">
     <cm:compliance-check-id>bbb222</cm:compliance-check-id>
@@ -78,8 +87,20 @@ Line two.</description>
     <cm:compliance-result>PASSED</cm:compliance-result>
   </ReportItem>
 </ReportHost>
-</Report></NessusClientData_v2>
 """
+TAIL = b"</Report></NessusClientData_v2>\n"
+NESSUS = HEAD + WEB + TEN + TAIL
+# The 25 columns that intake presets map by name, in their released order.
+RELEASED_COLUMNS = [
+    "finding_id", "title", "host", "ip", "fqdn", "os", "port", "protocol", "svc_name", "plugin_id", "plugin_name",
+    "severity", "risk_factor", "cvss2_score", "cvss3_score", "cve", "synopsis", "description", "solution",
+    "plugin_output", "compliance_check_id", "compliance_check_name", "compliance_result", "compliance_actual_value",
+    "compliance_policy_value",
+]
+EXTRA_COLUMNS = [
+    "compliance_info", "compliance_solution", "exploit_available", "plugin_family", "plugin_name_2", "see_also",
+    "xref", "host_credentialed_scan", "host_host_start", "host_os",
+]
 NO_HOSTS = b'<?xml version="1.0" ?>\n<NessusClientData_v2><Report name="weekly"></Report></NessusClientData_v2>\n'
 NO_FINDINGS = (b'<?xml version="1.0" ?>\n<NessusClientData_v2><Report name="weekly">'
                b'<ReportHost name="10.0.0.9"><HostProperties/></ReportHost></Report></NessusClientData_v2>\n')
@@ -114,7 +135,7 @@ def test_header_is_the_documented_columns(fake, tmp_path, temp_root):  # noqa: F
     fake.set("GET", DOWNLOAD, Resp(content=NESSUS))
     assert tenable_csv.main() == 0
     header = (tmp_path / OUT).read_text(encoding="utf-8").splitlines()[0]
-    assert header.split(",") == tenable_csv.CSV_COLUMNS
+    assert header.split(",")[:25] == tenable_csv.CSV_COLUMNS == RELEASED_COLUMNS
     readme = (FETCHER.parent / "README.md").read_text(encoding="utf-8")
     assert all(f"| `{c}` |" in readme for c in tenable_csv.CSV_COLUMNS)
 
@@ -132,7 +153,7 @@ def test_one_row_per_finding_with_host_details(fake, tmp_path, temp_root):  # no
         "10.0.0.2|21157|0|tcp|bbb222",
     ]
     first = rows[0]
-    assert first == {
+    assert {k: first[k] for k in RELEASED_COLUMNS} == {
         "finding_id": "web-1.example.test|100001|443|tcp",
         "title": "OpenSSL < 3.0.9",
         "host": "web-1.example.test", "ip": "10.0.0.1", "fqdn": "web-1.example.test",
@@ -172,6 +193,65 @@ def test_compliance_checks_are_one_row_each(fake, tmp_path, temp_root):  # noqa:
         "solution": "Set PASS_MIN_LEN to 15.",
     }
     assert passed["compliance_result"] == "PASSED" and passed["finding_id"] != failed["finding_id"]
+
+
+def convert(tmp_path: Path, content: bytes) -> tuple[list[str], list[dict]]:
+    src, dest = tmp_path / "in.nessus", tmp_path / "out.csv"
+    src.write_bytes(content)
+    tenable_csv.nessus_to_csv(src, dest)
+    with dest.open(newline="", encoding="utf-8") as fh:
+        reader = csv.DictReader(fh)
+        return reader.fieldnames, list(reader)
+
+
+def test_every_other_field_follows_the_released_columns(tmp_path):
+    header, _ = convert(tmp_path, NESSUS)
+    assert header == RELEASED_COLUMNS + EXTRA_COLUMNS
+
+
+def test_column_order_does_not_depend_on_host_order(tmp_path):
+    header, rows = convert(tmp_path, HEAD + TEN + WEB + TAIL)
+    assert header == RELEASED_COLUMNS + EXTRA_COLUMNS
+    assert rows[0]["finding_id"] == "10.0.0.2|100002|22|tcp"
+
+
+def test_field_on_some_items_is_blank_on_the_others(tmp_path):
+    _, rows = convert(tmp_path, NESSUS)
+    assert [r["exploit_available"] for r in rows] == ["true", "", "false", "", "", ""]
+    assert [r["plugin_family"] for r in rows] == ["General", "", "", "", "", ""]
+    assert [r["compliance_info"] for r in rows] == ["", "", "", "", "CIS 1.1", ""]
+    # A host property is on every row of its host and blank on the other host's.
+    assert [r["host_credentialed_scan"] for r in rows] == ["true"] * 3 + [""] * 3
+
+
+def test_repeated_element_is_joined_like_cve(tmp_path):
+    _, rows = convert(tmp_path, NESSUS)
+    assert rows[0]["xref"] == "IAVA:2023-A-0001, CWE:79"
+    assert rows[0]["cve"] == "CVE-2023-0001, CVE-2023-0002"
+    assert rows[0]["see_also"] == "https://a.example.test\nhttps://b.example.test"
+
+
+def test_names_that_collide_keep_both_values(tmp_path):
+    # Host tag os is not the os column (operating-system); child plugin_name is not the pluginName attribute.
+    _, rows = convert(tmp_path, NESSUS)
+    assert (rows[0]["os"], rows[0]["host_os"]) == ("Linux Kernel 6.1", "linux")
+    assert (rows[0]["plugin_name"], rows[0]["plugin_name_2"]) == ("OpenSSL < 3.0.9", "OpenSSL < 3.0.9")
+    assert rows[0]["host_host_start"] == "Tue Sep  1 02:00:00 2026"
+
+
+def test_mapped_fields_get_no_second_column(tmp_path):
+    header, rows = convert(tmp_path, NESSUS)
+    assert not {"cvss_base_score", "compliance_result_2", "host_host_ip", "host_operating_system"} & set(header)
+    # compliance-solution is only solution's fallback, so it keeps a column of its own.
+    assert (rows[4]["solution"], rows[4]["compliance_solution"]) == ("Set PASS_MIN_LEN to 15.",) * 2
+
+
+def test_long_cells_are_not_truncated(tmp_path):
+    long = "x" * 100_000  # over Excel's 32,767-character cell limit, under the csv reader's field limit
+    content = NESSUS.replace(b"<exploit_available>false</exploit_available>",
+                             f"<exploit_available>false</exploit_available><attachment>{long}</attachment>".encode())
+    header, rows = convert(tmp_path, content)
+    assert "attachment" in header and rows[2]["attachment"] == long
 
 
 def test_user_agent_names_this_fetcher(fake, tmp_path, temp_root):  # noqa: F811

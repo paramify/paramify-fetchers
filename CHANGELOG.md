@@ -10,6 +10,15 @@ schemas and the `paramify` CLI — not the internal code.
 
 ## [Unreleased]
 
+### Changed
+
+- **`tenable_vuln_scan_csv` 0.2.0 keeps every field of the `.nessus` file.** The 25 columns keep their names, order
+  and values. After them, the CSV has a column for each other `ReportItem` attribute and child element and each host
+  property, for example `exploit_available`, `plugin_publication_date`, `cvss3_vector`, `xref`, `plugin_family`,
+  `host_host_start` and `host_credentialed_scan`. Host properties have the prefix `host_`; repeated elements are joined
+  with `, ` as `cve` is; the extra columns are sorted by name and depend on the fields the scan has. The fetcher reads
+  the file twice, the first time for the field names only. The naming rules are in the fetcher's README.
+
 ### Fixed
 
 - **Azure Monitor alert rules 0.5.2 and Activity Log Alerts 0.6.1** read a list page that omits its `value`
