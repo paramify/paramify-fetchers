@@ -1,0 +1,21 @@
+key: github_vd_security_policy_every_repo
+name: 'GitHub: Every Repository Shows a Security Policy'
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  GitHub shows a security policy (a repository or organization SECURITY.md) for every collected repository
+  (repositories_without_security_policy is an empty list), so a reporter can find how to report. Fails when any
+  repository shows none, and when the field is missing or null. Does not check what the policy says. Does not
+  check whether the collection run succeeded.
+regex: '"repositories_without_security_policy":\s*\[\s*\]'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+- regexOperation:
+    type: MATCH_COUNT
+  criteria: NOT_EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+evidence_sets:
+- EVD-GITHUB-VULNERABILITY-DISCLOSURE

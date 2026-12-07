@@ -1,0 +1,22 @@
+key: github_vd_advisories_resolved_within_90_days
+name: 'GitHub: No Security Advisory Awaiting Resolution Over 90 Days'
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  No repository security advisory in triage or draft has been open more than 90 days (oldest_unresolved_days is
+  90 or less, or null when none is waiting). 90 days is a default response window; set it to the program's
+  vulnerability response policy. Fails when the oldest is older, and when the field is missing. An advisory
+  whose age is unknown is not counted here: GitHub: Every Unresolved Advisory Has a Known Age checks that. Does
+  not check whether the collection run succeeded.
+regex: '"oldest_unresolved_days":\s*(?:null|[1-8]?\d(?:\.\d+)?|90(?:\.0+)?)(?![\d.])'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+- regexOperation:
+    type: MATCH_COUNT
+  criteria: NOT_EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+evidence_sets:
+- EVD-GITHUB-VULNERABILITY-DISCLOSURE

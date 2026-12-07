@@ -1,0 +1,22 @@
+key: azure_attack_simulation_users_covered
+name: 'Attack Simulation Training: At Least 90% of Users Simulated in the Lookback'
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  At least 90% of the users the simulation coverage report lists had a simulation in the lookback
+  (users_simulated_percentage is 90 to 100). 90% is a default target; set it to the program's awareness-training
+  policy. Fails below it, and when the field is null (report not read, or it lists no users). Microsoft does not
+  document whether the report lists every user or only users ever targeted. Does not check whether the
+  collection run succeeded.
+regex: '"users_simulated_percentage":\s*(?:9\d|100)\b'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+- regexOperation:
+    type: MATCH_COUNT
+  criteria: NOT_EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+evidence_sets:
+- EVD-AZURE-ATTACK-SIMULATION-TRAINING
