@@ -305,6 +305,35 @@ def test_entity_declarations_are_refused(fake, tmp_path, temp_root):  # noqa: F8
     assert reports(tmp_path) == []
 
 
+def test_csv_over_the_upload_limit_fails_and_leaves_no_file(fake, tmp_path, temp_root, monkeypatch):  # noqa: F811
+    fake.set("GET", DOWNLOAD, Resp(content=NESSUS))
+    monkeypatch.setattr(tenable_csv, "MAX_REPORT_BYTES", 1000)
+    assert tenable_csv.main() == 1
+    assert status(tmp_path)["code"] == "bad_config"
+    assert "Split the scan in Tenable" in status(tmp_path)["error"]
+    assert reports(tmp_path) == []  # no CSV and no .part
+    assert list(temp_root.iterdir()) == []
+
+
+def test_upload_limit_is_the_uploaders_and_a_csv_at_it_passes(tmp_path, monkeypatch):
+    spec = importlib.util.spec_from_file_location("issues_uploader_limit", REPO_ROOT / "uploaders/paramify_issues/uploader.py")
+    uploader = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(uploader)
+    assert tenable_csv.MAX_REPORT_BYTES == uploader._MAX_REPORT_BYTES
+    src, dest = tmp_path / "in.nessus", tmp_path / "out.csv"
+    src.write_bytes(NESSUS)
+    tenable_csv.nessus_to_csv(src, dest)
+    size = dest.stat().st_size
+    monkeypatch.setattr(tenable_csv, "MAX_REPORT_BYTES", size)
+    assert tenable_csv.nessus_to_csv(src, dest) == 6
+    monkeypatch.setattr(tenable_csv, "MAX_REPORT_BYTES", size - 1)
+    dest.unlink()
+    with pytest.raises(tenable_csv.TenableError) as e:
+        tenable_csv.nessus_to_csv(src, dest)
+    assert e.value.code == "bad_config"
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["in.nessus"]
+
+
 def test_export_failure_writes_nothing(fake, tmp_path, temp_root):  # noqa: F811
     fake.set("GET", f"/scans/{SCAN}/export/F1/status", Resp(body={"status": "error"}))
     assert tenable_csv.main() == 1

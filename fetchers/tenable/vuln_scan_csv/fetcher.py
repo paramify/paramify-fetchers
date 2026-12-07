@@ -20,7 +20,7 @@ import re
 import sys
 import tempfile
 from pathlib import Path
-from typing import Dict, Iterable, Iterator, List, Sequence, Set, Tuple
+from typing import BinaryIO, Dict, Iterable, Iterator, List, Sequence, Set, Tuple
 from xml.etree.ElementTree import Element, ParseError
 
 from defusedxml import DefusedXmlException
@@ -69,6 +69,9 @@ MAPPED_CHILDREN = {
 MAPPED_HOST_TAGS = {"host-ip", "host-fqdn", "operating-system"}
 HOST_PREFIX = "host_"
 
+# The uploader refuses a larger report: _MAX_REPORT_BYTES in uploaders/paramify_issues/uploader.py.
+MAX_REPORT_BYTES = 512 * 1024 * 1024
+
 # A source is (kind, name): ("attr", ReportItem attribute), ("child", ReportItem
 # child element tag) or ("host", HostProperties tag name).
 Source = Tuple[str, str]
@@ -102,6 +105,18 @@ def _host_props(host: Element) -> Dict[str, List[str]]:
     for tag in host.iterfind("HostProperties/tag"):
         props.setdefault(tag.get("name", ""), []).append((tag.text or "").strip())
     return props
+
+
+class _CountingFile:
+    """Writes the csv module's text as UTF-8 and counts the bytes, so the size check needs no flush."""
+
+    def __init__(self, fh: BinaryIO):
+        self.fh, self.size = fh, 0
+
+    def write(self, text: str) -> int:
+        data = text.encode("utf-8")
+        self.size += len(data)
+        return self.fh.write(data)
 
 
 def _children(item: Element) -> Dict[str, List[str]]:
@@ -198,7 +213,7 @@ def finding_rows(nessus_path: Path, extras: Sequence[Tuple[str, Source]] = ()) -
 def nessus_to_csv(nessus_path: Path, dest: Path) -> int:
     """Write the CSV to <dest>.part and rename it when complete. Returns the row count.
 
-    Leaves nothing at dest when the .nessus file cannot be parsed.
+    Leaves nothing at dest when the .nessus file cannot be parsed or the CSV passes MAX_REPORT_BYTES.
     """
     tmp = dest.with_name(dest.name + ".part")
     rows = 0
@@ -206,12 +221,18 @@ def nessus_to_csv(nessus_path: Path, dest: Path) -> int:
         # The header comes before the first row, but which fields the file has is
         # known only at its end, so a first pass collects their names.
         extras = extra_columns(extra_sources(nessus_path))
-        with tmp.open("w", newline="", encoding="utf-8") as fh:
-            writer = csv.DictWriter(fh, fieldnames=CSV_COLUMNS + [col for col, _ in extras], restval="")
+        with tmp.open("wb") as fh:
+            out = _CountingFile(fh)
+            writer = csv.DictWriter(out, fieldnames=CSV_COLUMNS + [col for col, _ in extras], restval="")
             writer.writeheader()
             for row in finding_rows(nessus_path, extras):
                 writer.writerow(row)
                 rows += 1
+                if out.size > MAX_REPORT_BYTES:
+                    raise TenableError(
+                        f"the CSV passed the uploader's {MAX_REPORT_BYTES // 1048576} MB limit at finding {rows}, "
+                        "so no report was written. Split the scan in Tenable into smaller scans, "
+                        "one target each", "bad_config")
         tmp.replace(dest)
     except (ParseError, DefusedXmlException) as e:
         tmp.unlink(missing_ok=True)

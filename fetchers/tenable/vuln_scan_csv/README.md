@@ -119,10 +119,11 @@ For each target:
 
 Writes `tenable_vuln_scan_csv_{scan_id}.csv` into `EVIDENCE_DIR` for each target. The filename includes the target because all targets write into one `issue-reports/` directory.
 
-The uploader does not accept a report larger than 512 MB. Each host property repeats on every row of its host, so the CSV can be several times the size of the `.nessus` file when hosts carry many properties, such as patch summaries or netstat entries. It is about two thirds of a 9 MB Windows scan, but 3 to 18 times the `.nessus` for scans with many properties per host. A scan whose CSV fits at 0.1.0 can be over 512 MB at 0.2.0. Split such a scan in Tenable.
+The uploader does not accept a report larger than 512 MB. Each host property repeats on every row of its host, so the CSV can be several times the size of the `.nessus` file when hosts carry many properties, such as patch summaries or netstat entries. It is about two thirds of a 9 MB Windows scan, but 3 to 18 times the `.nessus` for scans with many properties per host. A scan whose CSV fits at 0.1.0 can be over 512 MB at 0.2.0. The fetcher stops as soon as the CSV passes 512 MB, writes no report and fails with `bad_config`, so the run fails before the upload does. Split such a scan in Tenable.
 
 ## Caveats
 
 - **Empty is a failure:** A run with no hosts, or with hosts but no findings, gives a CSV with only the header row. If Paramify processes that report with a cycle close, it resolves every open issue on the assessment. So the fetcher writes no file and fails with `partial_failure`, unless `allow_empty` is `true`.
 - **Bad XML is a failure:** If the `.nessus` file is not valid XML, the fetcher writes no file and fails with `partial_failure`.
+- **Over 512 MB is a failure:** If the CSV passes the uploader's 512 MB limit, the fetcher stops writing, leaves no file and fails with `bad_config`. Split the scan in Tenable into smaller scans, one target each.
 - **Freshness and scope:** The same as [`tenable_vuln_scan`](../vuln_scan/README.md#caveats).

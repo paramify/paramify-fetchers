@@ -20,7 +20,8 @@ schemas and the `paramify` CLI — not the internal code.
   the file twice, the first time for the field names only. The naming rules are in the fetcher's README. Each host
   property repeats on every row of its host, so a scan with many properties per host (patch summaries, netstat
   entries) can give a CSV several times its old size, and a scan that fit the 512 MB upload limit at 0.1.0 can exceed
-  it.
+  it. The fetcher now stops once the CSV passes that limit, writes no report and fails with `bad_config`; split such a
+  scan in Tenable.
 
 ### Fixed
 
