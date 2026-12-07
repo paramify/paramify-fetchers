@@ -61,18 +61,26 @@ def _unquoted_at(text: str, sep: str) -> int:
     return -1
 
 
-def _tag_key(body: str) -> Optional[tuple]:
-    """(name, value glob or None for any value) for Name=Glob, Name or "A name"="a value"; None when malformed."""
+def tag_name_value(body: str) -> Optional[tuple]:
+    """(name, value or None for a bare name) as written in Name=Value, Name or "A name"="a value"; None when malformed."""
     if body.count('"') % 2:
         return None
     at = _unquoted_at(body, "=")
-    name = (body if at < 0 else body[:at]).replace('"', "").strip().lower()
+    name = (body if at < 0 else body[:at]).replace('"', "").strip()
     if not name:
         return None
-    if at < 0:
-        return name, None
-    value = body[at + 1:].replace('"', "").strip()
-    return name, value.lower() if TAG_VALUES_IGNORE_CASE else value
+    return name, None if at < 0 else body[at + 1:].replace('"', "").strip()
+
+
+def _tag_key(body: str) -> Optional[tuple]:
+    """(name, value glob or None for any value) for Name=Glob, Name or "A name"="a value"; None when malformed."""
+    parsed = tag_name_value(body)
+    if parsed is None:
+        return None
+    name, value = parsed
+    if value is None:
+        return name.lower(), None
+    return name.lower(), value.lower() if TAG_VALUES_IGNORE_CASE else value
 
 
 def _split(pattern: str) -> tuple[Optional[str], Any]:
@@ -108,6 +116,12 @@ def own_tags(raw: Any) -> Any:
     if isinstance(raw, dict):
         return {str(k).lower(): v for k, v in raw.items()}
     return MISSING
+
+
+def has_tag(raw: Any, body: str) -> bool:
+    """Whether a record's own tags match a tag: pattern's body (Name=Glob or Name), compared as tag: patterns are."""
+    key, tags = _tag_key(body), own_tags(raw)
+    return key is not None and isinstance(tags, dict) and _tag_hit(key, tags)
 
 
 class ResourceScope:

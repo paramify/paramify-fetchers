@@ -1,0 +1,45 @@
+name: fedramp_marketplace_service_filter
+version: 0.1.0
+description: Checks FedRAMP Marketplace certification status for a list of service name substrings, returning all matching products with their certification state, class, impact level, and latest status change.
+category: fedramp_marketplace
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: fedramp_marketplace_service_filter.json
+
+secrets: []
+
+config_schema:
+  services:
+    type: string
+    required: true
+    env: FEDRAMP_SERVICES
+    description: >-
+      Comma-separated list of service name substrings to search for, for example
+      "CrowdStrike, Tenable, Okta". Each term is matched case-insensitively
+      against the product name, company name, and service offering in the
+      FedRAMP Marketplace. Terms that match multiple products return all of them;
+      terms that match nothing are recorded in the output with match_count: 0.
+
+ksis:
+  - KSI-SCR-MIT
+  - KSI-SCR-MON
+
+evidence_set:
+  reference_id: EVD-FEDRAMP-SERVICE-FILTER
+  name: FedRAMP Certified Services
+  instructions: |
+    Script: fedramp_marketplace/service_filter/fetcher.py
+
+    Access: Unauthenticated GET requests to raw.githubusercontent.com for FedRAMP's published marketplace data (github.com/FedRAMP/marketplace-fedramp-gov-data). No credentials required. The fetcher never writes to any external system.
+
+    Commands Executed:
+    - GET data.json — full product listing with certification status, impact level, and authorization type
+    - GET fedramp-status-changelog.json — full history of certification state transitions per package
+    - GET fedramp-frc-cso-pkg.json — CSO package metadata including certification class
+
+    Output: fedramp_marketplace_service_filter.json — per-term match results with certification state, class, impact level, certification path, and latest status change for every product whose name, company, or service offering contains the configured search term.
