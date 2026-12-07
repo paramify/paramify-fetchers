@@ -119,13 +119,6 @@ class _CountingFile:
         return self.fh.write(data)
 
 
-def _children(item: Element) -> Dict[str, List[str]]:
-    children: Dict[str, List[str]] = {}
-    for child in item:
-        children.setdefault(child.tag, []).append("".join(child.itertext()).strip())
-    return children
-
-
 def _hosts(nessus_path: Path) -> Iterator[Element]:
     for _, host in iterparse(str(nessus_path), events=("end",)):
         if host.tag == "ReportHost":
@@ -160,11 +153,14 @@ def extra_columns(sources: Set[Source]) -> List[Tuple[str, Source]]:
 
 
 def finding_rows(nessus_path: Path, extras: Sequence[Tuple[str, Source]] = ()) -> Iterator[Dict[str, str]]:
-    """One row per ReportItem, streamed host by host so a large report is never held whole; extras add the other fields."""
+    """One row per ReportItem, streamed host by host; a row holds only the extras its item and host have."""
+    attr_cols = {src: col for col, (kind, src) in extras if kind == "attr"}
+    child_cols = {src: col for col, (kind, src) in extras if kind == "child"}
+    host_cols = {src: col for col, (kind, src) in extras if kind == "host"}
     for host in _hosts(nessus_path):
         name = host.get("name", "")
         ip, fqdn, os_name = _host_tag(host, "host-ip"), _host_tag(host, "host-fqdn"), _host_tag(host, "operating-system")
-        props = _host_props(host) if extras else {}
+        host_cells = {host_cols[n]: _join(v) for n, v in _host_props(host).items() if n in host_cols}
         for item in host.iterfind("ReportItem"):
             port, protocol, plugin_id = item.get("port", ""), item.get("protocol", ""), item.get("pluginID", "")
             severity = item.get("severity", "")
@@ -201,12 +197,15 @@ def finding_rows(nessus_path: Path, extras: Sequence[Tuple[str, Source]] = ()) -
                 "compliance_actual_value": _text(item, CM + "compliance-actual-value"),
                 "compliance_policy_value": _text(item, CM + "compliance-policy-value"),
             }
-            children = _children(item) if extras else {}
-            for col, (kind, src) in extras:
-                if kind == "attr":
-                    row[col] = item.get(src, "")
-                else:
-                    row[col] = _join((children if kind == "child" else props).get(src, ()))
+            row.update(host_cells)
+            for attr, value in item.items():
+                if attr in attr_cols:
+                    row[attr_cols[attr]] = value
+            own: Dict[str, List[str]] = {}
+            for child in item:
+                if child.tag in child_cols:
+                    own.setdefault(child_cols[child.tag], []).append("".join(child.itertext()).strip())
+            row.update((col, _join(values)) for col, values in own.items())
             yield row
 
 
