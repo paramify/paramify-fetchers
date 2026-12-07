@@ -3,8 +3,10 @@ name: Tagged Validators Have No Failing Result
 type: AUTOMATED
 role: configuration
 statement: >
-  No validator carrying the configured custom tag returned FAIL or ERROR on the latest artifact
-  of any evidence set it is paired with, and at least one returned PASS, FAIL or ERROR. Supports
+  No validator carrying the configured custom tag returned FAIL or ERROR on any artifact of the
+  latest upload of an evidence set it is paired with (every target of the newest batch, and the
+  newest artifact of each other file still within the set's collection frequency), and at least
+  one returned PASS, FAIL or ERROR. Supports
   KSI-PIY-RIS. Does not count NOT_SET, pending, not-run, artifact-less or stale results as
   failing, does not show that every relevant validator carries the tag, and reads Paramify's
   results as of the run before. Fails when any tagged result is FAIL or ERROR, and when the

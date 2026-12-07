@@ -24,9 +24,9 @@ def ago(days):
     return (NOW - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
 
 
-def artifact(aid, days_old, results):
-    return {"id": aid, "title": f"{aid}.json", "createdAt": ago(days_old), "effectiveDate": ago(days_old),
-            "isUrl": False, "batchId": None,
+def artifact(aid, days_old, results, name=None, batch=None, is_url=False):
+    return {"id": aid, "title": name or f"{aid}.json", "originalFileName": None if is_url else (name or f"{aid}.json"),
+            "createdAt": ago(days_old), "effectiveDate": ago(days_old), "isUrl": is_url, "batchId": batch,
             "validators": [{"id": vid, "name": vid, "result": r} for vid, r in results.items()]}
 
 
@@ -39,6 +39,7 @@ class FakeParamify:
         self.artifacts = {}
         self.errors = {}
         self.bodies = {}
+        self.pages = {}
         self.calls = []
         self.sequence = {}
         self.slept = []
@@ -72,6 +73,9 @@ class FakeParamify:
                                           "error": {"message": "denied", "path": path}})
         if path in self.bodies:
             return self._response(200, self.bodies[path])
+        if path in self.pages:
+            self.calls[-1] = (path, dict(params or {}))
+            return self._response(200, self.pages[path][int((params or {}).get("page", 1)) - 1])
         if path == "/custom-tags":
             return self._response(200, {"customTags": self.workspace_tags})
         if path == "/validators":
@@ -128,8 +132,9 @@ def workspace(api):
     api.validator("attest", tags=["Security"], vtype="ATTESTATION")
     api.validator("untagged", tags=["Network"])
     api.evidence_set("daily", ["pass", "fail", "untagged", "multi"], frequency="DAILY", artifacts=[
-        artifact("older", 3, {"pass": "FAIL", "fail": "PASS", "untagged": "PASS", "multi": "FAIL"}),
-        artifact("newest", 0.5, {"pass": "PASS", "fail": "FAIL", "untagged": "FAIL", "multi": "PASS"}),
+        artifact("older", 3, {"pass": "FAIL", "fail": "PASS", "untagged": "PASS", "multi": "FAIL"}, name="daily.json"),
+        artifact("newest", 0.5, {"pass": "PASS", "fail": "FAIL", "untagged": "FAIL", "multi": "PASS"},
+                 name="daily.json"),
     ])
     api.evidence_set("monthly", ["error", "notset", "pending", "notrun", "attest", "multi"], frequency="MONTHLY",
                      artifacts=[artifact("old", 40, {"error": "ERROR", "notset": "NOT_SET", "pending": None,
@@ -161,7 +166,12 @@ def test_every_result_kind_with_a_validator_on_several_sets(api, tmp_path, asser
     assert ("untagged", "daily") not in by_pair and ("untagged", "untouched") not in by_pair
     assert by_pair[("multi", "daily")]["result"] == "PASS"
     assert by_pair[("multi", "monthly")]["result"] == "FAIL"
-    assert by_pair[("pass", "daily")]["artifact_id"] == "newest"
+    assert by_pair[("pass", "daily")]["latest_artifact_id"] == "newest"
+    assert by_pair[("pass", "daily")]["artifacts_judged"] == 1
+    assert by_pair[("pass", "daily")]["artifact_results"] == [
+        {"artifact_id": "newest", "original_file_name": "daily.json", "created_at": ago(0.5), "batch_id": None,
+         "result": "PASS"}]
+    assert by_pair[("noart", "empty")]["artifacts_judged"] == 0
     assert by_pair[("pass", "daily")]["stale"] is False
     assert by_pair[("error", "monthly")]["stale"] is True
     assert by_pair[("noart", "empty")]["result"] == "NO_ARTIFACT"
@@ -334,17 +344,38 @@ def test_network_error(api, tmp_path):
     assert evidence["metadata"]["api_failures"][0]["type"] == "ConnectionError"
 
 
-@pytest.mark.parametrize("body", [
-    {"evidences": [], "pagination": {"page": 1, "pageSize": 1, "totalCount": 2, "totalPages": 2}},
-    {"evidences": [], "nextCursor": "abc"},
-])
-def test_paging_the_spec_does_not_document_fails_the_run(api, tmp_path, body):
+def test_a_cursor_marker_fails_the_run(api, tmp_path):
     api.validator("v", tags=["Security"])
-    api.bodies["/evidence"] = body
+    api.bodies["/evidence"] = {"evidences": [], "nextCursor": "abc"}
     rc, evidence, status = run(tmp_path)
-    assert rc == 1
+    assert rc == 1 and status["code"] == "partial_failure"
     assert evidence["metadata"]["api_failures"][0]["type"] == "UnexpectedPaging"
     assert evidence["summary"]["failing_results"] is None
+
+
+@pytest.mark.parametrize("total_pages", [2, "2"])
+def test_a_page_numbered_response_is_walked(api, tmp_path, total_pages):
+    api.validator("v", tags=["Security"])
+    api.evidence_set("a", ["v"], artifacts=[artifact("x", 1, {"v": "PASS"})])
+    api.evidence_set("b", ["v"], artifacts=[artifact("y", 1, {"v": "FAIL"})])
+    pagination = {"page": 1, "pageSize": 1, "totalCount": 2, "totalPages": total_pages}
+    api.pages["/evidence"] = [{"evidences": api.sets[:1], "pagination": pagination},
+                              {"evidences": api.sets[1:], "pagination": {**pagination, "page": 2}}]
+    rc, evidence, _ = run(tmp_path)
+    assert rc == 0
+    assert evidence["summary"]["pairs_checked"] == 2
+    assert evidence["summary"]["failing_results"] == 1
+    assert [c for c in api.calls if isinstance(c, tuple)] == [("/evidence", {}),
+                                                             ("/evidence", {"page": 2, "pageSize": 1})]
+
+
+def test_unreadable_pagination_fails_the_read(api, tmp_path):
+    api.validator("v", tags=["Security"])
+    api.bodies["/evidence"] = {"evidences": [], "pagination": {"totalPages": "many"}}
+    rc, evidence, status = run(tmp_path)
+    assert rc == 1 and status["code"] == "partial_failure"
+    assert evidence["metadata"]["api_failures"][0]["type"] == "InvalidResponse"
+    assert evidence["summary"]["pairs_checked"] is None
 
 
 def test_single_page_pagination_is_accepted(api, tmp_path):
@@ -412,3 +443,95 @@ def test_an_evidence_set_with_no_id_fails_the_read(api, tmp_path):
     assert rc == 1
     assert evidence["summary"]["pairs_checked"] == 1
     assert evidence["summary"]["failing_results"] is None
+
+
+def one_pair(api, frequency, artifacts, vtype="AUTOMATED"):
+    api.validator("v", tags=["Security"], vtype=vtype)
+    api.evidence_set("s", ["v"], frequency=frequency, artifacts=artifacts)
+
+
+def test_every_target_of_the_latest_batch_is_judged(api, tmp_path):
+    one_pair(api, "DAILY", [artifact("target-a", 5.0001, {"v": "FAIL"}, name="a.json", batch="batch-1"),
+                            artifact("target-b", 5.0, {"v": "PASS"}, name="b.json", batch="batch-1")])
+    rc, evidence, _ = run(tmp_path)
+    record = evidence["results"][0]
+    assert rc == 0
+    assert evidence["summary"]["failing_results"] == 1
+    assert (record["result"], record["latest_artifact_id"], record["artifacts_judged"]) == ("FAIL", "target-b", 2)
+    assert [r["result"] for r in record["artifact_results"]] == ["FAIL", "PASS"]
+    assert record["stale"] is True
+
+
+def test_an_older_batch_that_has_since_passed_is_not_counted(api, tmp_path):
+    one_pair(api, "DAILY", [artifact("a0", 5, {"v": "FAIL"}, name="a.json", batch="batch-0"),
+                            artifact("b0", 5, {"v": "FAIL"}, name="b.json", batch="batch-0"),
+                            artifact("a1", 3, {"v": "PASS"}, name="a.json", batch="batch-1"),
+                            artifact("b1", 3, {"v": "PASS"}, name="b.json", batch="batch-1")])
+    _, evidence, _ = run(tmp_path)
+    assert evidence["summary"]["failing_results"] == 0
+    assert [r["artifact_id"] for r in evidence["results"][0]["artifact_results"]] == ["a1", "b1"]
+
+
+def test_a_target_no_longer_uploaded_drops_out_once_stale(api, tmp_path):
+    one_pair(api, "DAILY", [artifact("a0", 10, {"v": "PASS"}, name="a.json", batch="batch-0"),
+                            artifact("gone", 10, {"v": "FAIL"}, name="removed.json", batch="batch-0"),
+                            artifact("a1", 1, {"v": "PASS"}, name="a.json", batch="batch-1")])
+    _, evidence, _ = run(tmp_path)
+    assert evidence["summary"]["failing_results"] == 0
+    assert evidence["results"][0]["artifacts_judged"] == 1
+
+
+def test_a_fresh_upload_from_another_channel_is_judged(api, tmp_path):
+    one_pair(api, "WEEKLY", [artifact("x", 0.5, {"v": "FAIL"}, name="stack-x.json", batch="batch-x"),
+                             artifact("y", 0.2, {"v": "PASS"}, name="stack-y.json", batch="batch-y")])
+    _, evidence, _ = run(tmp_path)
+    assert evidence["summary"]["failing_results"] == 1
+    assert evidence["results"][0]["artifacts_judged"] == 2
+
+
+def test_direct_uploads_judge_the_newest_of_each_file(api, tmp_path):
+    one_pair(api, "WEEKLY", [artifact("a-old", 2, {"v": "FAIL"}, name="a.json"),
+                             artifact("a-new", 1, {"v": "PASS"}, name="a.json"),
+                             artifact("b-new", 1.5, {"v": "ERROR"}, name="b.json")])
+    _, evidence, _ = run(tmp_path)
+    record = evidence["results"][0]
+    assert record["result"] == "ERROR"
+    assert [r["artifact_id"] for r in record["artifact_results"]] == ["b-new", "a-new"]
+
+
+def test_a_later_url_artifact_does_not_hide_a_failure(api, tmp_path):
+    one_pair(api, "DAILY", [artifact("file", 5, {"v": "FAIL"}, name="evidence.json"),
+                            artifact("link", 0.1, {}, name="Policy link", is_url=True)])
+    _, evidence, _ = run(tmp_path)
+    record = evidence["results"][0]
+    assert (record["result"], record["latest_artifact_id"]) == ("FAIL", "file")
+    assert evidence["summary"]["failing_results"] == 1
+
+
+def test_a_url_artifact_counts_for_a_validator_listed_on_it(api, tmp_path):
+    one_pair(api, "QUARTERLY", [artifact("link", 1, {"v": "FAIL"}, name="Policy link", is_url=True)],
+             vtype="ATTESTATION")
+    _, evidence, _ = run(tmp_path)
+    assert evidence["results"][0]["result"] == "FAIL"
+
+
+def test_url_artifacts_without_the_validator_are_no_artifact(api, tmp_path):
+    one_pair(api, "QUARTERLY", [artifact("link", 1, {}, name="Policy link", is_url=True)])
+    _, evidence, _ = run(tmp_path)
+    assert evidence["results"][0]["result"] == "NO_ARTIFACT"
+    assert evidence["summary"]["failing_results"] is None
+
+
+def test_the_category_report_uri_is_not_required_of_this_fetcher_alone():
+    from framework import api as framework_api
+
+    root = framework_api.find_repo_root()
+    entry = {"use": "paramify_validator_results", "config": {"validator_tag": "Security"},
+             "secrets": {"api_token": "${env:PARAMIFY_API_TOKEN}"}}
+    ver = {"use": "paramify_accepted_vulnerabilities", "config": {"report_from": "2026-01-01"},
+           "secrets": {"api_token": "${env:PARAMIFY_API_TOKEN}"},
+           "targets": [{"project_id": "00000000-0000-4000-8000-000000000001"}]}
+    alone = framework_api.validate({"run": {"output_dir": "./evidence", "fetchers": [entry]}}, root)
+    with_ver = framework_api.validate({"run": {"output_dir": "./evidence", "fetchers": [entry, ver]}}, root)
+    assert not [p for p in alone if "cert_package_uri" in p]
+    assert [p for p in with_ver if "cert_package_uri" in p and "paramify_accepted_vulnerabilities" in p]

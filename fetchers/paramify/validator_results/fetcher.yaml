@@ -35,9 +35,9 @@ config_schema:
     default: 30
     env: PARAMIFY_STALE_AFTER_DAYS
     description: >-
-      Days after which the latest artifact of an evidence set with no
-      collection frequency counts as stale. A set with a frequency uses that
-      interval plus one day.
+      Days after which an artifact of an evidence set with no collection
+      frequency counts as stale. A set with a frequency uses that interval
+      plus one day.
   # Overrides the category's required VER report field, which this fetcher never reads.
   cert_package_uri:
     type: string
@@ -57,9 +57,9 @@ evidence_set:
     - GET /validators — lists every validator
     - GET /custom-tags/validators/{id} (per validator) — reads which validators carry the tag
     - GET /evidence — lists every evidence set with its paired validators and collection frequency
-    - GET /evidence/{id}/artifacts (per evidence set paired with a tagged validator) — finds the latest artifact and each validator's result on it
+    - GET /evidence/{id}/artifacts (per evidence set paired with a tagged validator) — finds the set's latest upload and each validator's result on every artifact in it
 
-    Output: paramify_validator_results.json — one record per tagged validator and evidence set it is paired with: the set, its latest artifact's id and creation time, the validator's result on that artifact and whether it is stale; then the tagged validators paired with no set. Pairs on this evidence set itself are left out, so its own validator never reads its own last result. Paramify evaluates an artifact after it is uploaded, so the results are those of artifacts uploaded before this run.
+    Output: paramify_validator_results.json — one record per tagged validator and evidence set it is paired with: the validator's result on each artifact of the set's latest upload, the worst of them as the pair's result, and whether that upload is stale; then the tagged validators paired with no set. The latest upload is the newest artifact of each file (by original file name) that is the set's newest artifact, is in the newest artifact's batch, or is still within the set's collection frequency, so every target of a run and every channel still uploading counts; a URL artifact counts only for a validator listed on it. A pair's result is the worst on those artifacts: FAIL, then ERROR, then an undetermined result, then PASS. Pairs on this evidence set itself are left out, so its own validator never reads its own last result. Paramify evaluates an artifact after it is uploaded, so the results are those of artifacts uploaded before this run.
 
     Summary fields:
 
@@ -74,22 +74,22 @@ evidence_set:
     What did each tagged validator last return?
     - pairs_checked — Number of pairs of a tagged validator and an evidence set it is paired with; null when unpaired_tagged_validators is null
     - own_set_pairs_skipped — Number of tagged validators paired with this evidence set itself, left out of every other count; null when pairs_checked is null
-    - results_by_kind — Number of pairs for each result on the evidence set's latest artifact; null when pairs_checked is null:
-      - PASS (the validator passed)
-      - FAIL (the validator failed)
-      - ERROR (the validator couldn't evaluate the artifact)
+    - results_by_kind — Number of pairs for each result, the worst on the evidence set's latest upload; null when pairs_checked is null:
+      - PASS (the validator passed on every artifact of the latest upload)
+      - FAIL (the validator failed on at least one artifact)
+      - ERROR (the validator couldn't evaluate at least one artifact, and none failed)
       - NOT_SET (no rule decided, or an attestation awaits a reviewer)
-      - PENDING (the validator is listed on the artifact with no result yet)
-      - NOT_RUN (the validator isn't listed on the latest artifact, such as one paired after that artifact was uploaded)
-      - NO_ARTIFACT (the evidence set has no artifacts)
-      - UNREAD (the evidence set's artifacts couldn't be read)
+      - PENDING (the validator is listed on an artifact with no result yet)
+      - NOT_RUN (the validator isn't listed on an artifact, such as one paired after that artifact was uploaded)
+      - NO_ARTIFACT (the evidence set has no file artifact, and no URL artifact the validator is listed on)
+      - UNREAD (the evidence set's artifacts couldn't be read, or a result wasn't one the API documents)
     - decided_results — Number of pairs whose latest result is PASS, FAIL or ERROR; null when pairs_checked is null
     - undetermined_results — Number of pairs whose latest result is NOT_SET, PENDING, NOT_RUN or NO_ARTIFACT; null when pairs_checked is null
-    - stale_results — Number of pairs whose latest artifact is stale: created longer ago than the set's collection frequency plus one day (DAILY 1 day, THREE_DAY 3, WEEKLY 7, BIWEEKLY 14, MONTHLY 31, QUARTERLY 92, BIANNUAL 183, ANNUAL 366), or than stale_after_days when the set has none; null when pairs_checked is null
-    - stale_after_days — Days after which the latest artifact of a set with no collection frequency is stale (the stale_after_days setting)
+    - stale_results — Number of pairs whose latest upload is stale: its newest artifact was created longer ago than the set's collection frequency plus one day (DAILY 1 day, THREE_DAY 3, WEEKLY 7, BIWEEKLY 14, MONTHLY 31, QUARTERLY 92, BIANNUAL 183, ANNUAL 366), or than stale_after_days when the set has none; null when pairs_checked is null
+    - stale_after_days — Days after which an artifact of a set with no collection frequency is stale (the stale_after_days setting)
 
     Does any tagged validator fail?
-    - failing_results — Number of pairs whose latest result is FAIL or ERROR, stale or not; NOT_SET, PENDING, NOT_RUN and NO_ARTIFACT don't count. Null when tag_status isn't found, any read failed, or no pair has a decided result, so a run that proves nothing never reads 0
+    - failing_results — Number of pairs whose result is FAIL or ERROR on any artifact of the latest upload, stale or not; NOT_SET, PENDING, NOT_RUN and NO_ARTIFACT don't count. Null when tag_status isn't found, any read failed, or no pair has a decided result, so a run that proves nothing never reads 0
     - limitations — List of what this evidence doesn't prove
 
 ksis:

@@ -125,10 +125,18 @@ surface. `tests/test_ver_timestamps.py` pins all of this.
 
 `paramify_validator_results` (evidence set `EVD-PARAMIFY-TAGGED-VALIDATOR-RESULTS`)
 is not a VER report. For every validator carrying the custom tag named in
-`validator_tag` (`PARAMIFY_VALIDATOR_TAG`), it records the result on the latest
-artifact of each evidence set the validator is paired with, so one validator on
-this set can fail when any tagged validator fails and ignore the untagged ones.
+`validator_tag` (`PARAMIFY_VALIDATOR_TAG`), it records the result on each
+evidence set's latest upload, so one validator on this set can fail when any
+tagged validator fails and ignore the untagged ones.
 
+- **The latest upload** is the newest artifact of each file name that is the
+  set's newest artifact, is in that artifact's batch, or is still within the
+  set's collection frequency. Every target of a fanned-out run shares one
+  batch, and each channel uploads its own files, so reading only the newest
+  artifact would drop them. A file no longer uploaded drops out once it is
+  stale. A pair's result is the worst across those artifacts.
+- **URL artifacts** count only for a validator listed on them, so a link added
+  later can't hide a regex result.
 - **Workspace-wide, not per program:** it takes no targets and doesn't use
   `cert_package_uri` or the report period.
 - **Unset tag:** the run writes evidence saying the tag isn't configured, with
@@ -136,6 +144,7 @@ this set can fail when any tagged validator fails and ignore the untagged ones.
   same.
 - **Its own set is skipped,** so its validator never reads its own last result.
 - **Results lag by one run:** Paramify evaluates an artifact after upload.
-- **No paging:** the three endpoints it reads don't page in the 0.19.0 spec; a
-  response that shows more pages fails the run rather than reporting part of the
-  workspace.
+- **Paging:** none of the five endpoints it reads pages in the 0.19.0 spec. A
+  response that reports more pages is walked with `page` and `pageSize`, as the
+  uploader walks `/evidence`; a cursor-style marker fails the run rather than
+  reporting part of the workspace.

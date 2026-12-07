@@ -37,17 +37,22 @@ RETRY_ATTEMPTS = 3
 RETRY_STATUSES = (429, 502, 503, 504)
 MAX_RETRY_DELAY = 30.0
 sleep = time.sleep
-# None of these endpoints documents paging; a response carrying a marker holds more than it returned.
+MAX_PAGES = 1000
+# Worst first: a pair's result is the worst across the artifacts it is judged on.
+SEVERITY = ("FAIL", "ERROR", "UNREAD", "NOT_SET", "PENDING", "NOT_RUN", "PASS")
+# No endpoint read here documents paging. A page-numbered response is walked; a cursor marker isn't understood.
 _PAGING_KEYS = ("next", "nextCursor", "nextPageToken", "nextPage", "cursor", "hasMore", "has_more")
 
 LIMITATIONS = [
-    "Results are the ones Paramify recorded on the latest artifact of each evidence set; artifacts uploaded "
-    "with or after this run are not evaluated yet, so the results lag by one run.",
+    "Results are the ones Paramify recorded on each evidence set's latest upload: the newest artifact, every "
+    "artifact in its batch, and the newest artifact of each other file still within the set's collection "
+    "frequency. Artifacts uploaded with or after this run are not evaluated yet, so the results lag by one run.",
     "Which validators carry the tag is the workspace's choice; this evidence does not show that every "
     "security-relevant validator is tagged.",
     "A PASS shows the validator's rules held on that artifact; it does not re-check the artifact or show the "
     "rules are sufficient.",
-    "Only the latest artifact of each set is read, so a failure that has since passed is not counted.",
+    "Only the newest artifact of each file is read, so a failure that has since passed is not counted, and a "
+    "file no longer uploaded drops out once it is stale. URL artifacts count only for validators listed on them.",
     "Stale results and NOT_SET, PENDING, NOT_RUN or NO_ARTIFACT results are counted but are not failing.",
 ]
 
@@ -61,11 +66,11 @@ class ReadError(Exception):
         return {"operation": self.operation, "type": self.type, "message": self.message}
 
 
-def get_json(base_url: str, token: str, path: str) -> Any:
+def get_json(base_url: str, token: str, path: str, params: Dict[str, Any]) -> Any:
     """GET with up to RETRY_ATTEMPTS tries on a refusal or gateway error, honouring Retry-After."""
     for attempt in range(1, RETRY_ATTEMPTS + 1):
         try:
-            return vc.paramify_get(base_url, token, path, {})
+            return vc.paramify_get(base_url, token, path, params)
         except requests.HTTPError as exc:
             status = exc.response.status_code if exc.response is not None else None
             if status not in RETRY_STATUSES or attempt == RETRY_ATTEMPTS:
@@ -79,10 +84,9 @@ def get_json(base_url: str, token: str, path: str) -> Any:
     raise AssertionError("unreachable")
 
 
-def get_list(base_url: str, token: str, path: str, key: str) -> List[Any]:
-    operation = f"GET {path}"
+def get_page(base_url: str, token: str, path: str, params: Dict[str, Any], operation: str) -> Any:
     try:
-        body = get_json(base_url, token, path)
+        return get_json(base_url, token, path, params)
     except requests.HTTPError as exc:
         status = exc.response.status_code if exc.response is not None else None
         hint = {401: "the Paramify API key was rejected", 403: "the API key cannot read this"}.get(status or 0, "")
@@ -93,17 +97,38 @@ def get_list(base_url: str, token: str, path: str, key: str) -> List[Any]:
         raise ReadError(operation, type(exc).__name__, str(exc)) from exc
     except ValueError as exc:
         raise ReadError(operation, "InvalidResponse", "the response body is not JSON") from exc
-    rows = body.get(key) if isinstance(body, dict) else None
-    if not isinstance(rows, list):
-        raise ReadError(operation, "InvalidResponse", f"the response has no {key} list")
-    pagination = body.get("pagination")
-    more = isinstance(pagination, dict) and (
-        (pagination.get("totalPages") or 1) > 1 or (pagination.get("totalCount") or 0) > len(rows))
-    markers = [k for k in _PAGING_KEYS if body.get(k) not in (None, False, "", 0, [])]
-    if more or markers:
-        raise ReadError(operation, "UnexpectedPaging",
-                        f"returned {len(rows)} {key} with paging markers; one page is not the whole list")
-    return rows
+
+
+def get_list(base_url: str, token: str, path: str, key: str) -> List[Any]:
+    """Every row of a list, walking page=2.. only when the first response reports more pages."""
+    out: List[Any] = []
+    params: Dict[str, Any] = {}
+    page = 1
+    while True:
+        operation = f"GET {path}" + (f" page {page}" if page > 1 else "")
+        body = get_page(base_url, token, path, params, operation)
+        rows = body.get(key) if isinstance(body, dict) else None
+        if not isinstance(rows, list):
+            raise ReadError(operation, "InvalidResponse", f"the response has no {key} list")
+        markers = [k for k in _PAGING_KEYS if body.get(k) not in (None, False, "", 0, [])]
+        if markers:
+            raise ReadError(operation, "UnexpectedPaging",
+                            f"returned {len(rows)} {key} with a {markers[0]} marker this fetcher can't follow")
+        out.extend(rows)
+        pagination = body.get("pagination")
+        if not isinstance(pagination, dict):
+            return out
+        try:
+            total_pages = int(pagination.get("totalPages") or 1)
+            page_size = int(pagination.get("pageSize") or len(rows) or 100)
+        except (TypeError, ValueError) as exc:
+            raise ReadError(operation, "InvalidResponse", f"unreadable pagination {pagination!r}") from exc
+        if not rows or page >= total_pages:
+            return out
+        page += 1
+        if page > MAX_PAGES:
+            raise ReadError(operation, "UnexpectedPaging", f"more than {MAX_PAGES} pages of {key}")
+        params = {"page": page, "pageSize": page_size}
 
 
 def parse_time(value: Any) -> Optional[datetime]:
@@ -116,12 +141,46 @@ def parse_time(value: Any) -> Optional[datetime]:
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
 
 
-def latest_artifact(artifacts: List[Any]) -> Optional[Dict[str, Any]]:
-    rows = [a for a in artifacts if isinstance(a, dict)]
+def created(artifact: Dict[str, Any]) -> datetime:
+    return parse_time(artifact.get("createdAt")) or datetime.min.replace(tzinfo=timezone.utc)
+
+
+def age_days(artifact: Dict[str, Any], now: datetime) -> Optional[float]:
+    when = parse_time(artifact.get("createdAt"))
+    return round((now - when).total_seconds() / 86400, 1) if when else None
+
+
+def lists_validator(artifact: Dict[str, Any], validator_id: str) -> bool:
+    return any(isinstance(v, dict) and v.get("id") == validator_id for v in artifact.get("validators") or [])
+
+
+def latest_upload(artifacts: List[Dict[str, Any]], validator_id: str, limit_days: int,
+                  now: datetime) -> Tuple[List[Dict[str, Any]], Optional[Dict[str, Any]]]:
+    """The artifacts a pair is judged on, oldest first, and the newest of them.
+
+    A run's targets share one batch, and each channel or direct upload is its own stream of files, so the newest
+    artifact alone would drop the others: take the newest artifact of each file, and keep it when it is the newest,
+    shares the newest's batch, or is still fresh. A URL artifact counts only when the validator is listed on it.
+    """
+    rows = [a for a in artifacts if not a.get("isUrl") or lists_validator(a, validator_id)]
     if not rows:
-        return None
-    floor = datetime.min.replace(tzinfo=timezone.utc)
-    return max(rows, key=lambda a: parse_time(a.get("createdAt")) or floor)
+        return [], None
+    newest = max(rows, key=created)
+    per_file: Dict[Any, Dict[str, Any]] = {}
+    for artifact in rows:
+        key = artifact.get("originalFileName") or artifact.get("title") or artifact.get("id")
+        if key not in per_file or created(artifact) > created(per_file[key]):
+            per_file[key] = artifact
+    batch = newest.get("batchId")
+
+    def fresh(artifact: Dict[str, Any]) -> bool:
+        age = age_days(artifact, now)
+        return age is not None and age <= limit_days
+
+    judged = [a for a in per_file.values() if a is newest or (batch and a.get("batchId") == batch) or fresh(a)]
+    if not any(a is newest for a in judged):
+        judged.append(newest)
+    return sorted(judged, key=lambda a: (created(a), a.get("id") or "")), newest
 
 
 def result_on(artifact: Dict[str, Any], validator_id: str) -> Tuple[str, Optional[str]]:
@@ -143,11 +202,10 @@ def stale_limit(frequency: Any, stale_after_days: int) -> int:
     return days + STALE_GRACE_DAYS if days else stale_after_days
 
 
-def build_record(evidence_set: Dict[str, Any], validator: Dict[str, Any], artifact: Optional[Dict[str, Any]],
-                 result: str, now: datetime, stale_after_days: int) -> Dict[str, Any]:
-    created = parse_time(artifact.get("createdAt")) if artifact else None
-    age_days = round((now - created).total_seconds() / 86400, 1) if created else None
-    stale = None if age_days is None else age_days > stale_limit(evidence_set.get("frequency"), stale_after_days)
+def build_record(evidence_set: Dict[str, Any], validator: Dict[str, Any], newest: Optional[Dict[str, Any]],
+                 judged: Optional[List[Dict[str, Any]]], results: List[str], result: str, now: datetime,
+                 limit_days: int) -> Dict[str, Any]:
+    age = age_days(newest, now) if newest else None
     return {
         "validator_id": validator.get("id"),
         "validator_name": validator.get("name"),
@@ -156,11 +214,16 @@ def build_record(evidence_set: Dict[str, Any], validator: Dict[str, Any], artifa
         "evidence_set_reference_id": evidence_set.get("referenceId"),
         "evidence_set_name": evidence_set.get("name"),
         "evidence_set_frequency": evidence_set.get("frequency"),
-        "artifact_id": artifact.get("id") if artifact else None,
-        "artifact_created_at": artifact.get("createdAt") if artifact else None,
-        "artifact_age_days": age_days,
+        "latest_artifact_id": newest.get("id") if newest else None,
+        "latest_artifact_created_at": newest.get("createdAt") if newest else None,
+        "latest_artifact_age_days": age,
+        "artifacts_judged": None if judged is None else len(judged),
+        "artifact_results": None if judged is None else [
+            {"artifact_id": a.get("id"), "original_file_name": a.get("originalFileName") or a.get("title"),
+             "created_at": a.get("createdAt"), "batch_id": a.get("batchId"), "result": r}
+            for a, r in zip(judged, results)],
         "result": result,
-        "stale": stale,
+        "stale": None if age is None else age > limit_days,
     }
 
 
@@ -192,7 +255,9 @@ class Collection:
             return get_list(self.base_url, self.token, path, key)
         except ReadError as exc:
             self.failures.append(exc.as_failure())
-            self.list_read_failed = self.list_read_failed or whole_list
+            # A list that couldn't be fetched at all; a malformed or unfollowable answer is a partial failure.
+            if whole_list and exc.type not in ("InvalidResponse", "UnexpectedPaging"):
+                self.list_read_failed = True
             self.last_status = exc.status
             return None
 
@@ -269,18 +334,27 @@ class Collection:
             artifacts = None if stopped else self._get(f"/evidence/{set_id}/artifacts", "artifacts")
             if artifacts is None:
                 stopped = stopped or self.last_status != 404
-            latest = latest_artifact(artifacts) if artifacts is not None else None
+            limit_days = stale_limit(evidence_set.get("frequency"), self.stale_after_days)
             for vid in vids:
+                judged: Optional[List[Dict[str, Any]]] = None
+                newest = None
+                results: List[str] = []
                 if artifacts is None:
                     result = "UNREAD"
-                elif latest is None:
-                    result = "NO_ARTIFACT"
                 else:
-                    result, raw = result_on(latest, vid)
-                    if raw is not None:
-                        self.failures.append({"operation": f"GET /evidence/{set_id}/artifacts", "type": "InvalidResponse",
-                                              "message": f"validator {vid} has an undocumented result {raw!r}"})
-                records.append(build_record(evidence_set, tagged[vid], latest, result, self.now, self.stale_after_days))
+                    judged, newest = latest_upload([a for a in artifacts if isinstance(a, dict)], vid, limit_days,
+                                                   self.now)
+                    for artifact in judged:
+                        kind, raw = result_on(artifact, vid)
+                        results.append(kind)
+                        if raw is not None:
+                            self.failures.append({"operation": f"GET /evidence/{set_id}/artifacts",
+                                                  "type": "InvalidResponse",
+                                                  "message": f"validator {vid} has an undocumented result {raw!r} "
+                                                             f"on artifact {artifact.get('id')}"})
+                    result = min(results, key=SEVERITY.index) if results else "NO_ARTIFACT"
+                records.append(build_record(evidence_set, tagged[vid], newest, judged, results, result, self.now,
+                                            limit_days))
 
         records.sort(key=lambda r: ((r["validator_name"] or "").casefold(), r["validator_id"] or "",
                                     r["evidence_set_reference_id"] or r["evidence_set_name"] or ""))
