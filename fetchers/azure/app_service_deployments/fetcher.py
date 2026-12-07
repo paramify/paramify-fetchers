@@ -36,7 +36,7 @@ from azure_common import (  # noqa: E402
     sorted_counts,
     write_evidence,
 )
-from resource_exclusions import ResourceExclusions  # noqa: E402
+from resource_exclusions import OUT_OF_SCOPE_REASONS, ResourceExclusions  # noqa: E402
 
 logger = logging.getLogger("azure_app_service_deployments")
 
@@ -681,7 +681,8 @@ def boundary_summary(scope: ResourceExclusions, excluded: list[dict], apps: list
     """Scope fields named boundary_excluded_*, since excluded_function_apps counts in-scope sites this fetcher does
     not assess; every count is null when the site list wasn't read."""
     def count(kind):
-        return sum(1 for e in excluded if e["kind"] == kind) if listed else None
+        return sum(1 for e in excluded if e["kind"] == kind and e.get("reason") not in OUT_OF_SCOPE_REASONS) \
+            if listed else None
 
     return {
         **scope.summary(excluded, (), {}),
@@ -689,6 +690,7 @@ def boundary_summary(scope: ResourceExclusions, excluded: list[dict], apps: list
         "boundary_excluded_function_apps": count(FUNCTION_APP_KIND),
         "boundary_excluded_deployment_slots": count(SLOT_KIND),
         "in_scope_web_apps": len(apps) if listed else None,
+        **scope.inclusion_counts(excluded, dict.fromkeys((WEB_APP_KIND, FUNCTION_APP_KIND, SLOT_KIND), listed)),
     }
 
 
@@ -811,7 +813,8 @@ def main() -> int:
     )
     filename = f"azure_app_service_deployments_{sanitize_for_filename(subscription_id or 'unknown')}.json"
     path = write_evidence(output_dir, filename, evidence)
-    logger.info("Evidence saved to %s (%d web apps)", path, len(apps))
+    if path:
+        logger.info("Evidence saved to %s (%d web apps)", path, len(apps))
 
     if not collector.ok:
         report_failure(failure_reason(collector.failures), classify_failure_code(collector.failures))

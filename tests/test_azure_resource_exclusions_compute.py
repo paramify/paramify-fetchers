@@ -277,6 +277,23 @@ def test_workloads_exclude_by_group_and_region_and_skip_their_reads(monkeypatch,
     assert sorted(d.rsplit("/", 1)[-1] for d in diag_reads) == ["cg-in", "env-in"]
 
 
+@pytest.mark.parametrize("operation, nulled", [
+    ("appcontainers.managed_environments.list_by_subscription", False),
+    ("appcontainers.container_apps.list_by_subscription", True),
+    ("appcontainers.jobs.list_by_subscription", True),
+    ("containerinstance.container_groups.list", True),
+], ids=["environments", "container_apps", "jobs", "container_groups"])
+def test_workloads_container_counts_read_null_when_a_list_they_count_is_refused(operation, nulled, monkeypatch,
+                                                                                tmp_path):
+    _refuse(monkeypatch, workloads, operation)
+    code, evidence = run_workloads(monkeypatch, tmp_path, None)[:2]
+    summary = evidence["summary"]
+    assert code == 1
+    counts = (summary["total_containers"], summary["containers_image_pinned_by_digest"])
+    assert counts == (None, None) if nulled else None not in counts
+    assert summary["containers_with_mutable_image_tag"] is not None
+
+
 def test_workloads_app_leaves_with_an_environment_named_by_id(monkeypatch, tmp_path):
     _, evidence, _, _ = run_workloads(monkeypatch, tmp_path, f"id:{ENV_IN}")
     entries = {e["name"]: e for e in evidence["results"]["excluded"]}

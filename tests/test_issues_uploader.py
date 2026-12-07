@@ -698,7 +698,7 @@ def test_missing_assessment_is_reported_with_the_fix(tmp_path):
 
 @pytest.mark.parametrize("error", [
     uploader.IntakeNotEnabled("off (HTTP 501)"),
-    uploader.AccessDenied("no PIPELINE_INTAKE (HTTP 403)"),
+    uploader.AccessDenied("no View Pipelines (HTTP 403)"),
 ])
 def test_workspace_wide_errors_halt_the_batch(tmp_path, error):
     """Every remaining report would fail the same way, so it stops once."""

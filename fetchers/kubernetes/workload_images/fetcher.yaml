@@ -1,0 +1,59 @@
+name: kubernetes_workload_images
+version: 0.1.0
+description: >-
+  Lists every container image running in the cluster's pods, where each comes from and the digest each node pulled, and whether each image's source is on an approved list.
+category: kubernetes
+source: community
+
+supports_targets: false
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: kubernetes_workload_images.json
+
+config_schema:
+  approved_image_sources:
+    type: string
+    required: false
+    env: KUBERNETES_APPROVED_IMAGE_SOURCES
+    description: >-
+      Comma-separated glob patterns for approved image sources, matched against each image's registry and repository
+      with the tag and digest removed, such as `*/hardened.example/*,registry.example.com/base/*`. A registry mirror
+      keeps the original path under its own host, so start a pattern with `*/` to match it through any mirror. Unset,
+      the evidence lists the images and every approval field is null.
+
+secrets: []          # credentials come from the kubeconfig or the in-cluster service account (fetchers/_categories/kubernetes.yaml)
+
+evidence_set:
+  reference_id: EVD-KUBERNETES-WORKLOAD-IMAGES
+  name: Kubernetes Workload Images
+  description: >-
+    Every container image running outside the excluded namespaces: its source registry and repository, the digests
+    nodes pulled, the workloads that run it, and whether its source is approved.
+  instructions: |
+    Script: kubernetes/workload_images/fetcher.py
+
+    Access: A Kubernetes identity, through a kubeconfig or the in-cluster service account, with a ClusterRole allowing list on pods. Nothing else: it reads no secrets, pulls no images, can't exec into pods and writes nothing. On AKS with Microsoft Entra ID, the kubeconfig can sign in through kubelogin.
+
+    Commands Executed:
+    - GET /api/v1/pods — every pod's init, app and ephemeral containers with their image references, its owner, and the image ID each container status reports, page by page
+
+    Output: kubernetes_workload_images.json — one record per image source in the pods outside the excluded namespaces, with its tags, pulled digests, the workloads that run it (namespace/kind/name of each pod's controller) and its approval. Image references only: it doesn't read the images, so it shows where images come from, not what packages they contain.
+
+    Summary fields:
+
+    What runs in the cluster?
+    - pods — Number of pods outside the excluded namespaces; null if pods could not be read, as are the fields below unless noted
+    - containers — Number of containers in those pods: init, app and ephemeral
+    - images — Number of distinct image sources (registry and repository, without tag or digest)
+    - images_by_registry — Number of distinct image sources per registry host
+    - containers_without_digest — Number of containers with no known image digest: the container status reports no image ID with a sha256 digest (such as a pod not yet started) and the image reference pins none
+
+    Do images come from approved sources?
+    - approved_image_sources_set — True if approved_image_sources is configured; never null
+    - containers_from_unapproved_source — Number of containers whose image source matches no approved pattern; null if approved_image_sources is unset
+    - unapproved_images — List of image sources that match no approved pattern; null if approved_image_sources is unset

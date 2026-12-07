@@ -32,6 +32,7 @@ import functools
 import importlib.util
 import json
 import os
+import re
 import shutil
 import socket
 import sys
@@ -88,10 +89,12 @@ def _no_dotenv_from_the_working_tree(monkeypatch):
     `api.run` and `api.doctor` fill unset variables from `<root>/.env`. A
     developer's file often holds real tokens (CI never has one), and with the
     real repo root they would land in os.environ for every later test in the
-    process. For that root only, act as if there is none.
+    process. For that root only, act as if there is none. The empty assignments
+    a pattern-list reference reads start empty in every test too.
     """
-    from framework import api
+    from framework import api, patterns
 
+    monkeypatch.setattr(patterns, "_EMPTY_IN_DOTENV", frozenset())
     real = api.refresh_env
 
     def refresh_env(root):
@@ -277,6 +280,11 @@ def make_result():
 # Summary fields in the instructions, checked against a summary the code built (docs/authoring_fetcher_guide.md)
 # --------------------------------------------------------------------------- #
 
+# Present only when resource_inclusions or a tag: pattern is set, so a summary without them still matches.
+SCOPE_ONLY_FIELDS = re.compile(
+    r"^(resource_inclusion_patterns(_unmatched)?|not_included_\w+|scope_not_found_resources|scope_unknown_\w+)$")
+
+
 def documented_summary(fetcher: str) -> Dict[str, list[str]]:
     """Each field under 'Summary fields:' in a fetcher's instructions, with the breakdown values listed below it."""
     import re
@@ -310,7 +318,8 @@ def assert_summary_documented():
     def _check(fetcher: str, summary: Dict[str, Any]) -> None:
         documented = documented_summary(fetcher)
         problems = [f"not in the instructions: {k}" for k in sorted(set(summary) - set(documented))]
-        problems += [f"in the instructions but not the summary: {k}" for k in sorted(set(documented) - set(summary))]
+        problems += [f"in the instructions but not the summary: {k}" for k in sorted(set(documented) - set(summary))
+                     if not SCOPE_ONLY_FIELDS.match(k)]
         for name, values in documented.items():
             if values and isinstance(summary.get(name), dict):
                 problems += [f"{name}: value {v!r} is not listed under it" for v in sorted(set(summary[name]) - set(values))]
@@ -609,6 +618,38 @@ def fake_paramify(monkeypatch):
     monkeypatch.setattr(connection_mod, "Client", functools.partial(
         Client, session=fake.session, sleep=lambda _s: None, retry_budget_s=3))
     return fake
+
+
+@functools.cache
+def _github_fake():
+    spec = importlib.util.spec_from_file_location("github_fake", Path(__file__).with_name("github_fake.py"))
+    module = importlib.util.module_from_spec(spec)
+    sys.modules.setdefault("github_fake", module)
+    spec.loader.exec_module(module)
+    return module
+
+
+@functools.cache
+def _falcon_fake():
+    spec = importlib.util.spec_from_file_location("falcon_fake", Path(__file__).with_name("falcon_fake.py"))
+    module = importlib.util.module_from_spec(spec)
+    sys.modules.setdefault("falcon_fake", module)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.fixture
+def github_report_fake(monkeypatch, tmp_path):
+    """tests/github_fake.py as the organization a GitHub alert report reads: `.run(name, routes, **env)` runs
+    fetchers/github/<name>/fetcher.py against it and returns the exit code, CSV rows, status and calls."""
+    return _github_fake().harness(monkeypatch, tmp_path)
+
+
+@pytest.fixture
+def falcon_fake(monkeypatch, tmp_path):
+    """tests/falcon_fake.py as the Falcon API the shared CrowdStrike client reaches, with the
+    env a CrowdStrike fetcher run needs. Register a handler per path with `.route(path, fn)`."""
+    return _falcon_fake().install(monkeypatch, tmp_path)
 
 
 @pytest.fixture

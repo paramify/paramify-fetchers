@@ -86,8 +86,8 @@ def _pipeline_error(exc: ApiError, what: str, assessment_id: Optional[str]) -> P
     if code in (401, 403):
         return AccessDenied(
             f"Paramify rejected the token for {what} (HTTP {code}). A pipeline key needs "
-            f"PIPELINE_INTAKE, plus PIPELINE_PROCESS to process and PIPELINE_CLOSE to "
-            f"close. {msg}"
+            f"View Pipelines and Queue Pipeline Processing, plus View Pipeline Jobs and "
+            f"Retry and Cancel Pipeline Jobs to follow and close jobs. {msg}"
         )
     if code == 404 and assessment_id:
         return AssessmentRefused(

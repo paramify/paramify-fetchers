@@ -315,6 +315,37 @@ def test_a_config_value_that_references_a_variable_is_included():
     assert not okta["OKTA_ADMINS"].required  # unset, the field falls back to its default
 
 
+def test_a_pattern_list_variable_is_commented_and_a_target_variable_is_required(tmp_path):
+    entry = {"use": "azure_key_vault_configuration", "config": {"resource_exclusions": "${env:KV_EXCLUSIONS}"},
+             "targets": [{"subscription_id": "${env:AZURE_SUBSCRIPTION_PRODUCTION}"}]}
+    platforms = {"azure": {"config": {"resource_exclusions": "${env:AZURE_RESOURCE_EXCLUSIONS}"}}}
+    azure = {v.name: v for g in groups_for(entry, "azure_alert_rules", platforms=platforms) for v in g.vars}
+    assert not azure["KV_EXCLUSIONS"].required and not azure["AZURE_RESOURCE_EXCLUSIONS"].required
+    assert azure["KV_EXCLUSIONS"].note.endswith(
+        " - patterns, comma-separated; left unset, it means no patterns")
+    assert azure["AZURE_SUBSCRIPTION_PRODUCTION"].required
+    result = merge(tmp_path / ".env", groups_for(entry, "azure_alert_rules", platforms=platforms))
+    lines = (tmp_path / ".env").read_text().splitlines()
+    assert "# KV_EXCLUSIONS=" in lines and "# AZURE_RESOURCE_EXCLUSIONS=" in lines
+    assert "AZURE_SUBSCRIPTION_PRODUCTION=" in lines and "AZURE_SUBSCRIPTION_PRODUCTION" in result.missing
+
+
+def test_a_reference_the_run_refuses_to_read_is_not_listed():
+    # A credential-like name, and a plain one another entry maps as a secret: validate and the run refuse both, so
+    # --write would add a line nothing reads.
+    entry = {"use": "azure_key_vault_configuration",
+             "config": {"resource_exclusions": "${env:SHARED_PLAIN}"},
+             "targets": [{"subscription_id": "${env:PRB_SUB_TOKEN}"}, {"subscription_id": "${env:SHARED_PLAIN}"},
+                         {"subscription_id": "${env:AZURE_SUBSCRIPTION_PRODUCTION}"}]}
+    okta = {"use": "okta_authenticators", "secrets": {"api_token": "${env:SHARED_PLAIN}"}}
+    groups, _ = needs(entry, okta)
+    listed = {v.name: v for g in groups for v in g.vars}
+    assert "PRB_SUB_TOKEN" not in listed
+    assert listed["AZURE_SUBSCRIPTION_PRODUCTION"].required
+    # SHARED_PLAIN is listed for the secret it holds, never as a subscription id or a pattern list.
+    assert listed["SHARED_PLAIN"].fetchers == ["okta_authenticators"]
+
+
 def test_cli_reads_the_manifests_references(tmp_path):
     res = CliRunner().invoke(cli.app, ["env", "--manifest", str(ROOT / "examples" / "minimal_run.yaml"),
                                        "--path", str(tmp_path / ".env")])
@@ -412,7 +443,7 @@ def test_refresh_env_honours_python_dotenv_disabled(tmp_path, monkeypatch):
 
 
 def test_a_value_rotated_in_dotenv_reaches_the_next_run_but_an_export_still_wins(tmp_path, monkeypatch):
-    monkeypatch.setattr(api, "_FILLED_FROM_DOTENV", set())
+    monkeypatch.setattr(api, "_FILLED_FROM_DOTENV", {})
     monkeypatch.setenv("EXPORTED_TOKEN", "from-shell")
     os.environ.pop("ROTATED_TOKEN", None)
     (tmp_path / ".env").write_text("ROTATED_TOKEN=first\nEXPORTED_TOKEN=from-file\n")
@@ -420,6 +451,19 @@ def test_a_value_rotated_in_dotenv_reaches_the_next_run_but_an_export_still_wins
     (tmp_path / ".env").write_text("ROTATED_TOKEN=second\nEXPORTED_TOKEN=from-file-2\n")
     api.refresh_env(tmp_path)  # a long-lived process (the TUI) running again
     assert (os.environ["ROTATED_TOKEN"], os.environ["EXPORTED_TOKEN"]) == ("second", "from-shell")
+
+
+def test_refresh_env_never_removes_an_export_or_a_value_replaced_since_it_filled_it(tmp_path, monkeypatch):
+    monkeypatch.setattr(api, "_FILLED_FROM_DOTENV", {})
+    monkeypatch.setenv("SHELL_PATTERNS", "rg:shell")
+    os.environ.pop("TYPED_TOKEN", None)
+    (tmp_path / ".env").write_text("SHELL_PATTERNS=rg:file\nTYPED_TOKEN=from-file\n")
+    api.refresh_env(tmp_path)
+    os.environ["TYPED_TOKEN"] = "typed-in"  # as the upload prompt sets it, after .env filled it
+    (tmp_path / ".env").write_text("SHELL_PATTERNS=\n")
+    api.refresh_env(tmp_path)
+    assert (os.environ["SHELL_PATTERNS"], os.environ["TYPED_TOKEN"], api._FILLED_FROM_DOTENV) == (
+        "rg:shell", "typed-in", {})
 
 
 # --------------------------------------------------------------------------- #

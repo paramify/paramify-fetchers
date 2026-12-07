@@ -1734,6 +1734,32 @@ def test_incidents_without_the_table(azure, tmp_path):
     assert next(i for i in ws["incidents"] if i["name"] == "i-closed")["close_time_status"] == "unknown"
 
 
+@pytest.mark.parametrize("minutes, history_name, expected", [
+    (2, None, (1, 1, True, 1)),
+    (61, None, (2, 1, False, 0)),
+    (61, "i-unrelated", (2, 2, False, 0)),
+    (2, "I-RECENT", (1, 1, True, 0)),
+])
+def test_incident_completeness_uses_the_same_ingestion_window_and_ids(
+    azure, tmp_path, minutes, history_name, expected
+):
+    created = NOW - timedelta(minutes=minutes)
+    listed = azure.arm[(f"{SI_A}/incidents", "2025-09-01")]["value"]
+    listed.append(incident("i-recent", "New", created))
+    if history_name:
+        latest = next(response for query, response in azure.queries if query == "arg_max(Order, Status, ClosedTime")
+        latest["tables"][0]["rows"].append([history_name, "New", None, iso(created), "[]"])
+
+    code, evidence = run("sentinel_incidents", tmp_path)
+    workspace = ws_a(evidence)
+    assert code == 0
+    assert workspace["incidents_in_scope"] == 3
+    assert "i-recent" in {i["name"] for i in workspace["incidents"]}
+    comparison = workspace["completeness"]
+    assert (comparison["arm_created"], comparison["kql_created"], comparison["counts_agree"],
+            comparison["arm_awaiting_history"]) == expected
+
+
 def onboard_second_workspace(azure, incidents=None):
     """law-plain becomes a Sentinel workspace too; its queries are routed by its customerId."""
     azure.arm[(f"{WS_B}/providers/Microsoft.SecurityInsights/onboardingStates", "2025-09-01")] = {
@@ -3314,3 +3340,165 @@ def test_retry_wait_reads_the_service_hint():
     assert wait(Resp(429, {}, {"Retry-After": "Wed, 21 Oct 2015 07:28:00 GMT"}), 0) == 0.0
     assert wait(Resp(429, {}, {"Retry-After": "9999"}), 0) == azure_rest.MAX_RETRY_WAIT
     assert wait(Resp(503, {}), 3) == 8.0
+
+
+# --- analytics rules: does a match reach automation? ---
+
+RUN_PLAYBOOK = {"order": 1, "actionType": "RunPlaybook"}
+CLOSE = {"order": 1, "actionType": "ModifyProperties",
+         "actionConfiguration": {"status": "Closed", "classification": "BenignPositive", "classificationReason": "x"}}
+
+
+def _automation(name="a", on="Incidents", when="Created", enabled=True, conditions=(), expires=None, actions=(RUN_PLAYBOOK,)):
+    logic = {"isEnabled": enabled, "triggersOn": on, "triggersWhen": when, "conditions": list(conditions)}
+    if expires:
+        logic["expirationTimeUtc"] = iso(expires)
+    raw = {"name": name, "properties": {"displayName": name, "triggeringLogic": logic, "actions": list(actions)}}
+    return MODS["sentinel_analytics_rules"].automation_rule_record(raw, NOW)
+
+
+def _rule(name="r1", kind="Scheduled", creates=True, workspace=None):
+    return {"id": f"{workspace or SI_A}/alertRules/{name}", "name": name, "kind": kind, "creates_incidents": creates}
+
+
+def _rule_ids(operator, *names):
+    return {"conditionType": "Property", "conditionProperties": {
+        "propertyName": "IncidentRelatedAnalyticRuleIds", "operator": operator,
+        "propertyValues": [f"{SI_A.upper()}/alertRules/{n}" for n in names]}}
+
+
+SEVERITY = {"conditionType": "Property", "conditionProperties": {
+    "propertyName": "IncidentSeverity", "operator": "Equals", "propertyValues": ["High"]}}
+
+
+@pytest.mark.parametrize("automation, rule, expected", [
+    (_automation(), _rule(), True),
+    # An incident trigger can't run for a rule that raises alerts only; an alert trigger can, for the kinds it serves.
+    (_automation(), _rule(creates=False), False),
+    (_automation(on="Alerts"), _rule(creates=False), True),
+    (_automation(on="Alerts"), _rule("n", kind="NRT", creates=None), True),
+    (_automation(on="Alerts"), _rule("m", kind="MicrosoftSecurityIncidentCreation", creates=None), True),
+    (_automation(on="Alerts"), _rule("f", kind="Fusion", creates=None), False),
+    (_automation(on="Alerts"), _rule("ml", kind="MLBehaviorAnalytics", creates=None), False),
+    # Fusion, Microsoft incident creation, ML behavior analytics and threat intelligence rules always raise incidents.
+    (_automation(), _rule("f", kind="Fusion", creates=None), True),
+    (_automation(), _rule("ml", kind="MLBehaviorAnalytics", creates=None), True),
+    (_automation(), _rule("ti", kind="ThreatIntelligence", creates=None), True),
+    (_automation(), _rule(creates=None), None),
+    # A rule-id condition settles it, by the rule's full id (workspace and subscription included), without case.
+    (_automation(conditions=[_rule_ids("Contains", "r1", "r2")]), _rule("R1"), True),
+    (_automation(conditions=[_rule_ids("Contains", "r2")]), _rule(), False),
+    (_automation(conditions=[_rule_ids("NotContains", "r1")]), _rule(), False),
+    (_automation(conditions=[_rule_ids("NotContains", "r2")]), _rule(), True),
+    (_automation(conditions=[SEVERITY]), _rule(), None),
+    (_automation(conditions=[SEVERITY, _rule_ids("Contains", "r2")]), _rule(), False),
+    # The same rule name in another workspace is a different rule.
+    (_automation(conditions=[_rule_ids("Contains", "r1")]), _rule(workspace=SI_A.replace("law-sentinel", "law-other")), False),
+    # A bare name can't confirm the workspace or subscription: possible, not sure.
+    (_automation(conditions=[{"conditionType": "Property", "conditionProperties": {
+        "propertyName": "IncidentRelatedAnalyticRuleIds", "operator": "Contains", "propertyValues": ["r1"]}}]), _rule(), None),
+    # An automation rule that only closes the incident doesn't respond to it, nor does one with no action.
+    (_automation(actions=(CLOSE,)), _rule(), False),
+    (_automation(actions=()), _rule(), False),
+    (_automation(actions=(CLOSE, {**RUN_PLAYBOOK, "order": 2})), _rule(), True),
+    (_automation(actions=({"order": 1, "actionType": "ModifyProperties", "actionConfiguration": {"severity": "High"}},)),
+     _rule(), True),
+    # Disabled, expired or update-triggered rules don't run when a rule matches.
+    (_automation(enabled=False), _rule(), False),
+    (_automation(expires=NOW - timedelta(days=1)), _rule(), False),
+    (_automation(when="Updated"), _rule(), False),
+])
+def test_an_automation_rule_applies_to_an_analytics_rule(automation, rule, expected):
+    assert MODS["sentinel_analytics_rules"].applies_to(automation, rule) is expected
+
+
+def test_reach_takes_the_surest_automation_rule_and_names_them():
+    ar = MODS["sentinel_analytics_rules"]
+    rule = _rule()
+    maybe = _automation("by severity", conditions=[SEVERITY])
+    sure = _automation("catch-all")
+    closer = _automation("auto-close", actions=(CLOSE,))
+    assert ar.automation_reach(rule, [maybe, closer]) == {
+        "reaches_automation": None, "automation_rules": [], "automation_rules_possibly": ["by severity"],
+        "automation_rule_actions": ["by severity: RunPlaybook"]}
+    assert ar.automation_reach(rule, [maybe, sure])["reaches_automation"] is True
+    assert ar.automation_reach(rule, [])["reaches_automation"] is False
+
+
+def test_reach_lists_actions_as_flat_strings_and_keeps_same_named_automation_rules_apart():
+    ar = MODS["sentinel_analytics_rules"]
+    task = {"order": 2, "actionType": "AddIncidentTask", "actionConfiguration": {"title": "t"}}
+    soc_a = _automation("SOC", actions=(RUN_PLAYBOOK,))
+    soc_b = _automation("SOC", actions=({**RUN_PLAYBOOK, "order": 1}, task))
+    triage = _automation("triage", conditions=[SEVERITY], actions=(task,))
+    assert ar.automation_reach(_rule(), [triage, soc_a, soc_b])["automation_rule_actions"] == [
+        "SOC: RunPlaybook", "SOC: RunPlaybook", "SOC: AddIncidentTask", "triage: AddIncidentTask"]
+
+
+def _scalar(v):
+    return v is None or isinstance(v, (str, int, float, bool))
+
+
+def test_every_rule_record_value_is_a_scalar_or_a_list_of_scalars(azure, tmp_path):
+    # Validators read a rule record with lookaheads that can't cross a brace: a nested object in it breaks them.
+    azure.arm[(f"{SI_A}/automationRules", "2025-09-01")] = {"value": [
+        {"name": "soc", "properties": {"displayName": "SOC", "triggeringLogic": {
+            "isEnabled": True, "triggersOn": "Incidents", "triggersWhen": "Created", "conditions": []},
+            "actions": [RUN_PLAYBOOK, {"order": 2, "actionType": "AddIncidentTask", "actionConfiguration": {"title": "t"}}]}}]}
+    code, ev = run("sentinel_analytics_rules", tmp_path)
+    rules = ws_a(ev)["rules"]
+    assert code == 0 and rules and any(r["automation_rule_actions"] for r in rules)
+    for r in rules:
+        for k, v in r.items():
+            assert _scalar(v) or (isinstance(v, list) and all(_scalar(x) for x in v)), (r["name"], k, v)
+
+
+def test_reach_totals_and_verdict():
+    ar = MODS["sentinel_analytics_rules"]
+
+    def ws(sure, maybe, never):
+        return {"rules_reaching_automation": sure, "rules_possibly_reaching_automation": maybe,
+                "rules_not_reaching_automation": never}
+    assert ar.reach_totals([ws(3, 0, 0), ws(2, 0, 0)])["all_enabled_rules_reach_automation"] is True
+    assert ar.reach_totals([ws(3, 1, 0)])["all_enabled_rules_reach_automation"] is None
+    # A failed preview listing could hide NRT rules: the counts stand, the verdict is unknown.
+    hidden = ar.reach_totals([{**ws(3, 0, 0), "preview_rules_read": False}])
+    assert (hidden["rules_reaching_automation"], hidden["all_enabled_rules_reach_automation"]) == (3, None)
+    # A workspace whose rules weren't read at all leaves everything unknown.
+    assert ar.reach_totals([ws(3, 0, 0), {"rules": None}])["all_enabled_rules_reach_automation"] is None
+    assert ar.reach_totals([ws(3, 1, 1)])["all_enabled_rules_reach_automation"] is False
+    assert ar.reach_totals([ws(0, 0, 0)])["all_enabled_rules_reach_automation"] is None
+    unread = ar.reach_totals([ws(3, 0, 0), ws(None, None, None)])
+    assert unread == {"rules_reaching_automation": None, "rules_possibly_reaching_automation": None,
+                      "rules_not_reaching_automation": None, "all_enabled_rules_reach_automation": None}
+
+
+def test_analytics_rules_read_automation_rules_for_reach(azure, tmp_path):
+    # The fixture's only active automation rule runs on new incidents of High severity: a data-dependent condition.
+    code, ev = run("sentinel_analytics_rules", tmp_path)
+    ws = ws_a(ev)
+    assert code == 0 and ws["automation_rules_read"] == 2
+    enabled = [r for r in ws["rules"] if r["enabled"] is True]
+    assert {r["reaches_automation"] for r in enabled} <= {None, False}
+    assert ev["summary"]["rules_reaching_automation"] == 0
+    assert ev["summary"]["all_enabled_rules_reach_automation"] in (None, False)
+
+
+def test_a_refused_automation_listing_leaves_reach_unknown_and_is_noted(azure, tmp_path):
+    azure.arm[(f"{SI_A}/automationRules", "2025-09-01")] = Resp(403, {"error": {"code": "AuthorizationFailed", "message": "no"}})
+    code, ev = run("sentinel_analytics_rules", tmp_path)
+    ws = ws_a(ev)
+    assert code == 0 and ws["automation_rules_read"] is None
+    assert all(r["reaches_automation"] is None for r in ws["rules"])
+    assert any("automation rule listing failed" in n for n in ws["notes"])
+    assert ev["summary"]["rules_reaching_automation"] is None
+    assert ev["summary"]["all_enabled_rules_reach_automation"] is None
+
+
+def test_automation_actions_are_labelled_without_owners_or_text():
+    a = _automation(actions=(CLOSE, {"order": 2, "actionType": "ModifyProperties", "actionConfiguration": {
+        "owner": {"email": "soc-lead@example.com"}, "labels": [{"labelName": "x"}]}},
+        {"order": 3, "actionType": "AddIncidentTask", "actionConfiguration": {"title": "secret task"}}))
+    assert a["actions"] == ["ModifyProperties(status=Closed, classification=BenignPositive, classificationReason)",
+                            "ModifyProperties(owner, labels)", "AddIncidentTask"]
+    assert a["closes_only"] is False and "soc-lead" not in str(a) and "secret task" not in str(a)
