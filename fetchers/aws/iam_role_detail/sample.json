@@ -1,0 +1,198 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "aws_iam_role_detail",
+  "fetcher_version": "0.1.0",
+  "source": "live",
+  "captured_on": "2026-12-04",
+  "reviewed": false,
+  "collections": [
+    {
+      "path": "results[]",
+      "records": 1,
+      "fields": {
+        "RoleName": 1,
+        "RoleId": 1,
+        "Arn": 1,
+        "Path": 1,
+        "Description": 0,
+        "CreateDate": 1,
+        "LastActivity": 1,
+        "MaxSessionDuration": 1,
+        "TrustPolicy": 1,
+        "PermissionsBoundary": 0,
+        "AttachedPolicies": 1,
+        "InlinePolicies": 1,
+        "Tags": 1
+      }
+    },
+    {
+      "path": "results[].TrustPolicy.Statement[]",
+      "records": 1,
+      "fields": {
+        "Effect": 1,
+        "Principal": 1,
+        "Action": 1,
+        "Condition": 1
+      }
+    },
+    {
+      "path": "results[].AttachedPolicies[]",
+      "records": 10,
+      "fields": {
+        "PolicyName": 10,
+        "PolicyArn": 10,
+        "PolicyId": 10,
+        "DefaultVersionId": 10,
+        "AttachmentCount": 10,
+        "AwsManaged": 10,
+        "CreateDate": 10,
+        "UpdateDate": 10,
+        "Description": 3,
+        "PolicyDocument": 10,
+        "Resolved": 10
+      }
+    },
+    {
+      "path": "results[].AttachedPolicies[].PolicyDocument.Statement[]",
+      "records": 27,
+      "fields": {
+        "Sid": 21,
+        "Effect": 27,
+        "Action": 27,
+        "Resource": 27,
+        "Condition": 11
+      }
+    },
+    {
+      "path": "results[].InlinePolicies[]",
+      "records": 1,
+      "fields": {
+        "PolicyName": 1,
+        "PolicyDocument": 1,
+        "Resolved": 1
+      }
+    },
+    {
+      "path": "results[].InlinePolicies[].PolicyDocument.Statement[]",
+      "records": 17,
+      "fields": {
+        "Action": 17,
+        "Effect": 17,
+        "Resource": 17,
+        "Sid": 7,
+        "Condition": 10
+      }
+    },
+    {
+      "path": "results[].Tags[]",
+      "records": 1,
+      "fields": {
+        "Key": 1,
+        "Value": 1
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "profile": "example-profile",
+      "region": "us-gov-west-1",
+      "datetime": "2026-12-04T18:25:54Z",
+      "account_id": "111111111111",
+      "arn": "arn:aws-us-gov:sts::111111111111:assumed-role/example/user1@example.com",
+      "role_requested": "example-Role",
+      "role_name": "example-Role",
+      "partial_failure": false,
+      "api_failures": []
+    },
+    "results": [
+      {
+        "RoleName": "example-Role",
+        "RoleId": "example",
+        "Arn": "arn:aws-us-gov:iam::111111111111:role/example-Role",
+        "Path": "/",
+        "Description": null,
+        "CreateDate": "2026-05-20T17:32:16+00:00",
+        "LastActivity": {
+          "LastUsedDate": "2026-12-04T18:22:31+00:00",
+          "Region": "us-gov-west-1",
+          "DaysSinceLastUsed": 0
+        },
+        "MaxSessionDuration": 3600,
+        "TrustPolicy": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": "arn:aws-us-gov:iam::222222222222:role/example-AssumeRoleDelegator"
+              },
+              "Action": "sts:AssumeRole",
+              "Condition": {
+                "StringEquals": {
+                  "sts:ExternalId": "00000000-0000-4000-8000-333333333333"
+                }
+              }
+            }
+          ]
+        },
+        "PermissionsBoundary": null,
+        "AttachedPolicies": [
+          {
+            "PolicyName": "SecurityAudit",
+            "PolicyArn": "arn:aws-us-gov:iam::aws:policy/SecurityAudit",
+            "PolicyId": "ANPALVWBEAWCAZJXWTVKI",
+            "DefaultVersionId": "v93",
+            "AttachmentCount": 2,
+            "AwsManaged": true,
+            "CreateDate": "2015-02-10T03:14:38+00:00",
+            "UpdateDate": "2026-11-13T14:02:10+00:00",
+            "Description": "The security audit template grants access to read security configuration metadata. It is useful for software that audits the configuration of an AWS account.",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Sid": "BaseSecurityAuditStatement",
+                  "Effect": "Allow",
+                  "Action": [
+                    "a4b:ListSkills",
+                    "access-analyzer:CheckAccessNotGranted",
+                    "access-analyzer:CheckNoNewAccess"
+                  ],
+                  "Resource": "*"
+                }
+              ]
+            },
+            "Resolved": true
+          }
+        ],
+        "InlinePolicies": [
+          {
+            "PolicyName": "exampleFullPolicy",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Action": [
+                    "account:GetContactInformation",
+                    "acm-pca:GetCertificateAuthorityCertificate",
+                    "acm:GetCertificate"
+                  ],
+                  "Effect": "Allow",
+                  "Resource": "*",
+                  "Sid": "exampleFullPolicy"
+                }
+              ]
+            },
+            "Resolved": true
+          }
+        ],
+        "Tags": [
+          {
+            "Key": "example_version_last_updated",
+            "Value": "2026-05-03"
+          }
+        ]
+      }
+    ]
+  }
+}

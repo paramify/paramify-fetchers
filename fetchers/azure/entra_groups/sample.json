@@ -1,0 +1,171 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "azure_entra_groups",
+  "fetcher_version": "0.1.0",
+  "source": "live",
+  "captured_on": "2026-12-07",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.groups[]",
+      "records": 11,
+      "fields": {
+        "created_date_time": 11,
+        "description": 8,
+        "device_member_count": 11,
+        "disabled_user_member_count": 11,
+        "display_name": 11,
+        "dynamic_rule_paused": 11,
+        "group_member_count": 11,
+        "group_types": 0,
+        "guest_member_count": 11,
+        "has_enabled_owner": 11,
+        "has_owner": 11,
+        "hidden_members_unread": 11,
+        "hidden_membership": 11,
+        "id": 11,
+        "is_role_assignable": 11,
+        "is_synced": 11,
+        "kind": 11,
+        "mail_enabled": 11,
+        "member_count": 11,
+        "members": 10,
+        "membership_rule": 0,
+        "membership_rule_processing_state": 0,
+        "membership_type": 11,
+        "owner_count": 11,
+        "owners": 8,
+        "owners_in_graph": 11,
+        "security_enabled": 11,
+        "service_principal_member_count": 11,
+        "user_member_count": 11,
+        "visibility": 0
+      }
+    },
+    {
+      "path": "results.groups[].members[]",
+      "records": 34,
+      "fields": {
+        "account_enabled": 34,
+        "display_name": 34,
+        "id": 34,
+        "principal_type": 34,
+        "user_principal_name": 34,
+        "user_type": 34
+      }
+    },
+    {
+      "path": "results.groups[].owners[]",
+      "records": 15,
+      "fields": {
+        "account_enabled": 15,
+        "display_name": 15,
+        "id": 15,
+        "principal_type": 15,
+        "user_principal_name": 15,
+        "user_type": 15
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "datetime": "2026-12-07T01:55:09Z",
+      "environment": "staging",
+      "partial_failure": false,
+      "subscription_id": "00000000-0000-4000-8000-111111111111",
+      "subscription_source": "target_correlation_only",
+      "tenant_domain": "example-2.com",
+      "tenant_id": "00000000-0000-4000-8000-222222222222",
+      "tenant_name": "example-tenant-name",
+      "tenant_source": "organization"
+    },
+    "results": {
+      "groups": [
+        {
+          "created_date_time": "2026-11-24T16:50:23Z",
+          "description": "Approved administrators for the example example staging AKS cluster.",
+          "device_member_count": 0,
+          "disabled_user_member_count": 0,
+          "display_name": "example example - Staging AKS Admins",
+          "dynamic_rule_paused": false,
+          "group_member_count": 0,
+          "group_types": [],
+          "guest_member_count": 0,
+          "has_enabled_owner": true,
+          "has_owner": true,
+          "hidden_members_unread": false,
+          "hidden_membership": false,
+          "id": "00000000-0000-4000-8000-333333333333",
+          "is_role_assignable": false,
+          "is_synced": false,
+          "kind": "security",
+          "mail_enabled": false,
+          "member_count": 5,
+          "members": [
+            {
+              "account_enabled": true,
+              "display_name": "Person1",
+              "id": "00000000-0000-4000-8000-444444444444",
+              "principal_type": "User",
+              "user_principal_name": "user1@example.com",
+              "user_type": "Member"
+            }
+          ],
+          "membership_rule": null,
+          "membership_rule_processing_state": null,
+          "membership_type": "assigned",
+          "owner_count": 2,
+          "owners": [
+            {
+              "account_enabled": true,
+              "display_name": "Person2",
+              "id": "00000000-0000-4000-8000-555555555555",
+              "principal_type": "User",
+              "user_principal_name": "user2@example.com",
+              "user_type": "Member"
+            }
+          ],
+          "owners_in_graph": true,
+          "security_enabled": true,
+          "service_principal_member_count": 0,
+          "user_member_count": 5,
+          "visibility": null
+        }
+      ]
+    },
+    "summary": {
+      "assigned_groups": 11,
+      "cloud_groups": 11,
+      "cloud_groups_without_owner": 3,
+      "distribution_groups": 0,
+      "dynamic_groups": 0,
+      "dynamic_groups_paused": 0,
+      "empty_groups": 1,
+      "groups_readable": true,
+      "groups_with_disabled_user_members": 0,
+      "groups_with_guest_members": 0,
+      "groups_with_nested_groups": 0,
+      "groups_with_only_disabled_owners": 0,
+      "groups_with_owners_not_in_graph": 0,
+      "groups_with_service_principal_members": 0,
+      "groups_without_owner": 3,
+      "hidden_membership_groups": 0,
+      "hidden_membership_groups_unread": 0,
+      "mail_enabled_security_groups": 0,
+      "member_details_readable": true,
+      "members_readable": true,
+      "microsoft_365_groups": 0,
+      "owner_details_readable": true,
+      "owners_readable": true,
+      "role_assignable_groups": 0,
+      "role_assignable_groups_with_guest_members": 0,
+      "role_assignable_groups_without_owner": 0,
+      "security_groups": 11,
+      "synced_groups": 0,
+      "total_direct_memberships": 34,
+      "total_groups": 11,
+      "users_in_role_assignable_groups": 0
+    }
+  }
+}

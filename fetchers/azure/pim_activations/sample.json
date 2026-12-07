@@ -1,0 +1,146 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "azure_pim_activations",
+  "fetcher_version": "0.1.0",
+  "source": "live",
+  "captured_on": "2026-12-07",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.role_assignment_schedule_requests[]",
+      "records": 9,
+      "fields": {
+        "approval_id": 3,
+        "condition": 1,
+        "created_on": 9,
+        "end_date_time": 0,
+        "expiration_type": 8,
+        "has_justification": 9,
+        "has_ticket": 9,
+        "id": 9,
+        "is_over_broad_builtin": 9,
+        "justification": 9,
+        "linked_eligibility_id": 7,
+        "outcome": 9,
+        "principal_id": 9,
+        "principal_name": 9,
+        "principal_type": 9,
+        "principal_upn": 0,
+        "request_type": 9,
+        "requested_duration": 8,
+        "requested_duration_hours": 8,
+        "requestor_id": 9,
+        "role_definition_id": 9,
+        "role_name": 9,
+        "scope": 9,
+        "scope_level": 9,
+        "scope_name": 9,
+        "start_date_time": 8,
+        "status": 9,
+        "target_schedule_id": 8,
+        "ticket_number": 8,
+        "ticket_system": 7,
+        "went_through_approval": 9
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "datetime": "2026-12-07T01:55:48Z",
+      "environment": "staging",
+      "partial_failure": false,
+      "subscription_id": "00000000-0000-4000-8000-111111111111",
+      "subscription_source": "target"
+    },
+    "results": {
+      "active_activations": [],
+      "notes": [],
+      "role_assignment_schedule_requests": [
+        {
+          "approval_id": "/providers/Microsoft.Authorization/roleAssignmentApprovals/00000000-0000-4000-8000-222222222222",
+          "condition": null,
+          "created_on": "2026-12-04T19:34:46Z",
+          "end_date_time": null,
+          "expiration_type": "AfterDuration",
+          "has_justification": true,
+          "has_ticket": true,
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-operations/providers/Microsoft.OperationalInsights/workspaces/example/providers/Microsoft.Authorization/roleAssignmentScheduleRequests/00000000-0000-4000-8000-222222222222",
+          "is_over_broad_builtin": false,
+          "justification": "Issue 37 controlled Sentinel self-approval denial test; do not approve; request will be cancelled",
+          "linked_eligibility_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-operations/providers/Microsoft.OperationalInsights/workspaces/example/providers/Microsoft.Authorization/roleEligibilitySchedules/00000000-0000-4000-8000-333333333333",
+          "outcome": "denied_or_failed",
+          "principal_id": "00000000-0000-4000-8000-444444444444",
+          "principal_name": "example",
+          "principal_type": "User",
+          "principal_upn": null,
+          "request_type": "SelfActivate",
+          "requested_duration": "PT10M",
+          "requested_duration_hours": 0.167,
+          "requestor_id": "00000000-0000-4000-8000-444444444444",
+          "role_definition_id": "/subscriptions/00000000-0000-4000-8000-111111111111/providers/Microsoft.Authorization/roleDefinitions/00000000-0000-4000-8000-555555555555",
+          "role_name": "Microsoft Sentinel Contributor",
+          "scope": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-operations/providers/Microsoft.OperationalInsights/workspaces/example",
+          "scope_level": "resource",
+          "scope_name": "example",
+          "start_date_time": "2026-12-04T19:34:43Z",
+          "status": "Canceled",
+          "target_schedule_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-operations/providers/Microsoft.OperationalInsights/workspaces/example/providers/Microsoft.Authorization/roleAssignmentSchedules/00000000-0000-4000-8000-222222222222",
+          "ticket_number": "37",
+          "ticket_system": "https[:]//github.com/example-org/example-example/issues/37",
+          "went_through_approval": true
+        }
+      ]
+    },
+    "summary": {
+      "activation_duration_hours_max": 4.0,
+      "activation_duration_hours_median": 0.167,
+      "admin_assign_requests": 1,
+      "admin_assign_requests_of_over_broad_roles": 0,
+      "admin_assign_requests_without_expiration": 0,
+      "admin_remove_requests": 0,
+      "collected_at": "2026-12-07T01:55:48Z",
+      "currently_active_activations": 0,
+      "currently_active_activations_without_end": 0,
+      "currently_active_over_broad_activations": 0,
+      "newest_request_created_on": "2026-12-05T19:27:44Z",
+      "oldest_request_created_on": "2026-12-04T15:30:00Z",
+      "over_broad_activations_without_approval": 0,
+      "over_broad_activations_without_justification": 0,
+      "pim_available": true,
+      "principals_who_activated": 1,
+      "requests_by_outcome": {
+        "denied_or_failed": 2,
+        "granted": 6,
+        "revoked": 1
+      },
+      "requests_by_status": {
+        "Canceled": 2,
+        "Provisioned": 6,
+        "Revoked": 1
+      },
+      "requests_by_type": {
+        "AdminAssign": 1,
+        "SelfActivate": 7,
+        "SelfDeactivate": 1
+      },
+      "requests_total": 9,
+      "self_activations": 7,
+      "self_activations_by_role": {
+        "Microsoft Sentinel Contributor": 3,
+        "Reader": 4
+      },
+      "self_activations_by_scope_level": {
+        "resource": 7
+      },
+      "self_activations_denied_or_failed": 2,
+      "self_activations_granted": 5,
+      "self_activations_of_over_broad_roles": 0,
+      "self_activations_pending": 0,
+      "self_activations_revoked_early": 0,
+      "self_activations_without_approval": 4,
+      "self_activations_without_justification": 0,
+      "self_activations_without_ticket": 0
+    }
+  }
+}

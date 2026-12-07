@@ -1,0 +1,241 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "azure_private_endpoint_configuration",
+  "fetcher_version": "0.3.2",
+  "source": "live",
+  "captured_on": "2026-12-05",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.private_endpoints[]",
+      "records": 10,
+      "fields": {
+        "approved": 10,
+        "connection_status": 10,
+        "connections": 10,
+        "custom_dns_configs": 0,
+        "endpoint_nsg_enforced": 10,
+        "has_private_dns_zone_group": 10,
+        "id": 10,
+        "location": 10,
+        "name": 10,
+        "network_interface_ids": 10,
+        "private_dns_zone_groups": 9,
+        "private_dns_zone_names": 9,
+        "private_ip_addresses": 10,
+        "provisioning_state": 10,
+        "resource_group": 10,
+        "subnet_id": 10,
+        "subnet_lookup_status": 10,
+        "subnet_network_security_group_id": 10,
+        "subnet_nsg_applies_to_endpoint": 10,
+        "subnet_private_endpoint_network_policies": 10,
+        "subnet_route_table_applies_to_endpoint": 10,
+        "subnet_route_table_id": 10,
+        "tags": 10,
+        "virtual_network_id": 10,
+        "virtual_network_name": 10
+      }
+    },
+    {
+      "path": "results.private_endpoints[].connections[]",
+      "records": 10,
+      "fields": {
+        "actions_required": 10,
+        "checked_resource_id": 10,
+        "group_ids": 10,
+        "manual": 10,
+        "name": 10,
+        "provisioning_state": 10,
+        "status": 10,
+        "status_description": 7,
+        "target_found": 10,
+        "target_lookup_status": 10,
+        "target_network_acls_default_action": 7,
+        "target_public_network_access": 9,
+        "target_public_network_access_disabled": 10,
+        "target_public_network_access_state": 10,
+        "target_resource_id": 10,
+        "target_resource_name": 10,
+        "target_resource_type": 10,
+        "target_slot": 0
+      }
+    },
+    {
+      "path": "results.private_endpoints[].private_dns_zone_groups[]",
+      "records": 9,
+      "fields": {
+        "name": 9,
+        "private_dns_zone_configs": 9,
+        "provisioning_state": 9
+      }
+    },
+    {
+      "path": "results.private_endpoints[].private_dns_zone_groups[].private_dns_zone_configs[]",
+      "records": 9,
+      "fields": {
+        "private_dns_zone_id": 9,
+        "private_dns_zone_name": 9,
+        "record_sets": 9
+      }
+    },
+    {
+      "path": "results.private_endpoints[].private_dns_zone_groups[].private_dns_zone_configs[].record_sets[]",
+      "records": 11,
+      "fields": {
+        "fqdn": 11,
+        "ip_addresses": 11,
+        "provisioning_state": 11,
+        "record_type": 11
+      }
+    },
+    {
+      "path": "summary.connections_by_target_type{}",
+      "records": 4,
+      "fields": {}
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "datetime": "2026-12-05T05:58:47Z",
+      "environment": "staging",
+      "partial_failure": false,
+      "subscription_id": "00000000-0000-4000-8000-111111111111",
+      "subscription_source": "target"
+    },
+    "results": {
+      "excluded": [],
+      "lookup_scope": "target_subscription_only",
+      "private_endpoints": [
+        {
+          "approved": true,
+          "connection_status": "Approved",
+          "connections": [
+            {
+              "actions_required": "None",
+              "checked_resource_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-tier3-rg/providers/Microsoft.ContainerRegistry/registries/exampleacrexample",
+              "group_ids": [
+                "registry"
+              ],
+              "manual": false,
+              "name": "exampleacrexample-pe-conn",
+              "provisioning_state": "Succeeded",
+              "status": "Approved",
+              "status_description": "Auto-Approved",
+              "target_found": true,
+              "target_lookup_status": "found",
+              "target_network_acls_default_action": null,
+              "target_public_network_access": "Enabled",
+              "target_public_network_access_disabled": false,
+              "target_public_network_access_state": "enabled",
+              "target_resource_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-tier3-rg/providers/Microsoft.ContainerRegistry/registries/exampleacrexample",
+              "target_resource_name": "exampleacrexample",
+              "target_resource_type": "Microsoft.ContainerRegistry/registries",
+              "target_slot": null
+            }
+          ],
+          "custom_dns_configs": [],
+          "endpoint_nsg_enforced": false,
+          "has_private_dns_zone_group": true,
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-tier3-rg/providers/Microsoft.Network/privateEndpoints/exampleacrexample-pe",
+          "location": "usgovarizona",
+          "name": "exampleacrexample-pe",
+          "network_interface_ids": [
+            "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-tier3-rg/providers/Microsoft.Network/networkInterfaces/exampleacrexample-pe.nic.00000000-0000-4000-8000-222222222222"
+          ],
+          "private_dns_zone_groups": [
+            {
+              "name": "acr-dns",
+              "private_dns_zone_configs": [
+                {
+                  "private_dns_zone_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-tier3-rg/providers/Microsoft.Network/privateDnsZones/privatelink.azurecr.us",
+                  "private_dns_zone_name": "privatelink.azurecr.us",
+                  "record_sets": [
+                    {
+                      "fqdn": "exampleacrexample.usgovarizona.data.privatelink.azurecr.us",
+                      "ip_addresses": [
+                        "10.0.0.1"
+                      ],
+                      "provisioning_state": "Succeeded",
+                      "record_type": "A"
+                    }
+                  ]
+                }
+              ],
+              "provisioning_state": "Succeeded"
+            }
+          ],
+          "private_dns_zone_names": [
+            "privatelink.azurecr.us"
+          ],
+          "private_ip_addresses": [
+            "10.0.0.1",
+            "10.0.0.2"
+          ],
+          "provisioning_state": "Succeeded",
+          "resource_group": "staging-example-tier3-rg",
+          "subnet_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-tier3-rg/providers/Microsoft.Network/virtualNetworks/tier3-vnet/subnets/tier3Subnet",
+          "subnet_lookup_status": "found",
+          "subnet_network_security_group_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-tier3-rg/providers/Microsoft.Network/networkSecurityGroups/tier3SubnetNsg",
+          "subnet_nsg_applies_to_endpoint": false,
+          "subnet_private_endpoint_network_policies": "Disabled",
+          "subnet_route_table_applies_to_endpoint": false,
+          "subnet_route_table_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-tier3-rg/providers/Microsoft.Network/routeTables/tier3RouteTable",
+          "tags": {
+            "App": "example",
+            "Component": "example-workload",
+            "DeploymentType": "example",
+            "Owner": "example-example"
+          },
+          "virtual_network_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-tier3-rg/providers/Microsoft.Network/virtualNetworks/tier3-vnet",
+          "virtual_network_name": "tier3-vnet"
+        }
+      ],
+      "provider_registration_status": "registered"
+    },
+    "summary": {
+      "approved_endpoints": 10,
+      "approved_percentage": 100,
+      "connections_by_target_type": {
+        "microsoft.containerregistry/registries": 2,
+        "microsoft.containerservice/managedclusters": 1,
+        "microsoft.keyvault/vaults": 3
+      },
+      "endpoint_subnets_nsg_applies": 0,
+      "endpoint_subnets_with_nsg": 1,
+      "endpoint_subnets_with_nsg_not_applied": 1,
+      "endpoints_by_connection_status": {
+        "Approved": 10,
+        "Disconnected": 0,
+        "Pending": 0,
+        "Rejected": 0
+      },
+      "endpoints_nsg_enforced": 0,
+      "endpoints_private_dns_zone_group_unknown": 0,
+      "endpoints_subnet_lookup_not_read": 0,
+      "endpoints_subnet_policies_disabled": 10,
+      "endpoints_with_private_dns_zone_group": 9,
+      "endpoints_without_private_dns_zone_group": 1,
+      "excluded_private_endpoints": 0,
+      "in_scope_private_endpoints": 10,
+      "not_approved_endpoints": 0,
+      "provider_registration_status": "registered",
+      "resource_exclusion_patterns": [],
+      "resource_exclusion_patterns_unmatched": [],
+      "target_public_access_disabled_percentage": 40,
+      "target_resources_found": 10,
+      "target_resources_lookup_unknown": 0,
+      "target_resources_not_found": 0,
+      "target_resources_not_visible": 0,
+      "target_resources_public_access_disabled": 4,
+      "target_resources_public_access_enabled": 5,
+      "target_resources_public_access_firewall_deny_default": 1,
+      "target_resources_public_access_not_disabled": 6,
+      "target_resources_public_access_unset": 1,
+      "total_endpoint_subnets": 1,
+      "total_private_endpoints": 10,
+      "total_target_resources": 10
+    }
+  }
+}

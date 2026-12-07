@@ -20,6 +20,20 @@ schemas and the `paramify` CLI — not the internal code.
   a job is not timed out for waiting behind another of the run's jobs. A process reply with no job id is now recorded
   as a failed job. Job status lines now follow all the upload lines instead of each assessment's own.
 
+### Added
+
+- **`azure_security_spend` 0.1.0 (beta): what the resources tagged as security cost.** `security_tag`
+  (`SECURITY_SPEND_TAG`, `name=value`) names the tag. Resource Graph lists the resources carrying it, and the Cost
+  Management Query API returns their actual cost by resource and month (3 months by default, up to 12), following
+  `nextLink`. The summary counts the tagged resources, those with and without cost under the tag, and the cost by
+  month. With no tag set, nothing is read, every figure is null and the run fails as `bad_config`; a refused cost query reads `not_authorized` and
+  fails the run. Cost Management Reader on the subscription is the documented role.
+- **Two validators on it:** `azure_security_spend_tagged_resources_identified` (at least one resource carries the
+  tag) and `azure_security_spend_tagged_cost_retrieved` (at least one tagged resource has cost under the tag; a
+  tagged resource without cost, such as one tagged recently, doesn't fail it).
+- **Azure REST client:** `AzureRestClient.post_json` sends an ARM read POST with a body and refuses a `nextLink` off
+  ARM, and throttled calls wait for Cost Management's `x-ms-ratelimit-microsoft.costmanagement-qpu-retry-after`.
+
 ### Fixed
 
 - **Azure Monitor alert rules 0.5.2 and Activity Log Alerts 0.6.1** read a list page that omits its `value`
@@ -62,6 +76,16 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`aws_iam_role_detail` 0.1.0: one named IAM role in depth.** Reads a single role named by the manifest target
+  (bare role name or full role ARN) and records its creation date, last activity, ARN, maximum session duration,
+  trust policy, permissions boundary and tags, with every attached managed policy and inline policy resolved down to
+  its permission statements. It is the one AWS fetcher whose target names a resource rather than a scope: the role is
+  part of the output filename, so several roles in one account do not overwrite each other. A role the account does
+  not hold fails as `bad_config`, not as a flaky API, so the operator fixes the target rather than retrying. An empty
+  policy list means the role carries none; a null list means the call that would have filled it failed, and the run is
+  marked failed — least privilege is never inferred from a read that did not answer. Eight validators ship with it
+  (`validators/aws/iam_role_*`), covering wildcard trust principals, admin-equivalent grants, external-id confused
+  deputy protection, unresolved policy documents and 90-day role usage.
 - **Istio encryption coverage with deployment-supplied exceptions.** Preserve raw workload enrollment
   and port policy observations and evaluate exact, optional exceptions supplied by the deployment owner.
 - **Pattern lists and target fields take `${env:VAR}`, so a manifest can name no resource.** Values that identify

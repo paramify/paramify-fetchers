@@ -1,0 +1,358 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "azure_vnet_egress_routing",
+  "fetcher_version": "0.3.1",
+  "source": "live",
+  "captured_on": "2026-12-05",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.azure_firewalls[]",
+      "records": 1,
+      "fields": {
+        "effective_threat_intel_mode": 1,
+        "firewall_policy_id": 1,
+        "firewall_policy_resolved": 1,
+        "id": 1,
+        "location": 1,
+        "name": 1,
+        "policy_base_policy_id": 0,
+        "policy_intrusion_detection_mode": 1,
+        "policy_sku_tier": 1,
+        "policy_threat_intel_mode": 1,
+        "private_ip_addresses": 1,
+        "resource_group": 1,
+        "routed_workload_subnets": 1,
+        "sku_name": 1,
+        "sku_tier": 1,
+        "threat_intel_mode": 1,
+        "virtual_hub_id": 0,
+        "virtual_network_id": 1
+      }
+    },
+    {
+      "path": "results.network_interfaces[]",
+      "records": 11,
+      "fields": {
+        "default_outbound_connectivity_enabled": 11,
+        "egress_path": 11,
+        "enable_ip_forwarding": 11,
+        "has_public_ip": 11,
+        "id": 11,
+        "location": 11,
+        "name": 11,
+        "resource_group": 11,
+        "subnet_ids": 11,
+        "virtual_machine_id": 1
+      }
+    },
+    {
+      "path": "results.route_tables[]",
+      "records": 9,
+      "fields": {
+        "associated": 9,
+        "default_route_next_hop_type": 9,
+        "disable_bgp_route_propagation": 9,
+        "id": 9,
+        "location": 9,
+        "name": 9,
+        "resource_group": 9,
+        "routes": 9,
+        "subnet_ids": 9
+      }
+    },
+    {
+      "path": "results.route_tables[].routes[]",
+      "records": 11,
+      "fields": {
+        "address_prefix": 11,
+        "name": 11,
+        "next_hop_ip_addresses": 7,
+        "next_hop_type": 11
+      }
+    },
+    {
+      "path": "results.subnets[]",
+      "records": 12,
+      "fields": {
+        "address_prefixes": 12,
+        "appliance_firewall_ids": 7,
+        "appliance_owner": 7,
+        "bgp_route_propagation": 12,
+        "default_outbound_access": 12,
+        "default_outbound_access_effective": 12,
+        "default_route": 12,
+        "delegations": 2,
+        "egress_path": 12,
+        "id": 12,
+        "internet_bypass_routes": 0,
+        "location": 12,
+        "name": 12,
+        "nat_gateway_id": 0,
+        "nat_gateway_source": 0,
+        "platform_subnet": 12,
+        "resource_group": 12,
+        "route_table_id": 9,
+        "service_endpoints": 8,
+        "unrouted_internal_prefixes": 12,
+        "unrouted_peered_prefixes": 12,
+        "virtual_hub_id": 0,
+        "virtual_hub_private_traffic_next_hop": 0,
+        "virtual_network_id": 12,
+        "virtual_network_name": 12
+      }
+    },
+    {
+      "path": "results.virtual_networks[]",
+      "records": 5,
+      "fields": {
+        "address_prefixes": 5,
+        "connected_peer_prefixes": 5,
+        "default_public_nat_gateway_id": 0,
+        "id": 5,
+        "location": 5,
+        "name": 5,
+        "resource_group": 5,
+        "subnet_count": 5,
+        "virtual_hub_id": 0,
+        "virtual_hub_internet_next_hop": 0,
+        "virtual_hub_name": 0,
+        "virtual_hub_private_traffic_next_hop": 0,
+        "virtual_hub_resolved": 0,
+        "virtual_hub_spoke": 5
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "datetime": "2026-12-05T05:58:13Z",
+      "environment": "staging",
+      "partial_failure": false,
+      "subscription_id": "00000000-0000-4000-8000-111111111111",
+      "subscription_source": "target"
+    },
+    "results": {
+      "azure_firewalls": [
+        {
+          "effective_threat_intel_mode": "Alert",
+          "firewall_policy_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-hub/providers/Microsoft.Network/firewallPolicies/firewall-policy",
+          "firewall_policy_resolved": true,
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-hub/providers/Microsoft.Network/azureFirewalls/firewall",
+          "location": "usgovarizona",
+          "name": "firewall",
+          "policy_base_policy_id": null,
+          "policy_intrusion_detection_mode": "Alert",
+          "policy_sku_tier": "Premium",
+          "policy_threat_intel_mode": "Alert",
+          "private_ip_addresses": [
+            "10.0.0.1"
+          ],
+          "resource_group": "staging-example-hub",
+          "routed_workload_subnets": 7,
+          "sku_name": "AZFW_VNet",
+          "sku_tier": "Premium",
+          "threat_intel_mode": "Alert",
+          "virtual_hub_id": null,
+          "virtual_network_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-hub/providers/Microsoft.Network/virtualNetworks/hub-vnet"
+        }
+      ],
+      "excluded": [],
+      "network_interfaces": [
+        {
+          "default_outbound_connectivity_enabled": true,
+          "egress_path": "appliance",
+          "enable_ip_forwarding": false,
+          "has_public_ip": false,
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-hub/providers/Microsoft.Network/networkInterfaces/jumpboxLinuxVm_NIC",
+          "location": "usgovarizona",
+          "name": "jumpboxLinuxVm_NIC",
+          "resource_group": "staging-example-hub",
+          "subnet_ids": [
+            "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-hub/providers/Microsoft.Network/virtualNetworks/hub-vnet/subnets/jumpbox-subnet"
+          ],
+          "virtual_machine_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-hub/providers/Microsoft.Compute/virtualMachines/jumpboxLinuxVm"
+        }
+      ],
+      "provider_registration_status": "registered",
+      "route_tables": [
+        {
+          "associated": true,
+          "default_route_next_hop_type": "VirtualAppliance",
+          "disable_bgp_route_propagation": false,
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-tier3-rg/providers/Microsoft.Network/routeTables/tier3DbRouteTable",
+          "location": "usgovarizona",
+          "name": "tier3DbRouteTable",
+          "resource_group": "staging-example-tier3-rg",
+          "routes": [
+            {
+              "address_prefix": "0.0.0.0/0",
+              "name": "default_route",
+              "next_hop_ip_addresses": [
+                "10.0.0.1"
+              ],
+              "next_hop_type": "VirtualAppliance"
+            }
+          ],
+          "subnet_ids": [
+            "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-tier3-rg/providers/Microsoft.Network/virtualNetworks/tier3-vnet/subnets/tier3DbSubnet"
+          ]
+        }
+      ],
+      "subnets": [
+        {
+          "address_prefixes": [
+            "10.0.0.2/27"
+          ],
+          "appliance_firewall_ids": [
+            "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-hub/providers/Microsoft.Network/azureFirewalls/firewall"
+          ],
+          "appliance_owner": "azure_firewall",
+          "bgp_route_propagation": true,
+          "default_outbound_access": true,
+          "default_outbound_access_effective": true,
+          "default_route": {
+            "next_hop_ip_addresses": [
+              "10.0.0.1"
+            ],
+            "next_hop_resource_id": null,
+            "next_hop_type": "VirtualAppliance",
+            "source": "user_defined",
+            "user_defined_prefixes": [
+              "0.0.0.0/0"
+            ]
+          },
+          "delegations": [],
+          "egress_path": "appliance",
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-hub/providers/Microsoft.Network/virtualNetworks/hub-vnet/subnets/jumpbox-subnet",
+          "internet_bypass_routes": [],
+          "location": "usgovarizona",
+          "name": "jumpbox-subnet",
+          "nat_gateway_id": null,
+          "nat_gateway_source": null,
+          "platform_subnet": false,
+          "resource_group": "staging-example-hub",
+          "route_table_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-hub/providers/Microsoft.Network/routeTables/jumpbox-routetable",
+          "service_endpoints": [
+            "Microsoft.KeyVault",
+            "Microsoft.Storage"
+          ],
+          "unrouted_internal_prefixes": [
+            "10.0.0.3/24"
+          ],
+          "unrouted_peered_prefixes": [
+            "10.0.0.4/26",
+            "10.0.0.5/26",
+            "10.0.0.6/26"
+          ],
+          "virtual_hub_id": null,
+          "virtual_hub_private_traffic_next_hop": null,
+          "virtual_network_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-hub/providers/Microsoft.Network/virtualNetworks/hub-vnet",
+          "virtual_network_name": "hub-vnet"
+        }
+      ],
+      "virtual_hub_search": {
+        "cross_subscription_search_skipped": true,
+        "failures": [],
+        "max_subscriptions": null,
+        "read_scope": "target_subscription",
+        "spokes_found": 0,
+        "spokes_needing_search": 0,
+        "subscriptions_over_limit": 0,
+        "subscriptions_searched": []
+      },
+      "virtual_hubs": [],
+      "virtual_networks": [
+        {
+          "address_prefixes": [
+            "10.0.0.3/24"
+          ],
+          "connected_peer_prefixes": [
+            "10.0.0.4/26",
+            "10.0.0.5/26",
+            "10.0.0.6/26"
+          ],
+          "default_public_nat_gateway_id": null,
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-hub/providers/Microsoft.Network/virtualNetworks/hub-vnet",
+          "location": "usgovarizona",
+          "name": "hub-vnet",
+          "resource_group": "staging-example-hub",
+          "subnet_count": 5,
+          "virtual_hub_id": null,
+          "virtual_hub_internet_next_hop": null,
+          "virtual_hub_name": null,
+          "virtual_hub_private_traffic_next_hop": null,
+          "virtual_hub_resolved": null,
+          "virtual_hub_spoke": false
+        }
+      ]
+    },
+    "summary": {
+      "azure_firewalls_by_effective_threat_intel_mode": {
+        "Alert": 1,
+        "Deny": 0,
+        "Off": 0
+      },
+      "azure_firewalls_with_no_routed_subnet": 0,
+      "excluded_azure_firewalls": 0,
+      "excluded_network_interfaces": 0,
+      "excluded_route_tables": 0,
+      "excluded_subnets": 0,
+      "excluded_virtual_hubs": 0,
+      "excluded_virtual_networks": 0,
+      "in_scope_azure_firewalls": 1,
+      "in_scope_network_interfaces": 11,
+      "in_scope_route_tables": 9,
+      "in_scope_subnets": 12,
+      "in_scope_virtual_hubs": 0,
+      "in_scope_virtual_networks": 5,
+      "network_interfaces_by_egress_path": {
+        "appliance": 11,
+        "blackhole": 0,
+        "default_outbound": 0,
+        "gateway": 0,
+        "mixed": 0,
+        "nat_gateway": 0,
+        "none": 0,
+        "other": 0,
+        "platform_managed": 0,
+        "public_ip": 0,
+        "virtual_hub_unresolved": 0
+      },
+      "network_interfaces_default_outbound_connectivity_enabled": 1,
+      "platform_subnets": 4,
+      "provider_registration_status": "registered",
+      "resource_exclusion_patterns": [],
+      "resource_exclusion_patterns_unmatched": [],
+      "total_azure_firewalls": 1,
+      "total_network_interfaces": 11,
+      "total_route_tables": 9,
+      "total_subnets": 12,
+      "total_virtual_hubs": 0,
+      "total_virtual_networks": 5,
+      "unassociated_route_tables": 0,
+      "virtual_hub_spokes": 0,
+      "virtual_hub_spokes_unresolved": 0,
+      "workload_subnets": 8,
+      "workload_subnets_appliance_azure_firewall": 7,
+      "workload_subnets_appliance_not_in_subscription": 0,
+      "workload_subnets_appliance_with_default_outbound_fallback": 7,
+      "workload_subnets_by_egress_path": {
+        "appliance": 7,
+        "blackhole": 0,
+        "default_outbound": 1,
+        "gateway": 0,
+        "nat_gateway": 0,
+        "none": 0,
+        "other": 0,
+        "virtual_hub_unresolved": 0
+      },
+      "workload_subnets_default_outbound_effective": 8,
+      "workload_subnets_via_virtual_hub": 0,
+      "workload_subnets_with_internet_bypass_routes": 0,
+      "workload_subnets_with_service_endpoints": 8,
+      "workload_subnets_with_unrouted_internal_prefixes": 8,
+      "workload_subnets_with_unrouted_peered_prefixes": 8
+    }
+  }
+}

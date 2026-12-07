@@ -30,16 +30,18 @@ def key(resource_id: Optional[str]) -> str:
     return str(resource_id or "").strip().lower().rstrip("/")
 
 
-def load_subscription(subscription_id: str) -> Dict[str, Entry]:
-    """{lowercased id: (its own tags, names lowercased; its region)} for every resource and container in it."""
+def load_subscription(subscription_id: str, cred=None) -> Dict[str, Entry]:
+    """{lowercased id: (its own tags, names lowercased; its region)} for every resource and container in it.
+    `cred` reads with that credential instead of the shared DefaultAzureCredential client."""
     from azure_common import credential
     from resource_exclusions import own_tags
     from resource_graph import query_all, resource_graph_client
 
-    if not _clients:
+    if cred is None and not _clients:
         _clients.append(resource_graph_client(credential()))
+    client = _clients[0] if cred is None else resource_graph_client(cred)
     held = {}
-    for row in query_all(_clients[0], subscription_id, QUERY)["rows"]:
+    for row in query_all(client, subscription_id, QUERY)["rows"]:
         tags = row.get("tags")
         if isinstance(tags, str):
             tags = json.loads(tags) if tags.strip() else None

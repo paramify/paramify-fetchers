@@ -1,0 +1,278 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "azure_entra_dormant_identities",
+  "fetcher_version": "0.3.0",
+  "source": "live",
+  "captured_on": "2026-12-07",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.deleted_principals[]",
+      "records": 1,
+      "fields": {
+        "azure_roles": 1,
+        "directory_roles": 0,
+        "holds_azure_role": 1,
+        "holds_directory_role": 1,
+        "holds_privileged_directory_role": 1,
+        "holds_role": 1,
+        "id": 1,
+        "kind": 1,
+        "principal_types_recorded": 1
+      }
+    },
+    {
+      "path": "results.deleted_principals[].azure_roles[]",
+      "records": 1,
+      "fields": {
+        "assignment_id": 1,
+        "role": 1,
+        "role_definition_id": 1,
+        "scope": 1,
+        "via_group_id": 0
+      }
+    },
+    {
+      "path": "results.service_principals[]",
+      "records": 33,
+      "fields": {
+        "account_enabled": 33,
+        "app_id": 33,
+        "app_owner_organization_id": 13,
+        "azure_roles": 32,
+        "created_date_time": 33,
+        "days_since_created": 33,
+        "days_since_last_client_sign_in": 0,
+        "directory_roles": 1,
+        "display_name": 33,
+        "dormant": 0,
+        "holds_azure_role": 33,
+        "holds_directory_role": 33,
+        "holds_privileged_directory_role": 33,
+        "holds_role": 33,
+        "id": 33,
+        "in_sign_in_activity_report": 0,
+        "kind": 33,
+        "last_client_sign_in_date_time": 0,
+        "last_sign_in_date_time": 0,
+        "no_recorded_client_sign_in": 0,
+        "registered_in_this_tenant": 33,
+        "service_principal_type": 33
+      }
+    },
+    {
+      "path": "results.service_principals[].azure_roles[]",
+      "records": 101,
+      "fields": {
+        "assignment_id": 101,
+        "role": 101,
+        "role_definition_id": 101,
+        "scope": 101,
+        "via_group_id": 0
+      }
+    },
+    {
+      "path": "results.service_principals[].directory_roles[]",
+      "records": 1,
+      "fields": {
+        "privileged": 1,
+        "role": 1,
+        "via_group_id": 0
+      }
+    },
+    {
+      "path": "results.users[]",
+      "records": 35,
+      "fields": {
+        "account_enabled": 35,
+        "azure_roles": 14,
+        "created_date_time": 35,
+        "days_since_created": 35,
+        "days_since_last_successful_sign_in": 34,
+        "directory_roles": 13,
+        "display_name": 35,
+        "dormant": 35,
+        "external_user_state": 0,
+        "holds_azure_role": 35,
+        "holds_directory_role": 35,
+        "holds_privileged_directory_role": 35,
+        "holds_role": 35,
+        "id": 35,
+        "is_guest": 35,
+        "kind": 35,
+        "last_interactive_sign_in_attempt": 34,
+        "last_non_interactive_sign_in_attempt": 34,
+        "last_successful_sign_in_date_time": 34,
+        "never_signed_in": 35,
+        "user_principal_name": 35,
+        "user_type": 35
+      }
+    },
+    {
+      "path": "results.users[].azure_roles[]",
+      "records": 41,
+      "fields": {
+        "assignment_id": 41,
+        "role": 41,
+        "role_definition_id": 41,
+        "scope": 41,
+        "via_group_id": 0
+      }
+    },
+    {
+      "path": "results.users[].directory_roles[]",
+      "records": 18,
+      "fields": {
+        "privileged": 18,
+        "role": 18,
+        "via_group_id": 0
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [
+        {
+          "message": "(400) BadRequest: Resource not found for the segment 'servicePrincipalSignInActivities'.",
+          "operation": "graph.reports.servicePrincipalSignInActivities.get(beta)",
+          "type": "ArmError"
+        }
+      ],
+      "datetime": "2026-12-07T01:55:51Z",
+      "environment": "staging",
+      "partial_failure": true,
+      "subscription_id": "00000000-0000-4000-8000-111111111111",
+      "subscription_source": "target"
+    },
+    "results": {
+      "deleted_principals": [
+        {
+          "azure_roles": [
+            {
+              "assignment_id": "/providers/Microsoft.Authorization/roleAssignments/00000000-0000-4000-8000-222222222222",
+              "role": "User Access Administrator",
+              "role_definition_id": "/subscriptions/00000000-0000-4000-8000-111111111111/providers/Microsoft.Authorization/roleDefinitions/00000000-0000-4000-8000-333333333333",
+              "scope": "/",
+              "via_group_id": null
+            }
+          ],
+          "directory_roles": [],
+          "holds_azure_role": true,
+          "holds_directory_role": false,
+          "holds_privileged_directory_role": false,
+          "holds_role": true,
+          "id": "00000000-0000-4000-8000-444444444444",
+          "kind": "deleted",
+          "principal_types_recorded": [
+            "User"
+          ]
+        }
+      ],
+      "evaluated_at": "2026-12-07T01:55:44Z",
+      "read_scope": "target_subscription",
+      "service_principals": [
+        {
+          "account_enabled": true,
+          "app_id": "00000000-0000-4000-8000-555555555555",
+          "app_owner_organization_id": "00000000-0000-4000-8000-666666666666",
+          "azure_roles": [
+            {
+              "assignment_id": "/subscriptions/00000000-0000-4000-8000-111111111111/providers/Microsoft.Authorization/roleAssignments/00000000-0000-4000-8000-777777777777",
+              "role": "example Staging Certificate Role Audit",
+              "role_definition_id": "/subscriptions/00000000-0000-4000-8000-111111111111/providers/Microsoft.Authorization/roleDefinitions/00000000-0000-4000-8000-888888888888",
+              "scope": "/subscriptions/00000000-0000-4000-8000-111111111111",
+              "via_group_id": null
+            }
+          ],
+          "created_date_time": "2026-11-30T23:53:18Z",
+          "days_since_created": 6,
+          "days_since_last_client_sign_in": null,
+          "directory_roles": [],
+          "display_name": "example-staging-certificate-order",
+          "dormant": null,
+          "holds_azure_role": true,
+          "holds_directory_role": false,
+          "holds_privileged_directory_role": false,
+          "holds_role": true,
+          "id": "00000000-0000-4000-8000-999999999999",
+          "in_sign_in_activity_report": null,
+          "kind": "service_principal",
+          "last_client_sign_in_date_time": null,
+          "last_sign_in_date_time": null,
+          "no_recorded_client_sign_in": null,
+          "registered_in_this_tenant": true,
+          "service_principal_type": "Application"
+        }
+      ],
+      "tenant_id": "00000000-0000-4000-8000-666666666666",
+      "users": [
+        {
+          "account_enabled": true,
+          "azure_roles": [
+            {
+              "assignment_id": "/subscriptions/00000000-0000-4000-8000-111111111111/providers/Microsoft.Authorization/roleAssignments/00000000-0000-4000-8000-000000000010",
+              "role": "Contributor",
+              "role_definition_id": "/subscriptions/00000000-0000-4000-8000-111111111111/providers/Microsoft.Authorization/roleDefinitions/00000000-0000-4000-8000-111111111111",
+              "scope": "/subscriptions/00000000-0000-4000-8000-111111111111",
+              "via_group_id": null
+            }
+          ],
+          "created_date_time": "2026-10-26T17:15:03Z",
+          "days_since_created": 41,
+          "days_since_last_successful_sign_in": 0,
+          "directory_roles": [],
+          "display_name": "Person1",
+          "dormant": false,
+          "external_user_state": null,
+          "holds_azure_role": true,
+          "holds_directory_role": false,
+          "holds_privileged_directory_role": false,
+          "holds_role": true,
+          "id": "00000000-0000-4000-8000-222222222222",
+          "is_guest": false,
+          "kind": "user",
+          "last_interactive_sign_in_attempt": "2026-12-06T14:37:17Z",
+          "last_non_interactive_sign_in_attempt": "2026-12-06T13:00:15Z",
+          "last_successful_sign_in_date_time": "2026-12-06T14:37:17Z",
+          "never_signed_in": false,
+          "user_principal_name": "user1@example.com",
+          "user_type": "Member"
+        }
+      ]
+    },
+    "summary": {
+      "applications_readable": true,
+      "azure_role_assignments_to_deleted_principals": 1,
+      "azure_roles_readable": true,
+      "deleted_principals_holding_azure_roles": 1,
+      "directory_roles_readable": true,
+      "disabled_service_principals_holding_roles": 0,
+      "disabled_users_holding_roles": 0,
+      "dormant_after_days": 90,
+      "dormant_service_principals_holding_roles": null,
+      "dormant_users": 17,
+      "dormant_users_holding_roles": 4,
+      "enabled_users": 47,
+      "guest_users": 0,
+      "guest_users_holding_roles": 0,
+      "never_signed_in_users_holding_roles": 0,
+      "no_dormant_guest_or_deleted_identity_holds_a_role": false,
+      "principal_lookup_readable": true,
+      "service_principal_sign_in_activity": "not_read",
+      "service_principals_holding_azure_roles": 32,
+      "service_principals_holding_directory_roles": 1,
+      "service_principals_holding_roles": 33,
+      "service_principals_holding_roles_dormancy_unknown": null,
+      "service_principals_holding_roles_without_recorded_sign_in": null,
+      "tenant_readable": true,
+      "user_sign_in_activity": "read",
+      "users_checked": 47,
+      "users_holding_azure_roles": 14,
+      "users_holding_directory_roles": 13,
+      "users_holding_privileged_directory_roles": 13,
+      "users_holding_roles": 22,
+      "users_never_signed_in": 1,
+      "users_readable": true
+    }
+  }
+}
