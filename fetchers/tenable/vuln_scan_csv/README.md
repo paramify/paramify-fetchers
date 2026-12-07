@@ -119,7 +119,7 @@ For each target:
 
 Writes `tenable_vuln_scan_csv_{scan_id}.csv` into `EVIDENCE_DIR` for each target. The filename includes the target because all targets write into one `issue-reports/` directory.
 
-The uploader does not accept a report larger than 512 MB. The CSV is usually smaller than the `.nessus` file (about two thirds for a 9 MB Windows scan), but host properties repeat on every row of their host, so a host with many findings and many properties adds more. A very large scan can be over the limit. Split such a scan in Tenable.
+The uploader does not accept a report larger than 512 MB. Each host property repeats on every row of its host, so the CSV can be several times the size of the `.nessus` file when hosts carry many properties, such as patch summaries or netstat entries. It is about two thirds of a 9 MB Windows scan, but 3 to 18 times the `.nessus` for scans with many properties per host. A scan whose CSV fits at 0.1.0 can be over 512 MB at 0.2.0. Split such a scan in Tenable.
 
 ## Caveats
 

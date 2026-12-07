@@ -17,7 +17,10 @@ schemas and the `paramify` CLI — not the internal code.
   property, for example `exploit_available`, `plugin_publication_date`, `cvss3_vector`, `xref`, `plugin_family`,
   `host_host_start` and `host_credentialed_scan`. Host properties have the prefix `host_`; repeated elements are joined
   with `, ` as `cve` is; the extra columns are sorted by name and depend on the fields the scan has. The fetcher reads
-  the file twice, the first time for the field names only. The naming rules are in the fetcher's README.
+  the file twice, the first time for the field names only. The naming rules are in the fetcher's README. Each host
+  property repeats on every row of its host, so a scan with many properties per host (patch summaries, netstat
+  entries) can give a CSV several times its old size, and a scan that fit the 512 MB upload limit at 0.1.0 can exceed
+  it.
 
 ### Fixed
 
