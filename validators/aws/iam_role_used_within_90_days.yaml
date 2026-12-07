@@ -1,0 +1,25 @@
+key: iam_role_used_within_90_days
+name: IAM Role Used Within 90 Days
+type: AUTOMATED
+role: configuration
+statement: >-
+  IAM last recorded the role in use no more than 90 days before the evidence was collected, so
+  the identity is still in service rather than a dormant standing grant. The age is computed by
+  the collector, because a regex has no concept of the current date. Asserts recency of use
+  only: it does not assert the use was authorised, nor what the role did. A role never used, or
+  not used within the trailing window IAM tracks, reads as null and correctly fails, as does any
+  age of 91 days or more.
+
+# The bound lives in the regex, not the criteria: the comparison operators are
+# not documented as numeric, and "91" > "90" is true as a string but "100" is not.
+regex: '"DaysSinceLastUsed":\s*(?<days_since_last_used>[0-9]|[1-8][0-9]|90)(?![0-9])'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  # Matches only when the field exists AND its value is within 0-90; an out-of-range
+  # age, a null, or a renamed key all yield zero matches and therefore a failure.
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-IAM-ROLE-DETAIL

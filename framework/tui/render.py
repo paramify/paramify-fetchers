@@ -216,9 +216,8 @@ def fetcher_detail(f: dict, in_manifest: Optional[bool] = None) -> RenderableTyp
     if f.get("version"):
         title.append(f"  v{f['version']}", style="dim")
     community = f.get("source") == "community"
-    if community:
-        title.append("  ")
-        title.append_text(palette.community_tag("community"))
+    beta = f.get("status") == "beta"
+    title.append_text(palette.fetcher_tags(f))
 
     meta = Text()
     meta.append("kind: ", style="dim")
@@ -237,6 +236,8 @@ def fetcher_detail(f: dict, in_manifest: Optional[bool] = None) -> RenderableTyp
         status = [Text.assemble(("a", f"bold {palette.ACCENT}"), (" add to the manifest", "dim"))]
 
     provenance = [Text(palette.COMMUNITY_NOTE, style=palette.ORANGE)] if community else []
+    if beta:
+        provenance.append(Text(palette.BETA_NOTE, style=palette.WARN))
 
     return Group(
         title,
@@ -321,15 +322,14 @@ def entry_detail(
     header.append("  ")
     header.append_text(kind_pill(kinds.kind_of(descriptor)))
     header.append("  [fanout]" if fanout else "  [single]", style="dim")
-    community = descriptor.get("source") == "community"
-    if community:
-        header.append("  ")
-        header.append_text(palette.community_tag("community"))
+    header.append_text(palette.fetcher_tags(descriptor))
 
     secs = entry.get("secrets") or {}
     parts: List[RenderableType] = [header]
-    if community:
+    if descriptor.get("source") == "community":
         parts.append(Text(palette.COMMUNITY_NOTE, style=palette.ORANGE))
+    if descriptor.get("status") == "beta":
+        parts.append(Text(palette.BETA_NOTE, style=palette.WARN))
     parts += [Text(), _destination(descriptor, config_view, in_manifest=True, frequency=frequency), Text()]
 
     # secrets (non per-target live at entry level)
@@ -364,11 +364,13 @@ def entry_detail(
                 # Shown as written, like a secret: never the variable's value.
                 state = c.get("reference_state")
                 style = {"set": palette.OK, "unset": palette.WARN}.get(state, palette.FAIL)
-                value = Text(ref if state == "set" else f"{ref}  ({state})", style=style)
+                value = Text(ref if state == "set" else f"{ref}  ({c.get('no_patterns') or state})", style=style)
                 if state == "set" and source != "entry":
                     value.append(f"  ({source})", style="dim")
                 elif state == "unset" and source:
-                    value.append(f"  → {c['value']} ({source})", style="dim")
+                    # A pattern list's unset reference holds no patterns; any other gives way to the next value down.
+                    shown = "no patterns" if c.get("value") == ref else f"{c['value']} ({source})"
+                    value.append(f"  → {shown}", style="dim")
                 rows.append((c["name"], value))
             elif source == "entry":
                 rows.append((c["name"], Text(_config_value(c), style=palette.FG)))

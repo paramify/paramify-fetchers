@@ -4,14 +4,16 @@ type: AUTOMATED
 role: configuration
 source: community
 statement: >-
-  At least one work item linked to an in-scope TFVC changeset was collected, and every such item entered one of
-  the configured review states at some point in its state history (code_review_items_not_reviewed is an empty
-  list; it is null when code_review_states isn't set, or when an item's state history or linked changeset couldn't
-  be read). The review states are the organization's own, named in code_review_states. Supports KSI-PIY-RSD with a
-  review step on every work item whose change reached the in-scope code. An item still in review has entered one.
-  Does not prove: that a review was done or what it found (the state moves are what is recorded); who reviewed it (a
-  sibling validator checks that whoever moved it out of review didn't make any changeset it links, on any branch); that the review
-  came before the check-in; changes not linked to a work item, or linked only to Git commits or pull requests; items
+  At least one work item linked to an in-scope TFVC changeset was collected, and every such item is in one of the
+  configured review states now or was moved forward out of one, to a later state in its type's workflow order
+  (code_review_items_not_reviewed is an empty list; it names an item that never entered a review state, was only
+  sent back out of one, or left one only by a move whose direction is unknown, which counts as no review; it is null
+  when code_review_states isn't set, or when an item's state history or linked changeset couldn't be read). The
+  review states are the organization's own, named in code_review_states. Supports KSI-PIY-RSD with a review step on
+  every work item whose change reached the in-scope code. An item still in review passes.
+  Does not prove: that a review was done or what it found (the state moves are what is recorded); who reviewed
+  it (sibling validators check that whoever moved it forward out of review didn't make any changeset it links, on
+  any branch, and that this is known); that the review came before the check-in; changes not linked to a work item, or linked only to Git commits or pull requests; items
   whose linked changesets were all left out as not readable; items of types that code_review_types leaves out; or
   that the collection run succeeded (the shared collection validator).
 

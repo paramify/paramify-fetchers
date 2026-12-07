@@ -8,6 +8,11 @@ run:
         api_url: https://qualys.example.com
         page_size: 1000
         allow_empty: false
+        # Optional limits every Qualys fetcher applies
+        exclude_tags: "staging,lab"
+        include_tags: "production"
+        host_ids: "101,102"
+        asset_group_ids: "201"
   fetchers:
     - use: qualys_vmdr_vulnerability_findings
       secrets:
@@ -15,8 +20,6 @@ run:
         password: ${env:QUALYS_PASSWORD}
       config:
         close_cycle: never
-        # host_ids: "101,102"
-        # asset_group_ids: "201"
     - use: qualys_stig_compliance_report
       secrets:
         username: ${env:QUALYS_USERNAME}
