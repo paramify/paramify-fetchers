@@ -10,6 +10,20 @@ schemas and the `paramify` CLI — not the internal code.
 
 ## [Unreleased]
 
+### Added
+
+- **`paramify_validator_results` 0.1.0 and the validator `paramify_tagged_validators_none_failing`.** For every
+  validator carrying a custom tag named in `validator_tag` (`PARAMIFY_VALIDATOR_TAG`), the fetcher reads the
+  workspace's own Paramify API and records the result on each paired evidence set's latest upload. The upload is
+  every artifact of the newest batch, plus the newest artifact of each other file still within the set's collection
+  frequency, and a pair takes the worst result among them. NOT_SET, pending, not-run, artifact-less and stale results
+  are counted apart from failures. The validator requires `failing_results` (FAIL or ERROR) to be 0. That count is
+  null, and the validator fails, when the tag is unset or not in the workspace, no tagged validator has a decided
+  result, or any read failed. An unset tag writes evidence saying so and fails the run with `bad_config`. The fetcher
+  declares the category's `cert_package_uri` optional for itself, since only the VER reports read it.
+- **`collection_succeeded` now covers `EVD-PARAMIFY-TAGGED-VALIDATOR-RESULTS`**, so a failed run of
+  `paramify_validator_results` fails its evidence set. Its regex, statement and rules are unchanged.
+
 ### Fixed
 
 - **Azure Monitor alert rules 0.5.2 and Activity Log Alerts 0.6.1** read a list page that omits its `value`

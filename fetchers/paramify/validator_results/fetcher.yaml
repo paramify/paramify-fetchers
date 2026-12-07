@@ -1,0 +1,96 @@
+name: paramify_validator_results
+version: 0.1.0
+description: >-
+  Shows the latest result of every Paramify validator carrying a chosen custom
+  tag, on each evidence set it is paired with, and whether any is failing.
+category: paramify
+
+runtime:
+  type: python
+  entry: fetcher.py
+  timeout: 900
+
+output:
+  type: json
+  path: paramify_validator_results.json
+
+secrets:
+  - name: api_token
+    env: PARAMIFY_API_TOKEN
+    description: >-
+      Paramify API key (Settings → API Keys) with read access to evidence sets
+      and their artifacts, validators and custom tags.
+
+config_schema:
+  validator_tag:
+    type: string
+    required: false
+    env: PARAMIFY_VALIDATOR_TAG
+    description: >-
+      The custom tag whose validators are checked, such as Security, matched
+      case-insensitively. Unset, the run records that it isn't configured and
+      fails rather than passing.
+  stale_after_days:
+    type: integer
+    default: 30
+    env: PARAMIFY_STALE_AFTER_DAYS
+    description: >-
+      Days after which an artifact of an evidence set with no collection
+      frequency counts as stale. A set with a frequency uses that interval
+      plus one day.
+  # Overrides the category's required VER report field, which this fetcher never reads.
+  cert_package_uri:
+    type: string
+    required: false
+    description: Not read by this fetcher; only the VER report fetchers need it.
+
+evidence_set:
+  reference_id: EVD-PARAMIFY-TAGGED-VALIDATOR-RESULTS
+  name: Paramify Tagged Validator Results
+  instructions: |
+    Script: paramify/validator_results/fetcher.py
+
+    Access: A Paramify API key with read access to evidence sets and their artifacts, validators and custom tags.
+
+    Commands Executed:
+    - GET /custom-tags — checks the configured tag exists in the workspace
+    - GET /validators — lists every validator
+    - GET /custom-tags/validators/{id} (per validator) — reads which validators carry the tag
+    - GET /evidence — lists every evidence set with its paired validators and collection frequency
+    - GET /evidence/{id}/artifacts (per evidence set paired with a tagged validator) — finds the set's latest upload and each validator's result on every artifact in it
+
+    Output: paramify_validator_results.json — one record per tagged validator and evidence set it is paired with: the validator's result on each artifact of the set's latest upload, the worst of them as the pair's result, and whether that upload is stale; then the tagged validators paired with no set. The latest upload is the newest artifact of each file (by original file name) that is the set's newest artifact, is in the newest artifact's batch, or is still within the set's collection frequency, so every target of a run and every channel still uploading counts; a URL artifact counts only for a validator listed on it. A pair's result is the worst on those artifacts: FAIL, then ERROR, then an undetermined result, then PASS. Pairs on this evidence set itself are left out, so its own validator never reads its own last result. Paramify evaluates an artifact after it is uploaded, so the results are those of artifacts uploaded before this run.
+
+    Summary fields:
+
+    Which validators carry the tag?
+    - validator_tag — The configured tag, spelled as the workspace spells it; null when it isn't set
+    - tag_status — Whether the tag could be used: found, not_configured (validator_tag isn't set), not_in_workspace (no workspace tag has that name) or unread (the workspace tag list couldn't be read)
+    - workspace_validators — Number of validators in the workspace; null when tag_status isn't found or the validator list couldn't be read
+    - tagged_validators — Number of validators carrying the tag; null when workspace_validators is null; a lower bound when validator_tags_unread is above 0
+    - validator_tags_unread — Number of validators whose tags couldn't be read; null when workspace_validators is null
+    - unpaired_tagged_validators — Number of tagged validators paired with no evidence set, so they have no result to read; null when tagged_validators is null or the evidence set list couldn't be read
+
+    What did each tagged validator last return?
+    - pairs_checked — Number of pairs of a tagged validator and an evidence set it is paired with; null when unpaired_tagged_validators is null
+    - own_set_pairs_skipped — Number of tagged validators paired with this evidence set itself, left out of every other count; null when pairs_checked is null
+    - results_by_kind — Number of pairs for each result, the worst on the evidence set's latest upload; null when pairs_checked is null:
+      - PASS (the validator passed on every artifact of the latest upload)
+      - FAIL (the validator failed on at least one artifact)
+      - ERROR (the validator couldn't evaluate at least one artifact, and none failed)
+      - NOT_SET (no rule decided, or an attestation awaits a reviewer)
+      - PENDING (the validator is listed on an artifact with no result yet)
+      - NOT_RUN (the validator isn't listed on an artifact, such as one paired after that artifact was uploaded)
+      - NO_ARTIFACT (the evidence set has no file artifact, and no URL artifact the validator is listed on)
+      - UNREAD (the evidence set's artifacts couldn't be read, or a result wasn't one the API documents)
+    - decided_results — Number of pairs whose latest result is PASS, FAIL or ERROR; null when pairs_checked is null
+    - undetermined_results — Number of pairs whose latest result is NOT_SET, PENDING, NOT_RUN or NO_ARTIFACT; null when pairs_checked is null
+    - stale_results — Number of pairs whose latest upload is stale: its newest artifact was created longer ago than the set's collection frequency plus one day (DAILY 1 day, THREE_DAY 3, WEEKLY 7, BIWEEKLY 14, MONTHLY 31, QUARTERLY 92, BIANNUAL 183, ANNUAL 366), or than stale_after_days when the set has none; null when pairs_checked is null
+    - stale_after_days — Days after which an artifact of a set with no collection frequency is stale (the stale_after_days setting)
+
+    Does any tagged validator fail?
+    - failing_results — Number of pairs whose result is FAIL or ERROR on any artifact of the latest upload, stale or not; NOT_SET, PENDING, NOT_RUN and NO_ARTIFACT don't count. Null when tag_status isn't found, any read failed, or no pair has a decided result, so a run that proves nothing never reads 0
+    - limitations — List of what this evidence doesn't prove
+
+ksis:
+  - KSI-PIY-RIS
