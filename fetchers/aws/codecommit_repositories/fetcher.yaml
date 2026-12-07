@@ -1,5 +1,6 @@
 name: aws_codecommit_repositories
 version: 0.1.0
+status: beta
 description: Lists every AWS CodeCommit repository in the region with its description, default branch, clone URLs, encryption key and creation and last-modified dates.
 category: aws
 
@@ -34,11 +35,11 @@ evidence_set:
   instructions: |
     Script: aws/codecommit_repositories/fetcher.sh
 
-    Access: sts:GetCallerIdentity, codecommit:ListRepositories and codecommit:GetRepository.
+    Access: sts:GetCallerIdentity, codecommit:ListRepositories and codecommit:BatchGetRepositories.
 
     Commands Executed:
     - aws sts get-caller-identity — record the account collected from
     - aws codecommit list-repositories — discover every repository in the region
-    - aws codecommit get-repository — read each repository's description, default branch, clone URLs, KMS key and dates (per repository)
+    - aws codecommit batch-get-repositories — read each repository's description, default branch, clone URLs, KMS key and dates (25 repositories per call)
 
-    Output: aws_codecommit_repositories_<profile>_<region>.json — one entry per repository with its name, ID, ARN, description, default branch, HTTPS and SSH clone URLs, KMS key, creation date and last-modified date; metadata.partial_failure and metadata.api_failures list any call that failed.
+    Output: aws_codecommit_repositories_<profile>_<region>.json — one entry per repository with its name, ID, ARN, description, default branch, HTTPS and SSH clone URLs, KMS key, creation date and last-modified date. A repository whose details cannot be read (for example, its KMS key is disabled or not accessible) keeps its row, with null details and an error giving the type and message. metadata.service_status is enabled, not-enabled (CodeCommit is not in use in the region) or unknown (the list call failed); metadata.partial_failure and metadata.api_failures list any call that failed.
