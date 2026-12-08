@@ -404,3 +404,48 @@ def test_without_a_kubeconfig_or_a_cluster_the_run_is_bad_config(monkeypatch, tm
     assert ev["metadata"]["api_failures"][0]["operation"] == "kubernetes config"
     assert all(v is None for v in ev["summary"].values())
     assert json.loads((tmp_path / "status.json").read_text())["code"] == "bad_config"
+
+
+@pytest.mark.parametrize(("change", "expected"), [
+    ("exact", True),
+    ("extra_selector_label", False),
+    ("wrong_port", False),
+    ("disabled_port", False),
+    ("weak_workload", False),
+    ("additional_weak_port", False),
+    ("weak_mesh", False),
+    ("partial", None),
+])
+def test_reviewed_port_exception_requires_exact_match_and_complete_strict_mesh(change, expected):
+    root = {"metadata": {"name": "default", "namespace": ROOT}, "spec": {"mtls": {"mode": "STRICT"}}}
+    webhook = {"metadata": {"name": "admission", "namespace": "shop"}, "spec": {
+        "mtls": {"mode": "STRICT"}, "selector": {"matchLabels": {"app": "webhook"}},
+        "portLevelMtls": {"3000": {"mode": "PERMISSIVE"}},
+    }}
+    config = im.parse_ports([{"namespace": "shop", "policy": "admission", "port": 3000,
+                             "selector": {"app": "webhook"}, "reason": "Control plane HTTPS"}])
+    spec = webhook["spec"]
+    if change == "extra_selector_label":
+        spec["selector"]["matchLabels"]["team"] = "platform"
+    elif change == "wrong_port":
+        spec["portLevelMtls"]["3001"] = spec["portLevelMtls"].pop("3000")
+    elif change == "disabled_port":
+        spec["portLevelMtls"]["3000"]["mode"] = "DISABLE"
+    elif change == "weak_workload":
+        spec["mtls"]["mode"] = "PERMISSIVE"
+    elif change == "additional_weak_port":
+        spec["portLevelMtls"]["3001"] = {"mode": "PERMISSIVE"}
+    elif change == "weak_mesh":
+        root["spec"]["mtls"]["mode"] = "PERMISSIVE"
+    policies = [root, webhook]
+    summary = im.summarize({"peerauthentications": policies}, None, None, None, ROOT, NOW)
+    original = summary["mtls_weaker_overrides_names"][:]
+    assessment = im.assess_port_exceptions(policies, summary, config, change != "partial")
+    assert summary["mtls_weaker_overrides_names"] == original
+    assert summary["strict_mtls_everywhere"] is False
+    assert summary["strict_mtls_with_approved_port_exceptions"] is expected
+    if expected is True:
+        assert [result["finding"] for result in assessment["matched"]] == ["shop/admission:3000 PERMISSIVE"]
+        assert not assessment["unapproved"]
+    if change == "additional_weak_port":
+        assert assessment["unapproved"] == ["shop/admission:3001 PERMISSIVE"]

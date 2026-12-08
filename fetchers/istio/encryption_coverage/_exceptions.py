@@ -4,17 +4,7 @@ import json
 import re
 
 
-def labels(value):
-    return isinstance(value, dict) and bool(value) and all(
-        isinstance(key, str) and bool(key) and isinstance(item, str)
-        for key, item in value.items()
-    )
-
-
-def has_fields(entry, required):
-    return (isinstance(entry, dict) and required <= entry.keys()
-            and not (entry.keys() - required - {"reason"})
-            and ("reason" not in entry or (isinstance(entry["reason"], str) and bool(entry["reason"].strip()))))
+from istio_port_exceptions import has_fields, labels, matches_port, parse_ports
 
 
 def parse_policy(text):
@@ -23,7 +13,7 @@ def parse_policy(text):
     policy = json.loads(text)
     if not isinstance(policy, dict) or set(policy) != {"workload_exceptions", "port_exceptions"}:
         raise ValueError("Exception policy requires workload_exceptions and port_exceptions")
-    workloads, ports = {}, {}
+    workloads = {}
     for key in policy:
         if not isinstance(policy[key], list):
             raise ValueError(f"{key} must be a list")
@@ -37,17 +27,7 @@ def parse_policy(text):
         if identity in workloads:
             raise ValueError("Duplicate workload exception")
         workloads[identity] = entry
-    for entry in policy["port_exceptions"]:
-        if (not has_fields(entry, {"namespace", "policy", "port", "selector"})
-                or not all(isinstance(entry[key], str) and re.fullmatch(r"[a-z0-9][a-z0-9.-]*", entry[key])
-                           for key in ("namespace", "policy"))
-                or type(entry["port"]) is not int or not 1 <= entry["port"] <= 65535
-                or not labels(entry["selector"])):
-            raise ValueError("Each port exception needs an exact namespace, policy, port and selector")
-        identity = (entry["namespace"], entry["policy"], str(entry["port"]))
-        if identity in ports:
-            raise ValueError("Duplicate port exception")
-        ports[identity] = entry
+    ports = parse_ports(policy["port_exceptions"])
     return workloads, ports
 
 
@@ -115,9 +95,7 @@ def assess(payload, policy):
         exception = ports.get((*identity, row["port"]))
         if complete and exception is not None and row.get("passed") is False and row["mode"] == "PERMISSIVE":
             spec = policies.get(identity, {})
-            if (spec.get("mtls") == {"mode": "STRICT"}
-                    and spec.get("selector") == {"matchLabels": exception["selector"]}
-                    and spec.get("portLevelMtls", {}).get(row["port"]) == {"mode": "PERMISSIVE"}):
+            if matches_port(spec, row["port"], exception):
                 matched_ports.append(row)
     unapproved_enrollment = [row for row in enrollment_failures if row not in matched_enrollment]
     unapproved_ports = [row for row in port_failures if row not in matched_ports]

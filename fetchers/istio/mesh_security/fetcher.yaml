@@ -1,5 +1,5 @@
 name: istio_mesh_security
-version: 0.1.0
+version: 0.2.0
 description: >-
   Shows how an Istio mesh is secured: mTLS policy and weaker overrides, default-deny authorization, plaintext or weak-TLS ingress, TLS turned off by destination rules, egress policy and certificates.
 category: istio
@@ -14,6 +14,15 @@ runtime:
 output:
   type: json
   path: istio_mesh_security.json
+
+config_schema:
+  port_exceptions:
+    type: string
+    required: false
+    env: ISTIO_MESH_PORT_EXCEPTIONS
+    description: >-
+      Optional JSON list of reviewed namespace, policy, port, and exact selector entries, with an optional reason.
+      Only a PERMISSIVE port on a STRICT workload policy can match. Leave unset for zero exceptions.
 
 secrets: []          # credentials come from the kubeconfig or the in-cluster service account (fetchers/_categories/istio.yaml)
 
@@ -62,6 +71,7 @@ evidence_set:
     - mtls_weaker_overrides — Number of namespace-, workload- or port-level PeerAuthentication settings of PERMISSIVE or DISABLE, not counting ignored ones
     - mtls_weaker_overrides_names — List of those settings, each as namespace/name, with :port for a port-level one, and the mode
     - strict_mtls_everywhere — True if mesh_mtls_mode is STRICT and there are no weaker overrides
+    - strict_mtls_with_approved_port_exceptions — True on complete collection with a STRICT mesh default and no unapproved weaker overrides. Null on incomplete collection. exception_assessment records configured, matched and unapproved settings while retaining the raw verdict.
 
     Is authorization default-deny?
     - authorization_policies — Number of AuthorizationPolicies; null if they could not be read, as are the fields below
