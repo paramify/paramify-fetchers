@@ -26,6 +26,10 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **Azure residual resources 0.4.1** reports out-of-scope managed identities as unevaluated and
+  checks legacy Key Vault policies by principal object ID using paged ARM reads. Incomplete reads
+  leave the unused-identity verdict unknown.
+
 - **Azure Monitor alert rules 0.5.2 and Activity Log Alerts 0.6.1** read a list page that omits its `value`
   array, or returns a null or non-array `value`, as a failed read, on the first page or a later one. Processing
   rules then report unknown suppression; the alert rule lists (alert rules only) and the action group list (both

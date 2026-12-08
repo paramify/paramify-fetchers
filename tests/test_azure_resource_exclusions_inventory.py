@@ -212,7 +212,7 @@ def _residual_rows():
         rr.ASSIGNMENTS_QUERY: [_role_assignment(SUB, "ra-sub", "p-gone"), _role_assignment(IN_RG, "ra-in", "p-here"),
                                _role_assignment(OUT_RG, "ra-out", "p-gone-too")],
         rr.IDENTITIES_QUERY: [_row(ID_FIC, principalId="p-id-fic"), _row(ID_IN, principalId="p-id-in"),
-                              _row(ID_OUT, principalId="p-id-out")],
+                              _row(ID_OUT, principalId="p-id-out", clientId="p-client")],
         # id-in is used only by a resource in the excluded group: still in use.
         rr.IDENTITY_REFERENCES_QUERY: [{"id": f"{OUT_RG}/providers/Microsoft.Web/sites/app-out",
                                         "identityId": ID_IN.lower()}],
@@ -240,6 +240,7 @@ def _residual_fakes(monkeypatch, failing=()):
     monkeypatch.setattr(rr, "role_definition_names", lambda sub, cred: {})
     monkeypatch.setattr(rr, "existing_principals", principals)
     monkeypatch.setattr(rr, "arm_rest_client", lambda cred: object())
+    monkeypatch.setattr(rr, "list_all", lambda *args, **kwargs: {"items": [], "pages": 1})
     monkeypatch.setattr(rr, "federated_credential_count", federated)
     monkeypatch.delenv("AZURE_STALE_SLOT_DAYS", raising=False)
     return reads
@@ -287,9 +288,9 @@ def test_residual_without_patterns_adds_only_empty_exclusion_fields(monkeypatch,
     code, evidence, _ = run_residual(monkeypatch, tmp_path, None)
     summary = evidence["summary"]
     assert code == 0 and evidence["results"]["excluded"] == []
-    resources, assignments, _, check, checked = rr.collect("s1", object(), rr.Collector(logging.getLogger("t")))
+    resources, assignments, _, check, checked, _, _ = rr.collect("s1", object(), rr.Collector(logging.getLogger("t")))
     new = NEW_KEYS | {"excluded_orphaned_resources", "excluded_role_assignments", "in_scope_orphaned_resources",
-                      "in_scope_role_assignments"}
+                      "in_scope_role_assignments", "in_scope_managed_identities", "excluded_managed_identities"}
     assert {k: v for k, v in summary.items() if k not in new} == rr.summarize(resources, assignments, check, checked)
     assert summary["resource_exclusion_patterns"] == summary["resource_exclusion_patterns_unmatched"] == []
     assert (summary["total_orphans"], summary["identities_checked"], summary["slots_checked"]) == (7, 3, 2)
@@ -304,8 +305,8 @@ def test_residual_excludes_orphans_and_assignments_but_keeps_cross_references(mo
     assert [r["name"] for r in results["orphaned_resources"]] == ["disk-in"]
     assert [a["id"].rsplit("/", 1)[-1] for a in results["role_assignments"]] == ["ra-sub", "ra-in"]
     assert _entries(results) == [
+        ("managed_identity", "id-out", "rg:rg-out"),
         ("orphaned_resource", "disk-east", "location:regioneast"),
-        ("orphaned_resource", "id-out", "rg:rg-out"),
         ("orphaned_resource", "old", "location:regioneast"),
         ("orphaned_resource", "rg-out", "rg:rg-out"),
         ("role_assignment", "ra-out", "rg:rg-out"),
@@ -314,7 +315,7 @@ def test_residual_excludes_orphans_and_assignments_but_keeps_cross_references(mo
     assert (summary["total_orphans"], summary["deleted_principal_assignments"], summary["principals_checked"]) == (
         2, 1, 2)
     assert (summary["identities_checked"], summary["slots_checked"]) == (2, 1)
-    assert (summary["excluded_orphaned_resources"], summary["excluded_role_assignments"]) == (4, 1)
+    assert (summary["excluded_orphaned_resources"], summary["excluded_role_assignments"]) == (3, 1)
     assert (summary["in_scope_orphaned_resources"], summary["in_scope_role_assignments"]) == (1, 2)
     assert summary["resource_exclusion_patterns_unmatched"] == ["rg:typo"]
 
@@ -325,21 +326,84 @@ def test_residual_bare_pattern_fails_the_run(monkeypatch, tmp_path):
     assert evidence["summary"]["total_orphans"] == 7
 
 
-def test_residual_reads_federated_credentials_only_for_in_scope_unused_identities(monkeypatch, tmp_path):
-    # id-in is attached, so it is never read.
-    assert run_residual(monkeypatch, tmp_path, None)[2] == [ID_FIC, ID_OUT]
+def test_residual_records_excluded_identities_and_in_scope_federation(monkeypatch, tmp_path):
     code, evidence, reads = run_residual(monkeypatch, tmp_path, PATTERNS)
     assert code == 0 and reads == [ID_FIC]
-    assert ("orphaned_resource", "id-out", "rg:rg-out") in _entries(evidence["results"])
-    assert "id-fic" not in [r["name"] for r in evidence["results"]["orphaned_resources"]]
+    results = evidence["results"]
+    excluded = next(row for row in results["excluded"] if row.get("id") == ID_OUT)
+    assert excluded["kind"] == "managed_identity"
+    assert excluded["access_evaluation"] == "unevaluated"
+    assert excluded["federated_credentials"] is None
+    identity = next(row for row in results["managed_identities"] if row["id"] == ID_FIC)
+    assert identity["federated_credentials"] == 1
+    assert identity["access_evaluation"] == "configured_access"
+    assert identity["orphan_kind"] is None
 
 
-def test_residual_failed_federated_read_on_an_excluded_identity_leaves_the_run_ok(monkeypatch, tmp_path):
+def test_residual_preserves_the_reason_when_an_identity_is_not_included(monkeypatch, tmp_path):
+    monkeypatch.setenv("AZURE_RESOURCE_INCLUSIONS", "rg:rg-in")
+    code, evidence, reads = run_residual(monkeypatch, tmp_path, None)
+    assert code == 0 and reads == [ID_FIC]
+    excluded = next(row for row in evidence["results"]["excluded"] if row.get("id") == ID_OUT)
+    assert excluded["reason"] == "not_included"
+    assert excluded["access_evaluation"] == "unevaluated"
+
+
+def test_residual_skips_excluded_federation_and_reports_a_denied_in_scope_read(monkeypatch, tmp_path):
     code, evidence, reads = run_residual(monkeypatch, tmp_path, PATTERNS, failing={ID_OUT})
     assert code == 0 and reads == [ID_FIC]
-    assert ("orphaned_resource", "id-out", "rg:rg-out") in _entries(evidence["results"])
-    # Without the pattern the same read fails the run.
-    assert run_residual(monkeypatch, tmp_path, None, failing={ID_OUT})[0] == 1
+    code, evidence, reads = run_residual(monkeypatch, tmp_path, None, failing={ID_OUT})
+    assert code == 1 and ID_OUT in reads
+    identity = next(row for row in evidence["results"]["managed_identities"] if row["id"] == ID_OUT)
+    assert identity["access_evaluation"] == "unevaluated"
+    assert identity["federated_credentials"] is None
+    assert identity["orphan_kind"] is None
+    assert evidence["summary"]["in_scope_orphaned_resources"] is None
+
+
+@pytest.mark.parametrize("policy_rows,expected_count,expected_status,expected_code", [
+    # Match exact principal IDs without regard to case. Repeated entries in the
+    # same vault are one reference. The other vault uses RBAC, so ignore its policy.
+    ([{"rbac_enabled": False, "access_policies": [{"objectId": "P-ID-OUT"}, {"objectId": "p-id-out"}]},
+      {"rbac_enabled": True, "access_policies": [{"objectId": "p-id-out"}]}], 1, "configured_access", 0),
+    ([{"rbac_enabled": False, "access_policies": [{"objectId": "p-id-out-other"}, {"objectId": "p-client"}]},
+      {"rbac_enabled": True, "access_policies": [{"objectId": "p-id-out"}]}], 0, "unused", 0),
+    ([{"rbac_enabled": False, "access_policies": None}], None, "unevaluated", 1),
+    ([{"rbac_enabled": None, "access_policies": []}], None, "unevaluated", 1),
+    (None, None, "unevaluated", 1),
+])
+def test_residual_vault_grants_and_unavailable_reads(
+    monkeypatch, tmp_path, policy_rows, expected_count, expected_status, expected_code
+):
+    _env(monkeypatch, tmp_path, rr, None)
+    reads = _residual_fakes(monkeypatch)
+    def vaults(client, path, api_version, *, require_value_array):
+        assert path == "/subscriptions/s1/providers/Microsoft.KeyVault/vaults"
+        assert require_value_array
+        if policy_rows is None:
+            raise RuntimeError("403 Forbidden")
+        return {"items": [
+            {"id": f"{OUT_RG}/providers/Microsoft.KeyVault/vaults/vault-{i}",
+             "properties": {"enableRbacAuthorization": row["rbac_enabled"], "accessPolicies": row["access_policies"]}}
+            for i, row in enumerate(policy_rows)
+        ], "pages": 2}
+
+    monkeypatch.setattr(rr, "list_all", vaults)
+    assert rr.main() == expected_code
+    evidence = json.loads((tmp_path / "azure_residual_resources_s1.json").read_text())
+    results = evidence["results"]
+    identity = next(row for row in results["managed_identities"] if row["id"] == ID_OUT)
+    assert identity["key_vault_access_policy_vaults"] == expected_count
+    assert identity["access_evaluation"] == expected_status
+    is_orphan = ID_OUT in {row["id"] for row in results["orphaned_resources"]}
+    assert is_orphan is (expected_status == "unused")
+    assert (ID_OUT in reads) is (expected_count == 0)
+    assert evidence["metadata"]["partial_failure"] is bool(expected_code)
+    if expected_code:
+        assert evidence["summary"]["in_scope_orphaned_resources"] is None
+        assert "key_vault_access_policies" not in results["sources"]
+    else:
+        assert results["sources"]["key_vault_access_policies"]["pages"] == 2
 
 
 # --- defender_assessments ---
