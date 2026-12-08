@@ -1,0 +1,144 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "azure_log_analytics_query_audit",
+  "fetcher_version": "0.2.0",
+  "source": "live",
+  "captured_on": "2026-12-07",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.workspaces[]",
+      "records": 1,
+      "fields": {
+        "audit_destination_workspace_id": 1,
+        "audit_settings": 1,
+        "distinct_human_users": 1,
+        "id": 1,
+        "laquerylogs_retention_days": 1,
+        "location": 1,
+        "lookback_days": 1,
+        "name": 1,
+        "notes": 1,
+        "query_auditing_enabled": 1,
+        "resource_group": 1,
+        "retention_in_days": 1,
+        "sentinel_onboarded": 1,
+        "users": 1,
+        "weeks": 1,
+        "weeks_in_window": 1,
+        "weeks_not_retained": 1,
+        "weeks_retained": 1,
+        "weeks_with_human_queries": 1,
+        "weeks_without_human_queries": 1
+      }
+    },
+    {
+      "path": "results.workspaces[].audit_settings[]",
+      "records": 1,
+      "fields": {
+        "event_hub_authorization_rule_id": 0,
+        "name": 1,
+        "storage_account_id": 0,
+        "workspace_id": 1
+      }
+    },
+    {
+      "path": "results.workspaces[].users[]",
+      "records": 2,
+      "fields": {
+        "last_query": 2,
+        "queries": 2,
+        "user": 2
+      }
+    },
+    {
+      "path": "results.workspaces[].weeks[]",
+      "records": 14,
+      "fields": {
+        "application_queries": 5,
+        "human_queries": 5,
+        "human_users": 5,
+        "retained": 14,
+        "week_start": 14
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "datetime": "2026-12-07T01:56:13Z",
+      "environment": "staging",
+      "partial_failure": false,
+      "subscription_id": "00000000-0000-4000-8000-111111111111",
+      "subscription_source": "target"
+    },
+    "results": {
+      "excluded": [],
+      "read_scope": "target_subscription",
+      "workspace_filter": null,
+      "workspaces": [
+        {
+          "audit_destination_workspace_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-operations/providers/Microsoft.OperationalInsights/workspaces/example",
+          "audit_settings": [
+            {
+              "event_hub_authorization_rule_id": null,
+              "name": "staging-query-audit",
+              "storage_account_id": null,
+              "workspace_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-operations/providers/Microsoft.OperationalInsights/workspaces/example"
+            }
+          ],
+          "distinct_human_users": 2,
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-operations/providers/Microsoft.OperationalInsights/workspaces/example",
+          "laquerylogs_retention_days": 30,
+          "location": "usgovarizona",
+          "lookback_days": 90,
+          "name": "example",
+          "notes": [
+            "LAQueryLogs keeps 30 days, less than the 90-day lookback: earlier weeks are not retained"
+          ],
+          "query_auditing_enabled": true,
+          "resource_group": "staging-example-operations",
+          "retention_in_days": 30,
+          "sentinel_onboarded": true,
+          "users": [
+            {
+              "last_query": "2026-12-02T19:56:15.672Z",
+              "queries": 859,
+              "user": "user1@example.com"
+            }
+          ],
+          "weeks": [
+            {
+              "application_queries": 0,
+              "human_queries": 0,
+              "human_users": 0,
+              "retained": true,
+              "week_start": "2026-11-08"
+            }
+          ],
+          "weeks_in_window": 14,
+          "weeks_not_retained": [
+            "2026-09-06",
+            "2026-09-13",
+            "2026-09-20"
+          ],
+          "weeks_retained": 5,
+          "weeks_with_human_queries": 4,
+          "weeks_without_human_queries": [
+            "2026-11-08"
+          ]
+        }
+      ]
+    },
+    "summary": {
+      "excluded_workspaces": 0,
+      "in_scope_workspaces": 1,
+      "resource_exclusion_patterns": [],
+      "resource_exclusion_patterns_unmatched": [],
+      "sentinel_workspaces": 1,
+      "workspaces_collected": 1,
+      "workspaces_with_query_auditing": 1,
+      "workspaces_without_query_auditing": 0
+    }
+  }
+}

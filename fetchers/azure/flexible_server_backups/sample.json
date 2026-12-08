@@ -1,0 +1,115 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "azure_flexible_server_backups",
+  "fetcher_version": "0.1.0",
+  "source": "live",
+  "captured_on": "2026-12-07",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.database_servers[]",
+      "records": 2,
+      "fields": {
+        "automatic_backups": 2,
+        "backup_retention_days": 2,
+        "backup_within_window": 2,
+        "backups_read": 2,
+        "created": 2,
+        "earliest_restore_date": 2,
+        "engine": 2,
+        "geo_redundant_backup": 2,
+        "hours_since_latest_automatic_backup": 2,
+        "id": 2,
+        "latest_automatic_backup": 2,
+        "latest_manual_backup": 0,
+        "location": 2,
+        "manual_backup_within_window": 2,
+        "manual_backups": 2,
+        "name": 2,
+        "replica": 2,
+        "resource_group": 2,
+        "restored_from": 0,
+        "state": 2,
+        "stopped": 2,
+        "unknown_backup_labels": 0,
+        "unknown_type_backups": 2
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "datetime": "2026-12-07T12:53:20Z",
+      "environment": "staging",
+      "partial_failure": false,
+      "subscription_id": "00000000-0000-4000-8000-111111111111",
+      "subscription_source": "target"
+    },
+    "results": {
+      "api_versions": {
+        "mysql": "2023-12-30",
+        "postgresql": "2024-08-01"
+      },
+      "database_servers": [
+        {
+          "automatic_backups": 7,
+          "backup_retention_days": 7,
+          "backup_within_window": true,
+          "backups_read": true,
+          "created": "2026-09-24T18:57:03.8654761Z",
+          "earliest_restore_date": "2026-11-30T19:50:40.6925215+00:00",
+          "engine": "postgresql",
+          "geo_redundant_backup": false,
+          "hours_since_latest_automatic_backup": 17.0,
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-tier3-rg/providers/Microsoft.DBforPostgreSQL/flexibleServers/examplepsqlexample",
+          "latest_automatic_backup": "2026-12-06T19:55:05Z",
+          "latest_manual_backup": null,
+          "location": "USGov Arizona",
+          "manual_backup_within_window": false,
+          "manual_backups": 0,
+          "name": "examplepsqlexample",
+          "replica": false,
+          "resource_group": "staging-example-tier3-rg",
+          "restored_from": null,
+          "state": "Ready",
+          "stopped": false,
+          "unknown_backup_labels": [],
+          "unknown_type_backups": 0
+        }
+      ],
+      "evaluated_at": "2026-12-07T12:53:18Z",
+      "excluded": [],
+      "read_scope": "target_subscription"
+    },
+    "summary": {
+      "backup_servers": 2,
+      "backup_servers_read": 2,
+      "backup_window_hours": 26,
+      "database_servers_mysql": 1,
+      "database_servers_postgresql": 1,
+      "excluded_database_servers": 0,
+      "in_scope_database_servers": 2,
+      "max_backup_retention_days": 7,
+      "max_hours_since_automatic_backup": 17.0,
+      "min_backup_retention_days": 7,
+      "mysql_provider_registration_status": "registered",
+      "postgresql_provider_registration_status": "registered",
+      "replica_servers": 0,
+      "required_retention_days": null,
+      "resource_exclusion_patterns": [],
+      "resource_exclusion_patterns_unmatched": [],
+      "restore_lookback_days": null,
+      "restored_servers_date_unknown": 0,
+      "restored_servers_within_lookback": null,
+      "servers_geo_redundant_backup": 0,
+      "servers_relying_on_manual_backup": 0,
+      "servers_retention_below_required": null,
+      "servers_retention_unknown": 0,
+      "servers_with_automatic_backup_within_window": 2,
+      "servers_with_manual_backups": 0,
+      "servers_with_unknown_backup_types": 0,
+      "servers_without_automatic_backup_within_window": [],
+      "stopped_servers": 0
+    }
+  }
+}

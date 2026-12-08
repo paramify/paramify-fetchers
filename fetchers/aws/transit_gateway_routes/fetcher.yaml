@@ -1,0 +1,48 @@
+name: aws_transit_gateway_routes
+version: 0.1.0
+description: Lists Transit Gateways and their route tables with per-table route counts, static versus propagated split, and blackhole routes as evidence of network segmentation.
+category: aws
+
+supports_targets: true
+
+runtime:
+  type: bash
+  entry: fetcher.sh
+
+output:
+  type: json
+  path: aws_transit_gateway_routes.json
+  aggregation: per_target
+
+target_schema:
+  region:
+    type: string
+    required: false
+    env: AWS_DEFAULT_REGION
+    description: AWS region to collect from.
+  profile:
+    type: string
+    required: false
+    env: AWS_PROFILE
+    description: AWS named profile (credentials resolved from ~/.aws / SSO).
+
+secrets: []
+
+ksis:
+  - KSI-CNA-RNT
+  - KSI-CNA-ULN
+
+evidence_set:
+  reference_id: EVD-AWS-TGW-ROUTES
+  name: Transit Gateway Routes
+  instructions: |
+    Script: aws/transit_gateway_routes/fetcher.sh
+
+    Access: AmazonVPCReadOnlyAccess or equivalent read-only permissions on the target account.
+
+    Commands Executed:
+    - aws ec2 describe-transit-gateways — lists all Transit Gateways in the region with state and owner
+    - aws ec2 describe-transit-gateway-route-tables — route tables per Transit Gateway, filtered by gateway ID
+    - aws ec2 search-transit-gateway-routes — active and blackhole routes per route table, with static vs propagated type
+
+    Output: aws_transit_gateway_routes_<profile>-<region>.json — each Transit Gateway with its route tables and per-table routes, including static versus propagated counts and blackhole routes, plus region-wide totals.

@@ -1,0 +1,118 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "github_access_review",
+  "fetcher_version": "0.4.0",
+  "source": "live",
+  "captured_on": "2026-12-05",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "repositories[]",
+      "records": 1,
+      "fields": {
+        "repository": 1,
+        "visibility": 1,
+        "collected": 1,
+        "enterprise_members_have_read_via_internal_visibility": 1,
+        "collaborators_total": 1,
+        "collaborators": 1,
+        "outside_collaborators": 1,
+        "outside_collaborators_complete": 1
+      }
+    },
+    {
+      "path": "repositories[].collaborators[]",
+      "records": 18,
+      "fields": {
+        "login": 18,
+        "role": 18,
+        "access": 18
+      }
+    },
+    {
+      "path": "repositories[].outside_collaborators[]",
+      "records": 2,
+      "fields": {
+        "login": 2,
+        "role": 2,
+        "access": 2
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "collected_at": "2026-12-05T06:03:21Z",
+      "organization": "example-org",
+      "api_url": "https://api.github.com",
+      "plan": null,
+      "repositories_filter": [
+        "example-example"
+      ],
+      "exclude_repositories": null,
+      "include_archived": false,
+      "include_organization_roles": true,
+      "scope_to_repositories": false,
+      "include_members": true,
+      "repository_only": true,
+      "outside_collaborator_source": "repository_affiliation_outside",
+      "organization_roles_available": null,
+      "pending_invitations_available": null,
+      "rate_limit": {
+        "limit": 15000,
+        "remaining": 14591,
+        "reset": "2026-12-05T06:15:45Z"
+      },
+      "partial_failure": false,
+      "api_failures": []
+    },
+    "summary": {
+      "owners": null,
+      "owners_total": null,
+      "members_total": null,
+      "outside_collaborators_total": 2,
+      "outside_collaborators_with_write": [
+        "example",
+        "example"
+      ],
+      "pending_invitations": null,
+      "teams_total": null,
+      "teams_with_admin": null,
+      "repositories_with_non_owner_admins": null,
+      "organization_role_holders": null,
+      "organization_wide_write_or_admin": null,
+      "not_collected": []
+    },
+    "members": null,
+    "outside_collaborators": [
+      "example",
+      "example"
+    ],
+    "pending_invitations": null,
+    "teams": null,
+    "organization_roles": null,
+    "repositories": [
+      {
+        "repository": "example-example",
+        "visibility": "internal",
+        "collected": true,
+        "enterprise_members_have_read_via_internal_visibility": true,
+        "collaborators_total": 18,
+        "collaborators": [
+          {
+            "login": "user1",
+            "role": "admin",
+            "access": "admin"
+          }
+        ],
+        "outside_collaborators": [
+          {
+            "login": "user2",
+            "role": "maintain",
+            "access": "write"
+          }
+        ],
+        "outside_collaborators_complete": true
+      }
+    ]
+  }
+}

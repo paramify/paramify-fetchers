@@ -18,6 +18,17 @@ schemas and the `paramify` CLI — not the internal code.
   disabled, keeps its row with null details and the error, and the run fails. `metadata.service_status` tells an
   account where CodeCommit is not in use (`not-enabled`) apart from one with no repositories (`enabled`) and from a
   failed list call (`unknown`). Needs `codecommit:ListRepositories` and `codecommit:BatchGetRepositories`.
+- **`azure_security_spend` 0.1.0 (beta): what the resources tagged as security cost.** `security_tag`
+  (`SECURITY_SPEND_TAG`, `name=value`) names the tag. Resource Graph lists the resources carrying it, and the Cost
+  Management Query API returns their actual cost by resource and month (3 months by default, up to 12), following
+  `nextLink`. The summary counts the tagged resources, those with and without cost under the tag, and the cost by
+  month. With no tag set, nothing is read, every figure is null and the run fails as `bad_config`; a refused cost query reads `not_authorized` and
+  fails the run. Cost Management Reader on the subscription is the documented role.
+- **Two validators on it:** `azure_security_spend_tagged_resources_identified` (at least one resource carries the
+  tag) and `azure_security_spend_tagged_cost_retrieved` (at least one tagged resource has cost under the tag; a
+  tagged resource without cost, such as one tagged recently, doesn't fail it).
+- **Azure REST client:** `AzureRestClient.post_json` sends an ARM read POST with a body and refuses a `nextLink` off
+  ARM, and throttled calls wait for Cost Management's `x-ms-ratelimit-microsoft.costmanagement-qpu-retry-after`.
 
 ### Fixed
 
