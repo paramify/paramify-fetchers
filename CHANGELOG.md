@@ -12,6 +12,8 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`istio_mesh_security` 0.2.0:** Report exact reviewed PERMISSIVE port exceptions separately from raw mTLS findings. The qualified verdict requires a STRICT mesh baseline and complete collection.
+
 - **`azure_security_spend` 0.1.0 (beta): what the resources tagged as security cost.** `security_tag`
   (`SECURITY_SPEND_TAG`, `name=value`) names the tag. Resource Graph lists the resources carrying it, and the Cost
   Management Query API returns their actual cost by resource and month (3 months by default, up to 12), following

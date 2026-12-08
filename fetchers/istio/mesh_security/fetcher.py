@@ -26,6 +26,7 @@ from dotenv import load_dotenv
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parents[1] / "_lib"))
 from fetcher_status import report_failure  # noqa: E402
+from istio_port_exceptions import matches_port, parse_ports  # noqa: E402
 
 NAME = "istio_mesh_security"
 OUTPUT = "istio_mesh_security.json"
@@ -135,6 +136,27 @@ def mtls_overrides(policies: List[Dict[str, Any]], root: str) -> List[str]:
             if port_mode in WEAK_MTLS:
                 out.append(f"{_ref(p)}:{port} {port_mode}")
     return sorted(out)
+
+
+def assess_port_exceptions(policies, summary, exceptions, complete):
+    observed = summary["mtls_weaker_overrides_names"]
+    matched = []
+    known = complete and observed is not None
+    if known and summary["mesh_mtls_mode"] == "STRICT":
+        for policy in policies:
+            metadata = policy.get("metadata") or {}
+            spec = policy.get("spec") or {}
+            for port in spec.get("portLevelMtls") or {}:
+                key = (metadata.get("namespace"), metadata.get("name"), port)
+                finding = f"{_ref(policy)}:{port} PERMISSIVE"
+                if key in exceptions and finding in observed and matches_port(spec, port, exceptions[key]):
+                    matched.append({"finding": finding, **exceptions[key]})
+    matched_names = {item["finding"] for item in matched}
+    unapproved = [finding for finding in observed if finding not in matched_names] if known else None
+    summary["strict_mtls_with_approved_port_exceptions"] = (
+        summary["mesh_mtls_mode"] == "STRICT" and not unapproved if known else None
+    )
+    return {"configured": list(exceptions.values()), "matched": matched, "unapproved": unapproved}
 
 
 def mesh_mtls(policies: List[Dict[str, Any]], root: str) -> Tuple[str, Optional[str]]:
@@ -412,7 +434,7 @@ class MeshReader:
 
 
 def collect(reader: MeshReader, control_plane: str = ISTIO_SYSTEM, mesh_configmap: str = DEFAULT_MESH_CONFIGMAP,
-            root_setting: Optional[str] = None, now: Optional[datetime] = None) -> Dict[str, Any]:
+            root_setting: Optional[str] = None, now: Optional[datetime] = None, port_exceptions=None) -> Dict[str, Any]:
     now = now or datetime.now(timezone.utc)
     data = {"namespaces": reader.namespaces()}
     for group, plural in (("security.istio.io", "peerauthentications"), ("security.istio.io", "authorizationpolicies"),
@@ -444,7 +466,10 @@ def collect(reader: MeshReader, control_plane: str = ISTIO_SYSTEM, mesh_configma
         "root_certificates": certs,
         "istiod": istiod_cert_ttls(istiod) if istiod is not None else None,
     }
-    return {"results": results, "summary": summarize(data, mesh, certs, istiod, root, now, control_plane)}
+    summary = summarize(data, mesh, certs, istiod, root, now, control_plane)
+    assessment = assess_port_exceptions(data["peerauthentications"], summary, port_exceptions or {},
+                                        not reader.api_failures)
+    return {"results": results, "exception_assessment": assessment, "summary": summary}
 
 
 def clients(context: Optional[str]) -> Tuple[Any, Any, Any]:
@@ -475,13 +500,17 @@ def main() -> int:
                                 "root_namespace": root_setting or control_plane, "api_failures": []}
     evidence: Dict[str, Any] = {"results": {}, "summary": summarize({}, None, None, None, metadata["root_namespace"], now)}
     code = None
+    evidence["summary"]["strict_mtls_with_approved_port_exceptions"] = None
+    operation = "port exception configuration"
     try:
+        ports = parse_ports(json.loads(os.environ.get("ISTIO_MESH_PORT_EXCEPTIONS", "[]")))
+        operation = "kubernetes config"
         reader = MeshReader(*clients(os.environ.get("ISTIO_KUBE_CONTEXT")))
     except Exception as exc:  # noqa: BLE001 - no kubeconfig, a missing context, or not in a cluster
-        metadata["api_failures"] = [{"operation": "kubernetes config", "type": type(exc).__name__, "message": str(exc)[:300]}]
+        metadata["api_failures"] = [{"operation": operation, "type": type(exc).__name__, "message": str(exc)[:300]}]
         code = "bad_config"
     else:
-        evidence = collect(reader, control_plane, mesh_configmap, root_setting, now)
+        evidence = collect(reader, control_plane, mesh_configmap, root_setting, now, ports)
         metadata["root_namespace"] = evidence["results"]["root_namespace"]
         metadata["api_failures"] = reader.api_failures
         code = reader.codes[0] if reader.codes else None
