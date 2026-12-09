@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import Any
 
 import boto3
-from botocore.exceptions import ClientError, NoCredentialsError, NoRegionError
+from botocore.exceptions import BotoCoreError, ClientError, NoCredentialsError, NoRegionError
 from dotenv import load_dotenv
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "_lib"))
@@ -35,23 +35,32 @@ from fetcher_status import report_failure  # noqa: E402
 NAME = "aws_aoag_health"
 logger = logging.getLogger(NAME)
 
+EXPECTED_COLUMNS = {"AG_Name", "Replica", "DatabaseName", "SyncState", "SyncHealth", "IsSuspended"}
 HEALTHY_SYNC_HEALTH = {"HEALTHY"}
 SYNCHRONIZED_SYNC_STATES = {"SYNCHRONIZED", "SYNCHRONIZING"}
 TRUTHY = {"1", "true", "yes"}
 
 
-def _classify(error_code: str, http_status: int) -> str:
+def _classify_client_error(error_code: str, http_status: int) -> str:
     if http_status == 403 or error_code in ("AccessDenied", "Forbidden"):
         return "not_authorized"
     if http_status == 404 or error_code in ("NoSuchKey", "NoSuchBucket"):
         return "bad_config"
     if http_status >= 500:
         return "target_unreachable"
-    if re.search(r"ExpiredToken|InvalidClientTokenId|UnrecognizedClientException"
-                 r"|Unable to locate credentials|NoCredentialProviders", error_code, re.I):
-        return "auth_failed"
     if re.search(r"Throttling|ThrottlingException|SlowDown", error_code, re.I):
         return "rate_limited"
+    return "partial_failure"
+
+
+def _classify_botocore_error(exc: BotoCoreError) -> str:
+    name = type(exc).__name__
+    if re.search(r"EndpointConnection|ConnectTimeout|ReadTimeout|Connection", name, re.I):
+        return "target_unreachable"
+    if isinstance(exc, NoCredentialsError):
+        return "auth_failed"
+    if isinstance(exc, NoRegionError):
+        return "bad_config"
     return "partial_failure"
 
 
@@ -65,8 +74,7 @@ def _parse_uri(uri: str) -> tuple[str, str]:
 def _fetch_object(s3_client: Any, bucket: str, key: str) -> tuple[str, datetime]:
     response = s3_client.get_object(Bucket=bucket, Key=key)
     body = response["Body"].read().decode("utf-8-sig")
-    last_modified: datetime = response["LastModified"]
-    return body, last_modified
+    return body, response["LastModified"]
 
 
 def _parse_csv(body: str) -> tuple[list[dict], list[str]]:
@@ -76,23 +84,20 @@ def _parse_csv(body: str) -> tuple[list[dict], list[str]]:
 
 
 def _health_summary(rows: list[dict]) -> dict:
-    unhealthy_sync_health = sum(
-        1 for r in rows if r.get("SyncHealth", "").strip().upper() not in HEALTHY_SYNC_HEALTH
-    )
-    unsynchronized = sum(
-        1 for r in rows if r.get("SyncState", "").strip().upper() not in SYNCHRONIZED_SYNC_STATES
-    )
-    suspended = sum(
-        1 for r in rows if r.get("IsSuspended", "").strip().lower() in TRUTHY
-    )
     return {
-        "unhealthy_sync_health": unhealthy_sync_health,
-        "unsynchronized_rows": unsynchronized,
-        "suspended_rows": suspended,
+        "unhealthy_sync_health": sum(
+            1 for r in rows if r.get("SyncHealth", "").strip().upper() not in HEALTHY_SYNC_HEALTH
+        ),
+        "unsynchronized_rows": sum(
+            1 for r in rows if r.get("SyncState", "").strip().upper() not in SYNCHRONIZED_SYNC_STATES
+        ),
+        "suspended_rows": sum(
+            1 for r in rows if r.get("IsSuspended", "").strip().lower() in TRUTHY
+        ),
     }
 
 
-def collect(output_dir: Path) -> bool:
+def collect(output_dir: Path, _s3=None) -> bool:
     raw_paths = os.environ.get("AOAG_S3_PATHS", "").strip()
     if not raw_paths:
         report_failure("AOAG_S3_PATHS is not set — provide a comma-separated list of s3:// URIs", "bad_config")
@@ -104,9 +109,11 @@ def collect(output_dir: Path) -> bool:
         report_failure(f"paths must be s3:// URIs, got: {', '.join(invalid)}", "bad_config")
         return False
 
-    profile = os.environ.get("AWS_PROFILE")
-    session = boto3.Session(profile_name=profile) if profile else boto3.Session()
-    s3 = session.client("s3")
+    if _s3 is None:
+        profile = os.environ.get("AWS_PROFILE")
+        session = boto3.Session(profile_name=profile) if profile else boto3.Session()
+        _s3 = session.client("s3")
+    s3 = _s3
 
     now = datetime.now(tz=timezone.utc)
     files: list[dict] = []
@@ -115,6 +122,7 @@ def collect(output_dir: Path) -> bool:
     total_unhealthy = 0
     total_unsynchronized = 0
     total_suspended = 0
+    max_age_hours: float = 0.0
 
     for uri in uris:
         try:
@@ -122,7 +130,6 @@ def collect(output_dir: Path) -> bool:
         except ValueError as e:
             msg = str(e)
             api_failures.append({"operation": f"parse {uri}", "type": "bad_config", "message": msg})
-            report_failure(msg, "bad_config")
             files.append({"path": uri, "status": "unread", "error": msg,
                           "row_count": None, "columns": None, "rows": None,
                           "last_modified": None, "age_hours": None})
@@ -133,8 +140,8 @@ def collect(output_dir: Path) -> bool:
         except ClientError as exc:
             code = exc.response["Error"]["Code"]
             status = exc.response["ResponseMetadata"]["HTTPStatusCode"]
-            failure_type = _classify(code, status)
-            msg = f"aws s3 get-object s3://{bucket}/{key} failed ({code}, HTTP {status})"
+            failure_type = _classify_client_error(code, status)
+            msg = f"s3:GetObject s3://{bucket}/{key} failed ({code}, HTTP {status})"
             logger.error(msg)
             api_failures.append({"operation": f"s3:GetObject s3://{bucket}/{key}",
                                   "type": failure_type, "message": msg})
@@ -142,20 +149,55 @@ def collect(output_dir: Path) -> bool:
                           "row_count": None, "columns": None, "rows": None,
                           "last_modified": None, "age_hours": None})
             continue
-        except (NoCredentialsError, NoRegionError) as exc:
-            failure_type = "auth_failed" if isinstance(exc, NoCredentialsError) else "bad_config"
-            msg = str(exc)
+        except (BotoCoreError, NoCredentialsError, NoRegionError) as exc:
+            failure_type = _classify_botocore_error(exc)
+            msg = f"s3:GetObject s3://{bucket}/{key} failed ({type(exc).__name__}): {exc}"
+            logger.error(msg)
             api_failures.append({"operation": f"s3:GetObject s3://{bucket}/{key}",
                                   "type": failure_type, "message": msg})
-            report_failure(msg, failure_type)
+            files.append({"path": uri, "status": "unread", "error": msg,
+                          "row_count": None, "columns": None, "rows": None,
+                          "last_modified": None, "age_hours": None})
+            continue
+        except UnicodeDecodeError as exc:
+            msg = f"s3://{bucket}/{key} could not be decoded as UTF-8: {exc}"
+            logger.error(msg)
+            api_failures.append({"operation": f"decode s3://{bucket}/{key}",
+                                  "type": "partial_failure", "message": msg})
             files.append({"path": uri, "status": "unread", "error": msg,
                           "row_count": None, "columns": None, "rows": None,
                           "last_modified": None, "age_hours": None})
             continue
 
-        rows, columns = _parse_csv(body)
+        try:
+            rows, columns = _parse_csv(body)
+        except Exception as exc:
+            msg = f"s3://{bucket}/{key} could not be parsed as CSV: {exc}"
+            logger.error(msg)
+            api_failures.append({"operation": f"parse s3://{bucket}/{key}",
+                                  "type": "partial_failure", "message": msg})
+            files.append({"path": uri, "status": "unread", "error": msg,
+                          "row_count": None, "columns": None, "rows": None,
+                          "last_modified": None, "age_hours": None})
+            continue
+
+        # Validate expected columns are present before counting health fields.
+        missing = EXPECTED_COLUMNS - set(columns)
+        if missing or not rows:
+            reason = (f"missing columns: {', '.join(sorted(missing))}" if missing
+                      else "file has no data rows")
+            msg = f"s3://{bucket}/{key}: {reason}"
+            logger.error(msg)
+            api_failures.append({"operation": f"validate s3://{bucket}/{key}",
+                                  "type": "partial_failure", "message": msg})
+            files.append({"path": uri, "status": "unread", "error": msg,
+                          "row_count": len(rows), "columns": columns, "rows": rows,
+                          "last_modified": last_modified.isoformat(), "age_hours": None})
+            continue
+
         health = _health_summary(rows)
         age_hours = round((now - last_modified).total_seconds() / 3600, 1)
+        max_age_hours = max(max_age_hours, age_hours)
 
         total_rows += len(rows)
         total_unhealthy += health["unhealthy_sync_health"]
@@ -189,6 +231,7 @@ def collect(output_dir: Path) -> bool:
             "unhealthy_sync_health": total_unhealthy if not partial else None,
             "unsynchronized_rows": total_unsynchronized if not partial else None,
             "suspended_rows": total_suspended if not partial else None,
+            "oldest_file_age_hours": max_age_hours if not partial else None,
         },
         "files": files,
     }

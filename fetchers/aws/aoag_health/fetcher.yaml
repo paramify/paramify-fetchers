@@ -1,5 +1,5 @@
 name: aws_aoag_health
-version: 0.2.0
+version: 0.1.0
 description: Downloads SQL Server Always On Availability Group state CSV files from S3 and summarises replica sync health, unsynchronized databases, and suspended replicas across all configured nodes.
 category: aws
 
