@@ -1,0 +1,14 @@
+validator: istio_mesh_namespaces_default_deny
+cases:
+  - name: compliant
+    expect: PASS
+    artifact: '{"payload":{"summary":{"combined_ingress_default_deny_verified":true,"namespaces_in_mesh_without_combined_default_deny":[]}}}'
+  - name: non_compliant
+    expect: FAIL
+    artifact: '{"payload":{"summary":{"combined_ingress_default_deny_verified":false,"namespaces_in_mesh_without_combined_default_deny":["sample"]}}}'
+  - name: unavailable
+    expect: FAIL
+    artifact: '{"payload":{"summary":{"combined_ingress_default_deny_verified":null}}}'
+  - name: renamed
+    expect: FAIL
+    artifact: '{"payload":{"summary":{"renamed_combined_ingress_default_deny_verified":true,"namespaces_in_mesh_without_default_deny":[]}}}'

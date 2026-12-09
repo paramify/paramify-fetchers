@@ -12,6 +12,8 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`istio_mesh_security` 0.3.0:** Add opt-in default-deny ingress evidence across Kubernetes NetworkPolicy and Istio AuthorizationPolicy. Keep the Istio-only fields, empty namespaces and broad ingress findings visible.
+
 - **`istio_mesh_security` 0.2.0:** Report exact reviewed PERMISSIVE port exceptions separately from raw mTLS findings. The qualified verdict requires a STRICT mesh baseline and complete collection.
 
 - **`azure_security_spend` 0.1.0 (beta): what the resources tagged as security cost.** `security_tag`

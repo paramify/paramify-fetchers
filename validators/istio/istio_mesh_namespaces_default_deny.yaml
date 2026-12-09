@@ -1,0 +1,18 @@
+key: istio_mesh_namespaces_default_deny
+name: 'Istio: In-Mesh Namespaces Deny by Default'
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  The observed mesh has a nonempty workload population, and every in-scope namespace has a verified ingress
+  default-deny configuration from Kubernetes NetworkPolicies and enforced Istio authorization together.
+  Only scoped ingress exceptions are permitted. Empty namespaces must have namespace-wide isolation, and missing
+  coverage, broad unresolved allows and unavailable evidence fail this check. This is configuration evidence.
+regex: '"combined_ingress_default_deny_verified"\s*:\s*true\b'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: {type: MATCH_COUNT}
+    criteria: NOT_EQUALS
+    value: {type: CUSTOM_TEXT, customText: '0'}
+evidence_sets:
+  - EVD-ISTIO-MESH-SECURITY

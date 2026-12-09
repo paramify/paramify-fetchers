@@ -66,6 +66,12 @@ class _Api:
     def list_namespace(self, limit=None, _continue=None, _request_timeout=None):
         return self._page("namespaces", fx("namespaces"), _continue, _request_timeout)
 
+    def list_pod_for_all_namespaces(self, limit=None, _continue=None, _request_timeout=None):
+        return self._page("pods", {"items": []}, _continue, _request_timeout)
+
+    def list_network_policy_for_all_namespaces(self, limit=None, _continue=None, _request_timeout=None):
+        return self._page("networkpolicies", {"items": []}, _continue, _request_timeout)
+
     def read_namespaced_config_map(self, name, namespace, _request_timeout=None):
         what = "root certificate" if name == "istio-ca-root-cert" else "mesh config"
         self.calls.append(("configmap", f"{namespace}/{name}"))
@@ -87,7 +93,7 @@ class _Api:
 
 def _reader(**kw):
     api = _Api(**kw)
-    return im.MeshReader(api, api, api), api
+    return im.MeshReader(api, api, api, api), api
 
 
 def _summary(collect_kw=None, **kw):
@@ -449,3 +455,120 @@ def test_reviewed_port_exception_requires_exact_match_and_complete_strict_mesh(c
         assert not assessment["unapproved"]
     if change == "additional_weak_port":
         assert assessment["unapproved"] == ["shop/admission:3001 PERMISSIVE"]
+
+
+def _obj(name, spec, namespace="app", annotations=None, **extra):
+    return {"metadata": {"name": name, "namespace": namespace, "annotations": annotations or {}},
+            "spec": spec, **extra}
+
+
+def _ambient_pod(name="pod", namespace="app"):
+    pod = _obj(name, {}, namespace, {"ambient.istio.io/redirection": "enabled"}, status={"phase": "Running"})
+    pod["metadata"]["labels"] = {"app": "app"}
+    return pod
+
+
+def _network(ingress=(), name="baseline", namespace="app", selector=None):
+    return _obj(name, {"podSelector": selector or {}, "policyTypes": ["Ingress"], "ingress": list(ingress)}, namespace)
+
+
+def _mesh(rules=(), action="ALLOW", name="mesh", namespace="app", **scope):
+    return _obj(name, {"action": action, "rules": list(rules), **scope}, namespace)
+
+
+def test_combined_foundations_and_port_limited_broad_kubernetes_allow_remain_visible():
+    open_port = {"ports": [{"port": 443}]}
+    policy = _network([open_port], selector={
+        "matchExpressions": [{"key": "app", "operator": "In", "values": ["app"]}],
+    })
+    istio = _mesh([{"from": [{"source": {"namespaces": ["client"]}}]}], selector={"matchLabels": {"app": "app"}})
+    rows, kube, mesh = im.assess_ingress(["app"], [_ambient_pod()], [policy], [istio], ROOT)
+    assert rows == [{"namespace": "app", "active_pods": 1, "gaps": []}]
+    assert kube == ["app/baseline"] and mesh == []
+
+
+@pytest.mark.parametrize("network", [
+    _network([{}]),
+    _network([{"from": [{"ipBlock": {"cidr": "0.0.0.0/0", "except": ["169.254.169.254/32"]}}]}]),
+    _network([{"from": [{"namespaceSelector": {}, "podSelector": {}}]}]),
+])
+def test_namespace_baseline_cannot_hide_an_additive_open_kubernetes_allow(network):
+    rows, kube, _ = im.assess_ingress(["app"], [_ambient_pod()], [_network([]), network], [_mesh()], ROOT)
+    assert "unrestricted_kubernetes_ingress" in rows[0]["gaps"][0]["reasons"]
+    assert kube == ["app/baseline"]
+
+
+def test_empty_namespaces_and_broad_mesh_allows_are_retained():
+    pods = [_ambient_pod()]
+    broad = _mesh([{"to": [{"operation": {"ports": ["443"]}}]}], name="open-port")
+    rows, _, mesh = im.assess_ingress(["app", "empty"], pods, [_network()], [_mesh(), broad], ROOT)
+    assert rows[0]["gaps"][0]["reasons"] == ["unrestricted_istio_source"]
+    assert rows[1]["active_pods"] == 0
+    assert "no_kubernetes_ingress_policy" in rows[1]["gaps"][0]["reasons"]
+    assert mesh == ["app/open-port"]
+
+
+def test_combined_ambient_deny_covers_every_application_port():
+    selector = {"namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "control-plane"}}}
+    ingress = [{"from": [selector], "ports": [{"port": 443}, {"port": 15008}]}]
+    deny = _mesh([{"from": [{"source": {"principals": ["*"], "notPrincipals": ["cluster.local/ns/client/sa/allowed"]}}],
+                   "to": [{"operation": {"ports": ["443"]}}]}], action="DENY")
+    assert im.assess_ingress(["app"], [_ambient_pod()], [_network(ingress)], [deny], ROOT)[0][0]["gaps"] == []
+    ingress[0]["ports"].append({"port": 8443})
+    gaps = im.assess_ingress(["app"], [_ambient_pod()], [_network(ingress)], [deny], ROOT)[0][0]["gaps"]
+    assert gaps[0]["reasons"] == ["no_scoped_istio_workload_boundary"]
+
+
+def test_dry_run_and_broad_waypoint_do_not_qualify_workload_ingress():
+    inactive = _mesh()
+    inactive["metadata"]["annotations"] = {"istio.io/dry-run": "true"}
+    waypoint = _mesh([{}], name="waypoint", targetRefs=[{"kind": "Service", "name": "app"}])
+    rows, _, broad = im.assess_ingress(["app"], [_ambient_pod()], [_network()], [inactive, waypoint], ROOT)
+    assert set(rows[0]["gaps"][0]["reasons"]) == {
+        "broad_istio_target_boundary_unverified", "no_scoped_istio_workload_boundary",
+    }
+    assert broad == ["app/waypoint"]
+
+
+def test_unenrolled_and_host_network_pods_remain_unverified():
+    absent = _ambient_pod("absent")
+    absent["metadata"]["annotations"] = {}
+    node = _ambient_pod("node")
+    node["spec"]["hostNetwork"] = True
+    rows, _, _ = im.assess_ingress(["app"], [absent, node], [_network()], [_mesh()], ROOT)
+    assert rows[0]["gaps"] == [
+        {"pod": "absent", "reasons": ["pod_mesh_enforcement_unverified"]},
+        {"pod": "node", "reasons": ["pod_mesh_enforcement_unverified"]},
+    ]
+
+
+def test_combined_collection_adds_only_the_two_reads_and_fails_closed_on_forbidden():
+    _, _, current = _summary()
+    assert not {"pods", "networkpolicies"} & {item[0] for item in current.calls}
+    evidence, reader, audit = _summary({"evaluate_ingress_isolation": True}, refused=("networkpolicies",))
+    assert {"pods", "networkpolicies"} <= {item[0] for item in audit.calls}
+    assert evidence["summary"]["combined_ingress_default_deny_verified"] is None
+    assert evidence["summary"]["namespaces_in_mesh_empty"] is None
+    assert reader.api_failures == [{"operation": "networkpolicies", "type": "HTTP 403",
+                                   "message": "needs: list networkpolicies.networking.k8s.io (cluster-wide)"}]
+    all_empty, reader, _ = _summary({"evaluate_ingress_isolation": True})
+    assert not reader.api_failures
+    assert all_empty["summary"]["combined_ingress_default_deny_verified"] is False
+    assert len(all_empty["summary"]["namespaces_in_mesh_empty"]) == 4
+
+
+def test_combined_collection_qualifies_scoped_rules_without_a_legacy_allow_nothing_policy(monkeypatch):
+    reader, _ = _reader()
+    original = reader.custom_list
+    monkeypatch.setattr(reader, "namespaces", lambda: [
+        {"metadata": {"name": "app", "labels": {"istio.io/dataplane-mode": "ambient"}}},
+    ])
+    monkeypatch.setattr(reader, "pods", lambda: [_ambient_pod()])
+    monkeypatch.setattr(reader, "network_policies", lambda: [_network()])
+    monkeypatch.setattr(reader, "custom_list", lambda group, plural:
+                        [_mesh([{"from": [{"source": {"namespaces": ["client"]}}]}])]
+                        if plural == "authorizationpolicies" else original(group, plural))
+    evidence = im.collect(reader, now=NOW, evaluate_ingress_isolation=True)
+    assert evidence["summary"]["namespaces_in_mesh_without_default_deny"] == ["app"]
+    assert evidence["summary"]["namespaces_in_mesh_without_combined_default_deny"] == []
+    assert evidence["summary"]["combined_ingress_default_deny_verified"] is True

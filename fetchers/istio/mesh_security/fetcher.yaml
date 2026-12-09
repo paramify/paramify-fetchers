@@ -1,5 +1,5 @@
 name: istio_mesh_security
-version: 0.2.0
+version: 0.3.0
 description: >-
   Shows how an Istio mesh is secured: mTLS policy and weaker overrides, default-deny authorization, plaintext or weak-TLS ingress, TLS turned off by destination rules, egress policy and certificates.
 category: istio
@@ -16,6 +16,13 @@ output:
   path: istio_mesh_security.json
 
 config_schema:
+  evaluate_ingress_isolation:
+    type: boolean
+    default: false
+    env: ISTIO_EVALUATE_INGRESS_ISOLATION
+    description: >-
+      Opt in to combined Kubernetes and Istio ingress isolation evidence. Requires cluster-wide list on pods and
+      networkpolicies.networking.k8s.io in addition to the regular mesh reads.
   port_exceptions:
     type: string
     required: false
@@ -42,9 +49,11 @@ evidence_set:
   instructions: |
     Script: istio/mesh_security/fetcher.py
 
-    Access: A Kubernetes identity, through a kubeconfig or the in-cluster service account, with a ClusterRole allowing list on namespaces, on peerauthentications and authorizationpolicies (security.istio.io), and on gateways, virtualservices and destinationrules (networking.istio.io); and a Role in the control-plane namespace allowing get on the mesh config ConfigMap (istio, or istio-<revision>) and istio-ca-root-cert and list on deployments. Nothing else: it reads no secrets and writes nothing. On AKS with Microsoft Entra ID, the kubeconfig can sign in through kubelogin.
+    Access: A Kubernetes identity, through a kubeconfig or the in-cluster service account, with a ClusterRole allowing list on namespaces, on peerauthentications and authorizationpolicies (security.istio.io), and on gateways, virtualservices and destinationrules (networking.istio.io); and a Role in the control-plane namespace allowing get on the mesh config ConfigMap (istio, or istio-<revision>) and istio-ca-root-cert and list on deployments. Set evaluate_ingress_isolation: true to collect combined ingress isolation; add only cluster-wide list on pods and networkpolicies.networking.k8s.io. This fetcher reads no secrets and writes nothing to the cluster. On AKS with Microsoft Entra ID, the kubeconfig can sign in through kubelogin.
 
     Commands Executed:
+    - GET /api/v1/pods — with combined isolation enabled; only the pod identity and coverage findings go into the evidence
+    - GET /apis/networking.k8s.io/v1/networkpolicies — with combined isolation enabled; evidence includes broad policy names
     - GET /api/v1/namespaces — every namespace and whether it is in the mesh (ambient mode, or sidecar injection on), page by page
     - GET /apis/security.istio.io/v1/peerauthentications — mTLS mode mesh-wide, per namespace, per workload and per port
     - GET /apis/security.istio.io/v1/authorizationpolicies — default-deny (allow nothing) policies, allow-all rules and deny policies
@@ -81,6 +90,13 @@ evidence_set:
     - authorization_policies_allowing_all — List of enforced ALLOW policies with an empty rule, which matches every request to the workloads they select
     - authorization_deny_policies — Number of enforced DENY policies
     - authorization_policies_dry_run — List of policies with the istio.io/dry-run annotation set to true. Istio only logs what they would do. They count toward no other field except authorization_policies
+
+    Do Kubernetes and Istio together isolate ingress by default?
+    - combined_ingress_default_deny_verified — True for a nonempty workload population with no gaps. False for incomplete control coverage. Null when disabled or a required read is unavailable
+    - namespaces_in_mesh_empty — In-scope namespaces without nonterminal pods, including any that lack a namespace-wide baseline
+    - namespaces_in_mesh_without_combined_default_deny — In-scope namespaces with policy coverage gaps or unverified enforcement
+    - kubernetes_network_policies_with_broad_ingress — Names of policies that admit any source, including port-limited rules constrained by Istio
+    - istio_authorization_policies_with_broad_ingress — Names of policies with an ALLOW rule lacking a bounded source
 
     Is ingress encrypted?
     - gateways — Number of Istio Gateways; null if they could not be read, as are the fields below

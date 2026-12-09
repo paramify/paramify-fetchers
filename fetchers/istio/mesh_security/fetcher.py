@@ -26,6 +26,7 @@ from dotenv import load_dotenv
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parents[1] / "_lib"))
 from fetcher_status import report_failure  # noqa: E402
+from istio_ingress_isolation import assess_ingress, dry_run  # noqa: E402
 from istio_port_exceptions import matches_port, parse_ports  # noqa: E402
 
 NAME = "istio_mesh_security"
@@ -48,6 +49,8 @@ CODES = {401: "auth_failed", 403: "not_authorized"}
 # What each read needs, so a refusal names the exact permission.
 NEEDS = {
     "namespaces": "list namespaces (cluster-wide)",
+    "pods": "list pods (cluster-wide)",
+    "networkpolicies": "list networkpolicies.networking.k8s.io (cluster-wide)",
     "peerauthentications": "list peerauthentications.security.istio.io (cluster-wide)",
     "authorizationpolicies": "list authorizationpolicies.security.istio.io (cluster-wide)",
     "gateways": "list gateways.networking.istio.io (cluster-wide)",
@@ -168,13 +171,6 @@ def mesh_mtls(policies: List[Dict[str, Any]], root: str) -> Tuple[str, Optional[
         return "NONE", None
     p = effective[root]
     return ("CONFLICT", None) if p is None else (_mtls_mode(p), _ref(p))
-
-
-def dry_run(p: Dict[str, Any]) -> bool:
-    """An AuthorizationPolicy annotated istio.io/dry-run is only simulated, never enforced. Istio reads the value with
-    Go's strconv.ParseBool."""
-    value = ((p.get("metadata") or {}).get("annotations") or {}).get("istio.io/dry-run")
-    return str(value) in ("1", "t", "T", "true", "TRUE", "True")
 
 
 def is_default_deny(p: Dict[str, Any]) -> bool:
@@ -349,6 +345,12 @@ def summarize(data: Dict[str, Optional[List[Dict[str, Any]]]], mesh: Optional[Di
         "authorization_deny_policies": sum(1 for p in aps if ((p.get("spec") or {}).get("action") or "").upper() == "DENY"
                                            and not dry_run(p)) if aps is not None else None,
         "authorization_policies_dry_run": sorted(_ref(p) for p in aps if dry_run(p)) if aps is not None else None,
+        # Combined ingress isolation is unknown unless enabled and read successfully.
+        "combined_ingress_default_deny_verified": None,
+        "namespaces_in_mesh_empty": None,
+        "namespaces_in_mesh_without_combined_default_deny": None,
+        "kubernetes_network_policies_with_broad_ingress": None,
+        "istio_authorization_policies_with_broad_ingress": None,
         # Ingress
         "gateways": len(gws) if gws is not None else None,
         "gateway_servers": len(servers) if servers is not None else None,
@@ -373,8 +375,8 @@ def summarize(data: Dict[str, Optional[List[Dict[str, Any]]]], mesh: Optional[Di
 class MeshReader:
     """GET and LIST through the Kubernetes API; every failure is recorded and leaves its read None."""
 
-    def __init__(self, core: Any, apps: Any, custom: Any):
-        self.core, self.apps, self.custom = core, apps, custom
+    def __init__(self, core: Any, apps: Any, custom: Any, network: Any = None):
+        self.core, self.apps, self.custom, self.network = core, apps, custom, network
         self.api_failures: List[Dict[str, Any]] = []
         self.codes: List[str] = []
 
@@ -418,6 +420,16 @@ class MeshReader:
         return self._pages("namespaces", lambda t: ser(self.core.list_namespace(limit=PAGE, _continue=t,
                                                                                 _request_timeout=REQUEST_TIMEOUT)))
 
+    def pods(self) -> Optional[List[Dict[str, Any]]]:
+        ser = self.core.api_client.sanitize_for_serialization
+        return self._pages("pods", lambda t: ser(self.core.list_pod_for_all_namespaces(
+            limit=PAGE, _continue=t, _request_timeout=REQUEST_TIMEOUT)))
+
+    def network_policies(self) -> Optional[List[Dict[str, Any]]]:
+        ser = self.network.api_client.sanitize_for_serialization
+        return self._pages("networkpolicies", lambda t: ser(self.network.list_network_policy_for_all_namespaces(
+            limit=PAGE, _continue=t, _request_timeout=REQUEST_TIMEOUT)))
+
     def custom_list(self, group: str, plural: str) -> Optional[List[Dict[str, Any]]]:
         return self._pages(plural, lambda t: self.custom.list_cluster_custom_object(
             group, "v1", plural, limit=PAGE, _continue=t, _request_timeout=REQUEST_TIMEOUT))
@@ -434,7 +446,8 @@ class MeshReader:
 
 
 def collect(reader: MeshReader, control_plane: str = ISTIO_SYSTEM, mesh_configmap: str = DEFAULT_MESH_CONFIGMAP,
-            root_setting: Optional[str] = None, now: Optional[datetime] = None, port_exceptions=None) -> Dict[str, Any]:
+            root_setting: Optional[str] = None, now: Optional[datetime] = None, port_exceptions=None,
+            evaluate_ingress_isolation: bool = False) -> Dict[str, Any]:
     now = now or datetime.now(timezone.utc)
     data = {"namespaces": reader.namespaces()}
     for group, plural in (("security.istio.io", "peerauthentications"), ("security.istio.io", "authorizationpolicies"),
@@ -467,12 +480,32 @@ def collect(reader: MeshReader, control_plane: str = ISTIO_SYSTEM, mesh_configma
         "istiod": istiod_cert_ttls(istiod) if istiod is not None else None,
     }
     summary = summarize(data, mesh, certs, istiod, root, now, control_plane)
+    if evaluate_ingress_isolation:
+        pods, network_policies = reader.pods(), reader.network_policies()
+        if all(item is not None for item in (data["namespaces"], data["authorizationpolicies"], pods, network_policies)) \
+                and (mesh is not None or root_setting):
+            scoped_names = [n["metadata"]["name"] for n in data["namespaces"]
+                            if n["metadata"]["name"] not in SYSTEM_NAMESPACES | {root, control_plane} and in_mesh(n)]
+            combined = reader.parse("combined ingress isolation", lambda: assess_ingress(
+                scoped_names, pods, network_policies, data["authorizationpolicies"], root))
+            if combined is not None:
+                rows, broad_kube, broad_istio = combined
+                gaps = [row["namespace"] for row in rows if row["gaps"]]
+                empty = [row["namespace"] for row in rows if not row["active_pods"]]
+                summary.update({
+                    "combined_ingress_default_deny_verified": bool(rows and len(empty) < len(rows) and not gaps),
+                    "namespaces_in_mesh_empty": empty,
+                    "namespaces_in_mesh_without_combined_default_deny": gaps,
+                    "kubernetes_network_policies_with_broad_ingress": broad_kube,
+                    "istio_authorization_policies_with_broad_ingress": broad_istio,
+                })
+                results["combined_ingress_isolation"] = rows
     assessment = assess_port_exceptions(data["peerauthentications"], summary, port_exceptions or {},
                                         not reader.api_failures)
     return {"results": results, "exception_assessment": assessment, "summary": summary}
 
 
-def clients(context: Optional[str]) -> Tuple[Any, Any, Any]:
+def clients(context: Optional[str]) -> Tuple[Any, Any, Any, Any]:
     """Kubernetes API clients from the kubeconfig (KUBECONFIG, or ~/.kube/config), or the in-cluster service account."""
     from kubernetes import (  # lazy: keeps tests and discovery free of cluster access
         client,
@@ -484,7 +517,7 @@ def clients(context: Optional[str]) -> Tuple[Any, Any, Any]:
         if context:
             raise
         config.load_incluster_config()
-    return client.CoreV1Api(), client.AppsV1Api(), client.CustomObjectsApi()
+    return client.CoreV1Api(), client.AppsV1Api(), client.CustomObjectsApi(), client.NetworkingV1Api()
 
 
 def main() -> int:
@@ -504,13 +537,18 @@ def main() -> int:
     operation = "port exception configuration"
     try:
         ports = parse_ports(json.loads(os.environ.get("ISTIO_MESH_PORT_EXCEPTIONS", "[]")))
+        operation = "ingress isolation configuration"
+        check_ingress = os.environ.get("ISTIO_EVALUATE_INGRESS_ISOLATION", "false").strip().lower()
+        if check_ingress not in {"true", "false"}:
+            raise ValueError("ISTIO_EVALUATE_INGRESS_ISOLATION must be true or false")
         operation = "kubernetes config"
         reader = MeshReader(*clients(os.environ.get("ISTIO_KUBE_CONTEXT")))
     except Exception as exc:  # noqa: BLE001 - no kubeconfig, a missing context, or not in a cluster
         metadata["api_failures"] = [{"operation": operation, "type": type(exc).__name__, "message": str(exc)[:300]}]
         code = "bad_config"
     else:
-        evidence = collect(reader, control_plane, mesh_configmap, root_setting, now, ports)
+        evidence = collect(reader, control_plane, mesh_configmap, root_setting, now, ports,
+                           evaluate_ingress_isolation=(check_ingress == "true"))
         metadata["root_namespace"] = evidence["results"]["root_namespace"]
         metadata["api_failures"] = reader.api_failures
         code = reader.codes[0] if reader.codes else None
