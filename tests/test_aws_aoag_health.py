@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[4]
+ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location(
     "aoag_health_fetcher", ROOT / "fetchers/aws/aoag_health/fetcher.py"
 )
@@ -88,13 +88,14 @@ def run(tmp_path: Path, uris: list[str], s3_map: dict, **env) -> tuple[dict, dic
     env_full = {
         "AOAG_S3_PATHS": paths,
         "FETCHER_STATUS_FILE": str(status_file),
+        "EVIDENCE_DIR": str(tmp_path),
         **env,
     }
     old_env = {k: os.environ.get(k) for k in env_full}
     for k, v in env_full.items():
         os.environ[k] = v
     try:
-        result = fetcher.collect(tmp_path, _s3=FakeS3(s3_map))
+        fetcher.main(_s3=FakeS3(s3_map))
     finally:
         for k, v in old_env.items():
             if v is None:
@@ -254,7 +255,7 @@ def test_no_paths_configured_is_bad_config(tmp_path):
     old_sf = os.environ.get("FETCHER_STATUS_FILE")
     os.environ["FETCHER_STATUS_FILE"] = str(status_file)
     try:
-        ok = fetcher.collect(tmp_path, _s3=FakeS3({}))
+        rc = fetcher.main(_s3=FakeS3({}))
     finally:
         if old is None:
             os.environ.pop("AOAG_S3_PATHS", None)
@@ -265,6 +266,6 @@ def test_no_paths_configured_is_bad_config(tmp_path):
         else:
             os.environ["FETCHER_STATUS_FILE"] = old_sf
 
-    assert ok is False
+    assert rc == 1
     assert status_file.exists()
     assert json.loads(status_file.read_text())["code"] == "bad_config"

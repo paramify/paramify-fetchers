@@ -26,7 +26,12 @@ from pathlib import Path
 from typing import Any
 
 import boto3
-from botocore.exceptions import BotoCoreError, ClientError, NoCredentialsError, NoRegionError
+from botocore.exceptions import (
+    BotoCoreError,
+    ClientError,
+    NoCredentialsError,
+    NoRegionError,
+)
 from dotenv import load_dotenv
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "_lib"))
@@ -97,17 +102,21 @@ def _health_summary(rows: list[dict]) -> dict:
     }
 
 
-def collect(output_dir: Path, _s3=None) -> bool:
+def collect(output_dir: Path, _s3=None) -> list[dict]:
+    """Write the evidence file. Return the failures (empty when every path was read).
+
+    main() reports them, after the "Evidence saved" line.
+    """
     raw_paths = os.environ.get("AOAG_S3_PATHS", "").strip()
     if not raw_paths:
-        report_failure("AOAG_S3_PATHS is not set — provide a comma-separated list of s3:// URIs", "bad_config")
-        return False
+        return [{"operation": "config", "type": "bad_config",
+                 "message": "AOAG_S3_PATHS is not set — provide a comma-separated list of s3:// URIs"}]
 
     uris = [p.strip() for p in raw_paths.split(",") if p.strip()]
     invalid = [u for u in uris if not u.startswith("s3://")]
     if invalid:
-        report_failure(f"paths must be s3:// URIs, got: {', '.join(invalid)}", "bad_config")
-        return False
+        return [{"operation": "config", "type": "bad_config",
+                 "message": f"paths must be s3:// URIs, got: {', '.join(invalid)}"}]
 
     if _s3 is None:
         profile = os.environ.get("AWS_PROFILE")
@@ -242,25 +251,24 @@ def collect(output_dir: Path, _s3=None) -> bool:
     logger.info("Evidence saved to %s (%d/%d file(s), %d row(s))",
                 out_path, files_ok, len(uris), total_rows)
 
-    if partial:
-        combined = "; ".join(f["message"] for f in api_failures)
-        report_failure(combined, api_failures[0]["type"])
-
-    return not partial
+    return api_failures
 
 
-def main() -> int:
+def main(_s3=None) -> int:
     logging.basicConfig(
         level=os.environ.get("LOG_LEVEL", "INFO"),
         format="%(asctime)s %(levelname)s %(name)s %(message)s",
     )
     load_dotenv()
     try:
-        ok = collect(Path(os.environ.get("EVIDENCE_DIR", "./evidence")))
+        failures = collect(Path(os.environ.get("EVIDENCE_DIR", "./evidence")), _s3=_s3)
     except OSError as e:
         report_failure(f"could not write evidence file: {e}", "internal_error")
         return 1
-    return 0 if ok else 1
+    if failures:
+        report_failure("; ".join(f["message"] for f in failures), failures[0]["type"])
+        return 1
+    return 0
 
 
 if __name__ == "__main__":
