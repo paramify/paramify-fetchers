@@ -107,7 +107,7 @@
               },
               "targets": {
                 "type": "array",
-                "description": "List of targets for fanout fetchers (those with supports_targets: true).",
+                "description": "List of targets for fanout fetchers (those with supports_targets: true). A string field's value may be one ${env:VAR_NAME} reference, read at run time; unset or empty fails that target.",
                 "items": {
                   "type": "object",
                   "properties": {

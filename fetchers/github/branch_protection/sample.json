@@ -1,0 +1,156 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "github_branch_protection",
+  "fetcher_version": "0.1.0",
+  "source": "live",
+  "captured_on": "2026-12-05",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "repositories[]",
+      "records": 1,
+      "fields": {
+        "repository": 1,
+        "visibility": 1,
+        "archived": 1,
+        "fork": 1,
+        "default_branch": 1,
+        "empty": 1,
+        "classic_protection": 0,
+        "collected": 1,
+        "classic_protection_state": 1,
+        "requirements": 1,
+        "codeowners": 1,
+        "ruleset_bypasses_last_month": 0,
+        "rulesets": 1,
+        "rulesets_not_enforced": 0,
+        "rulesets_with_always_bypass": 0,
+        "rulesets_with_exempt_actors": 0,
+        "admins_exempt_from_classic": 1,
+        "requires_pull_request": 1,
+        "requires_approval": 1,
+        "requires_status_checks": 1
+      }
+    },
+    {
+      "path": "repositories[].rulesets[]",
+      "records": 2,
+      "fields": {
+        "id": 2,
+        "name": 2,
+        "source_type": 2,
+        "source": 2,
+        "enforcement": 2,
+        "targets_default_branch": 2,
+        "enforced_on_default_branch": 2,
+        "rule_types": 2,
+        "bypass_actors": 0
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "collected_at": "2026-12-05T05:56:35Z",
+      "organization": "example-org",
+      "api_url": "https://api.github.com",
+      "plan": null,
+      "repositories_filter": [
+        "example-example"
+      ],
+      "include_archived": false,
+      "org_rulesets_available": null,
+      "rate_limit": {
+        "limit": 15000,
+        "remaining": 14682,
+        "reset": "2026-12-05T06:15:45Z"
+      },
+      "partial_failure": false,
+      "api_failures": []
+    },
+    "summary": {
+      "repositories_total": 1,
+      "not_collected": [],
+      "classic_protection_unreadable": [],
+      "requiring_pull_request": 1,
+      "requiring_approval": 1,
+      "requiring_status_checks": 0,
+      "requiring_signed_commits": 1,
+      "blocking_force_push": 1,
+      "unprotected": [],
+      "without_approval": [],
+      "without_status_checks": [
+        "example-example"
+      ],
+      "with_rulesets_not_enforced": [],
+      "with_always_bypass": [],
+      "with_exempt_actors": [],
+      "bypass_actors_unreadable": [
+        "example-example"
+      ],
+      "admins_exempt_from_classic": [],
+      "code_owner_review_without_valid_codeowners": [],
+      "ruleset_bypasses_last_month": 0,
+      "with_ruleset_bypasses_last_month": [],
+      "ruleset_bypasses_unreadable": [],
+      "empty": []
+    },
+    "repositories": [
+      {
+        "repository": "example-example",
+        "visibility": "internal",
+        "archived": false,
+        "fork": false,
+        "default_branch": "main",
+        "empty": false,
+        "classic_protection": null,
+        "collected": true,
+        "classic_protection_state": "not_protected",
+        "requirements": {
+          "rule_types": [
+            "deletion",
+            "non_fast_forward",
+            "pull_request"
+          ],
+          "blocks_deletion": true,
+          "blocks_force_push": true,
+          "linear_history": true,
+          "signed_commits": true,
+          "pull_request": true,
+          "approvals": 1,
+          "code_owner_review": true,
+          "dismiss_stale_reviews": false,
+          "last_push_approval": false
+        },
+        "codeowners": {
+          "state": "valid",
+          "errors": []
+        },
+        "ruleset_bypasses_last_month": [],
+        "rulesets": [
+          {
+            "id": 1000001,
+            "name": "Default Global Ruleset for `main`",
+            "source_type": "Organization",
+            "source": "example-org",
+            "enforcement": "active",
+            "targets_default_branch": true,
+            "enforced_on_default_branch": true,
+            "rule_types": [
+              "deletion",
+              "non_fast_forward",
+              "pull_request"
+            ],
+            "bypass_actors": null
+          }
+        ],
+        "rulesets_not_enforced": [],
+        "rulesets_with_always_bypass": [],
+        "rulesets_with_exempt_actors": [],
+        "admins_exempt_from_classic": false,
+        "requires_pull_request": true,
+        "requires_approval": true,
+        "requires_status_checks": false
+      }
+    ]
+  }
+}

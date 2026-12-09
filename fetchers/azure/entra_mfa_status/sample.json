@@ -1,0 +1,116 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "azure_entra_mfa_status",
+  "fetcher_version": "0.4.0",
+  "source": "live",
+  "captured_on": "2026-12-05",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.users[]",
+      "records": 47,
+      "fields": {
+        "account_enabled": 47,
+        "display_name": 47,
+        "has_registration_details": 47,
+        "id": 47,
+        "is_admin": 47,
+        "is_admin_in_registration_report": 47,
+        "is_guest": 47,
+        "is_mfa_capable": 47,
+        "is_mfa_registered": 47,
+        "is_passwordless_capable": 47,
+        "is_phishing_resistant": 47,
+        "is_sspr_capable": 47,
+        "is_sspr_registered": 47,
+        "last_non_interactive_sign_in": 46,
+        "last_sign_in": 46,
+        "last_successful_sign_in": 46,
+        "methods_registered": 1,
+        "preferred_secondary_method": 1,
+        "privileged_directory_roles": 13,
+        "registration_last_updated": 1,
+        "user_principal_name": 47,
+        "user_type": 47
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "datetime": "2026-12-05T06:00:31Z",
+      "environment": "staging",
+      "partial_failure": false,
+      "subscription_id": "00000000-0000-4000-8000-111111111111",
+      "subscription_source": "target_correlation_only",
+      "tenant_domain": "example-2.com",
+      "tenant_id": "00000000-0000-4000-8000-222222222222",
+      "tenant_name": "example-tenant-name",
+      "tenant_source": "organization"
+    },
+    "results": {
+      "users": [
+        {
+          "account_enabled": true,
+          "display_name": "Person1",
+          "has_registration_details": true,
+          "id": "00000000-0000-4000-8000-333333333333",
+          "is_admin": false,
+          "is_admin_in_registration_report": false,
+          "is_guest": false,
+          "is_mfa_capable": true,
+          "is_mfa_registered": true,
+          "is_passwordless_capable": false,
+          "is_phishing_resistant": false,
+          "is_sspr_capable": false,
+          "is_sspr_registered": true,
+          "last_non_interactive_sign_in": "2026-12-03T12:57:09Z",
+          "last_sign_in": "2026-12-03T06:02:11Z",
+          "last_successful_sign_in": "2026-12-03T12:57:09Z",
+          "methods_registered": [
+            "microsoftAuthenticatorPush",
+            "softwareOneTimePasscode"
+          ],
+          "preferred_secondary_method": "push",
+          "privileged_directory_roles": [],
+          "registration_last_updated": "2026-12-03T22:34:24.908827Z",
+          "user_principal_name": "user1@example.com",
+          "user_type": "Member"
+        }
+      ]
+    },
+    "summary": {
+      "admin_mfa_coverage_percentage": 0,
+      "admin_role_membership_readable": true,
+      "admin_users": 13,
+      "admin_users_without_mfa": 13,
+      "admin_users_without_phishing_resistant": 13,
+      "admin_users_without_registration_details": 13,
+      "disabled_users": 0,
+      "enabled_member_users": 47,
+      "enabled_users": 47,
+      "enabled_users_without_mfa": 46,
+      "guest_users": 0,
+      "member_mfa_coverage_percentage": 2,
+      "mfa_capable_admin_users": 0,
+      "mfa_capable_enabled_member_users": 1,
+      "mfa_capable_enabled_users": 1,
+      "mfa_capable_users": 1,
+      "mfa_coverage_percentage": 2,
+      "mfa_coverage_percentage_all_users": 2,
+      "mfa_registered_enabled_users": 1,
+      "passwordless_capable_enabled_users": 0,
+      "passwordless_coverage_percentage": 0,
+      "phishing_resistant_admin_coverage_percentage": 0,
+      "phishing_resistant_admin_users": 0,
+      "phishing_resistant_coverage_percentage": 0,
+      "phishing_resistant_enabled_users": 0,
+      "sspr_registered_enabled_users": 1,
+      "total_users": 47,
+      "users_counted_in_all_users_coverage": 47,
+      "users_never_signed_in": 1,
+      "users_with_registration_details": 1,
+      "users_without_registration_details": 46
+    }
+  }
+}

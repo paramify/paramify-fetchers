@@ -1,0 +1,21 @@
+key: iam_role_no_admin_equivalent_grant
+name: IAM Role Grants No Unrestricted Administrative Access
+type: AUTOMATED
+role: configuration
+statement: >-
+  No statement in any policy on the role allows the wildcard action "*", whether written as a
+  bare string or as an element of an action list. Substantiates least privilege, that the
+  identity can reach only what it needs. Asserts the absence of a total wildcard only: a
+  service-wide grant such as s3:* is NOT flagged, nor is a wide Resource with narrow actions.
+  Correctly fails the moment a policy granting Action "*" is attached.
+
+# Counts violations; iam_role_policy_actions_present is its integrity partner.
+regex: '"Action":\s*(?:"\*"|\[[^\]]*"\*")'
+rules_summary: MATCH_COUNT EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-IAM-ROLE-DETAIL

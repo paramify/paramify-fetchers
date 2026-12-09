@@ -19,7 +19,7 @@ Tenable.sc (Security Center) has a different API. This fetcher does not support 
 
 ## Columns
 
-One row for each `ReportItem` in the `.nessus` file. The fetcher does not remove rows. Informational findings (severity `Info`) and passed compliance checks are in the CSV. Use the intake preset to skip them if necessary.
+One row for each `ReportItem` in the `.nessus` file. The 25 columns in the table come first, always with these names and in this order. After them is a column for every other field in the file; see [Other fields](#other-fields). The fetcher does not remove rows. Informational findings (severity `Info`) and passed compliance checks are in the CSV. Use the intake preset to skip them if necessary.
 
 A scan with an audit policy also gives compliance results. Each check is one `ReportItem`, and all the checks of one audit have the same plugin, port and protocol. The `compliance_*` columns hold the check's values; they are empty for a vulnerability finding.
 
@@ -50,6 +50,19 @@ A scan with an audit policy also gives compliance results. Each check is one `Re
 | `compliance_result` | `cm:compliance-result` | `PASSED`, `FAILED`, `WARNING` or `ERROR`. |
 | `compliance_actual_value` | `cm:compliance-actual-value` | The value the scan found. |
 | `compliance_policy_value` | `cm:compliance-policy-value` | The value the audit expects. |
+
+### Other fields
+
+After the 25 columns, the CSV has a column for each other `ReportItem` attribute and child element, and for each `HostProperties` tag. Which fields a file has depends on the scan's plugins and policy, so the columns after the 25 can differ from scan to scan. A field that no item in the scan has gets no column.
+
+- **Name:** a `ReportItem` field keeps its name in snake case: `pluginFamily` is `plugin_family`, and `exploit_available` stays as it is. A compliance element drops `cm:` as the columns above do: `cm:compliance-info` is `compliance_info`.
+- **Host properties** get the prefix `host_`, so they cannot take a name such as `os` or `host`: `os` is `host_os`, `HOST_START` is `host_host_start` and `Credentialed_Scan` is `host_credentialed_scan`.
+- **A name already taken** gets `_2`, `_3` and so on. The `<plugin_name>` element of some scans is `plugin_name_2`, because `plugin_name` is the `pluginName` attribute.
+- **Order:** the `ReportItem` fields sorted by column name, then the host properties sorted by column name. The order does not depend on which host comes first.
+- **No second column** for a field that one of the 25 already holds: `pluginID`, `pluginName`, `port`, `protocol`, `severity`, `svc_name`, `risk_factor`, `cvss_base_score`, `cvss3_base_score`, `cve`, `synopsis`, `description`, `solution`, `plugin_output`, the five `cm:compliance-*` elements in the table, `host-ip`, `host-fqdn` and `operating-system`. `cm:compliance-solution` gets `compliance_solution`, because `solution` holds it only when the item has no `solution` element.
+- **Values:** an element that repeats in one item, such as `xref`, `see_also`, `cpe` or `bid`, gives one cell with its values joined with `, `, as `cve` does. A host property is on every row of its host. A field that an item does not have is empty. No value is cut short.
+
+For example, a credentialed Windows scan adds `exploit_available`, `exploited_by_malware`, the `exploit_framework_*` flags, `vuln_publication_date`, `patch_publication_date`, `plugin_publication_date`, `plugin_modification_date`, `cvss_vector`, `cvss3_vector`, the temporal scores and vectors, `plugin_family`, `plugin_type`, `script_version`, `see_also`, `xref`, `unsupported_by_vendor`, and host properties such as `host_host_start`, `host_host_end`, `host_credentialed_scan`, `host_policy_used`, `host_hostname`, `host_netbios_name`, `host_mac_address` and `host_os`.
 
 ## Required env vars
 
@@ -99,17 +112,18 @@ For each target:
 
 1. Selects the run and downloads its `.nessus` export, the same as [`tenable_vuln_scan`](../vuln_scan/README.md#what-it-does) steps 1 to 5. The download goes to a temporary directory, not to `EVIDENCE_DIR`. The runner sends every file in `EVIDENCE_DIR` as a report.
 2. Reads the `.nessus` file one host at a time, so a large report does not have to fit in memory. The parser refuses entity declarations and external references.
-3. Writes the CSV to `<name>.part` and renames it when it is complete.
+3. Reads it a second time, the same way. The first read collects only the names of the fields, which the header needs before the first row. The second writes the CSV to `<name>.part` and renames it when it is complete.
 4. Deletes the temporary `.nessus` file.
 
 ## Output
 
 Writes `tenable_vuln_scan_csv_{scan_id}.csv` into `EVIDENCE_DIR` for each target. The filename includes the target because all targets write into one `issue-reports/` directory.
 
-The uploader does not accept a report larger than 512 MB. The CSV is usually smaller than the `.nessus` file (about 60% for a large scan with compliance checks), but a very large scan can still be over the limit. Split such a scan in Tenable.
+The uploader does not accept a report larger than 512 MB. Each host property repeats on every row of its host, so the CSV can be several times the size of the `.nessus` file when hosts carry many properties, such as patch summaries or netstat entries. It is about two thirds of a 9 MB Windows scan, but 3 to 18 times the `.nessus` for scans with many properties per host. A scan whose CSV fits at 0.1.0 can be over 512 MB at 0.2.0. The fetcher stops as soon as the CSV passes 512 MB, writes no report and fails with `bad_config`, so the run fails before the upload does. Split such a scan in Tenable.
 
 ## Caveats
 
 - **Empty is a failure:** A run with no hosts, or with hosts but no findings, gives a CSV with only the header row. If Paramify processes that report with a cycle close, it resolves every open issue on the assessment. So the fetcher writes no file and fails with `partial_failure`, unless `allow_empty` is `true`.
 - **Bad XML is a failure:** If the `.nessus` file is not valid XML, the fetcher writes no file and fails with `partial_failure`.
+- **Over 512 MB is a failure:** If the CSV passes the uploader's 512 MB limit, the fetcher stops writing, leaves no file and fails with `bad_config`. Split the scan in Tenable into smaller scans, one target each.
 - **Freshness and scope:** The same as [`tenable_vuln_scan`](../vuln_scan/README.md#caveats).

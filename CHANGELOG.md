@@ -9,6 +9,51 @@ is the public API surface — the `fetcher.yaml` / category / manifest / envelop
 schemas and the `paramify` CLI — not the internal code.
 
 ## [Unreleased]
+
+### Added
+
+- **`aws_codecommit_repositories` 0.1.0 (beta) lists every CodeCommit repository in the region.** Each row holds the
+  repository's ID, ARN, description, default branch, clone URLs, KMS key and dates, read 25 repositories per
+  `batch-get-repositories` call. A repository whose details cannot be read, for example because its KMS key is
+  disabled, keeps its row with null details and the error, and the run fails. `metadata.service_status` tells an
+  account where CodeCommit is not in use (`not-enabled`) apart from one with no repositories (`enabled`) and from a
+  failed list call (`unknown`). Needs `codecommit:ListRepositories` and `codecommit:BatchGetRepositories`.
+- **`azure_security_spend` 0.1.0 (beta): what the resources tagged as security cost.** `security_tag`
+  (`SECURITY_SPEND_TAG`, `name=value`) names the tag. Resource Graph lists the resources carrying it, and the Cost
+  Management Query API returns their actual cost by resource and month (3 months by default, up to 12), following
+  `nextLink`. The summary counts the tagged resources, those with and without cost under the tag, and the cost by
+  month. With no tag set, nothing is read, every figure is null and the run fails as `bad_config`; a refused cost query reads `not_authorized` and
+  fails the run. Cost Management Reader on the subscription is the documented role.
+- **Two validators on it:** `azure_security_spend_tagged_resources_identified` (at least one resource carries the
+  tag) and `azure_security_spend_tagged_cost_retrieved` (at least one tagged resource has cost under the tag; a
+  tagged resource without cost, such as one tagged recently, doesn't fail it).
+- **Azure REST client:** `AzureRestClient.post_json` sends an ARM read POST with a body and refuses a `nextLink` off
+  ARM, and throttled calls wait for Cost Management's `x-ms-ratelimit-microsoft.costmanagement-qpu-retry-after`.
+
+### Changed
+
+- **`tenable_vuln_scan_csv` 0.2.0 keeps every field of the `.nessus` file.** The 25 columns keep their names, order
+  and values. After them, the CSV has a column for each other `ReportItem` attribute and child element and each host
+  property, for example `exploit_available`, `plugin_publication_date`, `cvss3_vector`, `xref`, `plugin_family`,
+  `host_host_start` and `host_credentialed_scan`. Host properties have the prefix `host_`; repeated elements are joined
+  with `, ` as `cve` is; the extra columns are sorted by name and depend on the fields the scan has. The fetcher reads
+  the file twice, the first time for the field names only. The naming rules are in the fetcher's README. Each host
+  property repeats on every row of its host, so a scan with many properties per host (patch summaries, netstat
+  entries) can give a CSV several times its old size, and a scan that fit the 512 MB upload limit at 0.1.0 can exceed
+  it. The fetcher now stops once the CSV passes that limit, writes no report and fails with `bad_config`; split such a
+  scan in Tenable.
+
+### Fixed
+
+- **Okta authenticators 0.1.1, passwordless authentication 0.1.1, suspicious activity 0.1.1, and automated account management 0.1.1** call the management API paths Okta documents. App sign-in policies come from each application's `accessPolicy` link and `GET /api/v1/policies?type=ACCESS_POLICY`, not `GET /api/v1/apps/{id}/policies`. Authenticator enrollment is `MFA_ENROLL`. ThreatInsight is `GET /api/v1/threats/configuration`. Workflows registered as event hooks are `GET /api/v1/eventHooks?category=FLOW`. Policy simulation sends `appInstance` and `policyContext`. An app with no sign-in policy is no longer a failed run. Phishing-resistant enrollment is read from the policy's `settings.authenticators`, where Okta puts `webauthn` and `security_key`.
+
+- **Azure Monitor alert rules 0.5.2 and Activity Log Alerts 0.6.1** read a list page that omits its `value`
+  array, or returns a null or non-array `value`, as a failed read, on the first page or a later one. Processing
+  rules then report unknown suppression; the alert rule lists (alert rules only) and the action group list (both
+  fetchers) are reported as not read, and the run fails, instead of counting zero. A page with an empty `value`
+  array still counts as zero.
+
+## [0.9.0-beta] - 2026-12-04
 ### Breaking
 
 - **`tenable_vuln_scan` 0.3.0 connects to the FedRAMP platform by default.** The default `api_base_url` is now
@@ -41,6 +86,48 @@ schemas and the `paramify` CLI — not the internal code.
   every host.
 
 ### Added
+
+- **`aws_iam_role_detail` 0.1.0: one named IAM role in depth.** Reads a single role named by the manifest target
+  (bare role name or full role ARN) and records its creation date, last activity, ARN, maximum session duration,
+  trust policy, permissions boundary and tags, with every attached managed policy and inline policy resolved down to
+  its permission statements. It is the one AWS fetcher whose target names a resource rather than a scope: the role is
+  part of the output filename, so several roles in one account do not overwrite each other. A role the account does
+  not hold fails as `bad_config`, not as a flaky API, so the operator fixes the target rather than retrying. An empty
+  policy list means the role carries none; a null list means the call that would have filled it failed, and the run is
+  marked failed — least privilege is never inferred from a read that did not answer. Eight validators ship with it
+  (`validators/aws/iam_role_*`), covering wildcard trust principals, admin-equivalent grants, external-id confused
+  deputy protection, unresolved policy documents and 90-day role usage.
+- **Istio encryption coverage with deployment-supplied exceptions.** Preserve raw workload enrollment
+  and port policy observations and evaluate exact, optional exceptions supplied by the deployment owner.
+- **Pattern lists and target fields take `${env:VAR}`, so a manifest can name no resource.** Values that identify
+  an environment, such as subscription ids, resource groups and tags, can live in `.env`, and the manifest is safe
+  to publish.
+  - A pattern list (`type: patterns`, such as `resource_exclusions`), at platform or entry level, can be one
+    `${env:VAR}` as its whole value. The variable holds the patterns comma-separated, in the same grammar, and the
+    run checks them with the same rules before handing the fetcher the same string as before. Fetcher versions don't
+    change. A list that mixes patterns and references is refused, and so is a reference inside a pattern.
+  - A string target field can be `${env:VAR}`, read at run time and used exactly as a literal value: in the
+    fetcher's environment, the target label and the evidence metadata.
+  - A pattern list whose variable is unset, empty or `none` has no patterns, like an empty list, and an entry's own
+    still replaces the platform's. `validate` and the run each note which, such as
+    `resource_exclusions: no patterns (${env:VAR} is unset)`. A variable that never arrives (a missing CI secret, an
+    unset compose variable) runs with no patterns, so each evidence envelope also records the state in the new
+    `metadata.config_patterns_unread`, such as `{"resource_exclusions": "unset"}`, with `none` for no patterns on
+    purpose. The key is additive and `schema_version` stays 1.0. `paramify env --write` writes a pattern list's
+    variable commented out. An unset or empty target variable fails that target. Neither may read a
+    secret's variable.
+  - `validate`, `doctor`, the `manifest` commands, the manifest list, the update check and the TUI read `.env` as
+    `run` does. A value later
+    cleared in `.env` stops applying at the next check, even in a TUI session left open. `validate` also notes how
+    many patterns each referenced list holds, and which variables target values come from.
+  - `paramify validate --structure` checks a manifest without its values, such as one shared without its `.env`:
+    it reads no `.env` and no variable, so an unset reference isn't an error, but a malformed or partial reference, a
+    mixed list and a secret's or credential-like variable still are. With `--online`, it still reads the API token,
+    `.env` included. Without the flag, `validate` is as strict as before.
+  - `metadata.config_patterns` gives a pattern read from a reference the source `env`.
+  - `paramify manifest exclude` and `unexclude` refuse a referenced list and point to `.env`; the TUI shows one
+    read-only, with its variable. `describe` says a pattern list or string target field takes a reference.
+  - The values stay out of the manifest, but run logs and evidence metadata still show them.
 - **`azure_asset_inventory` and `azure_defender_vulnerability_report`: an Azure inventory and scan-report pair.** Both
   use `id_scheme: azure-resource-id`, so Paramify can link each Defender vulnerability finding to its Inventory item.
   - `azure_asset_inventory` (`kind: inventory`) lists every Resource Graph resource in a subscription, one record each
@@ -102,6 +189,14 @@ schemas and the `paramify` CLI — not the internal code.
   stays a row: the three alert reports put GitHub's state, dismissal reason and dismissal date in the `State`,
   `Dismissed Reason` and `Dismissed At` columns. The row ID does not change, and the intake preset decides whether
   to skip these rows or to map them as risk-accepted. See `fetchers/github/README.md#alert-reports`.
+- **`azure_aks_cluster_configuration` 0.8.0 shows the custom CA trust anchors on AKS nodes.** Each cluster lists the
+  custom CA certificates AKS installs into its nodes' trust store (`securityProfile.customCATrustCertificates`), each
+  by SHA-256 fingerprint with its subject, issuer and expiry. With `approved_trust_anchors`
+  (`AZURE_AKS_APPROVED_TRUST_ANCHORS`: SHA-256 fingerprints, or `none` to approve no custom CA at all), the summary
+  lists the readable ones not approved and counts the clusters that have one; unset, those fields read null. A
+  certificate that cannot be parsed is not judged: `clusters_with_unverified_trust_anchor` counts the clusters that
+  have one. It also counts a cluster for which Azure returned no `securityProfile`, whose empty custom CA list can't
+  be confirmed; such a cluster reads `custom_ca_trust_read: false`. Only public certificate details are kept.
 - **Kubernetes Keycloak bootstrap evidence.** Reads a named Keycloak StatefulSet and its selected Pods
   for bootstrap wiring, rollout, and init completion. Deployments that mirror images at admission can configure the
   exact original template image and approved runtime digest so a registry rewrite does not mask a valid bootstrap.
@@ -202,6 +297,14 @@ schemas and the `paramify` CLI — not the internal code.
   0.8.0; `azure_front_door_origins` 0.8.3 → 0.9.0.
 
 ### Fixed
+- **Istio encryption coverage** requires a STRICT mesh default and current Kubernetes controller
+  UIDs before approving workload exceptions. The collection summary follows the raw assessment so
+  text Validators can distinguish it from similarly named fields in nested configuration.
+
+- **Azure Monitor alert rules 0.5.1.** Always attempt the processing-rule read. The artifact still reports provider registration. A refused list leaves suppression unknown instead of treating the list as empty.
+- **Sentinel incident completeness** (`azure_sentinel_incidents` 0.4.1) compares ARM and Log Analytics incident IDs
+  over the shared retained window, ending one hour before collection for ingestion. Recent ARM incidents still appear
+  in the evidence and those awaiting history are counted separately.
 - **`azure_dns_resolver_policy` 0.2.0 takes `resource_inclusions` and `tag:` patterns, like every other Azure
   fetcher with `resource_exclusions`.** It merged after the change that added them to the others, so a platform-wide
   `resource_inclusions` did not reach it and `paramify manifest exclude azure …` refused every pattern.
@@ -314,6 +417,9 @@ schemas and the `paramify` CLI — not the internal code.
   `tagged_items_*` fields.
 
 ### Changed
+- **The installer gives the newest release, not `main`.** `install.sh` clones the
+  newest `vX.Y.Z` tag from v0.7.0-beta on. If the repo has no such tag, it clones
+  `main` as before. `PARAMIFY_REF=main` or `paramify update --to main` follows `main`.
 - **The upload reports batches that wait in line.** Paramify 1.82 approves a batch only after it approves every
   earlier batch on the same channel. When the evidence set has no channel, the line is the evidence set. A batch that
   waits reads `SUBMITTED`, also when its mode is `SUBMISSION`. A rejected batch holds the line too. Before, the
@@ -7041,7 +7147,8 @@ change before 1.0 (see [`docs/versioning.md`](https://github.com/paramify/parami
 - TUI restyled — border titles, status pills, denser controls, and hatched empty
   states.
 
-[Unreleased]: https://github.com/paramify/paramify-fetchers/compare/v0.8.0-beta...HEAD
+[Unreleased]: https://github.com/paramify/paramify-fetchers/compare/v0.9.0-beta...HEAD
+[0.9.0-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.8.0-beta...v0.9.0-beta
 [0.8.0-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.7.0-beta...v0.8.0-beta
 [0.7.0-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.6.0-beta...v0.7.0-beta
 [0.6.0-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.5.1-beta...v0.6.0-beta

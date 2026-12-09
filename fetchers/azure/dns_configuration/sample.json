@@ -1,0 +1,194 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "azure_dns_configuration",
+  "fetcher_version": "0.6.0",
+  "source": "live",
+  "captured_on": "2026-12-07",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.private_zones[]",
+      "records": 7,
+      "fields": {
+        "id": 7,
+        "name": 7,
+        "number_of_record_sets": 7,
+        "number_of_virtual_network_links": 7,
+        "number_of_virtual_network_links_with_registration": 7,
+        "provisioning_state": 7,
+        "resource_group": 7,
+        "tags": 7,
+        "virtual_network_links": 7
+      }
+    },
+    {
+      "path": "results.private_zones[].virtual_network_links[]",
+      "records": 12,
+      "fields": {
+        "id": 12,
+        "name": 12,
+        "provisioning_state": 12,
+        "registration_enabled": 12,
+        "resolution_policy": 10,
+        "virtual_network_id": 12,
+        "virtual_network_link_state": 12,
+        "virtual_network_name": 12
+      }
+    },
+    {
+      "path": "results.public_zones[]",
+      "records": 1,
+      "fields": {
+        "delegation_signer_records": 1,
+        "dnssec_enabled": 1,
+        "dnssec_provisioning_state": 0,
+        "dnssec_signing_keys": 0,
+        "id": 1,
+        "name": 1,
+        "name_servers": 1,
+        "number_of_record_sets": 1,
+        "record_sets": 1,
+        "resource_group": 1,
+        "tags": 1,
+        "zone_type": 1
+      }
+    },
+    {
+      "path": "results.public_zones[].record_sets[]",
+      "records": 5,
+      "fields": {
+        "alias_target_resource_id": 0,
+        "alias_target_type": 0,
+        "failover_method": 1,
+        "fqdn": 5,
+        "name": 5,
+        "provisioning_state": 5,
+        "same_zone_target": 0,
+        "targets": 5,
+        "ttl": 5,
+        "type": 5
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "datetime": "2026-12-07T02:06:37Z",
+      "environment": "staging",
+      "partial_failure": false,
+      "subscription_id": "00000000-0000-4000-8000-111111111111",
+      "subscription_source": "target"
+    },
+    "results": {
+      "excluded": [],
+      "private_zones": [
+        {
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-tier3-rg/providers/Microsoft.Network/privateDnsZones/privatelink.blob.core.usgovcloudapi.net",
+          "name": "privatelink.blob.core.usgovcloudapi.net",
+          "number_of_record_sets": 5,
+          "number_of_virtual_network_links": 2,
+          "number_of_virtual_network_links_with_registration": 0,
+          "provisioning_state": "Succeeded",
+          "resource_group": "staging-example-tier3-rg",
+          "tags": {
+            "App": "example",
+            "Component": "example-workload",
+            "DeploymentType": "example",
+            "Owner": "example-example"
+          },
+          "virtual_network_links": [
+            {
+              "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-tier3-rg/providers/Microsoft.Network/privateDnsZones/privatelink.blob.core.usgovcloudapi.net/virtualNetworkLinks/privatelink.blob.core.usgovcloudapi.net",
+              "name": "privatelink.blob.core.usgovcloudapi.net",
+              "provisioning_state": "Succeeded",
+              "registration_enabled": false,
+              "resolution_policy": "Default",
+              "virtual_network_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-tier3-rg/providers/Microsoft.Network/virtualNetworks/tier3-vnet",
+              "virtual_network_link_state": "Completed",
+              "virtual_network_name": "tier3-vnet"
+            }
+          ]
+        }
+      ],
+      "provider_registration_status": "registered",
+      "public_zones": [
+        {
+          "delegation_signer_records": 0,
+          "dnssec_enabled": false,
+          "dnssec_provisioning_state": null,
+          "dnssec_signing_keys": [],
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/example-tfstate-staging/providers/Microsoft.Network/dnszones/example",
+          "name": "example",
+          "name_servers": [
+            "ns1-38.azuregov-dns.us.",
+            "ns2-38.azuregov-dns.us.",
+            "ns3-38.azuregov-dns.us."
+          ],
+          "number_of_record_sets": 5,
+          "record_sets": [
+            {
+              "alias_target_resource_id": null,
+              "alias_target_type": null,
+              "failover_method": null,
+              "fqdn": "example.",
+              "name": "@",
+              "provisioning_state": "Succeeded",
+              "same_zone_target": null,
+              "targets": [
+                "ns1-38.azuregov-dns.us.",
+                "ns2-38.azuregov-dns.us.",
+                "ns3-38.azuregov-dns.us."
+              ],
+              "ttl": 172800,
+              "type": "NS"
+            }
+          ],
+          "resource_group": "example-tfstate-staging",
+          "tags": {
+            "Owner": "example"
+          },
+          "zone_type": "Public"
+        }
+      ]
+    },
+    "summary": {
+      "auto_registration_links": 0,
+      "dnssec_disabled_public_zones": 1,
+      "dnssec_enabled_public_zones": 0,
+      "dnssec_percentage": 0,
+      "dnssec_unknown_public_zones": 0,
+      "excluded_private_dns_zones": 0,
+      "excluded_public_dns_zones": 0,
+      "excluded_record_sets": 0,
+      "in_scope_private_dns_zones": 7,
+      "in_scope_public_dns_zones": 1,
+      "in_scope_record_sets": 5,
+      "private_zones_without_links": 0,
+      "provider_registration_status": "registered",
+      "public_alias_record_sets": 0,
+      "public_endpoint_record_sets": 1,
+      "public_endpoint_record_sets_by_failover_method": {
+        "cdn": 0,
+        "front_door": 0,
+        "record_update": 1,
+        "traffic_manager": 0
+      },
+      "public_endpoint_record_sets_empty": 0,
+      "public_record_sets_by_type": {
+        "A": 1,
+        "NS": 1,
+        "SOA": 1,
+        "TXT": 2
+      },
+      "public_zones_record_sets_unread": 0,
+      "resource_exclusion_patterns": [],
+      "resource_exclusion_patterns_unmatched": [],
+      "scope_exclusion_patterns": [],
+      "scope_exclusion_patterns_unmatched": [],
+      "total_private_zone_virtual_network_links": 12,
+      "total_private_zones": 7,
+      "total_public_record_sets": 5,
+      "total_public_zones": 1
+    }
+  }
+}
