@@ -1,0 +1,25 @@
+validator: servicenow_cmdb_inventory_non_empty
+cases:
+  - name: group_has_cis
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0},"payload":{"result":{"group":{"membership_partial":false},"total":647,"by_class":[{"class":"cmdb_ci_server","count":600}]}}}'
+
+  - name: total_sent_as_string
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0},"payload":{"result":{"group":{"membership_partial":"false"},"total":"647","by_class":[]}}}'
+
+  - name: total_is_zero
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"result":{"group":{"membership_partial":false},"total":0,"by_class":[]}}}'
+
+  - name: total_is_null
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"result":{"group":{"membership_partial":false},"total":null,"by_class":[]}}}'
+
+  - name: total_key_renamed
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"result":{"group":{"membership_partial":false},"ci_count":647,"by_class":[]}}}'
+
+  - name: ten_times_larger
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0},"payload":{"result":{"group":{"membership_partial":false},"total":6470,"by_class":[]}}}'

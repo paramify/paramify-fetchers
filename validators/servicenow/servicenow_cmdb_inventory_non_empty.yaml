@@ -1,0 +1,25 @@
+key: servicenow_cmdb_inventory_non_empty
+name: ServiceNow CMDB Group Has CIs
+type: AUTOMATED
+role: completeness
+statement: >-
+  The ServiceNow CMDB summary endpoint reports a total of at least one CI in the
+  configured CMDB group. Supports KSI-PIY-GIV. Does not show that the group
+  covers every information resource in the boundary, that the CIs are accurate
+  or current, or that the membership read was complete (see
+  servicenow_cmdb_membership_complete). Fails when the total is 0, null or
+  missing. Does not check whether the collection run succeeded.
+
+# The endpoint may send the count as a number or as a string; both are read.
+regex: '"total":\s*"?(?<total>[1-9][0-9]*)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }   # total
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-SERVICENOW-CMDB-SUMMARY
