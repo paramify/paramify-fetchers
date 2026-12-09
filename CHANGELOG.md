@@ -12,6 +12,12 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`servicenow_cmdb_summary` 0.1.0 and two validators on it.** The fetcher pulls a CMDB group CI count summary
+  from a ServiceNow Paramify Evidence Scripted REST endpoint and writes the JSON response as evidence: the group,
+  its total CI count, whether the group membership read was partial, and the count per CI class. The full endpoint
+  URL comes from `SERVICENOW_CMDB_SUMMARY_API_URL`, so the fetcher works on any instance. Maps to `KSI-PIY-GIV`.
+  `servicenow_cmdb_inventory_non_empty` requires a total of 1 or more, and `servicenow_cmdb_membership_complete`
+  requires `membership_partial` to be false.
 - **`aws_codecommit_repositories` 0.1.0 (beta) lists every CodeCommit repository in the region.** Each row holds the
   repository's ID, ARN, description, default branch, clone URLs, KMS key and dates, read 25 repositories per
   `batch-get-repositories` call. A repository whose details cannot be read, for example because its KMS key is

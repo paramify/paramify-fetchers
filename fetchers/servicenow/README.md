@@ -1,6 +1,6 @@
 # ServiceNow Fetchers
 
-Three fetchers pull evidence from ServiceNow REST APIs using basic auth with a
+Four fetchers pull evidence from ServiceNow REST APIs using basic auth with a
 shared service-account credential.
 
 Each fetcher takes the **full endpoint URL**, path included. The path is not
@@ -52,6 +52,12 @@ declares its endpoint. The engine does the request and the checks. See
 |---|---|---|
 | `last_run` | No | Watermark timestamp in `YYYY-MM-DD HH:MM:SS` format, sent as `sysparm_last_run`. When set, the API returns only reports modified since that time. Omit for a full pull. |
 
+### `servicenow_cmdb_summary`
+
+| Variable | Required | Description |
+|---|---|---|
+| `SERVICENOW_CMDB_SUMMARY_API_URL` | Yes | Full URL of the CMDB group summary endpoint, e.g. `https://<instance>.service-now.com/api/<scope>/cmdb_export/groups/default/summary` |
+
 `last_run` is manifest **config**, not a secret — a timestamp is not a
 credential, and declaring it as an optional secret made it impossible to omit
 (the runner honors `required: false` on a secret only when the manifest leaves
@@ -73,11 +79,12 @@ meaningfully assert against.
 | `servicenow_cases` | `$EVIDENCE_DIR/servicenow_cases.json` |
 | `servicenow_changes` | `$EVIDENCE_DIR/servicenow_changes.json` |
 | `servicenow_after_action_reports` | `$EVIDENCE_DIR/servicenow_after_action_reports.json` |
+| `servicenow_cmdb_summary` | `$EVIDENCE_DIR/servicenow_cmdb_summary.json` |
 
-`servicenow_cases` and `servicenow_changes` write the JSON response from the API without changing its
+`servicenow_cases`, `servicenow_changes`, and `servicenow_cmdb_summary` write the JSON response from the API without changing its
 content. The runner wraps each file in an evidence envelope.
 
-A run of either of these two fails, and writes no evidence file, when:
+A run of any of these three fails, and writes no evidence file, when:
 
 | Condition | Failure code |
 |---|---|
@@ -122,6 +129,11 @@ run:
       username: ${env:SERVICENOW_USERNAME}
       password: ${env:SERVICENOW_PASSWORD}
       api_url: ${env:SERVICENOW_AFTER_ACTION_REPORTS_API_URL}
+  - use: servicenow_cmdb_summary
+    secrets:
+      username: ${env:SERVICENOW_USERNAME}
+      password: ${env:SERVICENOW_PASSWORD}
+      api_url: ${env:SERVICENOW_CMDB_SUMMARY_API_URL}
 ```
 
 The framework is secret-source-agnostic: populate the runner's environment by
