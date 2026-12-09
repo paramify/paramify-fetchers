@@ -1,0 +1,72 @@
+name: aws_rds_auto_minor_upgrade
+version: 0.1.0
+status: beta
+description: Reports whether every RDS instance and Aurora cluster has automatic minor version upgrade enabled and a preferred maintenance window set.
+category: aws
+
+supports_targets: true
+
+runtime:
+  type: bash
+  entry: fetcher.sh
+
+output:
+  type: json
+  path: aws_rds_auto_minor_upgrade.json
+  aggregation: per_target
+
+target_schema:
+  region:
+    type: string
+    required: false
+    env: AWS_DEFAULT_REGION
+    description: AWS region to collect from.
+  profile:
+    type: string
+    required: false
+    env: AWS_PROFILE
+    description: AWS named profile (credentials resolved from ~/.aws / SSO).
+
+secrets: []
+
+config_schema:
+  exclude_identifiers:
+    type: string
+    required: false
+    env: RDS_EXCLUDE_IDENTIFIERS
+    description: >-
+      Comma-separated DB instance and cluster identifiers to leave out of the
+      summary counts. An excluded resource keeps its row, marked excluded, so
+      the exception stays visible in the evidence rather than disappearing.
+
+ksis:
+  - KSI-SVC-EIS
+
+evidence_set:
+  reference_id: EVD-RDS-AUTO-MINOR-UPGRADE
+  name: RDS Automatic Minor Version Upgrade
+  instructions: |
+    Script: aws/rds_auto_minor_upgrade/fetcher.sh
+
+    Access: sts:GetCallerIdentity, rds:DescribeDBInstances and rds:DescribeDBClusters. Read-only; the fetcher makes no write call.
+
+    Commands Executed:
+    - aws sts get-caller-identity — record the account the evidence was collected from
+    - aws rds describe-db-instances — read each DB instance's engine, engine version, AutoMinorVersionUpgrade flag and PreferredMaintenanceWindow
+    - aws rds describe-db-clusters — read the same fields for each Aurora and Multi-AZ DB cluster
+
+    Output: aws_rds_auto_minor_upgrade_<profile>_<region>.json — one row per DB instance and one per DB cluster, each with its identifier, kind (instance or cluster), engine, engine version, auto-minor-upgrade flag, preferred maintenance window, the cluster it belongs to when it is a cluster member, and whether the exclude_identifiers setting left it out of the counts. A resource whose API response carries no AutoMinorVersionUpgrade field records null rather than false, so an absent field cannot be read as a disabled setting. This fetcher proves the setting only; whether the engine version is actually current is aws_rds_pending_maintenance. metadata.partial_failure and metadata.api_failures list any call that failed.
+
+    Summary fields:
+
+    Is automatic minor version upgrade enabled everywhere?
+    - total — Number of in-scope DB instances and clusters found, not counting excluded ones
+    - auto_minor_upgrade_enabled — Number of in-scope resources whose AutoMinorVersionUpgrade is true
+    - missing_auto_minor_upgrade — Identifiers of in-scope resources whose AutoMinorVersionUpgrade is false
+    - auto_minor_upgrade_unknown — Identifiers of in-scope resources whose response carried no AutoMinorVersionUpgrade field at all
+
+    Does every resource have a maintenance window to apply upgrades in?
+    - missing_maintenance_window — Identifiers of in-scope resources with no PreferredMaintenanceWindow set
+
+    What was deliberately left out?
+    - excluded — Identifiers left out of every count above by the exclude_identifiers setting
