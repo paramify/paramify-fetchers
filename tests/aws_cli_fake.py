@@ -50,19 +50,26 @@ IDENTITY_RULE = {"match": ["sts get-caller-identity"], "body": IDENTITY}
 
 @dataclass
 class Run:
-    """One fetcher run: its process, the evidence it wrote, the calls it made."""
+    """One fetcher run: its process, the evidence it wrote, the calls it made.
+
+    `evidence` and `path` are None only for a run that bailed out before
+    collection (a bad config value), which a test asks for with
+    expect_evidence=False.
+    """
     proc: subprocess.CompletedProcess
-    evidence: dict[str, Any]
+    evidence: dict[str, Any] | None
     calls: list[str]
     status: dict[str, Any] | None
-    path: Path
+    path: Path | None
 
     @property
     def summary(self) -> dict[str, Any]:
+        assert self.evidence is not None, "the run wrote no evidence file"
         return self.evidence["summary"]
 
     @property
     def metadata(self) -> dict[str, Any]:
+        assert self.evidence is not None, "the run wrote no evidence file"
         return self.evidence["metadata"]
 
     def called(self, fragment: str) -> bool:
@@ -75,6 +82,7 @@ def run_fetcher(
     rules: list[dict],
     env: dict[str, str] | None = None,
     region: str = "us-gov-west-1",
+    expect_evidence: bool = True,
 ) -> Run:
     """Run fetchers/aws/<fetcher>/fetcher.sh against the fake CLI in tmp_path.
 
@@ -108,10 +116,13 @@ def run_fetcher(
     proc = subprocess.run(
         ["bash", str(script)], cwd=tmp_path, env=environ, capture_output=True, text=True
     )
-    (out,) = evidence_dir.glob("*.json")
+    written = sorted(evidence_dir.glob("*.json")) if evidence_dir.exists() else []
+    if expect_evidence:
+        assert len(written) == 1, f"expected one evidence file, got {[p.name for p in written]}"
+    out = written[0] if written else None
     return Run(
         proc=proc,
-        evidence=json.loads(out.read_text()),
+        evidence=json.loads(out.read_text()) if out else None,
         calls=log.read_text().splitlines(),
         status=json.loads(status_file.read_text()) if status_file.exists() else None,
         path=out,
