@@ -12,6 +12,10 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`azure_managed_identity_configuration` 0.5.0 preserves exact role permissions.** Assignment rows
+  include their ARM assignment ID, the resolved role definition ID, and the permission blocks
+  read for that definition in the same run. Unavailable permissions remain null.
+
 - **`aws_codecommit_repositories` 0.1.0 (beta) lists every CodeCommit repository in the region.** Each row holds the
   repository's ID, ARN, description, default branch, clone URLs, KMS key and dates, read 25 repositories per
   `batch-get-repositories` call. A repository whose details cannot be read, for example because its KMS key is

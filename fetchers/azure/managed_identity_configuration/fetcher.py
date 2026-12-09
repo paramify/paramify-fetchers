@@ -157,17 +157,28 @@ def grants(permissions: list, operation: str, data: bool = False) -> bool:
     )
 
 
-def role_capabilities(role_definition) -> dict:
-    """What a role definition lets its holder do, worked out from its permissions, not its name."""
-    permissions = [
+def project_role_definition(definition) -> dict:
+    """Keep the permission blocks read from ARM alongside their derived capabilities."""
+    raw_permissions = model_attr(definition, "permissions")
+    permissions = None if raw_permissions is None else [
         {
             "actions": model_attr(p, "actions") or [],
             "not_actions": model_attr(p, "not_actions") or [],
             "data_actions": model_attr(p, "data_actions") or [],
             "not_data_actions": model_attr(p, "not_data_actions") or [],
         }
-        for p in model_attr(role_definition, "permissions") or []
+        for p in raw_permissions
     ]
+    return {
+        "id": model_attr(definition, "id"),
+        "name": model_attr(definition, "role_name"),
+        "permissions": permissions,
+        "capabilities": role_capabilities(permissions or []),
+    }
+
+
+def role_capabilities(permissions: list) -> dict:
+    """Determine what the permission blocks let a role holder do."""
     return {
         "full_control": any("*" in block["actions"] for block in permissions),
         "can_grant_access": grants(permissions, GRANT_ACCESS_OPERATION),
@@ -236,15 +247,18 @@ def resource_identities(row: dict) -> dict:
 
 
 def project_role_assignment(assignment, roles: dict) -> dict:
-    """`roles` maps a role definition GUID to {"name", "capabilities"}."""
+    """`roles` maps a role definition GUID to the definition read in this run."""
     role_id = model_attr(assignment, "role_definition_id")
     role = roles.get(basename(role_id or "").lower())
     scope = model_attr(assignment, "scope")
     caps = role["capabilities"] if role else {c: None for c in CAPABILITIES}
     name = role["name"] if role else None
     return {
+        "assignment_id": model_attr(assignment, "id"),
         "principal_id": model_attr(assignment, "principal_id"),
         "role_definition_id": role_id,
+        "resolved_role_definition_id": role["id"] if role else None,
+        "role_definition_permissions": role["permissions"] if role else None,
         "role_name": name,
         "role_resolved": role is not None,
         "scope": scope,
@@ -564,10 +578,7 @@ def collect(subscription_id, cred, collector: Collector, exclusions: ResourceExc
 
     def _roles():
         roles = {
-            basename(model_attr(d, "id") or "").lower(): {
-                "name": model_attr(d, "role_name"),
-                "capabilities": role_capabilities(d),
-            }
+            basename(model_attr(d, "id") or "").lower(): project_role_definition(d)
             for d in authorization.role_definitions.list(scope=f"/subscriptions/{subscription_id}")
         }
         by_principal: dict = {}
