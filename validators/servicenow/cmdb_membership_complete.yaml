@@ -1,0 +1,22 @@
+key: cmdb_membership_complete
+name: CMDB Group Membership Complete
+type: AUTOMATED
+role: configuration
+statement: >-
+  The CMDB group membership query completed fully (membership_partial is false),
+  proving the generated inventory is not truncated (KSI-PIY-GIV). Does NOT
+  assert the CIs themselves are accurate — only that the group enumeration
+  finished without being cut short.
+
+regex: '"membership_partial":\s*(?<membership_partial>true|false)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS false
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "false" }
+
+evidence_sets:
+  - EVD-SERVICENOW-CMDB-SUMMARY

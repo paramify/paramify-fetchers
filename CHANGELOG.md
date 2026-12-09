@@ -10,6 +10,15 @@ schemas and the `paramify` CLI — not the internal code.
 
 ## [Unreleased]
 
+### Added
+
+- **`servicenow_cmdb_summary`** pulls a CMDB group CI count summary from a
+  ServiceNow Paramify Evidence Scripted REST endpoint and writes the JSON
+  response as evidence. The endpoint returns the group name, total CI count,
+  membership completeness flag, and a per-class breakdown. The full endpoint URL
+  is supplied via `SERVICENOW_CMDB_SUMMARY_API_URL`, so the fetcher works across
+  any ServiceNow instance. Maps to `KSI-PIY-GIV`.
+
 ### Fixed
 
 - **Azure Monitor alert rules 0.5.2 and Activity Log Alerts 0.6.1** read a list page that omits its `value`
