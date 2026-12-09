@@ -11,7 +11,7 @@ The framework is secret-source-agnostic; .env is one path among many.
 
 import os
 import re
-from typing import Dict, Optional
+from typing import Dict, Mapping, Optional
 
 _ENV_REF_PATTERN = re.compile(r"^\$\{env:([A-Z_][A-Z0-9_]*)\}$")
 
@@ -40,8 +40,9 @@ class UnsetSecretError(SecretResolutionError):
         self.env_var = env_var
 
 
-def resolve(value: str) -> str:
-    """Resolve a ${env:VAR_NAME} reference. Plain strings pass through unchanged.
+def resolve(value: str, environ: Optional[Mapping[str, str]] = None) -> str:
+    """Resolve a ${env:VAR_NAME} reference against `environ` (default
+    os.environ). Plain strings pass through unchanged.
 
     Raises SecretResolutionError if the referenced env var is unset or empty.
     """
@@ -64,7 +65,7 @@ def resolve(value: str) -> str:
             )
         return value
     env_var = m.group(1)
-    resolved = os.environ.get(env_var, "")
+    resolved = (os.environ if environ is None else environ).get(env_var, "")
     if not resolved:
         raise UnsetSecretError(
             env_var,
@@ -94,3 +95,24 @@ def env_var_name(value) -> Optional[str]:
 def is_env_ref_attempt(value) -> bool:
     """True if the value opens with the reference sigil, well-formed or not."""
     return isinstance(value, str) and bool(_ENV_REF_ATTEMPT.match(value.strip()))
+
+
+def is_partial_env_ref(value) -> bool:
+    """True if the reference sigil appears in the value anywhere but at its start."""
+    return isinstance(value, str) and "${env:" in value and not is_env_ref_attempt(value)
+
+
+def view_runtime_value(field: Optional[dict]):
+    """The value the runner uses for one api.effective_config() field, which shows a reference as written: the
+    reference resolved when it is the value, "" for a pattern list's reference holding no patterns, None when the
+    runner refuses the field, else the value itself."""
+    if not field or field.get("reference_state") == "invalid":
+        return None
+    if field.get("no_patterns"):
+        return ""
+    if field.get("value_from_env"):
+        try:
+            return resolve(field["value"])
+        except SecretResolutionError:
+            return None
+    return field.get("value")

@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Azure Application Gateway listeners with their protocol, redirect behaviour and effective TLS policy."""
 
+import fnmatch
 import logging
+import os
 import sys
 from pathlib import Path
 
@@ -20,6 +22,7 @@ from app_gateway import (  # noqa: E402
     run_fetcher,
 )
 from azure_common import Collector, basename, model_attr  # noqa: E402
+from resource_exclusions import ResourceExclusions  # noqa: E402
 
 logger = logging.getLogger("azure_app_gateway_tls_listeners")
 
@@ -32,6 +35,41 @@ PREDEFINED_MIN_TLS = {
 }
 TLS_ORDER = ("TLSv1_0", "TLSv1_1", "TLSv1_2", "TLSv1_3")
 BELOW_TLS12 = ("TLSv1_0", "TLSv1_1")
+EXPECTED_ENV = "AZURE_APPGW_EXPECTED_LISTENERS"
+EXPECTED_PREFIXES = ("name", "host")
+
+
+def expected_listener_patterns(raw: str | None) -> tuple[list[str] | None, list[str]]:
+    """(patterns, invalid entries) from comma-separated name:<glob> or host:<glob> entries; None when unset."""
+    entries = [e.strip() for e in (raw or "").split(",") if e.strip()]
+    if not entries:
+        return None, []
+    valid = [e for e in entries if e.split(":", 1)[0].lower() in EXPECTED_PREFIXES and e.split(":", 1)[1:] != [""]
+             and ":" in e]
+    return valid, [e for e in entries if e not in valid]
+
+
+def listener_matches(pattern: str, listener: dict) -> bool:
+    """A name: pattern matches the listener's name, a host: pattern any of its host names; globs, without case."""
+    prefix, glob = pattern.split(":", 1)
+    values = [listener.get("name") or ""] if prefix.lower() == "name" else listener.get("host_names") or []
+    return any(fnmatch.fnmatchcase(v.lower(), glob.strip().lower()) for v in values)
+
+
+def expected_listeners(patterns: list[str] | None, listeners: list[dict], listed: bool) -> dict:
+    """Which expected listeners are missing from the in-scope gateways.
+
+    Null while unset; the missing fields are also null when the gateways are unread or an entry is invalid, so a
+    typo can't shrink the list and pass.
+    """
+    if patterns is None:
+        return {"expected_listeners": None, "expected_listeners_missing": None, "expected_listeners_missing_patterns": None}
+    missing = sorted(p for p in patterns if not any(listener_matches(p, li) for li in listeners)) if listed else None
+    return {
+        "expected_listeners": patterns,
+        "expected_listeners_missing": len(missing) if missing is not None else None,
+        "expected_listeners_missing_patterns": missing,
+    }
 
 
 def project_ssl_policy(policy) -> dict | None:
@@ -229,7 +267,27 @@ def summarize(gateways: list[dict], listeners: list[dict]) -> dict:
     }
 
 
-def build(raw_gateways: list, collector: Collector, subscription_id, cred) -> tuple[dict, dict]:
+def split_gateways(raw_gateways: list, exclusions: ResourceExclusions) -> tuple[list, list[dict]]:
+    return exclusions.split(
+        raw_gateways, "application_gateway", resource_id=lambda g: model_attr(g, "id"),
+        location=lambda g: model_attr(g, "location"), resource_group=lambda g: None, name=lambda g: model_attr(g, "name"))
+
+
+def build(raw_gateways: list | None, collector: Collector, subscription_id, cred) -> tuple[dict, dict]:
+    # The completeness check already ran against the full list; listeners follow their gateway.
+    exclusions = ResourceExclusions.from_env()
+    exclusions.record_invalid(collector)
+    # expected_listeners is a target field: the runner sets it per subscription target, so each run checks only
+    # the listeners its own target lists against its own subscription's gateways.
+    patterns, invalid = expected_listener_patterns(os.environ.get(EXPECTED_ENV))
+    for entry in invalid:
+        collector.record(f"config {EXPECTED_ENV}", ValueError(
+            f"{entry!r} is not name:<listener name glob> or host:<host name glob>"))
+    listed = raw_gateways is not None
+    raw_gateways, excluded = split_gateways(raw_gateways or [], exclusions)
+    if not listed:
+        exclusions.mark_unread()
+    exclusions.warn_unmatched(logger)
     gateways, listeners = [], []
     for gateway in raw_gateways:
         records = collector.guard(
@@ -239,7 +297,11 @@ def build(raw_gateways: list, collector: Collector, subscription_id, cred) -> tu
         gateways.append(gateway_record(gateway, records))
     gateways.sort(key=lambda r: arm_id_key(r["id"]))
     listeners.sort(key=lambda r: arm_id_key(r["id"]))
-    return {"application_gateways": gateways, "listeners": listeners}, summarize(gateways, listeners)
+    results = {"application_gateways": gateways, "listeners": listeners, "excluded": excluded}
+    summary = {**summarize(gateways, listeners), **expected_listeners(patterns, listeners, listed and not invalid),
+               **exclusions.summary(excluded, ("application_gateway",), {
+        "application_gateways": len(gateways) if listed else None, "listeners": len(listeners) if listed else None})}
+    return results, summary
 
 
 if __name__ == "__main__":

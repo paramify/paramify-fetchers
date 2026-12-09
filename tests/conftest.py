@@ -27,7 +27,17 @@ Everything here reaches a test as a FIXTURE. pyproject sets
 
 from __future__ import annotations
 
+import asyncio
+import functools
+import importlib.util
+import json
+import os
+import re
+import shutil
+import socket
+import sys
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Dict
 
 import pytest
@@ -40,6 +50,167 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 @pytest.fixture(scope="session")
 def repo_root() -> Path:
     return REPO_ROOT
+
+
+@pytest.fixture(autouse=True)
+def _no_update_check(monkeypatch):
+    """The TUI asks for the update notice on start, and the real check runs `git fetch`
+    in the background and writes .paramify/state.json. Tests never do either; the
+    tests of the check itself clear this (tests/test_update.py)."""
+    monkeypatch.setenv("PARAMIFY_NO_UPDATE_CHECK", "1")
+
+
+@pytest.fixture(autouse=True)
+def _no_upload_yaml_from_the_working_tree(monkeypatch):
+    """Tests never read the user's own `<repo>/upload.yaml`.
+
+    It is the uploader config the TUI and CLI read by default, it is not
+    tracked, and a developer often has one (CI never does). A test that plans an
+    upload with the real repo root as its root would read it and route to the
+    developer's evidence sets. For that root only, act as if there is none; a
+    test that passes its own tmp root still gets the real lookup.
+    """
+    from framework import api
+
+    real = api.default_upload_config
+
+    def default_upload_config(root):
+        if Path(root).resolve() == REPO_ROOT:
+            return None
+        return real(root)
+
+    monkeypatch.setattr(api, "default_upload_config", default_upload_config)
+
+
+@pytest.fixture(autouse=True)
+def _no_dotenv_from_the_working_tree(monkeypatch):
+    """Tests never copy the user's own `<repo>/.env` into os.environ.
+
+    `api.run` and `api.doctor` fill unset variables from `<root>/.env`. A
+    developer's file often holds real tokens (CI never has one), and with the
+    real repo root they would land in os.environ for every later test in the
+    process. For that root only, act as if there is none. The empty assignments
+    a pattern-list reference reads start empty in every test too.
+    """
+    from framework import api, patterns
+
+    monkeypatch.setattr(patterns, "_EMPTY_IN_DOTENV", frozenset())
+    real = api.refresh_env
+
+    def refresh_env(root):
+        if Path(root).resolve() == REPO_ROOT:
+            return []
+        return real(root)
+
+    monkeypatch.setattr(api, "refresh_env", refresh_env)
+
+
+# --------------------------------------------------------------------------- #
+# --fail-on-skip: the tui job's guard against a missing textual passing as skips.
+# --------------------------------------------------------------------------- #
+
+def pytest_addoption(parser):
+    parser.addoption(
+        "--fail-on-skip", action="store_true",
+        help="fail the run if any test or test module is skipped or xfailed",
+    )
+    parser.addoption(
+        "--shard", metavar="I/N", default=None,
+        help="run only shard I of N (1-based) of the collected tests; the tui job's matrix rows",
+    )
+
+
+class _NotRun:
+    """Skipped and xfailed reports, counted here so the gate holds without the terminal reporter."""
+
+    def __init__(self) -> None:
+        self.reports: list = []
+
+    def pytest_runtest_logreport(self, report) -> None:
+        if report.skipped:  # an xfail reports as skipped too
+            self.reports.append(report)
+
+    def pytest_collectreport(self, report) -> None:
+        if report.skipped:
+            self.reports.append(report)
+
+
+def pytest_configure(config):
+    if config.getoption("--shard"):
+        _shard_option(config)  # a bad value fails here, before collection
+    if config.getoption("--fail-on-skip"):
+        config.pluginmanager.register(_NotRun(), "fail-on-skip")
+
+
+def _not_run(config) -> list:
+    plugin = config.pluginmanager.get_plugin("fail-on-skip")
+    return plugin.reports if plugin else []
+
+
+# --------------------------------------------------------------------------- #
+# --shard I/N: the tui job splits its suite over parallel jobs.
+# --------------------------------------------------------------------------- #
+
+def _shard_option(config) -> tuple:
+    raw = config.getoption("--shard")
+    try:
+        index, count = (int(part) for part in raw.split("/"))
+    except ValueError:
+        raise pytest.UsageError(f"--shard takes I/N, like 2/3, not {raw!r}") from None
+    if not 1 <= index <= count:
+        raise pytest.UsageError(f"--shard {raw}: I must be from 1 to N")
+    return index, count
+
+
+def shard_units(nodeids: list, whole_modules: set, count: int) -> list:
+    """Split nodeids into `count` shards of about equal size, the same way on every run.
+
+    A test goes to a shard on its own, except that every test of a module in
+    `whole_modules` goes to the same shard. Largest unit first, each to the
+    shard with the fewest tests so far; ties go to the lowest shard.
+    """
+    units: dict = {}
+    for nodeid in sorted(nodeids):
+        module = nodeid.split("::", 1)[0]
+        units.setdefault(module if module in whole_modules else nodeid, []).append(nodeid)
+    shards: list = [[] for _ in range(count)]
+    for unit in sorted(units.values(), key=len, reverse=True):
+        min(shards, key=len).extend(unit)
+    return shards
+
+
+@pytest.hookimpl(trylast=True)
+def pytest_collection_modifyitems(config, items):
+    """Keep only this shard's tests. Runs after --deselect, so the shards split what is left.
+
+    Every module whose tests take `snap_compare` stays in one shard, so the
+    snapshot plugin sees all of a file's snapshots in the same run. The rest are
+    reported as deselected, not skipped, so --fail-on-skip still holds.
+    """
+    if not config.getoption("--shard"):
+        return
+    index, count = _shard_option(config)
+    whole = {item.nodeid.split("::", 1)[0] for item in items if "snap_compare" in getattr(item, "fixturenames", ())}
+    mine = set(shard_units([item.nodeid for item in items], whole, count)[index - 1])
+    keep = [item for item in items if item.nodeid in mine]
+    dropped = [item for item in items if item.nodeid not in mine]
+    if dropped:
+        config.hook.pytest_deselected(items=dropped)
+    items[:] = keep
+
+
+def pytest_sessionfinish(session, exitstatus):
+    if session.config.getoption("--fail-on-skip") and exitstatus == 0 and _not_run(session.config):
+        session.exitstatus = pytest.ExitCode.TESTS_FAILED
+
+
+def pytest_terminal_summary(terminalreporter, exitstatus, config):
+    if config.getoption("--fail-on-skip") and _not_run(config):
+        terminalreporter.write_line(
+            f"--fail-on-skip: {len(_not_run(config))} skipped or xfailed, so the run fails"
+            " (-rsx lists why)",
+            red=True,
+        )
 
 
 # --------------------------------------------------------------------------- #
@@ -103,6 +274,58 @@ def make_fetcher(tmp_path):
 @pytest.fixture
 def make_result():
     return build_result
+
+
+# --------------------------------------------------------------------------- #
+# Summary fields in the instructions, checked against a summary the code built (docs/authoring_fetcher_guide.md)
+# --------------------------------------------------------------------------- #
+
+# Present only when resource_inclusions or a tag: pattern is set, so a summary without them still matches.
+SCOPE_ONLY_FIELDS = re.compile(
+    r"^(resource_inclusion_patterns(_unmatched)?|not_included_\w+|scope_not_found_resources|scope_unknown_\w+)$")
+
+
+def documented_summary(fetcher: str) -> Dict[str, list[str]]:
+    """Each field under 'Summary fields:' in a fetcher's instructions, with the breakdown values listed below it."""
+    import re
+
+    import yaml
+
+    yaml_path = next(p for root in ("fetchers", "comparators")
+                     if (p := REPO_ROOT / root / fetcher / "fetcher.yaml").exists())
+    text = (yaml.safe_load(yaml_path.read_text()).get("evidence_set") or {}).get("instructions") or ""
+    _, found, section = text.partition("\nSummary fields:\n")
+    assert found, f"{fetcher}: the instructions have no 'Summary fields:' section"
+    fields: Dict[str, list[str]] = {}
+    field = None
+    for line in section.splitlines():
+        if m := re.match(r"- (\S+) — ", line):
+            field = m.group(1)
+            fields[field] = []
+        elif field and (m := re.match(r"  - (\S+) \(", line)):
+            fields[field].append(m.group(1))
+    return fields
+
+
+@pytest.fixture(name="documented_summary")
+def documented_summary_fixture():
+    return documented_summary
+
+
+@pytest.fixture
+def assert_summary_documented():
+    """Call as assert_summary_documented("azure/<name>", summary) with a summary holding every field."""
+    def _check(fetcher: str, summary: Dict[str, Any]) -> None:
+        documented = documented_summary(fetcher)
+        problems = [f"not in the instructions: {k}" for k in sorted(set(summary) - set(documented))]
+        problems += [f"in the instructions but not the summary: {k}" for k in sorted(set(documented) - set(summary))
+                     if not SCOPE_ONLY_FIELDS.match(k)]
+        for name, values in documented.items():
+            if values and isinstance(summary.get(name), dict):
+                problems += [f"{name}: value {v!r} is not listed under it" for v in sorted(set(summary[name]) - set(values))]
+                problems += [f"{name}: value {v!r} is listed but not in the summary" for v in sorted(set(values) - set(summary[name]))]
+        assert not problems, f"{fetcher} summary fields vs instructions:\n  " + "\n  ".join(problems)
+    return _check
 
 
 # --------------------------------------------------------------------------- #
@@ -192,3 +415,261 @@ def fake_response():
 def build_fetcher_fn():
     """build_fetcher itself, for a test that needs an explicit path."""
     return build_fetcher
+
+
+# --------------------------------------------------------------------------- #
+# Offline demo workspace (TUI snapshot and e2e tests): demo fetcher only, one pinned run.
+# --------------------------------------------------------------------------- #
+
+DEMO_RUN_ID = "2026-01-01T00-00-00Z"
+# test_tui_layout.py checks that every page also fits 160x50.
+TUI_SIZE = (180, 50)
+
+
+@pytest.fixture(scope="session")
+def tui_size() -> tuple:
+    """The terminal size every TUI snapshot, pilot and pty test runs at."""
+    return TUI_SIZE
+
+
+@pytest.fixture
+def run_tui(tui_size):
+    """Boot the TUI on a manifest at tui_size, await body(app, pilot), return its result."""
+    from framework.tui.app import FetcherApp
+
+    def run(body, manifest, root: Path = REPO_ROOT):
+        async def main():
+            app = FetcherApp(manifest_path=str(manifest), root_override=str(root))
+            async with app.run_test(size=tui_size) as pilot:
+                await pilot.pause()
+                return await body(app, pilot)
+
+        return asyncio.run(main())
+
+    return run
+
+
+@functools.cache
+def _cli():
+    spec = importlib.util.spec_from_file_location("cli_goldens", REPO_ROOT / "tools" / "cli_goldens.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.fixture(scope="session")
+def cli_tools():
+    """tools/cli_goldens.py, for its paramify(), offline_env() and normalise()."""
+    return _cli()
+
+
+def _pin(value: Any, roots: list) -> Any:
+    """Strip run ids, timestamps, durations and the root path from run output."""
+    if isinstance(value, dict):
+        return {k: 0.05 if k == "duration_sec" else _pin(v, roots) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_pin(v, roots) for v in value]
+    if isinstance(value, str):
+        return _cli().normalise(value, [r + "/" for r in roots], root="", run_id=DEMO_RUN_ID,
+                                timestamp="2026-01-01T00:00:00Z", asctime="2026-01-01 00:00:00,000")
+    return value
+
+
+def _offline(mp: pytest.MonkeyPatch) -> None:
+    """No .env and no PARAMIFY_* or AZURE_* values in os.environ, the Paramify names as offline_env() sets them."""
+    # Not offline_env()'s allowlist: pytest plugins keep state in os.environ (TEXTUAL_SNAPSHOT_TEMPDIR).
+    # An earlier load_dotenv() in this process may have copied any .env name into os.environ.
+    cli = _cli()
+    dotenv = cli.dotenv_names()
+    for name in [k for k in os.environ if k.startswith(("PARAMIFY_", "AZURE_")) or k in dotenv]:
+        mp.delenv(name)
+    offline = cli.offline_env()
+    for name in (*cli.PARAMIFY_ENV, "PYTHON_DOTENV_DISABLED"):
+        mp.setenv(name, offline[name])
+
+
+@pytest.fixture(scope="session")
+def _demo_template(tmp_path_factory):
+    from framework import api
+
+    root = tmp_path_factory.mktemp("demo-root")
+    no_cache = shutil.ignore_patterns("__pycache__")
+    # The real package, so `python -m framework.tui` run from this root imports it, not a namespace.
+    (root / "framework").symlink_to(REPO_ROOT / "framework", target_is_directory=True)
+    shutil.copytree(REPO_ROOT / "fetchers" / "demo", root / "fetchers" / "demo", ignore=no_cache)
+    (root / "fetchers" / "_categories").mkdir()
+    shutil.copy(REPO_ROOT / "fetchers" / "_categories" / "demo.yaml", root / "fetchers" / "_categories")
+    (root / "uploaders").symlink_to(REPO_ROOT / "uploaders", target_is_directory=True)
+    (root / "manifests").mkdir()
+    manifest = root / "manifests" / "demo.yaml"
+    shutil.copy(REPO_ROOT / "examples" / "demo.yaml", manifest)
+
+    events: list = []
+    with pytest.MonkeyPatch.context() as mp:
+        _offline(mp)
+        mp.chdir(root)
+        summary = api.run(api.read_manifest(manifest), root, on_event=events.append, manifest_path=manifest)
+    if not summary.get("ok"):
+        pytest.fail(f"the demo run the TUI snapshots and replays use failed: {summary}", pytrace=False)
+
+    roots = sorted({str(root), str(root.resolve())}, key=len, reverse=True)
+    run_dir = next((root / "evidence").glob("run-*"))
+    pinned = run_dir.rename(run_dir.with_name(f"run-{DEMO_RUN_ID}"))
+    for path in pinned.glob("*.json"):
+        path.write_text(json.dumps(_pin(json.loads(path.read_text()), roots), indent=2))
+    return root, _pin(events, roots)
+
+
+@pytest.fixture
+def demo_workspace(_demo_template, tmp_path, monkeypatch):
+    """A fresh, offline copy of the demo root as the cwd; `.run_events` replay its pinned run."""
+    template, events = _demo_template
+    root = tmp_path / "demo"
+    shutil.copytree(template, root, symlinks=True)
+    _offline(monkeypatch)
+    monkeypatch.chdir(root)
+    return SimpleNamespace(root=root, run_events=events)
+
+
+_REFUSED_LOOKUPS = ("getaddrinfo", "gethostbyname", "gethostbyname_ex")
+# sendto and sendmsg send without a connect.
+_REFUSED_SOCKET_METHODS = ("connect", "connect_ex", "sendto", "sendmsg")
+
+# Imported by every Python child a no_network test starts (a fetcher, a launched app),
+# out of reach of the in-process patches.
+_CHILD_NO_NETWORK = """\
+import socket
+
+
+def _refuse(*args, **kwargs):
+    with open({log!r}, "a") as fh:
+        fh.write(repr([a for a in args if not isinstance(a, socket.socket)]) + "\\n")
+    raise OSError("network blocked by tests/conftest.py no_network")
+
+
+for _name in {lookups!r}:
+    setattr(socket, _name, _refuse)
+for _name in {methods!r}:
+    setattr(socket.socket, _name, _refuse)
+"""
+
+
+@pytest.fixture
+def no_network(monkeypatch, tmp_path):
+    """Refuse name lookups, connects, sendto and sendmsg, here and in the Python children
+    the test starts; fail at teardown if any were tried, unless the test removed `.log`."""
+    from framework.runner import executor
+
+    attempts: list = []
+
+    def refuse(*args, **kwargs):
+        where = [a for a in args if not isinstance(a, socket.socket)]
+        attempts.append(where)
+        raise AssertionError(f"test touched the network: {where!r}")
+
+    for name in _REFUSED_LOOKUPS:
+        monkeypatch.setattr(socket, name, refuse)
+    for name in _REFUSED_SOCKET_METHODS:
+        monkeypatch.setattr(socket.socket, name, refuse)
+
+    guard = tmp_path / "no-network"
+    guard.mkdir()
+    log = guard / "attempts.log"
+    (guard / "sitecustomize.py").write_text(_CHILD_NO_NETWORK.format(
+        log=str(log), lookups=_REFUSED_LOOKUPS, methods=_REFUSED_SOCKET_METHODS))
+    # Children given os.environ or offline_env() load the guard from PYTHONPATH.
+    monkeypatch.setenv("PYTHONPATH", os.pathsep.join(filter(None, (str(guard), os.environ.get("PYTHONPATH")))))
+    # A fetcher's env is a whitelist, so add the PYTHONPATH that loads the guard.
+    build_env = executor._build_env
+    monkeypatch.setattr(executor, "_build_env",
+                        lambda *a, **kw: {**build_env(*a, **kw), "PYTHONPATH": str(guard)})
+    yield SimpleNamespace(attempts=attempts, log=log)
+    if log.exists():
+        attempts += log.read_text().splitlines()
+    assert not attempts, f"network attempts (the app may have swallowed the error): {attempts}"
+
+
+FAKE_PARAMIFY_URL = "https://api.example.test"
+
+
+@functools.cache
+def _paramify_fake():
+    spec = importlib.util.spec_from_file_location("paramify_fake", Path(__file__).with_name("paramify_fake.py"))
+    module = importlib.util.module_from_spec(spec)
+    sys.modules.setdefault("paramify_fake", module)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.fixture
+def fake_paramify(monkeypatch):
+    """tests/paramify_fake.py as the workspace every Paramify call reaches (stacks, owners,
+    plan, upload), with a fake upload token. Request it after demo_workspace, which clears the token."""
+    from datetime import date
+
+    from framework.paramify.client import Client
+    from framework.paramify_auth import BASE_URL_ENV, UPLOAD_TOKEN_ENV
+    from framework.paramify import connection as connection_mod
+
+    fake = _paramify_fake().FakeParamify()
+    fake.set_today(date.today())
+    monkeypatch.setenv(UPLOAD_TOKEN_ENV, "fake-token")
+    monkeypatch.setenv(BASE_URL_ENV, FAKE_PARAMIFY_URL)
+    monkeypatch.setattr(connection_mod, "Client", functools.partial(
+        Client, session=fake.session, sleep=lambda _s: None, retry_budget_s=3))
+    return fake
+
+
+@functools.cache
+def _github_fake():
+    spec = importlib.util.spec_from_file_location("github_fake", Path(__file__).with_name("github_fake.py"))
+    module = importlib.util.module_from_spec(spec)
+    sys.modules.setdefault("github_fake", module)
+    spec.loader.exec_module(module)
+    return module
+
+
+@functools.cache
+def _falcon_fake():
+    spec = importlib.util.spec_from_file_location("falcon_fake", Path(__file__).with_name("falcon_fake.py"))
+    module = importlib.util.module_from_spec(spec)
+    sys.modules.setdefault("falcon_fake", module)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.fixture
+def github_report_fake(monkeypatch, tmp_path):
+    """tests/github_fake.py as the organization a GitHub alert report reads: `.run(name, routes, **env)` runs
+    fetchers/github/<name>/fetcher.py against it and returns the exit code, CSV rows, status and calls."""
+    return _github_fake().harness(monkeypatch, tmp_path)
+
+
+@pytest.fixture
+def falcon_fake(monkeypatch, tmp_path):
+    """tests/falcon_fake.py as the Falcon API the shared CrowdStrike client reaches, with the
+    env a CrowdStrike fetcher run needs. Register a handler per path with `.route(path, fn)`."""
+    return _falcon_fake().install(monkeypatch, tmp_path)
+
+
+@pytest.fixture
+def stub_paramify_status(monkeypatch):
+    """Install a fixed api.paramify_status, so a test that opens the Paramify tab
+    never reads a workspace. Call it with token=False for the offline page."""
+
+    def install(token: bool = True, fetchers=None) -> dict:
+        status = {
+            "workspace": {"base_url": "https://app.paramify.com/api/v0", "base_url_source": "default",
+                          "token": token},
+            "fetchers": fetchers if fetchers is not None else [{
+                "name": "demo_hello", "kind": "evidence",
+                "evidence_set": {"reference_id": "EVD-DEMO-HELLO", "name": "Demo", "id": None, "exists": False,
+                                 "artifact_count": 0},
+                "script": None, "validators": [], "pairs": [], "ready": False,
+            }],
+            "capabilities": [], "pipelines_count": 0, "skipped": [], "errors": {},
+        }
+        monkeypatch.setattr("framework.api.paramify_status", lambda *a, **k: status)
+        return status
+
+    return install

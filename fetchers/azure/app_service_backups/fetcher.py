@@ -15,7 +15,7 @@ from dotenv import load_dotenv
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parent / "_shared"))
-from app_service import is_web_app, web_client  # noqa: E402
+from app_service import is_not_authorized, is_web_app, web_client  # noqa: E402
 from azure_common import (  # noqa: E402
     NOT_REGISTERED,
     REGISTRATION_UNKNOWN,
@@ -37,6 +37,7 @@ from azure_common import (  # noqa: E402
     write_evidence,
 )
 from azure_rest import int_config, parse_time, pinned_credential  # noqa: E402
+from resource_exclusions import OUT_OF_SCOPE_REASONS, ResourceExclusions  # noqa: E402
 from resource_graph import query_all, resource_graph_client  # noqa: E402
 
 logger = logging.getLogger("azure_app_service_backups")
@@ -96,10 +97,11 @@ LIMITATIONS = [
 # `kind` is a KQL keyword: projecting `kind = tostring(kind)` fails with ParserFailure (measured).
 SITES_QUERY = (
     "Resources | where type in~ ('microsoft.web/sites', 'microsoft.web/sites/slots')"
-    " | project id = tostring(id), name, kind, type = tolower(type) | order by id asc"
+    " | project id = tostring(id), name, kind, location, type = tolower(type) | order by id asc"
 )
 SITE_TYPE = "microsoft.web/sites"
 SLOT_TYPE = "microsoft.web/sites/slots"
+WEB_APP_KIND, FUNCTION_APP_KIND, SLOT_KIND = "web_app", "function_app", "deployment_slot"
 STORAGE_NAME = re.compile(r"^[a-z0-9]{3,24}$")
 
 # A backup's storage URL carries its SAS token in the query string.
@@ -138,11 +140,6 @@ def storage_destination(url) -> dict:
         "storage_container": segments[0] if segments else None,
         "storage_url": f"{parts.scheme}://{parts.hostname}{parts.path}" if parts.hostname else None,
     }
-
-
-def is_not_authorized(exc: BaseException) -> bool:
-    message = str(exc).lower()
-    return getattr(exc, "status_code", None) == 403 or "authorizationfailed" in message
 
 
 def read_settings() -> dict:
@@ -293,10 +290,12 @@ def observed_restore_points(points: list, now: datetime, window_hours: int) -> d
     }
 
 
-def meets_objective(supported, age, effective, rpo):
+def meets_objective(supported, age, effective, rpo, reads_complete=False):
     if rpo is None:
         return None
     if supported is False or (age is not None and age > rpo):
+        return False
+    if supported and age is None and reads_complete:
         return False
     return None if effective is None else effective <= rpo
 
@@ -367,7 +366,11 @@ def app_record(site: dict, times, history, config, config_status, settings: dict
         "effective_backup_interval_hours": effective,
         "configured_backup_interval_hours": min(configured_intervals) if configured_intervals else None,
         "meets_recovery_point_objective": meets_objective(
-            supported, age, effective, settings["recovery_point_objective_hours"]
+            supported,
+            age,
+            effective,
+            settings["recovery_point_objective_hours"],
+            times is not None and history is not None,
         ),
     }
 
@@ -472,6 +475,53 @@ def exclusion(resources, reason: str) -> dict:
     return {"count": None if listed is None else len(listed), "reason": reason, "resources": listed}
 
 
+def site_kind(site: dict) -> str:
+    if lower(site.get("type")) == SLOT_TYPE:
+        return SLOT_KIND
+    return WEB_APP_KIND if is_web_app(site.get("kind")) else FUNCTION_APP_KIND
+
+
+def exclude_sites(scope: ResourceExclusions, sites, rows):
+    """(sites, rows, excluded entries): an out-of-scope site or slot leaves both lists and is listed once. A slot
+    without a region takes its app's, so it follows its app."""
+    listed = (sites or []) + (rows or [])
+    regions = {arm_id_key(s.get("id")): s.get("location") for s in reversed(listed) if s.get("location")}
+    out: dict = {}
+    for kind in (WEB_APP_KIND, FUNCTION_APP_KIND, SLOT_KIND):
+        _, entries = scope.split(
+            [s for s in listed if site_kind(s) == kind], kind,
+            location=lambda s: s.get("location") or regions.get(arm_id_key(s.get("id")).split("/slots/")[0]),
+        )
+        for entry in entries:
+            out.setdefault(arm_id_key(entry["id"]), entry)
+
+    def keep(items):
+        return None if items is None else [s for s in items if arm_id_key(s.get("id")) not in out]
+
+    return keep(sites), keep(rows), sorted(out.values(), key=lambda e: arm_id_key(e["id"]))
+
+
+def boundary_summary(scope: ResourceExclusions, excluded: list[dict], apps: list[dict], exclusions: dict,
+                     apps_listed: bool = True) -> dict:
+    """Scope fields named boundary_excluded_*, since excluded_function_apps and excluded_deployment_slots count
+    in-scope items this fetcher does not assess; a count is null when the list showing that kind failed."""
+    read = {WEB_APP_KIND: apps_listed, FUNCTION_APP_KIND: exclusions["function_apps"]["count"] is not None,
+            SLOT_KIND: exclusions["deployment_slots"]["count"] is not None}
+
+    def count(kind):
+        return sum(1 for e in excluded if e["kind"] == kind and e.get("reason") not in OUT_OF_SCOPE_REASONS) \
+            if read[kind] else None
+
+    return {
+        **scope.summary(excluded, (), {}),
+        "boundary_excluded_web_apps": count(WEB_APP_KIND),
+        "boundary_excluded_function_apps": count(FUNCTION_APP_KIND),
+        "boundary_excluded_deployment_slots": count(SLOT_KIND),
+        "in_scope_web_apps": len(apps) if apps_listed else None,
+        **scope.inclusion_counts(excluded, read),
+    }
+
+
 # --- collection (lazy azure imports) ---
 
 def list_sites(client, collector: Collector):
@@ -558,22 +608,33 @@ def resolve_storage(graph, subscription_id, collector: Collector, apps: list[dic
     ]
 
 
-def collect(subscription_id, cred, collector: Collector, settings: dict, now: datetime):
+def collect(subscription_id, cred, collector: Collector, settings: dict, now: datetime,
+            scope: ResourceExclusions | None = None, excluded: list | None = None):
+    """Sites and slots the scope takes out are appended to `excluded` before the inventory check and the
+    per-app reads."""
     exclusions = {
         "function_apps": exclusion(None, FUNCTION_APP_REASON),
         "deployment_slots": exclusion(None, SLOT_REASON),
     }
     client = web_client(subscription_id, cred, collector)
     if client is None:
-        return [], None, exclusions, []
+        if scope is not None:
+            scope.mark_unread()
+        return None, None, exclusions, []
     sites = list_sites(client, collector)
-    apps = [s for s in sites or [] if is_web_app(s.get("kind"))]
 
     graph = collector.guard("resourcegraph.ResourceGraphClient (init)", lambda: resource_graph_client(cred))
     result = graph and collector.guard(
         "resourcegraph.resources (web sites and slots)", lambda: query_all(graph, subscription_id, SITES_QUERY)
     )
     rows = None if result is None else result["rows"]
+    if scope is not None and (sites is None or rows is None):
+        scope.mark_unread()
+    if scope:
+        sites, rows, out = exclude_sites(scope, sites, rows)
+        if excluded is not None:
+            excluded += out
+    apps = [s for s in sites or [] if is_web_app(s.get("kind"))]
     inventory = None
     if rows is not None:
         apps, inventory = reconcile(client, collector, apps, rows)
@@ -596,7 +657,8 @@ def collect(subscription_id, cred, collector: Collector, settings: dict, now: da
         records = list(pool.map(lambda site: collect_app(client, collector, site, settings, now), apps))
     records.sort(key=lambda r: arm_id_key(r["id"]))
     storage = resolve_storage(graph, subscription_id, collector, records)
-    return records, inventory, exclusions, storage
+    # Web apps come from either list, so they are unread only when both failed.
+    return (None if sites is None and rows is None else records), inventory, exclusions, storage
 
 
 def main() -> int:
@@ -611,12 +673,15 @@ def main() -> int:
     collector = Collector(logger)
     settings = read_settings()
     now = utc_now()
+    scope = ResourceExclusions.from_env()
+    scope.record_invalid(collector)
+    excluded: list[dict] = []
 
     sub = resolve_subscription(collector)
     subscription_id = sub["subscription_id"]
     cred = collector.guard("azure.identity.DefaultAzureCredential", lambda: pinned_credential(subscription_id))
 
-    apps: list[dict] = []
+    apps: list[dict] | None = None
     inventory, storage = None, []
     exclusions = {
         "function_apps": exclusion(None, FUNCTION_APP_REASON),
@@ -630,7 +695,7 @@ def main() -> int:
                 "Microsoft.Web is not registered on subscription %s — no App Service in use",
                 subscription_id,
             )
-        apps, inventory, exclusions, storage = collect(subscription_id, cred, collector, settings, now)
+        apps, inventory, exclusions, storage = collect(subscription_id, cred, collector, settings, now, scope, excluded)
     elif not subscription_id:
         collector.record(
             "resolve_subscription",
@@ -639,6 +704,11 @@ def main() -> int:
                 "ambient Azure credential that can list subscriptions)"
             ),
         )
+    apps_listed = apps is not None
+    apps = apps or []
+    if not apps_listed:
+        scope.mark_unread()
+    scope.warn_unmatched(logger)
 
     not_authorized = sum(1 for a in apps if a["custom_backup_configuration_status"] == CONFIG_NOT_AUTHORIZED)
     evidence = build_payload(
@@ -663,16 +733,19 @@ def main() -> int:
             "inventory_check": inventory,
             "limitations": LIMITATIONS,
             "provider_registration_status": registration,
+            "excluded": excluded,
         },
         summary={
             **summarize(apps, inventory, exclusions, storage, settings),
             "provider_registration_status": registration,
+            **boundary_summary(scope, excluded, apps, exclusions, apps_listed),
         },
     )
 
     filename = f"azure_app_service_backups_{sanitize_for_filename(subscription_id or 'unknown')}.json"
     path = write_evidence(output_dir, filename, evidence)
-    logger.info("Evidence saved to %s (%d web apps)", path, len(apps))
+    if path:
+        logger.info("Evidence saved to %s (%d web apps)", path, len(apps))
 
     if not collector.ok:
         report_failure(failure_reason(collector.failures), classify_failure_code(collector.failures))

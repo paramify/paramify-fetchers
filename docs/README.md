@@ -6,6 +6,7 @@ start to finish.
 ## Run fetchers
 
 - [The `paramify` CLI](cli_guide.md): every command, from manifests to uploads
+- [The terminal UI](tui_guide.md): each tab of `paramify tui` and its keys
 - [Build a run manifest](run_manifest_guide.md)
 - [Give a fetcher its config and secrets](config_injection_guide.md)
 - [Read an evidence envelope](envelope_guide.md)
@@ -17,6 +18,7 @@ start to finish.
 **Platform setup.** Most platforms have a guide for their credentials and
 permissions:
 [AWS](../fetchers/aws/README.md) ·
+[Azure](../fetchers/azure/README.md) ·
 [GCP](../fetchers/gcp/README.md) ·
 [Wiz](../fetchers/wiz/README.md) ·
 [Datadog](../fetchers/datadog/README.md) ·
@@ -25,13 +27,19 @@ permissions:
 [Splunk](../fetchers/splunk/README.md) ·
 [SentinelOne](../fetchers/sentinelone/README.md) ·
 [KnowBe4](../fetchers/knowbe4/README.md) ·
+[GitHub](../fetchers/github/README.md) ·
 [GitLab](../fetchers/gitlab/README.md) ·
 [Kubernetes](../fetchers/k8s/README.md) ·
 [Rippling](../fetchers/rippling/README.md) ·
 [Paramify](../fetchers/paramify/README.md) ·
 [Checkov](../fetchers/checkov/README.md) ·
 [ServiceNow](../fetchers/servicenow/README.md) ·
-[Jira](../fetchers/jira/README.md)
+[Jira](../fetchers/jira/README.md) ·
+[Oracle Cloud](../fetchers/oci/README.md) ·
+[FedRAMP Marketplace](../fetchers/fedramp_marketplace/README.md) ·
+[Qualys](../fetchers/qualys/README.md) ·
+[Sophos](../fetchers/sophos/README.md) ·
+[Cornerstone](../fetchers/cornerstone/README.md)
 
 ## Send results to Paramify
 
@@ -51,10 +59,17 @@ permissions:
 ## Write fetchers
 
 - [Write a new evidence fetcher](authoring_fetcher_guide.md)
+- [Port an existing fetcher](porting_guide.md)
 - [Examine a fetcher against the contract](fetcher_contract_guide.md)
 - [Onboard a new platform](platform_onboarding_guide.md)
 - [Write an issue-report fetcher](issue_report_fetchers_guide.md), and the
-  [Wiz pipeline fetchers](wiz_pipeline_fetchers.md)
+  [Wiz pipeline guide](wiz_pipeline_guide.md)
+- [Write a pipeline fetcher](pipeline_fetchers_guide.md), and the
+  [pipeline fetchers design](pipeline_fetchers_design.md): inventory and scan
+  fetchers that feed Paramify pipelines
+- [Write a comparator](comparators_guide.md), the
+  [comparator reference](comparators.md), and the
+  [comparator design](comparators_design.md)
 
 ## FedRAMP KSI coverage
 

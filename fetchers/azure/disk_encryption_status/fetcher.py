@@ -34,12 +34,13 @@ from azure_common import (  # noqa: E402
     failure_reason,
     model_attr,
     provider_registration_status,
+    report_failure,
     resolve_subscription,
     resource_group_from_id,
     sanitize_for_filename,
     write_evidence,
-    report_failure,
 )
+from resource_exclusions import ResourceExclusions  # noqa: E402
 
 logger = logging.getLogger("azure_disk_encryption_status")
 
@@ -208,12 +209,16 @@ def _cmk_coverage(disks: list[dict], prefix: str = "") -> dict:
     }
 
 
-def summarize(disks: list[dict]) -> dict:
+def summarize(disks: list[dict] | None) -> dict:
     """CMK coverage is the headline, computed three ways: all / attached / unattached.
+
+    `None` means the disk list was not read: every count and percentage is then null, not 0.
 
     Managed disks are encrypted at rest unconditionally, so a generic "encrypted"
     percentage would be a constant 100 and prove nothing.
     """
+    if disks is None:
+        return {k: None for k in summarize([])}
     attached = [d for d in disks if d["attached"]]
     unattached = [d for d in disks if not d["attached"]]
     return {
@@ -235,7 +240,11 @@ def summarize(disks: list[dict]) -> dict:
 
 # --- collection (lazy azure imports) ---
 
-def collect_disks(subscription_id, cred, collector: Collector) -> list[dict]:
+KINDS = ("disk",)
+
+
+def collect_disks(subscription_id, cred, collector: Collector, exclusions: ResourceExclusions | None = None,
+                  excluded: list | None = None) -> list[dict] | None:
     """One subscription-wide disks.list().
 
     The list response carries the whole projection (no per-disk GET needed) and is an
@@ -251,13 +260,17 @@ def collect_disks(subscription_id, cred, collector: Collector) -> list[dict]:
 
     client = collector.guard("compute.ComputeManagementClient (init)", _client)
     if client is None:
-        return []
+        return None
 
     disks = collector.guard(
         "compute.disks.list",
         lambda: [disk_record(project_disk(d)) for d in client.disks.list()],
-        default=[],
     )
+    if disks is None:
+        return None
+    disks, out = (exclusions or ResourceExclusions()).split(disks, "disk")
+    if excluded is not None:
+        excluded += sorted(out, key=lambda e: e["id"] or "")
     return sorted(disks, key=lambda r: r.get("id") or "")
 
 
@@ -278,7 +291,9 @@ def main() -> int:
     subscription_id = sub["subscription_id"]
     cred = collector.guard("azure.identity.DefaultAzureCredential", credential)
 
-    disks: list[dict] = []
+    disks: list[dict] | None = None
+    exclusions = ResourceExclusions.from_env()
+    excluded: list[dict] = []
     registration = REGISTRATION_UNKNOWN
     if subscription_id and cred is not None:
         # Asked BEFORE the list call, so a zero-disk result is legible: Azure returns
@@ -292,7 +307,7 @@ def main() -> int:
                 "disks in use; reporting status not_registered",
                 subscription_id,
             )
-        disks = collect_disks(subscription_id, cred, collector)
+        disks = collect_disks(subscription_id, cred, collector, exclusions, excluded)
     elif not subscription_id:
         collector.record(
             "resolve_subscription",
@@ -302,6 +317,14 @@ def main() -> int:
             ),
         )
 
+    exclusions.record_invalid(collector)
+    listed = disks is not None
+    if not listed:
+        exclusions.mark_unread()
+    exclusions.warn_unmatched(logger)
+    summary = summarize(disks)
+    disks = disks or []
+
     evidence = build_payload(
         subscription_id=subscription_id,
         subscription_source=sub["subscription_source"],
@@ -309,8 +332,13 @@ def main() -> int:
         results={
             "disks": disks,
             "provider_registration_status": registration,
+            "excluded": excluded,
         },
-        summary={**summarize(disks), "provider_registration_status": registration},
+        summary={
+            **summary,
+            "provider_registration_status": registration,
+            **exclusions.summary(excluded, KINDS, {"disks": len(disks) if listed else None}),
+        },
     )
 
     filename = (

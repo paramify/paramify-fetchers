@@ -422,7 +422,7 @@ def test_main_exit_code_for_a_refused_or_failed_detail_read(monkeypatch, tmp_pat
     def refused_read(resource, resource_id, query_options):
         raise queued.pop(0)
 
-    def collect(subscription_id, cred, collector, limits):
+    def collect(subscription_id, cred, collector, limits, exclusions=None):
         collected = fx.empty_collection()
         collected["states"] = [state(APP)]
         collected["details"] = fx.collect_evaluation_details(
@@ -507,7 +507,7 @@ def test_collect_recurrence_reads_history_once_then_each_flipping_pair(monkeypat
 
     client = fake_client(policy_states={"list_query_results_for_subscription": query})
     out = fx.collect_recurrence(client, "s1", 1, fx.Collector(logging.getLogger("t")), now=NOW)
-    assert seen[0][0] == "default" and seen[0][1] == f"groupby(({fx.HISTORY_GROUP_KEYS}))/aggregate($count as n)"
+    assert seen[0][0] == "default" and seen[0][1] == f"groupby(({fx.PAIR_GROUP_KEYS}))/aggregate($count as n)"
     assert "aggregate($count as evaluations)" in seen[1][1]
     assert seen[1][3] == datetime(2026, 9, 19, 12, 0, tzinfo=timezone.utc)
     assert len(seen) == 3 and seen[2][2] == "Timestamp asc"
@@ -523,7 +523,7 @@ def test_collect_recurrence_reads_history_once_then_each_flipping_pair(monkeypat
     assert fx.collect_recurrence(client, "s1", 0, fx.Collector(logging.getLogger("t")), now=NOW)[
         "history_truncated"] is True
 
-    monkeypatch.setattr(fx, "MAX_HISTORY_ROWS", 2)
+    monkeypatch.setattr(fx, "MAX_GROUP_ROWS", 2)
     out = fx.collect_recurrence(client, "s1", 0, fx.Collector(logging.getLogger("t")), now=NOW)
     # 0 reads no pair, which is not truncation.
     assert out["history_truncated"] is True and out["pairs_truncated"] is False
@@ -688,7 +688,8 @@ def test_collect_remediation_deployments_uses_the_task_scope_and_the_limit(monke
          "policy_assignment_id": ASSIGN, "policy_definition_reference_id": "r2", "total_deployments": 2},
     ]
     monkeypatch.setattr(fx, "RESOURCE_FILTER_BATCH", 1)
-    rows, truncated = fx.collect_remediation_deployments(client, "s1", tasks, 10, fx.Collector(logging.getLogger("t")))
+    collector = fx.Collector(logging.getLogger("t"))
+    rows, truncated, _ = fx.collect_remediation_deployments(client, "s1", tasks, 10, collector)
     assert listed == [("subscription", "t1"), ("resource_group", "rg1", "t2"), ("subscription", "t3")]
 
     def query(ref, *resources):
@@ -707,15 +708,33 @@ def test_collect_remediation_deployments_uses_the_task_scope_and_the_limit(monke
     assert filters == [query("r1", VM, NSG)]
 
     listed.clear()
-    rows, truncated = fx.collect_remediation_deployments(client, "s1", tasks, 1, fx.Collector(logging.getLogger("t")))
+    rows, truncated, _ = fx.collect_remediation_deployments(client, "s1", tasks, 1, collector)
     assert len(rows) == 1 and truncated is True
     assert listed == [("subscription", "t1")]
 
     # 0 skips them: nothing is listed and nothing reads as truncated.
     listed.clear()
     assert fx.collect_remediation_deployments(client, "s1", tasks, 0, fx.Collector(logging.getLogger("t"))) == (
-        [], False)
+        [], False, [])
     assert listed == []
+
+
+@needs_sdk
+def test_later_task_whose_deployments_fail_goes_to_the_callers_unread_list():
+    def at_subscription(name):
+        if name == "t2":
+            raise RuntimeError("403 Forbidden")
+        return [NS(remediated_resource_id=VM, deployment_id=None, status="Succeeded", resource_location=None,
+                   error=None, created_on=None, last_updated_on=None)]
+
+    client = fake_client(policy_states={"list_query_results_for_subscription": lambda *a, **k: []},
+                         remediations={"list_deployments_at_subscription": at_subscription})
+    tasks = [{"id": f"{SUB}/providers/Microsoft.PolicyInsights/remediations/{name}", "name": name,
+              "policy_assignment_id": ASSIGN} for name in ("t1", "t2")]
+    unread: list = []
+    rows, _, _ = fx.collect_remediation_deployments(client, "s1", tasks, 10, fx.Collector(logging.getLogger("t")),
+                                                    unread=unread)
+    assert len(rows) == 1 and unread == [tasks[1]["id"]]
 
 
 @needs_sdk
@@ -746,11 +765,66 @@ def test_collect_remediation_deployments_at_management_group_and_resource():
          "policy_assignment_id": ASSIGN},
     ]
     collector = fx.Collector(logging.getLogger("t"))
-    rows, truncated = fx.collect_remediation_deployments(client, "s1", tasks, 10, collector)
+    rows, truncated, _ = fx.collect_remediation_deployments(client, "s1", tasks, 10, collector)
     assert listed == [("management_group", "mg1", "t3"), ("resource", NSG.lstrip("/"), "t4")]
     assert [(r["remediation_task_id"].rsplit("/", 1)[-1], r["error_code"], r["now_compliant"]) for r in rows] == [
         ("t3", "Denied", None), ("t4", "Denied", None)]
     assert truncated is False and collector.ok
+
+
+# --- in-scope recount ---
+
+def test_in_scope_compliance_recounts_initiative_members_and_falls_back_to_the_evaluated_effect():
+    record = fx.assignment_record({
+        "policy_assignment_id": ASSIGN, "policy_set_definition_id": "/providers/x/policySetDefinitions/s1",
+        "results": {"non_compliant_resources": 3, "non_compliant_policies": 2,
+                    "resource_details": {"NonCompliant": 3, "Compliant": 1}},
+        "policy_definitions": [
+            {"policy_definition_id": DEF, "policy_definition_reference_id": "R1", "effect": "deny",
+             "results": {"non_compliant_resources": 3}},
+            {"policy_definition_id": DEF, "policy_definition_reference_id": "r2", "effect": "audit",
+             "results": {"non_compliant_resources": 1}},
+        ],
+    })
+    kv = f"{RG}/providers/Microsoft.KeyVault/vaults/kv1"
+    pairs = [{**state(VM, assignment=ASSIGN.upper()), "compliance_state": "noncompliant"},
+             {**state(NSG), "compliance_state": "noncompliant"},
+             {**state(NSG, ref="r3"), "compliance_state": "noncompliant"},
+             {**state(NSG, ref="r2"), "compliance_state": "compliant"},
+             {**state(kv, ref="r2"), "compliance_state": "compliant"},
+             {**state(kv), "compliance_state": "unknown"}]
+    listed = [{**state(NSG, ref="r3"), "policy_definition_action": "modify"}]
+    service = {"non_compliant_resources": 3, "non_compliant_policies": 2,
+               "resource_details": {"noncompliant": 3, "compliant": 1}, "policy_details": {"noncompliant": 2}}
+    results, (rebuilt,) = fx.in_scope_compliance(service, [record], pairs, listed)
+    # r2 fails only out of scope; r3 is not in the service's list, so a listed state's effect is used.
+    assert [(m["policy_definition_reference_id"], m["effect"], m["non_compliant_resources"])
+            for m in rebuilt["non_compliant_member_policies"]] == [("R1", "deny", 2), ("r3", "modify", 1)]
+    assert (rebuilt["non_compliant_resources"], rebuilt["non_compliant_policies"], rebuilt["is_compliant"],
+            rebuilt["member_policy_count"], rebuilt["compliant_resources"], rebuilt["compliance_percentage"]) == (
+        2, 2, False, 2, 1, 33)
+    # kv1 is compliant with r2 and unknown to r1: compliant ranks higher.
+    assert rebuilt["resource_details"] == {"Compliant": 1, "NonCompliant": 2}
+    # At subscription scope a policy is an assignment, as the service counts them: the initiative once.
+    assert (results["non_compliant_resources"], results["non_compliant_policies"], results["resource_details"]) == (
+        2, 1, {"compliant": 1, "noncompliant": 2})
+    assert results["policy_details"] == {"noncompliant": 1}
+    results, (unknown,) = fx.in_scope_compliance(service, [record], None, listed)
+    assert (results["non_compliant_resources"], unknown["is_compliant"], unknown["non_compliant_member_policies"]) == (
+        None, None, None)
+    assert (results["resource_details"], unknown["resource_details"]) == (
+        {"noncompliant": None, "compliant": None}, {"NonCompliant": None, "Compliant": None})
+    summary = fx.in_scope_summary(results, [unknown], [])
+    assert (summary["compliant_resources"], summary["resources_evaluated"], summary["compliant_assignments"]) == (
+        None, None, None)
+
+
+def test_rolled_up_counts_each_key_once_under_its_highest_ranked_state():
+    pairs = [{"resource_id": "a", "compliance_state": s} for s in ("unknown", "exempt", "Conflict", "error")]
+    pairs += [{"resource_id": "b", "compliance_state": s} for s in ("exempt", "protected")]
+    pairs += [{"resource_id": "c", "compliance_state": "NewState"}, {"resource_id": "c", "compliance_state": "unknown"}]
+    assert fx.rolled_up(pairs, lambda p: p["resource_id"], {"Exempt": 9}) == {
+        "Exempt": 0, "error": 1, "protected": 1, "unknown": 1}
 
 
 # --- wiring ---
@@ -766,7 +840,7 @@ def test_main_writes_the_new_results_and_summary(monkeypatch, tmp_path):
     monkeypatch.setattr(fx, "provider_registration_status", lambda *a: "registered")
     seen = {}
 
-    def collect(subscription_id, cred, collector, limits):
+    def collect(subscription_id, cred, collector, limits, exclusions=None):
         seen.update(limits)
         return fx.empty_collection()
 
@@ -785,3 +859,166 @@ def test_main_writes_the_new_results_and_summary(monkeypatch, tmp_path):
         assert key in summary
     # Nothing was read, so the history counts are unknown rather than 0.
     assert summary["history_collected"] is False and summary["history_non_compliant_pairs"] is None
+
+
+def test_summary_fields_match_the_instructions(monkeypatch, tmp_path, assert_summary_documented):
+    monkeypatch.setattr(fx, "load_dotenv", lambda: None)
+    monkeypatch.setenv("EVIDENCE_DIR", str(tmp_path))
+    monkeypatch.setattr(fx, "resolve_subscription", lambda c: {"subscription_id": "s1", "subscription_source": "env"})
+    monkeypatch.setattr(fx, "credential", lambda: object())
+    monkeypatch.setattr(fx, "provider_registration_status", lambda *a: "registered")
+    statuses = (fx.DETAILS_COLLECTED, fx.DETAILS_NOT_RETURNED, fx.DETAILS_NOT_IN_RESULT, fx.DETAILS_NOT_REQUESTED,
+                fx.DETAILS_UNSUPPORTED_SCOPE, fx.DETAILS_NOT_AUTHORIZED, fx.DETAILS_FAILED)
+
+    def collect(subscription_id, cred, collector, limits, exclusions=None):
+        collected = fx.empty_collection()
+        collected["states"] = [{**state(VM), "evaluation_details_status": s} for s in statuses]
+        return collected
+
+    monkeypatch.setattr(fx, "collect_compliance", collect)
+    monkeypatch.setenv("AZURE_RESOURCE_EXCLUSIONS", "rg:other")
+    assert fx.main() == 0
+    summary = json.loads((tmp_path / "azure_policy_compliance_s1.json").read_text())["summary"]
+    assert_summary_documented("azure/policy_compliance", summary)
+
+
+def _deployment(rid):
+    return NS(remediated_resource_id=rid, deployment_id=None, status="Succeeded", resource_location=None,
+              error=None, created_on=None, last_updated_on=None)
+
+
+def _task(name, scope=SUB, ref="r1"):
+    return {"id": f"{scope}/providers/Microsoft.PolicyInsights/remediations/{name}", "name": name,
+            "policy_assignment_id": ASSIGN, "policy_definition_reference_id": ref, "total_deployments": 1}
+
+
+@needs_sdk
+def test_a_task_whose_deployments_could_not_be_listed_stays_unread_after_later_tasks_are_read():
+    def at_subscription(name):
+        if name == "t2":
+            raise RuntimeError("throttled")
+        return [_deployment(VM)]
+
+    client = fake_client(
+        policy_states={"list_query_results_for_subscription": lambda *a, **k: []},
+        remediations={"list_deployments_at_subscription": at_subscription},
+    )
+    unread: list = []
+    collector = fx.Collector(logging.getLogger("t"))
+    rows, _, _ = fx.collect_remediation_deployments(
+        client, "s1", [_task("t1"), _task("t2")], 10, collector, unread=unread)
+    assert len(rows) == 1
+    assert unread == [_task("t2")["id"]]
+    assert not collector.ok
+
+
+@needs_sdk
+def test_unrecognised_remediation_scope_fails_the_run():
+    client = fake_client(policy_states={}, remediations={})
+    odd = {**_task("t1"), "id": "/providers/Odd/remediations/t1"}
+    unread: list = []
+    collector = fx.Collector(logging.getLogger("t"))
+    fx.collect_remediation_deployments(client, "s1", [odd], 10, collector, unread=unread)
+    assert unread == [odd["id"]]
+    assert not collector.ok
+
+
+def _run_main(monkeypatch, tmp_path, collected, registration="registered"):
+    monkeypatch.setattr(fx, "load_dotenv", lambda: None)
+    monkeypatch.setenv("EVIDENCE_DIR", str(tmp_path))
+    monkeypatch.setattr(fx, "resolve_subscription", lambda c: {"subscription_id": "s1", "subscription_source": "env"})
+    monkeypatch.setattr(fx, "credential", lambda: object())
+    monkeypatch.setattr(fx, "provider_registration_status", lambda *a: registration)
+    monkeypatch.setattr(fx, "collect_compliance", lambda *a, **k: collected)
+    assert fx.main() == 0
+    return json.loads((tmp_path / "azure_policy_compliance_s1.json").read_text())["summary"]
+
+
+SERVICE_COUNTS = ("non_compliant_resources", "non_compliant_policies", "compliant_resources", "resources_evaluated",
+                  "resource_compliance_percentage", "assignments_evaluated", "non_compliant_assignments",
+                  "compliant_assignments")
+TASK_COUNTS = ("remediation_tasks", "remediation_tasks_by_provisioning_state", "remediation_failed_deployments",
+               "remediation_successful_deployments")
+
+
+def test_counts_are_null_when_the_summary_and_task_reads_failed(monkeypatch, tmp_path):
+    summary = _run_main(monkeypatch, tmp_path, fx.empty_collection())
+    assert all(summary[k] is None for k in SERVICE_COUNTS + TASK_COUNTS)
+    assert summary["resources_by_compliance_state"] is None and summary["policies_by_compliance_state"] is None
+    assert summary["non_compliant_states_truncated"] is None
+
+
+@needs_sdk
+def test_listed_state_counts_are_null_when_the_states_query_fails(monkeypatch, tmp_path):
+    def boom(*a, **k):
+        raise RuntimeError("throttled")
+
+    client = fake_client(policy_states={"list_query_results_for_subscription": boom})
+    monkeypatch.setattr(fx, "collect_evaluation_details", lambda *a, **k: fx.empty_collection()["details"])
+    monkeypatch.setattr(fx, "collect_recurrence", lambda *a, **k: fx.empty_collection()["recurrence"])
+    monkeypatch.setattr(fx, "collect_remediation_deployments", lambda *a, **k: ([], False, []))
+    import azure.mgmt.policyinsights as pi
+    monkeypatch.setattr(pi, "PolicyInsightsClient", lambda **k: client)
+    collector = fx.Collector(logging.getLogger("t"))
+    limits = {"non_compliant": 10, "detail_resources": 1, "recurrence_pairs": 1, "remediation_deployments": 1}
+    collected = fx.collect_compliance("s1", object(), collector, limits)
+    assert collected["states_read"] is False and not collector.ok
+    summary = _run_main(monkeypatch, tmp_path, collected)
+    assert summary["listed_non_compliant_states"] is None
+    assert summary["listed_distinct_non_compliant_resources"] is None
+    assert summary["non_compliant_states_truncated"] is None
+
+
+DEPLOYMENT_COUNTS = ("remediation_deployments_listed", "remediation_deployments_by_status",
+                     "remediated_resources_listed", "remediated_resources_now_compliant",
+                     "remediated_resources_now_non_compliant", "succeeded_remediations_now_non_compliant",
+                     "remediated_resources_not_yet_reevaluated", "remediated_resources_compliance_unknown")
+
+
+def test_deployment_counts_are_null_when_a_deployment_list_was_not_read(monkeypatch, tmp_path):
+    summary = _run_main(monkeypatch, tmp_path, {**fx.empty_collection(), "tasks_read": True})
+    assert all(summary[k] is None for k in DEPLOYMENT_COUNTS)
+    assert summary["remediation_deployments_truncated"] is None
+
+
+def test_deployment_counts_read_zero_when_every_list_was_read(monkeypatch, tmp_path):
+    summary = _run_main(monkeypatch, tmp_path, {**fx.empty_collection(), "deployments_complete": True})
+    assert all(summary[k] in (0, {}) for k in DEPLOYMENT_COUNTS)
+    assert summary["remediation_deployments_truncated"] is False
+    summary = _run_main(monkeypatch, tmp_path, fx.empty_collection(), registration=fx.NOT_REGISTERED)
+    assert all(summary[k] in (0, {}) for k in DEPLOYMENT_COUNTS)
+
+
+def test_assignment_counts_are_null_with_patterns_when_the_summary_was_not_read(monkeypatch, tmp_path):
+    monkeypatch.setenv("AZURE_RESOURCE_EXCLUSIONS", "rg:other")
+    pair = {"resource_id": VM, "policy_assignment_id": ASSIGN, "policy_definition_id": DEF,
+            "policy_definition_reference_id": "r1", "compliance_state": "noncompliant"}
+    collected = {**fx.empty_collection(), "latest_pairs": [pair], "latest_pairs_status": fx.LATEST_READ}
+    summary = _run_main(monkeypatch, tmp_path, collected)
+    assert summary["non_compliant_assignments"] is None and summary["compliant_assignments"] is None
+    assert summary["resources_by_compliance_state"] is None and summary["policies_by_compliance_state"] is None
+
+
+def test_listed_state_counts_read_zero_when_the_list_was_read_and_empty(monkeypatch, tmp_path):
+    summary = _run_main(monkeypatch, tmp_path, {**fx.empty_collection(), "states_read": True})
+    assert summary["listed_non_compliant_states"] == 0
+    assert summary["listed_distinct_non_compliant_resources"] == 0
+    assert summary["non_compliant_states_truncated"] is False
+
+
+def test_counts_read_zero_when_both_reads_came_back_empty(monkeypatch, tmp_path):
+    collected = {**fx.empty_collection(), "summary_read": True, "tasks_read": True}
+    summary = _run_main(monkeypatch, tmp_path, collected)
+    assert all(summary[k] == 0 for k in SERVICE_COUNTS + ("remediation_tasks", "remediation_failed_deployments"))
+    assert summary["remediation_tasks_by_provisioning_state"] == {}
+    assert summary["resources_by_compliance_state"] == {} and summary["policies_by_compliance_state"] == {}
+
+
+def test_each_read_nulls_only_its_own_counts(monkeypatch, tmp_path):
+    summary = _run_main(monkeypatch, tmp_path, {**fx.empty_collection(), "summary_read": True})
+    assert summary["non_compliant_resources"] == 0 and summary["remediation_tasks"] is None
+
+
+def test_unregistered_provider_still_reads_zero(monkeypatch, tmp_path):
+    summary = _run_main(monkeypatch, tmp_path, fx.empty_collection(), registration=fx.NOT_REGISTERED)
+    assert summary["non_compliant_resources"] == 0 and summary["remediation_tasks"] == 0

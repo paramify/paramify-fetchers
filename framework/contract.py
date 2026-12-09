@@ -6,7 +6,7 @@ documented in framework/schemas/*.json and parsed by config_loader / manifest_lo
 
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Mapping, Optional, Tuple, TypeVar
 
 
 @dataclass
@@ -45,6 +45,30 @@ def effective_secrets(fetcher, platform_spec=None) -> List["Secret"]:
     return list(merged.values())
 
 
+T = TypeVar("T")
+
+
+def platform_category(fetcher: "Fetcher") -> Optional[str]:
+    """The category whose platform block this fetcher takes; None for a comparator, which takes none."""
+    return None if fetcher.is_comparator else fetcher.category
+
+
+def platform_for(fetcher: "Fetcher", platforms: Mapping[str, T]) -> Optional[T]:
+    """The fetcher's entry in `platforms` (a spec, a manifest block, or raw config), by platform_category."""
+    category = platform_category(fetcher)
+    return platforms.get(category) if category else None
+
+
+def config_hint(fetcher: "Fetcher", name: str) -> str:
+    """Where to set required config field `name` when nothing supplies it."""
+    if fetcher.is_comparator:
+        return (
+            f"set it on this entry: paramify manifest set-config {fetcher.name} {name}=<value>; "
+            f"a comparator ignores platforms.{fetcher.category}.config"
+        )
+    return f"set it under platforms.{fetcher.category}.config or the fetcher's config"
+
+
 @dataclass
 class TargetField:
     name: str
@@ -62,6 +86,15 @@ EVIDENCE_FREQUENCIES = (
     "MONTHLY", "QUARTERLY", "BIANNUAL", "ANNUAL",
 )
 DEFAULT_EVIDENCE_FREQUENCY = "THREE_DAY"
+# What a manifest can choose (run.schedule.every, an entry's paramify.frequency), shortest
+# first. NOT_SET is left out: a schedule always has a cadence.
+SCHEDULE_FREQUENCIES = tuple(f for f in EVIDENCE_FREQUENCIES if f != "NOT_SET")
+# Each value as a person says it, for messages and the TUI.
+FREQUENCY_WORDS = {
+    "NOT_SET": "not set", "DAILY": "daily", "THREE_DAY": "every 3 days", "WEEKLY": "weekly",
+    "BIWEEKLY": "every 2 weeks", "MONTHLY": "monthly", "QUARTERLY": "quarterly",
+    "BIANNUAL": "twice a year", "ANNUAL": "yearly",
+}
 
 
 @dataclass
@@ -77,6 +110,29 @@ class EvidenceSet:
     instructions: Optional[str] = None
     description: Optional[str] = None
     frequency: str = DEFAULT_EVIDENCE_FREQUENCY
+
+
+@dataclass
+class Pipeline:
+    """The Paramify pipeline a fetcher's output feeds (the `pipeline:` block).
+
+    `type` is inventory, vulnerability or configuration. `id_scheme` names the
+    kind of identifier the records carry, so a pipeline's runs can be matched to
+    one another. `asset_id_field` names the report column holding the asset's
+    identifier and applies only to a non-inventory pipeline (an inventory's ID is
+    always `unique_asset_identifier`).
+    """
+    type: str
+    id_scheme: str
+    asset_id_field: Optional[str] = None
+
+
+def pipeline_dict(p: Pipeline) -> Dict[str, str]:
+    """A Pipeline as the plain dict the envelope metadata and API descriptor carry."""
+    d = {"type": p.type, "id_scheme": p.id_scheme}
+    if p.asset_id_field:
+        d["asset_id_field"] = p.asset_id_field
+    return d
 
 
 @dataclass
@@ -118,6 +174,9 @@ class Validator:
     #: The registry directory the validator sits in (`validators/<category>/`),
     #: which is the service axis the uploaders tag it by.
     category: Optional[str] = None
+    #: Who made it: "paramify" or "community" (absent in the yaml = paramify).
+    #: Only Paramify-made validators are tracked by default.
+    source: str = "paramify"
 
 
 @dataclass
@@ -135,6 +194,13 @@ class ConfigField:
     env: Optional[str] = None
     default: Any = None
     description: Optional[str] = None
+    #: For type `patterns`: the prefixes a pattern may start with (rg for rg:...), and whether one may have none.
+    prefixes: Tuple[str, ...] = ()
+    bare: bool = True
+    #: For type `patterns`: whether a pattern may hold the wildcards * and ?; False takes literal patterns only.
+    globs: bool = True
+    #: For type `patterns`: whether `manifest exclude`/`unexclude` may change it. An allowlist sets False.
+    exclusion: bool = True
 
 
 @dataclass
@@ -157,11 +223,25 @@ class Fetcher:
     evidence_set: Optional["EvidenceSet"] = None
     ksis: List[str] = field(default_factory=list)
     kind: str = "evidence"
+    #: Who made it: "paramify" or "community" (absent in fetcher.yaml = paramify).
+    source: str = "paramify"
+    #: How proven it is: "stable" or "beta" (absent in fetcher.yaml = stable).
+    status: str = "stable"
     issue_report: Optional["IssueReport"] = None
+    #: The Paramify pipeline this fetcher's output feeds. Required of an inventory.
+    pipeline: Optional["Pipeline"] = None
+    #: The fetchers whose evidence from the same run this one reads. Non-empty
+    #: makes it a comparator (comparators/<category>/<name>/).
+    depends_on: List[str] = field(default_factory=list)
 
     @property
     def entry_path(self) -> Path:
         return self.path / self.runtime_entry
+
+    @property
+    def is_comparator(self) -> bool:
+        """True when this fetcher's source is other fetchers' evidence from the same run."""
+        return bool(self.depends_on)
 
     @property
     def is_issue_report(self) -> bool:
@@ -173,6 +253,11 @@ class Fetcher:
         can read that block without a second guard.
         """
         return self.kind == "issue_report"
+
+    @property
+    def is_pipeline(self) -> bool:
+        """True when this fetcher's output feeds a Paramify pipeline."""
+        return self.pipeline is not None
 
     @property
     def is_inventory(self) -> bool:
@@ -265,6 +350,8 @@ class ManifestEntry:
     config: Dict[str, Any] = field(default_factory=dict)
     secrets: Dict[str, str] = field(default_factory=dict)
     targets: List[TargetInstance] = field(default_factory=list)
+    paramify: Dict[str, Any] = field(default_factory=dict)
+    concurrency: int = 1
 
 
 @dataclass
@@ -272,6 +359,11 @@ class Manifest:
     output_dir: Path
     entries: List[ManifestEntry]
     platforms: Dict[str, PlatformConfig] = field(default_factory=dict)
+    paramify: Dict[str, Any] = field(default_factory=dict)
+    #: run.concurrent_categories: how many categories' entries run at once (1: one after another).
+    concurrent_categories: int = 1
+    # run.schedule: {"every": <frequency>, "at": "HH:MM"}; empty when the manifest sets none.
+    schedule: Dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass
@@ -293,3 +385,17 @@ class InvocationResult:
     # envelope then falls back to the stderr tail. See docs/fetcher_contract_guide.md, step 4.
     error: Optional[str] = None
     error_code: Optional[str] = None
+    # A comparator's inputs, as the runner records them in `metadata.inputs`.
+    inputs: Optional[List[Dict[str, Any]]] = None
+    # The manifest entry this invocation belongs to (see manifest_loader.entry_keys);
+    # every target of a fan-out shares it.
+    entry_key: Optional[str] = None
+    # The pattern lists the fetcher received, per field, for `metadata.config_patterns`; None when it got none.
+    config_patterns: Optional[Dict[str, List[Dict[str, Any]]]] = None
+    # Per pattern list whose ${env:} reference held no patterns, what its variable held ("unset", "empty" or "none"),
+    # for `metadata.config_patterns_unread`; None when there is none.
+    config_patterns_unread: Optional[Dict[str, str]] = None
+    # Files that existed before this invocation and that it wrote over, in the
+    # `outputs` path convention. They now hold this invocation's data, whatever
+    # an earlier invocation's record says, so they are never wrapped or uploaded.
+    overwritten: List[str] = field(default_factory=list)

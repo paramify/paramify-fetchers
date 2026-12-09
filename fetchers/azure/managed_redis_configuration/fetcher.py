@@ -28,6 +28,7 @@ from azure_common import (  # noqa: E402
     sanitize_for_filename,
     write_evidence,
 )
+from resource_exclusions import ResourceExclusions  # noqa: E402
 
 logger = logging.getLogger("azure_managed_redis_configuration")
 
@@ -140,16 +141,23 @@ def cluster_record(cluster: dict, databases) -> dict:
     }
 
 
-def summarize(clusters: list[dict]) -> dict:
-    """Counts per posture property; databases are counted across every cluster."""
+def summarize(clusters: list[dict] | None) -> dict:
+    """Counts per posture property; databases are counted across every cluster.
+
+    `clusters` None means the list could not be read: every count is null, never 0. A count built
+    from the databases is null while any cluster's database list could not be read.
+    """
+    if clusters is None:
+        return dict.fromkeys(summarize([]))
+    all_read = all(c["databases_read"] for c in clusters)
     total = len(clusters)
     dbs = [d for c in clusters for d in c["databases"]]
     tls_only = sum(1 for c in clusters if c["tls_only"] is True)
     return {
         "total_clusters": total,
-        "total_databases": len(dbs),
-        "tls_only_clusters": tls_only,
-        "tls_only_percentage": coverage_percentage(tls_only, total),
+        "total_databases": len(dbs) if all_read else None,
+        "tls_only_clusters": tls_only if all_read else None,
+        "tls_only_percentage": coverage_percentage(tls_only, total) if all_read else None,
         "recommended_minimum_tls_clusters": sum(
             1 for c in clusters if c["minimum_tls_version_recommended"]
         ),
@@ -162,19 +170,19 @@ def summarize(clusters: list[dict]) -> dict:
         "public_network_access_unset_clusters": sum(
             1 for c in clusters if c.get("public_network_access") is None
         ),
-        "encrypted_protocol_databases": sum(1 for d in dbs if d["client_protocol_encrypted"]),
-        "plaintext_protocol_databases": sum(1 for d in dbs if not d["client_protocol_encrypted"]),
-        "access_keys_disabled_databases": sum(
-            1 for d in dbs if d["access_keys_authentication_disabled"]
-        ),
-        "access_keys_enabled_databases": sum(
-            1 for d in dbs if not d["access_keys_authentication_disabled"]
-        ),
+        "encrypted_protocol_databases": (
+            sum(1 for d in dbs if d["client_protocol_encrypted"]) if all_read else None),
+        "plaintext_protocol_databases": (
+            sum(1 for d in dbs if not d["client_protocol_encrypted"]) if all_read else None),
+        "access_keys_disabled_databases": (
+            sum(1 for d in dbs if d["access_keys_authentication_disabled"]) if all_read else None),
+        "access_keys_enabled_databases": (
+            sum(1 for d in dbs if not d["access_keys_authentication_disabled"]) if all_read else None),
     }
 
 
-def collect_clusters(subscription_id, cred, collector: Collector) -> list[dict]:
-    """redis_enterprise.list() then databases.list_by_cluster per cluster."""
+def collect_clusters(subscription_id, cred, collector: Collector, exclusions=None, excluded=None) -> list[dict] | None:
+    """redis_enterprise.list() then databases.list_by_cluster per in-scope cluster; excluded clusters are appended to `excluded`."""
 
     def _client():
         from azure.mgmt.redisenterprise import RedisEnterpriseManagementClient  # lazy
@@ -185,13 +193,18 @@ def collect_clusters(subscription_id, cred, collector: Collector) -> list[dict]:
 
     client = collector.guard("redisenterprise.RedisEnterpriseManagementClient (init)", _client)
     if client is None:
-        return []
+        return None
 
     raw = collector.guard(
         "redisenterprise.redis_enterprise.list",
         lambda: [project_cluster(c) for c in client.redis_enterprise.list()],
-        default=[],
     )
+    if raw is None:
+        return None
+    if exclusions:
+        raw, out = exclusions.split(raw, "redis_cluster")
+        if excluded is not None:
+            excluded.extend(out)
     records = []
     for cluster in raw:
         rg = resource_group_from_id(cluster.get("id"))
@@ -224,7 +237,10 @@ def main() -> int:
     subscription_id = sub["subscription_id"]
     cred = collector.guard("azure.identity.DefaultAzureCredential", credential)
 
-    clusters: list[dict] = []
+    exclusions = ResourceExclusions.from_env()
+    exclusions.record_invalid(collector)
+    excluded: list[dict] = []
+    clusters: list[dict] | None = None
     registration = REGISTRATION_UNKNOWN
     if subscription_id and cred is not None:
         registration = provider_registration_status(
@@ -236,7 +252,7 @@ def main() -> int:
                 "status not_registered",
                 subscription_id,
             )
-        clusters = collect_clusters(subscription_id, cred, collector)
+        clusters = collect_clusters(subscription_id, cred, collector, exclusions, excluded)
     elif not subscription_id:
         collector.record(
             "resolve_subscription",
@@ -246,12 +262,22 @@ def main() -> int:
             ),
         )
 
+    listed = clusters is not None
+    if not listed:
+        exclusions.mark_unread()
+    exclusions.warn_unmatched(logger)
+    clusters = clusters or []
+
     evidence = build_payload(
         subscription_id=subscription_id,
         subscription_source=sub["subscription_source"],
         collector=collector,
-        results={"redis_clusters": clusters, "provider_registration_status": registration},
-        summary={**summarize(clusters), "provider_registration_status": registration},
+        results={"redis_clusters": clusters, "provider_registration_status": registration, "excluded": excluded},
+        summary={
+            **summarize(clusters if listed else None),
+            "provider_registration_status": registration,
+            **exclusions.summary(excluded, ("redis_cluster",), {"redis_clusters": len(clusters) if listed else None}),
+        },
     )
     filename = (
         "azure_managed_redis_configuration_"

@@ -1,0 +1,197 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "azure_residual_resources",
+  "fetcher_version": "0.4.0",
+  "source": "live",
+  "captured_on": "2026-12-06",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.excluded[]",
+      "records": 121,
+      "fields": {
+        "id": 121,
+        "kind": 121,
+        "location": 4,
+        "name": 121,
+        "pattern": 0,
+        "reason": 121,
+        "resource_group": 121
+      }
+    },
+    {
+      "path": "results.role_assignments[]",
+      "records": 159,
+      "fields": {
+        "created_on": 159,
+        "foreign_principal": 159,
+        "id": 159,
+        "orphan_kind": 0,
+        "principal_exists": 159,
+        "principal_id": 159,
+        "principal_type": 159,
+        "role_definition_id": 159,
+        "role_name": 21,
+        "scope": 159
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "datetime": "2026-12-06T18:08:53Z",
+      "environment": "staging",
+      "partial_failure": false,
+      "subscription_id": "00000000-0000-4000-8000-111111111111",
+      "subscription_source": "target"
+    },
+    "results": {
+      "excluded": [
+        {
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-tier3-rg/providers/Microsoft.ManagedIdentity/userAssignedIdentities/example-exampleexample",
+          "kind": "orphaned_resource",
+          "location": "usgovarizona",
+          "name": "example-exampleexample",
+          "pattern": null,
+          "reason": "not_included",
+          "resource_group": "staging-example-tier3-rg"
+        }
+      ],
+      "orphaned_resources": [],
+      "role_assignments": [
+        {
+          "created_on": "2026-12-04T17:26:02.692Z",
+          "foreign_principal": false,
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/providers/Microsoft.Authorization/RoleAssignments/00000000-0000-4000-8000-222222222222",
+          "orphan_kind": null,
+          "principal_exists": true,
+          "principal_id": "00000000-0000-4000-8000-333333333333",
+          "principal_type": "User",
+          "role_definition_id": "/providers/Microsoft.Authorization/RoleDefinitions/00000000-0000-4000-8000-444444444444",
+          "role_name": "User Access Administrator",
+          "scope": "/subscriptions/00000000-0000-4000-8000-111111111111"
+        }
+      ],
+      "sources": {
+        "deployment_slots": {
+          "pages": 1,
+          "query": "Resources | where type =~ 'microsoft.web/sites/slots' | project id = tostring(id), name, type, resourceGroup, location, tags, state = tostring(properties.state), lastModified = tostring(properties.lastModifiedTimeUtc) | order by id asc",
+          "rows": 0,
+          "total_records_reported": 0
+        },
+        "disconnected_private_endpoint": {
+          "pages": 1,
+          "query": "Resources | where type =~ 'microsoft.network/privateendpoints' and (tostring(properties.privateLinkServiceConnections[0].properties.privateLinkServiceConnectionState.status) =~ 'Disconnected' or tostring(properties.manualPrivateLinkServiceConnections[0].properties.privateLinkServiceConnectionState.status) =~ 'Disconnected') | project id = tostring(id), name, type, resourceGroup, location, tags | order by id asc",
+          "rows": 0,
+          "total_records_reported": 0
+        },
+        "empty_app_service_plan": {
+          "pages": 1,
+          "query": "Resources | where type =~ 'microsoft.web/serverfarms' and toint(properties.numberOfSites) == 0 | project id = tostring(id), name, type, resourceGroup, location, tags | order by id asc",
+          "rows": 0,
+          "total_records_reported": 0
+        },
+        "identity_references": {
+          "pages": 1,
+          "query": "Resources | extend refs = extract_all(@'(/subscriptions/[0-9a-f-]+/resourcegroups/[^/]+/providers/microsoft\\.managedidentity/userassignedidentities/[^/\"]+)', tolower(strcat(tostring(identity), tostring(properties)))) | where array_length(refs) > 0 | mv-expand identityId = refs limit 2000 | project id = tostring(id), identityId = tostring(identityId) | order by id asc",
+          "rows": 17,
+          "total_records_reported": 17
+        },
+        "occupied_resource_groups": {
+          "pages": 1,
+          "query": "Resources | summarize resources = count() by id = tolower(resourceGroup) | order by id asc",
+          "rows": 11,
+          "total_records_reported": 11
+        },
+        "resource_groups": {
+          "pages": 1,
+          "query": "ResourceContainers | where type =~ 'microsoft.resources/subscriptions/resourcegroups' | project id = tostring(id), name, type, resourceGroup = name, location, tags | order by id asc",
+          "rows": 11,
+          "total_records_reported": 11
+        },
+        "role_assignments": {
+          "pages": 1,
+          "query": "authorizationresources | where type =~ 'microsoft.authorization/roleassignments' | project id = tostring(id), principalId = tostring(properties.principalId), principalType = tostring(properties.principalType), roleDefinitionId = tostring(properties.roleDefinitionId), scope = tostring(properties.scope), createdOn = tostring(properties.createdOn) | order by id asc",
+          "rows": 276,
+          "total_records_reported": 276
+        },
+        "subscription": {
+          "pages": 1,
+          "query": "ResourceContainers | where type =~ 'microsoft.resources/subscriptions' | project id = tostring(id), tenantId = tostring(tenantId) | order by id asc",
+          "rows": 1,
+          "total_records_reported": 1
+        },
+        "unattached_disk": {
+          "pages": 1,
+          "query": "Resources | where type =~ 'microsoft.compute/disks' and tostring(properties.diskState) =~ 'Unattached' | project id = tostring(id), name, type, resourceGroup, location, tags | order by id asc",
+          "rows": 0,
+          "total_records_reported": 0
+        },
+        "unattached_nat_gateway": {
+          "pages": 1,
+          "query": "Resources | where type =~ 'microsoft.network/natgateways' and coalesce(array_length(properties.subnets), 0) == 0 | project id = tostring(id), name, type, resourceGroup, location, tags | order by id asc",
+          "rows": 0,
+          "total_records_reported": 0
+        },
+        "unattached_nic": {
+          "pages": 1,
+          "query": "Resources | where type =~ 'microsoft.network/networkinterfaces' and isnull(properties.virtualMachine) and isnull(properties.privateEndpoint) and isnull(properties.privateLinkService) and coalesce(array_length(properties.hostedWorkloads), 0) == 0 | project id = tostring(id), name, type, resourceGroup, location, tags | order by id asc",
+          "rows": 0,
+          "total_records_reported": 0
+        },
+        "unattached_nsg": {
+          "pages": 1,
+          "query": "Resources | where type =~ 'microsoft.network/networksecuritygroups' and coalesce(array_length(properties.networkInterfaces), 0) == 0 and coalesce(array_length(properties.subnets), 0) == 0 | project id = tostring(id), name, type, resourceGroup, location, tags | order by id asc",
+          "rows": 0,
+          "total_records_reported": 0
+        },
+        "unattached_public_ip": {
+          "pages": 1,
+          "query": "Resources | where type =~ 'microsoft.network/publicipaddresses' and isnull(properties.ipConfiguration) and isnull(properties.natGateway) | project id = tostring(id), name, type, resourceGroup, location, tags | order by id asc",
+          "rows": 0,
+          "total_records_reported": 0
+        },
+        "unlinked_private_dns_zone": {
+          "pages": 1,
+          "query": "Resources | where type =~ 'microsoft.network/privatednszones' and toint(properties.numberOfVirtualNetworkLinks) == 0 | project id = tostring(id), name, type, resourceGroup, location, tags | order by id asc",
+          "rows": 0,
+          "total_records_reported": 0
+        },
+        "user_assigned_identities": {
+          "pages": 1,
+          "query": "Resources | where type =~ 'microsoft.managedidentity/userassignedidentities' | project id = tostring(id), name, type, resourceGroup, location, tags, principalId = tostring(properties.principalId), clientId = tostring(properties.clientId) | order by id asc",
+          "rows": 23,
+          "total_records_reported": 23
+        }
+      }
+    },
+    "summary": {
+      "deleted_principal_assignments": 0,
+      "excluded_orphaned_resources": 0,
+      "excluded_role_assignments": 0,
+      "foreign_principal_assignments": 0,
+      "identities_checked": 0,
+      "in_scope_orphaned_resources": 0,
+      "in_scope_role_assignments": 159,
+      "not_included_orphaned_resources": 4,
+      "not_included_orphaned_resources_not_listed": 0,
+      "not_included_role_assignments": 117,
+      "not_included_role_assignments_not_listed": 0,
+      "orphaned_resources": 0,
+      "orphans_by_kind": {},
+      "principal_check": "complete",
+      "principals_checked": 150,
+      "principals_missing": 0,
+      "resource_exclusion_patterns": [],
+      "resource_exclusion_patterns_unmatched": [],
+      "resource_inclusion_patterns": [
+        "rg:rg-example-stg-example-qualification"
+      ],
+      "resource_inclusion_patterns_unmatched": [],
+      "role_assignments_checked": 159,
+      "slots_checked": 0,
+      "stale_slot_days": 90,
+      "total_orphans": 0
+    }
+  }
+}

@@ -168,6 +168,8 @@ def diagnostic_setting_record(setting) -> Dict[str, Any]:
         "workspace_id": model_attr(setting, "workspace_id"),
         "event_hub_authorization_rule_id": model_attr(setting, "event_hub_authorization_rule_id"),
         "event_hub_name": model_attr(setting, "event_hub_name"),
+        # Marketplace partner destinations (Datadog, Elastic, New Relic...) count as a destination too.
+        "marketplace_partner_id": model_attr(setting, "marketplace_partner_id"),
         "logs": [
             {
                 "category": model_attr(log, "category"),
@@ -230,7 +232,7 @@ _CODE_RULES = (
         "not_authorized",
         ("permissionerror",),
         ("authorizationfailed", "does not have authorization", "forbidden", "(403)",
-         "insufficient privileges", "not authorized"),
+         "insufficient privileges", "not authorized", "accessdenied", "authorization_requestdenied"),
     ),
     (
         "rate_limited",
@@ -249,7 +251,9 @@ _CODE_RULES = (
         "bad_config",
         (),
         ("subscriptionnotfound", "invalidsubscriptionid", "invalid subscription",
-         "is not a valid subscription", "no subscription"),
+         "is not a valid subscription", "no subscription", "exclusion pattern", "inclusion pattern",
+         "invalid lookback", "invalid recovery time objective", "invalid setting",
+         "invalid sla days", "config conflict", "is not a positive integer"),
     ),
     (
         # A missing azure-mgmt-* dependency is our fault, not the customer's
@@ -267,6 +271,9 @@ def classify_failure_code(failures: List[Dict[str, str]]) -> str:
         return "partial_failure"
     types = {(f.get("type") or "").lower() for f in failures}
     messages = " ".join((f.get("message") or "").lower() for f in failures)
+    # msgraph renders a status as "<message> (status 403)", or "Code: 403" before kiota-abstractions 1.13; the
+    # markers use ARM's "(403)".
+    messages = re.sub(r"\(status (\d{3})\)|\bcode: (\d{3})\b", lambda m: f"({m.group(1) or m.group(2)})", messages)
     for code, type_markers, message_markers in _CODE_RULES:
         if any(marker in t for t in types for marker in type_markers):
             return code
@@ -357,8 +364,14 @@ def arm_client_kwargs() -> Dict[str, Any]:
     commercial audience to the sovereign endpoint, which rejects it — so setting
     only the endpoint trades SubscriptionNotFound for an auth error.
     """
+    from read_boundaries import sdk_arm_boundary_options, target_subscription_scope
+
     endpoint = arm_endpoint()
-    return {"base_url": endpoint, "credential_scopes": [f"{endpoint}/.default"]}
+    options = {"base_url": endpoint, "credential_scopes": [f"{endpoint}/.default"]}
+    scope = target_subscription_scope()
+    if scope is not None:
+        options.update(sdk_arm_boundary_options(endpoint, scope))
+    return options
 
 
 def enabled_subscription_ids(cred) -> Iterator[str]:
@@ -467,10 +480,20 @@ def build_payload(
     }
 
 
-def write_evidence(output_dir: Path, filename: str, evidence: Dict[str, Any]) -> Path:
-    """Write the evidence dict deterministically (sorted keys, stable ordering)."""
-    output_dir.mkdir(parents=True, exist_ok=True)
+def write_evidence(output_dir: Path, filename: str, evidence: Dict[str, Any]) -> Optional[Path]:
+    """Write the evidence dict deterministically (sorted keys, stable ordering); None after a failed scope read."""
+    # lazy: resource_exclusions imports this module
+    from resource_exclusions import cap_not_included
+    from tag_index import failed_read
+
     path = output_dir / filename
+    unread = failed_read(evidence)
+    if unread:
+        # No resource's scope is known, so every count would mislead; the recorded failure fails the run.
+        _LOGGER.error("evidence not written: %s failed, so no resource's scope is known", unread)
+        return None
+    cap_not_included(evidence)
+    output_dir.mkdir(parents=True, exist_ok=True)
     with open(path, "w") as f:
         json.dump(evidence, f, indent=2, sort_keys=True, default=str)
     return path
@@ -484,3 +507,46 @@ def sorted_counts(counter) -> Dict[str, int]:
 def coverage_percentage(covered: int, total: int) -> int:
     """Integer percentage, matching the AWS/GCP fetchers' summary math (0 when empty)."""
     return (covered * 100) // total if total > 0 else 0
+
+
+# --------------------------------------------------------------------------- #
+# Resource Graph
+# --------------------------------------------------------------------------- #
+
+# Paging lives in _shared/resource_graph.query_all, which also guards truncation and short counts.
+
+
+def subscription_of(resource_id: Optional[str]) -> Optional[str]:
+    """Lowercased subscription id from an ARM resource ID, or None."""
+    parts = (resource_id or "").split("/")
+    return parts[2].lower() if len(parts) > 2 and parts[1].lower() == "subscriptions" else None
+
+
+def resource_group_scope_of(resource_id: Optional[str]) -> Optional[str]:
+    """Lowercased `/subscriptions/<id>/resourcegroups/<rg>` prefix of an ARM resource ID, or None."""
+    sub = subscription_of(resource_id)
+    rg = resource_group_from_id(resource_id)
+    return f"/subscriptions/{sub}/resourcegroups/{rg.lower()}" if sub and rg else None
+
+
+def lookup_status(
+    resource_id: Optional[str], found: bool, lookup_ok: bool, scopes: Optional[Dict[str, set]]
+) -> str:
+    """found / not_found / not_visible / unknown for a resource looked up by id.
+
+    A failed lookup is `unknown`, never `not_found`: the evidence must not report a
+    resource deleted because the call that would have found it errored. A resource
+    whose subscription or resource group the credential cannot read is `not_visible`;
+    a resource group that was itself deleted also lands there, which understates
+    rather than overstates. `not_found` therefore means the credential can read the
+    resource group and the resource is not in it.
+    """
+    if found:
+        return "found"
+    if not lookup_ok or scopes is None:
+        return "unknown"
+    if subscription_of(resource_id) not in scopes["subscriptions"]:
+        return "not_visible"
+    if resource_group_scope_of(resource_id) not in scopes["resource_groups"]:
+        return "not_visible"
+    return "not_found"

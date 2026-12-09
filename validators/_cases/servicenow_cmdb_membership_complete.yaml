@@ -1,0 +1,21 @@
+validator: servicenow_cmdb_membership_complete
+cases:
+  - name: membership_complete
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0},"payload":{"result":{"group":{"membership_partial":false},"total":647}}}'
+
+  - name: flag_sent_as_string
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0},"payload":{"result":{"group":{"membership_partial":"false"},"total":"647"}}}'
+
+  - name: membership_partial
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"result":{"group":{"membership_partial":true},"total":647}}}'
+
+  - name: flag_is_null
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"result":{"group":{"membership_partial":null},"total":647}}}'
+
+  - name: flag_key_renamed
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"result":{"group":{"is_partial":false},"total":647}}}'

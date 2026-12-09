@@ -1,0 +1,126 @@
+name: github_pull_request_checks
+version: 0.3.0
+description: >-
+  How changes reached each repository's default branch in a recent window:
+  every merged pull request with its approvals and check results (and, when
+  asked for, the issues it closes), and every commit that arrived without a
+  pull request.
+category: github
+
+supports_targets: true
+
+target_schema:
+  org:
+    type: string
+    required: true
+    env: GITHUB_ORG
+    description: Organization login, as in github.com/<org>.
+  api_url:
+    type: string
+    required: false
+    default: https://api.github.com
+    env: GITHUB_API_URL
+    description: >-
+      REST API base URL. https://api.github.com for github.com,
+      https://api.<subdomain>.ghe.com for GHE.com, https://<host>/api/v3 for
+      GitHub Enterprise Server.
+  repositories:
+    type: string
+    required: false
+    env: GITHUB_REPOSITORIES
+    description: >-
+      Comma-separated repository names to collect. Unset collects every
+      repository the token can see; a name the token cannot see fails the run.
+  exclude_repositories:
+    type: string
+    required: false
+    env: GITHUB_EXCLUDE_REPOSITORIES
+    description: >-
+      Comma-separated repository names to leave out, matched without regard
+      to case. Cannot be combined with repositories. The evidence lists the
+      names it left out and any that matched no repository.
+  include_archived:
+    type: boolean
+    required: false
+    default: false
+    env: GITHUB_INCLUDE_ARCHIVED
+    description: Include archived repositories, which cannot change.
+
+runtime:
+  type: python
+  entry: fetcher.py
+  timeout: 3600
+
+output:
+  type: json
+  path: github_pull_request_checks.json
+  aggregation: per_target
+
+config_schema:
+  days_back:
+    type: integer
+    required: false
+    default: 30
+    env: GITHUB_PR_DAYS_BACK
+    description: How many days of merges and pushes to collect.
+  max_pull_requests:
+    type: integer
+    required: false
+    default: 2000
+    env: GITHUB_PR_MAX_PER_REPOSITORY
+    description: >-
+      Merged pull requests per repository before the run fails as truncated
+      rather than publishing part of the window. Read 50 to a GraphQL page.
+  max_commits:
+    type: integer
+    required: false
+    default: 5000
+    env: GITHUB_MAX_COMMITS_PER_REPOSITORY
+    description: Default-branch commits per repository before the run fails as truncated.
+  include_titles:
+    type: boolean
+    required: false
+    default: true
+    env: GITHUB_PR_INCLUDE_TITLES
+    description: >-
+      Include each merged pull request's title. Set false to leave titles out;
+      approvals, checks and the summary are unchanged.
+  include_commit_messages:
+    type: boolean
+    required: false
+    default: true
+    env: GITHUB_PR_INCLUDE_COMMIT_MESSAGES
+    description: >-
+      Include the first line (up to 120 characters) of each direct push's
+      commit message. Set false to leave messages out; the push is still listed.
+  include_linked_issues:
+    type: boolean
+    required: false
+    default: false
+    env: GITHUB_PR_INCLUDE_LINKED_ISSUES
+    description: >-
+      Read the issues each merged pull request closes (linked by a closing
+      keyword such as "Fixes #12", or from the Development sidebar), and count
+      merges with none. Needs the Issues (repository) read permission: without
+      it GitHub refuses the pull request query and the repository is not
+      collected. Off by default, so existing tokens keep working; while off,
+      the linked-issue fields read null.
+
+secrets: []
+
+ksis:
+  - KSI-CMT-LMC
+  - KSI-CMT-VTD
+
+evidence_set:
+  reference_id: EVD-GITHUB-PR-CHECKS
+  name: GitHub Pull Request Reviews and Checks
+  instructions: >-
+    Script: github/pull_request_checks/fetcher.py. Per repository, pull
+    requests merged into the default branch within days_back: approvals
+    (latest review per reviewer, author excluded, bots marked), merger,
+    labels, check outcomes on the merged head, and failed or missing required
+    checks. `direct_pushes` lists commits on the default branch's first-parent
+    line that no pull request into that branch merged. The window is by commit
+    date. A window over the configured maximums fails as truncated. With
+    include_linked_issues, each pull request lists the issues it closes.

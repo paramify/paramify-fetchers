@@ -245,18 +245,13 @@ def test_fanout_records_one_report_per_target(tmp_path):
         assert rec["title"] == f"Test Scan - {scanner}"
 
 
-def test_a_fixed_filename_collapses_a_fanout_run(tmp_path):
+def test_a_fixed_filename_fails_the_second_target_of_a_fanout_run(tmp_path):
     """The hazard the per-target filename convention exists to avoid.
 
-    With one fixed name, target 2 overwrites target 1 on disk, and because the
-    filename already existed the runner sees no new file and records nothing for
-    target 2. What survives is a single record carrying target 1's identity and
-    target 2's bytes — including a sha256 taken after the overwrite, so the field
-    that could have caught it agrees with the wrong story. Nothing raises.
-
-    This pins today's behavior so the cost is visible. A runner-side guard on
-    "issue-report invocation produced no new file" would change these assertions,
-    which is the point.
+    With one fixed name, target 2 overwrites target 1 on disk. Because the
+    filename already existed, target 2 has no new file, and target 1's record
+    would carry target 2's bytes. The runner sees the overwrite and fails target
+    2, so the run is not reported as a success and no cycle closes on it.
     """
     write_fanout_issue_report_fetcher(tmp_path, per_target_filename=False)
     manifest = {"run": {"output_dir": str(tmp_path / "out"), "fetchers": [{
@@ -266,16 +261,19 @@ def test_a_fixed_filename_collapses_a_fanout_run(tmp_path):
     }]}}
     summary = api.run(manifest, tmp_path)
 
-    assert summary["ok"], "the run reports success — that is the problem"
+    assert summary["ok"] is False
     run_dir = Path(summary["run_dir"])
     body = (run_dir / ISSUE_REPORTS_DIR / "scan.csv").read_text()
     assert "west" in body and "east" not in body, "target 1's report was overwritten"
-    assert summary["invocations"][1]["outputs"] == [], "target 2 looks like it made nothing"
+    second = summary["invocations"][1]
+    assert second["outputs"] == [] and second["exit_code"] == 1
+    assert "overwrote scan.csv, which an earlier entry or target wrote in this run." in second["stderr_tail"]
 
-    records = read_index(run_dir)["reports"]
-    assert len(records) == 1
-    assert records[0]["target"] == {"scanner_id": "east"}, "labelled with the lost target"
-    assert records[0]["sha256"] == hashlib.sha256(body.encode()).hexdigest()
+    index = read_index(run_dir)
+    assert [r["target"] for r in index["reports"]] == [{"scanner_id": "east"}]
+    assert [(i["target"], i["status"]) for i in index["invocations"]] == [
+        ({"scanner_id": "east"}, "success"), ({"scanner_id": "west"}, "failed")]
+    assert index["invocations"][1]["error"].startswith("overwrote scan.csv")
 
 
 def test_run_summary_counts_collected_reports(tmp_path):
@@ -438,19 +436,11 @@ def test_per_target_title_gets_the_target_suffix(tmp_path):
 def test_evidence_uploader_cannot_see_issue_reports(tmp_path):
     """The evidence stage globs the run root only. If that ever changed, a scan
     report would be posted to an evidence set as an opaque blob."""
-    import importlib.util
-
-    spec = importlib.util.spec_from_file_location(
-        "_ev_uploader", REPO_ROOT / "uploaders" / "paramify_evidence" / "uploader.py"
-    )
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-
     reports = tmp_path / ISSUE_REPORTS_DIR
     reports.mkdir()
     (reports / "scan.json").write_text('{"findings": []}')
     (reports / "_issue_reports.json").write_text('{"reports": []}')
-    assert list(module.iter_evidence_files(tmp_path)) == []
+    assert api.upload_preflight(tmp_path, tmp_path, None, dry_run=True)["file_count"] == 0
 
 
 def test_run_with_only_reports_and_no_metadata_is_still_listed(tmp_path):
@@ -559,6 +549,18 @@ def test_validate_passes_once_an_assessment_is_set(tmp_path):
          "config": {ASSESSMENT_ID_FIELD: "abc-123", CLOSE_CYCLE_FIELD: "never"}}
     ]}}
     assert api.validate(manifest, tmp_path) == []
+
+
+def test_structure_takes_an_assessment_reference_that_validate_names_as_unset(tmp_path, monkeypatch):
+    write_issue_report_fetcher(tmp_path)
+    monkeypatch.delenv("SCAN_ASSESSMENT", raising=False)
+    manifest = {"run": {"output_dir": str(tmp_path / "out"), "fetchers": [
+        {"use": "t_vuln_scan",
+         "config": {ASSESSMENT_ID_FIELD: "${env:SCAN_ASSESSMENT}", CLOSE_CYCLE_FIELD: "never"}}
+    ]}}
+    assert api.validate(manifest, tmp_path) == [
+        f"t_vuln_scan: {ASSESSMENT_ID_FIELD} reads ${{env:SCAN_ASSESSMENT}}, a reference unset in this environment"]
+    assert api.validate(manifest, tmp_path, structure=True) == []
 
 
 def test_validate_asks_for_a_close_policy(tmp_path):
@@ -854,11 +856,13 @@ def test_preflight_warns_on_a_missing_close_policy(tmp_path):
     assert any("close_cycle" in w for w in pf["warnings"]), pf["warnings"]
 
 
-def test_upload_reads_close_cycle_from_the_producing_manifest(tmp_path):
+@pytest.mark.parametrize("written", ["after_run", "${env:CLOSE_POLICY}"])
+def test_upload_reads_close_cycle_from_the_producing_manifest(tmp_path, monkeypatch, written):
     """A run collected before close_cycle was set recorded none; setting it in the
     manifest afterwards must be enough, not a reason to collect again."""
     import yaml
 
+    monkeypatch.setenv("CLOSE_POLICY", "after_run")
     write_issue_report_fetcher(tmp_path)
     (tmp_path / "uploaders").symlink_to(REPO_ROOT / "uploaders")
     manifest = {"run": {"output_dir": str(tmp_path / "out"), "fetchers": [
@@ -873,12 +877,34 @@ def test_upload_reads_close_cycle_from_the_producing_manifest(tmp_path):
     before = api.issues_upload_preflight(run_dir, tmp_path, None, dry_run=True)
     assert before["assessments"][0]["error"]
 
-    manifest["run"]["fetchers"][0]["config"][CLOSE_CYCLE_FIELD] = "after_run"
+    manifest["run"]["fetchers"][0]["config"][CLOSE_CYCLE_FIELD] = written
     path.write_text(yaml.safe_dump(manifest))
     after = api.issues_upload_preflight(run_dir, tmp_path, None, dry_run=True)
     [plan] = after["assessments"]
     assert plan["error"] is None
     assert plan["operation"] == "PROCESS_CLOSE"
+
+
+def test_upload_never_resolves_a_close_cycle_reference_the_runner_refuses(tmp_path, monkeypatch):
+    import yaml
+
+    probe = "leak-probe-cccccccc"
+    monkeypatch.setenv("PARAMIFY_UPLOAD_API_TOKEN", probe)
+    write_issue_report_fetcher(tmp_path)
+    (tmp_path / "uploaders").symlink_to(REPO_ROOT / "uploaders")
+    manifest = {"run": {"output_dir": str(tmp_path / "out"), "fetchers": [
+        {"use": "t_vuln_scan", "config": {ASSESSMENT_ID_FIELD: "A-1"}},
+    ]}}
+    path = tmp_path / "pipelines.yaml"
+    path.write_text(yaml.safe_dump(manifest))
+    run_dir = Path(api.run(manifest, tmp_path, manifest_path=path)["run_dir"])
+
+    manifest["run"]["fetchers"][0]["config"][CLOSE_CYCLE_FIELD] = "${env:PARAMIFY_UPLOAD_API_TOKEN}"
+    path.write_text(yaml.safe_dump(manifest))
+    assert any("which holds a secret" in e for e in api.validate(manifest, tmp_path))
+    preflight = api.issues_upload_preflight(run_dir, tmp_path, None, dry_run=True)
+    assert preflight["assessments"][0]["error"]
+    assert probe not in json.dumps(preflight, default=str)
 
 
 # --------------------------------------------------------------------------- #

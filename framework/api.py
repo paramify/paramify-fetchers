@@ -17,29 +17,60 @@ the same shape as the on-disk YAML and the manifest schema. Manifest is only
 materialized internally (parse_manifest) for semantic validation and execution.
 """
 
+import difflib
 import importlib.util
 import json
 import os
 import re
+import secrets
 import shutil
 import sys
 import tempfile
+import threading
+from concurrent.futures import Future, ThreadPoolExecutor
 from datetime import datetime, timezone
+from functools import partial
 from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as pkg_version
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple
-from urllib.parse import urlparse
+from typing import (
+    Any,
+    Callable,
+    Dict,
+    FrozenSet,
+    Iterable,
+    List,
+    Mapping,
+    Optional,
+    Sequence,
+    Tuple,
+)
 
 import yaml
+from dotenv import load_dotenv
 from packaging.requirements import Requirement
 from packaging.specifiers import SpecifierSet
 from packaging.utils import canonicalize_name
 
+from framework import envgen, patterns, upload_config, yaml_io
 from framework import samples as _samples
-from framework import yaml_io
+from framework.clock import utc_now
 from framework.config_loader import discover_fetchers, discover_platforms
-from framework.contract import ConfigField, Secret, TargetField, effective_secrets
+from framework.contract import (
+    SCHEDULE_FREQUENCIES,
+    ConfigField,
+    Fetcher,
+    ManifestEntry,
+    PlatformConfig,
+    Secret,
+    TargetField,
+    TargetInstance,
+    config_hint,
+    effective_secrets,
+    pipeline_dict,
+    platform_category,
+    platform_for,
+)
 from framework.custom_tags import category_display_names
 from framework.envelope import ENVELOPE_KEYS, is_enveloped, wrap_outputs
 from framework.issue_reports import (
@@ -52,25 +83,31 @@ from framework.issue_reports import (
 )
 from framework.issue_reports import read_index as read_issue_report_index
 from framework.issue_reports import record_outputs as record_issue_reports
+from framework.paramify.client import ApiError
+from framework.paramify.connection import client_for, open_workspace
+from framework.paramify.connection import settings as paramify_settings
+from framework.paramify.pipelines import (
+    DEFAULT_WAIT_TIMEOUT,
+    Pipelines,
+    job_summary,
+    wait_for_job,
+)
+from framework.paramify.resources import Resources
 from framework.paramify_auth import (
-    BASE_URL_ENV,
-    READ_TOKEN_ENV,
-    UPLOAD_TOKEN_ENV,
     describe_base_url,
-    resolve_base_url,
-    resolve_upload_token,
 )
 from framework.probe import probe_categories
-from framework.runner import manifest_loader
-
-
-def _missing_token_error() -> str:
-    """One wording for the missing-token error, since three call sites raise it."""
-    return (
-        f"{UPLOAD_TOKEN_ENV} is not set (or {READ_TOKEN_ENV} as a fallback). "
-        f"Set it in the environment by any means — export, .env, secret manager, "
-        f"CI secret — or run `paramify doctor <manifest>` to check before a run."
-    )
+from framework.run_files import is_evidence_file
+from framework.runner import dependency_graph, manifest_loader
+from framework.secret_resolver import (
+    env_var_name,
+    is_env_ref_attempt,
+    is_partial_env_ref,
+    view_runtime_value,
+)
+from framework.sync import upload as _sync_upload
+from framework.sync.model import Plan
+from framework.sync.providers.delivery_routing import PIPELINE_DIRECT
 
 _STDERR_TAIL_CHARS = 4000
 
@@ -90,12 +127,86 @@ def find_repo_root(start: Optional[Path] = None) -> Path:
     )
 
 
+def update_notice(root: Path) -> Optional[str]:
+    """The one line a front-end shows when an update is waiting, else None.
+
+    The `waiting` text of update.check_for_update ("12 new commits on main"),
+    so a front-end that only wants the notice need not read the dict.
+    """
+    from framework import update
+
+    info = update.check_for_update(root)
+    return info["waiting"] if info and info.get("update_available") else None
+
+
+def _run_update(root: Path, *flags: str) -> dict:
+    """Run `paramify update <flags>` in `root` as a subprocess and parse its JSON.
+
+    A subprocess, not an import: an update replaces the code on disk, and the
+    running TUI must not load half of it. Output that is not JSON becomes
+    {"ok": False, "errors": [<last line it printed>]}.
+    """
+    import json
+    import subprocess
+    import sys
+
+    try:
+        proc = subprocess.run(
+            [sys.executable, "-m", "framework.cli", "update", *flags],
+            cwd=root, capture_output=True, text=True,  # no timeout: killing it mid-pip would leave a half install
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        return {"ok": False, "errors": [str(exc)]}
+    try:
+        doc = json.loads(proc.stdout)
+        if isinstance(doc, dict):
+            return doc
+    except ValueError:
+        pass
+    lines = [ln.strip() for ln in (proc.stderr or "").splitlines() if ln.strip()]
+    lines = lines or [ln.strip() for ln in (proc.stdout or "").splitlines() if ln.strip()]
+    return {"ok": False, "errors": [lines[-1] if lines else f"paramify update exited {proc.returncode} without output"]}
+
+
+def update_plan(root: Path) -> dict:
+    """What `paramify update` would do, without doing it (it asks nothing and changes nothing).
+
+    The plan the CLI draws (framework.update.plan, as `--json` shows it), read
+    in this process: reading is safe here, only the move must be a subprocess.
+    {ok, errors, current, target, ...}, or {ok: False, errors} when update
+    refuses outright. Adds `can_roll_back`: whether `--rollback` would go back
+    from here (update.rollback_refusal).
+    """
+    from framework import update
+
+    try:
+        doc = {"ok": True, "errors": [], **update.public(update.plan(root))}
+    except update.UpdateError as e:
+        doc = {"ok": False, "errors": [str(e)]}
+    doc["can_roll_back"] = update.rollback_refusal(root) is None
+    return doc
+
+
+def apply_update(root: Path, expect: str, allow_breaking: bool = False) -> dict:
+    """Move to the commit a plan showed (`paramify update --yes --json --expect <sha>`),
+    in a subprocess, so the running process never loads half-replaced code. It
+    refuses if the target has moved since. Breaking changes that touch this
+    clone stop it unless allow_breaking. Returns the CLI's JSON document."""
+    flags = ["--yes", "--json", "--expect", expect] + (["--allow-breaking"] if allow_breaking else [])
+    return _run_update(root, *flags)
+
+
+def rollback_update(root: Path) -> dict:
+    """Return to where the clone was before the last update (`--rollback --yes --json`)."""
+    return _run_update(root, "--rollback", "--yes", "--json")
+
+
 # --------------------------------------------------------------------------- #
 # Catalog — discover + group + describe (powers the UI form and `catalog --json`)
 # --------------------------------------------------------------------------- #
 
 def _config_descriptor(f: ConfigField) -> dict:
-    return {
+    d = {
         "name": f.name,
         "kind": "config",
         "type": f.type,
@@ -104,6 +215,9 @@ def _config_descriptor(f: ConfigField) -> dict:
         "description": f.description,
         "env": f.env,
     }
+    if f.type == patterns.TYPE:
+        d.update(prefixes=list(f.prefixes), bare=f.bare, globs=f.globs)
+    return d
 
 
 def _secret_descriptor(s: Secret) -> dict:
@@ -138,6 +252,8 @@ def _fetcher_descriptor(f, platform_spec=None) -> dict:
         "description": f.description,
         "category": f.category,
         "kind": f.kind,
+        "source": f.source,
+        "status": f.status,
         "supports_targets": f.supports_targets,
         "config": [_config_descriptor(c) for c in f.config_schema.values()],
         # Category-declared secrets are part of what this fetcher takes, so the
@@ -163,6 +279,10 @@ def _fetcher_descriptor(f, platform_spec=None) -> dict:
             "title": f.issue_report.title,
             "format": f.output_type,
         }
+    if f.pipeline is not None:
+        d["pipeline"] = pipeline_dict(f.pipeline)
+    if f.is_comparator:
+        d["depends_on"] = list(f.depends_on)
     return d
 
 
@@ -193,7 +313,8 @@ def catalog(root: Path) -> dict:
     for name in sorted(by_category):
         spec = platforms.get(name)
         platform_block = None
-        if spec is not None:
+        # The block is what the category's fetchers take; a comparator takes none of it.
+        if spec is not None and any(platform_category(f) for f in by_category[name]):
             platform_block = {
                 "config": [_config_descriptor(c) for c in spec.config_schema.values()],
                 "secrets": [_secret_descriptor(s) for s in spec.secrets],
@@ -205,7 +326,7 @@ def catalog(root: Path) -> dict:
             "display_name": spec.display_name if spec else None,
             "platform": platform_block,
             "fetchers": [
-                _fetcher_descriptor(f, spec)
+                _fetcher_descriptor(f, platform_for(f, platforms))
                 for f in sorted(by_category[name], key=lambda x: x.name)
             ],
         })
@@ -442,11 +563,12 @@ def doctor(
     that touches the network, and its results never gate `ok` — see
     framework/probe.py.
     """
+    refresh_env(root)  # judge secrets as `run` will see them, .env included
     py = sys.version_info
     python = {
         "version": f"{py.major}.{py.minor}.{py.micro}",
-        "required": "3.10",
-        "ok": (py.major, py.minor) >= (3, 10),
+        "required": "3.11",
+        "ok": (py.major, py.minor) >= (3, 11),
     }
 
     fetchers = discover_fetchers(root)
@@ -468,7 +590,7 @@ def doctor(
         entries = (data.get("run") or {}).get("fetchers") or []
         used_cats = sorted({
             c for c in (
-                fetchers[e["use"]].category
+                platform_category(fetchers[e["use"]])
                 for e in entries
                 if e.get("use") in fetchers
             )
@@ -604,42 +726,35 @@ def upload_readiness(root: Path, config_path: Optional[Path] = None) -> dict:
     The destination is reported as loudly as the token, because pointing at
     stage when you meant production (or the reverse) fails silently: the upload
     succeeds, into the wrong workspace.
+
+    `.env` is loaded first, as `list_stacks` and the upload do (override=False,
+    so a real export wins). Without it a token kept only in `.env` reads as
+    missing here while `paramify stacks` and `paramify upload` find it.
     """
-    config: dict = {}
-    if config_path is not None:
-        try:
-            loaded = yaml_io.load_path(Path(config_path))
-            config = loaded if isinstance(loaded, dict) else {}
-        except (OSError, yaml.YAMLError) as exc:
-            return {
-                "ok": False,
-                "token_present": False,
-                "token_source": None,
-                "base_url": None,
-                "base_url_source": None,
-                "base_url_label": None,
-                "errors": [f"Could not read uploader config {config_path}: {exc}"],
-            }
+    load_dotenv()
+    try:
+        config = upload_config.load(config_path)
+    except (OSError, yaml.YAMLError, ValueError) as exc:
+        problem = str(exc) if isinstance(exc, ValueError) else f"Could not read uploader config {config_path}: {exc}"
+        return {
+            "ok": False,
+            "token_present": False,
+            "token_source": None,
+            "base_url": None,
+            "base_url_source": None,
+            "base_url_label": None,
+            "errors": [problem],
+        }
 
-    paramify_cfg = config.get("paramify") or {}
-    base_url, base_url_source = resolve_base_url(paramify_cfg.get("base_url"))
-    token, token_source = resolve_upload_token()
-
-    errors: List[str] = []
-    if not token:
-        errors.append(_missing_token_error())
-    if not base_url.lower().startswith("https://"):
-        errors.append(
-            f"{BASE_URL_ENV} must be https to protect the API token (got {base_url!r})"
-        )
-
+    resolved = paramify_settings(config)
+    errors = resolved.errors(need_token=True)
     return {
         "ok": not errors,
-        "token_present": bool(token),
-        "token_source": token_source,
-        "base_url": base_url,
-        "base_url_source": base_url_source,
-        "base_url_label": describe_base_url(base_url),
+        "token_present": bool(resolved.token),
+        "token_source": resolved.token_source,
+        "base_url": resolved.base_url,
+        "base_url_source": resolved.base_url_source,
+        "base_url_label": describe_base_url(resolved.base_url),
         "errors": errors,
     }
 
@@ -797,36 +912,77 @@ def set_output_dir(m: dict, output_dir: str) -> dict:
     return m
 
 
-def add_entry(m: dict, use: str) -> dict:
-    if _find_entry(m, use) is None:
-        _entries(m).append({"use": use})
-    return m
+def add_entry(m: dict, use: str, fetchers: Optional[Mapping[str, Any]] = None) -> Dict[str, Optional[str]]:
+    """Add `use` and, from `fetchers`, every input a comparator reads (and theirs) that the
+    manifest lacks. Done here, not at run time: an input can need targets and secrets a
+    run can't supply. Returns {each name added: the comparator it is an input of, or None}."""
+    fetchers = fetchers or {}
+    added: Dict[str, Optional[str]] = {}
+    todo: List[Tuple[str, Optional[str]]] = [(use, None)]
+    seen = set()
+    while todo:
+        name, reader = todo.pop(0)
+        if name in seen:
+            continue
+        seen.add(name)
+        if _find_entry(m, name) is None:
+            _entries(m).append({"use": name})
+            added[name] = reader
+        f = fetchers.get(name)
+        todo += [(dep, name) for dep in (f.depends_on if f else []) if dep in fetchers]
+    return added
 
 
-def remove_entry(m: dict, use: str) -> dict:
+def remove_entry(m: dict, use: str, entry_key: Optional[str] = None) -> dict:
+    """Remove every entry that uses `use`, or, given `entry_key` (`x#1`), only that entry."""
     run = _run(m)
-    run["fetchers"] = [e for e in _entries(m) if e.get("use") != use]
+    if entry_key is None:
+        run["fetchers"] = [e for e in _entries(m) if e.get("use") != use]
+        return m
+    hit = next((e for k, e in _keyed_entries(m) if k == entry_key), None)
+    run["fetchers"] = [e for e in _entries(m) if e is not hit]
     return m
 
 
-def set_fetcher_config(m: dict, use: str, key: str, value: Any) -> dict:
-    _ensure_entry(m, use).setdefault("config", {})[key] = value
+def _existing_entry(m: dict, use: str, entry_key: Optional[str]) -> Optional[dict]:
+    """The entry named by `entry_key`, else the first using `use`; None when absent."""
+    if entry_key is None:
+        return _find_entry(m, use)
+    return next((e for k, e in _keyed_entries(m) if k == entry_key), None)
+
+
+def _entry_for(m: dict, use: str, entry_key: Optional[str]) -> dict:
+    """The entry to write: the one named by `entry_key` (`x`, `x#1`) when given, else the
+    first entry using `use` (created when missing)."""
+    if entry_key is None:
+        return _ensure_entry(m, use)
+    hit = next((e for k, e in _keyed_entries(m) if k == entry_key), None)
+    if hit is None:
+        raise ValueError(f"no entry {entry_key!r} in the manifest")
+    return hit
+
+
+def set_fetcher_config(m: dict, use: str, key: str, value: Any, entry_key: Optional[str] = None) -> dict:
+    _entry_for(m, use, entry_key).setdefault("config", {})[key] = value
     return m
 
 
-def set_secret(m: dict, use: str, name: str, env_var: str) -> dict:
+def set_secret(m: dict, use: str, name: str, env_var: str, entry_key: Optional[str] = None) -> dict:
     """Set a (non-per-target) secret reference for a fetcher entry. Stores a
-    ${env:VAR} reference — never the secret value."""
-    _ensure_entry(m, use).setdefault("secrets", {})[name] = f"${{env:{env_var}}}"
+    ${env:VAR} reference — never the secret value. `entry_key` (`x#1`) picks one of
+    several entries that use the same fetcher."""
+    _entry_for(m, use, entry_key).setdefault("secrets", {})[name] = f"${{env:{env_var}}}"
     return m
 
 
 def add_target(
-    m: dict, use: str, values: Dict[str, Any], secret_env: Optional[Dict[str, str]] = None
+    m: dict, use: str, values: Dict[str, Any], secret_env: Optional[Dict[str, str]] = None,
+    entry_key: Optional[str] = None,
 ) -> dict:
     """Append a fanout target. secret_env maps per_target secret name -> ENV_VAR;
-    each is stored as a ${env:VAR} reference."""
-    entry = _ensure_entry(m, use)
+    each is stored as a ${env:VAR} reference. `entry_key` (`x#1`) picks one of
+    several entries that use the same fetcher."""
+    entry = _entry_for(m, use, entry_key)
     target = dict(values)
     if secret_env:
         target["secrets"] = {n: f"${{env:{v}}}" for n, v in secret_env.items()}
@@ -837,15 +993,17 @@ def add_target(
 def set_target(
     m: dict, use: str, index: int, values: Dict[str, Any],
     secret_env: Optional[Dict[str, str]] = None,
+    entry_key: Optional[str] = None,
 ) -> dict:
     """Replace the fanout target at `index`. Raises IndexError if it is not there.
 
     A replace rather than a merge: the editor hands back every field it showed,
     and a field the user cleared has to actually clear. Per-target secrets are
     preserved when `secret_env` is None, because the editor can show a target's
-    values without touching credentials it never displayed.
+    values without touching credentials it never displayed. `entry_key` (`x#1`)
+    picks one of several entries that use the same fetcher.
     """
-    entry = _find_entry(m, use)
+    entry = _existing_entry(m, use, entry_key)
     targets = (entry or {}).get("targets") or []
     if not 0 <= index < len(targets):
         raise IndexError(f"{use} has no target at index {index}")
@@ -859,10 +1017,11 @@ def set_target(
     return m
 
 
-def remove_target(m: dict, use: str, index: int) -> dict:
+def remove_target(m: dict, use: str, index: int, entry_key: Optional[str] = None) -> dict:
     """Remove the fanout target at `index` from a fetcher entry. No-op if the
-    entry or index does not exist."""
-    entry = _find_entry(m, use)
+    entry or index does not exist. `entry_key` (`x#1`) picks one of several
+    entries that use the same fetcher."""
+    entry = _existing_entry(m, use, entry_key)
     if entry is not None:
         targets = entry.get("targets") or []
         if 0 <= index < len(targets):
@@ -884,19 +1043,417 @@ def set_passthrough_env(m: dict, category: str, env_vars: List[str]) -> dict:
     return m
 
 
+def pattern_fields(target: str, fetchers: Mapping, platforms: Mapping) -> Tuple[str, Dict[str, ConfigField], List[str]]:
+    """Where `target` keeps pattern lists ("entry" for a fetcher, "platform" for a category), the exclusion lists it
+    takes, and, for a category, the ones its fetchers declare with different prefixes, which can't be set category-wide.
+    A patterns field with `exclusion: false`, such as an allowlist, is never one: exclude must not widen it."""
+    if target in fetchers:
+        f = fetchers[target]
+        spec = platform_for(f, platforms)
+        schema = {**(spec.config_schema if spec else {}), **f.config_schema}
+        return "entry", {n: d for n, d in schema.items() if d.type == patterns.TYPE and d.exclusion}, []
+    members = [f for f in fetchers.values() if platform_category(f) == target]
+    if not members and target not in platforms:
+        raise LookupError(f"{target!r} is neither a fetcher nor a category")
+    spec = platforms.get(target)
+    declared = [*(spec.config_schema.values() if spec else ()), *(d for f in members for d in f.config_schema.values())]
+    grammars: Dict[str, set] = {}
+    fields: Dict[str, ConfigField] = {}
+    for d in declared:
+        if d.type == patterns.TYPE and d.exclusion:
+            grammars.setdefault(d.name, set()).add((frozenset(d.prefixes), d.bare))
+            fields.setdefault(d.name, d)
+    mixed = sorted(n for n, g in grammars.items() if len(g) > 1)
+    return "platform", {n: d for n, d in fields.items() if n not in mixed}, mixed
+
+
+def pick_pattern_field(fields: Mapping[str, ConfigField], pattern: str, field: Optional[str] = None) -> str:
+    """The field `pattern` goes in: `field` when given, else the only one whose prefixes take it."""
+    if field is not None:
+        if field not in fields:
+            raise ValueError(f"{field!r} is not a pattern list here; pattern lists: {', '.join(fields) or 'none'}")
+        problem = patterns.check([patterns.Item(pattern)], fields[field].prefixes, fields[field].bare, fields[field].globs)
+        if problem:
+            raise ValueError(f"{field}: {problem[0]}")
+        return field
+    fits = [n for n, d in fields.items() if not patterns.check([patterns.Item(pattern)], d.prefixes, d.bare, d.globs)]
+    if len(fits) == 1:
+        return fits[0]
+    if fits:
+        raise ValueError(f"{pattern!r} fits {', '.join(fits)}; say which with --field")
+    kind, sep, _ = pattern.partition(":")
+    owner = next((n for n, d in fields.items() if sep and kind.lower() in d.prefixes), None)
+    if owner:
+        found = patterns.check([patterns.Item(pattern)], fields[owner].prefixes, fields[owner].bare, fields[owner].globs)
+        raise ValueError(f"{owner}: {found[0]}")
+    takes = "; ".join(f"{n} takes {grammar_text(d.prefixes, d.bare, d.globs)}" for n, d in fields.items())
+    raise ValueError(f"no pattern list here takes {pattern!r} ({takes or 'none declared'})")
+
+
+def grammar_text(prefixes, bare: bool = True, globs: bool = True) -> str:
+    """What a patterns field takes, in words: "rg:, location: or id: patterns", "route: or unprefixed patterns"."""
+    named = [f"{p}:" for p in prefixes] + (["unprefixed"] if bare else [])
+    if not named:
+        return "no patterns"
+    text = (", ".join(named[:-1]) + " or " + named[-1] if len(named) > 1 else named[0]) + " patterns"
+    return text if globs else text + " without wildcards"
+
+
+def _pattern_holder(m: dict, scope: str, target: str) -> dict:
+    block = _ensure_entry(m, target) if scope == "entry" else _platform(m, target)
+    return block.setdefault("config", {})
+
+
+def _existing_pattern_holder(m: dict, scope: str, target: str) -> Optional[dict]:
+    block = _find_entry(m, target) if scope == "entry" else (_run(m).get("platforms") or {}).get(target)
+    return (block or {}).get("config")
+
+
+def _refuse_reference(value: Any, field: str, where: str) -> None:
+    """A list held as a ${env:VAR} reference is edited in .env, never by paramify, so add and remove refuse it."""
+    var = patterns.reference(value)
+    if var:
+        raise ValueError(f"{where}.{field} reads ${{env:{var}}}, so its patterns are kept in .env (or the "
+                         f"environment), not the manifest; edit {var} there, comma-separated. paramify doesn't edit "
+                         f".env")
+    problem = patterns.reference_problem(value)
+    if problem:
+        raise ValueError(f"{where}.{field}: {problem}")
+
+
+def _pattern_items(holder: Optional[dict], field: str, where: str) -> List[patterns.Item]:
+    value = (holder or {}).get(field)
+    _refuse_reference(value, field, where)
+    items, problems = patterns.parse(value)
+    if problems:
+        raise ValueError(f"{where}.{field}: {problems[0]}")
+    return items
+
+
+def pattern_location(scope: str, target: str) -> str:
+    return f"platforms.{target}.config" if scope == "platform" else f"{target}.config"
+
+
+def inherited_patterns(m: dict, category: Optional[str], field: str) -> List[patterns.Item]:
+    """The patterns a fetcher with no list of its own takes from platforms.<category>.config."""
+    if not category:
+        return []
+    return _pattern_items(_existing_pattern_holder(m, "platform", category), field, f"platforms.{category}.config")
+
+
+def add_pattern(m: dict, scope: str, target: str, field: str, pattern: str, reason: Optional[str] = None,
+                category: Optional[str] = None) -> Tuple[str, List[patterns.Item]]:
+    """Add a pattern (or give a listed one this reason) to a fetcher's or a category's pattern list, and say "added",
+    "updated" or "unchanged". A string value becomes a list. A fetcher's own list replaces its category's, so when it
+    has none yet the category's patterns are copied in first, and returned, so it keeps them."""
+    held = _existing_pattern_holder(m, scope, target)
+    where = pattern_location(scope, target)
+    own = held is not None and field in held
+    var = patterns.reference(category_value(m, category, field)) if scope == "entry" and not own else None
+    if var:
+        # Copying it in would replace the reference with a list that holds none of its patterns.
+        raise ValueError(f"{target} takes platforms.{category}.config.{field}, which reads ${{env:{var}}}; a list "
+                         f"of its own would replace it. Add the pattern to {var} in .env, or give {target} a "
+                         f"reference of its own ({field}: ${{env:VAR}}). paramify doesn't edit .env")
+    copied = [] if own or scope != "entry" else inherited_patterns(m, category, field)
+    items = _pattern_items(held, field, where) if own else list(copied)
+    pattern, reason = pattern.strip(), (reason or "").strip() or None
+    outcome = "added"
+    for i, item in enumerate(items):
+        if item.pattern.lower() == pattern.lower():
+            if reason is None or reason == item.reason:
+                return "unchanged", []
+            items[i], outcome = patterns.Item(item.pattern, reason), "updated"
+            break
+    else:
+        items.append(patterns.Item(pattern, reason))
+    _pattern_holder(m, scope, target)[field] = [it.as_manifest() for it in items]
+    return outcome, copied
+
+
+def remove_pattern(m: dict, scope: str, target: str, field: str, pattern: Optional[str] = None,
+                   category: Optional[str] = None) -> Optional[int]:
+    """Remove a pattern (every pattern when None) from a pattern list: how many went, or None when the field or the
+    pattern isn't there. An emptied list is dropped, except a fetcher's whose category lists patterns: that one stays
+    as [], so the category's patterns don't come back to it."""
+    holder = _existing_pattern_holder(m, scope, target)
+    if not holder or field not in holder:
+        return None
+    # --all too: dropping a reference would quietly drop every pattern it holds.
+    _refuse_reference(holder[field], field, pattern_location(scope, target))
+    if pattern is None:
+        gone = patterns.count(holder[field])
+        kept: List[patterns.Item] = []
+    else:
+        items = _pattern_items(holder, field, pattern_location(scope, target))
+        kept = [it for it in items if it.pattern.lower() != pattern.strip().lower()]
+        if len(kept) == len(items):
+            return None
+        gone = len(items) - len(kept)
+    if kept or scope == "entry" and category_lists(m, category, field):
+        holder[field] = [it.as_manifest() for it in kept]
+    else:
+        del holder[field]
+    return gone
+
+
+def set_pattern_list(m: dict, use: str, field: str, items: List[patterns.Item], category: Optional[str] = None,
+                     entry_key: Optional[str] = None) -> None:
+    """Give a fetcher its own pattern list. An empty one stays as [] while its category lists patterns, so those don't
+    come back to it, and is dropped otherwise. `entry_key` (`x#1`) picks one of several entries that use `use`."""
+    if items or category_lists(m, category, field):
+        set_fetcher_config(m, use, field, [it.as_manifest() for it in items], entry_key=entry_key)
+    else:
+        held = (_existing_entry(m, use, entry_key) or {}).get("config")
+        if held is not None:
+            held.pop(field, None)
+
+
+def category_value(m: dict, category: Optional[str], field: str) -> Any:
+    """platforms.<category>.config.<field> as written: a list, a string, a ${env:} reference, or None."""
+    return ((_existing_pattern_holder(m, "platform", category) if category else None) or {}).get(field)
+
+
+def category_patterns(m: dict, category: Optional[str], field: str) -> List[patterns.Item]:
+    """The patterns platforms.<category>.config.<field> holds in the manifest; none for a reference, whose patterns
+    are in the environment."""
+    value = category_value(m, category, field)
+    return [] if patterns.is_reference(value) or patterns.reference_problem(value) else patterns.parse(value)[0]
+
+
+def category_lists(m: dict, category: Optional[str], field: str) -> bool:
+    """Does the category give its fetchers a list that an emptied list of their own must keep from coming back: one
+    with patterns, or a reference?"""
+    return patterns.is_reference(category_value(m, category, field)) or bool(category_patterns(m, category, field))
+
+
 # --------------------------------------------------------------------------- #
 # Validation — schema + semantic, returns readable error strings (never raises
 # on a merely-incomplete manifest)
 # --------------------------------------------------------------------------- #
 
-def validate(manifest: dict, root: Path, fetchers=None, platforms=None) -> List[str]:
+#: A config key no fetcher or category declares is a validate error; False makes it a validate_notes() line instead.
+UNKNOWN_CONFIG_KEYS_ARE_ERRORS = True
+
+
+def _did_you_mean(name: str, names) -> str:
+    close = difflib.get_close_matches(name, sorted(names), n=1, cutoff=0.75)
+    return f" (did you mean {close[0]!r}?)" if close else ""
+
+
+def unknown_config_keys(parsed, fetchers: Mapping, platforms: Mapping) -> List[str]:
+    """Config keys the runner would carry but no fetcher reads: a platform key no fetcher of that category (nor its
+    category file) declares, a platform block for no category, and an entry key its fetcher doesn't declare."""
+    from framework.runner.executor import UNDECLARED_KEYS  # lazy: import cycle
+
+    by_category: Dict[str, set] = {cat: set(spec.config_schema) for cat, spec in platforms.items()}
+    comparator_keys: Dict[str, set] = {}
+    for f in fetchers.values():
+        category = platform_category(f)
+        if category:
+            by_category.setdefault(category, set()).update(f.config_schema)
+        elif f.category:
+            comparator_keys.setdefault(f.category, set()).update(f.config_schema)
+    out = []
+    for cat, block in parsed.platforms.items():
+        if cat not in by_category:
+            out.append(f"platforms.{cat}: no fetcher category is named {cat}{_did_you_mean(cat, by_category)}")
+            continue
+        for key in block.config:
+            if key in by_category[cat] or key in UNDECLARED_KEYS:
+                continue
+            why = (" (a comparator takes it, but only on its own entry)" if key in comparator_keys.get(cat, ())
+                   else _did_you_mean(key, by_category[cat]))
+            out.append(f"platforms.{cat}.config: no {cat} fetcher takes {key!r}{why}")
+    for entry in parsed.entries:
+        f = fetchers.get(entry.use)
+        if f is None:
+            continue
+        spec = platform_for(f, platforms)
+        declared = set(f.config_schema) | set(spec.config_schema if spec else ())
+        out += [f"{entry.use}: config {key!r} is not a setting of this fetcher{_did_you_mean(key, declared)}"
+                for key in entry.config if key not in declared and key not in UNDECLARED_KEYS]
+    return out
+
+
+def validate_notes(manifest: dict, root: Path, fetchers=None, platforms=None, *, structure: bool = False) -> List[str]:
+    """What a reader of a valid manifest should still know: which entries take each category-wide pattern list, and
+    the unknown config keys when UNKNOWN_CONFIG_KEYS_ARE_ERRORS is False. `structure` (see validate) reads no
+    ${env:} reference's variable."""
+    if manifest_loader.schema_errors(manifest, root):
+        return []
+    fetchers = discover_fetchers(root) if fetchers is None else fetchers
+    platforms = discover_platforms(root) if platforms is None else platforms
+    parsed = manifest_loader.parse_manifest(manifest)
+    from framework.runner.executor import secret_env_vars  # lazy: import cycle
+
+    # The set validate and the run refuse, so a note never reads a secret's variable (see _held_patterns).
+    secret_vars = secret_env_vars(fetchers.values(), platforms.values(), parsed.entries)
+    notes = []
+    for cat, block in parsed.platforms.items():
+        entries = [(e, fetchers[e.use]) for e in parsed.entries
+                   if e.use in fetchers and platform_category(fetchers[e.use]) == cat]
+        schemas = {e.use: {**(platforms[cat].config_schema if cat in platforms else {}), **f.config_schema}
+                   for e, f in entries}
+        for key, value in block.config.items():
+            if not any(key in sc and sc[key].type == patterns.TYPE for sc in schemas.values()):
+                continue
+            taking = [e.use for e, _ in entries if key in schemas[e.use] and key not in e.config]
+            own = [e.use for e, _ in entries if key in schemas[e.use] and key in e.config]
+            ignoring = [e.use for e, _ in entries if key not in schemas[e.use]]
+            note = (f"platforms.{cat}.config.{key} ({_held_patterns(value, secret_vars, not structure)}) applies to "
+                    f"{len(taking)} of "
+                    f"{len(entries)} {cat} entries: {', '.join(taking) or 'none'}")
+            if own:
+                note += f"; replaced by their own list in {', '.join(own)}"
+            if ignoring:
+                note += f"; not a setting of {', '.join(ignoring)}"
+            notes.append(note)
+    for entry, key in zip(parsed.entries, manifest_loader.entry_keys(parsed.entries)):
+        f = fetchers.get(entry.use)
+        schema = {**(platforms[platform_category(f)].config_schema if f and platform_category(f) in platforms else {}),
+                  **(f.config_schema if f else {})}
+        notes += [f"{key}: config.{name} ({_held_patterns(value, secret_vars, not structure)})"
+                  for name, value in entry.config.items()
+                  if name in schema and schema[name].type == patterns.TYPE and patterns.is_reference(value)]
+    notes += _target_reference_notes(parsed, fetchers, platforms, structure)
+    if not UNKNOWN_CONFIG_KEYS_ARE_ERRORS:
+        notes += unknown_config_keys(parsed, fetchers, platforms)
+    notes += _duplicate_entry_notes(parsed, fetchers)
+    notes += _unused_concurrency_notes(parsed, fetchers)
+    notes += _unused_concurrent_categories_notes(parsed, fetchers)
+    for entry, key in zip(parsed.entries, manifest_loader.entry_keys(parsed.entries)):
+        f = fetchers.get(entry.use)
+        if f is None or not f.is_pipeline:
+            continue
+        if manifest_loader.resolved_paramify(parsed, entry, pipeline=True).get("approval") == "MANUAL":
+            notes.append(f"{key}: approval MANUAL on a pipeline fetcher; "
+                         f"the pipeline waits for someone to approve each batch")
+        notes += [f"{key}: ignores run.paramify {setting}: direct; pipeline files always go in a batch"
+                  for setting in manifest_loader.ignored_run_direct(parsed, entry)]
+    return notes
+
+
+def _held_patterns(value: Any, secret_vars: FrozenSet[str] = frozenset(), read: bool = True) -> str:
+    """What a pattern list holds, for a note: its patterns, or what the ${env:VAR} it reads holds now (with `read`). A
+    variable validate refuses as a secret's (in `secret_vars`, or a credential-like name) is never read: its error says
+    why."""
+    from framework.runner.executor import is_credential_env_name  # lazy: import cycle
+
+    var = patterns.reference(value)
+    if var is None:
+        if patterns.reference_problem(value):
+            return "a ${env:} reference that isn't read"
+        n = patterns.count(value)
+        return f"{n} pattern{'' if n == 1 else 's'}"
+    if var in secret_vars or is_credential_env_name(var):
+        return f"${{env:{var}}}, a secret's variable, not read"
+    if not read:
+        return f"${{env:{var}}}, not read"
+    held = patterns.read(var)
+    state = patterns.held_state(held)
+    if state != "patterns":
+        return f"no patterns: ${{env:{var}}} is {state}"
+    n = len(patterns.parse(held)[0])
+    return f"{n} pattern{'' if n == 1 else 's'} from ${{env:{var}}}"
+
+
+def _target_reference_notes(parsed, fetchers, platforms, structure: bool = False) -> List[str]:
+    """One line naming the variables target values are read from, and how many targets read each. Only references
+    validate accepts count: one it refuses is its error, not a value. `structure` reads no variable."""
+    from framework.runner.executor import (  # lazy: import cycle
+        resolved_target,
+        secret_env_vars,
+    )
+
+    secret_vars = secret_env_vars(fetchers.values(), platforms.values(), parsed.entries)
+    counts: Dict[str, int] = {}
+    for e in parsed.entries:
+        f = fetchers.get(e.use)
+        if f is None:
+            continue
+        spec = platform_for(f, platforms)
+        entry_secret_vars = secret_env_vars([f], [spec] if spec else [], [e]) | secret_vars
+        for t in e.targets:
+            read = resolved_target(f, t, entry_secret_vars, _stand_ins(e.targets) if structure else None)[0].values
+            accepted = {env_var_name(v) for k, v in t.values.items() if read[k] != v}
+            for var in {name for name in accepted if name}:
+                counts[var] = counts.get(var, 0) + 1
+    if not counts:
+        return []
+    listed = ", ".join(f"{var} in {n} target{'' if n == 1 else 's'}" for var, n in sorted(counts.items()))
+    return [f"target values from ${{env:}}: {listed}"]
+
+
+def _stand_ins(targets: Iterable[TargetInstance]) -> Dict[str, str]:
+    """An environment in which every variable the targets reference is set, so they are checked without a value."""
+    return {var: "set" for t in targets for var in map(env_var_name, t.values.values()) if var}
+
+
+def _duplicate_entry_notes(parsed, fetchers) -> List[str]:
+    """Entries that run one fetcher with no targets: each writes the same file names,
+    so the runner fails every entry after the first (see executor._clobbered)."""
+    keys: Dict[str, List[str]] = {}
+    for e, key in zip(parsed.entries, manifest_loader.entry_keys(parsed.entries)):
+        if e.use in fetchers and not fetchers[e.use].supports_targets:
+            keys.setdefault(e.use, []).append(key)
+    notes = []
+    for same in keys.values():
+        if len(same) < 2:
+            continue
+        names = f"{', '.join(same[:-1])} and {same[-1]}"
+        later = "the second entry's run fails" if len(same) == 2 else "every entry after the first fails"
+        notes.append(f"entries {names} run the same fetcher with no targets; they write the same files, so {later}.")
+    return notes
+
+
+def _unused_concurrency_notes(parsed, fetchers) -> List[str]:
+    """Entries whose `concurrency` the runner ignores: only a fan-out of two or more targets runs at once."""
+    notes = []
+    for e, key in zip(parsed.entries, manifest_loader.entry_keys(parsed.entries)):
+        if e.concurrency <= 1 or e.use not in fetchers:
+            continue
+        if not fetchers[e.use].supports_targets:
+            notes.append(f"{key}: concurrency {e.concurrency} has no effect; the fetcher takes no targets")
+        elif len(e.targets) < 2:
+            notes.append(f"{key}: concurrency {e.concurrency} has no effect with fewer than two targets")
+    return notes
+
+
+def _unused_concurrent_categories_notes(parsed, fetchers) -> List[str]:
+    """`run.concurrent_categories` with fewer than two categories to run at once."""
+    if parsed.concurrent_categories <= 1:
+        return []
+    categories = {fetchers[e.use].category for e in parsed.entries
+                  if e.use in fetchers and not fetchers[e.use].is_comparator}
+    if len(categories) >= 2:
+        return []
+    n = parsed.concurrent_categories
+    return [f"concurrent_categories {n} has no effect; every fetcher entry is in one category"
+            if categories else f"concurrent_categories {n} has no effect; the manifest has no fetcher entries"]
+
+
+def validate(manifest: dict, root: Path, fetchers=None, platforms=None, *, structure: bool = False) -> List[str]:
     """Validate a manifest dict against the schema and the discovered fetchers.
 
     Returns a list of human-readable error strings (empty == valid+runnable).
     Mirrors the checks the runner enforces before executing. `fetchers`/`platforms`
     may be passed pre-discovered (e.g. when validating many manifests in a loop)
-    to avoid re-scanning the fetcher tree each call.
+    to avoid re-scanning the fetcher tree each call. A ${env:} reference is read from
+    os.environ as the run reads it: call refresh_env first for a value kept in .env.
+
+    `structure` checks everything but what the references' variables hold, for a
+    manifest shared without its values: no variable is read, so an unset target,
+    pattern-list or config reference is no error, while a malformed or partial
+    reference, a list mixing patterns and a reference, and a secret's or
+    credential-like variable still are.
     """
+    from framework.runner.executor import (  # lazy: import cycle
+        merged_config,
+        resolved_target,
+        secret_env_vars,
+    )
+
     errors = manifest_loader.schema_errors(manifest, root)
     if errors:
         return errors  # can't do semantic checks on a structurally-broken manifest
@@ -906,12 +1463,37 @@ def validate(manifest: dict, root: Path, fetchers=None, platforms=None) -> List[
     if platforms is None:
         platforms = discover_platforms(root)
     parsed = manifest_loader.parse_manifest(manifest)
+    in_manifest = {e.use for e in parsed.entries}
+    problems = dependency_graph.problems(fetchers)
+    secret_vars = secret_env_vars(fetchers.values(), platforms.values(), parsed.entries)
+    if UNKNOWN_CONFIG_KEYS_ARE_ERRORS:
+        errors += unknown_config_keys(parsed, fetchers, platforms)
+    # A bad category-wide pattern list is one mistake, reported once with the entries it reaches.
+    shared: Dict[Tuple[Optional[str], str], List[str]] = {}
 
-    for i, entry in enumerate(parsed.entries):
+    from framework.validators import (
+        discover_validators,
+        manifest_reference_ids,
+        pipeline_conflicts,
+        select_validators,
+    )
+
+    # Each message names its entry by key (`x`, `x#1`), so a front-end can tell
+    # which of two entries of one fetcher it is about.
+    for i, (entry, key) in enumerate(zip(parsed.entries, manifest_loader.entry_keys(parsed.entries))):
         if entry.use not in fetchers:
             errors.append(f"entry[{i}] uses unknown fetcher: {entry.use}")
             continue
         fetcher = fetchers[entry.use]
+
+        if entry.use in problems:
+            errors.append(f"{key}: {problems[entry.use]}")
+        else:
+            # Same run only: an input the manifest doesn't run is reported missing.
+            errors.extend(
+                f"{key}: reads {dep}, which is not in the manifest (fix: paramify manifest add {dep})"
+                for dep in fetcher.depends_on if dep not in in_manifest
+            )
 
         if fetcher.supports_targets and not entry.targets:
             # No targets[] is valid when every target field is optional — the runner
@@ -919,14 +1501,14 @@ def validate(manifest: dict, root: Path, fetchers=None, platforms=None) -> List[
             # target field is actually required.
             if any(f.required for f in fetcher.target_schema.values()):
                 errors.append(
-                    f"{entry.use}: supports_targets but no targets[] in manifest "
+                    f"{key}: supports_targets but no targets[] in manifest "
                     f"(a required target field has no value)"
                 )
         if not fetcher.supports_targets and entry.targets:
-            errors.append(f"{entry.use}: does not support targets but manifest has targets[]")
+            errors.append(f"{key}: does not support targets but manifest has targets[]")
 
-        spec = platforms.get(fetcher.category)
-        platform_cfg = parsed.platforms.get(fetcher.category)
+        spec = platform_for(fetcher, platforms)
+        platform_cfg = platform_for(fetcher, parsed.platforms)
         combined = {}
         if spec:
             combined.update(spec.config_schema)
@@ -937,10 +1519,20 @@ def validate(manifest: dict, root: Path, fetchers=None, platforms=None) -> List[
             in_platform = platform_cfg and name in platform_cfg.config
             in_entry = name in entry.config
             if not (in_platform or in_entry):
-                errors.append(
-                    f"{entry.use}: required config '{name}' not set "
-                    f"(platforms.{fetcher.category}.config or fetcher config)"
-                )
+                errors.append(f"{key}: required config '{name}' not set ({config_hint(fetcher, name)})")
+
+        # The references the runner would refuse, so a hand edit fails here rather than at run time.
+        merged = merged_config(fetcher, spec, platform_cfg, entry, secret_vars, {} if structure else None)
+        for name, problem in merged.errors.items():
+            fdef = merged.schema.get(name)
+            if merged.sources.get(name) == "platform" and fdef is not None and fdef.type == patterns.TYPE:
+                shared.setdefault((platform_category(fetcher), problem), []).append(entry.use)
+            else:
+                errors.append(f"{key}: {problem}")
+        target_secret_vars = secret_env_vars([fetcher], [spec] if spec else [], [entry]) | secret_vars
+        stand_ins = _stand_ins(entry.targets) if structure else None
+        for j, t in enumerate(entry.targets):
+            errors += [f"{key} target[{j}]: {p}" for p in resolved_target(fetcher, t, target_secret_vars, stand_ins)[1]]
 
         # An issue report with no assessment collects fine but can never be
         # intaken, so the gap is reported here rather than at upload time — after
@@ -948,27 +1540,32 @@ def validate(manifest: dict, root: Path, fetchers=None, platforms=None) -> List[
         # config field: making it one would block collecting without a Paramify
         # connection, which the framework is supposed to allow (docs/architecture_guide.md, step 3).
         if fetcher.is_issue_report:
-            from framework.runner.executor import merged_config  # lazy: import cycle
-
-            _, values = merged_config(fetcher, spec, platform_cfg, entry)
-            if not values.get(ASSESSMENT_ID_FIELD):
+            values = merged.values
+            # A reference unset in this shell may well be set where the run happens, so it is named, not "not set".
+            first_unset = {name: var for name, var in reversed(merged.unset)}
+            unset = {name for name in (ASSESSMENT_ID_FIELD, CLOSE_CYCLE_FIELD)
+                     if values.get(name) is None and name in first_unset}
+            errors += [f"{key}: {name} reads ${{env:{first_unset[name]}}}, a reference unset in this environment"
+                       for name in sorted(unset) if not structure]
+            if not values.get(ASSESSMENT_ID_FIELD) and ASSESSMENT_ID_FIELD not in unset:
                 errors.append(
-                    f"{entry.use}: no {ASSESSMENT_ID_FIELD} set, so its report cannot be "
+                    f"{key}: no {ASSESSMENT_ID_FIELD} set, so its report cannot be "
                     f"sent to Paramify (fix: paramify assessments select {entry.use})"
                 )
             # Same reasoning as assessment_id: not a required field (collecting
             # needs no Paramify decision), but the uploader will not guess it.
             close_cycle = values.get(CLOSE_CYCLE_FIELD)
             if close_cycle is None:
-                errors.append(
-                    f"{entry.use}: no {CLOSE_CYCLE_FIELD} set — say whether the "
-                    f"assessment's cycle closes after each run "
-                    f"({' or '.join(CLOSE_CYCLE_VALUES)}; fix: paramify assessments "
-                    f"select {entry.use} --close-cycle after_run|never)"
-                )
+                if CLOSE_CYCLE_FIELD not in unset:
+                    errors.append(
+                        f"{key}: no {CLOSE_CYCLE_FIELD} set — say whether the "
+                        f"assessment's cycle closes after each run "
+                        f"({' or '.join(CLOSE_CYCLE_VALUES)}; fix: paramify assessments "
+                        f"select {entry.use} --close-cycle after_run|never)"
+                    )
             elif close_cycle not in CLOSE_CYCLE_VALUES:
                 errors.append(
-                    f"{entry.use}: {CLOSE_CYCLE_FIELD} is {close_cycle!r}; expected "
+                    f"{key}: {CLOSE_CYCLE_FIELD} is {close_cycle!r}; expected "
                     f"{' or '.join(CLOSE_CYCLE_VALUES)}"
                 )
 
@@ -984,21 +1581,35 @@ def validate(manifest: dict, root: Path, fetchers=None, platforms=None) -> List[
                 for j, t in enumerate(entry.targets):
                     if secret.name not in t.secrets:
                         errors.append(
-                            f"{entry.use} target[{j}] missing per_target secret '{secret.name}'"
+                            f"{key} target[{j}] missing per_target secret '{secret.name}'"
                         )
             else:
                 if secret.name not in entry.secrets:
-                    errors.append(f"{entry.use}: missing secret '{secret.name}'")
+                    errors.append(f"{key}: missing secret '{secret.name}'")
 
+        # A pipeline file never goes direct (the upload engine refuses it too; this catches it before a run).
+        # A `direct` inherited from run.paramify is ignored (validate_notes says so); the entry's own is an error.
+        if fetcher.is_pipeline:
+            paramify = manifest_loader.resolved_paramify(parsed, entry, pipeline=True)
+            errors += [f"{key}: {setting}: direct is not allowed on a pipeline fetcher; {PIPELINE_DIRECT}"
+                       for setting in ("delivery", "no_request") if paramify.get(setting) == "direct"]
+
+    errors += [f"platforms.{cat}.config: {problem} (for {', '.join(uses)})" for (cat, problem), uses in shared.items()]
+    # Validators on a pipeline set mean the batch never approves, so the pipeline never runs.
+    # Only manifests with a pipeline entry pay for loading the registry.
+    if any(e.use in fetchers and fetchers[e.use].is_pipeline for e in parsed.entries):
+        try:
+            scoped = select_validators(discover_validators(root).values(),
+                                       manifest_reference_ids(manifest, fetchers, include_pipeline=True))
+            errors += pipeline_conflicts(scoped, fetchers)
+        except ValueError as e:
+            errors.append(f"validator registry: {e}")
     return errors
 
 
 # --------------------------------------------------------------------------- #
 # Run — the orchestration loop, with an optional event callback for streaming
 # --------------------------------------------------------------------------- #
-
-def _iso_now() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def _invocation_record(r) -> dict:
@@ -1014,7 +1625,32 @@ def _invocation_record(r) -> dict:
     }
     if r.exit_code != 0 and r.stderr:
         record["stderr_tail"] = r.stderr[-_STDERR_TAIL_CHARS:]
+    if r.exit_code != 0:
+        # Why it failed, with the precedence the fetcher_result event uses.
+        reason = r.error or _last_line(r.stderr)
+        if reason:
+            record["error"] = reason
+        if r.error_code:
+            record["error_code"] = r.error_code
+    if r.inputs is not None:
+        record["inputs"] = r.inputs
+    if r.overwritten:
+        record["overwritten"] = r.overwritten
+    record["entry_key"] = r.entry_key
     return record
+
+
+def _wrap_results(results, fetcher, run_id: str, run_dir: Path) -> None:
+    """Envelope the outputs of one entry's invocations, all targets at once.
+
+    Every target of an entry runs before any is wrapped. So when a later target
+    wrote over an earlier target's file, the earlier result still names it, and
+    wrapping it would label the later target's data with the earlier target and
+    status. Such a file is left raw; the later invocation already failed for it.
+    """
+    skip = frozenset(name for r in results for name in r.overwritten)
+    for r in results:
+        wrap_outputs(r, fetcher, run_id, run_dir, skip=skip)
 
 
 def _manifest_id(path, root: Path) -> str:
@@ -1035,6 +1671,90 @@ def _last_line(text: Optional[str]) -> str:
     return ""
 
 
+def _input_record(r) -> dict:
+    """What a comparator is told about one invocation of its input; from the result, never the payload."""
+    failed = r.exit_code != 0
+    return {
+        "target": r.target,
+        "status": "failed" if failed else "success",
+        "exit_code": r.exit_code,
+        "error": (r.error or _last_line(r.stderr) or None) if failed else None,
+        "error_code": r.error_code if failed else None,
+        "collected_at": r.completed_at,
+        "outputs": [o for o in r.outputs if o.endswith(".json")],
+    }
+
+
+def _setup_failure_record(error: str) -> dict:
+    return {
+        "target": None, "status": "failed", "exit_code": None, "error": error,
+        "error_code": "runner_setup_failed", "collected_at": None, "outputs": [],
+    }
+
+
+def _inputs_index(fetcher, run_id: str, run_dir: Path, collected: dict, in_manifest: set) -> dict:
+    """The $COMPARATOR_INPUTS index: each input's invocations and the paths of their files."""
+    return {
+        "run_id": run_id,
+        "run_dir": str(run_dir),
+        "inputs": {
+            dep: {
+                "in_manifest": dep in in_manifest,
+                "invocations": [
+                    {**{k: v for k, v in rec.items() if k != "outputs"},
+                     "files": [str(run_dir / name) for name in rec["outputs"]]}
+                    for rec in collected.get(dep, [])
+                ],
+            }
+            for dep in fetcher.depends_on
+        },
+    }
+
+
+def _metadata_inputs(fetcher, run_id: str, collected: dict) -> List[dict]:
+    """`metadata.inputs`: one row per input file, or one per input that has none."""
+    rows: List[dict] = []
+    for dep in fetcher.depends_on:
+        records = collected.get(dep)
+        if not records:
+            rows.append({"fetcher_name": dep, "target": None, "run_id": None,
+                         "collected_at": None, "status": "missing", "file": None})
+            continue
+        for rec in records:
+            for name in rec["outputs"] or [None]:
+                rows.append({"fetcher_name": dep, "target": rec["target"], "run_id": run_id,
+                             "collected_at": rec["collected_at"], "status": rec["status"],
+                             "file": name})
+    return rows
+
+
+class _OrderedSends:
+    """Deliver each entry's events in manifest order while entries run at once.
+
+    The entry at the head of the order delivers as it goes; a later one's are
+    held until it becomes the head. Delivery happens under one lock, so the
+    event callback is never called from two threads at once.
+    """
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._head: Optional[int] = None
+        self._held: Dict[int, List[Callable[[], None]]] = {}
+
+    def send(self, index: int, fn: Callable[[], None]) -> None:
+        with self._lock:
+            if index == self._head:
+                fn()
+            else:
+                self._held.setdefault(index, []).append(fn)
+
+    def advance(self, index: int) -> None:
+        with self._lock:
+            self._head = index
+            for fn in self._held.pop(index, []):
+                fn()
+
+
 def run(
     manifest: dict,
     root: Path,
@@ -1043,68 +1763,113 @@ def run(
 ) -> dict:
     """Execute a manifest. Wraps each output in the evidence envelope and writes
     _run_metadata.json (unchanged from the original CLI run). Fires on_event for
-    run_start / fetcher_start / fetcher_skip / log_line / fetcher_result /
-    fetcher_error / run_complete so a UI can stream live progress.
+    run_start / fetcher_start / fetcher_skip / fetcher_note / log_line /
+    fetcher_result / fetcher_error / run_complete so a UI can stream live progress.
 
     Pass manifest_path so the run metadata records which manifest produced the
     run — that attribution powers each manifest's last_run in list_manifests().
 
-    Returns a summary dict. Raises ValueError if the manifest is schema-invalid.
+    Returns a summary dict: one record per invocation, plus `skipped`, `setup_errors`
+    (setup failed before any invocation) and `notes`, each naming its entry.
+    Raises ValueError if the manifest is schema-invalid.
     """
     from framework.runner.executor import (  # lazy: avoid import cycle
+        _Running,
+        entry_staging_dir,
+        merge_staged_entry,
         merged_config,
         run_entry,
+        secret_env_vars,
     )
 
     errs = manifest_loader.schema_errors(manifest, root)
     if errs:
         raise ValueError("manifest schema invalid:\n  " + "\n  ".join(errs))
+    refresh_env(root)  # a value kept in .env reaches ${env:...}, whoever started the run
 
     fetchers = discover_fetchers(root)
     platforms = discover_platforms(root)
     parsed = manifest_loader.parse_manifest(manifest)
+    secret_vars = secret_env_vars(fetchers.values(), platforms.values(), parsed.entries)
 
     def emit(event: dict) -> None:
         if on_event is not None:
             on_event(event)
 
-    run_id = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H-%M-%SZ")
+    # The suffix keeps two runs started in the same second apart.
+    run_id = f"{datetime.now(timezone.utc):%Y-%m-%dT%H-%M-%SZ}-{secrets.token_hex(2)}"
     run_dir = parsed.output_dir.resolve() / f"run-{run_id}"
-    run_dir.mkdir(parents=True, exist_ok=True)
+    run_dir.mkdir(parents=True, exist_ok=False)
+    # Keys come from manifest order; dependency_graph.order only reorders the same objects.
+    keys = {id(e): k for e, k in zip(parsed.entries, manifest_loader.entry_keys(parsed.entries))}
+
+    # Two phases: every fetcher in manifest order, then every comparator.
+    entries = dependency_graph.order(parsed.entries, fetchers)
+    in_manifest = {e.use for e in entries}
+    collected: Dict[str, List[dict]] = {}
+    problems = dependency_graph.problems(fetchers)
 
     emit({
         "event": "run_start",
         "run_id": run_id,
         "run_dir": str(run_dir),
-        "fetchers": [e.use for e in parsed.entries],
+        "fetchers": [e.use for e in entries],
     })
 
     all_results = []
+    # Entries that end with no invocation, and notes that must not be silent.
+    # The summary carries them, so a caller that reads no events still sees them.
+    skipped: List[dict] = []
+    setup_errors: List[dict] = []
+    notes: List[dict] = []
     overall_ok = True
-    started_at = _iso_now()
+    started_at = utc_now()
 
-    for entry in parsed.entries:
-        if entry.use not in fetchers:
-            emit({"event": "fetcher_skip", "fetcher": entry.use, "reason": "not discovered"})
-            overall_ok = False
-            continue
+    def skip_reason(entry) -> Optional[str]:
+        return "not discovered" if entry.use not in fetchers else problems.get(entry.use)
+
+    def skip(entry, key: str, reason: str) -> None:
+        nonlocal overall_ok
+        emit({"event": "fetcher_skip", "fetcher": entry.use, "reason": reason})
+        skipped.append({"entry_key": key, "fetcher": entry.use, "reason": reason})
+        overall_ok = False
+
+    def execute(entry, key: str, out_dir: Path, send: Callable[[Callable[[], None]], None],
+                running=None):
+        """Start one entry and run it into out_dir: (results, setup error, assessment).
+
+        Every event goes through `send`, which calls what it is given now or,
+        for an entry running alongside an earlier one, once the earlier one is done.
+        """
         fetcher = fetchers[entry.use]
+        spec, platform_cfg = platform_for(fetcher, platforms), platform_for(fetcher, parsed.platforms)
         # An ambient run (supports_targets, no targets[]) is a single invocation.
         n_targets = len(entry.targets) if (fetcher.supports_targets and entry.targets) else 1
-        emit({
+        start_event = {
             "event": "fetcher_start",
             "fetcher": entry.use,
             "targets": n_targets,
             "fanout": fetcher.supports_targets,
-        })
+        }
+        if fetcher.is_comparator:
+            start_event["depends_on"] = list(fetcher.depends_on)
+        send(lambda: emit(start_event))
+
+        inputs_index = (
+            _inputs_index(fetcher, run_id, run_dir, collected, in_manifest) if fetcher.is_comparator else None
+        )
 
         def on_line(line: str, _use=entry.use) -> None:
-            emit({"event": "log_line", "fetcher": _use, "line": line})
+            event = {"event": "log_line", "fetcher": _use, "line": line}
+            send(lambda: emit(event))
 
         # Its own event, not a log_line: consumers drop log_line by default, and
         # a dropped credential has to reach the operator.
-        def on_note(note: str, _use=entry.use) -> None:
-            emit({"event": "fetcher_note", "fetcher": _use, "note": note})
+        def on_note(note: str, _use=entry.use, _key=key) -> None:
+            def deliver() -> None:
+                emit({"event": "fetcher_note", "fetcher": _use, "note": note})
+                notes.append({"entry_key": _key, "fetcher": _use, "note": note})
+            send(deliver)
 
         # Which assessment an issue report is destined for, and whether its cycle
         # closes after the run, are resolved from the manifest but injected into
@@ -1113,12 +1878,7 @@ def run(
         # can't drift.
         assessment = None
         if fetcher.is_issue_report:
-            _, values = merged_config(
-                fetcher,
-                platforms.get(fetcher.category or ""),
-                parsed.platforms.get(fetcher.category or ""),
-                entry,
-            )
+            values = merged_config(fetcher, spec, platform_cfg, entry, secret_vars).values
             assessment = {
                 ASSESSMENT_ID_FIELD: values.get(ASSESSMENT_ID_FIELD),
                 ASSESSMENT_NAME_FIELD: values.get(ASSESSMENT_NAME_FIELD),
@@ -1129,26 +1889,50 @@ def run(
             results = run_entry(
                 fetcher,
                 entry,
-                run_dir,
-                platforms.get(fetcher.category or ""),
-                parsed.platforms.get(fetcher.category or ""),
+                out_dir,
+                spec,
+                platform_cfg,
                 on_line=on_line,
                 on_note=on_note,
+                inputs_index=inputs_index,
+                secret_vars=secret_vars,
+                entry_key=key,
+                running=running,
             )
         except (RuntimeError, ValueError) as e:
-            emit({"event": "fetcher_error", "fetcher": entry.use, "error": str(e)})
+            return None, e, assessment
+        return results, None, assessment
+
+    def finish(entry, key: str, results, error, assessment,
+               send: Callable[[Callable[[], None]], None]) -> None:
+        """Record one entry's outcome, once its files are in the run dir: envelopes, sidecars, result events.
+
+        Only the events go through `send`, so the files are written without
+        holding up other categories' log lines.
+        """
+        nonlocal overall_ok
+        fetcher = fetchers[entry.use]
+        if error is not None:
+            event = {"event": "fetcher_error", "fetcher": entry.use, "error": str(error)}
+            send(lambda: emit(event))
+            setup_errors.append({"entry_key": key, "fetcher": entry.use, "error": str(error)})
             overall_ok = False
+            collected.setdefault(entry.use, []).append(_setup_failure_record(str(error)))
             if fetcher.is_issue_report:
                 # No invocation ran, so nothing else records it — and a cycle
                 # must not close on a run this entry was part of.
-                record_failed_entry(fetcher, run_id, run_dir, str(e), assessment)
-            continue
+                record_failed_entry(fetcher, run_id, run_dir, str(error), assessment)
+            return
 
+        collected.setdefault(entry.use, []).extend(_input_record(r) for r in results)
+        if fetcher.is_comparator:
+            for r in results:
+                r.inputs = _metadata_inputs(fetcher, run_id, collected)
+        # Exactly one of these applies: an issue report is never enveloped
+        # (wrap_outputs returns early on kind), and only an issue report gets
+        # a sidecar record.
+        _wrap_results(results, fetcher, run_id, run_dir)
         for r in results:
-            # Exactly one of these applies: an issue report is never enveloped
-            # (wrap_outputs returns early on kind), and only an issue report gets
-            # a sidecar record.
-            wrap_outputs(r, fetcher, run_id, run_dir)
             if fetcher.is_issue_report:
                 record_issue_reports(r, fetcher, run_id, run_dir, assessment)
             if r.exit_code != 0:
@@ -1170,16 +1954,113 @@ def run(
                     result_event["error"] = reason
                 if r.error_code:
                     result_event["error_code"] = r.error_code
-            emit(result_event)
+            send(partial(emit, result_event))
         all_results.extend(results)
 
-    completed_at = _iso_now()
+    def now(fn: Callable[[], None]) -> None:
+        fn()
+
+    def run_in_order(batch) -> None:
+        for entry in batch:
+            key = keys[id(entry)]
+            reason = skip_reason(entry)
+            if reason:
+                skip(entry, key, reason)
+                continue
+            results, error, assessment = execute(entry, key, run_dir, now)
+            finish(entry, key, results, error, assessment, now)
+
+    def run_by_category(batch) -> None:
+        """Run each category's entries one after another, and up to
+        run.concurrent_categories categories at once. Categories start in the
+        order they first appear in the manifest, each as a worker frees up.
+
+        Each entry writes to its own staging dir. Its events are held until
+        every entry before it in the manifest is done, then its files are moved
+        into the run dir, so the run dir, events, notes and _run_metadata.json
+        come out as a run in manifest order leaves them. The entry at the head
+        of that order streams its events live.
+        """
+        gate = _OrderedSends()
+        group = _Running()
+        stop = threading.Event()
+        futures: Dict[int, Future] = {i: Future() for i in range(len(batch))}
+        stages: Dict[int, Path] = {}
+        lanes: Dict[str, List[int]] = {}
+        for i, entry in enumerate(batch):
+            if not skip_reason(entry):
+                lanes.setdefault(fetchers[entry.use].category or "", []).append(i)
+
+        def lane(indexes: List[int]) -> None:
+            for i in indexes:
+                future = futures[i]
+                if stop.is_set():
+                    future.cancel()
+                    continue
+                entry = batch[i]
+                try:
+                    stages[i] = entry_staging_dir(run_dir, i)
+                    future.set_result(execute(entry, keys[id(entry)], stages[i],
+                                              partial(gate.send, i), group))
+                except BaseException as e:  # noqa: BLE001 — re-raised on the run's thread, in order
+                    future.set_exception(e)
+
+        try:
+            # A worker never waits on the run's thread (held events are buffered,
+            # not blocked on), so capping the workers cannot deadlock the in-order
+            # merge. The pool starts lanes in the order they are submitted.
+            with ThreadPoolExecutor(max_workers=max(1, min(parsed.concurrent_categories, len(lanes))),
+                                    thread_name_prefix="paramify-run") as pool:
+                for indexes in lanes.values():
+                    pool.submit(lane, indexes)
+                try:
+                    for i, entry in enumerate(batch):
+                        key = keys[id(entry)]
+                        gate.advance(i)
+                        reason = skip_reason(entry)
+                        if reason:
+                            skip(entry, key, reason)
+                            continue
+                        results, error, assessment = futures[i].result()
+                        if results is not None:
+                            merge_staged_entry(results, stages[i], run_dir)
+                        finish(entry, key, results, error, assessment, partial(gate.send, i))
+                except BaseException:
+                    # Ctrl-C, a SIGTERM turned into SystemExit, or a runner bug: start
+                    # no more entries and stop every fetcher still running in any
+                    # category. Leaving the pool then waits for the lanes, whose
+                    # fetchers are now killed.
+                    stop.set()
+                    pool.shutdown(wait=False, cancel_futures=True)
+                    group.stop()
+                    raise
+        finally:
+            for stage in stages.values():
+                shutil.rmtree(stage, ignore_errors=True)
+
+    if parsed.concurrent_categories > 1:
+        def is_comparator(e) -> bool:
+            return e.use in fetchers and fetchers[e.use].is_comparator
+        # Comparators read what the fetchers wrote, so they still run last, in order.
+        run_by_category([e for e in entries if not is_comparator(e)])
+        run_in_order([e for e in entries if is_comparator(e)])
+    else:
+        run_in_order(entries)
+
+    completed_at = utc_now()
     metadata = {
         "run_id": run_id,
         "manifest": _manifest_id(manifest_path, root) if manifest_path else None,
         "started_at": started_at,
         "completed_at": completed_at,
         "invocations": [_invocation_record(r) for r in all_results],
+        # The upload reads `every` as the frequency of each set no entry or upload.yaml sets.
+        "schedule": dict(parsed.schedule),
+        "paramify": {
+            keys[id(e)]: {"use": e.use, **manifest_loader.resolved_paramify(
+                parsed, e, pipeline=e.use in fetchers and fetchers[e.use].is_pipeline)}
+            for e in entries
+        },
     }
     metadata_path = run_dir / "_run_metadata.json"
     metadata_path.write_text(json.dumps(metadata, indent=2, default=str))
@@ -1192,6 +2073,9 @@ def run(
         "started_at": started_at,
         "completed_at": completed_at,
         "invocations": metadata["invocations"],
+        "skipped": skipped,
+        "setup_errors": setup_errors,
+        "notes": notes,
         # Issue reports go to a different endpoint, so a run that collected any is
         # not finished after `paramify upload`. Counted here so every front-end can
         # say so without re-reading the run dir.
@@ -1228,19 +2112,6 @@ def _upload_config(root: Path, config_path: Optional[Path]) -> Optional[Path]:
     return Path(config_path) if config_path else default_upload_config(root)
 
 
-def _load_paramify_uploader(root: Path):
-    """Load the source-tree uploader without requiring uploaders/ to be packaged."""
-    path = Path(root) / "uploaders" / "paramify_evidence" / "uploader.py"
-    if not path.exists():
-        raise RuntimeError(f"Paramify evidence uploader not found at {path}")
-    spec = importlib.util.spec_from_file_location("paramify_evidence_uploader", path)
-    if spec is None or spec.loader is None:
-        raise RuntimeError(f"Could not load Paramify evidence uploader from {path}")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
 def _load_paramify_validator_syncer(root: Path):
     """Load the source-tree validator syncer without requiring uploaders/ to be packaged."""
     path = Path(root) / "uploaders" / "paramify_validators" / "syncer.py"
@@ -1265,7 +2136,7 @@ def reference_ids_from_run(run_dir) -> set:
     if not run_path.is_dir():
         return refs
     for p in sorted(run_path.glob("*.json")):
-        if p.name in ("_run_metadata.json", "upload_log.json"):
+        if not is_evidence_file(p):
             continue
         try:
             env = json.loads(p.read_text())
@@ -1303,6 +2174,7 @@ def sync_validators(
     reference_ids=None,
     dry_run: bool = False,
     update: bool = False,
+    pair_existing: bool = False,
     lock_path: Optional[str] = None,
     on_event: Optional[Callable[[dict], None]] = None,
     custom_tags: bool = True,
@@ -1310,23 +2182,25 @@ def sync_validators(
     """Sync registry validators to Paramify and associate them to evidence sets.
 
     Scope precedence: explicit `reference_ids` > `manifest_path`'s fetchers'
-    sets > whole registry. Create-or-skip; associates on create only; `update`
-    opt-in patches existing. Fires sync_start / sync_validator / sync_complete.
-    Raises ValueError for setup errors; returns the syncer summary otherwise.
+    sets > whole registry. Create-or-skip; associates on create; `update`
+    opt-in patches an existing validator that differs; `pair_existing` opt-in
+    pairs an existing one with the in-scope sets it isn't paired with yet.
+    Fires sync_start / sync_validator / sync_complete.
+    Raises ValueError for setup errors. A rejected token mid-sweep stops it: the
+    summary's `stopped` says why, and the lock still records what was created.
     """
     syncer = _load_paramify_validator_syncer(root)
     validators = syncer.collect_validators(root, manifest_path, reference_ids)
     # The same default config as the other stages (<root>/upload.yaml), so the
     # base URL and the default tags do not depend on which stage is running.
     config_path = _upload_config(root, config_path)
-    config: dict = {}
-    if config_path:
-        config = yaml_io.load_path(Path(config_path)) or {}
+    config = upload_config.load(config_path)
     return syncer.sync_validators(
         validators,
         config=config,
         dry_run=dry_run,
         update=update,
+        pair_existing=pair_existing,
         lock_path=lock_path,
         on_event=on_event,
         display_names=category_display_names(root),
@@ -1342,12 +2216,9 @@ def upload_preflight(
     dry_run: bool = False,
 ) -> dict:
     """Inspect upload readiness without making Paramify API calls."""
-    uploader = _load_paramify_uploader(root)
-    uploader.load_dotenv()
+    load_dotenv()
     config_path = _upload_config(root, config_path)
-    config = uploader.load_config(str(config_path)) if config_path else {}
-    paramify_cfg = config.get("paramify") or {}
-    base_url, base_url_source = resolve_base_url(paramify_cfg.get("base_url"))
+    resolved = paramify_settings(upload_config.load(config_path))
 
     run_path = Path(run_dir)
     errors: List[str] = []
@@ -1355,32 +2226,58 @@ def upload_preflight(
     if not run_path.is_dir():
         errors.append(f"No run directory to upload: {run_path}")
     else:
-        file_count = sum(1 for _ in uploader.iter_evidence_files(run_path))
+        file_count = sum(1 for p in run_path.glob("*.json") if is_evidence_file(p))
         if file_count == 0:
             errors.append(f"No evidence files found in {run_path}")
 
-    url_error = uploader._base_url_error(base_url)
-    if url_error:
-        errors.append(url_error)
-
-    token, token_source = resolve_upload_token()
-    token_present = bool(token)
-    if not token_present and not dry_run:
-        errors.append(_missing_token_error())
+    errors.extend(resolved.errors(need_token=not dry_run))
 
     return {
         "ok": not errors,
         "run_dir": str(run_path),
-        "base_url": base_url,
-        "base_url_source": base_url_source,
-        "base_url_label": describe_base_url(base_url),
+        "base_url": resolved.base_url,
+        "base_url_source": resolved.base_url_source,
+        "base_url_label": describe_base_url(resolved.base_url),
         "config_path": str(config_path) if config_path else None,
         "file_count": file_count,
-        "token_present": token_present,
-        "token_source": token_source,
+        "token_present": bool(resolved.token),
+        "token_source": resolved.token_source,
         "dry_run": dry_run,
         "errors": errors,
     }
+
+
+def plan_upload(
+    run_dir,
+    root: Path,
+    config_path: Optional[Path] = None,
+    *,
+    online: bool,
+    stack: Optional[str] = None,
+    only_file: Optional[str] = None,
+    custom_tags: bool = True,
+    with_validators: bool = False,
+    manifest_path: Optional[Path] = None,
+    owner: Optional[str] = None,
+) -> Plan:
+    """The upload plan for one run directory; nothing is written.
+
+    Online it reads the workspace and needs a token; `online=False` needs
+    neither, and shows routing values as unknown. Raises ValueError for setup
+    errors. `framework.sync.render.render_plan` turns the plan into text.
+
+    `stack` and `owner` win over what the run recorded, for every entry.
+
+    The plan notes each Paramify setting (stack, owner, approval, no_request,
+    delivery) that `manifest_path` now sets differently from the run. Without
+    it, the run's own manifest is used; with neither, nothing is compared. The
+    run's settings still apply.
+    """
+    return _sync_upload.plan_upload(
+        run_dir, root, _upload_config(root, config_path), online=online, stack=stack,
+        only_file=only_file, custom_tags=custom_tags, with_validators=with_validators,
+        manifest_path=manifest_path, owner=owner,
+    )
 
 
 def upload_run(
@@ -1391,22 +2288,251 @@ def upload_run(
     dry_run: bool = False,
     on_event: Optional[Callable[[dict], None]] = None,
     custom_tags: bool = True,
+    stack: Optional[str] = None,
+    only_file: Optional[str] = None,
+    with_validators: bool = False,
+    upload_cfg: Optional[dict] = None,
+    token: Optional[str] = None,
+    base_url: Optional[str] = None,
+    deprecations: Sequence[str] = (),
+    manifest_path: Optional[Path] = None,
+    owner: Optional[str] = None,
 ) -> dict:
-    """Upload one run directory to Paramify.
+    """Upload one run directory to Paramify, one batch per manifest entry.
 
-    Fires upload_start / upload_file / upload_complete so front-ends can render
-    progress. Raises ValueError for setup errors; returns the uploader summary
-    for completed batches, even when some files failed.
+    Plans, then applies under a lock on the run. Fires upload_start /
+    upload_file / upload_complete (plus the engine's action_* and
+    delivery_file events) so front-ends can render progress. A dry run plans
+    offline: no token and no API call. Raises ValueError for setup errors;
+    otherwise returns the summary (`uploaded`, `skipped_duplicate`,
+    `skipped_failed`, `errors`, `ok`, `plan`, `entries`, ...), even when some
+    entries failed. `with_validators` syncs validators for the run's sets
+    before delivery. `upload_cfg` (a config dict used instead of the file),
+    `token` and `base_url` (both ahead of the environment) are for callers that
+    already hold them; `deprecations` are notes for `upload_log.json`.
+    `manifest_path` is as for plan_upload: the plan notes the settings it now
+    sets differently from the run. `stack` and `owner` are as for plan_upload.
     """
-    uploader = _load_paramify_uploader(root)
-    config_path = _upload_config(root, config_path)
-    config = uploader.load_config(str(config_path)) if config_path else {}
-    return uploader.upload_run(
-        Path(run_dir),
-        config=config,
-        dry_run=dry_run,
-        on_event=on_event,
-        custom_tags=custom_tags,
+    return _sync_upload.run_upload(
+        run_dir, root, _upload_config(root, config_path), dry_run=dry_run, on_event=on_event,
+        custom_tags=custom_tags, stack=stack, only_file=only_file, with_validators=with_validators,
+        upload_cfg=upload_cfg, token=token, base_url=base_url, deprecations=deprecations,
+        manifest_path=manifest_path, owner=owner,
+    )
+
+
+def _workspace(root: Optional[Path], config_path: Optional[Path]) -> Resources:
+    """Resources for the configured workspace. Raises ValueError with no token or a bad base URL."""
+    root = Path(root) if root is not None else find_repo_root()
+    _, resources = open_workspace(upload_config.load(_upload_config(root, config_path)))
+    assert resources is not None  # a token is required, or open_workspace raised
+    return resources
+
+
+def list_stacks(root: Optional[Path] = None, config_path: Optional[Path] = None) -> List[dict]:
+    """The workspace's stacks as `[{"id", "name"}]`, sorted by name. Needs a token.
+
+    Raises ValueError when there is no token or the base URL is invalid; an
+    API error is raised as it is.
+    """
+    stacks = _workspace(root, config_path).stacks()
+    return sorted(({"id": s.id, "name": s.name} for s in stacks), key=lambda s: (s["name"], s["id"]))
+
+
+def list_channel_owners(root: Optional[Path] = None, config_path: Optional[Path] = None) -> List[dict]:
+    """The owners of the workspace's channels as `[{"owner", "sets"}]`, sorted by username.
+
+    `sets` counts the evidence sets where the owner has a channel. These are the
+    names `paramify.owner` can take. Needs a token; errors as for list_stacks.
+    """
+    found: Dict[str, Dict[str, Any]] = {}
+    for ev in _workspace(root, config_path).evidence_sets():
+        for name in {c.owner for c in ev.channels if c.owner}:
+            found.setdefault(name.casefold(), {"owner": name, "sets": 0})["sets"] += 1
+    return sorted(found.values(), key=lambda r: r["owner"].casefold())
+
+
+def _run_block(m: dict) -> dict:
+    run = m.get("run")
+    return run if isinstance(run, dict) else {}
+
+
+def _keyed_entries(m: dict) -> List[Tuple[str, dict]]:
+    """Each fetcher entry with its entry key (`x`, `x#1`), as the runner names them."""
+    run = _run_block(m)
+    entries = [e for e in run.get("fetchers") or [] if isinstance(e, dict) and isinstance(e.get("use"), str)]
+    return list(zip(manifest_loader.entry_keys([ManifestEntry(use=e["use"]) for e in entries]), entries))
+
+
+def resolve_stack(stacks: Sequence[Mapping[str, Any]], value: str) -> Dict[str, str]:
+    """The workspace stack a user's `value` names: an exact id first, then an exact (case-sensitive) name.
+
+    Raises ValueError when nothing matches, or when a name is shared by several
+    stacks (the message lists their ids).
+    """
+    for s in stacks:
+        if s["id"] == value:
+            return {"id": s["id"], "name": s["name"]}
+    named = [s for s in stacks if s["name"] == value]
+    if len(named) == 1:
+        return {"id": named[0]["id"], "name": named[0]["name"]}
+    if named:
+        ids = ", ".join(s["id"] for s in named)
+        raise ValueError(f"{len(named)} stacks are named {value!r}; use one of these ids: {ids}")
+    known = ", ".join(s["name"] for s in stacks) or "none"
+    raise ValueError(f"no stack {value!r} in this workspace (stacks: {known})")
+
+
+def stack_errors(manifest: dict, stacks: Sequence[Mapping[str, Any]]) -> List[str]:
+    """One error for each `stack` in the manifest (the default and each entry's) that no workspace stack matches."""
+    run = _run_block(manifest)
+    places = [("run.paramify.stack", (run.get("paramify") or {}).get("stack"))]
+    places += [(f"fetchers[{k}].paramify.stack", (e.get("paramify") or {}).get("stack"))
+               for k, e in _keyed_entries(manifest)]
+    errors = []
+    for where, value in places:
+        if not value:
+            continue
+        try:
+            resolve_stack(stacks, str(value))
+        except ValueError as exc:
+            errors.append(f"{where}: {exc}")
+    return errors
+
+
+def manifest_owners(manifest: dict) -> List[Tuple[str, str]]:
+    """Each `owner` the manifest sets, as (where, username): the default, then each entry's."""
+    run = _run_block(manifest)
+    places = [("run.paramify.owner", (run.get("paramify") or {}).get("owner"))]
+    places += [(f"fetchers[{k}].paramify.owner", (e.get("paramify") or {}).get("owner"))
+               for k, e in _keyed_entries(manifest)]
+    return [(where, str(value)) for where, value in places if value]
+
+
+def owner_notes(manifest: dict, owners: Sequence[Mapping[str, Any]]) -> List[str]:
+    """One note for each `owner` in the manifest that owns no channel in the workspace.
+
+    A note, not an error: the owner is read only where a stack has several
+    channels, and there such an owner breaks no tie, so the upload refuses.
+    """
+    known = {str(o["owner"]).casefold() for o in owners}
+    names = ", ".join(str(o["owner"]) for o in owners) or "none"
+    return [f"{where}: no channel in this workspace is owned by {value!r} (owners: {names})"
+            for where, value in manifest_owners(manifest) if value.casefold() not in known]
+
+
+def _paramify_block(m: dict, use: Optional[str]) -> dict:
+    """The `paramify` block to write: the manifest's, or with `use`, one fetcher entry's.
+
+    `use` is an entry key (`aws_iam_mfa` is the first entry for that fetcher,
+    `aws_iam_mfa#1` the second) or a fetcher name; one that matches none, or
+    several, raises ValueError naming the entry keys.
+    """
+    if use is None:
+        return _run(m).setdefault("paramify", {})
+    pairs = _keyed_entries(m)
+    hits = [(k, e) for k, e in pairs if k == use] or [(k, e) for k, e in pairs if e.get("use") == use]
+    if len(hits) != 1:
+        names = ", ".join(k for k, _ in hits) if hits else ", ".join(k for k, _ in pairs) or "none"
+        what = (f"matches several entries; use {hits[0][0]} for the first, {hits[0][0]}#1 for the second"
+                if hits else "matches no entry")
+        raise ValueError(f"{use!r} {what} (entries: {names})")
+    return hits[0][1].setdefault("paramify", {})
+
+
+def set_stack(m: dict, stack: str, stack_name: Optional[str] = None, use: Optional[str] = None) -> dict:
+    """Record the Paramify stack uploads go to: manifest-wide, or for one fetcher entry.
+
+    Writes `run.paramify.stack` (and `stack_name` when given). With `use`, writes
+    that entry's `paramify` block instead (see _paramify_block).
+    """
+    block = _paramify_block(m, use)
+    block["stack"] = stack
+    if stack_name:
+        block["stack_name"] = stack_name
+    else:
+        block.pop("stack_name", None)
+    return m
+
+
+def set_owner(m: dict, owner: Optional[str], use: Optional[str] = None) -> dict:
+    """Record the Paramify username whose channel uploads use when a stack has one per owner.
+
+    Writes `run.paramify.owner`, or with `use` that entry's (see _paramify_block).
+    A blank `owner` removes it, so an entry inherits the manifest's again.
+    """
+    block = _paramify_block(m, use)
+    if owner and owner.strip():
+        block["owner"] = owner.strip()
+    else:
+        block.pop("owner", None)
+    return m
+
+
+def set_schedule(m: dict, every: Optional[str], at: Optional[str] = None) -> dict:
+    """Record how often the manifest runs: `run.schedule: {every, at}`.
+
+    Each evidence set's frequency follows `every` unless the entry or upload.yaml
+    sets one. No `every` removes the schedule; no `at` runs at any time of day.
+    """
+    run = _run(m)
+    if not every:
+        run.pop("schedule", None)
+        return m
+    schedule: Dict[str, Any] = {"every": every}
+    if at:
+        schedule["at"] = at
+    run["schedule"] = schedule
+    return m
+
+
+def set_frequency(m: dict, frequency: Optional[str], use: Optional[str] = None) -> dict:
+    """Record how often evidence sets expect a new artifact: manifest-wide
+    (`run.schedule.every`, keeping any `at`), or with `use` for one fetcher entry
+    (its `paramify.frequency`, see _paramify_block). A blank `frequency` removes
+    it. Raises ValueError for a value that isn't one of SCHEDULE_FREQUENCIES:
+    NOT_SET is Paramify's, but a schedule always has a cadence.
+    """
+    value = (frequency or "").strip().upper()
+    if value and value not in SCHEDULE_FREQUENCIES:
+        raise ValueError(f"{frequency!r} isn't a frequency; use one of {', '.join(SCHEDULE_FREQUENCIES)}")
+    if use is None:
+        return set_schedule(m, value or None, (_run(m).get("schedule") or {}).get("at") if value else None)
+    block = _paramify_block(m, use)
+    if value:
+        block["frequency"] = value
+    else:
+        block.pop("frequency", None)
+    return m
+
+
+def default_upload_values(root: Path) -> dict:
+    """The default upload.yaml under `root`, parsed; {} when there is none or it can't
+    be read (a display value: the upload itself reports a bad config)."""
+    try:
+        path = default_upload_config(root)
+        cfg = (yaml_io.load_path(path) or {}) if path else {}
+    except Exception:  # noqa: BLE001
+        cfg = {}
+    return cfg if isinstance(cfg, dict) else {}
+
+
+def entry_frequency(m: dict, entry: Mapping[str, Any], declared: Optional[str], root: Path,
+                    upload_cfg: Optional[dict] = None) -> Tuple[str, str]:
+    """(frequency, source) for one manifest entry's evidence set, as an upload of a
+    run made now would resolve it (see desired.resolve_frequency). `upload_cfg` is
+    the parsed upload.yaml (a caller showing many entries reads it once); without
+    it, the default one under `root` is read. An upload with --config may differ."""
+    from framework.sync.providers.desired import resolve_frequency
+
+    cfg = upload_cfg if upload_cfg is not None else default_upload_values(root)
+    use = str(entry.get("use") or "")
+    return resolve_frequency(
+        declared,
+        entry=(entry.get("paramify") or {}).get("frequency"),
+        fetcher_override=((cfg.get("overrides") or {}).get(use) or {}).get("frequency"),
+        upload_default=(cfg.get("defaults") or {}).get("frequency"),
+        schedule_every=(_run(m).get("schedule") or {}).get("every"),
     )
 
 
@@ -1466,9 +2592,7 @@ def _with_manifest_close_cycles(run_dir: Path, root: Path, config: dict, index: 
         return config
     overrides = {k: dict(v or {}) for k, v in (config.get("overrides") or {}).items()}
     for name in unset:
-        value = next(
-            (d["value"] for d in view.get(name, []) if d["name"] == CLOSE_CYCLE_FIELD), None
-        )
+        value = view_runtime_value(next((d for d in view.get(name, []) if d["name"] == CLOSE_CYCLE_FIELD), None))
         if value is not None:
             overrides.setdefault(name, {}).setdefault(CLOSE_CYCLE_FIELD, value)
     return {**config, "overrides": overrides}
@@ -1490,11 +2614,10 @@ def issues_upload_preflight(
     files and sends the rest.
     """
     uploader = _load_paramify_issues_uploader(root)
-    uploader.load_dotenv()
+    load_dotenv()
     config_path = _upload_config(root, config_path)
-    config = uploader.load_config(str(config_path)) if config_path else {}
-    paramify_cfg = config.get("paramify") or {}
-    base_url, base_url_source = resolve_base_url(paramify_cfg.get("base_url"))
+    config = upload_config.load(config_path)
+    resolved = paramify_settings(config)
 
     run_path = Path(run_dir)
     errors: List[str] = []
@@ -1565,28 +2688,21 @@ def issues_upload_preflight(
                     f"(fix: paramify assessments select {name})"
                 )
 
-    url_error = uploader._base_url_error(base_url)
-    if url_error:
-        errors.append(url_error)
-
-    token, token_source = resolve_upload_token()
-    token_present = bool(token)
-    if not token_present and not dry_run:
-        errors.append(_missing_token_error())
+    errors.extend(resolved.errors(need_token=not dry_run))
 
     return {
         "ok": not errors,
         "run_dir": str(run_path),
-        "base_url": base_url,
-        "base_url_source": base_url_source,
-        "base_url_label": describe_base_url(base_url),
+        "base_url": resolved.base_url,
+        "base_url_source": resolved.base_url_source,
+        "base_url_label": describe_base_url(resolved.base_url),
         "config_path": str(config_path) if config_path else None,
         "file_count": file_count,
         "missing_assessment": missing_assessment,
         "assessments": plan,
         "warnings": warnings,
-        "token_present": token_present,
-        "token_source": token_source,
+        "token_present": bool(resolved.token),
+        "token_source": resolved.token_source,
         "dry_run": dry_run,
         "errors": errors,
     }
@@ -1612,7 +2728,7 @@ def issues_upload_run(
     """
     uploader = _load_paramify_issues_uploader(root)
     config_path = _upload_config(root, config_path)
-    config = uploader.load_config(str(config_path)) if config_path else {}
+    config = upload_config.load(config_path)
     try:
         index = read_issue_report_index(Path(run_dir))
     except ValueError:
@@ -1629,21 +2745,14 @@ def issues_upload_run(
     )
 
 
-def _issues_client(root: Path, config_path: Optional[Path] = None):
-    """(uploader module, client) for the pipeline commands that act on Paramify
-    directly rather than on a run: jobs, retry, cancel, close."""
-    uploader = _load_paramify_issues_uploader(root)
-    uploader.load_dotenv()
+def _pipelines(root: Path, config_path: Optional[Path] = None) -> Pipelines:
+    """The pipeline endpoints, for the commands that act on Paramify directly
+    rather than on a run: jobs, retry, cancel, close."""
     config_path = _upload_config(root, config_path)
-    config = uploader.load_config(str(config_path)) if config_path else {}
-    base_url, _ = resolve_base_url((config.get("paramify") or {}).get("base_url"))
-    url_error = uploader._base_url_error(base_url)
-    if url_error:
-        raise RuntimeError(url_error)
-    token, _ = resolve_upload_token()
-    if not token:
-        raise RuntimeError(_missing_token_error())
-    return uploader, uploader.ParamifyClient(token, base_url)
+    config = upload_config.load(config_path)
+    _, pipelines = open_workspace(config, wrap=Pipelines)
+    assert pipelines is not None  # a token is required, or open_workspace raised
+    return pipelines
 
 
 def issues_jobs(
@@ -1655,16 +2764,16 @@ def issues_jobs(
     limit: int = 50,
 ) -> List[dict]:
     """Recent pipeline jobs, newest first, as job_summary dicts plus timestamps."""
-    uploader, client = _issues_client(root, config_path)
-    out = []
-    for job in client.list_jobs(assessment_id=assessment_id, status=status, limit=limit):
-        out.append({
-            **uploader.job_summary(job),
+    return [
+        {
+            **job_summary(job),
             "assessment_id": job.get("assessmentId"),
             "created_at": job.get("createdAt"),
             "completed_at": job.get("completedAt"),
-        })
-    return out
+        }
+        for job in _pipelines(root, config_path).list_jobs(
+            assessment_id=assessment_id, status=status, limit=limit)
+    ]
 
 
 def issues_job_action(
@@ -1672,14 +2781,11 @@ def issues_job_action(
 ) -> dict:
     """Retry or cancel one pipeline job. Cancelling also cancels every unfinished
     job queued behind it on the same assessment — that is Paramify's rule."""
-    uploader, client = _issues_client(root, config_path)
-    if action == "retry":
-        job = client.retry_job(job_id)
-    elif action == "cancel":
-        job = client.cancel_job(job_id)
-    else:
+    if action not in ("retry", "cancel"):
         raise ValueError(f"unknown job action {action!r}")
-    return uploader.job_summary(job)
+    pipelines = _pipelines(root, config_path)
+    job = pipelines.retry_job(job_id) if action == "retry" else pipelines.cancel_job(job_id)
+    return job_summary(job)
 
 
 def issues_close(
@@ -1697,16 +2803,15 @@ def issues_close(
     closing auto-closes every open issue the cycle never saw, so it belongs after
     the last file has landed, which only a person knows.
     """
-    uploader, client = _issues_client(root, config_path)
-    job = uploader.job_summary(client.close(assessment_id))
+    pipelines = _pipelines(root, config_path)
+    job = job_summary(pipelines.close(assessment_id))
     if on_event:
         on_event({"event": "job_queued", "assessment_id": assessment_id,
                   "job_id": job["job_id"], "operation": "CLOSE"})
     if not wait:
         return job
-    timeout = wait_timeout or uploader.DEFAULT_WAIT_TIMEOUT
-    final, timed_out = uploader.wait_for_job(client, job["job_id"], timeout=timeout)
-    result = uploader.job_summary(final)
+    final, timed_out = wait_for_job(pipelines, job["job_id"], timeout=wait_timeout or DEFAULT_WAIT_TIMEOUT)
+    result = job_summary(final)
     if timed_out:
         result["timed_out"] = True
     return result
@@ -1741,12 +2846,10 @@ def scripts_sync_preflight(
     ``include`` restricts the fetcher count to those names (a manifest's
     fetchers); ``None`` counts every discovered fetcher.
     """
-    uploader = _load_paramify_scripts_uploader(root)
-    uploader.load_dotenv()
+    load_dotenv()
     config_path = _upload_config(root, config_path)
-    config = uploader.load_config(str(config_path)) if config_path else {}
-    paramify_cfg = config.get("paramify") or {}
-    base_url, base_url_source = resolve_base_url(paramify_cfg.get("base_url"))
+    config = upload_config.load(config_path)
+    resolved = paramify_settings(config)
 
     errors: List[str] = []
     fetcher_count = 0
@@ -1759,25 +2862,18 @@ def scripts_sync_preflight(
         scope = "in the manifest " if include is not None else ""
         errors.append(f"No fetchers {scope}with an evidence_set and a readable entry file to sync")
 
-    url_error = uploader._base_url_error(base_url)
-    if url_error:
-        errors.append(url_error)
-
-    token, token_source = resolve_upload_token()
-    token_present = bool(token)
     # A token is required to write; dry-run still wants one to diff the tenant,
     # but tolerates its absence (it then reports every fetcher as a create).
-    if not token_present and not dry_run:
-        errors.append(_missing_token_error())
+    errors.extend(resolved.errors(need_token=not dry_run))
 
     return {
         "ok": not errors,
-        "base_url": base_url,
-        "base_url_source": base_url_source,
-        "base_url_label": describe_base_url(base_url),
+        "base_url": resolved.base_url,
+        "base_url_source": resolved.base_url_source,
+        "base_url_label": describe_base_url(resolved.base_url),
         "fetcher_count": fetcher_count,
-        "token_present": token_present,
-        "token_source": token_source,
+        "token_present": bool(resolved.token),
+        "token_source": resolved.token_source,
         "dry_run": dry_run,
         "errors": errors,
     }
@@ -1797,14 +2893,16 @@ def scripts_sync(
     """Sync fetcher entry scripts to Paramify and associate them to evidence sets.
 
     Fires sync_start / sync_item / sync_complete so front-ends can render
-    progress. Raises ValueError for setup errors; returns the uploader summary.
+    progress. Raises ValueError for setup errors, and ApiError when the workspace's
+    scripts cannot be read at all; a rejected token mid-sweep stops it, with the
+    summary's `stopped` saying why.
 
     ``include`` restricts the sweep to those fetcher names (a manifest's
     fetchers); ``None`` syncs every discovered fetcher.
     """
     uploader = _load_paramify_scripts_uploader(root)
     config_path = _upload_config(root, config_path)
-    config = uploader.load_config(str(config_path)) if config_path else {}
+    config = upload_config.load(config_path)
     return uploader.sync_scripts(
         root,
         config=config,
@@ -1858,7 +2956,7 @@ def _run_summary(run_dir: Path) -> dict:
         # upload_log.json is the evidence uploader's own record, not evidence:
         # counted, a scan-only run someone once ran `paramify upload` on looked
         # like an evidence run and was picked as one.
-        if p.name in ("_run_metadata.json", "upload_log.json") or p.name in seen:
+        if not is_evidence_file(p) or p.name in seen:
             continue
         files.append({"name": p.name, "path": str(p), "fetcher": None, "target": None,
                       "exit_code": None, "kind": "evidence"})
@@ -1926,7 +3024,10 @@ def run_has(run: dict, kind: str) -> bool:
     if kind == "issue_report":
         return bool(run.get("issue_reports"))
     if kind == "evidence":
-        return any(f.get("kind") == "evidence" for f in run.get("files") or [])
+        # What the upload would send: the run's top-level evidence *.json, the
+        # same glob as framework/sync/upload.py. Not the metadata outputs, which
+        # can be in discovery/, deleted, or not JSON.
+        return any(is_evidence_file(p) for p in Path(run["dir"]).glob("*.json"))
     raise ValueError(f"unknown run kind {kind!r}; expected one of {RUN_KINDS}")
 
 
@@ -1952,6 +3053,123 @@ def latest_run(
     if kind is not None:
         runs = [r for r in runs if run_has(r, kind)]
     return runs[0] if runs else None
+
+
+def _read_envelope(path: Path) -> Optional[dict]:
+    """The JSON object in `path`, or None when it cannot be read as one."""
+    try:
+        data = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def newest_pipeline_files(output_dir, fetcher: Fetcher) -> List[Tuple[Path, Optional[dict]]]:
+    """The fetcher's files in the newest run under output_dir that has any, with each one's
+    JSON (None: unreadable), sorted by name. [] when no run has one.
+
+    Runs come from list_runs: newest first, ghost runs skipped. A run's invocations
+    name the fetcher's outputs (`<stem>_<target>.json` for a per-target fetcher). A
+    run without them is searched for `<output_path stem>*.json` files whose envelope
+    names the fetcher; an unreadable one is kept, so the sheet can say so.
+    """
+    stem = Path(fetcher.output_path).stem
+    for run in list_runs(output_dir):
+        files = run.get("files") or []
+        recorded = sorted(Path(f["path"]) for f in files if f.get("fetcher") == fetcher.name)
+        found = [(p, _read_envelope(p)) for p in recorded if p.is_file()]
+        if not recorded:
+            for f in sorted(files, key=lambda f: f["name"]):
+                p = Path(f["path"])
+                if f.get("fetcher") is not None or p.suffix != ".json" or not p.name.startswith(stem):
+                    continue
+                env = _read_envelope(p)
+                if env is None or (env.get("metadata") or {}).get("fetcher_name") == fetcher.name:
+                    found.append((p, env))
+        if found:
+            return found
+    return []
+
+
+def _merged_asset_types(envelopes: List[dict]) -> Dict[str, int]:
+    """Each envelope's metadata.inventory.by_asset_type, summed: largest count first, then by name."""
+    total: Dict[str, int] = {}
+    for env in envelopes:
+        counts = ((env.get("metadata") or {}).get("inventory") or {}).get("by_asset_type")
+        if isinstance(counts, dict):
+            for k, v in counts.items():
+                if isinstance(v, int):
+                    total[k] = total.get(k, 0) + v
+    return dict(sorted(total.items(), key=lambda kv: (-kv[1], kv[0])))
+
+
+def preset_sheet(root: Path, name: str, output_dir: Optional[Path] = None) -> Dict[str, Any]:
+    """The settings to enter when building the Paramify preset for a pipeline fetcher.
+
+    Reads the fetcher's `pipeline:` block and its files in the newest run that
+    has any under output_dir (default <root>/evidence). With several target files
+    the sample is the first by name and `asset_types` sums them. `problem` names
+    a file that could not be read. Raises KeyError for an unknown fetcher and
+    ValueError for one with no `pipeline:` block.
+    """
+    fetchers = discover_fetchers(root)
+    if name not in fetchers:
+        raise KeyError(name)
+    f = fetchers[name]
+    pipe = f.pipeline
+    if pipe is None:
+        raise ValueError(f"{name} is not a pipeline fetcher")
+    inventory = pipe.type == "inventory"
+    out = Path(output_dir) if output_dir is not None else Path(root) / "evidence"
+    found = newest_pipeline_files(out, f)
+    sample = str(found[0][0]) if found else None
+    unreadable = [p for p, env in found if env is None]
+    problem = f"could not read {unreadable[0]}" if unreadable else None
+    asset_types = None
+    if inventory and found and not unreadable:
+        asset_types = _merged_asset_types([env for _p, env in found if env is not None])
+    return {
+        "fetcher": name,
+        "type": pipe.type,
+        "evidence_set": f.evidence_set.reference_id if f.evidence_set else None,
+        "sample": sample,
+        "problem": problem,
+        "data_path": "payload.data" if inventory else None,
+        "unique_id": "unique_asset_identifier" if inventory else None,
+        "id_scheme": pipe.id_scheme,
+        "asset_id_field": pipe.asset_id_field,
+        "asset_types": asset_types,
+        "linked": sorted(
+            n for n, o in fetchers.items()
+            if n != name and o.pipeline is not None and o.pipeline.id_scheme == pipe.id_scheme
+        ),
+    }
+
+
+def render_preset_sheet(sheet: Dict[str, Any]) -> str:
+    """The text of the preset sheet (spec section 5); the CLI and the TUI both show it."""
+    ref = sheet["evidence_set"] or sheet["fetcher"]
+    inventory = sheet["data_path"] is not None
+    rows = [("Sample file", sheet["sample"] or "none yet: run the fetcher first")]
+    if inventory:
+        rows.append(("Data path", sheet["data_path"]))
+        rows.append(("Unique ID", f"{sheet['unique_id']}   (scheme: {sheet['id_scheme']})"))
+        if sheet.get("problem"):
+            rows.append(("Parent component", f"derive from asset_type. {sheet['problem']}"))
+        elif sheet["asset_types"] is None:
+            rows.append(("Parent component", "derive from asset_type. The asset_type values need a run (run the fetcher first)"))
+        elif not sheet["asset_types"]:
+            rows.append(("Parent component", "derive from asset_type. The last run had no assets"))
+        else:
+            counts = " · ".join(f"{k} {v}" for k, v in sheet["asset_types"].items())
+            rows.append(("Parent component", f"derive from asset_type. Values in the last run:\n{' ' * 22}{counts}"))
+    else:
+        rows.append(("Asset ID field", f"{sheet['asset_id_field']}   (scheme: {sheet['id_scheme']})"))
+    rows.append(("Evidence set", "approval must be automatic; attach no validators"))
+    linked = ", ".join(sheet["linked"]) if sheet["linked"] else f"none in the catalog use {sheet['id_scheme']}"
+    rows.append(("Linked fetchers", linked))
+    head = f"{sheet['type'].capitalize()} pipeline for {ref}  (attach it to this set, not a new one)"
+    return "\n".join([head] + [f"  {k:<17} {v}" for k, v in rows])
 
 
 def read_evidence(path) -> dict:
@@ -2204,25 +3422,52 @@ def list_manifests(root) -> List[dict]:
         platforms = discover_platforms(root)
     except Exception:
         pass
+    refresh_env(root)  # each summary validates: a ${env:} reference reads .env, as the run does
     summaries = [_manifest_summary(p, root, fetchers, platforms) for p in paths]
     return [s for s in summaries if s is not None]
 
 
-def new_manifest_path(root, name: str, output_dir: str = "./evidence") -> Path:
-    """Create a fresh manifest file at <root>/manifests/<name>.yaml and return
-    its path. Raises FileExistsError if it already exists, ValueError on a bad
-    name."""
+def new_manifest_target(root, name: str) -> Path:
+    """The path `new_manifest_path` would create for `name`, without writing it.
+
+    Raises ValueError on a bad name and FileExistsError if the manifest is
+    already there. A front-end asks this before it asks anything else, so a
+    taken name is refused while it is still the only thing typed.
+    """
     safe = name.strip()
     if not safe or "/" in safe or safe.startswith("."):
         raise ValueError(f"invalid manifest name: {name!r}")
     if not safe.endswith(".yaml"):
         safe += ".yaml"
-    mdir = Path(root) / "manifests"
-    mdir.mkdir(parents=True, exist_ok=True)
-    path = mdir / safe
+    path = Path(root) / "manifests" / safe
     if path.exists():
         raise FileExistsError(str(path))
-    path.write_text(yaml.safe_dump(init_manifest(output_dir), sort_keys=False))
+    return path
+
+
+def new_manifest_path(
+    root,
+    name: str,
+    output_dir: str = "./evidence",
+    *,
+    stack: Optional[str] = None,
+    stack_name: Optional[str] = None,
+) -> Path:
+    """Create a fresh manifest file at <root>/manifests/<name>.yaml and return
+    its path. Raises FileExistsError if it already exists, ValueError on a bad
+    name.
+
+    With `stack`, the manifest starts with `run.paramify.stack` (and
+    `stack_name`) set, as `set_stack` writes them, in the same single write.
+    """
+    path = new_manifest_target(root, name)
+    m = init_manifest(output_dir)
+    if stack:
+        set_stack(m, stack, stack_name)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # "x" so a manifest made between the check and here is never overwritten.
+    with path.open("x") as fh:
+        fh.write(yaml.safe_dump(m, sort_keys=False))
     return path
 
 
@@ -2236,65 +3481,46 @@ def new_manifest_path(root, name: str, output_dir: str = "./evidence") -> Path:
 
 _PROGRAMS_PATH = "/projects"  # the UI's "programs" are the API's projects
 _ASSESSMENTS_PATH = "/assessment"
-_WORKSPACE_READ_TIMEOUT = 30
 
 
-def _workspace_get(path: str, params: Optional[Dict[str, Any]] = None) -> Any:
+def _workspace_get(
+    path: str, params: Optional[Dict[str, Any]] = None, *, base_url: Optional[str] = None,
+) -> Any:
     """GET a read-only workspace endpoint and return the decoded body.
 
-    The one place the read path resolves a token, enforces https, and turns a
-    transport or HTTP failure into a single actionable message. Shared by every
-    `api` function that reads live workspace state (programs, assessments) —
-    duplicating it is exactly the drift framework/paramify_auth.py exists to
-    prevent.
+    `base_url` is the instance to read; None resolves it from the environment.
+    A caller that has already resolved it with the uploader config (as
+    `paramify_status` does) passes it, so every call it makes goes to one host.
+    Reads prefer the read-scope token (PARAMIFY_API_TOKEN). A person is usually
+    waiting, so a failing read is reported at once, not retried.
 
     Raises RuntimeError with a message a CLI can print verbatim.
     """
-    import requests  # local: keeps `paramify list`/`tui` startup free of it
-    from dotenv import load_dotenv
-
-    # Same as the uploaders: a token in `.env` is a first-class source, not
-    # something you have to `export` first. Without this, `paramify upload`
-    # works from `.env` while `paramify assessments list` / `programs list`
-    # report the token as missing. override=False so a real shell export wins.
+    # A token in `.env` is a first-class source, as it is for the uploads.
+    # override=False so a real shell export wins.
     load_dotenv()
-
-    token = os.environ.get(READ_TOKEN_ENV) or os.environ.get(UPLOAD_TOKEN_ENV)
-    if not token:
-        raise RuntimeError(
-            f"No Paramify API token: set {READ_TOKEN_ENV} (or "
-            f"{UPLOAD_TOKEN_ENV}) to a token with read scope on the workspace"
-        )
-    base_url, _ = resolve_base_url()
-    # Same rule the uploader enforces (uploader._base_url_error): a Bearer token
-    # must not go out over plaintext. Localhost is exempt so a local stub works.
-    host = urlparse(base_url).hostname or ""
-    if urlparse(base_url).scheme != "https" and host not in ("localhost", "127.0.0.1", "::1"):
-        raise RuntimeError(
-            f"{BASE_URL_ENV} must be https to protect the API token (got {base_url!r}); "
-            "only localhost may use http"
-        )
-    url = f"{base_url.rstrip('/')}{path}"
+    resolved = paramify_settings(base_url=base_url, read=True)
+    problems = resolved.errors(need_token=True)
+    if problems:
+        raise RuntimeError(problems[0])
+    url = f"{resolved.base_url.rstrip('/')}{path}"
+    client = client_for(resolved, retry_budget_s=0)
     try:
-        resp = requests.get(
-            url,
-            headers={"Accept": "application/json", "Authorization": f"Bearer {token}"},
-            params=params or None,
-            timeout=_WORKSPACE_READ_TIMEOUT,
-        )
-    except Exception as e:  # noqa: BLE001 — transport errors become one clean message
-        raise RuntimeError(f"could not reach {url}: {e}") from e
-    if resp.status_code in (401, 403):
-        raise RuntimeError(
-            f"Paramify rejected the token (HTTP {resp.status_code}) for {url}; "
-            "check that it has read scope on this workspace"
-        )
-    if resp.status_code != 200:
-        raise RuntimeError(f"GET {url} failed (HTTP {resp.status_code}): {resp.text[:300]}")
-    try:
-        return resp.json()
-    except ValueError as e:
-        raise RuntimeError(f"GET {url} returned a non-JSON body: {resp.text[:200]}") from e
+        body = client.get(path, params or None)
+    except ApiError as e:
+        if e.status in (401, 403):
+            raise RuntimeError(
+                f"Paramify rejected the token (HTTP {e.status}) for {url}; "
+                "check that it has read scope on this workspace"
+            ) from e
+        if e.status is None:
+            raise RuntimeError(f"could not reach {url}: {e.message}") from e
+        if e.status < 400:
+            raise RuntimeError(f"GET {url} returned a non-JSON body: {e.body[:200]}") from e
+        raise RuntimeError(f"GET {url} failed (HTTP {e.status}): {e.body[:300]}") from e
+    if body is None:
+        raise RuntimeError(f"GET {url} returned a non-JSON body: (empty)")
+    return body
 
 
 def program_display_name(program: dict) -> str:
@@ -2631,19 +3857,23 @@ def capability_display_name(capability: dict) -> str:
     )
 
 
-def list_capabilities() -> List[dict]:
+def list_capabilities(base_url: Optional[str] = None) -> List[dict]:
     """Fetch the workspace's solution capabilities via GET /solution-capabilities.
 
     Returns [{"id", "name", "reference_id", "template_reference_id", "family",
     "subfamily", "risk", "risk_family", "implementation_status",
     "main_component", "functions"}] sorted by display name, where `functions` is
-    [{"type", "name", "narrative", "implementation_status"}] — the narratives
-    being the point of the call.
+    [{"type", "name", "narrative", "implementation_status", "pairs"}] — the
+    narratives being the point of the call. `pairs` is
+    [{"pair_id", "validator_id", "evidence_id"}]: the validator-evidence pairs
+    the function holds.
+
+    `base_url` is the instance to read; None resolves it from the environment.
 
     Raises RuntimeError with an actionable message on missing credentials, a
     non-https endpoint, or a transport/HTTP failure.
     """
-    payload = _workspace_get(_CAPABILITIES_PATH)
+    payload = _workspace_get(_CAPABILITIES_PATH, base_url=base_url)
     raw = payload.get("solutionCapabilities", []) if isinstance(payload, dict) else payload
 
     capabilities = []
@@ -2663,6 +3893,16 @@ def list_capabilities() -> List[dict]:
                 # verbatim: deciding whether it says anything is the reader's job.
                 "narrative": fn.get("narrative") or "",
                 "implementation_status": fn.get("implementationStatus") or "",
+                # Each pair is one validator on one evidence set; the function
+                # holds the pairs that prove it.
+                "pairs": [
+                    {
+                        "pair_id": p.get("validatorEvidencePairId") or "",
+                        "validator_id": p.get("validatorId") or "",
+                        "evidence_id": p.get("evidenceId") or "",
+                    }
+                    for p in fn.get("validatorEvidencePairs") or [] if isinstance(p, dict)
+                ],
             })
         capabilities.append({
             "id": c["id"],
@@ -2720,15 +3960,17 @@ def evidence_set_display_name(evidence_set: dict) -> str:
     )
 
 
-def list_evidence_sets() -> List[dict]:
+def list_evidence_sets(base_url: Optional[str] = None) -> List[dict]:
     """Fetch the workspace's evidence sets via GET /evidence.
 
     Returns [{"id", "reference_id", "name", "description", "instructions",
-    "artifact_count", "automated", "frequency"}] sorted by display name.
+    "artifact_count", "automated", "frequency", "validators"}] sorted by display
+    name, where `validators` is [{"pair_id", "id", "name", "type"}].
     `artifact_count` is what says whether there is anything here to author
-    against at all.
+    against at all. `base_url` is the instance to read; None resolves it from
+    the environment.
     """
-    payload = _workspace_get(_EVIDENCE_SETS_PATH)
+    payload = _workspace_get(_EVIDENCE_SETS_PATH, base_url=base_url)
     raw = payload.get("evidences", []) if isinstance(payload, dict) else payload
 
     sets = []
@@ -2745,6 +3987,16 @@ def list_evidence_sets() -> List[dict]:
             # Derived server-side from whether a validator is attached; read-only.
             "automated": bool(e.get("automated")),
             "frequency": e.get("frequency") or "",
+            # The validators paired with this set, each with its pair id.
+            "validators": [
+                {
+                    "pair_id": v.get("validatorEvidencePairId") or "",
+                    "id": v.get("id") or "",
+                    "name": v.get("name") or "",
+                    "type": v.get("type") or "",
+                }
+                for v in e.get("validators") or [] if isinstance(v, dict)
+            ],
         })
     sets.sort(key=lambda e: evidence_set_display_name(e).lower())
     return sets
@@ -2777,7 +4029,8 @@ def list_artifacts(evidence_set_id: str) -> List[dict]:
         validators = []
         for v in a.get("validators") or []:
             if isinstance(v, dict):
-                validators.append({"name": v.get("name") or "", "result": v.get("result") or ""})
+                validators.append({"id": v.get("id") or "", "name": v.get("name") or "",
+                                   "result": v.get("result") or ""})
         artifacts.append({
             "id": a["id"],
             "title": a.get("title") or "",
@@ -2794,6 +4047,69 @@ def list_artifacts(evidence_set_id: str) -> List[dict]:
         })
     artifacts.sort(key=lambda a: a.get("created_at") or "", reverse=True)
     return artifacts
+
+
+def latest_validator_results(artifacts: List[dict]) -> Dict[str, dict]:
+    """Each validator's latest result in Paramify, from one set's artifacts.
+
+    `artifacts` as list_artifacts returns them, newest first. Validation runs on
+    upload, so a validator's latest result is the one on the newest artifact that
+    has one (the reading `pfy validators failing` uses): an empty or NOT_SET
+    result is not one, so an older real verdict shows through it. Keyed by
+    Paramify validator id, and by name too for a validator with no id match:
+    {id or name: {"id", "name", "result", "at", "artifact"}}, where `result` is
+    PASS, FAIL or ERROR and `at` is the upload time ("2026-11-19 14:02"). A
+    validator no artifact has a real result for is absent (not run).
+    """
+    out: Dict[str, dict] = {}
+    for art in artifacts:
+        for v in art.get("validators") or []:
+            result = v.get("result") or ""
+            if result in ("", "NOT_SET"):
+                continue
+            found = {"id": v.get("id") or "", "name": v.get("name") or "",
+                     "result": result,
+                     "at": (art.get("created_at") or "")[:16].replace("T", " "),
+                     "artifact": art.get("title") or art.get("file_name") or ""}
+            for key in (found["id"], f"name:{found['name']}"):
+                if key and key != "name:" and key not in out:
+                    out[key] = found
+    return out
+
+
+def result_for(results: Dict[str, dict], paramify_id: Optional[str], name: str) -> Optional[dict]:
+    """One registry validator's entry in latest_validator_results: by its
+    Paramify id when known, else by name. None when it has no result."""
+    return (results.get(paramify_id) if paramify_id else None) or results.get(f"name:{name}")
+
+
+def validator_results(root: Path, reference_id: str, validators: Iterable,
+                      config_path: Optional[Path] = None) -> dict:
+    """The latest Paramify result of each registry validator on one evidence set.
+
+    Read-only: two GETs (the evidence sets, then this set's artifacts). Returns
+    {"state": "no_token" | "no_set" | "ok", "results": {registry key: entry}},
+    each entry as latest_validator_results gives it. A validator with no result
+    yet is absent. Matches by the `validators sync` lock's id, then by name, as
+    paramify_status pairs them. Raises RuntimeError when a read fails.
+    """
+    root = Path(root)
+    config_path = _upload_config(root, config_path)
+    readiness = upload_readiness(root, config_path=config_path)
+    if not readiness.get("token_present"):
+        return {"state": "no_token", "results": {}}
+    sets = {s["reference_id"]: s for s in list_evidence_sets(base_url=readiness.get("base_url"))}
+    found = sets.get(reference_id)
+    if found is None:
+        return {"state": "no_set", "results": {}}
+    latest = latest_validator_results(list_artifacts(found["id"]))
+    lock = _validator_lock(root, config_path)
+    results = {}
+    for v in validators:
+        entry = result_for(latest, lock.get(v.key), v.name)
+        if entry is not None:
+            results[v.key] = entry
+    return {"state": "ok", "results": results}
 
 
 def _artifact_filename(evidence_set: dict, artifact: dict) -> str:
@@ -2887,58 +4203,298 @@ def pull_artifact(evidence_set: dict, artifact: dict, dest_dir) -> dict:
     }
 
 
+# --------------------------------------------------------------------------- #
+# Paramify workspace — setup status
+#
+# One read-only answer to "what does each of this manifest's fetchers have in
+# Paramify?": its evidence set, its script, its validators, the capabilities its
+# pairs prove, and its artifacts. Built from the same reads and the same scripts
+# dry run the syncs use, so the status and a sync never disagree.
+# --------------------------------------------------------------------------- #
+
+# The scripts dry run's item outcomes, as script states.
+_SCRIPT_STATES = {
+    "would_noop": "in_sync",
+    "would_update": "update",
+    "would_create": "create",
+    "would_drift": "drift",
+    "error": "error",
+}
+
+
+def _validator_lock(root: Path, config_path: Optional[Path]) -> Dict[str, str]:
+    """The customer-side {registry key: Paramify validator id} lock that
+    `validators sync` writes, or {} when it is absent or unreadable."""
+    try:
+        syncer = _load_paramify_validator_syncer(root)
+        config = upload_config.load(config_path)
+        # As given, like the syncer: a relative path is from the working
+        # directory, which is where `validators sync` wrote it.
+        lock_path = Path((config.get("validators") or {}).get("lock_path") or syncer.DEFAULT_LOCK_PATH)
+        lock = syncer.load_lock(lock_path)
+    except Exception:  # noqa: BLE001 — a missing or broken lock only loses the id match
+        return {}
+    return lock if isinstance(lock, dict) else {}
+
+
+def paramify_status(root: Path, manifest_path: Path, config_path: Optional[Path] = None) -> dict:
+    """What each of the manifest's evidence fetchers has in the Paramify workspace.
+
+    Read-only: it never writes to Paramify. Returns::
+
+        {"workspace": {"base_url", "base_url_source", "token"},
+         "fetchers": [{"name", "kind",
+                       "evidence_set": {"reference_id", "name", "id" | None,
+                                        "exists": bool | None, "artifact_count": int | None},
+                       "script": "in_sync" | "update" | "create" | "drift" | "error" | None,
+                       "validators": [{"key", "role", "name", "paired": bool | None,
+                                       "id": the Paramify id once read (None: not paired)}],
+                       "pairs": [{"pair_id", "validator_key", "capability_id", "function"}],
+                       "ready": bool}],
+         "capabilities": [{"id", "reference_id", "name",
+                           "functions": [{"type", "pairs": [{"pair_id", "validator_id", "evidence_id"}]}]}],
+         "pipelines_count": int, "skipped": [str], "errors": {part: message}}
+
+    None means unknown: the evidence sets were not read (no token) or the read
+    failed. Then `exists`, `artifact_count` and each validator's `paired` are
+    None, never a value that looks read; `exists` False with `artifact_count` 0
+    means the read found no such set. `script` is None when the dry run did not
+    report the fetcher. A row is `ready` only on known values.
+
+    Scan-report fetchers are only counted (they go to Pipelines); discovery
+    fetchers are left out; a fetcher named twice is one row; a name discovery
+    does not know is listed in `skipped`. Without a token nothing is read from
+    the workspace. Each workspace part (evidence sets, scripts, capabilities)
+    is read on its own: a failure sets `errors[part]` and leaves the rest.
+    Every read goes to the base URL `upload_readiness` resolves, with the
+    uploader config, which is the one the scripts dry run uses.
+    Raises ValueError for setup errors (an unreadable manifest, registry or
+    uploader config).
+    """
+    from framework import validators as _registry  # local: keeps CLI startup light
+
+    root = Path(root)
+    manifest = read_manifest(Path(manifest_path), must_exist=True)
+    discovered = discover_fetchers(root)
+    registry = list(_registry.discover_validators(root).values())
+    config_path = _upload_config(root, config_path)
+    readiness = upload_readiness(root, config_path=config_path)
+    if readiness.get("base_url") is None:
+        # Only an unreadable uploader config leaves it unresolved. Its base URL
+        # and overrides are unknown then, so nothing below would be right.
+        raise ValueError("; ".join(readiness.get("errors") or ["could not read the uploader config"]))
+    base_url = readiness["base_url"]
+    token = bool(readiness["token_present"])
+    # The uploader config can send a fetcher to another set (overrides.<name>);
+    # the scripts sync and the upload both follow it, so the status does too.
+    try:
+        overrides = upload_config.load(config_path).get("overrides") or {}
+    except (OSError, yaml.YAMLError, ValueError):
+        overrides = {}  # upload_readiness read it just now and reported it
+
+    rows: List[dict] = []
+    seen: set = set()
+    skipped: List[str] = []
+    pipelines = 0
+    for entry in (manifest.get("run") or {}).get("fetchers") or []:
+        use = entry.get("use") if isinstance(entry, dict) else None
+        if not use or use in seen:
+            continue
+        seen.add(use)
+        fetcher = discovered.get(use)
+        if fetcher is None:
+            skipped.append(use)
+            continue
+        if fetcher.kind == "issue_report":
+            pipelines += 1
+            continue
+        if fetcher.evidence_set is None:
+            continue  # discovery: reports what exists, never uploaded
+        ref = fetcher.evidence_set.reference_id
+        found_override = overrides.get(use)
+        override: dict = found_override if isinstance(found_override, dict) else {}
+        rows.append({
+            "name": use,
+            "kind": fetcher.kind,
+            "evidence_set": {"reference_id": override.get("reference_id") or ref,
+                             "name": override.get("name") or fetcher.evidence_set.name,
+                             "id": None, "exists": None, "artifact_count": None},
+            "script": None,
+            "validators": [
+                {"key": v.key, "role": v.role or "", "name": v.name, "paired": None}
+                for v in _registry.tracked_for(entry, ref, registry)  # what the entry tracks
+            ],
+            "pairs": [],
+            "ready": False,
+        })
+
+    status: dict = {
+        "workspace": {"base_url": readiness.get("base_url"),
+                      "base_url_source": readiness.get("base_url_source"), "token": token},
+        "fetchers": rows,
+        "capabilities": [],
+        "pipelines_count": pipelines,
+        "skipped": skipped,
+        "errors": {},
+    }
+    if not token or not rows:
+        return status
+    errors = status["errors"]
+
+    sets: Optional[Dict[str, dict]] = None  # None: not read
+    try:
+        sets = {s["reference_id"]: s for s in list_evidence_sets(base_url=base_url)}
+    except Exception as exc:  # noqa: BLE001 — shown where the data would be
+        errors["evidence_sets"] = str(exc)
+
+    outcomes: Dict[str, str] = {}
+
+    def on_script(ev: dict) -> None:
+        if ev.get("event") == "sync_item" and ev.get("fetcher"):
+            outcomes[ev["fetcher"]] = ev.get("outcome") or ""
+
+    try:
+        scripts_sync(root, config_path, dry_run=True, include={r["name"] for r in rows}, on_event=on_script)
+    except Exception as exc:  # noqa: BLE001
+        errors["scripts"] = str(exc)
+
+    try:
+        capabilities = list_capabilities(base_url=base_url)
+    except Exception as exc:  # noqa: BLE001
+        errors["capabilities"] = str(exc)
+        capabilities = []
+    status["capabilities"] = [
+        {"id": c["id"], "reference_id": c.get("reference_id") or c.get("template_reference_id") or "",
+         "name": c.get("name") or "",
+         "functions": [{"type": f.get("type") or "", "pairs": list(f.get("pairs") or [])}
+                       for f in c.get("functions") or []]}
+        for c in capabilities
+    ]
+
+    lock = _validator_lock(root, config_path)
+    for row in rows:
+        if outcomes.get(row["name"]) is not None:
+            row["script"] = _SCRIPT_STATES.get(outcomes[row["name"]], "error")
+        if sets is None:
+            continue  # unknown: leave exists, artifact_count and paired None
+        found = sets.get(row["evidence_set"]["reference_id"])
+        row["evidence_set"]["exists"] = found is not None
+        if found is None:
+            row["evidence_set"]["artifact_count"] = 0
+            for v in row["validators"]:
+                v["paired"] = False
+            continue
+        row["evidence_set"]["id"] = found["id"]
+        row["evidence_set"]["artifact_count"] = found.get("artifact_count") or 0
+        paired = found.get("validators") or []
+        ids = {v["id"] for v in paired}
+        names = {v["name"]: v["id"] for v in paired}
+        key_by_id: Dict[str, str] = {}
+        for v in row["validators"]:
+            vid = lock.get(v["key"]) if lock.get(v["key"]) in ids else names.get(v["name"])
+            v["paired"] = vid is not None
+            v["id"] = vid  # its Paramify id, which its results are read by
+            if vid is not None:
+                key_by_id[vid] = v["key"]
+        for cap in status["capabilities"]:
+            for fn in cap["functions"]:
+                for pair in fn["pairs"]:
+                    if pair.get("evidence_id") == found["id"]:
+                        row["pairs"].append({
+                            "pair_id": pair.get("pair_id") or "",
+                            "validator_key": key_by_id.get(pair.get("validator_id") or ""),
+                            "capability_id": cap["id"],
+                            "function": fn["type"],
+                        })
+        row["ready"] = (
+            row["script"] == "in_sync"
+            and all(v["paired"] for v in row["validators"])
+            and row["evidence_set"]["artifact_count"] > 0
+        )
+    return status
+
+
 def effective_config(
     m: dict, uses: List[str], root: Path, fetchers: Optional[dict] = None,
     platforms: Optional[dict] = None,
 ) -> Dict[str, List[dict]]:
     """Per entry, every config field that applies to it, with its value and where
-    that value comes from — the merge the runner actually performs:
+    that value comes from — the runner's own merge (executor.merged_config):
 
         platform defaults <- platform values <- per-fetcher values
 
-    Returns {use: [descriptor + {"value", "source"}]}, where source is "entry",
-    "platforms.<category>", "default", or None when nothing supplies it. A field
-    the category declares (and the fetcher doesn't) is included too, since it is
-    injected into that fetcher's environment just the same.
+    `uses` holds entry keys (manifest_loader.entry_keys): a fetcher name is its
+    first entry's key, and `x#1` is the second entry that uses `x`. A key no entry
+    has is read as a fetcher name with no entry of its own.
+
+    Returns {key: [descriptor + {"value", "source"}]}, where source is "entry",
+    "platforms.<category>", "default", or None when nothing supplies it. When the
+    value as written is a ${env:} reference, "reference" holds it and
+    "reference_state" says "set", "unset" (value and source are then the next
+    value down, as at run time) or "invalid". A pattern list's reference holding
+    no patterns (unset, empty or `none`) is "unset" too, and "no_patterns" says
+    which: the list is empty, never the next value down. "value" is what the
+    runner injects, except that a value read from a reference is shown as the reference, never
+    what it resolves to, and "value_from_env" is then True (see
+    secret_resolver.view_runtime_value for the value itself). A field the category
+    declares (and the fetcher doesn't) is included too, since it is injected into
+    that fetcher's environment just the same.
 
     Front-ends need this to render config honestly: reading only the entry's own
     `config` block reports a value set once at the category level as unset on
     every entry that inherits it. Batched over `uses` so a caller redrawing a
     table scans the fetcher tree once, not once per row.
     """
+    from framework.runner.executor import (  # lazy: import cycle
+        merged_config,
+        secret_env_vars,
+    )
+
     discovered = fetchers if fetchers is not None else discover_fetchers(root)
     specs = platforms if platforms is not None else discover_platforms(root)
-    all_platforms = _run(m).get("platforms") or {}
+    run = _run(m)
+    parsed = manifest_loader.parse_manifest({"run": {**run, "fetchers": run.get("fetchers") or []}})
+    # By entry key, so two entries of one fetcher each get their own view.
+    entries = dict(zip(manifest_loader.entry_keys(parsed.entries), parsed.entries))
+    # The whole manifest's secrets, so a config reference reading one shows as invalid, as at run time.
+    secret_vars = secret_env_vars(discovered.values(), specs.values(), parsed.entries)
 
     out: Dict[str, List[dict]] = {}
-    for use in uses:
-        f = discovered.get(use)
+    for key in uses:
+        entry = entries.get(key) or ManifestEntry(use=key)
+        f = discovered.get(entry.use)
         if f is None:
-            out[use] = []
+            out[key] = []
             continue
-        spec = specs.get(f.category) if f.category else None
-        schema: Dict[str, ConfigField] = {}
-        if spec:
-            schema.update(spec.config_schema)
-        schema.update(f.config_schema)  # fetcher overrides platform on a name clash
-
-        platform_values = ((all_platforms.get(f.category or "") or {}).get("config")) or {}
-        entry_values = (_find_entry(m, use) or {}).get("config") or {}
+        spec = platform_for(f, specs)
+        platform_cfg = platform_for(f, parsed.platforms) or PlatformConfig()
+        platform_values, entry_values = platform_cfg.config, entry.config
+        merged = merged_config(f, spec, platform_cfg, entry, secret_vars)
+        labels = {"entry": "entry", "platform": f"platforms.{f.category}", "default": "default"}
 
         fields: List[dict] = []
-        for name, fdef in schema.items():
+        for name, fdef in merged.schema.items():
             d = _config_descriptor(fdef)
             d["category"] = f.category
-            if name in entry_values:
-                d["value"], d["source"] = entry_values[name], "entry"
-            elif name in platform_values:
-                d["value"], d["source"] = platform_values[name], f"platforms.{f.category}"
-            elif fdef.default is not None:
-                d["value"], d["source"] = fdef.default, "default"
-            else:
-                d["value"], d["source"] = None, None
+            d["value"] = merged.referenced.get(name, merged.values.get(name))
+            if name in merged.referenced:
+                d["value_from_env"] = True
+            d["source"] = labels.get(merged.sources.get(name, ""))
+            # The value as written, when it is a reference: "set" when the runner resolves it,
+            # "unset" when the next value down applies (for a pattern list, unset or empty: it holds no patterns),
+            # "invalid" when the runner refuses it.
+            top_source, top = next(((label, v) for label, v in (("entry", entry_values.get(name)),
+                                                                ("platform", platform_values.get(name)),
+                                                                ("default", fdef.default)) if v is not None),
+                                   (None, None))
+            if is_env_ref_attempt(top) or is_partial_env_ref(top):
+                d["reference"] = top
+                d["reference_state"] = ("unset" if name in merged.no_patterns else "invalid" if name in merged.errors
+                                        else "set" if merged.sources.get(name) == top_source else "unset")
+                if name in merged.no_patterns:
+                    d["no_patterns"] = merged.no_patterns[name][1]
             fields.append(d)
-        out[use] = fields
+        out[key] = fields
     return out
 
 def shared_config_state(
@@ -2949,11 +4505,12 @@ def shared_config_state(
     `uses` — the kind set once per category rather than per entry:
 
         categories  every category among `uses` that accepts `field_name`
-        value       the value they all resolve to today, or None when nothing
-                    supplies one or the entries disagree
+        value       the value they all resolve to today, as written (a reference
+                    stays one), or None when nothing supplies one or the entries
+                    disagree
         sources     where those values come from ("entry", "platforms.<cat>",
                     "default"), distinct, in the order met
-        conflict    True when the entries resolve to different values
+        conflict    True when the entries resolve to different values at run time
         missing     categories where nothing supplies a required value
 
     A view over effective_config() rather than a second merge, so "is it set"
@@ -2965,6 +4522,7 @@ def shared_config_state(
     categories: List[str] = []
     missing: List[str] = []
     values: List[Any] = []
+    runtime: List[Any] = []
     sources: List[str] = []
     for fields in effective_config(m, uses, root, fetchers, platforms).values():
         for d in fields:
@@ -2976,14 +4534,109 @@ def shared_config_state(
                 missing.append(d["category"])
             if d["source"] is None:
                 continue
-            if d["value"] not in values:
+            # Compared as the runner sees them, so ${env:TAG} and the literal it reads agree, and so do a
+            # pattern list that is `none` and one that is [].
+            now = view_runtime_value(d)
+            if now is not None and d["type"] == patterns.TYPE:
+                now = patterns.to_env(now)
+            if now not in runtime:
+                runtime.append(now)
                 values.append(d["value"])
             if d["source"] not in sources:
                 sources.append(d["source"])
     return {
         "categories": categories,
-        "value": values[0] if len(values) == 1 else None,
+        "value": values[0] if len(runtime) == 1 else None,
         "sources": sources,
-        "conflict": len(values) > 1,
+        "conflict": len(runtime) > 1,
         "missing": missing,
     }
+
+
+def env_file(root: Path) -> Path:
+    """The .env that `run` and `doctor` read, and `paramify env` writes by default."""
+    return Path(root) / ".env"
+
+
+def refresh_env(root: Path) -> List[str]:
+    """Copy into os.environ each `.env` value (env_file) whose variable is
+    unset or empty here. Returns the names it filled.
+
+    A run resolves ${env:...} from os.environ, so without this a value kept
+    only in `.env` (the file `paramify env --write` makes) reaches a run only
+    when something else happened to load it first. And `load_dotenv` never
+    overrides: a line still empty when it ran (`OKTA_API_TOKEN=`) leaves the
+    variable set to "", so a value typed in later would never be read. A
+    non-empty export always wins; an empty .env value is never copied; a value
+    this function set earlier is refreshed, and removed once `.env` holds it
+    empty or not at all, unless something else has replaced it since. Called
+    before anything that validates or runs a manifest reads os.environ.
+
+    The variables .env assigns an explicit empty value (`VAR=`) are recorded
+    for pattern-list references only, so their note says "empty" rather than
+    "unset" (see patterns.read); either way the list holds no patterns.
+    """
+
+    path = env_file(root)
+    # The words python-dotenv (1.2) accepts in its private _load_dotenv_disabled; the demo's offline guard sets it.
+    disabled = os.environ.get("PYTHON_DOTENV_DISABLED", "").casefold() in {"1", "true", "t", "yes", "y"}
+    text = "" if disabled or not path.is_file() else path.read_text()
+    patterns.set_dotenv_empty(envgen.assigned_empty(text))
+    assigned = envgen.assigned(text)
+    for name, mine in list(_FILLED_FROM_DOTENV.items()):
+        if os.environ.get(name) == mine and not assigned.get(name):
+            del os.environ[name]
+        if os.environ.get(name) != mine:
+            del _FILLED_FROM_DOTENV[name]
+    filled = []
+    for name, value in assigned.items():
+        if value and (name in _FILLED_FROM_DOTENV or not (os.environ.get(name) or "").strip()):
+            os.environ[name] = value
+            _FILLED_FROM_DOTENV[name] = value
+            filled.append(name)
+    return filled
+
+
+# {name: value} refresh_env set, as opposed to real exports: in a long-lived process (the TUI) they are
+# read again on every run, so a value rotated in .env is picked up and one cleared there stops applying.
+_FILLED_FROM_DOTENV: Dict[str, str] = {}
+
+
+def generate_env(root: Path, manifest: Mapping[str, Any], write: bool = False, path: Optional[Path] = None,
+                 found: Optional[Mapping[str, Any]] = None) -> dict:
+    """The .env a manifest needs, merged with the one at `path` (default
+    env_file(root)) without changing anything already in it.
+
+    Returns {"text", "added", "already_set", "missing_values", "variables",
+    "unmapped", "path"}. `variables` is every variable the manifest needs:
+    {name, tool, required, default, note, fetchers (who reads it; empty for
+    Paramify's upload token), set (has a value in the file or environment)};
+    never a value. `text`
+    is what is added (the whole file when there was none), never existing
+    content, so printing it cannot leak a value. `missing_values` names required
+    variables that would still be empty: empty in the file and not exported
+    (non-empty) in this process's environment. `unmapped` names the required
+    secrets the manifest doesn't map yet ({fetcher, secret, env, per_target,
+    target}): the run
+    stops on those whatever .env holds. Writes only when `write` is set:
+    atomically, through a symlinked .env to its file, keeping CRLF line endings.
+    `found` is a discover(root) the caller already has (the TUI's rebuild).
+    """
+
+    path = Path(path) if path else env_file(root)
+    target = path.resolve() if path.is_symlink() else path
+    existing = ""
+    if target.is_file():
+        with target.open(newline="") as fh:
+            existing = fh.read()
+    found = found or discover(root)
+    groups, unmapped = envgen.env_groups(found["fetchers"], found["platforms"], manifest)
+    text, result = envgen.merged(existing, groups)
+    if write and result.text:
+        _atomic_write(target, text)
+    variables = [{"name": v.name, "tool": g.title, "required": v.required, "default": v.default, "note": v.note,
+                  "fetchers": list(v.fetchers), "set": v.name in result.has_value}
+                 for g in groups for v in g.vars]
+    return {"text": result.text, "added": result.added, "already_set": result.already_set,
+            "missing_values": result.missing, "path": str(path), "variables": variables,
+            "unmapped": [vars(u) for u in unmapped]}

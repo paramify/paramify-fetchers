@@ -1,0 +1,22 @@
+key: azure_security_spend_tagged_resources_identified
+name: 'Azure Security Spend: Security-Tagged Resources Identified'
+type: AUTOMATED
+role: completeness
+source: community
+statement: >
+  Supports KSI-PIY-RIS: at least one resource carries the tag that marks security resources
+  (tagged_resources is 1 or more). Fails when no resource carries it, when the tag isn't configured,
+  or when the resources couldn't be read (tagged_resources is then null). Counts only resources whose
+  own tags hold the tag, not those in a tagged resource group. Does not show that the tag marks every
+  security resource, does not check their cost, and does not check whether the collection run
+  succeeded.
+
+regex: '"tagged_resources":\s*(?<tagged_resources>[1-9]\d*)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-AZURE-SECURITY-SPEND

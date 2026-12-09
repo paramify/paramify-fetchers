@@ -24,6 +24,9 @@ from azure_common import (  # noqa: E402
     model_attr,
     resource_group_from_id,
 )
+from azure_rest import target_subscription_scope
+from dotenv import load_dotenv
+from resource_exclusions import ResourceExclusions  # noqa: E402
 
 logger = logging.getLogger("azure_app_gateway_waf")
 
@@ -202,10 +205,10 @@ def gateway_record(gateway, listeners: list[dict]) -> dict:
     }
 
 
-def collect_policies(subscription_id, cred, collector: Collector) -> list:
-    """Every WAF policy in the subscription."""
+def collect_policies(subscription_id, cred, collector: Collector) -> list | None:
+    """Every WAF policy in the subscription; None when the list wasn't read."""
     if cred is None:
-        return []
+        return None
 
     def _client():
         from azure.mgmt.network import NetworkManagementClient  # lazy
@@ -214,11 +217,10 @@ def collect_policies(subscription_id, cred, collector: Collector) -> list:
 
     client = collector.guard("network.NetworkManagementClient (init)", _client)
     if client is None:
-        return []
+        return None
     return collector.guard(
         "network.web_application_firewall_policies.list_all",
         lambda: list(client.web_application_firewall_policies.list_all()),
-        default=[],
     )
 
 
@@ -249,7 +251,7 @@ def referenced_policy_ids(gateway) -> set:
     return {i for i in ids if i}
 
 
-def summarize(gateways: list[dict], listeners: list[dict], policies: list[dict]) -> dict:
+def summarize(gateways: list[dict], listeners: list[dict], policies: list[dict], policies_listed: bool = True) -> dict:
     return {
         "total_application_gateways": len(gateways),
         "waf_tier_gateways": sum(1 for g in gateways if "WAF" in str(g["sku_tier"] or "")),
@@ -258,12 +260,19 @@ def summarize(gateways: list[dict], listeners: list[dict], policies: list[dict])
         "listeners_waf_detection_only": sum(
             1 for li in listeners if li["waf_state"] == "Enabled" and li["waf_mode"] == "Detection"
         ),
+        # A WAF that is on (or whose state is unknown) but not confirmed enforcing: Detection mode, a policy that
+        # could not be read, or a path rule that routes through a Detection or unread policy.
+        "listeners_waf_not_enforcing": sum(
+            1 for li in listeners
+            if li["waf_source"] != "none" and li["waf_state"] != "Disabled" and li["waf_enforcing"] is not True
+        ),
         "listeners_waf_disabled": sum(1 for li in listeners if li["waf_state"] == "Disabled"),
         "listeners_without_waf": sum(1 for li in listeners if li["waf_source"] == "none"),
         "public_listeners_not_enforcing": sum(
             1 for li in listeners if li["frontend_type"] == "public" and li["waf_enforcing"] is not True
         ),
-        "total_waf_policies": len(policies),
+        # After a failed policy list only the referenced policies were read, so the total is unknown.
+        "total_waf_policies": len(policies) if policies_listed else None,
         "unresolved_waf_policies": sum(1 for p in policies if not p["resolved"]),
         "unreadable_waf_policies": sum(1 for p in policies if p.get("read_status") in ("not_authorized", "not_found")),
         "policies_prevention": sum(1 for p in policies if p["state"] == "Enabled" and p["mode"] == "Prevention"),
@@ -274,12 +283,25 @@ def summarize(gateways: list[dict], listeners: list[dict], policies: list[dict])
     }
 
 
-def build(raw_gateways: list, collector: Collector, subscription_id, cred) -> tuple[dict, dict]:
-    policy_models = index_by_id(collect_policies(subscription_id, cred, collector))
+def build(raw_gateways: list | None, collector: Collector, subscription_id, cred) -> tuple[dict, dict]:
+    # The completeness check already ran against the full list; listeners follow their gateway.
+    exclusions = ResourceExclusions.from_env()
+    exclusions.record_invalid(collector)
+    strict = target_subscription_scope() is not None
+    listed = raw_gateways is not None
+    raw_gateways, excluded = exclusions.split(
+        raw_gateways or [], "application_gateway", resource_id=lambda g: model_attr(g, "id"),
+        location=lambda g: model_attr(g, "location"), resource_group=lambda g: None, name=lambda g: model_attr(g, "name"))
+    listed_policies = collect_policies(subscription_id, cred, collector)
+    policy_models = index_by_id(listed_policies or [])
     unresolved_by_id = {}
     if cred is not None:
         for policy_id in sorted(set().union(*(referenced_policy_ids(g) for g in raw_gateways)) if raw_gateways else []):
             if arm_id_key(policy_id) not in policy_models:
+                if strict and not policy_id.lower().startswith(f"/subscriptions/{subscription_id}/".lower()):
+                    unresolved_by_id[arm_id_key(policy_id)] = unresolved_policy(
+                        policy_id, "outside_read_scope", "Not read: outside the explicit target subscription")
+                    continue
                 fetched, unresolved = fetch_policy(policy_id, cred, collector)
                 if fetched is not None:
                     policy_models[arm_id_key(policy_id)] = fetched
@@ -301,12 +323,27 @@ def build(raw_gateways: list, collector: Collector, subscription_id, cred) -> tu
         gateways.append(gateway_record(gateway, records))
     gateways.sort(key=lambda r: arm_id_key(r["id"]))
     listeners.sort(key=lambda r: arm_id_key(r["id"]))
-    policy_list = sorted(policies.values(), key=lambda p: arm_id_key(p["id"]))
-    return (
-        {"application_gateways": gateways, "listeners": listeners, "waf_policies": policy_list},
-        summarize(gateways, listeners, policy_list),
-    )
+    # Listener verdicts above used every policy; an excluded policy only leaves the list and its counts.
+    policy_list, excluded_policies = exclusions.split(
+        sorted(policies.values(), key=lambda p: arm_id_key(p["id"])), "waf_policy")
+    excluded += excluded_policies
+    if not listed or listed_policies is None:
+        exclusions.mark_unread()
+    exclusions.warn_unmatched(logger)
+    results = {"application_gateways": gateways, "listeners": listeners, "waf_policies": policy_list,
+               "excluded": excluded, **({"read_scope": "target_subscription"} if strict else {})}
+    summary = {**summarize(gateways, listeners, policy_list, listed_policies is not None), **exclusions.summary(
+        excluded, ("application_gateway", "waf_policy"), {
+            "application_gateways": len(gateways) if listed else None, "listeners": len(listeners) if listed else None,
+            "waf_policies": None if listed_policies is None else len(policy_list)})}
+    return results, summary
+
+
+def main() -> int:
+    load_dotenv()
+    target_subscription_scope()
+    return run_fetcher("azure_app_gateway_waf", logger, build)
 
 
 if __name__ == "__main__":
-    sys.exit(run_fetcher("azure_app_gateway_waf", logger, build))
+    sys.exit(main())

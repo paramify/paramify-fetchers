@@ -16,6 +16,30 @@
           "type": "string",
           "description": "Base directory for outputs. Runner creates a per-run subdir like run-<timestamp> inside this."
         },
+        "concurrent_categories": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 32,
+          "description": "How many categories' entries run at once (default 1: every entry one after another). Categories start in the order they first appear in the manifest. Entries of one category still run one after another, in manifest order, and comparators run last. Results, envelopes, events and _run_metadata.json keep manifest order."
+        },
+        "schedule": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "every"
+          ],
+          "description": "How often this manifest runs. Each evidence set's frequency follows `every` unless the entry or upload.yaml sets one.",
+          "properties": {
+            "every": {
+              "$ref": "#/$defs/frequency"
+            },
+            "at": {
+              "type": "string",
+              "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+              "description": "Time of day to run, 24-hour HH:MM. Optional."
+            }
+          }
+        },
         "platforms": {
           "type": "object",
           "description": "Per-category (platform) config and auth, inherited by every fetcher in that category. Keyed by category name (e.g. 'aws', 'rippling').",
@@ -75,9 +99,15 @@
                   "description": "A ${env:VAR_NAME} reference (VAR_NAME uppercase, digits, underscores) or a literal value. A string that opens with ${env: but is not a well-formed reference is rejected: it would reach the fetcher as that literal string."
                 }
               },
+              "concurrency": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 32,
+                "description": "How many of this entry's targets run at once (default 1: one after another). Only fanout fetchers with two or more targets use it. Results, envelopes and _run_metadata.json keep target order."
+              },
               "targets": {
                 "type": "array",
-                "description": "List of targets for fanout fetchers (those with supports_targets: true).",
+                "description": "List of targets for fanout fetchers (those with supports_targets: true). A string field's value may be one ${env:VAR_NAME} reference, read at run time; unset or empty fails that target.",
                 "items": {
                   "type": "object",
                   "properties": {
@@ -101,9 +131,82 @@
                     }
                   }
                 }
+              },
+              "paramify": {
+                "$ref": "#/$defs/entry_paramify"
               }
             }
           }
+        },
+        "paramify": {
+          "$ref": "#/$defs/paramify"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "frequency": {
+      "enum": [
+        "DAILY",
+        "THREE_DAY",
+        "WEEKLY",
+        "BIWEEKLY",
+        "MONTHLY",
+        "QUARTERLY",
+        "BIANNUAL",
+        "ANNUAL"
+      ],
+      "description": "How often an evidence set expects a new artifact (Paramify's evidence `frequency`). NOT_SET isn't offered: a schedule always has a cadence."
+    },
+    "paramify": {
+      "$ref": "#/$defs/paramify_fields",
+      "unevaluatedProperties": false
+    },
+    "entry_paramify": {
+      "$ref": "#/$defs/paramify_fields",
+      "unevaluatedProperties": false,
+      "properties": {
+        "frequency": {
+          "$ref": "#/$defs/frequency",
+          "description": "This entry's evidence set frequency. Wins over upload.yaml and run.schedule.every."
+        }
+      }
+    },
+    "paramify_fields": {
+      "type": "object",
+      "description": "Where the uploader sends this evidence and how new evidence sets are approved.",
+      "properties": {
+        "stack": {
+          "type": "string",
+          "minLength": 1
+        },
+        "stack_name": {
+          "type": "string"
+        },
+        "owner": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Paramify username whose channel the upload uses when the stack has one channel per owner."
+        },
+        "approval": {
+          "enum": [
+            "MANUAL",
+            "SUBMISSION_WITH_PASSING_VALIDATORS",
+            "SUBMISSION"
+          ]
+        },
+        "no_request": {
+          "enum": [
+            "direct",
+            "evidence",
+            "refuse"
+          ]
+        },
+        "delivery": {
+          "enum": [
+            "auto",
+            "direct"
+          ]
         }
       }
     }

@@ -1,0 +1,211 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "azure_monitor_fired_alerts",
+  "fetcher_version": "0.2.3",
+  "source": "live",
+  "captured_on": "2026-12-07",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.alert_rules[]",
+      "records": 43,
+      "fields": {
+        "enabled": 32,
+        "fire_count": 43,
+        "id": 43,
+        "last_fired_at": 26,
+        "listed": 43,
+        "name": 43,
+        "open_alerts": 43,
+        "rule_type": 43
+      }
+    },
+    {
+      "path": "results.alerts[]",
+      "records": 831,
+      "fields": {
+        "acknowledged_at": 0,
+        "acknowledged_by": 0,
+        "actions_failed": 831,
+        "actions_suppressed": 831,
+        "actions_triggered": 831,
+        "alert_rule_id": 831,
+        "alert_rule_name": 831,
+        "alert_state": 831,
+        "closed_at": 0,
+        "closed_by": 0,
+        "closed_by_person": 0,
+        "description": 831,
+        "fired_at": 831,
+        "history": 831,
+        "history_status": 831,
+        "hours_to_acknowledge": 0,
+        "hours_to_close": 0,
+        "id": 831,
+        "last_modified_at": 831,
+        "last_modified_by": 831,
+        "monitor_condition": 831,
+        "monitor_service": 831,
+        "name": 831,
+        "resolved_at": 724,
+        "rule_type": 831,
+        "severity": 831,
+        "signal_type": 831,
+        "target_resource": 831,
+        "target_resource_group": 831,
+        "target_resource_name": 831,
+        "target_resource_type": 831
+      }
+    },
+    {
+      "path": "results.alerts[].history[]",
+      "records": 3089,
+      "fields": {
+        "at": 3089,
+        "by": 3089,
+        "comments": 0,
+        "description": 3089,
+        "event": 3089,
+        "new_value": 724,
+        "old_value": 724
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "datetime": "2026-12-07T12:56:29Z",
+      "environment": "staging",
+      "partial_failure": false,
+      "subscription_id": "00000000-0000-4000-8000-111111111111",
+      "subscription_source": "target"
+    },
+    "results": {
+      "alert_rules": [
+        {
+          "enabled": true,
+          "fire_count": 6,
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-operations/providers/Microsoft.Insights/activityLogAlerts/staging-activity-create-update-network-security-group",
+          "last_fired_at": "2026-12-06T16:52:18.4043195Z",
+          "listed": true,
+          "name": "staging-activity-create-update-network-security-group",
+          "open_alerts": 6,
+          "rule_type": "activity_log"
+        }
+      ],
+      "alerts": [
+        {
+          "acknowledged_at": null,
+          "acknowledged_by": null,
+          "actions_failed": 0,
+          "actions_suppressed": false,
+          "actions_triggered": 2,
+          "alert_rule_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/stg-alert-test-20261112-rg/providers/Microsoft.Insights/metricAlerts/stg-alert-test-20261112-slack-delivery-failed",
+          "alert_rule_name": "stg-alert-test-20261112-slack-delivery-failed",
+          "alert_state": "New",
+          "closed_at": null,
+          "closed_by": null,
+          "closed_by_person": null,
+          "description": "Slack notification workflow failed; inspect the protected run history and verify email delivery.",
+          "fired_at": "2026-11-12T18:28:22.1024455Z",
+          "history": [
+            {
+              "at": "2026-11-12T18:35:20.4834961Z",
+              "by": "System",
+              "comments": null,
+              "description": "Monitor Condition changed from 'Fired' to 'Resolved'",
+              "event": "MonitorConditionChange",
+              "new_value": "Resolved",
+              "old_value": "Fired"
+            }
+          ],
+          "history_status": "read",
+          "hours_to_acknowledge": null,
+          "hours_to_close": null,
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourcegroups/stg-alert-test-20261112-rg/providers/microsoft.logic/workflows/stg-alert-test-20261112-alerts-slack/providers/Microsoft.AlertsManagement/alerts/00000000-0000-4000-8000-222222222222",
+          "last_modified_at": "2026-11-12T18:35:19.7525311Z",
+          "last_modified_by": "System",
+          "monitor_condition": "Resolved",
+          "monitor_service": "Platform",
+          "name": "stg-alert-test-20261112-slack-delivery-failed",
+          "resolved_at": "2026-11-12T18:35:20.4834961Z",
+          "rule_type": "metric",
+          "severity": "Sev1",
+          "signal_type": "Metric",
+          "target_resource": "/subscriptions/00000000-0000-4000-8000-111111111111/resourcegroups/stg-alert-test-20261112-rg/providers/microsoft.logic/workflows/stg-alert-test-20261112-alerts-slack",
+          "target_resource_group": "stg-alert-test-20261112-rg",
+          "target_resource_name": "stg-alert-test-20261112-alerts-slack",
+          "target_resource_type": "workflows"
+        }
+      ],
+      "excluded": [],
+      "provider_registration_status": {
+        "Microsoft.AlertsManagement": "not_registered",
+        "Microsoft.Insights": "registered"
+      },
+      "read_scope": "target_subscription",
+      "time_range": "30d"
+    },
+    "summary": {
+      "alert_histories_read": 831,
+      "alert_histories_unread": 0,
+      "alert_rules_by_type": {
+        "activity_log": 18,
+        "log_search": 9,
+        "metric": 5
+      },
+      "alert_rules_listed": 32,
+      "alerts_acknowledged": 0,
+      "alerts_by_monitor_condition": {
+        "Fired": 107,
+        "Resolved": 724
+      },
+      "alerts_by_monitor_service": {
+        "ActivityLog Administrative": 44,
+        "Log Alerts V2": 769,
+        "Platform": 18
+      },
+      "alerts_by_rule_type": {
+        "activity_log": 44,
+        "log_search": 769,
+        "metric": 18
+      },
+      "alerts_by_severity": {
+        "Sev1": 561,
+        "Sev2": 226,
+        "Sev4": 44
+      },
+      "alerts_by_state": {
+        "New": 831
+      },
+      "alerts_closed": 0,
+      "alerts_closed_by_person": 0,
+      "alerts_fired": 831,
+      "alerts_open": 831,
+      "alerts_summary_total": 831,
+      "alerts_with_actions_suppressed": 0,
+      "alerts_with_failed_notifications": 0,
+      "alerts_with_notifications": 820,
+      "all_alerts_listed": true,
+      "enabled_alert_rules": 32,
+      "enabled_rules_never_fired": 17,
+      "excluded_alert_rules": 0,
+      "excluded_alerts": 0,
+      "in_scope_alert_rules": 43,
+      "in_scope_alerts": 831,
+      "max_hours_to_close": null,
+      "max_open_alert_age_hours": 660.48,
+      "median_hours_to_close": null,
+      "oldest_open_alert_fired_at": "2026-11-10T00:27:48.9603106Z",
+      "provider_registration_status": {
+        "Microsoft.AlertsManagement": "not_registered",
+        "Microsoft.Insights": "registered"
+      },
+      "resource_exclusion_patterns": [],
+      "resource_exclusion_patterns_unmatched": [],
+      "rules_fired_not_listed": 11,
+      "rules_that_fired": 26,
+      "window_days": 30
+    }
+  }
+}

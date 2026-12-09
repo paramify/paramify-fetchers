@@ -74,11 +74,60 @@ paramify manifest add-target gitlab_project_summary project_id=<second group/pro
 A fetcher whose target fields are all optional, like every AWS fetcher, needs
 no targets. It collects wherever it runs.
 
+Targets run one after another. To run several at once, set `concurrency` on
+the entry. Results, envelopes and `_run_metadata.json` keep target order, and a
+file name two targets share still fails the later target. Live output lines
+start with the target, such as `[profile=prod, region=us-east-1]`.
+
+```yaml
+run:
+  fetchers:
+  - use: aws_inspector_ecr_findings
+    concurrency: 6          # 1 to 32; default 1
+    targets:
+    - {profile: prod, region: us-east-1}
+    - {profile: prod, region: us-west-2}
+```
+
+Each concurrent target writes to its own staging directory, which is then moved
+into the run directory. So a fetcher cannot read or delete another target's
+files while it runs. A fetcher's "Evidence saved to …" line names its staging
+directory, which is removed when the entry ends; look for the file in the run
+directory instead.
+
+Entries run one after another, even when they call different services. To run
+the entries of different categories at the same time, set `concurrent_categories`
+under `run` to how many categories may run at once:
+
+```yaml
+run:
+  concurrent_categories: 2   # default 1
+  fetchers:
+  - use: aws_guard_duty
+  - use: aws_config_monitoring
+  - use: qualys_scan_coverage
+```
+
+Each category's entries still run one after another, in manifest order, since
+they share one service's rate limits; here the Qualys entry runs alongside the
+two AWS entries. With more categories than `concurrent_categories`, the rest
+wait for a free slot and start in the order they first appear in the manifest.
+Comparators run last, after every fetcher. The run comes out
+as a serial run leaves it: output lines, events, envelopes and
+`_run_metadata.json` keep manifest order, and a file name two entries share
+still fails the later entry. A later entry's output is printed once every entry
+before it is done. At most one entry per category runs at a time, plus its
+targets when it sets `concurrency`. Like concurrent targets, each entry writes
+to its own staging directory until its turn comes.
+
 ## 4. Set shared config once
 
 Wiz needs its API endpoint, which all Wiz fetchers share. `set-platform-config`
 writes it under `platforms.wiz`, so every Wiz fetcher in the manifest inherits
-it. A `set-config` on one fetcher overrides it.
+it. A `set-config` on one fetcher overrides it. Pattern lists, such as Azure's
+resource exclusions, take `manifest exclude` instead; resource inclusions take
+`set-platform-config`
+([pattern lists](config_injection_guide.md#5-leave-resources-out-of-scope)).
 
 ![Adding wiz_cloud_configuration_posture reports a required config key and two secrets; set-platform-config and two set-secret commands clear them](img/run_manifest/04-platform-config.png)
 
@@ -160,6 +209,23 @@ paramify doctor daily
 
 The manifest is runnable. Next: [run it, then upload](cli_guide.md#collect-then-upload).
 
+### Choose the validators each fetcher tracks
+
+By default an entry tracks every Paramify-made validator for its evidence set
+and none of the community-made ones. To change that, open the TUI's
+**Validators** tab (key `4`), pick a fetcher, and tick or untick validators
+with `space`. `enter` shows a validator's regex and rules. The tab writes the
+exact list to the entry:
+
+```yaml
+  - use: fedramp_marketplace_vendor_certification_status
+    validators: [collection_succeeded, fedramp_feed_fresh, fedramp_vendor_certified]
+```
+
+Delete the `validators:` line (or press `a` on the tab) to go back to the
+defaults. The Paramify tab's counts and `paramify validators sync -m` only
+cover tracked validators. Untracking doesn't remove anything from Paramify.
+
 ---
 
 ## Troubleshooting
@@ -169,13 +235,14 @@ The manifest is runnable. Next: [run it, then upload](cli_guide.md#collect-then-
 | `no such manifest: …` | `-f` is missing (the default is `./manifest.yaml`) or misspelled. The error lists the manifests it found. |
 | `Not created: …/daily.yaml` | It already exists. Keep editing it with `-f daily`. |
 | `entry[0] uses unknown fetcher` | The typo was saved. `paramify manifest remove <typo> -f daily`, then add the name `paramify list` shows. |
+| `reads <input>, which is not in the manifest` | A [comparator](comparators.md#inputs) reads that fetcher's evidence from the same run. `paramify manifest add <input> -f daily`. Adding a comparator adds its inputs, and the run takes every fetcher before any comparator. |
 | `target[0] missing per_target secret` | `paramify manifest set-target <fetcher> 0 <every field> --secret api_token=<VAR> -f daily`. It replaces the whole target, so pass every field. |
 | `does not support targets but manifest has targets[]` | That fetcher runs once. `paramify manifest remove-target <fetcher> 0 -f daily`. |
 | `Not written: refusing to write schema-invalid manifest` | Usually a lowercase variable name. Use uppercase letters, digits, and `_`. |
 | `no assessment_id set` or `no close_cycle set` | It's an issue-report fetcher. `paramify assessments select <fetcher> -f daily` picks the assessment by name, then asks the close policy ([choosing a close policy](pipelines_guide.md#2-point-it-at-an-assessment)). |
 | A `paramify_*` fetcher reports missing targets | Its targets are Paramify programs. `paramify programs target -f daily` writes them by name. |
 | Doctor says a CLI is `not found on PATH` | Install it ([install](../README.md#install)). |
-| Doctor lists a variable as `missing` that's in `.env` | `run` and `doctor` read only the environment, not `.env`. Export the variables first. |
+| Doctor lists a variable as `missing` that's in `.env` | `run` and `doctor` read only the `.env` at the repo root. They skip a line with no value after `=`. Put the value on that line, or move the line to the repo-root `.env`. |
 | `git add` says the manifest is ignored | `.gitignore` has `manifests/*`, despite its comment. Use `git add -f`. The file holds no secret values. |
 
 **More detail:** [config, secrets and passthrough](config_injection_guide.md) ·

@@ -31,10 +31,13 @@ from alert_routing import (  # noqa: E402
     add_referenced_groups,
     collect_action_groups,
     collect_processing_rules,
+    matching_processing_rules,
     route,
     tri_state,
 )
 from arm_rest import arm_rest_client, list_all  # noqa: E402
+from azure_rest import target_subscription_scope
+from resource_exclusions import ResourceExclusions  # noqa: E402
 
 logger = logging.getLogger("azure_alert_rules")
 
@@ -126,7 +129,7 @@ def smart_detector_rule(raw: dict) -> dict:
 PROJECT = {RULE_METRIC: metric_rule, RULE_LOG_SEARCH: log_search_rule, RULE_SMART_DETECTOR: smart_detector_rule}
 
 
-def rule_record(rule_type: str, raw: dict, groups: dict, processing_rules: list[dict]) -> dict:
+def rule_record(rule_type: str, raw: dict, groups: dict, processing_rules: list[dict] | None) -> dict:
     rule = {"id": raw.get("id"), "name": raw.get("name"), **PROJECT[rule_type](raw)}
     return {**rule, **route(rule["enabled"], rule["action_group_ids"], rule["scopes"], groups, processing_rules)}
 
@@ -135,8 +138,26 @@ def _count(rules: list[dict], field: str, value) -> int:
     return sum(1 for r in rules if r[field] is value)
 
 
-def summarize(rules: list[dict], groups: list[dict], processing_rules: list[dict]) -> dict:
-    """Unknown (null) verdicts are counted apart, never folded into "no"."""
+# Counts and verdicts that read suppression; null when the processing rule list was not read.
+SUPPRESSION_FIELDS = (
+    "enabled_rules_suppressed", "enabled_rules_possibly_suppressed", "enabled_rules_reaching_human",
+    "enabled_rules_reaching_human_unknown", "enabled_rules_not_reaching_human", "reaching_human_percentage",
+    "all_enabled_rules_reach_human", "suppressing_processing_rules_active", "processing_rules",
+    "enabled_rules_without_action_groups",
+)
+
+
+def summarize(rules: list[dict], groups: list[dict], processing_rules: list[dict], processing_rules_read: bool = True) -> dict:
+    """Unknown (null) verdicts are counted apart, never folded into "no".
+
+    processing_rules_read=False (that list was not read) gives null for what depends on suppression."""
+    summary = _summarize(rules, groups, processing_rules)
+    if not processing_rules_read:
+        summary.update(dict.fromkeys(SUPPRESSION_FIELDS))
+    return summary
+
+
+def _summarize(rules: list[dict], groups: list[dict], processing_rules: list[dict]) -> dict:
     alerting = [r for r in rules if r["is_alerting_rule"]]
     enabled = [r for r in alerting if r["enabled"]]
     reaching = _count(enabled, "reaches_human", True)
@@ -179,6 +200,8 @@ def main() -> int:
     # The azure-* SDKs log every request header at INFO; warnings still get through.
     logging.getLogger("azure").setLevel(logging.WARNING)
     load_dotenv()
+    strict = target_subscription_scope() is not None
+    outside_scope = []
 
     output_dir = Path(os.environ.get("EVIDENCE_DIR", "./evidence"))
     collector = Collector(logger)
@@ -192,39 +215,67 @@ def main() -> int:
     group_records: list[dict] = []
     processing_rules: list[dict] = []
     pages: dict = {}
+    exclusions = ResourceExclusions.from_env()
+    excluded: list[dict] = []
+    excluded_processing: list[dict] = []
+    unread = True
+    read = dict.fromkeys(("alert_rules", "action_groups", "processing_rules"), False)
     registration = {ns: REGISTRATION_UNKNOWN for ns in ("Microsoft.Insights", "Microsoft.AlertsManagement")}
     if subscription_id and cred is not None:
         for ns in registration:
             registration[ns] = provider_registration_status(collector, subscription_id, cred, ns)
         rest = collector.guard("arm_rest.ARMPipelineClient (init)", lambda: arm_rest_client(cred))
         insights = registration["Microsoft.Insights"] != NOT_REGISTERED
-        alerts_mgmt = registration["Microsoft.AlertsManagement"] != NOT_REGISTERED
         raw_rules: list[tuple[str, dict]] = []
         if rest is not None:
+            unread = False
+            # An unregistered provider holds none, so its lists count as read.
+            read = dict.fromkeys(read, True)
             for rule_type, ns, path, api in SOURCES:
                 if registration[ns] == NOT_REGISTERED:
                     continue
                 listed = collector.guard(
                     f"{path} list",
-                    lambda path=path, api=api: list_all(rest, f"/subscriptions/{subscription_id}/providers/{path}", api),
+                    lambda path=path, api=api: list_all(
+                        rest, f"/subscriptions/{subscription_id}/providers/{path}", api, require_value_array=True
+                    ),
                 )
+                unread = unread or listed is None
+                read["alert_rules"] = read["alert_rules"] and listed is not None
                 if listed:
                     pages[rule_type] = listed["pages"]
                     raw_rules.extend((rule_type, r) for r in listed["items"])
             if insights:
                 groups = collector.guard("Microsoft.Insights/actionGroups list", lambda: collect_action_groups(rest, subscription_id))
                 group_records = groups["groups"] if groups else []
-            if alerts_mgmt:
-                apr = collector.guard(
-                    "Microsoft.AlertsManagement/actionRules list",
-                    lambda: collect_processing_rules(rest, subscription_id, now),
-                )
-                processing_rules = apr["rules"] if apr else []
+                unread = unread or groups is None
+                read["action_groups"] = groups is not None
+            # Registration state is provenance. An omitted action-rules read cannot establish no suppression.
+            apr = collector.guard(
+                "Microsoft.AlertsManagement/actionRules list",
+                lambda: collect_processing_rules(rest, subscription_id, now),
+            )
+            processing_rules = apr["rules"] if apr else []
+            unread = unread or apr is None
+            read["processing_rules"] = apr is not None
+            raw_rules, excluded = exclusions.split(
+                raw_rules, "alert_rule", resource_id=lambda t: t[1].get("id"), location=lambda t: t[1].get("location"),
+                resource_group=lambda t: None, name=lambda t: t[1].get("name"))
+            in_scope_processing, excluded_processing = exclusions.split(processing_rules, "processing_rule")
+            # Other subscriptions' groups are read only for in-scope rules' routes and in-scope processing rules.
+            projected = [PROJECT[t](r) for t, r in raw_rules]
+            referenced = [gid for p in projected for gid in p["action_group_ids"]]
+            referenced += [gid for p in projected for m in matching_processing_rules(p["scopes"], processing_rules)
+                           for gid in m["rule"]["added_action_group_ids"]]
+            referenced += [gid for p in in_scope_processing for gid in p["added_action_group_ids"]]
             by_id = {(g["id"] or "").lower(): g for g in group_records}
-            referenced = [gid for t, r in raw_rules for gid in PROJECT[t](r)["action_group_ids"]]
-            referenced += [gid for p in processing_rules for gid in p["added_action_group_ids"]]
+            if strict:
+                prefix = f"/subscriptions/{subscription_id}/".lower()
+                outside_scope = sorted({g for g in referenced if not g.lower().startswith(prefix)})
+                referenced = [g for g in referenced if g.lower().startswith(prefix)]
             add_referenced_groups(rest, referenced, by_id, collector)
-            rules = [rule_record(t, r, by_id, processing_rules) for t, r in raw_rules]
+            rules = [rule_record(t, r, by_id, processing_rules if read["processing_rules"] else None) for t, r in raw_rules]
+            processing_rules = in_scope_processing
     elif not subscription_id:
         collector.record(
             "resolve_subscription",
@@ -234,25 +285,42 @@ def main() -> int:
             ),
         )
 
+    # Routing is resolved against every group and processing rule first, so an in-scope rule keeps its verdict.
+    exclusions.record_invalid(collector)
+    group_records, excluded_groups = exclusions.split(group_records, "action_group")
+    excluded += excluded_groups + excluded_processing
+    if unread:
+        exclusions.mark_unread()
+    exclusions.warn_unmatched(logger)
+
     rules.sort(key=lambda r: (r["id"] or "").lower())
     evidence = build_payload(
         subscription_id=subscription_id,
         subscription_source=sub["subscription_source"],
         collector=collector,
         results={
+            **({"read_scope":"target_subscription", "outside_read_scope_action_group_ids":outside_scope} if strict else {}),
             "alert_rules": rules,
             "action_groups": sorted(group_records, key=lambda g: (g["id"] or "").lower()),
             "processing_rules": sorted(processing_rules, key=lambda p: (p["id"] or "").lower()),
             "pages_read": pages,
             "evaluated_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
             "provider_registration_status": registration,
+            "excluded": excluded,
         },
-        summary={**summarize(rules, group_records, processing_rules), "provider_registration_status": registration},
+        summary={
+            **summarize(rules, group_records, processing_rules, read["processing_rules"]),
+            "provider_registration_status": registration,
+            **exclusions.summary(excluded, ("alert_rule", "action_group", "processing_rule"), {
+                name: len(rows) if read[name] else None for name, rows in (
+                    ("alert_rules", rules), ("action_groups", group_records), ("processing_rules", processing_rules))}),
+        },
     )
 
     filename = f"azure_alert_rules_{sanitize_for_filename(subscription_id or 'unknown')}.json"
     path = write_evidence(output_dir, filename, evidence)
-    logger.info("Evidence saved to %s (%d rules)", path, len(rules))
+    if path:
+        logger.info("Evidence saved to %s (%d rules)", path, len(rules))
 
     if not collector.ok:
         report_failure(failure_reason(collector.failures), classify_failure_code(collector.failures))

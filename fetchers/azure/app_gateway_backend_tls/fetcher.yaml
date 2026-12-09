@@ -1,14 +1,61 @@
 name: azure_app_gateway_backend_tls
-version: 0.1.0
-description: >
-  Every Azure Application Gateway in the subscription and each of its backend
-  settings, layer 7 (HTTP/HTTPS) and layer 4 (TCP/TLS): whether traffic from the
-  gateway to the backend is encrypted, whether the backend's certificate chain,
-  expiry and server name are validated, which trusted root certificates are
-  pinned, the health probe's protocol, and which routing rules actually send
-  traffic through the setting. The gateway count is checked against Resource
-  Graph, and the collection fails on a mismatch.
+version: 0.3.0
+description: >-
+  Shows whether each Application Gateway backend setting encrypts traffic to its backend, validates the backend's certificate and server name, and is used by a routing rule.
 category: azure
+
+config_schema:
+  resource_exclusions:
+    type: patterns
+    prefixes: [rg, location, id, tag]
+    bare: false
+    required: false
+    env: AZURE_RESOURCE_EXCLUSIONS
+    description: >
+      Resources outside the authorization boundary, to leave out of scope, as
+      case-insensitive glob patterns listed in the manifest, each with a
+      prefix: rg:<resource group> (read from the resource id), location:<region>
+      (the region's name without spaces, such as eastus2; a resource with no
+      location never matches one), id:<resource id> (also matches that
+      resource's child resources) or tag:<name>=<value> (the resource's own
+      tags; see resource_inclusions). * matches any run of characters and ? one
+      character. A matching application gateway is listed under excluded with the
+      pattern and left out of every count and verdict; its backend
+      settings leave with it. The gateway count check against Resource
+      Graph still covers every gateway.
+      A pattern
+      without one of these prefixes fails the run. Set it once under platforms.azure.config for every Azure
+      fetcher that has this field; fetchers without it ignore it. Each item is a
+      pattern, or a pattern with a reason. Empty: every
+      resource is in scope.
+
+  resource_inclusions:
+    type: patterns
+    prefixes: [rg, location, id, tag]
+    bare: false
+    exclusion: false
+    required: false
+    env: AZURE_RESOURCE_INCLUSIONS
+    description: >
+      Resources in the authorization boundary, the only ones left in scope:
+      tag:<name>=<value> (the resource's own tags; tag:<name> matches any value;
+      names and values compare without case, though Azure treats values as
+      case-sensitive, so tag:Env=prod also matches Prod; double-quote a name or
+      value holding a space, comma, = or :), or rg:, location: and id: patterns as
+      in resource_exclusions, which still win. Tags never pass down from a resource
+      group or a parent resource. An application gateway no pattern matches is
+      listed under excluded as not_included (1000 of each kind; the rest are counted
+      in not_included_<kind>s_not_listed) and left out of every count and verdict;
+      the summary adds resource_inclusion_patterns,
+      resource_inclusion_patterns_unmatched and not_included_application_gateways.
+      tag: patterns read every resource's tags once from Resource Graph: a failed
+      read fails the run and writes no evidence, a resource Resource Graph doesn't
+      return (deleted, or newer than the read) stays in scope and is counted in
+      scope_not_found_resources, and a record with no id or subscription is counted
+      in scope_unknown_application_gateways and fails the run. A pattern without a
+      prefix fails the run. Set it once under platforms.azure.config; manifest
+      exclude never edits it. Each item is a pattern, or a pattern with a reason.
+      Empty: every resource not excluded is in scope.
 
 supports_targets: true
 
@@ -47,31 +94,47 @@ ksis:
 evidence_set:
   reference_id: EVD-AZURE-APPGW-BACKEND-TLS
   name: Azure Application Gateway Backend TLS
-  instructions: >
-    Script: fetcher.py. Azure SDK calls: azure-mgmt-network
-    application_gateways.list_all() and a Resource Graph count of
-    microsoft.network/applicationgateways; the run fails if the two differ
-    (results.completeness.match false). Reader at subscription scope is
-    sufficient.
-    Resource Graph can lag behind list_all around a create or delete, so a
-    mismatch is checked once more after 30 seconds (results.completeness.recounted).
+  instructions: |
+    Script: azure/app_gateway_backend_tls/fetcher.py
 
-    One record per backend setting in results.backend_settings, from the
-    gateway's backendHttpSettingsCollection (layer "L7", protocol Http/Https)
-    and backendSettingsCollection (layer "L4", protocol Tcp/Tls). used_by_rules
-    lists the request routing rules, URL path map defaults and path rules, and
-    L4 routing rules that reference the setting; in_use is true when any do.
+    Access: Reader on the subscription.
 
-    certificate_validation, for an encrypted setting: "enabled" when
-    validateCertChainAndExpiry is true, "disabled" when it is false, and
-    "default_enabled" when the API omits it (Microsoft documents the default as
-    true). "not_configurable" for L4 Tls settings, which have no such toggle,
-    and "not_applicable" for Http and Tcp. validate_sni is the raw value; null
-    means not returned. trusted_root_certificates names the roots pinned on the
-    setting; with none, a v2 gateway validates against its built-in store of
-    well-known CAs.
+    Commands Executed:
+    - subscriptions.list() — picks a subscription when none is set
+    - providers.get("Microsoft.Network") — tells "networking not in use" from "no gateways"
+    - application_gateways.list_all() — every gateway with its backend settings, probes, trusted root certificates and routing rules
+    - Resource Graph count of microsoft.network/applicationgateways — confirms the gateway list is complete; a mismatch is counted again after 30 seconds, and the run fails if it persists
 
-    secure_backend is true when the protocol is Https or Tls, certificate
-    validation is not disabled, and validate_sni is not false.
-    summary.insecure_backend_settings_in_use counts in-use settings where it is
-    false; summary.plaintext_in_use counts in-use Http/Tcp settings.
+    Output: azure_app_gateway_backend_tls_<subscription>.json — each backend setting (layer 7 HTTP/HTTPS and layer 4 TCP/TLS) with its protocol, certificate validation, pinned roots, probe protocol and the routing rules that use it, plus the gateways left out and why.
+
+    Summary fields:
+
+    Which resources are left out of scope?
+    - resource_exclusion_patterns — List of the configured resource_exclusions patterns (rg:, location:, id: or tag:); empty when none are set, so every resource is in scope
+    - resource_exclusion_patterns_unmatched — List of configured patterns that matched no application gateway, such as a mistyped name; null when the gateway list could not be read
+    - excluded_application_gateways — Number of application gateways left out of scope because a pattern matched; each is listed under excluded with the pattern, its backend settings leave with it, and no other count includes it; null when the gateway list could not be read
+    - resource_inclusion_patterns — List of the configured resource_inclusions patterns; present only when some are set, and then only what they match is in scope
+    - resource_inclusion_patterns_unmatched — List of inclusion patterns that matched nothing; null when resource_exclusion_patterns_unmatched is
+    - not_included_application_gateways — Number of application gateways no inclusion pattern matched, each listed under excluded as not_included and in no other count; null when excluded_application_gateways is; present only with resource_inclusions
+    - not_included_application_gateways_not_listed — Number of not-included application gateways past the first 1000, counted but not listed; null when excluded_application_gateways is
+    - scope_not_found_resources — Number of resources a tag: pattern judged that Resource Graph didn't return (deleted, or newer than its read), kept in scope; present only with a tag: pattern
+    - scope_unknown_application_gateways — Number of application gateways no tag: pattern or inclusion could judge (no id, or one outside any subscription), each listed under excluded as scope_unknown; the run fails; present only when one is found
+
+    Which gateways and backend settings were checked?
+    - in_scope_application_gateways — Number of application gateways read and in scope; null when the gateway list could not be read
+    - in_scope_backend_settings — Number of backend settings (how a gateway connects to its backend servers) on in-scope gateways; null when the gateway list could not be read
+    - total_application_gateways — Number of in-scope application gateways assessed
+    - total_backend_settings — Number of backend settings on in-scope gateways, layer 7 (HTTP/HTTPS) and layer 4 (TCP/TLS)
+    - in_use_backend_settings — Number of backend settings that at least one routing rule, URL path map default or path rule references; every count below is out of these in-use settings
+    - completeness_match — True if the gateway count matches Resource Graph's count, which still covers every gateway including excluded ones; false if not; null if either count could not be read
+    - provider_registration_status — Whether the networking provider (Microsoft.Network) is registered on the subscription: registered, not_registered or unknown
+
+    Is traffic to the backends encrypted?
+    - encrypted_in_use — Number of in-use backend settings that connect over HTTPS or TLS
+    - plaintext_in_use — Number of in-use backend settings that connect unencrypted (HTTP or TCP)
+    - plaintext_probes_in_use — Number of in-use backend settings whose health probe uses HTTP or TCP
+
+    Does the gateway verify backend certificates?
+    - certificate_validation_disabled_in_use — Number of in-use encrypted backend settings with the certificate chain and expiry check turned off; layer 4 TLS settings have no such toggle and are never counted
+    - sni_validation_disabled_in_use — Number of in-use backend settings with validate_sni set to false, so the backend's server name is not checked
+    - insecure_backend_settings_in_use — Number of in-use backend settings that are insecure: not HTTPS or TLS, or certificate validation turned off, or the server name check turned off

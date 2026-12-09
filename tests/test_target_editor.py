@@ -12,7 +12,6 @@ read from the working tree.
 
 from __future__ import annotations
 
-import asyncio
 from pathlib import Path
 
 import pytest
@@ -23,11 +22,9 @@ pytest.importorskip("textual", reason="TUI tests need the 'tui' extra")
 
 from textual.widgets import DataTable  # noqa: E402
 
-from framework.tui.app import FetcherApp  # noqa: E402
 from framework.tui.modals import ConfirmModal, FormModal, TargetsModal  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-SIZE = (180, 50)
 
 
 # --------------------------------------------------------------------------- #
@@ -113,24 +110,17 @@ def _fanout_manifest(tmp_path: Path):
     return path, name, fields
 
 
-def _run(coro_fn, manifest: Path):
-    async def main():
-        app = FetcherApp(manifest_path=str(manifest), root_override=str(REPO_ROOT))
-        async with app.run_test(size=SIZE) as pilot:
-            await pilot.pause()
-            return await coro_fn(app, pilot)
-
-    return asyncio.run(main())
-
 
 async def _open_targets(app, pilot):
-    await pilot.press("2")          # manifest tab
+    await pilot.press("1")          # Fetchers tab
+    await pilot.pause()
+    await pilot.press("tab")  # from the catalog to the manifest list
     await pilot.pause()
     await pilot.press("t")
     await pilot.pause()
 
 
-def test_t_opens_the_targets_table_with_a_row_per_target(tmp_path):
+def test_t_opens_the_targets_table_with_a_row_per_target(tmp_path, run_tui):
     manifest, name, fields = _fanout_manifest(tmp_path)
 
     async def body(app, pilot):
@@ -140,13 +130,13 @@ def test_t_opens_the_targets_table_with_a_row_per_target(tmp_path):
         rows = [table.get_row_at(i) for i in range(table.row_count)]
         return rows
 
-    rows = _run(body, manifest)
+    rows = run_tui(body, manifest)
     assert len(rows) == 2
     assert rows[0][0] == "0" and "first-value" in rows[0]
     assert rows[1][0] == "1" and "second-value" in rows[1]
 
 
-def test_unset_fields_render_as_a_dash_not_an_empty_cell(tmp_path):
+def test_unset_fields_render_as_a_dash_not_an_empty_cell(tmp_path, run_tui):
     manifest, name, fields = _fanout_manifest(tmp_path)
 
     async def body(app, pilot):
@@ -154,12 +144,12 @@ def test_unset_fields_render_as_a_dash_not_an_empty_cell(tmp_path):
         table = app.screen.query_one("#targets-table", DataTable)
         return list(table.get_row_at(0))
 
-    row = _run(body, manifest)
+    row = run_tui(body, manifest)
     # every column is populated text; the columns this fetcher leaves unset show —
     assert "" not in row
 
 
-def test_e_opens_the_edit_form_prefilled_for_the_highlighted_row(tmp_path):
+def test_e_opens_the_edit_form_prefilled_for_the_highlighted_row(tmp_path, run_tui):
     manifest, name, fields = _fanout_manifest(tmp_path)
 
     async def body(app, pilot):
@@ -172,12 +162,12 @@ def test_e_opens_the_edit_form_prefilled_for_the_highlighted_row(tmp_path):
         inputs = [i.value for i in app.screen.query("Input")]
         return app.screen._title, inputs
 
-    title, values = _run(body, manifest)
+    title, values = run_tui(body, manifest)
     assert "Edit target 1" in title
     assert "second-value" in values      # the row's own values, not the first row's
 
 
-def test_x_asks_before_removing_and_names_the_target(tmp_path):
+def test_x_asks_before_removing_and_names_the_target(tmp_path, run_tui):
     manifest, name, fields = _fanout_manifest(tmp_path)
 
     async def body(app, pilot):
@@ -187,11 +177,11 @@ def test_x_asks_before_removing_and_names_the_target(tmp_path):
         assert isinstance(app.screen, ConfirmModal)
         return app.screen._message
 
-    question = _run(body, manifest)
+    question = run_tui(body, manifest)
     assert "first-value" in question and "target 0" in question
 
 
-def test_a_opens_the_add_form(tmp_path):
+def test_a_opens_the_add_form(tmp_path, run_tui):
     manifest, name, fields = _fanout_manifest(tmp_path)
 
     async def body(app, pilot):
@@ -200,11 +190,11 @@ def test_a_opens_the_add_form(tmp_path):
         await pilot.pause()
         return type(app.screen).__name__, app.screen._title
 
-    kind, title = _run(body, manifest)
+    kind, title = run_tui(body, manifest)
     assert kind == "FormModal" and "Add target" in title
 
 
-def test_escape_closes_the_editor_back_to_the_page(tmp_path):
+def test_escape_closes_the_editor_back_to_the_page(tmp_path, run_tui):
     manifest, name, fields = _fanout_manifest(tmp_path)
 
     async def body(app, pilot):
@@ -214,10 +204,10 @@ def test_escape_closes_the_editor_back_to_the_page(tmp_path):
         return type(app.screen).__name__
 
     # back to the workspace, with no modal left on the stack
-    assert _run(body, manifest) == "WorkspaceScreen"
+    assert run_tui(body, manifest) == "WorkspaceScreen"
 
 
-def test_the_entry_editor_says_where_targets_are_edited(tmp_path):
+def test_the_entry_editor_says_where_targets_are_edited(tmp_path, run_tui):
     """`e` on the page edits the ENTRY, not a target. 104 of the 138 fanout
     fetchers declare no entry config, so that form is nothing but secrets —
     indistinguishable from the target editor failing to open unless the form
@@ -225,16 +215,101 @@ def test_the_entry_editor_says_where_targets_are_edited(tmp_path):
     manifest, name, fields = _fanout_manifest(tmp_path)
 
     async def body(app, pilot):
-        await pilot.press("2")
+        await pilot.press("1")
+        await pilot.pause()
+        await pilot.press("tab")  # from the catalog to the manifest list
         await pilot.pause()
         await pilot.press("e")
         await pilot.pause()
         assert isinstance(app.screen, FormModal)
         return app.screen._title, app.screen._subtitle
 
-    title, subtitle = _run(body, manifest)
-    assert "entry config and secrets" in title
-    assert "'t'" in subtitle
+    title, subtitle = run_tui(body, manifest)
+    assert title == f"Edit {name}"
+    assert subtitle == "Targets are edited with t."
     # short enough to survive the card width — a clipped subtitle takes the
     # pointer with it, which is the half that matters here
     assert len(subtitle) <= 66
+
+
+# --------------------------------------------------------------------------- #
+# Two entries that use the same fetcher: each action acts on the selected one
+# --------------------------------------------------------------------------- #
+
+def test_api_target_and_remove_helpers_take_an_entry_key():
+    m = api.init_manifest()
+    m["run"]["fetchers"] = [{"use": "f", "targets": [{"id": "a"}]}, {"use": "f", "targets": [{"id": "b"}]}]
+    api.set_target(m, "f", 0, {"id": "b2"}, entry_key="f#1")
+    api.add_target(m, "f", {"id": "c"}, entry_key="f#1")
+    api.remove_target(m, "f", 0, entry_key="f#1")
+    assert m["run"]["fetchers"] == [{"use": "f", "targets": [{"id": "a"}]}, {"use": "f", "targets": [{"id": "c"}]}]
+    api.remove_entry(m, "f", entry_key="f#1")
+    assert m["run"]["fetchers"] == [{"use": "f", "targets": [{"id": "a"}]}]
+    api.remove_entry(m, "f")  # no key: every entry of the fetcher, as before
+    assert m["run"]["fetchers"] == []
+
+
+def _duplicate_fanout_manifest(tmp_path: Path):
+    path, name, fields = _fanout_manifest(tmp_path)
+    import yaml
+
+    m = yaml.safe_load(path.read_text())
+    m["run"]["fetchers"].append({"use": name, "targets": [{fields[0]: "other-entry"}]})
+    path.write_text(yaml.safe_dump(m))
+    return path, name, fields
+
+
+async def _select_second_entry(app, pilot):
+    await pilot.press("1")
+    await pilot.pause()
+    await pilot.press("tab")  # from the catalog to the manifest list
+    await pilot.pause()
+    await pilot.press("down")
+    await pilot.pause()
+
+
+def test_t_on_the_second_of_two_entries_edits_only_its_targets(tmp_path, run_tui):
+    import yaml
+
+    manifest, name, fields = _duplicate_fanout_manifest(tmp_path)
+
+    async def body(app, pilot):
+        await _select_second_entry(app, pilot)
+        await pilot.press("t")
+        await pilot.pause()
+        assert isinstance(app.screen, TargetsModal)
+        table = app.screen.query_one("#targets-table", DataTable)
+        rows = [list(table.get_row_at(i)) for i in range(table.row_count)]
+        assert len(rows) == 1 and "other-entry" in rows[0]
+        await pilot.press("e")
+        await pilot.pause()
+        assert isinstance(app.screen, FormModal)
+        for r in app.screen.query("FieldRow"):
+            if r.spec["key"] == fields[0]:
+                r.query_one("Input").value = "other-edited"
+        await pilot.pause()
+        await pilot.press("ctrl+s")
+        await pilot.pause()
+
+    run_tui(body, manifest)
+    first, second = yaml.safe_load(manifest.read_text())["run"]["fetchers"]
+    assert [t[fields[0]] for t in first["targets"]] == ["first-value", "second-value"]
+    assert [t[fields[0]] for t in second["targets"]] == ["other-edited"]
+
+
+def test_x_on_the_second_of_two_entries_removes_only_it(tmp_path, run_tui):
+    import yaml
+
+    manifest, name, fields = _duplicate_fanout_manifest(tmp_path)
+
+    async def body(app, pilot):
+        await _select_second_entry(app, pilot)
+        await pilot.press("x")
+        await pilot.pause()
+        assert isinstance(app.screen, ConfirmModal)
+        await pilot.press("y")
+        await pilot.pause()
+
+    run_tui(body, manifest)
+    [left] = yaml.safe_load(manifest.read_text())["run"]["fetchers"]
+    assert [t[fields[0]] for t in left["targets"]] == ["first-value", "second-value"]

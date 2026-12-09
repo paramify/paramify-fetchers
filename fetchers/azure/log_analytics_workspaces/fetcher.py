@@ -40,6 +40,7 @@ from azure_common import (  # noqa: E402
     write_evidence,
     report_failure,
 )
+from resource_exclusions import ResourceExclusions  # noqa: E402
 
 logger = logging.getLogger("azure_log_analytics_workspaces")
 
@@ -280,22 +281,48 @@ def workspace_record(
     }
 
 
-def summarize(workspaces: list[dict]) -> dict:
-    """Retention floor, exposure, access mode and SIEM onboarding across workspaces."""
+WORKSPACE_FIELDS = (
+    "total_workspaces", "min_workspace_retention_in_days", "max_workspace_retention_in_days",
+    "min_table_total_retention_in_days", "total_tables", "workspaces_with_daily_cap",
+    "workspaces_public_ingestion_enabled", "workspaces_public_query_enabled",
+    "workspaces_resource_or_workspace_access_mode", "workspaces_workspace_only_access_mode",
+    "workspaces_local_auth_disabled", "workspaces_with_data_exports", "total_data_exports",
+    "sentinel_onboarded_workspaces", "sentinel_onboarded",
+)
+
+
+def summarize(workspaces: list[dict] | None) -> dict:
+    """Retention floor, exposure, access mode and SIEM onboarding across workspaces.
+
+    None (the list was not read) gives null for every figure; a figure built from a per-workspace
+    read (tables, data exports, solutions) is null while any workspace's read failed.
+    """
+    if workspaces is None:
+        return dict.fromkeys(WORKSPACE_FIELDS)
     retention = [w["retention_in_days"] for w in workspaces if w["retention_in_days"] is not None]
     table_totals = [
         w["table_retention"]["min_total_retention_in_days"]
         for w in workspaces
         if w["table_retention"] and w["table_retention"]["min_total_retention_in_days"] is not None
     ]
+    unread = {
+        "tables": any(w["table_retention"] is None for w in workspaces),
+        "exports": any(w["data_exports"] is None for w in workspaces),
+        "solutions": any(w["sentinel_onboarded"] is None for w in workspaces),
+    }
+    onboarded = [w["sentinel_onboarded"] for w in workspaces]
+
+    def known(is_unread, value):
+        return None if is_unread else value
+
     return {
         "total_workspaces": len(workspaces),
         "min_workspace_retention_in_days": min(retention) if retention else None,
         "max_workspace_retention_in_days": max(retention) if retention else None,
-        "min_table_total_retention_in_days": min(table_totals) if table_totals else None,
-        "total_tables": sum(
+        "min_table_total_retention_in_days": known(unread["tables"], min(table_totals) if table_totals else None),
+        "total_tables": known(unread["tables"], sum(
             w["table_retention"]["table_count"] for w in workspaces if w["table_retention"]
-        ),
+        )),
         "workspaces_with_daily_cap": sum(1 for w in workspaces if w["daily_cap_enabled"]),
         "workspaces_public_ingestion_enabled": sum(
             1 for w in workspaces if w["public_ingestion_enabled"]
@@ -308,17 +335,20 @@ def summarize(workspaces: list[dict]) -> dict:
             1 for w in workspaces if w["access_mode"] == ACCESS_MODE_WORKSPACE_ONLY
         ),
         "workspaces_local_auth_disabled": sum(1 for w in workspaces if w["local_auth_disabled"]),
-        "workspaces_with_data_exports": sum(1 for w in workspaces if w["data_exports"]),
-        "total_data_exports": sum(len(w["data_exports"] or []) for w in workspaces),
-        "sentinel_onboarded_workspaces": sum(1 for w in workspaces if w["sentinel_onboarded"]),
-        "sentinel_onboarded": any(w["sentinel_onboarded"] for w in workspaces),
+        "workspaces_with_data_exports": known(unread["exports"], sum(1 for w in workspaces if w["data_exports"])),
+        "total_data_exports": known(unread["exports"], sum(len(w["data_exports"] or []) for w in workspaces)),
+        "sentinel_onboarded_workspaces": known(unread["solutions"], sum(1 for o in onboarded if o)),
+        # True once any workspace has it; null while a solutions read failed and none is known to have it.
+        "sentinel_onboarded": True if any(o is True for o in onboarded) else None if unread["solutions"] else False,
     }
 
 
 # --- collection (lazy azure imports) ---
 
-def collect_workspaces(subscription_id, cred, collector: Collector) -> list[dict]:
-    """One workspaces.list(), then three GETs per workspace."""
+def collect_workspaces(subscription_id, cred, collector: Collector, exclusions: ResourceExclusions | None = None,
+                       excluded: list | None = None) -> list[dict] | None:
+    """One workspaces.list(), then three GETs per workspace; excluded ones are appended to `excluded` unread. None
+    when the workspace list couldn't be read."""
 
     def _client():
         from azure.mgmt.loganalytics import LogAnalyticsManagementClient  # lazy
@@ -329,14 +359,22 @@ def collect_workspaces(subscription_id, cred, collector: Collector) -> list[dict
 
     client = collector.guard("loganalytics.LogAnalyticsManagementClient (init)", _client)
     if client is None:
-        return []
+        if exclusions is not None:
+            exclusions.mark_unread()
+        return None
 
     # ItemPaged: the SDK follows nextLink itself, here and below.
     workspaces = collector.guard(
         "loganalytics.workspaces.list",
         lambda: [project_workspace(w) for w in client.workspaces.list()],
-        default=[],
     )
+    if workspaces is None:
+        if exclusions is not None:
+            exclusions.mark_unread()
+        return None
+    if exclusions and excluded is not None:
+        workspaces, out = exclusions.split(workspaces, "workspace")
+        excluded += sorted(out, key=lambda e: e["id"] or "")
 
     records = []
     for workspace in workspaces:
@@ -382,7 +420,9 @@ def main() -> int:
     subscription_id = sub["subscription_id"]
     cred = collector.guard("azure.identity.DefaultAzureCredential", credential)
 
-    workspaces: list[dict] = []
+    workspaces: list[dict] | None = None
+    excluded: list[dict] = []
+    exclusions = ResourceExclusions.from_env()
     registration = REGISTRATION_UNKNOWN
     if subscription_id and cred is not None:
         # ARM returns an empty list, not an error, for an unregistered provider.
@@ -395,7 +435,7 @@ def main() -> int:
                 "no Log Analytics workspaces in use; reporting status not_registered",
                 subscription_id,
             )
-        workspaces = collect_workspaces(subscription_id, cred, collector)
+        workspaces = collect_workspaces(subscription_id, cred, collector, exclusions, excluded)
     elif not subscription_id:
         collector.record(
             "resolve_subscription",
@@ -405,15 +445,26 @@ def main() -> int:
             ),
         )
 
+    listed = workspaces is not None
+    if not listed:
+        exclusions.mark_unread()
+    exclusions.record_invalid(collector)
+    exclusions.warn_unmatched(logger)
+
     evidence = build_payload(
         subscription_id=subscription_id,
         subscription_source=sub["subscription_source"],
         collector=collector,
         results={
-            "workspaces": workspaces,
+            "workspaces": workspaces or [],
             "provider_registration_status": registration,
+            "excluded": excluded,
         },
-        summary={**summarize(workspaces), "provider_registration_status": registration},
+        summary={
+            **summarize(workspaces),
+            "provider_registration_status": registration,
+            **exclusions.summary(excluded, ("workspace",), {"workspaces": len(workspaces) if listed else None}),
+        },
     )
 
     filename = (

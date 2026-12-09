@@ -1,15 +1,7 @@
 name: azure_log_storage_immutability
-version: 0.1.0
-description: >
-  Whether archived logs in Azure Storage can be altered or deleted. In every
-  storage account in the subscription, finds the blob containers Azure Monitor
-  writes logs to: insights-logs-* (diagnostic settings), insights-activity-logs,
-  insights-metrics-*, and am-* (Log Analytics data export). For each it reports
-  the time-based immutability policy (state Locked or Unlocked, retention days,
-  protected append writes), legal hold, and version-level immutability. Each
-  account also reports its blob soft-delete window and versioning. Per
-  subscription: containers that are locked, unlocked only, on legal hold, or
-  unprotected, and the shortest retention.
+version: 0.3.0
+description: >-
+  Shows whether the storage containers holding Azure Monitor logs are protected from change or deletion by a locked retention policy or a legal hold.
 category: azure
 
 supports_targets: true
@@ -38,6 +30,61 @@ target_schema:
     env: AZURE_ENVIRONMENT
     description: Deployment environment label (e.g. prod) written into the evidence metadata.
 
+config_schema:
+  resource_exclusions:
+    type: patterns
+    prefixes: [rg, location, id, tag]
+    bare: false
+    required: false
+    env: AZURE_RESOURCE_EXCLUSIONS
+    description: >
+      Resources outside the authorization boundary, to leave out of scope, as
+      case-insensitive glob patterns listed in the manifest, each with a
+      prefix: rg:<resource group> (read from the resource id), location:<region>
+      (the region's name without spaces, such as eastus2; a resource with no
+      location never matches one), id:<resource id> (also matches that
+      resource's child resources) or tag:<name>=<value> (the resource's own
+      tags; see resource_inclusions). * matches any run of characters and ? one
+      character. A matching storage account is listed under excluded with the pattern and
+      left out of every count; its containers and blob service are not read. An
+      id: pattern naming a log container (the account's id, then
+      /blobServices/default/containers/<name>) takes just that container out of
+      an in-scope account, and an account left with no in-scope log container is
+      not listed. A pattern
+      without one of these prefixes fails the run. Set it once under platforms.azure.config for every Azure
+      fetcher that has this field; fetchers without it ignore it. Each item is a
+      pattern, or a pattern with a reason. Empty: every resource is in scope.
+
+  resource_inclusions:
+    type: patterns
+    prefixes: [rg, location, id, tag]
+    bare: false
+    exclusion: false
+    required: false
+    env: AZURE_RESOURCE_INCLUSIONS
+    description: >
+      Resources in the authorization boundary, the only ones left in scope:
+      tag:<name>=<value> (the resource's own tags; tag:<name> matches any value;
+      names and values compare without case, though Azure treats values as
+      case-sensitive, so tag:Env=prod also matches Prod; double-quote a name or
+      value holding a space, comma, = or :), or rg:, location: and id: patterns as
+      in resource_exclusions, which still win. Tags never pass down from a resource
+      group or a parent resource: what follows a resource out of scope under
+      resource_exclusions follows one left out here, unless it carries tags of its
+      own. A storage account or log container no pattern matches is listed under
+      excluded as not_included (1000 of each kind; the rest are counted in
+      not_included_<kind>s_not_listed) and left out of every count and verdict; the
+      summary adds resource_inclusion_patterns,
+      resource_inclusion_patterns_unmatched, not_included_storage_accounts and
+      not_included_containers. tag: patterns read every resource's tags once from
+      Resource Graph: a failed read fails the run and writes no evidence, a resource
+      Resource Graph doesn't return (deleted, or newer than the read) stays in scope
+      and is counted in scope_not_found_resources, and a record with no id or
+      subscription is counted in scope_unknown_<kind>s and fails the run. A pattern
+      without a prefix fails the run. Set it once under platforms.azure.config;
+      manifest exclude never edits it. Each item is a pattern, or a pattern with a
+      reason. Empty: every resource not excluded is in scope.
+
 secrets: []          # DefaultAzureCredential only — see _categories/azure.yaml
 
 ksis:
@@ -46,12 +93,46 @@ ksis:
 evidence_set:
   reference_id: EVD-AZURE-LOG-STORAGE-IMMUTABILITY
   name: Azure Log Storage Immutability
-  instructions: >
-    Script: fetcher.py. ARM REST, Microsoft.Storage api-version 2023-05-01:
-    storageAccounts, each account's blobServices/default/containers and
-    blobServices/default. Log containers are found by the names Azure Monitor
-    creates (insights-logs-, insights-activity-logs, insights-metrics-, am-).
-    A container without its own policy inherits the account's default
-    version-level policy. protected means a legal hold or a Locked policy; an
-    Unlocked policy can still be deleted. Lifecycle-management rules are not
-    read. Role: Reader.
+  instructions: |
+    Script: azure/log_storage_immutability/fetcher.py
+
+    Access: Reader on the subscription.
+
+    Commands Executed:
+    - GET /subscriptions — picks a subscription when none is set
+    - GET Microsoft.Storage/storageAccounts — every storage account in the subscription
+    - GET <account>/blobServices/default/containers (per account, except FileStorage accounts) — Azure Monitor log containers (names starting insights-logs-, insights-activity-logs, insights-metrics- or am-) and their immutability policies and legal holds
+    - GET <account>/blobServices/default (per account with log containers) — blob soft delete and versioning
+
+    Output: azure_log_storage_immutability_<subscription>.json — each storage account holding logs with its soft-delete window, versioning and default immutability policy, and each log container's policy state, retention, legal hold and version-level immutability, plus the resources left out and why; lifecycle management rules are not read.
+
+    Summary fields:
+
+    Which resources are left out of scope?
+    - resource_exclusion_patterns — List of the configured resource_exclusions patterns (rg:, location:, id: or tag:); empty when none are set, so every resource is in scope
+    - resource_exclusion_patterns_unmatched — List of configured patterns that matched no storage account or log container, such as a mistyped name; null when the storage account list, or any in-scope account's container list, could not be read
+    - excluded_storage_accounts — Number of storage accounts left out of scope because a pattern matched their resource group, region or id; each is listed under excluded with the pattern, and its containers and blob service are not read; null when the storage account list could not be read
+    - excluded_containers — Number of log containers left out of scope because a pattern matched their resource group, id (an id: pattern naming the container takes just that container out of an in-scope account) or their account's region; each is listed under excluded with the pattern; null when the storage account list could not be read
+    - in_scope_storage_accounts — Number of storage accounts read and in scope; 0 means none was found or the patterns took out every account, which a check can catch by requiring more than 0; null when the storage account list could not be read
+    - in_scope_containers — Number of in-scope Azure Monitor log containers found; null when the storage account list could not be read
+    - resource_inclusion_patterns — List of the configured resource_inclusions patterns; present only when some are set, and then only what they match is in scope
+    - resource_inclusion_patterns_unmatched — List of inclusion patterns that matched nothing; null when resource_exclusion_patterns_unmatched is
+    - not_included_storage_accounts — Number of storage accounts no inclusion pattern matched, each listed under excluded as not_included and in no other count; null when excluded_storage_accounts is; present only with resource_inclusions
+    - not_included_storage_accounts_not_listed — Number of not-included storage accounts past the first 1000, counted but not listed; null when excluded_storage_accounts is
+    - not_included_containers — Number of log containers no inclusion pattern matched, each listed under excluded as not_included and in no other count; null when excluded_containers is; present only with resource_inclusions
+    - not_included_containers_not_listed — Number of not-included log containers past the first 1000, counted but not listed; null when excluded_containers is
+    - scope_not_found_resources — Number of resources a tag: pattern judged that Resource Graph didn't return (deleted, or newer than its read), kept in scope; present only with a tag: pattern
+    - scope_unknown_storage_accounts — Number of storage accounts no tag: pattern or inclusion could judge (no id, or one outside any subscription), each listed under excluded as scope_unknown; the run fails; present only when one is found
+    - scope_unknown_containers — Number of log containers no tag: pattern or inclusion could judge (no id, or one outside any subscription), each listed under excluded as scope_unknown; the run fails; present only when one is found
+
+    Which log storage was checked?
+    - storage_accounts_scanned — Number of in-scope storage accounts checked
+    - accounts_with_log_containers — Number of in-scope storage accounts with at least one in-scope Azure Monitor log container
+    - log_containers — Number of in-scope Azure Monitor log containers found
+
+    Can stored logs be changed or deleted?
+    - locked_policy — Number of log containers with a locked time-based retention policy, their own or the account's default, which nobody can shorten or remove
+    - unlocked_policy_only — Number of log containers with an unlocked retention policy and no legal hold, which an admin can still shorten or remove
+    - legal_hold — Number of log containers under a legal hold
+    - unprotected — Number of log containers with neither a locked retention policy nor a legal hold, a container with only an unlocked policy included
+    - min_retention_days — Shortest retention period, in days, among log containers that have a retention policy, locked or not; null when none has one

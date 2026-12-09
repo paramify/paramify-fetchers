@@ -1,14 +1,69 @@
 name: azure_virtual_wan_configuration
-version: 0.1.0
-description: >
-  For every Azure Virtual WAN in the subscription, reports its type, whether VPN encryption is
-  disabled and whether branch-to-branch / VNet-to-VNet transit is allowed; for every virtual hub,
-  its address space, SKU, routing preference and whether it is a secured hub (Azure Firewall or a
-  security partner provider); for every hub site-to-site VPN gateway, each connection and site-link
-  connection with its IKE version, custom IPsec policy and weak algorithms; for every VPN site, its
-  device and address space; and for every point-to-site gateway, the server configuration's tunnel
-  protocols and authentication types. Pre-shared keys, site keys and RADIUS secrets are never recorded.
+version: 0.3.0
+description: >-
+  Shows whether Virtual WAN hubs are secured by a firewall and whether each site-to-site VPN link uses encryption, IKEv2 and strong IPsec algorithms.
 category: azure
+
+config_schema:
+  resource_exclusions:
+    type: patterns
+    prefixes: [rg, location, id, tag]
+    bare: false
+    required: false
+    env: AZURE_RESOURCE_EXCLUSIONS
+    description: >
+      Resources outside the authorization boundary, to leave out of scope, as
+      case-insensitive glob patterns listed in the manifest, each with a
+      prefix: rg:<resource group> (read from the resource id), location:<region>
+      (the region's name without spaces, such as eastus2; a resource with no
+      location never matches one), id:<resource id> (also matches that
+      resource's child resources) or tag:<name>=<value> (the resource's own
+      tags; see resource_inclusions). * matches any run of characters and ? one
+      character. A matching virtual WAN, virtual hub, hub VPN gateway (its
+      connections leave with it), VPN site, point-to-site gateway or VPN
+      server configuration is listed under excluded with the pattern and
+      left out of every count and verdict. A hub also leaves with its
+      virtual WAN (reason virtual_wan_matched), a VPN site with its
+      virtual WAN, and a hub's VPN or point-to-site gateway with its hub
+      (reason virtual_hub_matched).
+      A pattern
+      without one of these prefixes fails the run. Set it once under platforms.azure.config for every Azure
+      fetcher that has this field; fetchers without it ignore it. Each item is a
+      pattern, or a pattern with a reason. Empty: every
+      resource is in scope.
+
+  resource_inclusions:
+    type: patterns
+    prefixes: [rg, location, id, tag]
+    bare: false
+    exclusion: false
+    required: false
+    env: AZURE_RESOURCE_INCLUSIONS
+    description: >
+      Resources in the authorization boundary, the only ones left in scope:
+      tag:<name>=<value> (the resource's own tags; tag:<name> matches any value;
+      names and values compare without case, though Azure treats values as
+      case-sensitive, so tag:Env=prod also matches Prod; double-quote a name or
+      value holding a space, comma, = or :), or rg:, location: and id: patterns as
+      in resource_exclusions, which still win. Tags never pass down from a resource
+      group or a parent resource: what follows a resource out of scope under
+      resource_exclusions follows one left out here, unless it carries tags of its
+      own. A Virtual WAN, virtual hub, hub site-to-site VPN gateway, VPN site,
+      point-to-site VPN gateway or VPN server configuration no pattern matches is
+      listed under excluded as not_included (1000 of each kind; the rest are counted
+      in not_included_<kind>s_not_listed) and left out of every count and verdict;
+      the summary adds resource_inclusion_patterns,
+      resource_inclusion_patterns_unmatched, not_included_virtual_wans,
+      not_included_virtual_hubs, not_included_vpn_gateways, not_included_vpn_sites,
+      not_included_p2s_vpn_gateways and not_included_vpn_server_configurations. tag:
+      patterns read every resource's tags once from Resource Graph: a failed read
+      fails the run and writes no evidence, a resource Resource Graph doesn't return
+      (deleted, or newer than the read) stays in scope and is counted in
+      scope_not_found_resources, and a record with no id or subscription is counted
+      in scope_unknown_<kind>s and fails the run. A pattern without a prefix fails
+      the run. Set it once under platforms.azure.config; manifest exclude never
+      edits it. Each item is a pattern, or a pattern with a reason. Empty: every
+      resource not excluded is in scope.
 
 supports_targets: true
 
@@ -48,18 +103,87 @@ ksis:
 evidence_set:
   reference_id: EVD-AZURE-VIRTUAL-WAN-CONFIG
   name: Azure Virtual WAN, Hub and VPN Configuration
-  instructions: >
-    Script: fetcher.py. Azure SDK calls (azure-mgmt-network NetworkManagementClient), all subscription-wide:
-    virtual_wans.list(), virtual_hubs.list(), vpn_gateways.list(), vpn_sites.list(),
-    p2_s_vpn_gateways.list(), vpn_server_configurations.list(). Connections and site-link connections are
-    read from each VPN gateway's own properties. Fields are projected from an allow-list, so the shared_key
-    the API returns on every site-link connection, VPN site keys and RADIUS secrets never enter the evidence.
-    A hub is secured when it has an Azure Firewall or a security partner provider. A site-link connection is
-    ikev2 when vpn_connection_protocol_type is IKEv2, false when IKEv1, null when absent
-    (summary.ike_version_unknown_link_connections). connection_status is reported per site link; Azure
-    leaves it empty at the connection level. With no custom policy on a site link, weak_ipsec_algorithms
-    lists the weak proposals of Virtual WAN's default policy (DH Group 2, SHA1, PFS None;
-    learn.microsoft.com/azure/virtual-wan/virtual-wan-ipsec), suffixed "(azure_default)", and
-    ipsec_policy_source is "azure_default". summary.ikev2_link_connections over
-    summary.total_vpn_link_connections is the IKEv2 coverage; summary.vpn_encryption_disabled_wans must be 0. provider_registration_status is for
-    Microsoft.Network.
+  instructions: |
+    Script: azure/virtual_wan_configuration/fetcher.py
+
+    Access: Reader on the subscription.
+
+    Commands Executed:
+    - subscriptions.list() — picks a subscription when none is set
+    - providers.get("Microsoft.Network") — tells "not registered" from "no Virtual WANs"
+    - virtual_wans.list() — every Virtual WAN, its type, whether VPN encryption is turned off and whether branch and VNet transit is allowed
+    - virtual_hubs.list() — every hub with its address space, SKU, routing preference, Azure Firewall and security partner provider
+    - vpn_gateways.list() — every hub site-to-site VPN gateway with its connections and site-link connections, including IKE version, IPsec policy and status; shared keys are never recorded
+    - vpn_sites.list() — the branch sites the hubs connect to, with their device and address space; site keys are never recorded
+    - p2_svpn_gateways.list() — every hub point-to-site (client) VPN gateway
+    - vpn_server_configurations.list() — each server configuration's tunnel protocols and authentication types; RADIUS secrets are never recorded
+
+    Output: azure_virtual_wan_configuration_<subscription>.json — each Virtual WAN, hub, VPN gateway with its connections and site links, VPN site, point-to-site gateway and server configuration, plus the resources left out and why.
+
+    Summary fields:
+
+    Which resources are left out of scope?
+    - resource_exclusion_patterns — List of the configured resource_exclusions patterns (rg:, location:, id: or tag:); empty when none are set, so every resource is in scope
+    - resource_exclusion_patterns_unmatched — List of configured patterns that matched no Virtual WAN, hub, VPN gateway, VPN site, point-to-site gateway or server configuration, such as a mistyped name; null when a resource list could not be read
+    - excluded_virtual_wans — Number of Virtual WANs left out of scope because a pattern matched; each is listed under excluded with the pattern, and the hubs and VPN sites under it leave with it, naming the WAN in matched_id; no other count includes them; null when the list could not be read
+    - excluded_virtual_hubs — Number of virtual hubs left out of scope because a pattern matched them or their Virtual WAN; each is listed under excluded, and its VPN gateways and point-to-site gateways leave with it; null when the hub list, or with patterns set the Virtual WAN list, could not be read
+    - excluded_vpn_gateways — Number of hub site-to-site VPN gateways left out of scope because a pattern matched them, their hub or that hub's Virtual WAN; null when the VPN gateway list, or with patterns set the hub or Virtual WAN list, could not be read
+    - excluded_vpn_sites — Number of VPN sites left out of scope because a pattern matched them or their Virtual WAN; null when the VPN site list, or with patterns set the Virtual WAN list, could not be read
+    - excluded_p2s_vpn_gateways — Number of point-to-site VPN gateways left out of scope because a pattern matched them, their hub or that hub's Virtual WAN; null when the point-to-site gateway list, or with patterns set the hub or Virtual WAN list, could not be read
+    - excluded_vpn_server_configurations — Number of VPN server configurations left out of scope because a pattern matched; null when the list could not be read
+    - in_scope_virtual_wans — Number of Virtual WANs read and in scope; null when the list could not be read
+    - in_scope_virtual_hubs — Number of virtual hubs read and in scope; null when the list, or with patterns set the list of their Virtual WANs, could not be read
+    - in_scope_vpn_gateways — Number of hub VPN gateways read and in scope; null when the list, or with patterns set the hub or Virtual WAN list, could not be read
+    - in_scope_vpn_sites — Number of VPN sites read and in scope; null when the list, or with patterns set the list of their Virtual WANs, could not be read
+    - in_scope_p2s_vpn_gateways — Number of point-to-site VPN gateways read and in scope; null when the list, or with patterns set the hub or Virtual WAN list, could not be read
+    - in_scope_vpn_server_configurations — Number of VPN server configurations read and in scope; null when the list could not be read
+    - resource_inclusion_patterns — List of the configured resource_inclusions patterns; present only when some are set, and then only what they match is in scope
+    - resource_inclusion_patterns_unmatched — List of inclusion patterns that matched nothing; null when resource_exclusion_patterns_unmatched is
+    - not_included_virtual_wans — Number of Virtual WANs no inclusion pattern matched, each listed under excluded as not_included and in no other count; null when excluded_virtual_wans is; present only with resource_inclusions
+    - not_included_virtual_wans_not_listed — Number of not-included Virtual WANs past the first 1000, counted but not listed; null when excluded_virtual_wans is
+    - not_included_virtual_hubs — Number of virtual hubs no inclusion pattern matched, each listed under excluded as not_included and in no other count; null when excluded_virtual_hubs is; present only with resource_inclusions
+    - not_included_virtual_hubs_not_listed — Number of not-included virtual hubs past the first 1000, counted but not listed; null when excluded_virtual_hubs is
+    - not_included_vpn_gateways — Number of hub site-to-site VPN gateways no inclusion pattern matched, each listed under excluded as not_included and in no other count; null when excluded_vpn_gateways is; present only with resource_inclusions
+    - not_included_vpn_gateways_not_listed — Number of not-included hub site-to-site VPN gateways past the first 1000, counted but not listed; null when excluded_vpn_gateways is
+    - not_included_vpn_sites — Number of VPN sites no inclusion pattern matched, each listed under excluded as not_included and in no other count; null when excluded_vpn_sites is; present only with resource_inclusions
+    - not_included_vpn_sites_not_listed — Number of not-included VPN sites past the first 1000, counted but not listed; null when excluded_vpn_sites is
+    - not_included_p2s_vpn_gateways — Number of point-to-site VPN gateways no inclusion pattern matched, each listed under excluded as not_included and in no other count; null when excluded_p2s_vpn_gateways is; present only with resource_inclusions
+    - not_included_p2s_vpn_gateways_not_listed — Number of not-included point-to-site VPN gateways past the first 1000, counted but not listed; null when excluded_p2s_vpn_gateways is
+    - not_included_vpn_server_configurations — Number of VPN server configurations no inclusion pattern matched, each listed under excluded as not_included and in no other count; null when excluded_vpn_server_configurations is; present only with resource_inclusions
+    - not_included_vpn_server_configurations_not_listed — Number of not-included VPN server configurations past the first 1000, counted but not listed; null when excluded_vpn_server_configurations is
+    - scope_not_found_resources — Number of resources a tag: pattern judged that Resource Graph didn't return (deleted, or newer than its read), kept in scope; present only with a tag: pattern
+    - scope_unknown_virtual_wans — Number of Virtual WANs no tag: pattern or inclusion could judge (no id, or one outside any subscription), each listed under excluded as scope_unknown; the run fails; present only when one is found
+    - scope_unknown_virtual_hubs — Number of virtual hubs no tag: pattern or inclusion could judge (no id, or one outside any subscription), each listed under excluded as scope_unknown; the run fails; present only when one is found
+    - scope_unknown_vpn_gateways — Number of hub site-to-site VPN gateways no tag: pattern or inclusion could judge (no id, or one outside any subscription), each listed under excluded as scope_unknown; the run fails; present only when one is found
+    - scope_unknown_vpn_sites — Number of VPN sites no tag: pattern or inclusion could judge (no id, or one outside any subscription), each listed under excluded as scope_unknown; the run fails; present only when one is found
+    - scope_unknown_p2s_vpn_gateways — Number of point-to-site VPN gateways no tag: pattern or inclusion could judge (no id, or one outside any subscription), each listed under excluded as scope_unknown; the run fails; present only when one is found
+    - scope_unknown_vpn_server_configurations — Number of VPN server configurations no tag: pattern or inclusion could judge (no id, or one outside any subscription), each listed under excluded as scope_unknown; the run fails; present only when one is found
+
+    What was checked?
+    - total_virtual_wans — Number of in-scope Virtual WANs
+    - total_virtual_hubs — Number of in-scope virtual hubs
+    - total_vpn_gateways — Number of in-scope hub site-to-site VPN gateways
+    - total_vpn_connections — Number of connections from those gateways to branch sites
+    - total_vpn_link_connections — Number of site-link connections across all those connections, one tunnel per branch site link
+    - total_vpn_sites — Number of in-scope VPN sites, which are branch locations
+    - total_p2s_vpn_gateways — Number of in-scope hub point-to-site (client) VPN gateways
+    - total_vpn_server_configurations — Number of in-scope VPN server configurations for point-to-site clients
+    - provider_registration_status — Whether the networking provider (Microsoft.Network) is registered on the subscription: registered, not_registered or unknown
+
+    Is VPN traffic encrypted and are hubs secured?
+    - vpn_encryption_disabled_wans — Number of Virtual WANs with VPN encryption turned off; should be 0
+    - secured_hubs — Number of secured hubs, which are hubs with an Azure Firewall or a security partner provider
+    - secured_hub_percentage — Percentage of hubs that are secured = secured_hubs / total_virtual_hubs × 100 (rounded down to a whole number); 0 when total_virtual_hubs is 0
+
+    Do site links use IKEv2?
+    - ikev2_link_connections — Number of site-link connections whose protocol is IKEv2
+    - ikev1_link_connections — Number of site-link connections whose protocol is IKEv1
+    - ike_version_unknown_link_connections — Number of site-link connections where Azure returned no protocol, so the IKE version is unknown
+
+    Do site links avoid weak IPsec algorithms?
+    - explicit_ipsec_policy_link_connections — Number of site-link connections with a custom IPsec and IKE policy
+    - azure_default_ipsec_policy_link_connections — Number of site-link connections with no custom policy, so Virtual WAN's default policy applies
+    - weak_ipsec_policy_link_connections — Number of site-link connections with at least one weak algorithm (DES, 3DES, MD5, SHA1, DH group 1 or 2, PFS group 1 or 2, or None) in their custom policy; a link on the default policy always counts, because that default offers DH group 2, SHA1 and PFS None, listed per link with an (azure_default) suffix
+
+    Are the site links up?
+    - connected_link_connections — Number of site-link connections whose status is Connected; Azure leaves the status empty at the connection level, so it is read per site link

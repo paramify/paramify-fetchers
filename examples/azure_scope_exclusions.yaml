@@ -1,0 +1,89 @@
+# Example: leave resources outside the authorization boundary out of scope, with a
+# reason for each pattern. Every name, region and resource group below is synthetic.
+#
+# A pattern list (`type: patterns`) is a list in which each item is a pattern, or a
+# pattern with a reason. It can instead be one ${env:VAR} reference, its patterns
+# kept comma-separated in .env so the manifest names no resource (see
+# azure_storage_encryption_status below and deploy/.env.example). The run writes
+# every pattern, its reason and where it was set into each evidence file's
+# `metadata.config_patterns`. See docs/config_injection_guide.md.
+#
+# `paramify validate` checks each pattern against the prefixes its field takes, and
+# notes which entries take the platform list and which don't declare the field. A
+# referenced list whose variable is unset, empty or none has no patterns:
+# validate and the run note it, and each evidence file records which in
+# `metadata.config_patterns_unread`. A referenced target's variable must be set.
+# Without the values, `paramify validate --structure` checks everything else.
+
+run:
+  output_dir: ./evidence
+
+  platforms:
+    azure:
+      config:
+        # Every Azure fetcher that declares resource_exclusions takes this list,
+        # unless its entry sets its own.
+        resource_exclusions:
+          - pattern: location:regioneast
+            reason: Region outside the authorization boundary
+          - pattern: rg:rg-sandbox-*
+            reason: Developer sandboxes; no customer data
+          - id:/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-shared/providers/Microsoft.KeyVault/vaults/kv-build-cache
+
+  fetchers:
+    # Takes the platform list.
+    - use: azure_key_vault_configuration
+
+    # Its own list replaces the platform list, so it repeats what still applies.
+    # `paramify manifest exclude azure_resource_inventory <pattern>` copies the
+    # platform list in before adding the first pattern of its own.
+    - use: azure_resource_inventory
+      config:
+        resource_exclusions:
+          - pattern: location:regioneast
+            reason: Region outside the authorization boundary
+          - pattern: rg:rg-sandbox-*
+            reason: Developer sandboxes; no customer data
+          - pattern: rg:rg-load-test
+            reason: Short-lived load-test environment
+        # The resources the boundary must hold, each as one exact ARM id. A required id is present only if
+        # that resource itself is returned: a child, a sibling in its group or an allowed pattern never
+        # stands in for it. Not an exclusion list, so `manifest exclude` never changes it.
+        required_resources:
+          - pattern: id:/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-platform
+            reason: Shared networking, Key Vault and monitoring
+          - pattern: id:/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-platform/providers/Microsoft.Network/virtualNetworks/vnet-hub
+            reason: Hub network from infrastructure as code
+        # Families whose ids change, as globs. A family may be empty. Anything neither required nor allowed
+        # is reported as unexpected.
+        allowed_resources:
+          - pattern: id:*/providers/microsoft.compute/snapshots/backup-*
+            reason: Backup tool snapshots, created and expired by the backup schedule
+          - pattern: id:*/providers/microsoft.network/networkwatchers/*
+            reason: Created by Azure, one per region
+
+    # Its list and its target's subscription id are read from .env, so this entry
+    # names no resource. The referenced list replaces the platform list too.
+    - use: azure_storage_encryption_status
+      config:
+        resource_exclusions: ${env:AZURE_STORAGE_RESOURCE_EXCLUSIONS}
+      targets:
+        - subscription_id: ${env:AZURE_SUBSCRIPTION_PRODUCTION}
+
+    # scope_exclusions takes different prefixes in Front Door (route: and host
+    # names) and DNS (record names only), so it is set per entry.
+    - use: azure_front_door_origins
+      config:
+        scope_exclusions:
+          - pattern: route:qa-*
+            reason: QA routes; not production traffic
+          - qa.example.com
+
+    - use: azure_dns_configuration
+      config:
+        scope_exclusions:
+          - pattern: staging
+            reason: Staging records in every zone
+
+    # Doesn't declare resource_exclusions; `validate` names it in its note.
+    - use: azure_defender_plans

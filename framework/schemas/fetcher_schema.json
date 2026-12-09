@@ -15,6 +15,18 @@
       "default": "evidence",
       "description": "What class of output this fetcher produces. `evidence` (the default) writes a JSON payload the runner wraps in the evidence envelope and the paramify_evidence uploader attaches to an evidence set. `inventory` is evidence with a record contract: the payload's `data` is one record per asset, each with a `unique_asset_identifier`, for a Paramify inventory pipeline attached to the evidence set to turn into Inventory items. The uploader sends an inventory only when the run collected all of it (see docs/inventory_fetchers_guide.md). `issue_report` writes the source tool's own file (a scan report) UNMODIFIED into <run>/issue-reports/, where the paramify_issues uploader posts it to an assessment intake. Issue reports are never enveloped: Paramify's intake parser reads the vendor's own structure, so anything added to the file breaks it."
     },
+    "source": {
+      "type": "string",
+      "enum": ["paramify", "community"],
+      "default": "paramify",
+      "description": "Who made the fetcher. `community` fetchers are labelled COMMUNITY in the TUI. Absent = paramify."
+    },
+    "status": {
+      "type": "string",
+      "enum": ["stable", "beta"],
+      "default": "stable",
+      "description": "How proven the fetcher is. `beta` means it has not run against a live system yet, or its output may still change; it is labelled BETA in the TUI and in `paramify describe`. Absent = stable."
+    },
 
     "runtime": {
       "type": "object",
@@ -77,11 +89,20 @@
       "additionalProperties": {
         "type": "object",
         "properties": {
-          "type": { "type": "string", "enum": ["string", "integer", "boolean"] },
+          "type": { "type": "string", "enum": ["string", "integer", "boolean", "patterns"] },
           "required": { "type": "boolean", "default": false },
           "env": { "type": "string" },
           "default": {},
-          "description": { "type": "string" }
+          "description": { "type": "string" },
+          "prefixes": {
+            "type": "array",
+            "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+            "uniqueItems": true,
+            "description": "For type patterns: the prefixes a pattern may start with, such as rg for rg:<glob>. validate refuses any other prefix."
+          },
+          "bare": { "type": "boolean", "default": true, "description": "For type patterns: whether a pattern may have no prefix." },
+          "globs": { "type": "boolean", "default": true, "description": "For type patterns: whether a pattern may hold the wildcards * and ?. Set false for a list of literal values; validate then refuses a wildcard." },
+          "exclusion": { "type": "boolean", "default": true, "description": "For type patterns: whether manifest exclude and unexclude may add to or remove from it. Set false for a list that widens what a fetcher shows, such as an allowlist, so an exclude never widens it." }
         }
       }
     },
@@ -95,7 +116,9 @@
 
     "depends_on": {
       "type": "array",
-      "items": { "type": "string" }
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1 },
+      "description": "The fetchers whose evidence from the same run this one reads. A non-empty list makes this a comparator: it lives under comparators/<category>/<name>/, runs after its inputs, gets their files through $COMPARATOR_INPUTS, and is given no credentials. Inputs must be JSON evidence (kind evidence or inventory). See docs/comparators.md."
     },
 
     "evidence_set": {
@@ -124,6 +147,33 @@
           "enum": ["NOT_SET", "DAILY", "THREE_DAY", "WEEKLY", "BIWEEKLY", "MONTHLY", "QUARTERLY", "BIANNUAL", "ANNUAL"],
           "default": "THREE_DAY",
           "description": "How often the evidence set expects a new artifact (Paramify's evidence `frequency`). Defaults to THREE_DAY when omitted. Written once into the evidence set on create."
+        }
+      }
+    },
+
+    "pipeline": {
+      "type": "object",
+      "description": "The Paramify pipeline this fetcher's output feeds. Required of `kind: inventory`; optional on `kind: issue_report`; refused elsewhere. The uploader reads it from the envelope to route the file. See docs/pipeline_fetchers_design.md.",
+      "additionalProperties": false,
+      "required": ["type", "id_scheme"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["inventory", "vulnerability", "configuration"],
+          "description": "Which kind of Paramify pipeline the output feeds."
+        },
+        "id_scheme": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "description": "Kebab-case name of the identifier the records carry (e.g. github-repository-url), so one pipeline's runs line up with each other."
+        },
+        "asset_id_field": {
+          "type": "string",
+          "description": "The report column holding each asset's identifier. Not allowed on an inventory, whose ID is always `unique_asset_identifier`."
+        },
+        "preset": {
+          "not": {},
+          "description": "Reserved: a preset reference once the Paramify API can create presets. Not supported yet."
         }
       }
     },
@@ -169,6 +219,46 @@
   },
 
   "allOf": [
+    {
+      "$comment": "A pipeline block names the Paramify pipeline the output feeds. Only an inventory or an issue_report has one: an evidence file goes to its evidence set alone, and a discovery fetcher's output is not uploaded.",
+      "if": {
+        "properties": { "kind": { "enum": ["inventory", "issue_report"] } },
+        "required": ["kind"]
+      },
+      "else": {
+        "not": { "required": ["pipeline"] }
+      }
+    },
+    {
+      "$comment": "An inventory always feeds an inventory pipeline, and its records are identified by unique_asset_identifier, so asset_id_field has nothing to name.",
+      "if": {
+        "properties": { "kind": { "const": "inventory" } },
+        "required": ["kind"]
+      },
+      "then": {
+        "required": ["pipeline"],
+        "properties": {
+          "pipeline": {
+            "properties": { "type": { "const": "inventory" } },
+            "not": { "required": ["asset_id_field"] }
+          }
+        }
+      }
+    },
+    {
+      "$comment": "An issue_report's pipeline, when it has one, is a scan-report pipeline.",
+      "if": {
+        "properties": { "kind": { "const": "issue_report" } },
+        "required": ["kind"]
+      },
+      "then": {
+        "properties": {
+          "pipeline": {
+            "properties": { "type": { "enum": ["vulnerability", "configuration"] } }
+          }
+        }
+      }
+    },
     {
       "$comment": "The two kinds have disjoint identity blocks, and mixing them is always a mistake worth failing discovery over: an issue_report fetcher with an evidence_set would be silently ignored by both uploaders, and an evidence fetcher with an issue_report block would never reach an assessment.",
       "if": {
@@ -225,6 +315,23 @@
       "then": {
         "not": { "anyOf": [{ "required": ["evidence_set"] }, { "required": ["ksis"] }, { "required": ["validators"] }] },
         "properties": {
+          "output": { "properties": { "type": { "const": "json" } } }
+        }
+      }
+    },
+    {
+      "$comment": "A comparator reads files the run already holds, so it takes no credentials and no targets, and writes one JSON evidence file to its own evidence set.",
+      "if": {
+        "properties": { "depends_on": { "minItems": 1 } },
+        "required": ["depends_on"]
+      },
+      "then": {
+        "required": ["evidence_set"],
+        "not": { "required": ["target_schema"] },
+        "properties": {
+          "kind": { "const": "evidence" },
+          "secrets": { "maxItems": 0 },
+          "supports_targets": { "const": false },
           "output": { "properties": { "type": { "const": "json" } } }
         }
       }

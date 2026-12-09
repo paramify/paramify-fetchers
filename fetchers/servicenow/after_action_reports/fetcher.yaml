@@ -1,0 +1,55 @@
+name: servicenow_after_action_reports
+version: 0.1.0
+description: Pulls incident after action reports from the ServiceNow Paramify ITSM API and writes the raw JSON response as evidence.
+category: servicenow
+
+supports_targets: false
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: servicenow_after_action_reports.json
+
+secrets:
+- name: username
+  env: SERVICENOW_USERNAME
+  description: ServiceNow username for basic auth.
+- name: password
+  env: SERVICENOW_PASSWORD
+  description: ServiceNow password for basic auth.
+- name: api_url
+  env: SERVICENOW_AFTER_ACTION_REPORTS_API_URL
+  description: >-
+    Full URL of the after action reports endpoint, including the scoped-app
+    path — the path is not assumed, because the scope prefix differs per
+    instance. For example
+    https://<instance>.example.com/api/<scope>/paramify_itsm/after_action_reports
+
+evidence_set:
+  reference_id: EVD-SERVICENOW-AFTER-ACTION-REPORTS
+  name: ServiceNow Incident After Action Reports
+  instructions: |
+    Script: servicenow/after_action_reports/fetcher.py
+
+    Access: Network access to the ServiceNow instance and a user with read access to the Paramify ITSM scoped app's after action reports endpoint. Credentials are sent as HTTP basic auth. The fetcher never creates or modifies records.
+
+    Commands Executed:
+    - GET SERVICENOW_AFTER_ACTION_REPORTS_API_URL — retrieves incident after action reports from the ServiceNow Paramify ITSM Scripted REST API; an optional sysparm_last_run watermark limits results to records modified since the given timestamp
+
+    Output: servicenow_after_action_reports.json — the raw JSON response from the ServiceNow after action reports endpoint.
+
+ksis:
+- KSI-INR-AAR
+
+config_schema:
+  last_run:
+    type: string
+    required: false
+    env: SERVICENOW_AFTER_ACTION_REPORTS_LAST_RUN
+    description: >-
+      Watermark timestamp (YYYY-MM-DD HH:MM:SS). When set, only reports modified
+      since this time are returned. Omit for a full pull — the fetcher persists
+      no watermark of its own, so an incremental pull yields partial evidence.

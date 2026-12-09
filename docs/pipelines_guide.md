@@ -5,7 +5,8 @@ Wiz CSV or a Nessus export. `paramify issues upload` sends it into an
 assessment's pipeline in Paramify, which turns the findings into issues. You set
 up a manifest and an assessment once, then run and send on the scanner's
 schedule. The pictures use `wiz_vulnerability_findings`, with synthetic findings
-from a stand-in for Wiz.
+from a stand-in for Wiz. The TUI recordings use `demo_scan_report`, a synthetic
+fetcher that is not in the repo, and a stand-in for Paramify.
 
 ![Flow: once per scanner, a manifest and an assessment with its close policy; each scan, validate, run, dry run, upload, one job, and a close when allowed; then jobs and checks in Paramify](img/pipelines/flow.svg)
 
@@ -13,7 +14,8 @@ from a stand-in for Wiz.
 [an assessment](https://support.paramify.com/hc/en-us/articles/46555296641555-Create-an-Assessment-in-Paramify)
 per scanner, with its [scan intake mapped](https://support.paramify.com/hc/en-us/articles/41294208918291-Manage-Vulnerability-and-Configuration-Scans) ·
 [an API key](../uploaders/paramify_evidence/README.md#paramify-api-key) that
-also has the **Pipelines** and **Pipeline Jobs** permissions
+also has the pipeline permissions: **View Pipelines**, **Queue Pipeline
+Processing**, **View Pipeline Jobs** and **Retry and Cancel Pipeline Jobs**
 
 ---
 
@@ -35,7 +37,7 @@ Wire the scanner settings it lists ([Wiz manifest settings](wiz_pipeline_guide.m
 or [let your AI agent](../README.md#drive-it-with-an-ai-agent) do it with
 `wire-manifest`. Step 2 covers the assessment lines.
 [In the TUI](https://support.paramify.com/hc/en-us/articles/55867428958355-Setup-Fetchers),
-that's `n`, then `a` on the **Manifest** tab.
+that's `n`, then `a` on each fetcher in the catalog of the **Fetchers** tab.
 
 ## 2. Point it at an assessment
 
@@ -55,7 +57,8 @@ paramify assessments select wiz_vulnerability_findings -f manifests/pipelines.ya
 </details>
 
 It adds the last three keys below. **Set them before you run**: a run records
-its assessment when it collects. In the TUI, press `A` on the **Manifest** tab
+its assessment when it collects. In the TUI, press `A` on the entry in the
+manifest list of the **Fetchers** tab
 ([recording](demo/pipeline-setup.gif)).
 
 ```yaml
@@ -108,7 +111,8 @@ paramify issues upload -f manifests/pipelines.yaml
 ```
 </details>
 
-In the TUI, press `i` on the **Paramify** tab ([recording](demo/pipeline-send.gif)).
+In the TUI, press `i` on the **Pipelines** tab ([recording](demo/pipeline-send.gif)).
+The tab is marked `beta`: its layout and keys may still change.
 
 ## 5. Watch jobs, and close cycles
 
@@ -124,7 +128,7 @@ paramify issues close <assessment-id>
 ```
 </details>
 
-The TUI's keys are `j` and `C` on the **Paramify** tab ([recording](demo/pipeline-jobs.gif)).
+The TUI's keys are `j` and `C` on the **Pipelines** tab ([recording](demo/pipeline-jobs.gif)).
 
 ## 6. Verify in Paramify
 

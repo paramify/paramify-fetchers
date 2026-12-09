@@ -36,6 +36,7 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FETCHERS = REPO_ROOT / "fetchers"
+COMPARATORS = REPO_ROOT / "comparators"
 
 # Calls that count as "told someone why this failed": ONLY a report through
 # $FETCHER_STATUS_FILE, via the shared `report_failure` helper in fetchers/_lib/.
@@ -54,7 +55,15 @@ FETCHERS = REPO_ROOT / "fetchers"
 # this tuple in the pass that renames them — see docs/fetcher_contract_guide.md,
 # step 6, which names `report_failure` as the one name.
 _PY_REPORT_NAMES = ("report_failure", "write_status")
-_SH_REPORT = re.compile(r"report_failure|FETCHER_STATUS_FILE")
+#
+# The bash scan reads one file at a time and cannot follow a call into
+# _shared/, so a wrapper that reports has to be named here. `report_failure`
+# already covers `aws_report_failures`, which contains it;
+# `aws_report_target_misconfigured` does not contain it, and its two call
+# sites in aws/iam_role_detail read as silent exits without this alternative.
+# Match on the bare verb so a sibling helper in another category's _shared/
+# is covered the day it is written.
+_SH_REPORT = re.compile(r"report_failure|report_target_misconfigured|FETCHER_STATUS_FILE")
 
 # Justified exceptions. Keep this list SHORT and cite the line that does the
 # reporting — a growing allowlist means the rule isn't working.
@@ -283,6 +292,24 @@ def test_bash_log_error_alone_is_not_a_report():
     ), "log_error with no status-file report must NOT count as reporting why"
 
 
+def test_bash_wrapper_that_reports_counts_as_reporting():
+    """A fetcher may report through a category wrapper rather than calling
+    report_failure itself. aws_report_target_misconfigured is one: it fills
+    $FETCHER_STATUS_FILE with a bad_config code. The scanner cannot see into
+    _shared/aws.sh, so the wrapper's name has to satisfy it at the call site —
+    without that, the check reads a correct fetcher as a silent exit."""
+    assert silent_bash_exits(
+        'if [ -z "$IAM_ROLE" ]; then\n'
+        '    aws_report_target_misconfigured "IAM_ROLE is not set"\n'
+        '    exit 1\nfi\n'
+    ) == []
+    assert silent_bash_exits(
+        'if [ -z "$IAM_ROLE" ]; then\n'
+        '    log_error "IAM_ROLE is not set"\n'
+        '    exit 1\nfi\n'
+    ), "a wrapper that only logs must still NOT count as reporting"
+
+
 def test_bash_checker_ignores_exit_mentioned_in_a_comment():
     assert silent_bash_exits("# only a real failure gets logged (exit 1)\nfoo\n") == []
 
@@ -292,7 +319,12 @@ def test_bash_checker_ignores_exit_mentioned_in_a_comment():
 # --------------------------------------------------------------------------- #
 
 def _fetchers(suffix: str):
-    return sorted(FETCHERS.glob(f"*/*/fetcher.{suffix}"))
+    return sorted(FETCHERS.glob(f"*/*/fetcher.{suffix}")) + sorted(COMPARATORS.glob(f"*/*/fetcher.{suffix}"))
+
+
+def _rel(path: Path) -> str:
+    """The path inside its tree (fetchers/ or comparators/), as _ALLOWED keys it."""
+    return str(path.relative_to(COMPARATORS if COMPARATORS in path.parents else FETCHERS))
 
 
 def _shared_shell_libs():
@@ -310,25 +342,25 @@ def _shared_shell_libs():
 @pytest.mark.parametrize("path", _fetchers("py"), ids=lambda p: f"{p.parent.parent.name}/{p.parent.name}")
 def test_python_fetcher_reports_why_it_failed(path):
     silent = [ln for ln in silent_python_exits(path.read_text())
-              if (str(path.relative_to(FETCHERS)), ln) not in _ALLOWED]
+              if (_rel(path), ln) not in _ALLOWED]
     assert not silent, (
         f"{path.relative_to(REPO_ROOT)} exits non-zero at line(s) {silent} without "
         "logging why.\n\nThe runner falls back to the TAIL of stderr for "
         "metadata.error, so if your last log line is an INFO message, that is what "
         "an operator sees as the failure reason (issue #24). Log the reason at "
         "error level AFTER any 'Evidence saved' line, and write it to "
-        "$FETCHER_STATUS_FILE. See docs/porting_playbook.md § 'Say why you failed'."
+        "$FETCHER_STATUS_FILE. See docs/fetcher_contract_guide.md, step 6."
     )
 
 
 @pytest.mark.parametrize("path", _fetchers("sh"), ids=lambda p: f"{p.parent.parent.name}/{p.parent.name}")
 def test_bash_fetcher_reports_why_it_failed(path):
     silent = [ln for ln in silent_bash_exits(path.read_text())
-              if (str(path.relative_to(FETCHERS)), ln) not in _ALLOWED]
+              if (_rel(path), ln) not in _ALLOWED]
     assert not silent, (
         f"{path.relative_to(REPO_ROOT)} exits non-zero at line(s) {silent} without "
         "writing to stderr. Use the log_error helper and report_failure — see "
-        "docs/porting_playbook.md § 'Say why you failed'."
+        "docs/fetcher_contract_guide.md, step 6."
     )
 
 
@@ -454,7 +486,7 @@ def test_no_fetcher_reports_through_the_old_write_status_alias():
     offenders = []
     for p in list(_fetchers("py")) + _shared_shell_libs() + list(FETCHERS.glob("*/_shared/*.py")):
         if re.search(r"\bwrite_status\b", p.read_text()):
-            offenders.append(str(p.relative_to(FETCHERS)))
+            offenders.append(_rel(p))
     assert not offenders, f"still using the removed write_status alias: {offenders}"
 
 
@@ -471,7 +503,7 @@ def test_no_fetcher_logs_the_failure_reason_twice():
     already begins "N Azure API failure(s); first: ...".
     """
     dupe = re.compile(r"logger\.error\((?:[^()]|\([^()]*\))*\)\s*\n\s*report_failure\(", re.M)
-    offenders = [str(p.relative_to(FETCHERS)) for p in _fetchers("py")
+    offenders = [_rel(p) for p in _fetchers("py")
                  if dupe.search(p.read_text())]
     assert not offenders, (
         f"these log the reason before report_failure, which logs it again: {offenders}"

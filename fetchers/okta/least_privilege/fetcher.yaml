@@ -16,8 +16,11 @@ output:
 secrets:
 - name: api_token
   env: OKTA_API_TOKEN
+  description: >-
+    Okta SSWS API token created by a read-only admin (Security → API → Tokens).
 - name: org_url
   env: OKTA_ORG_URL
+  description: Okta org base URL, no trailing slash (e.g. https://your-org.okta.com).
 
 config_schema:
   known_super_admins:
@@ -32,4 +35,4 @@ ksis:
 evidence_set:
   reference_id: EVD-OKTA-KSI-IAM-05
   name: Okta Least Privilege
-  instructions: 'Script: okta_least_privilege.py. Uses Okta APIs to identify admins and summarize privileged access. Output: okta_least_privilege.json'
+  instructions: 'Script: okta/least_privilege/fetcher.py. Uses Okta APIs to identify admins and summarize privileged access. Output: okta_least_privilege.json'

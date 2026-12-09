@@ -34,7 +34,9 @@ from azure_common import (  # noqa: E402
     vnet_id_of,
     write_evidence,
 )
-from azure_rest import int_config  # noqa: E402
+from azure_rest import int_config, target_subscription_scope  # noqa: E402
+from resource_exclusions import ResourceExclusions, taken_out  # noqa: E402
+from scope_exclusions import excluded_item  # noqa: E402
 
 logger = logging.getLogger("azure_vnet_egress_routing")
 
@@ -54,6 +56,7 @@ BYPASSABLE_PATHS = ("appliance", "blackhole", "gateway", "other")
 THREAT_INTEL_STRICTNESS = {"Off": 0, "Alert": 1, "Deny": 2}
 SEARCH_LIMIT_ENV = "VIRTUAL_HUB_SEARCH_MAX_SUBSCRIPTIONS"
 DEFAULT_SEARCH_LIMIT = 50
+EXCLUSION_KINDS = ("virtual_network", "subnet", "route_table", "network_interface", "azure_firewall", "virtual_hub")
 
 
 # --- projection: the only code here that touches an azure-mgmt model ---
@@ -534,6 +537,13 @@ def policy_threat_intel_mode(policy_id: str, policies_by_id: dict):
     return (mode if resolved or mode == "Deny" else None), resolved
 
 
+def routed_workload_subnets(firewall_id, subnets: list[dict]) -> int:
+    key = arm_id_key(firewall_id)
+    return sum(
+        1 for s in subnets if not s["platform_subnet"] and key in {arm_id_key(i) for i in s["appliance_firewall_ids"]}
+    )
+
+
 def firewall_record(firewall: dict, policies_by_id: dict, subnets: list[dict]) -> dict:
     policy_id = firewall.get("firewall_policy_id")
     policy = policies_by_id.get(arm_id_key(policy_id)) if policy_id else None
@@ -542,7 +552,6 @@ def firewall_record(firewall: dict, policies_by_id: dict, subnets: list[dict]) -
     ips = {c["private_ip_address"] for c in configs if c.get("private_ip_address")}
     if firewall.get("hub_private_ip_address"):
         ips.add(firewall["hub_private_ip_address"])
-    key = arm_id_key(firewall.get("id"))
     return {
         "id": firewall.get("id"),
         "name": firewall.get("name"),
@@ -563,10 +572,7 @@ def firewall_record(firewall: dict, policies_by_id: dict, subnets: list[dict]) -
         "policy_intrusion_detection_mode": policy.get("intrusion_detection_mode") if policy else None,
         "policy_sku_tier": policy.get("sku_tier") if policy else None,
         "effective_threat_intel_mode": chain_mode if policy_id else firewall.get("threat_intel_mode"),
-        "routed_workload_subnets": sum(
-            1 for s in subnets
-            if not s["platform_subnet"] and key in {arm_id_key(i) for i in s["appliance_firewall_ids"]}
-        ),
+        "routed_workload_subnets": routed_workload_subnets(firewall.get("id"), subnets),
     }
 
 
@@ -675,6 +681,50 @@ def unresolved_spokes(vnets: list[dict], peers_by_vnet: dict, hubs: list[dict]) 
     return spokes
 
 
+def split_network_interfaces(nics: list[dict], exclusions: ResourceExclusions) -> tuple[list[dict], list[dict]]:
+    """A NIC leaves scope when a pattern matches it or one of its subnets (and so that subnet's virtual network)."""
+    kept, excluded = exclusions.split(nics, "network_interface")
+    in_scope = []
+    for nic in kept:
+        matches = [(pattern, s) for s in nic["subnet_ids"]
+                   if exclusions and taken_out(pattern := exclusions.match(s))]
+        if not matches:
+            in_scope.append(nic)
+            continue
+        pattern, subnet_id = matches[0]
+        excluded.append(excluded_item(
+            "network_interface", nic["name"], pattern, "subnet_matched", id=nic["id"],
+            resource_group=nic["resource_group"], location=nic["location"], matched_id=subnet_id))
+    return in_scope, excluded
+
+
+def recount_in_scope_subnets(vnets, subnets, tables, firewalls, excluded: list[dict]) -> None:
+    """Subnet counts on in-scope records leave excluded subnets out; a route table's subnet_ids still lists them."""
+    out = {arm_id_key(e["id"]) for e in excluded if e["kind"] == "subnet"}
+    if not out:
+        return
+    for vnet in vnets:
+        vnet["subnet_count"] -= sum(1 for s in out if vnet_id_of(s) == arm_id_key(vnet["id"]))
+    for table in tables:
+        table["associated"] = any(arm_id_key(s) not in out for s in table["subnet_ids"])
+    for firewall in firewalls:
+        firewall["routed_workload_subnets"] = routed_workload_subnets(firewall["id"], subnets)
+
+
+def split_records(exclusions: ResourceExclusions, vnets, subnets, tables, nics, firewalls, hubs) -> tuple:
+    """Each collection's in-scope records, then every excluded entry; a subnet follows its virtual network's id."""
+    kept, excluded = [], []
+    for kind, records in zip(EXCLUSION_KINDS, (vnets, subnets, tables, nics, firewalls, hubs)):
+        if kind == "network_interface":
+            records, out = split_network_interfaces(records, exclusions)
+        else:
+            records, out = exclusions.split(records, kind)
+        kept.append(records)
+        excluded += out
+    recount_in_scope_subnets(kept[0], kept[1], kept[2], kept[4], excluded)
+    return (*kept, excluded)
+
+
 # --- collection (lazy azure imports) ---
 
 def new_hub_search() -> dict:
@@ -741,7 +791,10 @@ def collect(subscription_id, cred, collector: Collector):
     """VNets, peerings, route tables, NICs, Azure Firewalls and policies, and Virtual WAN hub routing."""
     from azure.mgmt.network import NetworkManagementClient
 
+    strict = target_subscription_scope() is not None
     search = new_hub_search()
+    if strict:
+        search.update(read_scope="target_subscription", cross_subscription_search_skipped=True)
     client = collector.guard(
         "network.NetworkManagementClient (init)",
         lambda: NetworkManagementClient(
@@ -804,7 +857,7 @@ def collect(subscription_id, cred, collector: Collector):
     # A spoke's hub often lives in a separate connectivity subscription; look in every other one this credential sees.
     unresolved = unresolved_spokes(vnets, peers_by_vnet, hubs)
     search["spokes_needing_search"] = len(unresolved)
-    if unresolved:
+    if unresolved and not strict:
         others = _attempt(
             search, "subscription.subscriptions.list",
             lambda: [s for s in enabled_subscription_ids(cred) if s.lower() != subscription_id.lower()], [],
@@ -826,6 +879,7 @@ def main() -> int:
     )
     logging.getLogger("azure").setLevel(logging.WARNING)
     load_dotenv()
+    target_subscription_scope()
 
     output_dir = Path(os.environ.get("EVIDENCE_DIR", "./evidence"))
     collector = Collector(logger)
@@ -854,6 +908,34 @@ def main() -> int:
         )
 
     vnets, subnets, tables, nics, firewalls, hubs = build_records(*raw)
+    # Egress paths and appliance owners were resolved against every record, so in-scope verdicts hold.
+    exclusions = ResourceExclusions.from_env()
+    exclusions.record_invalid(collector)
+    vnets, subnets, tables, nics, firewalls, hubs, excluded = split_records(
+        exclusions, vnets, subnets, tables, nics, firewalls, hubs
+    )
+    unread_ops = (
+        "network.NetworkManagementClient (init)", "network.virtual_networks.list_all", "network.route_tables.list_all",
+        "network.network_interfaces.list_all", "network.azure_firewalls.list_all", "network.firewall_policies.list_all",
+        "network.virtual_hubs.list",
+    )
+    if not (subscription_id and cred is not None) or any(f["operation"].startswith(unread_ops) for f in collector.failures):
+        exclusions.mark_unread()
+    exclusions.warn_unmatched(logger)
+
+    def read(*operations):
+        operations += ("network.NetworkManagementClient (init)",)
+        return bool(subscription_id and cred is not None) and not any(
+            f["operation"].startswith(operations) for f in collector.failures)
+
+    vnets_read = read("network.virtual_networks.list_all")
+    counts = {
+        "virtual_networks": len(vnets) if vnets_read else None, "subnets": len(subnets) if vnets_read else None,
+        "route_tables": len(tables) if read("network.route_tables.list_all") else None,
+        "network_interfaces": len(nics) if read("network.network_interfaces.list_all") else None,
+        "azure_firewalls": len(firewalls) if read("network.azure_firewalls.list_all") else None,
+        "virtual_hubs": len(hubs) if read("network.virtual_hubs.list") else None,
+    }
     evidence = build_payload(
         subscription_id=subscription_id,
         subscription_source=sub["subscription_source"],
@@ -867,10 +949,12 @@ def main() -> int:
             "virtual_hubs": hubs,
             "virtual_hub_search": search,
             "provider_registration_status": registration,
+            "excluded": excluded,
         },
         summary={
             **summarize(vnets, subnets, tables, nics, firewalls, hubs),
             "provider_registration_status": registration,
+            **exclusions.summary(excluded, EXCLUSION_KINDS, counts),
         },
     )
 
