@@ -1,9 +1,9 @@
 name: aws_aoag_health
-version: 0.1.0
-description: Downloads SQL Server Always On Availability Group state CSV files from S3 and combines them into a single JSON evidence file showing AOAG replica health per node.
+version: 0.2.0
+description: Downloads SQL Server Always On Availability Group state CSV files from S3 and summarises replica sync health, unsynchronized databases, and suspended replicas across all configured nodes.
 category: aws
 
-supports_targets: true
+supports_targets: false
 
 runtime:
   type: python
@@ -12,19 +12,6 @@ runtime:
 output:
   type: json
   path: aws_aoag_health.json
-  aggregation: per_target
-
-target_schema:
-  region:
-    type: string
-    required: false
-    env: AWS_DEFAULT_REGION
-    description: Optional. AWS region; falls back to the ambient region when omitted.
-  profile:
-    type: string
-    required: false
-    env: AWS_PROFILE
-    description: Optional. AWS named profile; falls back to the ambient identity (IRSA / instance role / SSO / env) when omitted.
 
 secrets: []
 
@@ -35,11 +22,12 @@ config_schema:
     env: AOAG_S3_PATHS
     description: >-
       Comma-separated list of S3 URIs (s3://bucket/key) for the AOAG state CSV
-      files to download. The ambient AWS identity must have s3:GetObject on each
-      path. Example:
+      files to download — one per SQL node. The ambient AWS identity must have
+      s3:GetObject on each path. Example:
       s3://my-bucket/AOAG-Health/node1_AOAG_State.csv,s3://my-bucket/AOAG-Health/node2_AOAG_State.csv
 
-ksis: []
+ksis:
+  - KSI-CNA-OFA
 
 evidence_set:
   reference_id: EVD-AWS-AOAG-HEALTH
@@ -50,6 +38,6 @@ evidence_set:
     Access: Read-only AWS credentials with s3:GetObject on the configured S3 paths. The fetcher uses the ambient identity (IRSA, instance role, SSO, or env) — no long-lived keys required. No write permissions are used.
 
     Commands Executed:
-    - aws s3 cp <s3_uri> — downloads each AOAG state CSV from S3; one call per path in AOAG_S3_PATHS
+    - s3:GetObject <s3_uri> — downloads each AOAG state CSV from S3 via boto3; one call per path in AOAG_S3_PATHS
 
-    Output: aws_aoag_health.json — combined JSON with a summary (total_files, total_rows) and a files array, each entry containing the S3 path, row count, column names, and parsed rows from the AOAG state CSV.
+    Output: aws_aoag_health.json — combined JSON with metadata (partial_failure, api_failures), a summary (configured_paths, total_files, total_rows, unhealthy_sync_health, unsynchronized_rows, suspended_rows), and a files array with each node's parsed rows (AG_Name, Replica, DatabaseName, SyncState, SyncHealth, IsSuspended), last_modified timestamp, and age_hours.

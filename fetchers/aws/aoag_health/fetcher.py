@@ -2,7 +2,10 @@
 """AWS AOAG Health: download SQL Server Always On Availability Group state CSVs from S3.
 
 Reads one or more S3 URIs (comma-separated in AOAG_S3_PATHS), downloads each CSV
-using the ambient AWS identity, parses it, and writes a combined JSON evidence file.
+using the ambient AWS identity, parses it, and writes a combined JSON evidence file
+with per-replica sync health counts.
+
+Expected CSV columns: AG_Name, Replica, DatabaseName, SyncState, SyncHealth, IsSuspended
 
 Output: $EVIDENCE_DIR/aws_aoag_health.json
 Required env: AOAG_S3_PATHS (comma-separated s3:// URIs)
@@ -12,15 +15,18 @@ Optional env: AWS_PROFILE, AWS_DEFAULT_REGION
 from __future__ import annotations
 
 import csv
+import io
 import json
 import logging
 import os
 import re
-import subprocess
 import sys
-import tempfile
+from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 
+import boto3
+from botocore.exceptions import ClientError, NoCredentialsError, NoRegionError
 from dotenv import load_dotenv
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "_lib"))
@@ -29,89 +35,175 @@ from fetcher_status import report_failure  # noqa: E402
 NAME = "aws_aoag_health"
 logger = logging.getLogger(NAME)
 
-ERROR_CODES = (
-    (r"ExpiredToken|InvalidClientTokenId|UnrecognizedClientException|Unable to locate credentials"
-     r"|The security token included in the request is (expired|invalid)|NoCredentialProviders",
-     "auth_failed"),
-    (r"AccessDenied|not authorized|403 Forbidden",
-     "not_authorized"),
-    (r"Throttling|ThrottlingException|SlowDown|Rate exceeded",
-     "rate_limited"),
-    (r"Could not connect|EndpointConnectionError|ConnectTimeoutError|ReadTimeoutError|50[34]",
-     "target_unreachable"),
-    (r"NoSuchKey|NoSuchBucket|InvalidBucketName|InvalidURI|Invalid S3 URI|ProfileNotFound|NoRegionError",
-     "bad_config"),
-)
+HEALTHY_SYNC_HEALTH = {"HEALTHY"}
+SYNCHRONIZED_SYNC_STATES = {"SYNCHRONIZED", "SYNCHRONIZING"}
+TRUTHY = {"1", "true", "yes"}
 
 
-def classify(stderr: str) -> str:
-    for pattern, code in ERROR_CODES:
-        if re.search(pattern, stderr, re.I):
-            return code
+def _classify(error_code: str, http_status: int) -> str:
+    if http_status == 403 or error_code in ("AccessDenied", "Forbidden"):
+        return "not_authorized"
+    if http_status == 404 or error_code in ("NoSuchKey", "NoSuchBucket"):
+        return "bad_config"
+    if http_status >= 500:
+        return "target_unreachable"
+    if re.search(r"ExpiredToken|InvalidClientTokenId|UnrecognizedClientException"
+                 r"|Unable to locate credentials|NoCredentialProviders", error_code, re.I):
+        return "auth_failed"
+    if re.search(r"Throttling|ThrottlingException|SlowDown", error_code, re.I):
+        return "rate_limited"
     return "partial_failure"
 
 
-def download(s3_uri: str, dest: Path) -> None:
-    env = {**os.environ}
-    result = subprocess.run(
-        ["aws", "s3", "cp", s3_uri, str(dest)],
-        capture_output=True, text=True, env=env,
+def _parse_uri(uri: str) -> tuple[str, str]:
+    m = re.fullmatch(r"s3://([^/]+)/(.+)", uri)
+    if not m:
+        raise ValueError(f"not a valid s3:// URI: {uri!r}")
+    return m.group(1), m.group(2)
+
+
+def _fetch_object(s3_client: Any, bucket: str, key: str) -> tuple[str, datetime]:
+    response = s3_client.get_object(Bucket=bucket, Key=key)
+    body = response["Body"].read().decode("utf-8-sig")
+    last_modified: datetime = response["LastModified"]
+    return body, last_modified
+
+
+def _parse_csv(body: str) -> tuple[list[dict], list[str]]:
+    reader = csv.DictReader(io.StringIO(body))
+    rows = list(reader)
+    return rows, list(reader.fieldnames or [])
+
+
+def _health_summary(rows: list[dict]) -> dict:
+    unhealthy_sync_health = sum(
+        1 for r in rows if r.get("SyncHealth", "").strip().upper() not in HEALTHY_SYNC_HEALTH
     )
-    if result.returncode != 0:
-        raise RuntimeError(f"{s3_uri}: {result.stderr.strip()}", result.stderr)
-    logger.info("Downloaded %s", s3_uri)
+    unsynchronized = sum(
+        1 for r in rows if r.get("SyncState", "").strip().upper() not in SYNCHRONIZED_SYNC_STATES
+    )
+    suspended = sum(
+        1 for r in rows if r.get("IsSuspended", "").strip().lower() in TRUTHY
+    )
+    return {
+        "unhealthy_sync_health": unhealthy_sync_health,
+        "unsynchronized_rows": unsynchronized,
+        "suspended_rows": suspended,
+    }
 
 
-def parse_csv(path: Path) -> tuple[list[dict], list[str]]:
-    with open(path, newline="", encoding="utf-8-sig") as fh:
-        reader = csv.DictReader(fh)
-        rows = list(reader)
-        return rows, list(reader.fieldnames or [])
-
-
-def collect(output_dir: Path) -> None:
+def collect(output_dir: Path) -> bool:
     raw_paths = os.environ.get("AOAG_S3_PATHS", "").strip()
     if not raw_paths:
-        report_failure("AOAG_S3_PATHS is not set — provide a comma-separated list of S3 URIs", "bad_config")
-        raise SystemExit(1)
+        report_failure("AOAG_S3_PATHS is not set — provide a comma-separated list of s3:// URIs", "bad_config")
+        return False
 
-    s3_uris = [p.strip() for p in raw_paths.split(",") if p.strip()]
-    if not all(u.startswith("s3://") for u in s3_uris):
-        report_failure("Every path in AOAG_S3_PATHS must be an s3:// URI", "bad_config")
-        raise SystemExit(1)
+    uris = [p.strip() for p in raw_paths.split(",") if p.strip()]
+    invalid = [u for u in uris if not u.startswith("s3://")]
+    if invalid:
+        report_failure(f"paths must be s3:// URIs, got: {', '.join(invalid)}", "bad_config")
+        return False
 
-    failures: list[str] = []
+    profile = os.environ.get("AWS_PROFILE")
+    session = boto3.Session(profile_name=profile) if profile else boto3.Session()
+    s3 = session.client("s3")
+
+    now = datetime.now(tz=timezone.utc)
     files: list[dict] = []
+    api_failures: list[dict] = []
     total_rows = 0
+    total_unhealthy = 0
+    total_unsynchronized = 0
+    total_suspended = 0
 
-    with tempfile.TemporaryDirectory(prefix=f"{NAME}_") as tmp:
-        for i, uri in enumerate(s3_uris):
-            dest = Path(tmp) / f"file_{i}.csv"
-            try:
-                download(uri, dest)
-                rows, columns = parse_csv(dest)
-                files.append({"path": uri, "row_count": len(rows), "columns": columns, "rows": rows})
-                total_rows += len(rows)
-            except RuntimeError as exc:
-                args = exc.args
-                stderr = args[1] if len(args) > 1 else str(args[0])
-                code = classify(stderr)
-                msg = f"aws s3 cp {uri} failed ({code}): {stderr[:200]}"
-                logger.error(msg)
-                failures.append(msg)
-                report_failure(msg, code)
+    for uri in uris:
+        try:
+            bucket, key = _parse_uri(uri)
+        except ValueError as e:
+            msg = str(e)
+            api_failures.append({"operation": f"parse {uri}", "type": "bad_config", "message": msg})
+            report_failure(msg, "bad_config")
+            files.append({"path": uri, "status": "unread", "error": msg,
+                          "row_count": None, "columns": None, "rows": None,
+                          "last_modified": None, "age_hours": None})
+            continue
 
-    output = {
-        "summary": {"total_files": len(files), "total_rows": total_rows},
+        try:
+            body, last_modified = _fetch_object(s3, bucket, key)
+        except ClientError as exc:
+            code = exc.response["Error"]["Code"]
+            status = exc.response["ResponseMetadata"]["HTTPStatusCode"]
+            failure_type = _classify(code, status)
+            msg = f"aws s3 get-object s3://{bucket}/{key} failed ({code}, HTTP {status})"
+            logger.error(msg)
+            api_failures.append({"operation": f"s3:GetObject s3://{bucket}/{key}",
+                                  "type": failure_type, "message": msg})
+            files.append({"path": uri, "status": "unread", "error": msg,
+                          "row_count": None, "columns": None, "rows": None,
+                          "last_modified": None, "age_hours": None})
+            continue
+        except (NoCredentialsError, NoRegionError) as exc:
+            failure_type = "auth_failed" if isinstance(exc, NoCredentialsError) else "bad_config"
+            msg = str(exc)
+            api_failures.append({"operation": f"s3:GetObject s3://{bucket}/{key}",
+                                  "type": failure_type, "message": msg})
+            report_failure(msg, failure_type)
+            files.append({"path": uri, "status": "unread", "error": msg,
+                          "row_count": None, "columns": None, "rows": None,
+                          "last_modified": None, "age_hours": None})
+            continue
+
+        rows, columns = _parse_csv(body)
+        health = _health_summary(rows)
+        age_hours = round((now - last_modified).total_seconds() / 3600, 1)
+
+        total_rows += len(rows)
+        total_unhealthy += health["unhealthy_sync_health"]
+        total_unsynchronized += health["unsynchronized_rows"]
+        total_suspended += health["suspended_rows"]
+
+        files.append({
+            "path": uri,
+            "status": "ok",
+            "last_modified": last_modified.isoformat(),
+            "age_hours": age_hours,
+            "row_count": len(rows),
+            "columns": columns,
+            "rows": rows,
+            **health,
+        })
+        logger.info("Downloaded %s (%d rows, age %.1fh)", uri, len(rows), age_hours)
+
+    partial = len(api_failures) > 0
+    files_ok = sum(1 for f in files if f["status"] == "ok")
+
+    output: dict[str, Any] = {
+        "metadata": {
+            "partial_failure": partial,
+            "api_failures": api_failures,
+        },
+        "summary": {
+            "configured_paths": len(uris),
+            "total_files": files_ok if not partial else None,
+            "total_rows": total_rows if not partial else None,
+            "unhealthy_sync_health": total_unhealthy if not partial else None,
+            "unsynchronized_rows": total_unsynchronized if not partial else None,
+            "suspended_rows": total_suspended if not partial else None,
+        },
         "files": files,
     }
+
     output_dir.mkdir(parents=True, exist_ok=True)
     out_path = output_dir / f"{NAME}.json"
     out_path.write_text(json.dumps(output, indent=2))
-    logger.info("Evidence saved to %s (%d file(s), %d row(s))", out_path, len(files), total_rows)
+    logger.info("Evidence saved to %s (%d/%d file(s), %d row(s))",
+                out_path, files_ok, len(uris), total_rows)
 
-    if failures:
-        raise SystemExit(1)
+    if partial:
+        combined = "; ".join(f["message"] for f in api_failures)
+        report_failure(combined, api_failures[0]["type"])
+
+    return not partial
 
 
 def main() -> int:
@@ -121,13 +213,11 @@ def main() -> int:
     )
     load_dotenv()
     try:
-        collect(Path(os.environ.get("EVIDENCE_DIR", "./evidence")))
-    except SystemExit as e:
-        return int(e.code or 0)
+        ok = collect(Path(os.environ.get("EVIDENCE_DIR", "./evidence")))
     except OSError as e:
         report_failure(f"could not write evidence file: {e}", "internal_error")
         return 1
-    return 0
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":

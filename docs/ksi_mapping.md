@@ -70,7 +70,7 @@ python tools/gen_ksi_mapping.py
 
 > Machine-based information resources are persistently reviewed to ensure they are appropriately optimized for high availability and rapid recovery.
 
-*28 fetchers:* [`aws_auto_scaling_high_availability`](../fetchers/aws/auto_scaling_high_availability), [`aws_backup_recovery_high_availability`](../fetchers/aws/backup_recovery_high_availability), [`aws_cloudwatch_high_availability`](../fetchers/aws/cloudwatch_high_availability), [`aws_database_high_availability`](../fetchers/aws/database_high_availability), [`aws_ec2_instance_inventory`](../fetchers/aws/ec2_instance_inventory), [`aws_efs_high_availability`](../fetchers/aws/efs_high_availability), [`aws_eks_high_availability`](../fetchers/aws/eks_high_availability), [`aws_global_accelerator_ha`](../fetchers/aws/global_accelerator_ha), [`aws_load_balancer_high_availability`](../fetchers/aws/load_balancer_high_availability), [`aws_network_resilience_high_availability`](../fetchers/aws/network_resilience_high_availability), [`aws_route53_high_availability`](../fetchers/aws/route53_high_availability), [`azure_aks_cluster_configuration`](../fetchers/azure/aks_cluster_configuration), [`azure_app_service_plans`](../fetchers/azure/app_service_plans), [`azure_backup_vault_protection`](../fetchers/azure/backup_vault_protection), [`azure_cosmosdb_configuration`](../fetchers/azure/cosmosdb_configuration), [`azure_data_services_configuration`](../fetchers/azure/data_services_configuration), [`azure_endpoint_availability`](../fetchers/azure/endpoint_availability), [`azure_front_door_origins`](../fetchers/azure/front_door_origins), [`azure_managed_redis_configuration`](../fetchers/azure/managed_redis_configuration), [`azure_mysql_configuration`](../fetchers/azure/mysql_configuration), [`azure_postgresql_configuration`](../fetchers/azure/postgresql_configuration), [`azure_redis_cache_configuration`](../fetchers/azure/redis_cache_configuration), [`azure_sql_managed_instance_backups`](../fetchers/azure/sql_managed_instance_backups), [`azure_storage_encryption_status`](../fetchers/azure/storage_encryption_status), [`azure_vpn_gateway_configuration`](../fetchers/azure/vpn_gateway_configuration), [`azure_zone_redundancy`](../fetchers/azure/zone_redundancy), [`betterstack_public_status_page`](../fetchers/betterstack/public_status_page), [`kubernetes_workload_resilience`](../fetchers/kubernetes/workload_resilience)
+*29 fetchers:* [`aws_aoag_health`](../fetchers/aws/aoag_health), [`aws_auto_scaling_high_availability`](../fetchers/aws/auto_scaling_high_availability), [`aws_backup_recovery_high_availability`](../fetchers/aws/backup_recovery_high_availability), [`aws_cloudwatch_high_availability`](../fetchers/aws/cloudwatch_high_availability), [`aws_database_high_availability`](../fetchers/aws/database_high_availability), [`aws_ec2_instance_inventory`](../fetchers/aws/ec2_instance_inventory), [`aws_efs_high_availability`](../fetchers/aws/efs_high_availability), [`aws_eks_high_availability`](../fetchers/aws/eks_high_availability), [`aws_global_accelerator_ha`](../fetchers/aws/global_accelerator_ha), [`aws_load_balancer_high_availability`](../fetchers/aws/load_balancer_high_availability), [`aws_network_resilience_high_availability`](../fetchers/aws/network_resilience_high_availability), [`aws_route53_high_availability`](../fetchers/aws/route53_high_availability), [`azure_aks_cluster_configuration`](../fetchers/azure/aks_cluster_configuration), [`azure_app_service_plans`](../fetchers/azure/app_service_plans), [`azure_backup_vault_protection`](../fetchers/azure/backup_vault_protection), [`azure_cosmosdb_configuration`](../fetchers/azure/cosmosdb_configuration), [`azure_data_services_configuration`](../fetchers/azure/data_services_configuration), [`azure_endpoint_availability`](../fetchers/azure/endpoint_availability), [`azure_front_door_origins`](../fetchers/azure/front_door_origins), [`azure_managed_redis_configuration`](../fetchers/azure/managed_redis_configuration), [`azure_mysql_configuration`](../fetchers/azure/mysql_configuration), [`azure_postgresql_configuration`](../fetchers/azure/postgresql_configuration), [`azure_redis_cache_configuration`](../fetchers/azure/redis_cache_configuration), [`azure_sql_managed_instance_backups`](../fetchers/azure/sql_managed_instance_backups), [`azure_storage_encryption_status`](../fetchers/azure/storage_encryption_status), [`azure_vpn_gateway_configuration`](../fetchers/azure/vpn_gateway_configuration), [`azure_zone_redundancy`](../fetchers/azure/zone_redundancy), [`betterstack_public_status_page`](../fetchers/betterstack/public_status_page), [`kubernetes_workload_resilience`](../fetchers/kubernetes/workload_resilience)
 
 #### `KSI-CNA-RNT` — Restricting Network Traffic
 
@@ -418,7 +418,7 @@ python tools/gen_ksi_mapping.py
 
 ## By fetcher
 
-361 of 392 fetchers carry a mapping.
+362 of 393 fetchers carry a mapping.
 
 ### alertmanager  (1)
 
@@ -426,12 +426,13 @@ python tools/gen_ksi_mapping.py
 |---|---|
 | [`alertmanager_alert_delivery`](../fetchers/alertmanager/alert_delivery) | `KSI-INR-RIR`, `KSI-MLA-OSM` |
 
-### aws  (92)
+### aws  (93)
 
 | Fetcher | Indicators |
 |---|---|
 | [`aws_access_analyzer_findings`](../fetchers/aws/access_analyzer_findings) | `KSI-IAM-ELP` |
 | [`aws_acm_certificate_status`](../fetchers/aws/acm_certificate_status) | `KSI-SVC-ASM` |
+| [`aws_aoag_health`](../fetchers/aws/aoag_health) | `KSI-CNA-OFA` |
 | [`aws_apigateway_tls_enforcement`](../fetchers/aws/apigateway_tls_enforcement) | `KSI-SVC-SIN` |
 | [`aws_athena_encryption_status`](../fetchers/aws/athena_encryption_status) | `KSI-SVC-SIN` |
 | [`aws_auto_scaling_high_availability`](../fetchers/aws/auto_scaling_high_availability) | `KSI-CNA-OFA` |
