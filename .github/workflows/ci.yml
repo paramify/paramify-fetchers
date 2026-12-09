@@ -147,8 +147,9 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
       # tui extra: the CLI/TUI parity test reads the TUI source, and importing
-      # the CLI must stay clean with textual installed.
-      - run: python -m pip install -e ".[dev,tui]"
+      # the CLI must stay clean with textual installed. The Kubernetes extra
+      # is needed by the offline Runtime Snapshot SDK contract tests.
+      - run: python -m pip install -e ".[dev,tui,kubernetes]"
       # Includes tests/test_contracts.py — the schema contract gate over every
       # fetcher.yaml and _categories/*.yaml. `-n auto` (pytest-xdist) spreads the
       # suite over the runner's cores: serial it took over 4 minutes. A test that
