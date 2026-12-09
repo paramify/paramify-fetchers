@@ -18,7 +18,7 @@ import yaml
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SERVICENOW = REPO_ROOT / "fetchers" / "servicenow"
-FETCHERS = ("cases", "changes")
+FETCHERS = ("cases", "changes", "cmdb_summary")
 URL = "https://example.servicenowservices.com/api/x_scope/app/records"
 
 sys.path.insert(0, str(SERVICENOW / "_shared"))

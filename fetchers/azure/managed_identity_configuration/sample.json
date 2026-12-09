@@ -1,0 +1,253 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "azure_managed_identity_configuration",
+  "fetcher_version": "0.2.0",
+  "source": "live",
+  "captured_on": "2026-12-05",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.system_assigned_identities[]",
+      "records": 2,
+      "fields": {
+        "graph_app_roles": 0,
+        "has_broad_role": 2,
+        "has_privileged_graph_role": 2,
+        "has_subscription_or_higher_role": 2,
+        "kind": 2,
+        "principal_id": 2,
+        "resource_group": 2,
+        "resource_id": 2,
+        "resource_name": 2,
+        "resource_type": 2,
+        "role_assignments": 1,
+        "role_can_grant_access": 2,
+        "role_can_read_keys": 2,
+        "role_full_control": 2,
+        "role_full_data_access": 2
+      }
+    },
+    {
+      "path": "results.system_assigned_identities[].role_assignments[]",
+      "records": 1,
+      "fields": {
+        "broad_role": 1,
+        "can_grant_access": 1,
+        "can_read_keys": 1,
+        "condition": 0,
+        "full_control": 1,
+        "full_data_access": 1,
+        "principal_id": 1,
+        "role_definition_id": 1,
+        "role_name": 1,
+        "role_resolved": 1,
+        "scope": 1,
+        "scope_level": 1
+      }
+    },
+    {
+      "path": "results.user_assigned_identities[]",
+      "records": 21,
+      "fields": {
+        "attached_resources": 4,
+        "client_id": 21,
+        "federated_credentials": 16,
+        "graph_app_roles": 0,
+        "has_broad_role": 21,
+        "has_privileged_graph_role": 21,
+        "has_subscription_or_higher_role": 21,
+        "id": 21,
+        "isolation_scope": 21,
+        "kind": 21,
+        "location": 21,
+        "name": 21,
+        "principal_id": 21,
+        "resource_group": 21,
+        "role_assignments": 15,
+        "role_can_grant_access": 21,
+        "role_can_read_keys": 21,
+        "role_full_control": 21,
+        "role_full_data_access": 21,
+        "tags": 21
+      }
+    },
+    {
+      "path": "results.user_assigned_identities[].attached_resources[]",
+      "records": 10,
+      "fields": {
+        "resource_id": 10,
+        "resource_type": 10
+      }
+    },
+    {
+      "path": "results.user_assigned_identities[].federated_credentials[]",
+      "records": 18,
+      "fields": {
+        "audiences": 18,
+        "broad_subject": 18,
+        "claims_matching_expression": 0,
+        "github_subject_kind": 2,
+        "issuer": 18,
+        "issuer_kind": 18,
+        "name": 18,
+        "nonstandard_audience": 18,
+        "subject": 18
+      }
+    },
+    {
+      "path": "results.user_assigned_identities[].role_assignments[]",
+      "records": 28,
+      "fields": {
+        "broad_role": 28,
+        "can_grant_access": 28,
+        "can_read_keys": 28,
+        "condition": 0,
+        "full_control": 28,
+        "full_data_access": 28,
+        "principal_id": 28,
+        "role_definition_id": 28,
+        "role_name": 28,
+        "role_resolved": 28,
+        "scope": 28,
+        "scope_level": 28
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "datetime": "2026-12-05T05:58:40Z",
+      "environment": "staging",
+      "partial_failure": false,
+      "subscription_id": "00000000-0000-4000-8000-111111111111",
+      "subscription_source": "target"
+    },
+    "results": {
+      "excluded": [],
+      "provider_registration_status": "registered",
+      "system_assigned_identities": [
+        {
+          "graph_app_roles": [],
+          "has_broad_role": false,
+          "has_privileged_graph_role": false,
+          "has_subscription_or_higher_role": false,
+          "kind": "system_assigned",
+          "principal_id": "00000000-0000-4000-8000-222222222222",
+          "resource_group": "staging-example-operations",
+          "resource_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-operations/providers/Microsoft.Logic/workflows/staging-alerts-slack",
+          "resource_name": "staging-alerts-slack",
+          "resource_type": "microsoft.logic/workflows",
+          "role_assignments": [
+            {
+              "broad_role": false,
+              "can_grant_access": false,
+              "can_read_keys": false,
+              "condition": null,
+              "full_control": false,
+              "full_data_access": false,
+              "principal_id": "00000000-0000-4000-8000-222222222222",
+              "role_definition_id": "/subscriptions/00000000-0000-4000-8000-111111111111/providers/Microsoft.Authorization/roleDefinitions/00000000-0000-4000-8000-333333333333",
+              "role_name": "Key Vault Secrets User",
+              "role_resolved": true,
+              "scope": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-operations/providers/Microsoft.KeyVault/vaults/alertsexample/secrets/slack-workflow-url",
+              "scope_level": "resource"
+            }
+          ],
+          "role_can_grant_access": false,
+          "role_can_read_keys": false,
+          "role_full_control": false,
+          "role_full_data_access": false
+        }
+      ],
+      "user_assigned_identities": [
+        {
+          "attached_resources": [
+            {
+              "resource_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-tier3-rg/providers/Microsoft.ContainerService/managedClusters/example",
+              "resource_type": "microsoft.containerservice/managedclusters"
+            }
+          ],
+          "client_id": "00000000-0000-4000-8000-444444444444",
+          "federated_credentials": [],
+          "graph_app_roles": [],
+          "has_broad_role": true,
+          "has_privileged_graph_role": false,
+          "has_subscription_or_higher_role": false,
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourcegroups/staging-example-tier3-rg/providers/Microsoft.ManagedIdentity/userAssignedIdentities/example-aks-identity",
+          "isolation_scope": "None",
+          "kind": "user_assigned",
+          "location": "usgovarizona",
+          "name": "example-aks-identity",
+          "principal_id": "00000000-0000-4000-8000-555555555555",
+          "resource_group": "staging-example-tier3-rg",
+          "role_assignments": [
+            {
+              "broad_role": true,
+              "can_grant_access": false,
+              "can_read_keys": true,
+              "condition": null,
+              "full_control": true,
+              "full_data_access": false,
+              "principal_id": "00000000-0000-4000-8000-555555555555",
+              "role_definition_id": "/subscriptions/00000000-0000-4000-8000-111111111111/providers/Microsoft.Authorization/roleDefinitions/00000000-0000-4000-8000-666666666666",
+              "role_name": "Contributor",
+              "role_resolved": true,
+              "scope": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/MC_staging-example-tier3-rg_example_usgovarizona",
+              "scope_level": "resource_group"
+            }
+          ],
+          "role_can_grant_access": false,
+          "role_can_read_keys": true,
+          "role_full_control": true,
+          "role_full_data_access": false,
+          "tags": {
+            "App": "example",
+            "Component": "example-workload",
+            "DeploymentType": "example",
+            "Owner": "example-example"
+          }
+        }
+      ]
+    },
+    "summary": {
+      "excluded_system_assigned_identities": 0,
+      "excluded_user_assigned_identities": 0,
+      "federated_credentials_broad_subject": 0,
+      "federated_credentials_by_issuer_kind": {
+        "github_actions": 2,
+        "other": 16
+      },
+      "federated_credentials_nonstandard_audience": 0,
+      "federated_only_identities_with_roles": 12,
+      "graph_access": "read",
+      "identities_can_grant_access": 0,
+      "identities_can_read_keys": 1,
+      "identities_full_control": 1,
+      "identities_full_data_access": 1,
+      "identities_graph_roles_unknown": 0,
+      "identities_role_assignments_unknown": 0,
+      "identities_with_broad_role": 1,
+      "identities_with_graph_roles": 0,
+      "identities_with_privileged_graph_roles": 0,
+      "identities_with_subscription_or_higher_role": 0,
+      "identities_without_role_assignments": 7,
+      "in_scope_system_assigned_identities": 2,
+      "in_scope_user_assigned_identities": 21,
+      "provider_registration_status": "registered",
+      "resource_exclusion_patterns": [],
+      "resource_exclusion_patterns_unmatched": [],
+      "role_assignments_unresolved_role": 0,
+      "system_assigned_identities_by_resource_type": {
+        "microsoft.compute/virtualmachines": 1,
+        "microsoft.logic/workflows": 1
+      },
+      "total_federated_credentials": 18,
+      "total_identities": 23,
+      "total_system_assigned_identities": 2,
+      "total_user_assigned_identities": 21,
+      "unattached_identities_with_roles": 1,
+      "user_assigned_identities_no_resource_attached": 17,
+      "user_assigned_identities_with_federated_credentials": 16
+    }
+  }
+}

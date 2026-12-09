@@ -1,0 +1,176 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "azure_bastion_configuration",
+  "fetcher_version": "0.1.0",
+  "source": "live",
+  "captured_on": "2026-12-07",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.bastion_hosts[]",
+      "records": 1,
+      "fields": {
+        "copy_paste_disabled": 1,
+        "dns_name": 1,
+        "file_copy_enabled": 1,
+        "id": 1,
+        "ip_allowlist_rules": 1,
+        "ip_connect_enabled": 1,
+        "kerberos_enabled": 1,
+        "location": 1,
+        "logs": 1,
+        "name": 1,
+        "native_client_tunneling_enabled": 1,
+        "private_only": 0,
+        "provisioning_state": 1,
+        "public_ip_ids": 1,
+        "resource_group": 1,
+        "scale_units": 1,
+        "session_recording_enabled": 0,
+        "shareable_links_enabled": 1,
+        "sku": 1,
+        "subnet_has_nsg": 1,
+        "subnet_id": 1,
+        "subnet_nsg_id": 0,
+        "subnet_read": 1,
+        "virtual_network_id": 1,
+        "zones": 0
+      }
+    },
+    {
+      "path": "results.bastion_hosts[].logs.destinations[]",
+      "records": 1,
+      "fields": {
+        "audit_logs": 1,
+        "kind": 1,
+        "setting": 1,
+        "target_id": 1
+      }
+    },
+    {
+      "path": "results.virtual_machines[]",
+      "records": 1,
+      "fields": {
+        "bastion_path": 1,
+        "id": 1,
+        "location": 1,
+        "name": 1,
+        "network_interfaces_read": 1,
+        "public_ip_ids": 0,
+        "reached_by_bastions": 1,
+        "resource_group": 1,
+        "virtual_network_ids": 1
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "datetime": "2026-12-07T02:06:41Z",
+      "environment": "staging",
+      "partial_failure": false,
+      "subscription_id": "00000000-0000-4000-8000-111111111111",
+      "subscription_source": "target"
+    },
+    "results": {
+      "bastion_hosts": [
+        {
+          "copy_paste_disabled": false,
+          "dns_name": "bst-00000000-0000-4000-8000-222222222222.bastion.usgovcloudapi.net",
+          "file_copy_enabled": false,
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-hub/providers/Microsoft.Network/bastionHosts/bastionHost",
+          "ip_allowlist_rules": 0,
+          "ip_connect_enabled": false,
+          "kerberos_enabled": false,
+          "location": "usgovarizona",
+          "logs": {
+            "audit_logs_exported": true,
+            "destinations": [
+              {
+                "audit_logs": true,
+                "kind": "log_analytics",
+                "setting": "bastionHost-audit-diagnostics",
+                "target_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-operations/providers/Microsoft.OperationalInsights/workspaces/example"
+              }
+            ],
+            "diagnostic_settings_read": true
+          },
+          "name": "bastionHost",
+          "native_client_tunneling_enabled": true,
+          "private_only": null,
+          "provisioning_state": "Succeeded",
+          "public_ip_ids": [
+            "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-hub/providers/Microsoft.Network/publicIPAddresses/bastionHostPublicIPAddress"
+          ],
+          "resource_group": "staging-example-hub",
+          "scale_units": 2,
+          "session_recording_enabled": null,
+          "shareable_links_enabled": false,
+          "sku": "standard",
+          "subnet_has_nsg": false,
+          "subnet_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-hub/providers/Microsoft.Network/virtualNetworks/hub-vnet/subnets/AzureBastionSubnet",
+          "subnet_nsg_id": null,
+          "subnet_read": true,
+          "virtual_network_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourcegroups/staging-example-hub/providers/microsoft.network/virtualnetworks/hub-vnet",
+          "zones": []
+        }
+      ],
+      "excluded": [],
+      "peered_subscriptions": {},
+      "read_scope": "target_subscription",
+      "virtual_machines": [
+        {
+          "bastion_path": "in_vnet",
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/STAGING-example-HUB/providers/Microsoft.Compute/virtualMachines/jumpboxLinuxVm",
+          "location": "usgovarizona",
+          "name": "jumpboxLinuxVm",
+          "network_interfaces_read": true,
+          "public_ip_ids": [],
+          "reached_by_bastions": [
+            "bastionHost"
+          ],
+          "resource_group": "STAGING-example-HUB",
+          "virtual_network_ids": [
+            "/subscriptions/00000000-0000-4000-8000-111111111111/resourcegroups/staging-example-hub/providers/microsoft.network/virtualnetworks/hub-vnet"
+          ]
+        }
+      ]
+    },
+    "summary": {
+      "bastion_hosts": 1,
+      "bastion_hosts_by_sku": {
+        "standard": 1
+      },
+      "bastion_hosts_exporting_audit_logs": 1,
+      "bastion_hosts_private_only": 0,
+      "bastion_hosts_read": true,
+      "bastion_hosts_with_copy_paste_disabled": 0,
+      "bastion_hosts_with_file_copy": 0,
+      "bastion_hosts_with_ip_allowlist": 0,
+      "bastion_hosts_with_ip_connect": 0,
+      "bastion_hosts_with_kerberos": 0,
+      "bastion_hosts_with_native_client_tunneling": 1,
+      "bastion_hosts_with_public_ip": 1,
+      "bastion_hosts_with_session_recording": 0,
+      "bastion_hosts_with_shareable_links": 0,
+      "bastion_hosts_with_subnet_nsg": 0,
+      "bastion_hosts_without_audit_log_export": 0,
+      "bastion_hosts_without_subnet_nsg": 1,
+      "bastion_path_percentage": 100,
+      "excluded_bastion_hosts": 0,
+      "excluded_virtual_machines": 0,
+      "in_scope_bastion_hosts": 1,
+      "in_scope_virtual_machines": 1,
+      "resource_exclusion_patterns": [],
+      "resource_exclusion_patterns_unmatched": [],
+      "virtual_machines": 1,
+      "virtual_machines_read": true,
+      "virtual_machines_with_bastion_in_vnet": 1,
+      "virtual_machines_with_bastion_via_peering": 0,
+      "virtual_machines_with_public_ip": 0,
+      "virtual_machines_with_unknown_bastion_path": 0,
+      "virtual_machines_without_bastion_path": 0,
+      "virtual_networks_with_bastion": 1
+    }
+  }
+}

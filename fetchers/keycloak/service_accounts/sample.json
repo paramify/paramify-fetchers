@@ -1,0 +1,93 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "keycloak_service_accounts",
+  "fetcher_version": "0.1.0",
+  "source": "live",
+  "captured_on": "2026-12-07",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.service_accounts[]",
+      "records": 8,
+      "fields": {
+        "admin_roles": 8,
+        "authenticator": 8,
+        "authenticator_recognized": 8,
+        "client_id": 8,
+        "enabled": 8,
+        "other_flows": 0,
+        "owned": 8,
+        "owner": 6,
+        "privileged": 8,
+        "realm_admin": 8,
+        "realm_roles": 5,
+        "rotated_secret_present": 6,
+        "secret_age_days": 2,
+        "secret_created": 2,
+        "secret_expires": 0,
+        "secret_over_max_age": 0,
+        "shared_secret": 6
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "base_url": "example-base-url",
+      "datetime": "2026-12-07T12:57:22Z",
+      "partial_failure": false,
+      "realm": "example"
+    },
+    "results": {
+      "service_accounts": [
+        {
+          "admin_roles": [
+            "create-client",
+            "impersonation",
+            "manage-authorization"
+          ],
+          "authenticator": "client-secret",
+          "authenticator_recognized": true,
+          "client_id": "example-opentofu-client",
+          "enabled": false,
+          "other_flows": [],
+          "owned": false,
+          "owner": null,
+          "privileged": true,
+          "realm_admin": true,
+          "realm_roles": [],
+          "rotated_secret_present": false,
+          "secret_age_days": 69.7,
+          "secret_created": "2026-09-28T19:13:24Z",
+          "secret_expires": null,
+          "secret_over_max_age": null,
+          "shared_secret": true
+        }
+      ]
+    },
+    "summary": {
+      "clients_read": true,
+      "clients_total": 19,
+      "confidential_clients": 12,
+      "max_secret_age_days": null,
+      "oldest_service_account_secret_days": 51.9,
+      "owner_attribute": "evidence-owner",
+      "privileged_service_accounts": 2,
+      "service_account_clients": 6,
+      "service_account_clients_disabled": 2,
+      "service_account_secrets_age_unknown": 4,
+      "service_account_secrets_expiring": 0,
+      "service_account_secrets_over_max_age": null,
+      "service_accounts_by_authenticator": {
+        "client-kubernetes-secret": 1,
+        "client-secret": 5
+      },
+      "service_accounts_unrecognized_authenticator": 1,
+      "service_accounts_using_key_or_certificate": 0,
+      "service_accounts_using_shared_secret": 5,
+      "service_accounts_with_other_flows": 0,
+      "service_accounts_with_realm_admin": 0,
+      "service_accounts_without_owner": 0
+    }
+  }
+}

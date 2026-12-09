@@ -1,0 +1,115 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "kubernetes_workload_resilience",
+  "fetcher_version": "0.1.0",
+  "source": "live",
+  "captured_on": "2026-12-05",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.workloads[]",
+      "records": 44,
+      "fields": {
+        "autoscaled": 44,
+        "containers_without_liveness_probe": 13,
+        "containers_without_readiness_probe": 6,
+        "effective_min_replicas": 44,
+        "kind": 44,
+        "pdb_blocks_disruption": 44,
+        "pdbs": 13,
+        "ready_pod_zones": 44,
+        "ready_pods": 44,
+        "ready_pods_unattributed": 44,
+        "ready_pods_without_zone": 44,
+        "replicas": 44,
+        "workload": 44,
+        "zone_spread_configured": 44
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "datetime": "2026-12-05T06:12:20Z",
+      "partial_failure": false
+    },
+    "results": {
+      "excluded_namespaces": [
+        "kube-node-lease",
+        "kube-public",
+        "kube-system"
+      ],
+      "workloads": [
+        {
+          "autoscaled": false,
+          "containers_without_liveness_probe": [
+            "prom-exporter",
+            "reloader"
+          ],
+          "containers_without_readiness_probe": [
+            "prom-exporter",
+            "reloader"
+          ],
+          "effective_min_replicas": 1,
+          "kind": "StatefulSet",
+          "pdb_blocks_disruption": false,
+          "pdbs": [
+            "nats"
+          ],
+          "ready_pod_zones": [
+            "0"
+          ],
+          "ready_pods": 1,
+          "ready_pods_unattributed": 0,
+          "ready_pods_without_zone": 0,
+          "replicas": 1,
+          "workload": "example/StatefulSet/nats",
+          "zone_spread_configured": false
+        }
+      ],
+      "zone_label": "topology.kubernetes.io/zone"
+    },
+    "summary": {
+      "nodes_without_zone": [],
+      "workloads": 44,
+      "workloads_autoscaled": 5,
+      "workloads_ready_pod_zones_unknown": [],
+      "workloads_ready_pods_in_one_zone": [
+        "example/Deployment/example-cas",
+        "example/Deployment/example-controlplane",
+        "ctlog-system/Deployment/ctlog"
+      ],
+      "workloads_scaled_to_zero": 0,
+      "workloads_single_replica": 19,
+      "workloads_single_replica_names": [
+        "authservice/Deployment/authservice",
+        "example/StatefulSet/nats",
+        "external-secrets/Deployment/external-secrets"
+      ],
+      "workloads_with_pdb_blocking_drains": [],
+      "workloads_with_pdb_effect_unknown": [],
+      "workloads_without_liveness_probe": [
+        "example/StatefulSet/nats",
+        "istio-admin-gateway/Deployment/admin-ingressgateway",
+        "istio-egress-ambient/Deployment/egress-waypoint"
+      ],
+      "workloads_without_pdb": [
+        "example/Deployment/example-cas",
+        "example/Deployment/example-controlplane",
+        "ctlog-system/Deployment/ctlog"
+      ],
+      "workloads_without_readiness_probe": [
+        "example/StatefulSet/nats",
+        "istio-admin-gateway/Deployment/admin-ingressgateway",
+        "istio-tenant-gateway/Deployment/tenant-ingressgateway"
+      ],
+      "workloads_without_ready_pods": [],
+      "workloads_without_zone_spread_config": [
+        "example/Deployment/example-cas",
+        "example/Deployment/example-controlplane",
+        "ctlog-system/Deployment/ctlog"
+      ],
+      "zones": 1
+    }
+  }
+}

@@ -172,6 +172,8 @@ REGIONAL = [
                  "repositories[].{id: repositoryName, name: repositoryName, "
                  "scan_on_push: imageScanningConfiguration.scanOnPush}",
                  fields=["scan_on_push"]),
+    aws_resource("codecommit_repository", "CodeCommit repository", "codecommit list-repositories",
+                 "repositories[].{id: repositoryName, name: repositoryName}"),
     aws_resource("emr_cluster", "EMR cluster", "emr list-clusters",
                  "Clusters[].{id: Id, name: Name, state: Status.State}", "--active",
                  fields=["state"]),

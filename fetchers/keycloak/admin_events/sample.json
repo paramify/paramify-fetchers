@@ -1,0 +1,100 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "keycloak_admin_events",
+  "fetcher_version": "0.1.0",
+  "source": "live",
+  "captured_on": "2026-12-03",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.admin_events[]",
+      "records": 36,
+      "fields": {
+        "acting_client_id": 36,
+        "operation": 36,
+        "privileged": 36,
+        "resource_type": 36,
+        "time": 36,
+        "user_disabled": 36
+      }
+    },
+    {
+      "path": "results.login_events[]",
+      "records": 11,
+      "fields": {
+        "client_id": 11,
+        "error": 0,
+        "time": 11,
+        "type": 11
+      }
+    },
+    {
+      "path": "summary.admin_operations{}",
+      "records": 9,
+      "fields": {}
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "base_url": "example-base-url",
+      "datetime": "2026-12-03T18:36:26Z",
+      "partial_failure": false,
+      "realm": "example"
+    },
+    "results": {
+      "admin_events": [
+        {
+          "acting_client_id": "00000000-0000-4000-8000-111111111111",
+          "operation": "UPDATE",
+          "privileged": true,
+          "resource_type": "CLIENT",
+          "time": "2026-12-03T15:57:12Z",
+          "user_disabled": false
+        }
+      ],
+      "login_events": [
+        {
+          "client_id": "example-admin",
+          "error": null,
+          "time": "2026-12-03T18:36:07Z",
+          "type": "CLIENT_LOGIN"
+        }
+      ],
+      "window_end": "2026-12-03T18:36:26Z",
+      "window_start": "2026-11-26T18:36:26Z"
+    },
+    "summary": {
+      "admin_events": 36,
+      "admin_events_details_enabled": true,
+      "admin_events_storage_enabled": true,
+      "admin_operations": {
+        "ACTION USER": 4,
+        "CREATE GROUP": 1,
+        "CREATE GROUP_MEMBERSHIP": 7
+      },
+      "admin_privileged_changes": 15,
+      "collector_token_requests": 2,
+      "credential_resets": 4,
+      "hours_since_newest_admin_event": 2.7,
+      "hours_since_newest_login_event": 0.2,
+      "lockouts": 0,
+      "login_event_types": {
+        "CLIENT_LOGIN": 9,
+        "CODE_TO_TOKEN": 1,
+        "LOGIN": 1
+      },
+      "login_events": 11,
+      "login_events_storage_enabled": true,
+      "logins_blocked": 0,
+      "logins_failed": 0,
+      "logins_succeeded": 1,
+      "lookback_days": 7,
+      "newest_admin_event": "2026-12-03T15:57:12Z",
+      "newest_login_event": "2026-12-03T18:22:21Z",
+      "role_grants": 0,
+      "users_created": 2,
+      "users_disabled": 0
+    }
+  }
+}

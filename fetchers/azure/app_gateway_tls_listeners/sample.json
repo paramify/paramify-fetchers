@@ -1,0 +1,155 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "azure_app_gateway_tls_listeners",
+  "fetcher_version": "0.2.0",
+  "source": "live",
+  "captured_on": "2026-12-07",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.application_gateways[]",
+      "records": 1,
+      "fields": {
+        "default_predefined_ssl_policy": 1,
+        "enable_fips": 0,
+        "id": 1,
+        "listener_count": 1,
+        "location": 1,
+        "name": 1,
+        "operational_state": 1,
+        "plaintext_listener_count": 1,
+        "provisioning_state": 1,
+        "resource_group": 1,
+        "sku_name": 1,
+        "sku_tier": 1,
+        "ssl_policy": 1,
+        "ssl_profiles": 0
+      }
+    },
+    {
+      "path": "results.listeners[]",
+      "records": 3,
+      "fields": {
+        "cipher_suites": 0,
+        "effective_min_tls_version": 3,
+        "frontend_ip_configuration": 3,
+        "frontend_type": 3,
+        "gateway_id": 3,
+        "gateway_name": 3,
+        "gateway_operational_state": 3,
+        "host_names": 3,
+        "id": 3,
+        "layer": 3,
+        "name": 3,
+        "port": 3,
+        "protocol": 3,
+        "redirect_only": 3,
+        "redirect_target_https": 0,
+        "routing_rules": 3,
+        "secure_transport": 3,
+        "ssl_certificate": 3,
+        "ssl_profile": 0,
+        "tls_policy_name": 3,
+        "tls_policy_source": 3,
+        "tls_policy_type": 3
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "datetime": "2026-12-07T02:17:21Z",
+      "environment": "staging",
+      "partial_failure": false,
+      "subscription_id": "00000000-0000-4000-8000-111111111111",
+      "subscription_source": "target"
+    },
+    "results": {
+      "application_gateways": [
+        {
+          "default_predefined_ssl_policy": "AppGwSslPolicy20220101",
+          "enable_fips": null,
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-tier3-rg/providers/Microsoft.Network/applicationGateways/staging-application-gateway",
+          "listener_count": 3,
+          "location": "usgovarizona",
+          "name": "staging-application-gateway",
+          "operational_state": "Running",
+          "plaintext_listener_count": 0,
+          "provisioning_state": "Succeeded",
+          "resource_group": "staging-example-tier3-rg",
+          "sku_name": "WAF_v2",
+          "sku_tier": "WAF_v2",
+          "ssl_policy": {
+            "cipher_suites": [],
+            "disabled_ssl_protocols": [],
+            "min_protocol_version": null,
+            "policy_name": "AppGwSslPolicy20220101S",
+            "policy_type": "Predefined"
+          },
+          "ssl_profiles": []
+        }
+      ],
+      "completeness": {
+        "listed": 1,
+        "match": true,
+        "recounted": false,
+        "resource_graph_count": 1
+      },
+      "excluded": [],
+      "listeners": [
+        {
+          "cipher_suites": [],
+          "effective_min_tls_version": "TLSv1_2",
+          "frontend_ip_configuration": "public",
+          "frontend_type": "public",
+          "gateway_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-tier3-rg/providers/Microsoft.Network/applicationGateways/staging-application-gateway",
+          "gateway_name": "staging-application-gateway",
+          "gateway_operational_state": "Running",
+          "host_names": [
+            "example.example.us"
+          ],
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-tier3-rg/providers/Microsoft.Network/applicationGateways/staging-application-gateway/httpListeners/example",
+          "layer": "L7",
+          "name": "example",
+          "port": 443,
+          "protocol": "Https",
+          "redirect_only": false,
+          "redirect_target_https": null,
+          "routing_rules": [
+            "example"
+          ],
+          "secure_transport": true,
+          "ssl_certificate": "tenant",
+          "ssl_profile": null,
+          "tls_policy_name": "AppGwSslPolicy20220101S",
+          "tls_policy_source": "gateway",
+          "tls_policy_type": "Predefined"
+        }
+      ],
+      "provider_registration_status": "registered"
+    },
+    "summary": {
+      "completeness_match": true,
+      "encrypted_listeners": 3,
+      "excluded_application_gateways": 0,
+      "gateways_fips_disabled": 0,
+      "gateways_fips_enabled": 0,
+      "gateways_fips_not_reported": 1,
+      "http_redirect_only_listeners": 0,
+      "in_scope_application_gateways": 1,
+      "in_scope_listeners": 3,
+      "l4_listeners": 0,
+      "l7_listeners": 3,
+      "listeners_below_tls12": 0,
+      "listeners_tls_version_unknown": 0,
+      "plaintext_listeners": 0,
+      "provider_registration_status": "registered",
+      "public_plaintext_listeners": 0,
+      "resource_exclusion_patterns": [],
+      "resource_exclusion_patterns_unmatched": [],
+      "running_application_gateways": 1,
+      "total_application_gateways": 1,
+      "total_listeners": 3
+    }
+  }
+}

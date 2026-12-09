@@ -1,5 +1,5 @@
 name: okta_authenticators
-version: 0.1.0
+version: 0.1.1
 description: FedRAMP evidence. Collects Okta FIDO2 authenticator configuration, application policies, enrollment policies, and policy-simulation results.
 category: okta
 
