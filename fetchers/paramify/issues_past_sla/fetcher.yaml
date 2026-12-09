@@ -1,0 +1,152 @@
+name: paramify_issues_past_sla
+version: 0.1.0
+description: >-
+  Open Paramify issues measured against the remediation timeline for their
+  severity, computed from each issue's detection date rather than from the due
+  date stored on the issue.
+category: paramify
+
+supports_targets: true
+
+target_schema:
+  project_id:
+    type: string
+    required: true
+    env: PARAMIFY_PROJECT_ID
+    description: Paramify program (project) UUID. One target per program; from GET /projects.
+  program_name:
+    type: string
+    required: false
+    env: PARAMIFY_PROGRAM_NAME
+    description: >-
+      Human-readable program name from the Paramify workspace. Used for the
+      evidence filename; falls back to the project UUID when absent.
+      `paramify programs target` fills this in.
+
+runtime:
+  type: python
+  entry: fetcher.py
+  timeout: 600
+
+output:
+  type: json
+  path: paramify_issues_past_sla.json
+  aggregation: per_target
+
+secrets:
+  - name: api_token
+    env: PARAMIFY_API_TOKEN
+    description: >-
+      Paramify API key (Settings -> API Keys) with read access to the program's
+      issues and deviations.
+
+config_schema:
+  sla_days_critical:
+    type: integer
+    default: 2
+    env: PARAMIFY_SLA_DAYS_CRITICAL
+    description: Days from detection to remediation allowed for the critical bucket.
+  sla_days_high:
+    type: integer
+    default: 30
+    env: PARAMIFY_SLA_DAYS_HIGH
+    description: Days from detection to remediation allowed for the high bucket.
+  sla_days_moderate:
+    type: integer
+    default: 90
+    env: PARAMIFY_SLA_DAYS_MODERATE
+    description: Days from detection to remediation allowed for the moderate bucket.
+  sla_days_low:
+    type: integer
+    default: 180
+    env: PARAMIFY_SLA_DAYS_LOW
+    description: Days from detection to remediation allowed for the low bucket.
+  level_map:
+    type: string
+    default: CRITICAL=critical,HIGH=high,MODERATE=moderate,LOW=low
+    env: PARAMIFY_SLA_LEVEL_MAP
+    description: >-
+      Comma-separated LEVEL=bucket pairs mapping the risk levels the API returns
+      onto the four SLA buckets. A level the map does not name (CHILL, say) is
+      reported with a null SLA due date and counted under unmapped_levels, never
+      dropped and never recorded as meeting the timeline.
+  due_date_sla_sources:
+    type: string
+    required: false
+    env: PARAMIFY_SLA_DUE_DATE_SOURCES
+    description: >-
+      Comma-separated values of an issue's dueDateSource that mean the stored due
+      date was set by the policy engine rather than by hand. A stored due date
+      later than the computed SLA due date counts as a mismatch unless its source
+      is named here, so leaving this empty flags every hand-set extension.
+  as_of:
+    type: string
+    required: false
+    env: PARAMIFY_SLA_AS_OF
+    description: >-
+      ISO instant the SLA due dates are compared against. Defaults to run time;
+      set it to re-run an audit's "as of" date.
+
+evidence_set:
+  reference_id: EVD-PARAMIFY-ISSUES-PAST-SLA
+  name: Paramify Issues Past Remediation SLA
+  instructions: |
+    Script: paramify/issues_past_sla/fetcher.py
+
+    Access: Paramify REST API bearer token with read scope on the program's issues and deviations. Read-only; the fetcher makes no write call.
+
+    Commands Executed:
+    - GET /issues?projectId=(program) — every issue in the program, each with its status, risk level, stored due date, deviations and observations
+
+    Output: paramify_issues_past_sla_<program>.json — one row per open issue holding its POA&M id, risk level, type, detection date and which field that date came from, the SLA days for its level, the SLA due date computed from the two, the stored due date and its source, whether a deviation has been accepted, whether it is past SLA and by how many days, and whether the stored due date sits past the SLA due date. An issue whose level is not in the level map, or that carries no usable detection date, records a null SLA due date and a null past_sla rather than a passing one, and the run reports how many such issues there were.
+
+    Summary fields:
+
+    Is any open issue past the remediation timeline for its severity?
+    - total_open_issues — Open issues read for the program
+    - past_sla — Open issues past the SLA due date computed from detection date and level, not counting those with an accepted deviation
+    - past_sla_critical_high — Of those, the ones in the critical and high buckets, which is the count that should be zero
+    - past_sla_by_bucket — Past-SLA issues by SLA bucket:
+      - critical (past the critical timeline)
+      - high (past the high timeline)
+      - moderate (past the moderate timeline)
+      - low (past the low timeline)
+      - unmapped (level is not in the level map, so no timeline could be applied)
+    - open_by_bucket — All open issues by SLA bucket:
+      - critical (level maps to the critical bucket)
+      - high (level maps to the high bucket)
+      - moderate (level maps to the moderate bucket)
+      - low (level maps to the low bucket)
+      - unmapped (level is not in the level map)
+
+    Can a hand-set due date hide an overdue issue?
+    - due_date_mismatch — Open issues whose stored due date is later than the SLA due date and whose due date source is not one of the policy sources
+    - due_date_mismatch_by_bucket — Those issues by SLA bucket:
+      - critical (stored due date pushed past the critical timeline)
+      - high (stored due date pushed past the high timeline)
+      - moderate (stored due date pushed past the moderate timeline)
+      - low (stored due date pushed past the low timeline)
+      - unmapped (level is not in the level map, so no timeline could be applied)
+
+    What could not be measured, and what was deliberately allowed?
+    - sla_not_determined — Open issues with no SLA due date, because the level is unmapped or no detection date could be established; their past_sla is null, not false
+    - unmapped_levels — The risk levels seen that the level map does not name
+    - accepted_deviation — Open issues with an accepted deviation, which are excluded from past_sla
+    - detected_at_sources — Where each issue's detection date came from:
+      - observation (the earliest non-closure observation's created time)
+      - issue_created_at (the issue's own created time, used when it has no usable observation)
+      - unavailable (neither was readable, so no SLA due date was computed)
+
+    What was the run measured against, and did it read everything?
+    - as_of — The instant the SLA due dates were compared against
+    - sla_days — The remediation timeline in days applied to each bucket:
+      - critical (days allowed from detection for the critical bucket)
+      - high (days allowed from detection for the high bucket)
+      - moderate (days allowed from detection for the moderate bucket)
+      - low (days allowed from detection for the low bucket)
+    - collection — Whether the run read every issue:
+      - status (success when the read succeeded and returned every issue the API reported, failed otherwise)
+      - apiFailures (one entry per failed or short read, with its query, type and message)
+
+ksis:
+  - KSI-SVC-EIS
