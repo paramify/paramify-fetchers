@@ -91,8 +91,9 @@ def run_fetcher(
     own profile cannot reach the run.
     """
     script = REPO_ROOT / "fetchers" / "aws" / fetcher / "fetcher.sh"
+    tmp_path.mkdir(parents=True, exist_ok=True)
     bin_dir = tmp_path / "bin"
-    bin_dir.mkdir(exist_ok=True)
+    bin_dir.mkdir(parents=True, exist_ok=True)
     exe = bin_dir / "aws"
     exe.write_text(_FAKE_AWS)
     exe.chmod(0o755)
