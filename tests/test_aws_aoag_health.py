@@ -16,6 +16,9 @@ from pathlib import Path
 
 import pytest
 
+# boto3 is in the optional "aws" extra, which the CI test job does not install.
+pytest.importorskip("boto3")
+
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location(
     "aoag_health_fetcher", ROOT / "fetchers/aws/aoag_health/fetcher.py"
