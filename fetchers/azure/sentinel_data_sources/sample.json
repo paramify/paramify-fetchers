@@ -1,0 +1,240 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "azure_sentinel_data_sources",
+  "fetcher_version": "0.4.1",
+  "source": "live",
+  "captured_on": "2026-12-07",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.workspaces[]",
+      "records": 1,
+      "fields": {
+        "alert_products": 1,
+        "connector_health": 0,
+        "connectors": 1,
+        "connectors_configured_without_data": 0,
+        "connectors_connected": 0,
+        "connectors_not_connected": 0,
+        "connectors_quiet": 0,
+        "connectors_total": 1,
+        "connectors_unhealthy": 1,
+        "data_connectors": 1,
+        "data_connectors_total": 1,
+        "health_monitoring": 1,
+        "id": 1,
+        "ingestion_window_days": 1,
+        "location": 1,
+        "name": 1,
+        "non_source_tables": 1,
+        "notes": 1,
+        "resource_group": 1,
+        "retention_in_days": 1,
+        "sentinel_onboarded": 1,
+        "source_tables": 1,
+        "sources_ingesting": 1,
+        "tables": 1,
+        "tables_not_measured": 0,
+        "tables_search_failed": 0,
+        "tables_searched": 0
+      }
+    },
+    {
+      "path": "results.workspaces[].alert_products[]",
+      "records": 1,
+      "fields": {
+        "counts_as_source": 1,
+        "last_ingested": 1,
+        "product": 1,
+        "records": 1
+      }
+    },
+    {
+      "path": "results.workspaces[].connectors[]",
+      "records": 5,
+      "fields": {
+        "alert_only": 5,
+        "connected": 3,
+        "connections": 2,
+        "data_types": 5,
+        "definition": 5,
+        "health_status": 0,
+        "id": 5,
+        "last_data_received": 0,
+        "title": 3
+      }
+    },
+    {
+      "path": "results.workspaces[].connectors[].data_types[]",
+      "records": 7,
+      "fields": {
+        "last_data_received": 0,
+        "name": 7,
+        "native_last_data_query": 7,
+        "native_last_data_query_length": 7,
+        "native_last_data_query_sha256": 7,
+        "query_execution": 7,
+        "table": 7
+      }
+    },
+    {
+      "path": "results.workspaces[].data_connectors[]",
+      "records": 2,
+      "fields": {
+        "data_types": 2,
+        "enabled_data_types": 2,
+        "is_active": 0,
+        "kind": 2,
+        "name": 2,
+        "seen_in": 2,
+        "subscription_id": 1,
+        "tenant_id": 1
+      }
+    },
+    {
+      "path": "results.workspaces[].tables[]",
+      "records": 28,
+      "fields": {
+        "counts_as_source": 28,
+        "lake_data_start": 0,
+        "last_ingested": 28,
+        "plan": 28,
+        "records": 28,
+        "table": 28
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "datetime": "2026-12-07T02:07:03Z",
+      "environment": "staging",
+      "partial_failure": false,
+      "subscription_id": "00000000-0000-4000-8000-111111111111",
+      "subscription_source": "target"
+    },
+    "results": {
+      "excluded": [],
+      "read_scope": "target_subscription",
+      "workspace_filter": null,
+      "workspaces": [
+        {
+          "alert_products": [
+            {
+              "counts_as_source": false,
+              "last_ingested": "2026-12-07T01:51:12.4790943Z",
+              "product": "Azure Sentinel",
+              "records": 860
+            }
+          ],
+          "connector_health": [],
+          "connectors": [
+            {
+              "alert_only": false,
+              "connected": null,
+              "connections": [],
+              "data_types": [
+                {
+                  "last_data_received": null,
+                  "name": "ThreatIntelIndicators",
+                  "native_last_data_query": "ThreatIntelIndicators | where SourceSystem !in (\"SecurityGraph\", \"Azure Sentinel\", \"Microsoft Sentinel\") \n            | summarize Time = max(TimeGenerated)\n            | where isnotempty(Time)",
+                  "native_last_data_query_length": 192,
+                  "native_last_data_query_sha256": "0000000000000000000000000000000000000000000000000000000000000001",
+                  "query_execution": "not_executed_scope_unverified",
+                  "table": "ThreatIntelIndicators"
+                }
+              ],
+              "definition": "content_hub",
+              "health_status": null,
+              "id": "ThreatIntelligenceTaxii",
+              "last_data_received": null,
+              "title": "Threat intelligence - TAXII"
+            }
+          ],
+          "connectors_configured_without_data": null,
+          "connectors_connected": null,
+          "connectors_not_connected": null,
+          "connectors_quiet": null,
+          "connectors_total": 5,
+          "connectors_unhealthy": 0,
+          "data_connectors": [
+            {
+              "data_types": {
+                "alerts": "enabled"
+              },
+              "enabled_data_types": [
+                "alerts"
+              ],
+              "is_active": null,
+              "kind": "AzureSecurityCenter",
+              "name": "00000000-0000-4000-8000-222222222222",
+              "seen_in": [
+                "stable",
+                "preview"
+              ],
+              "subscription_id": "00000000-0000-4000-8000-111111111111",
+              "tenant_id": null
+            }
+          ],
+          "data_connectors_total": 2,
+          "health_monitoring": true,
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-operations/providers/Microsoft.OperationalInsights/workspaces/example",
+          "ingestion_window_days": 14,
+          "location": "usgovarizona",
+          "name": "example",
+          "non_source_tables": [
+            "Anomalies",
+            "LAQueryLogs",
+            "SecurityIncident"
+          ],
+          "notes": [
+            "last-data query for ThreatIntelligenceTaxii is not executed: source-supplied query scope is unverified; its value stays unmeasured",
+            "last-data query for ThreatIntelligenceUploadIndicatorsAPI is not executed: source-supplied query scope is unverified; its value stays unmeasured"
+          ],
+          "resource_group": "staging-example-operations",
+          "retention_in_days": 30,
+          "sentinel_onboarded": true,
+          "source_tables": [
+            "AGWAccessLogs",
+            "AGWFirewallLogs",
+            "AKSAuditAdmin"
+          ],
+          "sources_ingesting": 21,
+          "tables": [
+            {
+              "counts_as_source": true,
+              "lake_data_start": null,
+              "last_ingested": "2026-12-07T02:03:16Z",
+              "plan": "Analytics",
+              "records": 5107,
+              "table": "AGWAccessLogs"
+            }
+          ],
+          "tables_not_measured": [],
+          "tables_search_failed": [],
+          "tables_searched": []
+        }
+      ],
+      "workspaces_without_sentinel": []
+    },
+    "summary": {
+      "basic_logs_lookback_hours": 0,
+      "connectors_configured_without_data": null,
+      "connectors_connected": null,
+      "connectors_not_connected": null,
+      "connectors_quiet": null,
+      "connectors_unhealthy": 0,
+      "data_connectors_total": 2,
+      "excluded_workspaces": 0,
+      "in_scope_workspaces": 1,
+      "min_sources_ingesting": 21,
+      "resource_exclusion_patterns": [],
+      "resource_exclusion_patterns_unmatched": [],
+      "workspaces_collected": 1,
+      "workspaces_with_2plus_sources": 1,
+      "workspaces_with_health_monitoring": 1,
+      "workspaces_with_no_sources": 0,
+      "workspaces_without_sentinel": 0
+    }
+  }
+}

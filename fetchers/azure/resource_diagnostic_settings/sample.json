@@ -1,0 +1,284 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "azure_resource_diagnostic_settings",
+  "fetcher_version": "0.4.1",
+  "source": "live",
+  "captured_on": "2026-12-07",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.log_analytics_destinations[]",
+      "records": 1,
+      "fields": {
+        "all_tables_queried": 1,
+        "approved": 0,
+        "customer_id": 1,
+        "error": 0,
+        "name": 1,
+        "non_analytics_tables": 0,
+        "resources_exporting": 1,
+        "resources_with_records": 1,
+        "status": 1,
+        "table_errors": 0,
+        "unqueried_tables": 0,
+        "workspace_id": 1
+      }
+    },
+    {
+      "path": "results.resources[]",
+      "records": 383,
+      "fields": {
+        "audit_log_categories": 67,
+        "captured_log_categories": 32,
+        "captures_all_audit_categories": 67,
+        "destination_types": 32,
+        "diagnostic_settings": 32,
+        "emits_resource_logs": 383,
+        "has_enabled_log_setting": 101,
+        "id": 383,
+        "ingested_in_window": 32,
+        "kind": 29,
+        "last_ingested": 27,
+        "location": 383,
+        "log_analytics_ingestion": 32,
+        "log_categories": 101,
+        "metric_categories": 158,
+        "name": 383,
+        "parent_id": 53,
+        "resource_group": 383,
+        "sends_to_approved_workspace": 0,
+        "sends_to_log_analytics": 383,
+        "status": 383,
+        "supports_diagnostics": 383,
+        "synthesized_child": 383,
+        "type": 383,
+        "uncaptured_log_categories": 88
+      }
+    },
+    {
+      "path": "results.resources[].diagnostic_settings[]",
+      "records": 33,
+      "fields": {
+        "destinations": 33,
+        "enabled_log_categories": 33,
+        "enabled_log_category_groups": 0,
+        "event_hub_authorization_rule_id": 0,
+        "event_hub_name": 0,
+        "exports_logs": 33,
+        "id": 33,
+        "log_analytics_destination_type": 19,
+        "logs": 33,
+        "marketplace_partner_id": 0,
+        "name": 33,
+        "storage_account_id": 10,
+        "workspace_approved": 0,
+        "workspace_id": 33
+      }
+    },
+    {
+      "path": "results.resources[].diagnostic_settings[].logs[]",
+      "records": 109,
+      "fields": {
+        "category": 109,
+        "category_group": 0,
+        "enabled": 109
+      }
+    },
+    {
+      "path": "results.resources[].log_analytics_ingestion[]",
+      "records": 32,
+      "fields": {
+        "last_ingested": 27,
+        "read_in_full": 32,
+        "records": 32,
+        "status": 32,
+        "tables": 27,
+        "unqueried_tables": 0,
+        "workspace_id": 32
+      }
+    },
+    {
+      "path": "summary.uncovered_by_type{}",
+      "records": 11,
+      "fields": {}
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "datetime": "2026-12-07T01:37:41Z",
+      "environment": "staging",
+      "partial_failure": false,
+      "subscription_id": "00000000-0000-4000-8000-111111111111",
+      "subscription_source": "target"
+    },
+    "results": {
+      "approved_log_workspaces": null,
+      "basic_table_query": "['{table}'] | where TimeGenerated > ago({hours}h) | where _ResourceId startswith '/subscriptions/{subscription_id}/' | summarize LastIngested = max(TimeGenerated), Records = count() by ResourceId = tolower(_ResourceId) | extend Table = '{table}'",
+      "excluded": [],
+      "ingestion_query": "union withsource=ParamifySourceTable * | where TimeGenerated > ago({days}d) | where _ResourceId startswith '/subscriptions/{subscription_id}/' | where ParamifySourceTable !in ('AzureActivity', 'AzureMetrics', 'InsightsMetrics', 'Perf', 'Heartbeat', 'Syslog', 'Event', 'ContainerLog', 'ContainerLogV2', 'ContainerInventory', 'ContainerNodeInventory', 'ContainerImageInventory', 'ContainerServiceLog', 'KubePodInventory', 'KubeNodeInventory', 'KubeEvents', 'KubeServices', 'KubePVInventory', 'KubeMonAgentEvents', 'KubeHealth') | summarize LastIngested = max(TimeGenerated), Records = count() by ResourceId = tolower(_ResourceId), Table = ParamifySourceTable",
+      "inventory_source": "azure_resource_graph",
+      "log_analytics_destinations": [
+        {
+          "all_tables_queried": true,
+          "approved": null,
+          "customer_id": "00000000-0000-4000-8000-222222222222",
+          "error": null,
+          "name": "example",
+          "non_analytics_tables": [],
+          "resources_exporting": 32,
+          "resources_with_records": 27,
+          "status": "queried",
+          "table_errors": [],
+          "unqueried_tables": [],
+          "workspace_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-operations/providers/Microsoft.OperationalInsights/workspaces/example"
+        }
+      ],
+      "provider_registration_status": "registered",
+      "query": "Resources | project id, name, type, kind, location, resourceGroup | order by id asc",
+      "read_scope": "target_subscription",
+      "resources": [
+        {
+          "audit_log_categories": [],
+          "captured_log_categories": [
+            "AZFWIdpsSignature",
+            "AZFWThreatIntel",
+            "AzureFirewallApplicationRule"
+          ],
+          "captures_all_audit_categories": null,
+          "destination_types": [
+            "log_analytics_workspace",
+            "storage_account"
+          ],
+          "diagnostic_settings": [
+            {
+              "destinations": [
+                "storage_account",
+                "log_analytics_workspace"
+              ],
+              "enabled_log_categories": [
+                "AzureFirewallApplicationRule",
+                "AzureFirewallDnsProxy",
+                "AzureFirewallNetworkRule"
+              ],
+              "enabled_log_category_groups": [],
+              "event_hub_authorization_rule_id": null,
+              "event_hub_name": null,
+              "exports_logs": true,
+              "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourcegroups/staging-example-hub/providers/microsoft.network/azurefirewalls/firewall/providers/microsoft.insights/diagnosticSettings/firewall-fw-diagnostics",
+              "log_analytics_destination_type": "AzureDiagnostics",
+              "logs": [
+                {
+                  "category": "AzureFirewallDnsProxy",
+                  "category_group": null,
+                  "enabled": true
+                }
+              ],
+              "marketplace_partner_id": null,
+              "name": "firewall-fw-diagnostics",
+              "storage_account_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-hub/providers/Microsoft.Storage/storageAccounts/firewalllogsexample",
+              "workspace_approved": null,
+              "workspace_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-operations/providers/Microsoft.OperationalInsights/workspaces/example"
+            }
+          ],
+          "emits_resource_logs": true,
+          "has_enabled_log_setting": true,
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-hub/providers/Microsoft.Network/azureFirewalls/firewall",
+          "ingested_in_window": true,
+          "kind": null,
+          "last_ingested": "2026-12-07T01:36:59.486276Z",
+          "location": "usgovarizona",
+          "log_analytics_ingestion": [
+            {
+              "last_ingested": "2026-12-07T01:36:59.486276Z",
+              "read_in_full": true,
+              "records": 1979937,
+              "status": "queried",
+              "tables": [
+                "AZFWIdpsSignature",
+                "AZFWThreatIntel",
+                "AzureDiagnostics"
+              ],
+              "unqueried_tables": [],
+              "workspace_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-operations/providers/Microsoft.OperationalInsights/workspaces/example"
+            }
+          ],
+          "log_categories": [
+            "AZFWApplicationRule",
+            "AZFWApplicationRuleAggregation",
+            "AZFWDnsAdditional"
+          ],
+          "metric_categories": [
+            "AllMetrics"
+          ],
+          "name": "firewall",
+          "parent_id": null,
+          "resource_group": "staging-example-hub",
+          "sends_to_approved_workspace": null,
+          "sends_to_log_analytics": true,
+          "status": "assessed",
+          "supports_diagnostics": true,
+          "synthesized_child": false,
+          "type": "microsoft.network/azurefirewalls",
+          "uncaptured_log_categories": [
+            "AZFWApplicationRule",
+            "AZFWApplicationRuleAggregation",
+            "AZFWDnsAdditional"
+          ]
+        }
+      ]
+    },
+    "summary": {
+      "all_log_analytics_resources_ingesting": false,
+      "all_log_emitting_resources_covered": false,
+      "approved_workspaces_configured": false,
+      "basic_logs_lookback_hours": 0,
+      "child_services_synthesized": 53,
+      "excluded_resources": 0,
+      "in_scope_resources": 383,
+      "ingestion_lookback_days": 7,
+      "log_analytics_coverage_percentage": 31,
+      "log_analytics_destinations": 1,
+      "log_analytics_destinations_errored": 0,
+      "log_analytics_destinations_not_authorized": 0,
+      "log_analytics_destinations_not_found": 0,
+      "log_analytics_destinations_queried": 1,
+      "log_analytics_destinations_with_unqueried_tables": 0,
+      "log_setting_coverage_percentage": 31,
+      "no_recent_ingestion_by_type": {
+        "microsoft.network/bastionhosts": 1,
+        "microsoft.network/networksecuritygroups": 3,
+        "microsoft.network/publicipaddresses": 1
+      },
+      "provider_registration_status": "registered",
+      "recent_ingestion_percentage": 84,
+      "resource_exclusion_patterns": [],
+      "resource_exclusion_patterns_unmatched": [],
+      "resource_graph_pages": 1,
+      "resource_graph_total_records": 330,
+      "resources_assessed": 167,
+      "resources_capturing_all_audit_categories": 7,
+      "resources_emitting_logs": 101,
+      "resources_emitting_logs_without_setting": 69,
+      "resources_enumerated": 330,
+      "resources_errored": 0,
+      "resources_evaluated": 383,
+      "resources_exporting_to_unapproved_workspace": null,
+      "resources_ingestion_unknown": 0,
+      "resources_not_found": 0,
+      "resources_sending_to_approved_workspace": null,
+      "resources_sending_to_log_analytics": 32,
+      "resources_unsupported": 216,
+      "resources_with_audit_categories": 67,
+      "resources_with_enabled_log_setting": 32,
+      "resources_with_recent_ingestion": 27,
+      "resources_without_recent_ingestion": 5,
+      "settings_exporting_to_unapproved_workspace": null,
+      "uncovered_by_type": {
+        "microsoft.dataprotection/backupvaults": 1,
+        "microsoft.insights/components": 1,
+        "microsoft.insights/datacollectionrules": 4
+      }
+    }
+  }
+}

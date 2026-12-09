@@ -1,0 +1,22 @@
+key: jira_incidents_detected_time_recorded
+name: 'Jira Incidents: Every Incident Has a Detected Time'
+type: AUTOMATED
+role: configuration
+source: paramify
+statement: >-
+  Every incident has a detected time, so its time to report can be measured (no
+  missing_detected_time finding). Runs only when the detected-time field is configured;
+  metadata.checks_disabled lists it otherwise. Counts the findings rollup, so it passes when no
+  incident was collected; jira_incident_findings_rollup_present proves the rollup was there to
+  read. Does NOT assert that any report was on time.
+regex: '"missing_detected_time":\s*[1-9]'
+rules_summary: MATCH_COUNT EQUALS 0
+validation_rules:
+- regexOperation:
+    type: MATCH_COUNT
+  criteria: EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+evidence_sets:
+- EVD-JIRA-INCIDENT-POSTMORTEMS

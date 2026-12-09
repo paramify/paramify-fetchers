@@ -1,5 +1,5 @@
 name: azure_service_availability
-version: 0.1.1
+version: 0.2.0
 description: >-
   Shows when each App Service app and SQL Managed Instance was unavailable and for how long, why, Front Door origin probe failures, and each app's health-check results.
 category: azure
@@ -38,7 +38,7 @@ config_schema:
       above 0 (nan and inf included) fails the run as bad_config.
   resource_exclusions:
     type: patterns
-    prefixes: [rg, location, id]
+    prefixes: [rg, location, id, tag]
     bare: false
     required: false
     env: AZURE_RESOURCE_EXCLUSIONS
@@ -46,8 +46,9 @@ config_schema:
       Resources outside the authorization boundary, to leave out of scope, as
       case-insensitive glob patterns listed in the manifest, each with a
       prefix: rg:<resource group> (read from the resource id), location:<region>
-      (the region's name without spaces, such as eastus2) or id:<resource id>
-      (also matches that resource's child resources). * matches any run of
+      (the region's name without spaces, such as eastus2), id:<resource id>
+      (also matches that resource's child resources) or tag:<name>=<value> (the
+      resource's own tags; see resource_inclusions). * matches any run of
       characters and ? one character. A matching app, Front Door profile or SQL
       Managed Instance is listed under excluded with the pattern, gets no Resource
       Health, configuration or metric calls, and is left out of every count and
@@ -56,6 +57,37 @@ config_schema:
       under platforms.azure.config for every Azure fetcher that has this field;
       fetchers without it ignore it. Each item is a pattern, or a pattern with a reason. Empty: every resource is
       in scope.
+
+  resource_inclusions:
+    type: patterns
+    prefixes: [rg, location, id, tag]
+    bare: false
+    exclusion: false
+    required: false
+    env: AZURE_RESOURCE_INCLUSIONS
+    description: >
+      Resources in the authorization boundary, the only ones left in scope:
+      tag:<name>=<value> (the resource's own tags; tag:<name> matches any value;
+      names and values compare without case, though Azure treats values as
+      case-sensitive, so tag:Env=prod also matches Prod; double-quote a name or
+      value holding a space, comma, = or :), or rg:, location: and id: patterns as
+      in resource_exclusions, which still win. Tags never pass down from a resource
+      group or a parent resource: what follows a resource out of scope under
+      resource_exclusions follows one left out here, unless it carries tags of its
+      own. An app, Front Door profile or SQL managed instance no pattern matches is
+      listed under excluded as not_included (1000 of each kind; the rest are counted
+      in not_included_<kind>s_not_listed) and left out of every count and verdict;
+      the summary adds resource_inclusion_patterns,
+      resource_inclusion_patterns_unmatched, not_included_apps,
+      not_included_front_door_profiles and not_included_sql_managed_instances. tag:
+      patterns read every resource's tags once from Resource Graph: a failed read
+      fails the run and writes no evidence, a resource Resource Graph doesn't return
+      (deleted, or newer than the read) stays in scope and is counted in
+      scope_not_found_resources, and a record with no id or subscription is counted
+      in scope_unknown_<kind>s and fails the run. A pattern without a prefix fails
+      the run. Set it once under platforms.azure.config; manifest exclude never
+      edits it. Each item is a pattern, or a pattern with a reason. Empty: every
+      resource not excluded is in scope.
 
 target_schema:
   subscription_id:
@@ -175,3 +207,15 @@ evidence_set:
     - in_scope_apps — Number of apps left in scope; null if the app list failed
     - in_scope_front_door_profiles — Number of Front Door profiles left in scope; null if the profile list failed
     - in_scope_sql_managed_instances — Number of SQL Managed Instances left in scope; null if the instance list failed
+    - resource_inclusion_patterns — List of the configured resource_inclusions patterns; present only when some are set, and then only what they match is in scope
+    - resource_inclusion_patterns_unmatched — List of inclusion patterns that matched nothing; null when resource_exclusion_patterns_unmatched is
+    - not_included_apps — Number of apps no inclusion pattern matched, each listed under excluded as not_included and in no other count; null when excluded_apps is; present only with resource_inclusions
+    - not_included_apps_not_listed — Number of not-included apps past the first 1000, counted but not listed; null when excluded_apps is
+    - not_included_front_door_profiles — Number of Front Door profiles no inclusion pattern matched, each listed under excluded as not_included and in no other count; null when excluded_front_door_profiles is; present only with resource_inclusions
+    - not_included_front_door_profiles_not_listed — Number of not-included Front Door profiles past the first 1000, counted but not listed; null when excluded_front_door_profiles is
+    - not_included_sql_managed_instances — Number of SQL managed instances no inclusion pattern matched, each listed under excluded as not_included and in no other count; null when excluded_sql_managed_instances is; present only with resource_inclusions
+    - not_included_sql_managed_instances_not_listed — Number of not-included SQL managed instances past the first 1000, counted but not listed; null when excluded_sql_managed_instances is
+    - scope_not_found_resources — Number of resources a tag: pattern judged that Resource Graph didn't return (deleted, or newer than its read), kept in scope; present only with a tag: pattern
+    - scope_unknown_apps — Number of apps no tag: pattern or inclusion could judge (no id, or one outside any subscription), each listed under excluded as scope_unknown; the run fails; present only when one is found
+    - scope_unknown_front_door_profiles — Number of Front Door profiles no tag: pattern or inclusion could judge (no id, or one outside any subscription), each listed under excluded as scope_unknown; the run fails; present only when one is found
+    - scope_unknown_sql_managed_instances — Number of SQL managed instances no tag: pattern or inclusion could judge (no id, or one outside any subscription), each listed under excluded as scope_unknown; the run fails; present only when one is found

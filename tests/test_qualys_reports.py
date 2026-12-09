@@ -21,6 +21,7 @@ QUALYS = ROOT / "fetchers/qualys"
 sys.path.insert(0, str(QUALYS / "_shared"))
 import qualys_report_client as qc  # noqa: E402
 import reports as qr  # noqa: E402
+from qualys_scope import Scope  # noqa: E402
 
 BASE = "https://qualysapi.qualys.com"
 DATE = "2026-01-02T03:04:05Z"
@@ -218,7 +219,7 @@ def test_vm_pages_enrichment_and_detection_identity():
         vm_responses()[1],
         Response({**qvs(), **qvs("CVE-2026-10002", "100", "1704153600")}),
     )
-    rows = qr.collect_vm(c, "101-102")
+    rows = qr.collect_vm(c, Scope(host_ids="101-102"))
     assert len(rows) == len({r["Record ID"] for r in rows}) == 3
     assert {r["Status"] for r in rows} == {"Active", "Fixed"}
     for row in rows:
@@ -625,7 +626,7 @@ def test_two_policy_targets_write_distinct_csv_files(monkeypatch, tmp_path):
     monkeypatch.setattr(
         stig,
         "collect_stig",
-        lambda c, p: [{"Record ID": p, "Policy ID": p, "Result": "Error"}],
+        lambda c, p, scope: [{"Record ID": p, "Policy ID": p, "Result": "Error"}],
     )
     for policy_id in ("301", "302"):
         monkeypatch.setenv("QUALYS_POLICY_ID", policy_id)
@@ -661,6 +662,26 @@ def test_exception_pass_is_not_normalized_to_pass():
     )
     assert rows[0]["Result"] == "Passed*"
     assert rows[0]["Exception Status"] == "Approved"
+
+
+def test_stig_posture_reads_only_the_limited_hosts():
+    c = client(
+        policy_response(),
+        Response(xml("POSTURE_INFO_LIST_OUTPUT", posture())),
+    )
+    qr.collect_stig(c, "301", Scope(host_ids="101-102", asset_group_ids="7"))
+    posture_params = c.session.calls[1][1]
+    assert (posture_params["host_ids"], posture_params["ag_ids"]) == ("101-102", "7")
+    assert "host_ids" not in c.session.calls[0][1]
+
+
+def test_stig_posture_without_limits_sends_no_scope():
+    c = client(
+        policy_response(),
+        Response(xml("POSTURE_INFO_LIST_OUTPUT", posture())),
+    )
+    qr.collect_stig(c, "301")
+    assert not {"host_ids", "ag_ids"} & set(c.session.calls[1][1])
 
 
 @pytest.mark.parametrize(
@@ -749,9 +770,10 @@ def test_invalid_endpoint_configuration_is_rejected(origin):
 
 
 @pytest.mark.parametrize("raw", ["1;action=purge", "0", "-1", "9-1", "1,", "abc"])
-def test_invalid_scope_never_reaches_api(raw):
+def test_invalid_scope_never_reaches_api(raw, monkeypatch):
+    monkeypatch.setenv("QUALYS_HOST_IDS", raw)
     with pytest.raises(qc.QualysError) as exc:
-        qc.id_list(raw)
+        Scope.from_env()
     assert exc.value.code == "bad_config"
 
 
@@ -877,3 +899,127 @@ def test_reopening_history_is_retained_without_changing_identity_or_resolution()
     assert row["Last Reopened"] == DATE
     assert row["Times Reopened"] == "2"
     assert c.session.calls[0][1]["show_reopened_info"] == 1
+
+
+def test_vm_detections_pass_tag_limits():
+    c = client(*vm_responses())
+    qr.collect_vm(c, Scope(include_tags="901", exclude_tags="902,903"))
+    params = next(p for url, p in c.session.calls if url.endswith(qc.DETECTIONS))
+    assert (params["use_tags"], params["tag_set_by"]) == ("1", "name")
+    assert (params["tag_set_include"], params["tag_set_exclude"]) == ("901", "902,903")
+    assert (params["tag_include_selector"], params["tag_exclude_selector"]) == ("any", "any")
+
+
+def test_stig_posture_passes_included_tags():
+    c = client(
+        policy_response(),
+        Response(xml("POSTURE_INFO_LIST_OUTPUT", posture())),
+    )
+    qr.collect_stig(c, "301", Scope(include_tags="prod"))
+    assert (c.session.calls[1][1]["use_tags"], c.session.calls[1][1]["tag_set_include"]) == ("1", "prod")
+
+
+def excluded_hosts(*host_ids):
+    rows = "".join(f"<HOST><ID>{h}</ID></HOST>" for h in host_ids)
+    return Response(xml("HOST_LIST_OUTPUT", f"<HOST_LIST>{rows}</HOST_LIST>"))
+
+
+def test_stig_drops_postures_of_hosts_with_an_excluded_tag():
+    c = client(
+        policy_response(),
+        excluded_hosts("101"),
+        Response(xml("POSTURE_INFO_LIST_OUTPUT", posture())),
+    )
+    assert qr.collect_stig(c, "301", Scope(exclude_tags="staging")) == []
+    lookup, posture_params = c.session.calls[1][1], c.session.calls[2][1]
+    assert (lookup["tag_set_by"], lookup["tag_set_include"]) == ("name", "staging")
+    assert "use_tags" not in posture_params
+
+
+def test_vm_drops_hosts_with_an_excluded_tag():
+    c = client(excluded_hosts("101"), *vm_responses())
+    assert qr.collect_vm(c, Scope(exclude_tags="staging")) == []
+    assert "use_tags" not in c.session.calls[1][1]
+
+
+def test_bad_tag_limit_fails_as_bad_config(monkeypatch):
+    monkeypatch.setenv("QUALYS_EXCLUDE_TAGS", "govpreprod, ,lab")
+    with pytest.raises(qc.QualysError) as err:
+        Scope.from_env()
+    assert err.value.code == "bad_config" and "QUALYS_EXCLUDE_TAGS" in str(err.value)
+
+
+def test_tag_names_are_trimmed_before_they_reach_qualys(monkeypatch):
+    monkeypatch.setenv("QUALYS_EXCLUDE_TAGS", " govpreprod , gov-preprod-global ")
+    scope = Scope.from_env()
+    assert scope.exclude_tags == "govpreprod,gov-preprod-global"
+    assert scope.lookup_params()["tag_set_include"] == "govpreprod,gov-preprod-global"
+
+
+def ec2_metadata(account="111122223333", region="us-east-1", instance="i-0123456789abcdef0", status="Success"):
+    identity = "latest/dynamic/instance-identity/document/"
+    attributes = "".join(
+        f"<ATTRIBUTE><NAME>{name}</NAME><LAST_STATUS>{status}</LAST_STATUS><VALUE>{val}</VALUE></ATTRIBUTE>"
+        for name, val in (
+            (identity + "accountId", account),
+            (identity + "region", region),
+            (identity + "instanceId", instance),
+        )
+    )
+    return f"<METADATA><EC2>{attributes}</EC2></METADATA>"
+
+
+def vm_host_with(extra):
+    responses = vm_responses()
+    body = host().replace("<DETECTION_LIST>", extra + "<DETECTION_LIST>")
+    responses[0] = Response(xml("HOST_LIST_VM_DETECTION_OUTPUT", f"<HOST_LIST>{body}</HOST_LIST>"))
+    return responses
+
+
+@pytest.mark.parametrize(
+    "region, partition",
+    [("us-east-1", "aws"), ("us-gov-west-1", "aws-us-gov"), ("cn-north-1", "aws-cn"), ("us-iso-east-1", "aws-iso")],
+)
+def test_vm_cloud_resource_id_is_the_ec2_instance_arn(region, partition):
+    c = client(*vm_host_with("<CLOUD_PROVIDER>AWS</CLOUD_PROVIDER>" + ec2_metadata(region=region)))
+    row = qr.collect_vm(c)[0]
+    assert row["Cloud Provider"] == "AWS"
+    assert row["Cloud Resource ID"] == f"arn:{partition}:ec2:{region}:111122223333:instance/i-0123456789abcdef0"
+    assert c.session.calls[0][1]["host_metadata"] == "all"
+
+
+def test_vm_cloud_resource_id_prefers_the_host_instance_id():
+    extra = "<EC2_INSTANCE_ID>i-0fedcba9876543210</EC2_INSTANCE_ID>" + ec2_metadata()
+    row = qr.collect_vm(client(*vm_host_with(extra)))[0]
+    assert row["Cloud Resource ID"].endswith(":instance/i-0fedcba9876543210")
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        "",
+        ec2_metadata(status="Error"),
+        ec2_metadata(account=""),
+        ec2_metadata(region="not a region"),
+        ec2_metadata(instance="vm-123"),
+    ],
+    ids=["not-ec2", "metadata-read-failed", "no-account", "bad-region", "bad-instance"],
+)
+def test_vm_cloud_resource_id_is_blank_without_complete_ec2_metadata(extra):
+    row = qr.collect_vm(client(*vm_host_with(extra)))[0]
+    assert row["Cloud Resource ID"] == ""
+
+
+def test_vm_entrypoint_writes_cloud_columns(monkeypatch, tmp_path):
+    c = client(*vm_responses())
+    monkeypatch.setattr(vm, "build_client", lambda: c)
+    monkeypatch.setenv("EVIDENCE_DIR", str(tmp_path / "reports"))
+    assert vm.main() == 0
+    with (tmp_path / "reports" / "qualys_vmdr_vulnerability_findings.csv").open(newline="") as handle:
+        header = next(csv.reader(handle))
+    assert {"Cloud Provider", "Cloud Resource ID"} <= set(header)
+
+
+def test_vm_cloud_resource_id_is_blank_for_providers_not_built_yet():
+    row = qr.collect_vm(client(*vm_host_with("<CLOUD_PROVIDER>Azure</CLOUD_PROVIDER>")))[0]
+    assert (row["Cloud Provider"], row["Cloud Resource ID"]) == ("Azure", "")

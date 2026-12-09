@@ -1,0 +1,188 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "azure_zone_redundancy",
+  "fetcher_version": "0.1.0",
+  "source": "live",
+  "captured_on": "2026-12-05",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.regions[]",
+      "records": 2,
+      "fields": {
+        "availability_zones": 2,
+        "display_name": 2,
+        "geography": 2,
+        "name": 2,
+        "paired_regions": 2,
+        "region_type": 2,
+        "resources": 2,
+        "supports_zones": 2,
+        "zone_redundant_resources": 2
+      }
+    },
+    {
+      "path": "results.resources[]",
+      "records": 43,
+      "fields": {
+        "detail": 40,
+        "geo_redundant": 12,
+        "id": 43,
+        "location": 43,
+        "name": 43,
+        "region_supports_zones": 43,
+        "resource_group": 43,
+        "type": 43,
+        "zone_configuration": 43,
+        "zone_redundant_capable": 43,
+        "zones": 0
+      }
+    },
+    {
+      "path": "results.resources[].detail.frontends[]",
+      "records": 3,
+      "fields": {
+        "configuration": 3,
+        "name": 3,
+        "public_ip_id": 1,
+        "zones": 0,
+        "zones_source": 3
+      }
+    },
+    {
+      "path": "results.resources[].detail.node_pools[]",
+      "records": 4,
+      "fields": {
+        "configuration": 4,
+        "count": 4,
+        "mode": 4,
+        "name": 4,
+        "zones": 0
+      }
+    },
+    {
+      "path": "summary.resources_by_type{}",
+      "records": 12,
+      "fields": {}
+    },
+    {
+      "path": "summary.resources_by_type_and_zone_configuration{}",
+      "records": 12,
+      "fields": {
+        "regional": 12
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "datetime": "2026-12-05T06:06:03Z",
+      "environment": "staging",
+      "partial_failure": false,
+      "subscription_id": "00000000-0000-4000-8000-111111111111",
+      "subscription_source": "target"
+    },
+    "results": {
+      "excluded": [],
+      "regions": [
+        {
+          "availability_zones": 0,
+          "display_name": "USGov Arizona",
+          "geography": "USGov",
+          "name": "usgovarizona",
+          "paired_regions": [
+            "usgovtexas"
+          ],
+          "region_type": "Physical",
+          "resources": 42,
+          "supports_zones": false,
+          "zone_redundant_resources": 0
+        }
+      ],
+      "resource_graph": {
+        "pages": 1,
+        "rows": 43,
+        "total_records_reported": 43
+      },
+      "resources": [
+        {
+          "detail": {
+            "node_pools": [
+              {
+                "configuration": "regional",
+                "count": 3,
+                "mode": "System",
+                "name": "system",
+                "zones": []
+              }
+            ],
+            "sku_tier": "Standard"
+          },
+          "geo_redundant": null,
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-tier3-rg/providers/Microsoft.ContainerService/managedClusters/example",
+          "location": "usgovarizona",
+          "name": "example",
+          "region_supports_zones": false,
+          "resource_group": "staging-example-tier3-rg",
+          "type": "microsoft.containerservice/managedclusters",
+          "zone_configuration": "regional",
+          "zone_redundant_capable": true,
+          "zones": []
+        }
+      ]
+    },
+    "summary": {
+      "all_zone_capable_resources_zone_redundant": false,
+      "excluded_resources": 0,
+      "geo_redundant_resources": 3,
+      "in_scope_resources": 43,
+      "mixed_resources": 0,
+      "multi_region": true,
+      "region_support_read": true,
+      "regional_resources": 43,
+      "regions": [
+        "usgovarizona",
+        "usgovvirginia"
+      ],
+      "regions_in_use": 2,
+      "regions_with_zone_support_in_use": 1,
+      "regions_without_zone_support_in_use": 1,
+      "resource_exclusion_patterns": [],
+      "resource_exclusion_patterns_unmatched": [],
+      "resource_list_read": true,
+      "resource_types_assessed": [
+        "microsoft.compute/virtualmachinescalesets",
+        "microsoft.network/applicationgateways",
+        "microsoft.network/publicipaddresses"
+      ],
+      "resources_assessed": 43,
+      "resources_by_type": {
+        "microsoft.compute/disks": 12,
+        "microsoft.compute/virtualmachines": 1,
+        "microsoft.compute/virtualmachinescalesets": 4
+      },
+      "resources_by_type_and_zone_configuration": {
+        "microsoft.compute/disks": {
+          "regional": 12
+        }
+      },
+      "resources_by_zone_configuration": {
+        "mixed": 0,
+        "regional": 43,
+        "unknown": 0,
+        "zonal": 0,
+        "zone_redundant": 0
+      },
+      "resources_in_regions_without_zone_support": 42,
+      "resources_in_unlisted_regions": 0,
+      "unknown_resources": 0,
+      "zonal_or_zone_redundant_resources": 0,
+      "zonal_resources": 0,
+      "zone_capable_resources": 1,
+      "zone_redundant_capable_resources": 30,
+      "zone_redundant_in_zone_capable_regions": 0,
+      "zone_redundant_percentage": 0,
+      "zone_redundant_resources": 0
+    }
+  }
+}

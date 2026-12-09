@@ -1,0 +1,319 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "azure_backup_vault_protection",
+  "fetcher_version": "0.1.0",
+  "source": "live",
+  "captured_on": "2026-12-06",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.backup_vaults[]",
+      "records": 1,
+      "fields": {
+        "backup_instances": 1,
+        "backup_policies": 1,
+        "bcdr_security_level": 1,
+        "cross_region_restore": 0,
+        "cross_region_restore_enabled": 1,
+        "cross_subscription_restore": 0,
+        "id": 1,
+        "identity_type": 1,
+        "immutability_enabled": 1,
+        "immutability_state": 1,
+        "instances_read": 1,
+        "location": 1,
+        "name": 1,
+        "policies_read": 1,
+        "provisioning_state": 1,
+        "replicated_regions": 0,
+        "resource_group": 1,
+        "resource_guard_protected": 1,
+        "secure_score": 1,
+        "soft_delete_enabled": 1,
+        "soft_delete_retention_days": 1,
+        "soft_delete_state": 1,
+        "storage_settings": 1,
+        "total_backup_instances": 1,
+        "total_backup_policies": 1,
+        "vault_store_redundancy": 1
+      }
+    },
+    {
+      "path": "results.backup_vaults[].backup_instances[]",
+      "records": 1,
+      "fields": {
+        "backed_up_in_window": 1,
+        "current_protection_state": 1,
+        "datasource_location": 1,
+        "datasource_resource_id": 1,
+        "datasource_resource_name": 1,
+        "datasource_resource_type": 1,
+        "datasource_type": 1,
+        "friendly_name": 1,
+        "id": 1,
+        "latest_recovery_point": 1,
+        "latest_recovery_point_age_hours": 1,
+        "meets_recovery_point_objective": 1,
+        "meets_retention_threshold": 1,
+        "name": 1,
+        "policy_backup_interval_hours": 1,
+        "policy_id": 1,
+        "policy_max_retention_days": 1,
+        "policy_name": 1,
+        "policy_vaulted": 1,
+        "protected": 1,
+        "protection_error": 0,
+        "protection_status": 1,
+        "provisioning_state": 1,
+        "recovery_point_overdue": 1,
+        "recovery_points_in_window": 1,
+        "recovery_points_status": 1
+      }
+    },
+    {
+      "path": "results.backup_vaults[].backup_policies[]",
+      "records": 1,
+      "fields": {
+        "backup_interval_hours": 1,
+        "backup_rules": 1,
+        "datasource_types": 1,
+        "default_retention_days": 1,
+        "id": 1,
+        "max_retention_days": 1,
+        "meets_retention_threshold": 1,
+        "name": 1,
+        "retention_rules": 1,
+        "retention_threshold_days": 1,
+        "vaulted": 1
+      }
+    },
+    {
+      "path": "results.backup_vaults[].backup_policies[].backup_rules[]",
+      "records": 1,
+      "fields": {
+        "backup_type": 1,
+        "data_store": 1,
+        "interval_hours": 1,
+        "name": 1,
+        "schedule_intervals": 1,
+        "time_zone": 1,
+        "trigger_type": 1
+      }
+    },
+    {
+      "path": "results.backup_vaults[].backup_policies[].retention_rules[]",
+      "records": 1,
+      "fields": {
+        "is_default": 1,
+        "lifecycles": 1,
+        "name": 1
+      }
+    },
+    {
+      "path": "results.backup_vaults[].backup_policies[].retention_rules[].lifecycles[]",
+      "records": 1,
+      "fields": {
+        "copies_to": 0,
+        "delete_after": 1,
+        "delete_after_days": 1,
+        "source_data_store": 1
+      }
+    },
+    {
+      "path": "results.backup_vaults[].storage_settings[]",
+      "records": 1,
+      "fields": {
+        "datastore_type": 1,
+        "type": 1
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "datetime": "2026-12-06T16:16:35Z",
+      "environment": "staging",
+      "partial_failure": false,
+      "subscription_id": "00000000-0000-4000-8000-111111111111",
+      "subscription_source": "target"
+    },
+    "results": {
+      "api_version": "2025-07-01",
+      "api_versions_listed": [
+        "2021-01-01",
+        "2021-02-01-preview",
+        "2021-06-01-preview"
+      ],
+      "backup_vaults": [
+        {
+          "backup_instances": [
+            {
+              "backed_up_in_window": true,
+              "current_protection_state": "ProtectionConfigured",
+              "datasource_location": "usgovarizona",
+              "datasource_resource_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/rg-example-stg-example-qualification/providers/Microsoft.Storage/storageAccounts/exampleexample",
+              "datasource_resource_name": "exampleexample",
+              "datasource_resource_type": "Microsoft.Storage/storageAccounts",
+              "datasource_type": "Microsoft.Storage/storageAccounts/blobServices",
+              "friendly_name": "synthetic-source",
+              "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/rg-example-stg-example-qualification/providers/Microsoft.DataProtection/backupVaults/bv-example-stg-example/backupInstances/synthetic-source",
+              "latest_recovery_point": {
+                "data_stores": [
+                  "VaultStore"
+                ],
+                "expiry_time": "2026-12-12T19:09:44.5758722Z",
+                "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/rg-example-stg-example-qualification/providers/Microsoft.DataProtection/backupVaults/bv-example-stg-example/backupInstances/synthetic-source/recoveryPoints/00000000000000000000000000000001",
+                "recovery_point_state": "Completed",
+                "recovery_point_time": "2026-12-05T19:09:44.5318130Z",
+                "recovery_point_type": "Full"
+              },
+              "latest_recovery_point_age_hours": 21.1,
+              "meets_recovery_point_objective": true,
+              "meets_retention_threshold": false,
+              "name": "synthetic-source",
+              "policy_backup_interval_hours": 24.0,
+              "policy_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/rg-example-stg-example-qualification/providers/Microsoft.DataProtection/backupVaults/bv-example-stg-example/backupPolicies/synthetic-daily",
+              "policy_max_retention_days": 7,
+              "policy_name": "synthetic-daily",
+              "policy_vaulted": true,
+              "protected": true,
+              "protection_error": null,
+              "protection_status": "ProtectionConfigured",
+              "provisioning_state": "Succeeded",
+              "recovery_point_overdue": false,
+              "recovery_points_in_window": 2,
+              "recovery_points_status": "read"
+            }
+          ],
+          "backup_policies": [
+            {
+              "backup_interval_hours": 24.0,
+              "backup_rules": [
+                {
+                  "backup_type": "Discrete",
+                  "data_store": "VaultStore",
+                  "interval_hours": 24.0,
+                  "name": "BackupIntervals",
+                  "schedule_intervals": [
+                    "R/2026-12-05T19:05:00+00:00/P1D"
+                  ],
+                  "time_zone": "UTC",
+                  "trigger_type": "ScheduleBasedTriggerContext"
+                }
+              ],
+              "datasource_types": [
+                "Microsoft.Storage/storageAccounts/blobServices"
+              ],
+              "default_retention_days": 7,
+              "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/rg-example-stg-example-qualification/providers/Microsoft.DataProtection/backupVaults/bv-example-stg-example/backupPolicies/synthetic-daily",
+              "max_retention_days": 7,
+              "meets_retention_threshold": false,
+              "name": "synthetic-daily",
+              "retention_rules": [
+                {
+                  "is_default": true,
+                  "lifecycles": [
+                    {
+                      "copies_to": [],
+                      "delete_after": "P7D",
+                      "delete_after_days": 7,
+                      "source_data_store": "VaultStore"
+                    }
+                  ],
+                  "name": "Default"
+                }
+              ],
+              "retention_threshold_days": 30,
+              "vaulted": true
+            }
+          ],
+          "bcdr_security_level": "Poor",
+          "cross_region_restore": null,
+          "cross_region_restore_enabled": false,
+          "cross_subscription_restore": null,
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/rg-example-stg-example-qualification/providers/Microsoft.DataProtection/backupVaults/bv-example-stg-example",
+          "identity_type": "SystemAssigned",
+          "immutability_enabled": false,
+          "immutability_state": "Disabled",
+          "instances_read": true,
+          "location": "usgovarizona",
+          "name": "bv-example-stg-example",
+          "policies_read": true,
+          "provisioning_state": "Succeeded",
+          "replicated_regions": [],
+          "resource_group": "rg-example-stg-example-qualification",
+          "resource_guard_protected": false,
+          "secure_score": "None",
+          "soft_delete_enabled": true,
+          "soft_delete_retention_days": 14.0,
+          "soft_delete_state": "On",
+          "storage_settings": [
+            {
+              "datastore_type": "VaultStore",
+              "type": "LocallyRedundant"
+            }
+          ],
+          "total_backup_instances": 1,
+          "total_backup_policies": 1,
+          "vault_store_redundancy": "LocallyRedundant"
+        }
+      ],
+      "evaluated_at": "2026-12-06T16:16:32Z",
+      "excluded": [],
+      "provider_registration_status": "registered"
+    },
+    "summary": {
+      "all_backup_instances_backed_up": true,
+      "all_backup_instances_meet_recovery_point_objective": true,
+      "api_version": "2025-07-01",
+      "backup_instances_backed_up_in_window": 1,
+      "backup_instances_by_datasource_type": {
+        "Microsoft.Storage/storageAccounts/blobServices": 1
+      },
+      "backup_instances_by_protection_state": {
+        "ProtectionConfigured": 1
+      },
+      "backup_instances_in_error": 0,
+      "backup_instances_meeting_recovery_point_objective": 1,
+      "backup_instances_meeting_retention_threshold": 0,
+      "backup_instances_missing_recovery_point_objective": 0,
+      "backup_instances_not_backed_up_in_window": 0,
+      "backup_instances_overdue": 0,
+      "backup_instances_protected": 1,
+      "backup_instances_recovery_points_not_applicable": 0,
+      "backup_instances_recovery_points_read": 1,
+      "backup_instances_recovery_points_unknown": 0,
+      "backup_instances_retention_unknown": 0,
+      "backup_instances_without_policy": 0,
+      "backup_instances_without_recovery_point": 0,
+      "cross_region_restore_vaults": 0,
+      "excluded_backup_instances": 0,
+      "excluded_backup_vaults": 0,
+      "immutability_enabled_vaults": 0,
+      "in_scope_backup_instances": 1,
+      "in_scope_backup_vaults": 1,
+      "max_latest_recovery_point_age_hours": 21.1,
+      "policies_meeting_retention_threshold": 0,
+      "policies_without_readable_retention": 0,
+      "provider_registration_status": "registered",
+      "recovery_point_lookback_days": 35,
+      "recovery_point_objective_hours": 168,
+      "recovery_point_window_hours": 48,
+      "resource_exclusion_patterns": [],
+      "resource_exclusion_patterns_unmatched": [],
+      "resource_guard_protected_vaults": 0,
+      "retention_threshold_days": 30,
+      "retention_threshold_percentage": 0,
+      "soft_delete_enabled_vaults": 1,
+      "total_backup_instances": 1,
+      "total_backup_policies": 1,
+      "total_backup_vaults": 1,
+      "vaults_by_vault_store_redundancy": {
+        "LocallyRedundant": 1
+      },
+      "vaults_instances_listed": true,
+      "vaults_with_backup_instances": 1,
+      "vaults_without_backup_instances": 0
+    }
+  }
+}

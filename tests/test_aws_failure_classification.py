@@ -42,6 +42,10 @@ ERROR_TEXTS = [
     ("auth_failed", "An error occurred (UnrecognizedClientException) when calling the ListDetectors operation: The security token included in the request is invalid."),
     ("auth_failed", "Unable to locate credentials. You can configure credentials by running \"aws configure\"."),
     ("auth_failed", "aws: [ERROR]: Your session has expired. Please reauthenticate using 'aws login'."),
+    # Verbatim from the AWS CLI v2 on an expired SSO cache, captured 2026-12-04.
+    # Reported partial_failure until this wording was added, so an operator who
+    # only needed `aws sso login` was told the collection was flaky instead.
+    ("auth_failed", "Error when retrieving token from sso: Token has expired and refresh failed"),
     ("not_authorized", "An error occurred (AccessDenied) when calling the GetBucketEncryption operation: Access Denied"),
     ("not_authorized", "An error occurred (UnauthorizedOperation) when calling the DescribeInstances operation: You are not authorized to perform this operation."),
     ("not_authorized", "An error occurred (AccessDeniedException) when calling the DescribeStandards operation: User: arn:aws:sts::1:assumed-role/x is not authorized to perform: securityhub:DescribeStandards"),
@@ -206,6 +210,39 @@ def test_failure_report_names_the_fetcher_not_the_shared_helper(tmp_path):
     assert "aws__shared" not in r.stderr
 
 
+def test_target_misconfigured_reports_bad_config_against_the_fetcher(tmp_path):
+    """The one failure aws_classify_code cannot reach: a target naming something
+    that does not exist, or a required target field left unset. There is no AWS
+    error to read, so the opinion lives in the shared helper rather than being
+    typed into a fetcher."""
+    fetcher = tmp_path / "aws" / "demo_fetcher" / "fetcher.sh"
+    fetcher.parent.mkdir(parents=True)
+    status = tmp_path / "status.json"
+    fetcher.write_text(
+        f'source "{SHARED}"\n'
+        'aws_report_target_misconfigured "ROLE_NAME names a role that does not exist"\n'
+        'rm -f "$_AWS_ERR_LOG"\n'
+    )
+    env = {k: v for k, v in os.environ.items() if k != "FETCHER"} | {
+        "FETCHER_STATUS_FILE": str(status)}
+    r = subprocess.run(["bash", str(fetcher)], capture_output=True, text=True, env=env)
+
+    assert json.loads(status.read_text()) == {
+        "error": "ROLE_NAME names a role that does not exist", "code": "bad_config"}
+    assert " ERROR aws_demo_fetcher " in r.stderr
+    assert "aws__shared" not in r.stderr
+
+
+def test_no_such_entity_is_not_a_classifier_rule():
+    """iam_password_policy, iam_users_groups and iam_roles all treat NoSuchEntity
+    as meaningful absence and leave it unlogged in $_AWS_ERR_LOG. A rule for it
+    would let that stray line outrank the real cause of an unrelated failure."""
+    assert _classify(
+        "An error occurred (NoSuchEntity) when calling the GetRole operation: "
+        "The role with name X cannot be found."
+    ) == "partial_failure"
+
+
 # --------------------------------------------------------------------------- #
 # No fetcher may go back to a hardcoded code
 # --------------------------------------------------------------------------- #
@@ -226,7 +263,7 @@ def test_every_aws_fetcher_reports_through_the_shared_reporter():
     exits 1 on any recorded failure, so anything after it would only run on the
     success path, which is a trap rather than a feature.
     """
-    assert len(_fetchers()) == 83
+    assert len(_fetchers()) == 88
     offenders = []
     for p in _fetchers():
         code = [ln.strip() for ln in p.read_text().splitlines()

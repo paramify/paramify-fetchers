@@ -1,5 +1,5 @@
 name: azure_flexible_server_backups
-version: 0.1.0
+version: 0.2.0
 description: >-
   Shows whether each PostgreSQL and MySQL flexible server completed a recent automatic backup, how long backups are kept, whether they are geo-redundant, and recent point-in-time restores.
 category: azure
@@ -43,12 +43,40 @@ config_schema:
       bad_config and leaves it unset.
   resource_exclusions:
     type: patterns
-    prefixes: [rg, location, id]
+    prefixes: [rg, location, id, tag]
     bare: false
     required: false
     env: AZURE_RESOURCE_EXCLUSIONS
     description: >
       Patterns that take database servers out of scope, as for the other Azure fetchers.
+
+  resource_inclusions:
+    type: patterns
+    prefixes: [rg, location, id, tag]
+    bare: false
+    exclusion: false
+    required: false
+    env: AZURE_RESOURCE_INCLUSIONS
+    description: >
+      Resources in the authorization boundary, the only ones left in scope:
+      tag:<name>=<value> (the resource's own tags; tag:<name> matches any value;
+      names and values compare without case, though Azure treats values as
+      case-sensitive, so tag:Env=prod also matches Prod; double-quote a name or
+      value holding a space, comma, = or :), or rg:, location: and id: patterns as
+      in resource_exclusions, which still win. Tags never pass down from a resource
+      group or a parent resource. A database server no pattern matches is listed
+      under excluded as not_included (1000 of each kind; the rest are counted in
+      not_included_<kind>s_not_listed) and left out of every count and verdict; the
+      summary adds resource_inclusion_patterns,
+      resource_inclusion_patterns_unmatched and not_included_database_servers. tag:
+      patterns read every resource's tags once from Resource Graph: a failed read
+      fails the run and writes no evidence, a resource Resource Graph doesn't return
+      (deleted, or newer than the read) stays in scope and is counted in
+      scope_not_found_resources, and a record with no id or subscription is counted
+      in scope_unknown_database_servers and fails the run. A pattern without a
+      prefix fails the run. Set it once under platforms.azure.config; manifest
+      exclude never edits it. Each item is a pattern, or a pattern with a reason.
+      Empty: every resource not excluded is in scope.
 
 target_schema:
   subscription_id:
@@ -104,6 +132,12 @@ evidence_set:
     - resource_exclusion_patterns_unmatched — List of the patterns that matched nothing, such as a mistyped name; null when a server list could not be read
     - excluded_database_servers — Number of database servers a pattern took out of scope
     - in_scope_database_servers — Number of database servers assessed, read replicas included
+    - resource_inclusion_patterns — List of the configured resource_inclusions patterns; present only when some are set, and then only what they match is in scope
+    - resource_inclusion_patterns_unmatched — List of inclusion patterns that matched nothing; null when resource_exclusion_patterns_unmatched is
+    - not_included_database_servers — Number of database servers no inclusion pattern matched, each listed under excluded as not_included and in no other count; null when excluded_database_servers is; present only with resource_inclusions
+    - not_included_database_servers_not_listed — Number of not-included database servers past the first 1000, counted but not listed; null when excluded_database_servers is
+    - scope_not_found_resources — Number of resources a tag: pattern judged that Resource Graph didn't return (deleted, or newer than its read), kept in scope; present only with a tag: pattern
+    - scope_unknown_database_servers — Number of database servers no tag: pattern or inclusion could judge (no id, or one outside any subscription), each listed under excluded as scope_unknown; the run fails; present only when one is found
 
     Do backups run?
     - servers_with_automatic_backup_within_window — Number of backup servers whose newest completed automatic backup finished within backup_window_hours (an automatic backup within the window); manual, on-demand backups never count; null unless every backup server's backup list was read

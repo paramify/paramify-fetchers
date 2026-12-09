@@ -1,0 +1,24 @@
+key: jira_incident_findings_rollup_present
+name: 'Jira Incidents: Findings Rollup Present'
+type: AUTOMATED
+role: integrity
+source: paramify
+statement: >-
+  The incident summary carries its findings rollup (summary.findings as an object), so the
+  violation counts that read it have a real rollup to read: jira_incidents_detected_time_recorded,
+  jira_incidents_report_time_measurable, jira_incidents_report_times_parseable,
+  jira_incidents_initial_report_due_set, jira_incidents_report_deadlines_parseable,
+  jira_incident_postmortems_have_action_items, jira_incident_action_items_assigned and
+  jira_incident_action_items_not_overdue. Fails when the rollup is null (the search did not
+  finish) or renamed.
+regex: '"findings":\s*\{'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+- regexOperation:
+    type: MATCH_COUNT
+  criteria: NOT_EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+evidence_sets:
+- EVD-JIRA-INCIDENT-POSTMORTEMS
