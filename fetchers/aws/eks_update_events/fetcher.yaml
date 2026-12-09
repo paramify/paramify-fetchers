@@ -1,0 +1,98 @@
+name: aws_eks_update_events
+version: 0.1.0
+status: beta
+description: Records EKS cluster, node group and add-on update events from CloudTrail within a lookback window, with the principal and the version each change requested.
+category: aws
+
+supports_targets: true
+
+runtime:
+  type: bash
+  entry: fetcher.sh
+  timeout: 900
+
+output:
+  type: json
+  path: aws_eks_update_events.json
+  aggregation: per_target
+
+target_schema:
+  region:
+    type: string
+    required: false
+    env: AWS_DEFAULT_REGION
+    description: AWS region to collect from.
+  profile:
+    type: string
+    required: false
+    env: AWS_PROFILE
+    description: AWS named profile (credentials resolved from ~/.aws / SSO).
+
+secrets: []
+
+config_schema:
+  lookback_days:
+    type: integer
+    default: 35
+    env: EKS_EVENTS_LOOKBACK_DAYS
+    description: >-
+      How far back to look, at most 90, which is all CloudTrail event history
+      retains. The default of 35 gives a monthly run a few days of overlap, so
+      an occasional missed run leaves no gap; the event ID in every row lets a
+      consumer deduplicate the overlap.
+  cluster_names:
+    type: string
+    required: false
+    env: EKS_EVENTS_CLUSTER_NAMES
+    description: >-
+      Comma-separated cluster names to keep. Events for any other cluster are
+      dropped and counted in the summary as filtered_out. Empty keeps every
+      cluster.
+  max_pages_per_event:
+    type: integer
+    default: 40
+    env: EKS_EVENTS_MAX_PAGES
+    description: >-
+      Page cap per event name, at 50 events a page. Reaching it fails the run
+      rather than quietly returning a partial window, because a truncated
+      window and a quiet one look identical downstream.
+
+ksis:
+  - KSI-CMT-LMC
+  - KSI-SVC-EIS
+
+evidence_set:
+  reference_id: EVD-EKS-UPDATE-EVENTS
+  name: EKS Update Events
+  instructions: |
+    Script: aws/eks_update_events/fetcher.sh
+
+    Access: sts:GetCallerIdentity and cloudtrail:LookupEvents. Read-only; the fetcher makes no write call.
+
+    Commands Executed:
+    - aws sts get-caller-identity — record the account the evidence was collected from
+    - aws cloudtrail lookup-events --lookup-attributes AttributeKey=EventName,AttributeValue=(name) --start-time (window start) --end-time (window end) --page-size 50 --max-items 50 — one paged lookup per event name, for UpdateClusterVersion, UpdateNodegroupVersion, UpdateNodegroupConfig, CreateAddon, UpdateAddon and DeleteAddon, half a second apart to stay inside the two-requests-a-second LookupEvents limit
+
+    Output: aws_eks_update_events_<profile>_<region>.json — one row per update event with its CloudTrail event ID, time, name, cluster, node group or add-on, the version the call requested, the principal that made it and whether the call came from an AWS service or from an address. The source address itself is deliberately not stored, only whether it was an AWS service principal. The principal is recorded as a role name and session name rather than a full ARN. CloudTrail event history reaches back 90 days, so this fetcher is what carries that history into evidence that outlives it; the event ID lets overlapping windows be deduplicated. metadata.partial_failure and metadata.api_failures list any call that failed.
+
+    Summary fields:
+
+    What window was read?
+    - lookback_days — The window length in days, from the lookback_days setting
+    - window_start — Start of the window read, in UTC
+    - window_end — End of the window read, in UTC, which is the run time
+
+    What changed in it?
+    - events — Number of events kept after the cluster filter
+    - events_by_name — Number of kept events for each CloudTrail event name:
+      - UpdateClusterVersion (the cluster's Kubernetes version was changed)
+      - UpdateNodegroupVersion (a managed node group's Kubernetes version or AMI release was changed)
+      - UpdateNodegroupConfig (a managed node group's scaling or labels were changed)
+      - CreateAddon (a managed add-on was installed)
+      - UpdateAddon (a managed add-on's version or configuration was changed)
+      - DeleteAddon (a managed add-on was removed)
+    - clusters — Number of distinct clusters named by the kept events
+
+    Was anything left out?
+    - filtered_out — Number of events dropped because their cluster was not in the cluster_names setting
+    - truncated_event_names — Event names whose paging hit the max_pages_per_event cap, so their window is incomplete
