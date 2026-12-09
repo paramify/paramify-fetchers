@@ -35,6 +35,16 @@ schemas and the `paramify` CLI — not the internal code.
   tagged resource without cost, such as one tagged recently, doesn't fail it).
 - **Azure REST client:** `AzureRestClient.post_json` sends an ARM read POST with a body and refuses a `nextLink` off
   ARM, and throttled calls wait for Cost Management's `x-ms-ratelimit-microsoft.costmanagement-qpu-retry-after`.
+- **`aws_aoag_health` 0.1.0** downloads SQL Server Always On Availability Group state CSV
+  files from S3 (one per node) and combines them into a single JSON evidence file.
+  Each file entry records the S3 path, `last_modified`, `age_hours`, parsed rows
+  (`AG_Name`, `Replica`, `DatabaseName`, `SyncState`, `SyncHealth`, `IsSuspended`),
+  and per-file health counts. The summary reports `configured_paths`, `total_files`,
+  `unhealthy_sync_health`, `unsynchronized_rows`, `suspended_rows`, and
+  `oldest_file_age_hours` (all `null` when any download failed). A partial run writes
+  the evidence with `metadata.partial_failure: true` and `metadata.api_failures[]`.
+  S3 paths are supplied via `AOAG_S3_PATHS` (comma-separated `s3://` URIs). Maps to
+  `KSI-CNA-OFA`.
 
 ### Changed
 
