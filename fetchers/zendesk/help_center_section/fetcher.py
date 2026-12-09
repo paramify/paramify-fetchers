@@ -31,7 +31,7 @@ from zendesk_client import (  # noqa: E402
 )
 
 NAME = "zendesk_help_center_section"
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 
 PER_PAGE = 100
 MAX_PAGES = 100

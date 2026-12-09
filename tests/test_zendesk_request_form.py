@@ -16,10 +16,11 @@ import importlib.util
 import json
 import logging
 import re
+import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Dict, Tuple
+from typing import Any, Dict, List
 
 import pytest
 import yaml
@@ -31,6 +32,7 @@ FIXTURES = REPO_ROOT / "tests" / "fixtures" / "zendesk"
 _spec = importlib.util.spec_from_file_location("zendesk_request_form_under_test", FETCHER_DIR / "fetcher.py")
 zd = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(zd)
+zc = sys.modules["zendesk_client"]  # the shared client the fetcher imported
 
 NOW = "2026-10-16T15:00:00Z"
 EMAIL = "auditor@example.com"
@@ -47,7 +49,7 @@ CHALLENGE = (403, {**HTML, "cf-mitigated": "challenge", "Server": "cloudflare"},
 
 FIXED_FIELDS = [
     "collected_at", "target_name", "base_url", "help_center", "locale", "ticket_form_ids", "credentials_supplied",
-    "authenticated", "anonymous_forms_ok", "forms_end_user_visible", "forms_end_user_visible_source",
+    "authenticated", "tls_verified", "anonymous_forms_ok", "forms_end_user_visible", "forms_end_user_visible_source",
     "security_report_option", "has_security_report_option", "required_portal_fields", "requests_new_public",
     "requests_new_status", "form_count", "field_count", "pagination", "forms", "anonymous_forms_error",
     "anonymous_forms",
@@ -57,14 +59,17 @@ REQUIRED = ["Subject", "Description", "Reason/How can we help?", "Product"]
 
 
 class _Handler(BaseHTTPRequestHandler):
-    routes: Dict[str, Tuple[int, Dict[str, str], bytes]] = {}
-    anon: Dict[str, Tuple[int, Dict[str, str], bytes]] = {}
+    routes: Dict[str, Any] = {}
+    anon: Dict[str, Any] = {}
     seen: list = []
 
     def do_GET(self) -> None:  # noqa: N802
         _Handler.seen.append((self.path, dict(self.headers)))
         table = self.anon if "Authorization" not in self.headers and self.path in self.anon else self.routes
-        status, headers, body = table.get(self.path, (404, JSON, b'{"error": "RecordNotFound"}'))
+        entry = table.get(self.path, (404, JSON, b'{"error": "RecordNotFound"}'))
+        if isinstance(entry, list):  # a sequence: one response per request, the last one repeats
+            entry = entry.pop(0) if len(entry) > 1 else entry[0]
+        status, headers, body = entry
         self.send_response(status)
         for key, value in headers.items():
             self.send_header(key, value)
@@ -96,6 +101,14 @@ def as_cursor(page1: dict, page2: dict, base: str) -> Dict[str, dict]:
     last = {"ticket_fields": page2["ticket_fields"], "meta": {"has_more": False, "after_cursor": None,
             "before_cursor": "eyJvIjoiNSJ9"}, "links": {"next": None, "prev": base + FIELDS}}
     return {FIELDS: first, after: last}
+
+
+@pytest.fixture(autouse=True)
+def waits(monkeypatch) -> List[float]:
+    """The client's rate-limit waits, recorded instead of slept."""
+    slept: List[float] = []
+    monkeypatch.setattr(zc, "sleep", slept.append)
+    return slept
 
 
 @pytest.fixture
@@ -172,6 +185,19 @@ def test_forms_and_fields_are_collected(site):
     assert "raw_name" not in form and form["missing_field_ids"] == []
     assert [f["title_in_portal"] for f in form["fields"]] == [
         "Subject", "Description", "Status", "Reason/How can we help?", "Internet browser", "Product"]
+
+
+# Evidence fields that are not summary fields: the target echoed back, and the detail behind the summary.
+DETAIL_FIELDS = {"collected_at", "target_name", "base_url", "help_center", "locale", "ticket_form_ids",
+                 "requests_new_status", "pagination", "forms", "anonymous_forms"}
+
+
+def test_the_summary_fields_are_documented(site, assert_summary_documented):
+    run, docs, _ = site
+    add_security_option(docs)
+    code, ev, _ = run()
+    assert code == 0 and ev["has_security_report_option"] is True
+    assert_summary_documented("zendesk/request_form", {k: v for k, v in ev.items() if k not in DETAIL_FIELDS})
 
 
 def test_field_records_are_verbatim(site):
@@ -443,6 +469,33 @@ def test_api_errors_fail(site, path, status_code, contract_code):
     assert f"HTTP {status_code}" in status["error"]
 
 
+RATE_LIMITED = (429, {**JSON, "Retry-After": "7"}, b'{"error": "TooManyRequests"}')
+
+
+def test_a_429_waits_for_retry_after_then_retries(site, waits):
+    run, docs, _ = site
+    code, ev, _ = run(**{FIELDS_2: [RATE_LIMITED, (200, JSON, json.dumps(docs["fields2"]).encode())]})
+    assert code == 0 and ev["field_count"] == 7 and ev["authenticated"] is True
+    assert waits == [7.0]
+    assert [path for path, _ in _Handler.seen].count(FIELDS_2) == 2
+
+
+def test_a_second_429_fails_as_rate_limited(site, waits):
+    run, _, _ = site
+    code, ev, status = run(**{FIELDS_2: [RATE_LIMITED, RATE_LIMITED]})
+    _assert_failed(code, ev, status, "http_error", "rate_limited")
+    assert "HTTP 429" in status["error"] and "after one retry" in status["error"]
+    assert waits == [7.0]
+    assert [path for path, _ in _Handler.seen].count(FIELDS_2) == 2
+
+
+@pytest.mark.parametrize("header, expected", [("7", 7.0), ("0", 0.0), ("2.5", 2.5), ("3600", 60.0), (None, 5.0),
+                                              ("", 5.0), ("Wed, 21 Oct 2026 07:28:00 GMT", 5.0), ("-3", 5.0),
+                                              ("nan", 5.0), ("inf", 5.0)])
+def test_retry_after_is_capped_and_defaults_when_unreadable(header, expected):
+    assert zc.retry_after_seconds(header) == expected
+
+
 @pytest.mark.parametrize("missing", ["ZENDESK_EMAIL", "ZENDESK_API_TOKEN", "ZENDESK_BASE_URL"])
 def test_missing_secrets_or_base_url_is_bad_config(site, monkeypatch, missing):
     run, _, _ = site
@@ -491,6 +544,21 @@ def test_the_token_never_reaches_evidence_status_or_logs(site, tmp_path, caplog,
     for text in (written, caplog.text, captured.out, captured.err):
         assert TOKEN not in text
         assert base64.b64encode(f"{EMAIL}/token:{TOKEN}".encode()).decode() not in text
+
+
+def test_tls_verification_off_is_recorded_and_warned(site, monkeypatch, caplog):
+    run, _, _ = site
+    monkeypatch.setenv("ZENDESK_VERIFY_SSL", "false")
+    with caplog.at_level(logging.WARNING):
+        code, ev, _ = run()
+    assert code == 0 and ev["tls_verified"] is False
+    assert "ZENDESK_VERIFY_SSL is off" in caplog.text
+
+
+def test_tls_verification_is_on_by_default(site):
+    run, _, _ = site
+    code, ev, _ = run()
+    assert code == 0 and ev["tls_verified"] is True
 
 
 # --- contract -----------------------------------------------------------------------------

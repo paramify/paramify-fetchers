@@ -2,11 +2,13 @@
 
 import json
 import logging
+import math
 import os
 import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+from time import sleep
 from typing import Any, Callable, Dict, Iterable, Optional, Tuple
 from urllib.parse import urlparse
 
@@ -21,6 +23,9 @@ REQUEST_TIMEOUT = 30
 MAX_REDIRECTS = 5
 HTTP_CODES = {401: "auth_failed", 403: "not_authorized", 429: "rate_limited"}
 SIGN_IN = re.compile(r"/signin|/access/", re.IGNORECASE)
+# One wait and retry on a 429: Retry-After seconds, capped, or a short default when the header is missing or unreadable.
+RATE_LIMIT_DEFAULT_WAIT = 5.0
+RATE_LIMIT_MAX_WAIT = 60.0
 
 
 class CollectionError(Exception):
@@ -65,16 +70,40 @@ def http_session(user_agent: str) -> requests.Session:
     return http
 
 
-def get_json(http: requests.Session, url: str, verify: bool,
-             auth: Optional[Tuple[str, str]] = None) -> Dict[str, Any]:
+def retry_after_seconds(value: Optional[str]) -> float:
+    """Seconds to wait from a Retry-After header: capped at RATE_LIMIT_MAX_WAIT, the default when absent or unreadable."""
     try:
-        response = http.get(url, headers={"Accept": "application/json"}, timeout=REQUEST_TIMEOUT, verify=verify,
-                            auth=auth)
+        seconds = float(value or "")
+    except ValueError:
+        return RATE_LIMIT_DEFAULT_WAIT
+    if not math.isfinite(seconds) or seconds < 0:
+        return RATE_LIMIT_DEFAULT_WAIT
+    return min(seconds, RATE_LIMIT_MAX_WAIT)
+
+
+def _get(http: requests.Session, url: str, verify: bool, auth: Optional[Tuple[str, str]]) -> requests.Response:
+    try:
+        return http.get(url, headers={"Accept": "application/json"}, timeout=REQUEST_TIMEOUT, verify=verify,
+                        auth=auth)
     except requests.exceptions.RequestException as exc:
         raise CollectionError(f"GET {url} failed: {type(exc).__name__}: {exc}", "network_error") from exc
+
+
+def get_json(http: requests.Session, url: str, verify: bool,
+             auth: Optional[Tuple[str, str]] = None) -> Dict[str, Any]:
+    """GET a JSON object. A 429 waits once for Retry-After and retries; a second 429 fails as rate_limited."""
+    response = _get(http, url, verify, auth)
+    retried = ""
+    if response.status_code == 429:
+        wait = retry_after_seconds(response.headers.get("Retry-After"))
+        logging.getLogger(__name__).warning("GET %s returned HTTP 429; retrying once after %g s", url, wait)
+        sleep(wait)
+        response = _get(http, url, verify, auth)
+        retried = " after one retry"
     if response.status_code != 200:
         raise CollectionError(
-            f"GET {url} returned HTTP {response.status_code} (expected 200); body starts: {response.text[:200]!r}",
+            f"GET {url} returned HTTP {response.status_code} (expected 200){retried}; "
+            f"body starts: {response.text[:200]!r}",
             "http_error", HTTP_CODES.get(response.status_code, "target_unreachable"))
     try:
         document = response.json()

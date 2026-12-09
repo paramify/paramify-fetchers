@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Zendesk ticket forms and their fields, read with an API token, plus the forms and request page seen anonymously."""
 
+import logging
 import re
 import sys
 from pathlib import Path
@@ -253,6 +254,7 @@ def main() -> int:
         "ticket_form_ids": None,
         "credentials_supplied": bool(env("ZENDESK_EMAIL") and env("ZENDESK_API_TOKEN")),
         "authenticated": None,
+        "tls_verified": verify_ssl_enabled(),
         "anonymous_forms_ok": None,
         "forms_end_user_visible": None,
         "forms_end_user_visible_source": None,
@@ -269,7 +271,10 @@ def main() -> int:
         record.update(help_center=origin, locale=locale, ticket_form_ids=form_ids)
         # Zendesk's documented API-token scheme: HTTP Basic with "{email}/token" as the user name.
         auth = (f"{env('ZENDESK_EMAIL')}/token", env("ZENDESK_API_TOKEN"))
-        return collect(record, origin, locale, form_ids, verify_ssl_enabled(), auth)
+        if not record["tls_verified"]:
+            logging.getLogger(NAME).warning(
+                "ZENDESK_VERIFY_SSL is off: the API token is sent to %s without checking its TLS certificate", origin)
+        return collect(record, origin, locale, form_ids, record["tls_verified"], auth)
 
     return run(NAME, target_name, record, work, FAILURE_FIELDS, f"read ticket forms {record['base_url']}",
                redact=[env("ZENDESK_API_TOKEN")])

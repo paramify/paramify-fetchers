@@ -38,12 +38,15 @@ schemas and the `paramify` CLI — not the internal code.
   sends the visitor to sign in, or meets a Cloudflare challenge (which leaves
   `requests_new_public` null, not false). `base_url` must be https (loopback
   excepted, for tests), and the token is redacted from any failure message.
+  With `verify_ssl` off it logs a warning and records `tls_verified: false`.
   Field names come from Zendesk's API documentation. The anonymous
   `ticket_forms` shape was checked live; the authenticated shapes are
   unverified, and tests use synthetic fixtures only. No KSI mapping.
 - The zendesk fetchers' HTTP, URL-parsing and run-wrapper code moved to
-  `fetchers/zendesk/_shared/zendesk_client.py`. No behavior change to
-  `zendesk_help_center_section`.
+  `fetchers/zendesk/_shared/zendesk_client.py`, and an API call that gets a
+  429 now waits once for `Retry-After` (at most 60 s; 5 s when the header is
+  missing or unreadable) and retries; a second 429 fails as `rate_limited`, as
+  before. `zendesk_help_center_section` 0.1.1 changes only by that retry.
 - **`servicenow_cmdb_summary` 0.1.0 and two validators on it.** The fetcher pulls a CMDB group CI count summary
   from a ServiceNow Paramify Evidence Scripted REST endpoint and writes the JSON response as evidence: the group,
   its total CI count, whether the group membership read was partial, and the count per CI class. The full endpoint
