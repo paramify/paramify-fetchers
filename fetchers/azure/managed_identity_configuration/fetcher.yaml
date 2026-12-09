@@ -1,5 +1,5 @@
 name: azure_managed_identity_configuration
-version: 0.4.0
+version: 0.5.0
 description: >-
   Lists every managed identity with what it is attached to, which outside systems can sign in as it, and what its Azure roles and Microsoft Graph permissions let it do.
 category: azure
@@ -124,7 +124,7 @@ evidence_set:
     - GET /servicePrincipals/{id}/appRoleAssignments (Microsoft Graph, per identity) — Graph application permissions granted to the identity; a 401 or 403 reads graph_access not_authorized, a 404 reads as no permissions, and any other error leaves that identity's permissions unknown and fails the run
     - GET /servicePrincipals/{id} (Microsoft Graph, per API the permissions belong to) — the permission names; no secret or token is read
 
-    Output: azure_managed_identity_configuration_<subscription>.json — each user-assigned identity with the resources it is attached to and its federated credentials, each resource's system-assigned identity, and every identity's role assignments and Graph permissions; identities the resource_exclusions patterns take out are listed under excluded instead. Lists that could not be read are null and set metadata.partial_failure.
+    Output: azure_managed_identity_configuration_<subscription>.json — each user-assigned identity with the resources it is attached to and its federated credentials, each resource's system-assigned identity, and every identity's role assignments and Graph permissions; identities the resource_exclusions patterns take out are listed under excluded instead. Lists that could not be read are null and set metadata.partial_failure. Each role assignment carries its ARM assignment ID, the ID of the role definition returned by the same run, and that definition's permission blocks (actions, not_actions, data_actions, and not_data_actions). The permission blocks are null when the role definition or its permissions could not be read. These are Azure RBAC role permissions, before any assignment conditions and separate from other sources of access.
 
     Summary fields:
 

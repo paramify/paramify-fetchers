@@ -500,7 +500,40 @@ def _role(actions=(), not_actions=(), data_actions=()):
     ids=["owner", "contributor", "storage-account-contributor", "blob-data-owner", "reader", "custom-grant"],
 )
 def test_role_capabilities_come_from_permissions(role, expected):
-    assert mi.role_capabilities(role) == expected
+    assert mi.project_role_definition(role)["capabilities"] == expected
+
+
+def test_role_assignment_preserves_exact_permissions_and_assignment_id():
+    definition_id = f"{SUB}/providers/Microsoft.Authorization/roleDefinitions/role"
+    assignment_id = f"{SUB}/providers/Microsoft.Authorization/roleAssignments/assignment"
+    permission = NS(
+        actions=["Microsoft.Insights/eventtypes/values/read"],
+        not_actions=["Microsoft.Example/excluded/read"],
+        data_actions=["Microsoft.Example/items/read"],
+        not_data_actions=["Microsoft.Example/privateItems/read"],
+    )
+    definition = NS(id=definition_id, role_name="Activity read", permissions=[permission])
+    assignment = NS(id=assignment_id, role_definition_id=definition_id, scope=SUB,
+                    principal_id="p1", condition=None)
+    roles = {"role": mi.project_role_definition(definition)}
+
+    record = mi.project_role_assignment(assignment, roles)
+    assert record["assignment_id"] == assignment_id
+    assert record["resolved_role_definition_id"] == definition_id
+    assert record["role_definition_permissions"] == [{
+        "actions": ["Microsoft.Insights/eventtypes/values/read"],
+        "not_actions": ["Microsoft.Example/excluded/read"],
+        "data_actions": ["Microsoft.Example/items/read"],
+        "not_data_actions": ["Microsoft.Example/privateItems/read"],
+    }]
+
+
+def test_role_assignment_keeps_missing_role_permissions_unknown():
+    definition = NS(id=SUB + "/role", role_name="Role without permissions")
+    assignment = NS(role_definition_id=definition.id, scope=SUB, principal_id="p1")
+    record = mi.project_role_assignment(assignment, {"role": mi.project_role_definition(definition)})
+    assert record["role_resolved"] is True
+    assert record["role_definition_permissions"] is None
 
 
 def test_unresolved_role_has_unknown_capabilities():
@@ -510,6 +543,8 @@ def test_unresolved_role_has_unknown_capabilities():
         {},
     )
     assert record["role_resolved"] is False and record["can_grant_access"] is None
+    assert record["resolved_role_definition_id"] is None
+    assert record["role_definition_permissions"] is None
 
 
 def test_unread_roles_and_graph_are_unknown_not_none():
