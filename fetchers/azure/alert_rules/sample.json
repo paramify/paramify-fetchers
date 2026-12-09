@@ -1,0 +1,245 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "azure_alert_rules",
+  "fetcher_version": "0.5.1",
+  "source": "live",
+  "captured_on": "2026-12-05",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.action_groups[]",
+      "records": 3,
+      "fields": {
+        "deliverable": 3,
+        "enabled": 3,
+        "enabled_receiver_count": 3,
+        "id": 3,
+        "name": 3,
+        "notifies_people": 3,
+        "receivers": 3,
+        "short_name": 3,
+        "unrecognized_receiver_arrays": 0
+      }
+    },
+    {
+      "path": "results.action_groups[].receivers[]",
+      "records": 7,
+      "fields": {
+        "enabled": 7,
+        "name": 7,
+        "status": 4,
+        "target": 7,
+        "type": 7
+      }
+    },
+    {
+      "path": "results.alert_rules[]",
+      "records": 14,
+      "fields": {
+        "action_group_ids": 14,
+        "condition": 14,
+        "description": 14,
+        "enabled": 14,
+        "evaluation_frequency": 14,
+        "id": 14,
+        "is_alerting_rule": 14,
+        "kind": 14,
+        "mute_actions_duration": 0,
+        "name": 14,
+        "processing_rule_matches": 0,
+        "reaches_human": 14,
+        "resolved_action_groups": 14,
+        "routes_to_enabled_receiver": 14,
+        "routes_to_person": 14,
+        "rule_type": 14,
+        "scopes": 14,
+        "severity": 14,
+        "suppressed": 14,
+        "suppressed_by_processing_rules": 0,
+        "unresolved_action_group_ids": 0
+      }
+    },
+    {
+      "path": "results.alert_rules[].condition[]",
+      "records": 14,
+      "fields": {
+        "criterionType": 5,
+        "metricName": 5,
+        "metricNamespace": 5,
+        "name": 5,
+        "operator": 14,
+        "threshold": 14,
+        "timeAggregation": 14,
+        "query": 9
+      }
+    },
+    {
+      "path": "results.alert_rules[].resolved_action_groups[]",
+      "records": 14,
+      "fields": {
+        "added_by_processing_rule": 14,
+        "applies_to_every_fire": 14,
+        "deliverable": 14,
+        "enabled": 14,
+        "found": 14,
+        "id": 14,
+        "notifies_people": 14,
+        "receivers": 14
+      }
+    },
+    {
+      "path": "results.alert_rules[].resolved_action_groups[].receivers[]",
+      "records": 41,
+      "fields": {
+        "enabled": 41,
+        "name": 41,
+        "status": 28,
+        "target": 41,
+        "type": 41
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "datetime": "2026-12-05T22:45:55Z",
+      "environment": "staging",
+      "partial_failure": false,
+      "subscription_id": "00000000-0000-4000-8000-111111111111",
+      "subscription_source": "target"
+    },
+    "results": {
+      "action_groups": [
+        {
+          "deliverable": true,
+          "enabled": true,
+          "enabled_receiver_count": 3,
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-operations/providers/microsoft.insights/actionGroups/staging-security-notifications",
+          "name": "staging-security-notifications",
+          "notifies_people": true,
+          "receivers": [
+            {
+              "enabled": true,
+              "name": "example",
+              "status": "Enabled",
+              "target": "user1@example.com",
+              "type": "email"
+            }
+          ],
+          "short_name": "security",
+          "unrecognized_receiver_arrays": []
+        }
+      ],
+      "alert_rules": [
+        {
+          "action_group_ids": [
+            "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-operations/providers/Microsoft.Insights/actionGroups/staging-security-notifications"
+          ],
+          "condition": [
+            {
+              "criterionType": "StaticThresholdCriterion",
+              "metricName": "ApiCallReceived_Count",
+              "metricNamespace": "Microsoft.Insights/dataCollectionRules",
+              "name": "Metric1",
+              "operator": "GreaterThan",
+              "threshold": 0.0,
+              "timeAggregation": "Count"
+            }
+          ],
+          "description": "Security-event DCR request errors; investigate the ingestion path, not an application security incident.",
+          "enabled": true,
+          "evaluation_frequency": "PT1M",
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-operations/providers/Microsoft.Insights/metricAlerts/staging-security-falco-request-errors",
+          "is_alerting_rule": true,
+          "kind": "Microsoft.Azure.Monitor.MultipleResourceMultipleMetricCriteria",
+          "mute_actions_duration": null,
+          "name": "staging-security-falco-request-errors",
+          "processing_rule_matches": [],
+          "reaches_human": true,
+          "resolved_action_groups": [
+            {
+              "added_by_processing_rule": false,
+              "applies_to_every_fire": true,
+              "deliverable": true,
+              "enabled": true,
+              "found": true,
+              "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-operations/providers/Microsoft.Insights/actionGroups/staging-security-notifications",
+              "notifies_people": true,
+              "receivers": [
+                {
+                  "enabled": true,
+                  "name": "example",
+                  "status": "Enabled",
+                  "target": "user1@example.com",
+                  "type": "email"
+                }
+              ]
+            }
+          ],
+          "routes_to_enabled_receiver": true,
+          "routes_to_person": true,
+          "rule_type": "metric",
+          "scopes": [
+            "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-operations/providers/Microsoft.Insights/dataCollectionRules/staging-security-falco"
+          ],
+          "severity": 2,
+          "suppressed": false,
+          "suppressed_by_processing_rules": [],
+          "unresolved_action_group_ids": []
+        }
+      ],
+      "evaluated_at": "2026-12-05T22:45:52Z",
+      "excluded": [],
+      "outside_read_scope_action_group_ids": [],
+      "pages_read": {
+        "log_search": 1,
+        "metric": 1
+      },
+      "processing_rules": [],
+      "provider_registration_status": {
+        "Microsoft.AlertsManagement": "not_registered",
+        "Microsoft.Insights": "registered"
+      },
+      "read_scope": "target_subscription"
+    },
+    "summary": {
+      "action_groups": 3,
+      "action_groups_notifying_people": 3,
+      "alerting_rules": 14,
+      "all_enabled_rules_reach_human": true,
+      "deliverable_action_groups": 3,
+      "disabled_alerting_rules": 0,
+      "enabled_alerting_rules": 14,
+      "enabled_rules_not_reaching_human": 0,
+      "enabled_rules_possibly_suppressed": 0,
+      "enabled_rules_reaching_human": 14,
+      "enabled_rules_reaching_human_unknown": 0,
+      "enabled_rules_routing_to_enabled_receiver": 14,
+      "enabled_rules_routing_to_person": 14,
+      "enabled_rules_routing_unknown": 0,
+      "enabled_rules_suppressed": 0,
+      "enabled_rules_without_action_groups": 0,
+      "excluded_action_groups": 0,
+      "excluded_alert_rules": 0,
+      "excluded_processing_rules": 0,
+      "in_scope_action_groups": 3,
+      "in_scope_alert_rules": 14,
+      "in_scope_processing_rules": 0,
+      "log_search_rules_enabled": 9,
+      "processing_rules": 0,
+      "provider_registration_status": {
+        "Microsoft.AlertsManagement": "not_registered",
+        "Microsoft.Insights": "registered"
+      },
+      "reaching_human_percentage": 100,
+      "resource_exclusion_patterns": [],
+      "resource_exclusion_patterns_unmatched": [],
+      "rules_by_type": {
+        "log_search": 9,
+        "metric": 5
+      },
+      "suppressing_processing_rules_active": 0,
+      "total_alert_rules": 14
+    }
+  }
+}

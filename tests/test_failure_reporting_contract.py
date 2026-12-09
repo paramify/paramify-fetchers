@@ -55,7 +55,15 @@ COMPARATORS = REPO_ROOT / "comparators"
 # this tuple in the pass that renames them — see docs/fetcher_contract_guide.md,
 # step 6, which names `report_failure` as the one name.
 _PY_REPORT_NAMES = ("report_failure", "write_status")
-_SH_REPORT = re.compile(r"report_failure|FETCHER_STATUS_FILE")
+#
+# The bash scan reads one file at a time and cannot follow a call into
+# _shared/, so a wrapper that reports has to be named here. `report_failure`
+# already covers `aws_report_failures`, which contains it;
+# `aws_report_target_misconfigured` does not contain it, and its two call
+# sites in aws/iam_role_detail read as silent exits without this alternative.
+# Match on the bare verb so a sibling helper in another category's _shared/
+# is covered the day it is written.
+_SH_REPORT = re.compile(r"report_failure|report_target_misconfigured|FETCHER_STATUS_FILE")
 
 # Justified exceptions. Keep this list SHORT and cite the line that does the
 # reporting — a growing allowlist means the rule isn't working.
@@ -282,6 +290,24 @@ def test_bash_log_error_alone_is_not_a_report():
         '    log_error "Encountered $failures API failures during collection"\n'
         '    exit 1\nfi\n'
     ), "log_error with no status-file report must NOT count as reporting why"
+
+
+def test_bash_wrapper_that_reports_counts_as_reporting():
+    """A fetcher may report through a category wrapper rather than calling
+    report_failure itself. aws_report_target_misconfigured is one: it fills
+    $FETCHER_STATUS_FILE with a bad_config code. The scanner cannot see into
+    _shared/aws.sh, so the wrapper's name has to satisfy it at the call site —
+    without that, the check reads a correct fetcher as a silent exit."""
+    assert silent_bash_exits(
+        'if [ -z "$IAM_ROLE" ]; then\n'
+        '    aws_report_target_misconfigured "IAM_ROLE is not set"\n'
+        '    exit 1\nfi\n'
+    ) == []
+    assert silent_bash_exits(
+        'if [ -z "$IAM_ROLE" ]; then\n'
+        '    log_error "IAM_ROLE is not set"\n'
+        '    exit 1\nfi\n'
+    ), "a wrapper that only logs must still NOT count as reporting"
 
 
 def test_bash_checker_ignores_exit_mentioned_in_a_comment():

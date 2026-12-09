@@ -1,0 +1,332 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "azure_sentinel_incidents",
+  "fetcher_version": "0.4.1",
+  "source": "live",
+  "captured_on": "2026-12-07",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.workspaces[]",
+      "records": 1,
+      "fields": {
+        "acknowledged_incidents": 1,
+        "closed_close_time_not_retained": 1,
+        "closed_incidents": 1,
+        "closed_missing_close_time": 1,
+        "closed_undetermined": 1,
+        "completeness": 1,
+        "id": 1,
+        "incidents": 1,
+        "incidents_in_scope": 1,
+        "incidents_listed_total": 1,
+        "limitations": 1,
+        "location": 1,
+        "lookback_days": 1,
+        "max_hours_to_close": 1,
+        "median_hours_to_close": 1,
+        "monthly": 1,
+        "mtta_hours": 1,
+        "mttd_hours": 1,
+        "mttr_hours": 1,
+        "name": 1,
+        "notes": 1,
+        "oldest_open_age_days": 1,
+        "open_by_severity": 1,
+        "open_incidents": 1,
+        "open_new_unowned_history_incomplete": 1,
+        "open_unacknowledged": 1,
+        "recurrence_by_rule": 1,
+        "recurrence_by_title": 1,
+        "recurring_titles": 1,
+        "resource_group": 1,
+        "retention_in_days": 1,
+        "security_incident_retention_days": 1,
+        "sentinel_onboarded": 1,
+        "updates_retained_from": 1
+      }
+    },
+    {
+      "path": "results.workspaces[].incidents[]",
+      "records": 531,
+      "fields": {
+        "acknowledged_time_utc": 259,
+        "alerts_count": 531,
+        "alerts_found": 531,
+        "classification": 258,
+        "classification_comment": "The change owner confirmed that they authorized the staging AKS Entra apply. Azure Activity correlation 00000000-0000-4000-8000-222222222222 and AKS audit 00000000-0000-4000-8000-333333333333 show the expected AKS-managed binding for the approved administrator group. The reopened incident retains the same single source alert as the previously classified case. https://github.com/example-org/example-repo/pull/1",
+        "classification_reason": 258,
+        "close_time_status": 258,
+        "closed_time_utc": 258,
+        "comments_count": 531,
+        "created_time_utc": 531,
+        "entities": 490,
+        "entities_truncated": 531,
+        "first_activity_time_utc": 531,
+        "history_complete": 531,
+        "hours_to_acknowledge": 259,
+        "hours_to_close": 258,
+        "hours_to_detect": 531,
+        "incident_number": 531,
+        "last_modified_time_utc": 531,
+        "name": 531,
+        "owner_assigned_to": 11,
+        "owner_changes": 11,
+        "owner_email": 0,
+        "owner_object_id": 11,
+        "owner_user_principal_name": 11,
+        "provider_incident_id": 531,
+        "provider_incident_url": 0,
+        "provider_name": 531,
+        "related_analytic_rule_ids": 531,
+        "related_analytic_rules": 531,
+        "severity": 531,
+        "severity_changes": 0,
+        "status": 531,
+        "status_changes": 259,
+        "tasks": 0,
+        "title": 531,
+        "updates_read": 531
+      }
+    },
+    {
+      "path": "results.workspaces[].incidents[].entities[]",
+      "records": 1097,
+      "fields": {
+        "id": 1097,
+        "kind": 1097
+      }
+    },
+    {
+      "path": "results.workspaces[].incidents[].status_changes[]",
+      "records": 286,
+      "fields": {
+        "from": 286,
+        "modified_by": 286,
+        "time": 286,
+        "to": 286
+      }
+    },
+    {
+      "path": "results.workspaces[].incidents[].owner_changes[]",
+      "records": 11,
+      "fields": {
+        "from": 0,
+        "modified_by": 11,
+        "time": 11,
+        "to": 11
+      }
+    },
+    {
+      "path": "results.workspaces[].monthly[]",
+      "records": 4,
+      "fields": {
+        "from": 4,
+        "incidents_acknowledged": 4,
+        "incidents_closed": 4,
+        "incidents_created": 4,
+        "month": 4,
+        "mtta_hours": 2,
+        "mttd_hours": 2,
+        "mttr_hours": 1,
+        "open_at_end": 2,
+        "open_at_end_by_owner": 2,
+        "open_at_end_by_severity": 2,
+        "to": 4,
+        "updates_retained": 4
+      }
+    },
+    {
+      "path": "results.workspaces[].recurrence_by_rule[]",
+      "records": 8,
+      "fields": {
+        "incidents": 8,
+        "rule_id": 8
+      }
+    },
+    {
+      "path": "results.workspaces[].recurrence_by_title[]",
+      "records": 8,
+      "fields": {
+        "first_created": 8,
+        "incidents": 8,
+        "last_created": 8,
+        "title": 8
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "datetime": "2026-12-07T01:56:19Z",
+      "environment": "staging",
+      "partial_failure": false,
+      "subscription_id": "00000000-0000-4000-8000-111111111111",
+      "subscription_source": "target"
+    },
+    "results": {
+      "excluded": [],
+      "read_scope": "target_subscription",
+      "workspace_filter": null,
+      "workspaces": [
+        {
+          "acknowledged_incidents": 259,
+          "closed_close_time_not_retained": 0,
+          "closed_incidents": 258,
+          "closed_missing_close_time": 0,
+          "closed_undetermined": 0,
+          "completeness": {
+            "arm_awaiting_history": 0,
+            "arm_created": 528,
+            "compared_from": "2026-11-07T01:56:11.872969Z",
+            "compared_through": "2026-12-07T00:56:11.872969Z",
+            "counts_agree": true,
+            "kql_created": 528
+          },
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-operations/providers/Microsoft.OperationalInsights/workspaces/example",
+          "incidents": [
+            {
+              "acknowledged_time_utc": "2026-12-04T18:36:39.9063091Z",
+              "alerts_count": 1,
+              "alerts_found": 1,
+              "classification": "BenignPositive",
+              "classification_comment": "The change owner confirmed that they authorized the staging AKS Entra apply. Azure Activity correlation 00000000-0000-4000-8000-222222222222 and AKS audit 00000000-0000-4000-8000-333333333333 show the expected AKS-managed binding for the approved administrator group. The reopened incident retains the same single source alert as the previously classified case. https://github.com/example-org/example-repo/pull/1",
+              "classification_reason": "SuspiciousButExpected",
+              "close_time_status": "found",
+              "closed_time_utc": "2026-12-05T06:05:18.8072959Z",
+              "comments_count": 2,
+              "created_time_utc": "2026-11-24T17:37:00.4251432Z",
+              "entities": [
+                {
+                  "id": "aksService",
+                  "kind": "account"
+                }
+              ],
+              "entities_truncated": false,
+              "first_activity_time_utc": "2026-11-24T17:27:59.987Z",
+              "history_complete": true,
+              "hours_to_acknowledge": 240.99,
+              "hours_to_close": 252.47,
+              "hours_to_detect": 0.15,
+              "incident_number": 53,
+              "last_modified_time_utc": "2026-12-05T06:05:18.8075174Z",
+              "name": "00000000-0000-4000-8000-444444444444",
+              "owner_assigned_to": null,
+              "owner_changes": [],
+              "owner_email": null,
+              "owner_object_id": null,
+              "owner_user_principal_name": null,
+              "provider_incident_id": "53",
+              "provider_incident_url": null,
+              "provider_name": "Azure Sentinel",
+              "related_analytic_rule_ids": [
+                "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-operations/providers/Microsoft.OperationalInsights/workspaces/example/providers/Microsoft.SecurityInsights/alertRules/00000000-0000-4000-8000-555555555555"
+              ],
+              "related_analytic_rules": 1,
+              "severity": "High",
+              "severity_changes": [],
+              "status": "Closed",
+              "status_changes": [
+                {
+                  "from": "New",
+                  "modified_by": "example",
+                  "time": "2026-12-04T18:36:39.9063091Z",
+                  "to": "Active"
+                }
+              ],
+              "tasks": [],
+              "title": "example/staging: Kubernetes cluster-admin binding write",
+              "updates_read": 8
+            }
+          ],
+          "incidents_in_scope": 531,
+          "incidents_listed_total": 531,
+          "limitations": [
+            "In a workspace connected to Microsoft Defender XDR, analysts usually work incidents in the Defender portal, and SecurityIncident then shows mostly the XDR sync's updates, which aren't a person's, so those incidents read as not acknowledged, time to acknowledge has few or no values, and an open one can count in open_unacknowledged while someone works it. Their acknowledgement times would need Defender XDR's incident activity history, which neither SecurityIncident nor Graph's security/incidents (its current state and comments, but not when an incident was first activated or assigned) provides."
+          ],
+          "location": "usgovarizona",
+          "lookback_days": 90,
+          "max_hours_to_close": 419.3,
+          "median_hours_to_close": 33.29,
+          "monthly": [
+            {
+              "from": "2026-11-01T00:00:00Z",
+              "incidents_acknowledged": 11,
+              "incidents_closed": 0,
+              "incidents_created": 115,
+              "month": "2026-11",
+              "mtta_hours": 0.26,
+              "mttd_hours": 0.14,
+              "mttr_hours": null,
+              "open_at_end": 115,
+              "open_at_end_by_owner": {
+                "user1@example.com": 11,
+                "unassigned": 104
+              },
+              "open_at_end_by_severity": {
+                "High": 6,
+                "Low": 1,
+                "Medium": 108
+              },
+              "to": "2026-12-01T00:00:00Z",
+              "updates_retained": false
+            }
+          ],
+          "mtta_hours": 41.61,
+          "mttd_hours": 0.15,
+          "mttr_hours": 57.4,
+          "name": "example",
+          "notes": [
+            "SecurityIncident keeps 30 days, less than the 90-day lookback: close times and update history for incidents last updated before then are not retained"
+          ],
+          "oldest_open_age_days": 13.2,
+          "open_by_severity": {
+            "High": 1,
+            "Medium": 272
+          },
+          "open_incidents": 273,
+          "open_new_unowned_history_incomplete": 0,
+          "open_unacknowledged": 272,
+          "recurrence_by_rule": [
+            {
+              "incidents": 346,
+              "rule_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-operations/providers/Microsoft.OperationalInsights/workspaces/example/providers/Microsoft.SecurityInsights/alertRules/00000000-0000-4000-8000-666666666666"
+            }
+          ],
+          "recurrence_by_title": [
+            {
+              "first_created": "2026-12-02T18:11:20.8415112Z",
+              "incidents": 346,
+              "last_created": "2026-12-07T01:41:17.4600013Z",
+              "title": "example/staging: Firewall IDPS signature match"
+            }
+          ],
+          "recurring_titles": 8,
+          "resource_group": "staging-example-operations",
+          "retention_in_days": 30,
+          "security_incident_retention_days": 30,
+          "sentinel_onboarded": true,
+          "updates_retained_from": "2026-11-07T01:56:11Z"
+        }
+      ],
+      "workspaces_without_sentinel": []
+    },
+    "summary": {
+      "acknowledged_incidents": 259,
+      "closed_close_time_not_retained": 0,
+      "closed_incidents": 258,
+      "closed_missing_close_time": 0,
+      "excluded_workspaces": 0,
+      "in_scope_workspaces": 1,
+      "incidents_in_scope": 531,
+      "open_incidents": 273,
+      "open_new_unowned_history_incomplete": 0,
+      "open_unacknowledged": 272,
+      "recurring_titles": 8,
+      "resource_exclusion_patterns": [],
+      "resource_exclusion_patterns_unmatched": [],
+      "workspaces_collected": 1,
+      "workspaces_without_sentinel": 0
+    }
+  }
+}

@@ -42,6 +42,11 @@ MAX_RETRIES = 4
 MAX_RETRY_WAIT = 120
 # Each timed-out try costs HTTP_TIMEOUT, and most fetchers run inside the runner's 600 s default.
 MAX_TIMEOUT_RETRIES = 1
+# Back-off hints in seconds that Cost Management sends on a 429 in place of Retry-After.
+RETRY_AFTER_SECONDS_HEADERS = (
+    "x-ms-ratelimit-microsoft.costmanagement-qpu-retry-after",
+    "x-ms-ratelimit-microsoft.consumption-retry-after",
+)
 # Sent as x-ms-app so LAQueryLogs can tell this collector's queries from people's.
 CLIENT_APP = "paramify-fetchers"
 WORKSPACES_ENV = "SENTINEL_WORKSPACES"
@@ -86,6 +91,13 @@ def retry_wait(response, attempt: int) -> float:
             return min(float(raw) / 1000, MAX_RETRY_WAIT)
         except ValueError:
             pass
+    for name in RETRY_AFTER_SECONDS_HEADERS:
+        raw = headers.get(name)
+        if raw:
+            try:
+                return min(max(float(raw), 0.0), MAX_RETRY_WAIT)
+            except ValueError:
+                pass
     raw = headers.get("Retry-After")
     if raw:
         try:
@@ -223,6 +235,18 @@ class AzureRestClient:
     def post(self, path: str, api_version: str) -> Dict[str, Any]:
         """An ARM read action that takes no body, such as fetchEventDetails."""
         response = self._send("post", f"{self.arm}{path}", self.arm, params={"api-version": api_version}, timeout=HTTP_TIMEOUT)
+        if response.status_code >= 400:
+            raise ArmError(response.status_code, *_error_parts(response))
+        return response.json()
+
+    def post_json(self, url: str, body: Dict[str, Any], api_version: Optional[str] = None) -> Dict[str, Any]:
+        """An ARM read POST with a JSON body, such as a Cost Management query; `url` is a path or a nextLink on ARM."""
+        if url.startswith("/") and not url.startswith("//"):
+            url = f"{self.arm}{url}"
+        elif not url.lower().startswith(self.arm.lower() + "/"):
+            raise ValueError(f"refusing to send the ARM token outside {self.arm}: {url[:120]}")
+        params = {"api-version": api_version} if api_version else None
+        response = self._send("post", url, self.arm, params=params, json=body, timeout=HTTP_TIMEOUT)
         if response.status_code >= 400:
             raise ArmError(response.status_code, *_error_parts(response))
         return response.json()
@@ -393,9 +417,10 @@ def find_workspaces(client: AzureRestClient, subscription_id: str, collector: Co
         for name in wanted:
             out = [e for e in out_of_scope if _matches(e, name)]
             if out and not any(_matches(ws, name) for ws in selected):
+                why = (f"resource exclusion pattern {out[0]['pattern']!r} takes it out of scope" if out[0]["pattern"]
+                       else f"no resource inclusion pattern takes it in ({out[0]['reason']})")
                 collector.record(f"config {WORKSPACES_ENV}", ValueError(
-                    f"workspace {name!r} is named in {WORKSPACES_ENV} but resource exclusion pattern "
-                    f"{out[0]['pattern']!r} takes it out of scope"))
+                    f"workspace {name!r} is named in {WORKSPACES_ENV} but {why}"))
     out = []
     for ws in selected:
         onboarded = collector.guard(
@@ -623,7 +648,7 @@ def run_workspaces(
                 exclusions.mark_unread()
             exclusions.warn_unmatched(logger)
             results["excluded"] = excluded
-            summary.update(exclusions.summary(excluded, ("workspace",), {"workspaces": len(found)}))
+            summary.update(exclusions.summary(excluded, ("workspace",), {"workspaces": len(found) if listed else None}))
             if not listed:  # unknown, not none, when the workspace list wasn't read
                 summary.update(excluded_workspaces=None, in_scope_workspaces=None)
         return results, summary

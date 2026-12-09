@@ -75,9 +75,11 @@ otherwise.
 | Log Analytics Reader on the workspaces that receive their logs | `azure_network_traffic_activity` | The workspace reads `not_authorized` and its figures unknown; the run succeeds |
 | Log Analytics Reader on the workspaces they query | `azure_log_analytics_query_audit`, `azure_sentinel_analytics_rules`, `azure_sentinel_data_sources`, `azure_sentinel_incidents`, `azure_devops_audit_streams` (Azure Monitor Logs streams) | The KQL query fails |
 | Reader on other subscriptions (optional) | `azure_alert_rules`, `azure_activity_log_alerts` and `azure_waf_ddos_activity` (action groups), `azure_app_gateway_waf` (WAF policies), `azure_vnet_egress_routing` (Virtual WAN hubs), `azure_sentinel_playbooks` (Logic Apps an automation rule runs), `azure_private_endpoint_configuration` (target resources), `azure_private_dns_zone_configuration` (linked virtual networks and record IPs), `azure_firewall_configuration` (a Firewall Policy or base policy held elsewhere), `azure_bastion_configuration` (Bastion hosts in a peered subscription) | That reference reads unresolved; the run succeeds |
+| Reader on each subscription whose resources a `tag:` pattern or an inclusion judges (only with `tag:` patterns, or with `id:` or `location:` inclusions when they judge a grant, lock or policy made on a resource group or the subscription, or a record with no region; `rg:` inclusions alone read nothing; Resource Graph reads the resources) | every fetcher with `resource_inclusions` | The resources can't be read: the run fails and writes no evidence |
 | Reader or Log Analytics Reader on destination workspaces in other subscriptions (optional) | `azure_service_log_records` | Arrival reads unknown for the apps and instances that send logs there; the run succeeds |
 | Reader or Microsoft Sentinel Reader on the workspaces Entra logs are sent to (optional) | `azure_entra_diagnostic_settings` | That category's `to_sentinel_workspace` reads null, with a note; the run succeeds |
 | Log Analytics Reader on the workspaces that receive their logs | `azure_waf_ddos_activity` | The workspace reads `not_authorized` and its figures unknown; the run succeeds |
+| Cost Management Reader on the subscription (Microsoft's RBAC table also lists Reader as read-only for the Query API); an Enterprise Agreement billing account must have AO view charges on | `azure_security_spend` | `cost_query` reads `not_authorized`, the cost figures read null and the run fails |
 | Reader on the management group (optional) | `azure_policy_assignments` | Management-group custom definitions read `unavailable`; the run succeeds |
 | A custom role with `Microsoft.ResourceHealth/events/fetchEventDetails/action` and `Microsoft.ResourceHealth/events/listSecurityAdvisoryImpactedResources/action` (optional) | `azure_service_health_advisories` | A sensitive event's summary and updates, and the resources a security advisory names, read `not_authorized`; the run succeeds |
 
@@ -361,6 +363,7 @@ Defender for Cloud and Azure Policy:
 | `azure_defender_plans` | Defender for Cloud plans: tier, sub-plan, enablement and coverage |
 | `azure_defender_assessments` | Every Defender for Cloud assessment result per resource, with status and severity |
 | `azure_defender_vulnerability_findings` | Defender for Cloud CVE findings on each container image and server: open findings by severity, how many have a fix, latest scan, and per finding the CVE, CVSS score, package, fixed version and age since the CVE was published |
+| `azure_defender_vulnerability_report` | Not evidence: an issue report. Every open Defender for Cloud vulnerability finding on container images and servers as a CSV for a Paramify vulnerability assessment, with no cap. Its `Asset ID` column is the lowercase resource ID that `azure_asset_inventory` uses ([README](defender_vulnerability_report/README.md)) |
 | `azure_defender_sql_vulnerability_report` | Issue report, not evidence: every open Defender for Cloud SQL vulnerability assessment finding on SQL managed instance databases as a CSV for a Paramify vulnerability assessment, one row per rule on each database (see [its README](defender_sql_vulnerability_report/README.md)) |
 | `azure_defender_regulatory_compliance` | Regulatory compliance standards, their controls and assessments, with passed, failed and skipped counts |
 | `azure_policy_assignments` | Policy assignments in effect, own and inherited: enforcement mode, scope, exclusions, and whether each actually enforces |
@@ -371,6 +374,7 @@ Inventory and change:
 | Fetcher | Evidence |
 |---|---|
 | `azure_resource_inventory` | Every resource from Resource Graph with type, location, tags and SKU, plus its Defender for Cloud coverage |
+| `azure_asset_inventory` | Not evidence: an inventory for a Paramify Inventory pipeline. Every resource from Resource Graph, one record each, keyed by its lowercase resource ID ([README](asset_inventory/README.md)) |
 | `azure_residual_resources` | Leftovers: unattached disks, NICs and public IPs, unused NSGs, empty resource groups, stale slots, unused identities, assignments to deleted principals |
 | `azure_change_provenance` | Every control-plane change in the last 14 days, attributed to a pipeline, a manual deployment or a direct edit |
 | `azure_app_service_deployments` | How each web app and slot is deployed: Kudu records, slot swaps and publishing-credential use with who and when, deployment source, and how each slot differs from production |

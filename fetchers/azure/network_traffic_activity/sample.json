@@ -1,0 +1,396 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "azure_network_traffic_activity",
+  "fetcher_version": "0.1.0",
+  "source": "live",
+  "captured_on": "2026-12-07",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.flow_logs[]",
+      "records": 5,
+      "fields": {
+        "enabled": 5,
+        "id": 5,
+        "name": 5,
+        "target_id": 5,
+        "target_type": 5,
+        "traffic_analytics_enabled": 5,
+        "traffic_analytics_interval_minutes": 5,
+        "traffic_analytics_workspace_id": 5,
+        "traffic_table": 5
+      }
+    },
+    {
+      "path": "results.traffic.denied_flows_per_day{}",
+      "records": 8,
+      "fields": {}
+    },
+    {
+      "path": "results.traffic.denied_flows_per_day_in_tables_with_baseline{}",
+      "records": 8,
+      "fields": {}
+    },
+    {
+      "path": "results.traffic.new_outbound_destinations_top[]",
+      "records": 10,
+      "fields": {
+        "allowed_flows": 10,
+        "destination": 10,
+        "first_seen": 10,
+        "flow_type": 10
+      }
+    },
+    {
+      "path": "results.traffic.new_ports[]",
+      "records": 100,
+      "fields": {
+        "allowed_flows": 100,
+        "direction": 100,
+        "distinct_sources": 100,
+        "from_internet": 100,
+        "new": 100,
+        "port": 100,
+        "protocol": 100
+      }
+    },
+    {
+      "path": "results.traffic.top_allowed_ports[]",
+      "records": 10,
+      "fields": {
+        "allowed_flows": 10,
+        "direction": 10,
+        "distinct_sources": 10,
+        "from_internet": 10,
+        "new": 10,
+        "port": 10,
+        "protocol": 10
+      }
+    },
+    {
+      "path": "results.traffic.top_flows[]",
+      "records": 10,
+      "fields": {
+        "allowed": 10,
+        "denied": 10,
+        "destination": 10,
+        "direction": 10,
+        "flow_type": 10,
+        "flows": 10,
+        "last_seen": 10,
+        "port": 10,
+        "protocol": 10,
+        "source": 10
+      }
+    },
+    {
+      "path": "results.traffic_tables[]",
+      "records": 1,
+      "fields": {
+        "baseline_available": 1,
+        "plan": 1,
+        "retention_in_days": 1,
+        "status": 1,
+        "table": 1,
+        "workspace_id": 1
+      }
+    },
+    {
+      "path": "results.workspaces[]",
+      "records": 1,
+      "fields": {
+        "error": 0,
+        "failed_queries": 0,
+        "name": 1,
+        "read_tables": 1,
+        "skipped_tables": 0,
+        "status": 1,
+        "tables": 1,
+        "workspace_id": 1
+      }
+    },
+    {
+      "path": "results.workspaces[].tables[]",
+      "records": 1,
+      "fields": {
+        "exists": 1,
+        "name": 1,
+        "plan": 1,
+        "retention_in_days": 1
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "datetime": "2026-12-07T12:53:27Z",
+      "environment": "staging",
+      "partial_failure": false,
+      "subscription_id": "00000000-0000-4000-8000-111111111111",
+      "subscription_source": "target"
+    },
+    "results": {
+      "baseline_days": 7,
+      "denied_spike_factor": 3,
+      "denied_spike_floor": 100,
+      "expected_inbound_ports": [
+        80,
+        443
+      ],
+      "flow_logs": [
+        {
+          "enabled": true,
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/NetworkWatcherRG/providers/Microsoft.Network/networkWatchers/NetworkWatcher_usgovarizona/flowLogs/hub-vnet",
+          "name": "hub-vnet",
+          "target_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-hub/providers/Microsoft.Network/virtualNetworks/hub-vnet",
+          "target_type": "virtual_network",
+          "traffic_analytics_enabled": true,
+          "traffic_analytics_interval_minutes": 10,
+          "traffic_analytics_workspace_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-operations/providers/Microsoft.OperationalInsights/workspaces/example",
+          "traffic_table": "NTANetAnalytics"
+        }
+      ],
+      "front_door_backend_prefixes": 0,
+      "front_door_profiles": [],
+      "lookback_days": 7,
+      "origin_apps": [],
+      "queries": {
+        "AzureNetworkAnalytics_CL:flow_daily": "AzureNetworkAnalytics_CL | where TimeGenerated > ago(14d) | where tostring(column_ifexists('SubType_s', '')) == 'FlowLog' | extend Sub1 = tostring(column_ifexists('Subscription1_g', '')), Sub2 = tostring(column_ifexists('Subscription2_g', '')), Acl = tostring(column_ifexists('NSGList_s', '')) | where Sub1 =~ '00000000-0000-4000-8000-111111111111' or Sub2 =~ '00000000-0000-4000-8000-111111111111' or Acl startswith '00000000-0000-4000-8000-111111111111/' | extend FlowType = tostring(column_ifexists('FlowType_s', '')), Direction = toupper(substring(tostring(column_ifexists('FlowDirection_s', '')), 0, 1)), Status = toupper(substring(tostring(column_ifexists('FlowStatus_s', '')), 0, 1)), Protocol = toupper(substring(tostring(column_ifexists('L4Protocol_s', '')), 0, 1)), DestPort = toint(column_ifexists('DestPort_d', real(null))), SrcIp = tostring(column_ifexists('SrcIP_s', '')), DestIp = tostring(column_ifexists('DestIP_s', '')), SrcPublic = tostring(column_ifexists('SrcPublicIPs_s', '')), DestPublic = tostring(column_ifexists('DestPublicIPs_s', '')), RecordFlows = tolong(todouble(column_ifexists('AllowedInFlows_d', 0.0)) + todouble(column_ifexists('DeniedInFlows_d', 0.0)) + todouble(column_ifexists('AllowedOutFlows_d', 0.0)) + todouble(column_ifexists('DeniedOutFlows_d', 0.0))) | extend Period = iff(TimeGenerated > ago(7d), 'current', 'prior'), PublicIps = trim(@'\\s+', iff(Direction == 'I', SrcPublic, DestPublic)) | extend Entries = iff(isempty(PublicIps), dynamic(['']), split(PublicIps, ' ')) | mv-expand Entry = Entries to typeof(string) | where isempty(PublicIps) or isnotempty(Entry) | extend Fields = split(Entry, '|') | extend PublicIp = tostring(Fields[0]) | extend Flows = iff(isempty(PublicIp), RecordFlows, coalesce(tolong(Fields[1]), 0)), Src = iff(Direction == 'I' and isnotempty(PublicIp), PublicIp, SrcIp), Dest = iff(Direction == 'O' and isnotempty(PublicIp), PublicIp, DestIp) | extend Allowed = iff(Status == 'A', Flows, 0), Denied = iff(Status == 'D', Flows, 0) | summarize Flows = sum(Flows), Allowed = sum(Allowed), Denied = sum(Denied) by Day = startofday(TimeGenerated), Period, Direction, FlowType",
+        "AzureNetworkAnalytics_CL:flow_destinations": "AzureNetworkAnalytics_CL | where TimeGenerated > ago(14d) | where tostring(column_ifexists('SubType_s', '')) == 'FlowLog' | extend Sub1 = tostring(column_ifexists('Subscription1_g', '')), Sub2 = tostring(column_ifexists('Subscription2_g', '')), Acl = tostring(column_ifexists('NSGList_s', '')) | where Sub1 =~ '00000000-0000-4000-8000-111111111111' or Sub2 =~ '00000000-0000-4000-8000-111111111111' or Acl startswith '00000000-0000-4000-8000-111111111111/' | extend FlowType = tostring(column_ifexists('FlowType_s', '')), Direction = toupper(substring(tostring(column_ifexists('FlowDirection_s', '')), 0, 1)), Status = toupper(substring(tostring(column_ifexists('FlowStatus_s', '')), 0, 1)), Protocol = toupper(substring(tostring(column_ifexists('L4Protocol_s', '')), 0, 1)), DestPort = toint(column_ifexists('DestPort_d', real(null))), SrcIp = tostring(column_ifexists('SrcIP_s', '')), DestIp = tostring(column_ifexists('DestIP_s', '')), SrcPublic = tostring(column_ifexists('SrcPublicIPs_s', '')), DestPublic = tostring(column_ifexists('DestPublicIPs_s', '')), RecordFlows = tolong(todouble(column_ifexists('AllowedInFlows_d', 0.0)) + todouble(column_ifexists('DeniedInFlows_d', 0.0)) + todouble(column_ifexists('AllowedOutFlows_d', 0.0)) + todouble(column_ifexists('DeniedOutFlows_d', 0.0))) | extend Period = iff(TimeGenerated > ago(7d), 'current', 'prior'), PublicIps = trim(@'\\s+', iff(Direction == 'I', SrcPublic, DestPublic)) | extend Entries = iff(isempty(PublicIps), dynamic(['']), split(PublicIps, ' ')) | mv-expand Entry = Entries to typeof(string) | where isempty(PublicIps) or isnotempty(Entry) | extend Fields = split(Entry, '|') | extend PublicIp = tostring(Fields[0]) | extend Flows = iff(isempty(PublicIp), RecordFlows, coalesce(tolong(Fields[1]), 0)), Src = iff(Direction == 'I' and isnotempty(PublicIp), PublicIp, SrcIp), Dest = iff(Direction == 'O' and isnotempty(PublicIp), PublicIp, DestIp) | extend Allowed = iff(Status == 'A', Flows, 0), Denied = iff(Status == 'D', Flows, 0) | where Direction == 'O' and Allowed > 0 and isnotempty(Dest) | summarize Current = sumif(Allowed, Period == 'current'), Prior = sumif(Allowed, Period == 'prior'), FirstSeen = minif(TimeGenerated, Period == 'current') by Dest, FlowType | where Current > 0 | extend New = Prior == 0 | order by FlowType asc, New desc, Current desc, Dest asc | extend Rank = row_number(1, prev(FlowType) != FlowType) | summarize Destinations = count(), NewDestinations = countif(New), NewTop = make_list_if(bag_pack('destination', Dest, 'flows', Current, 'first_seen', FirstSeen), New and Rank <= 10) by FlowType",
+        "AzureNetworkAnalytics_CL:flow_ports": "AzureNetworkAnalytics_CL | where TimeGenerated > ago(14d) | where tostring(column_ifexists('SubType_s', '')) == 'FlowLog' | extend Sub1 = tostring(column_ifexists('Subscription1_g', '')), Sub2 = tostring(column_ifexists('Subscription2_g', '')), Acl = tostring(column_ifexists('NSGList_s', '')) | where Sub1 =~ '00000000-0000-4000-8000-111111111111' or Sub2 =~ '00000000-0000-4000-8000-111111111111' or Acl startswith '00000000-0000-4000-8000-111111111111/' | extend FlowType = tostring(column_ifexists('FlowType_s', '')), Direction = toupper(substring(tostring(column_ifexists('FlowDirection_s', '')), 0, 1)), Status = toupper(substring(tostring(column_ifexists('FlowStatus_s', '')), 0, 1)), Protocol = toupper(substring(tostring(column_ifexists('L4Protocol_s', '')), 0, 1)), DestPort = toint(column_ifexists('DestPort_d', real(null))), SrcIp = tostring(column_ifexists('SrcIP_s', '')), DestIp = tostring(column_ifexists('DestIP_s', '')), SrcPublic = tostring(column_ifexists('SrcPublicIPs_s', '')), DestPublic = tostring(column_ifexists('DestPublicIPs_s', '')), RecordFlows = tolong(todouble(column_ifexists('AllowedInFlows_d', 0.0)) + todouble(column_ifexists('DeniedInFlows_d', 0.0)) + todouble(column_ifexists('AllowedOutFlows_d', 0.0)) + todouble(column_ifexists('DeniedOutFlows_d', 0.0))) | extend Period = iff(TimeGenerated > ago(7d), 'current', 'prior'), PublicIps = trim(@'\\s+', iff(Direction == 'I', SrcPublic, DestPublic)) | extend Entries = iff(isempty(PublicIps), dynamic(['']), split(PublicIps, ' ')) | mv-expand Entry = Entries to typeof(string) | where isempty(PublicIps) or isnotempty(Entry) | extend Fields = split(Entry, '|') | extend PublicIp = tostring(Fields[0]) | extend Flows = iff(isempty(PublicIp), RecordFlows, coalesce(tolong(Fields[1]), 0)), Src = iff(Direction == 'I' and isnotempty(PublicIp), PublicIp, SrcIp), Dest = iff(Direction == 'O' and isnotempty(PublicIp), PublicIp, DestIp) | extend Allowed = iff(Status == 'A', Flows, 0), Denied = iff(Status == 'D', Flows, 0) | where Allowed > 0 | summarize CurrentAllowed = sumif(Allowed, Period == 'current'), PriorAllowed = sumif(Allowed, Period == 'prior'), Sources = dcountif(Src, Period == 'current') by Direction, Protocol, DestPort, Internet = FlowType in ('ExternalPublic', 'MaliciousFlow')",
+        "AzureNetworkAnalytics_CL:flow_top": "AzureNetworkAnalytics_CL | where TimeGenerated > ago(14d) | where tostring(column_ifexists('SubType_s', '')) == 'FlowLog' | extend Sub1 = tostring(column_ifexists('Subscription1_g', '')), Sub2 = tostring(column_ifexists('Subscription2_g', '')), Acl = tostring(column_ifexists('NSGList_s', '')) | where Sub1 =~ '00000000-0000-4000-8000-111111111111' or Sub2 =~ '00000000-0000-4000-8000-111111111111' or Acl startswith '00000000-0000-4000-8000-111111111111/' | extend FlowType = tostring(column_ifexists('FlowType_s', '')), Direction = toupper(substring(tostring(column_ifexists('FlowDirection_s', '')), 0, 1)), Status = toupper(substring(tostring(column_ifexists('FlowStatus_s', '')), 0, 1)), Protocol = toupper(substring(tostring(column_ifexists('L4Protocol_s', '')), 0, 1)), DestPort = toint(column_ifexists('DestPort_d', real(null))), SrcIp = tostring(column_ifexists('SrcIP_s', '')), DestIp = tostring(column_ifexists('DestIP_s', '')), SrcPublic = tostring(column_ifexists('SrcPublicIPs_s', '')), DestPublic = tostring(column_ifexists('DestPublicIPs_s', '')), RecordFlows = tolong(todouble(column_ifexists('AllowedInFlows_d', 0.0)) + todouble(column_ifexists('DeniedInFlows_d', 0.0)) + todouble(column_ifexists('AllowedOutFlows_d', 0.0)) + todouble(column_ifexists('DeniedOutFlows_d', 0.0))) | extend Period = iff(TimeGenerated > ago(7d), 'current', 'prior'), PublicIps = trim(@'\\s+', iff(Direction == 'I', SrcPublic, DestPublic)) | extend Entries = iff(isempty(PublicIps), dynamic(['']), split(PublicIps, ' ')) | mv-expand Entry = Entries to typeof(string) | where isempty(PublicIps) or isnotempty(Entry) | extend Fields = split(Entry, '|') | extend PublicIp = tostring(Fields[0]) | extend Flows = iff(isempty(PublicIp), RecordFlows, coalesce(tolong(Fields[1]), 0)), Src = iff(Direction == 'I' and isnotempty(PublicIp), PublicIp, SrcIp), Dest = iff(Direction == 'O' and isnotempty(PublicIp), PublicIp, DestIp) | extend Allowed = iff(Status == 'A', Flows, 0), Denied = iff(Status == 'D', Flows, 0) | where Period == 'current' | summarize Flows = sum(Flows), Allowed = sum(Allowed), Denied = sum(Denied), LastSeen = max(TimeGenerated) by Direction, FlowType, Src, Dest, DestPort, Protocol | top 10 by Flows desc",
+        "NTANetAnalytics:flow_daily": "NTANetAnalytics | where TimeGenerated > ago(14d) | where tostring(column_ifexists('SubType', '')) == 'FlowLog' | extend Sub1 = tostring(column_ifexists('SrcSubscription', '')), Sub2 = tostring(column_ifexists('DestSubscription', '')), Acl = tostring(column_ifexists('AclGroup', '')) | where Sub1 =~ '00000000-0000-4000-8000-111111111111' or Sub2 =~ '00000000-0000-4000-8000-111111111111' or Acl startswith '00000000-0000-4000-8000-111111111111/' | extend FlowType = tostring(column_ifexists('FlowType', '')), Direction = toupper(substring(tostring(column_ifexists('FlowDirection', '')), 0, 1)), Status = toupper(substring(tostring(column_ifexists('FlowStatus', '')), 0, 1)), Protocol = toupper(substring(tostring(column_ifexists('L4Protocol', '')), 0, 1)), DestPort = toint(column_ifexists('DestPort', int(null))), SrcIp = tostring(column_ifexists('SrcIp', '')), DestIp = tostring(column_ifexists('DestIp', '')), SrcPublic = tostring(column_ifexists('SrcPublicIps', '')), DestPublic = tostring(column_ifexists('DestPublicIps', '')), RecordFlows = tolong(column_ifexists('AllowedInFlows', 0)) + tolong(column_ifexists('DeniedInFlows', 0)) + tolong(column_ifexists('AllowedOutFlows', 0)) + tolong(column_ifexists('DeniedOutFlows', 0)) | extend Period = iff(TimeGenerated > ago(7d), 'current', 'prior'), PublicIps = trim(@'\\s+', iff(Direction == 'I', SrcPublic, DestPublic)) | extend Entries = iff(isempty(PublicIps), dynamic(['']), split(PublicIps, ' ')) | mv-expand Entry = Entries to typeof(string) | where isempty(PublicIps) or isnotempty(Entry) | extend Fields = split(Entry, '|') | extend PublicIp = tostring(Fields[0]) | extend Flows = iff(isempty(PublicIp), RecordFlows, coalesce(tolong(Fields[1]), 0)), Src = iff(Direction == 'I' and isnotempty(PublicIp), PublicIp, SrcIp), Dest = iff(Direction == 'O' and isnotempty(PublicIp), PublicIp, DestIp) | extend Allowed = iff(Status == 'A', Flows, 0), Denied = iff(Status == 'D', Flows, 0) | summarize Flows = sum(Flows), Allowed = sum(Allowed), Denied = sum(Denied) by Day = startofday(TimeGenerated), Period, Direction, FlowType",
+        "NTANetAnalytics:flow_destinations": "NTANetAnalytics | where TimeGenerated > ago(14d) | where tostring(column_ifexists('SubType', '')) == 'FlowLog' | extend Sub1 = tostring(column_ifexists('SrcSubscription', '')), Sub2 = tostring(column_ifexists('DestSubscription', '')), Acl = tostring(column_ifexists('AclGroup', '')) | where Sub1 =~ '00000000-0000-4000-8000-111111111111' or Sub2 =~ '00000000-0000-4000-8000-111111111111' or Acl startswith '00000000-0000-4000-8000-111111111111/' | extend FlowType = tostring(column_ifexists('FlowType', '')), Direction = toupper(substring(tostring(column_ifexists('FlowDirection', '')), 0, 1)), Status = toupper(substring(tostring(column_ifexists('FlowStatus', '')), 0, 1)), Protocol = toupper(substring(tostring(column_ifexists('L4Protocol', '')), 0, 1)), DestPort = toint(column_ifexists('DestPort', int(null))), SrcIp = tostring(column_ifexists('SrcIp', '')), DestIp = tostring(column_ifexists('DestIp', '')), SrcPublic = tostring(column_ifexists('SrcPublicIps', '')), DestPublic = tostring(column_ifexists('DestPublicIps', '')), RecordFlows = tolong(column_ifexists('AllowedInFlows', 0)) + tolong(column_ifexists('DeniedInFlows', 0)) + tolong(column_ifexists('AllowedOutFlows', 0)) + tolong(column_ifexists('DeniedOutFlows', 0)) | extend Period = iff(TimeGenerated > ago(7d), 'current', 'prior'), PublicIps = trim(@'\\s+', iff(Direction == 'I', SrcPublic, DestPublic)) | extend Entries = iff(isempty(PublicIps), dynamic(['']), split(PublicIps, ' ')) | mv-expand Entry = Entries to typeof(string) | where isempty(PublicIps) or isnotempty(Entry) | extend Fields = split(Entry, '|') | extend PublicIp = tostring(Fields[0]) | extend Flows = iff(isempty(PublicIp), RecordFlows, coalesce(tolong(Fields[1]), 0)), Src = iff(Direction == 'I' and isnotempty(PublicIp), PublicIp, SrcIp), Dest = iff(Direction == 'O' and isnotempty(PublicIp), PublicIp, DestIp) | extend Allowed = iff(Status == 'A', Flows, 0), Denied = iff(Status == 'D', Flows, 0) | where Direction == 'O' and Allowed > 0 and isnotempty(Dest) | summarize Current = sumif(Allowed, Period == 'current'), Prior = sumif(Allowed, Period == 'prior'), FirstSeen = minif(TimeGenerated, Period == 'current') by Dest, FlowType | where Current > 0 | extend New = Prior == 0 | order by FlowType asc, New desc, Current desc, Dest asc | extend Rank = row_number(1, prev(FlowType) != FlowType) | summarize Destinations = count(), NewDestinations = countif(New), NewTop = make_list_if(bag_pack('destination', Dest, 'flows', Current, 'first_seen', FirstSeen), New and Rank <= 10) by FlowType",
+        "NTANetAnalytics:flow_ports": "NTANetAnalytics | where TimeGenerated > ago(14d) | where tostring(column_ifexists('SubType', '')) == 'FlowLog' | extend Sub1 = tostring(column_ifexists('SrcSubscription', '')), Sub2 = tostring(column_ifexists('DestSubscription', '')), Acl = tostring(column_ifexists('AclGroup', '')) | where Sub1 =~ '00000000-0000-4000-8000-111111111111' or Sub2 =~ '00000000-0000-4000-8000-111111111111' or Acl startswith '00000000-0000-4000-8000-111111111111/' | extend FlowType = tostring(column_ifexists('FlowType', '')), Direction = toupper(substring(tostring(column_ifexists('FlowDirection', '')), 0, 1)), Status = toupper(substring(tostring(column_ifexists('FlowStatus', '')), 0, 1)), Protocol = toupper(substring(tostring(column_ifexists('L4Protocol', '')), 0, 1)), DestPort = toint(column_ifexists('DestPort', int(null))), SrcIp = tostring(column_ifexists('SrcIp', '')), DestIp = tostring(column_ifexists('DestIp', '')), SrcPublic = tostring(column_ifexists('SrcPublicIps', '')), DestPublic = tostring(column_ifexists('DestPublicIps', '')), RecordFlows = tolong(column_ifexists('AllowedInFlows', 0)) + tolong(column_ifexists('DeniedInFlows', 0)) + tolong(column_ifexists('AllowedOutFlows', 0)) + tolong(column_ifexists('DeniedOutFlows', 0)) | extend Period = iff(TimeGenerated > ago(7d), 'current', 'prior'), PublicIps = trim(@'\\s+', iff(Direction == 'I', SrcPublic, DestPublic)) | extend Entries = iff(isempty(PublicIps), dynamic(['']), split(PublicIps, ' ')) | mv-expand Entry = Entries to typeof(string) | where isempty(PublicIps) or isnotempty(Entry) | extend Fields = split(Entry, '|') | extend PublicIp = tostring(Fields[0]) | extend Flows = iff(isempty(PublicIp), RecordFlows, coalesce(tolong(Fields[1]), 0)), Src = iff(Direction == 'I' and isnotempty(PublicIp), PublicIp, SrcIp), Dest = iff(Direction == 'O' and isnotempty(PublicIp), PublicIp, DestIp) | extend Allowed = iff(Status == 'A', Flows, 0), Denied = iff(Status == 'D', Flows, 0) | where Allowed > 0 | summarize CurrentAllowed = sumif(Allowed, Period == 'current'), PriorAllowed = sumif(Allowed, Period == 'prior'), Sources = dcountif(Src, Period == 'current') by Direction, Protocol, DestPort, Internet = FlowType in ('ExternalPublic', 'MaliciousFlow')",
+        "NTANetAnalytics:flow_top": "NTANetAnalytics | where TimeGenerated > ago(14d) | where tostring(column_ifexists('SubType', '')) == 'FlowLog' | extend Sub1 = tostring(column_ifexists('SrcSubscription', '')), Sub2 = tostring(column_ifexists('DestSubscription', '')), Acl = tostring(column_ifexists('AclGroup', '')) | where Sub1 =~ '00000000-0000-4000-8000-111111111111' or Sub2 =~ '00000000-0000-4000-8000-111111111111' or Acl startswith '00000000-0000-4000-8000-111111111111/' | extend FlowType = tostring(column_ifexists('FlowType', '')), Direction = toupper(substring(tostring(column_ifexists('FlowDirection', '')), 0, 1)), Status = toupper(substring(tostring(column_ifexists('FlowStatus', '')), 0, 1)), Protocol = toupper(substring(tostring(column_ifexists('L4Protocol', '')), 0, 1)), DestPort = toint(column_ifexists('DestPort', int(null))), SrcIp = tostring(column_ifexists('SrcIp', '')), DestIp = tostring(column_ifexists('DestIp', '')), SrcPublic = tostring(column_ifexists('SrcPublicIps', '')), DestPublic = tostring(column_ifexists('DestPublicIps', '')), RecordFlows = tolong(column_ifexists('AllowedInFlows', 0)) + tolong(column_ifexists('DeniedInFlows', 0)) + tolong(column_ifexists('AllowedOutFlows', 0)) + tolong(column_ifexists('DeniedOutFlows', 0)) | extend Period = iff(TimeGenerated > ago(7d), 'current', 'prior'), PublicIps = trim(@'\\s+', iff(Direction == 'I', SrcPublic, DestPublic)) | extend Entries = iff(isempty(PublicIps), dynamic(['']), split(PublicIps, ' ')) | mv-expand Entry = Entries to typeof(string) | where isempty(PublicIps) or isnotempty(Entry) | extend Fields = split(Entry, '|') | extend PublicIp = tostring(Fields[0]) | extend Flows = iff(isempty(PublicIp), RecordFlows, coalesce(tolong(Fields[1]), 0)), Src = iff(Direction == 'I' and isnotempty(PublicIp), PublicIp, SrcIp), Dest = iff(Direction == 'O' and isnotempty(PublicIp), PublicIp, DestIp) | extend Allowed = iff(Status == 'A', Flows, 0), Denied = iff(Status == 'D', Flows, 0) | where Period == 'current' | summarize Flows = sum(Flows), Allowed = sum(Allowed), Denied = sum(Denied), LastSeen = max(TimeGenerated) by Direction, FlowType, Src, Dest, DestPort, Protocol | top 10 by Flows desc",
+        "fd_clients": "AzureDiagnostics | where TimeGenerated > ago(7d) | where Category == 'FrontDoorAccessLog' | where _ResourceId startswith '/subscriptions/00000000-0000-4000-8000-111111111111/' | extend ResourceId = tolower(_ResourceId), Host = tostring(column_ifexists('hostName_s', '')), Status = coalesce(toint(column_ifexists('httpStatusCode_d', real(null))), toint(column_ifexists('httpStatusCode_s', ''))), Origin = tostring(column_ifexists('originName_s', '')), ClientIp = tostring(column_ifexists('clientIp_s', '')) | summarize Requests = count() by ResourceId, ClientIp | order by ResourceId asc, Requests desc | extend Rank = row_number(1, prev(ResourceId) != ResourceId) | where Rank <= 10",
+        "fd_hosts": "AzureDiagnostics | where TimeGenerated > ago(7d) | where Category == 'FrontDoorAccessLog' | where _ResourceId startswith '/subscriptions/00000000-0000-4000-8000-111111111111/' | extend ResourceId = tolower(_ResourceId), Host = tostring(column_ifexists('hostName_s', '')), Status = coalesce(toint(column_ifexists('httpStatusCode_d', real(null))), toint(column_ifexists('httpStatusCode_s', ''))), Origin = tostring(column_ifexists('originName_s', '')), ClientIp = tostring(column_ifexists('clientIp_s', '')) | summarize Requests = count(), Status5xx = countif(Status >= 500) by ResourceId, Host | order by ResourceId asc, Requests desc | extend Rank = row_number(1, prev(ResourceId) != ResourceId) | where Rank <= 10",
+        "fd_origins": "AzureDiagnostics | where TimeGenerated > ago(7d) | where Category == 'FrontDoorAccessLog' | where _ResourceId startswith '/subscriptions/00000000-0000-4000-8000-111111111111/' | extend ResourceId = tolower(_ResourceId), Host = tostring(column_ifexists('hostName_s', '')), Status = coalesce(toint(column_ifexists('httpStatusCode_d', real(null))), toint(column_ifexists('httpStatusCode_s', ''))), Origin = tostring(column_ifexists('originName_s', '')), ClientIp = tostring(column_ifexists('clientIp_s', '')) | where isnotempty(Origin) | summarize Requests = count(), Status5xx = countif(Status >= 500) by ResourceId, Origin | order by ResourceId asc, Requests desc | extend Rank = row_number(1, prev(ResourceId) != ResourceId) | where Rank <= 10",
+        "fd_profiles": "AzureDiagnostics | where TimeGenerated > ago(7d) | where Category == 'FrontDoorAccessLog' | where _ResourceId startswith '/subscriptions/00000000-0000-4000-8000-111111111111/' | extend ResourceId = tolower(_ResourceId), Host = tostring(column_ifexists('hostName_s', '')), Status = coalesce(toint(column_ifexists('httpStatusCode_d', real(null))), toint(column_ifexists('httpStatusCode_s', ''))), Origin = tostring(column_ifexists('originName_s', '')), ClientIp = tostring(column_ifexists('clientIp_s', '')) | summarize Requests = count(), FirstRequest = min(TimeGenerated), LastRequest = max(TimeGenerated), Status2xx = countif(Status between (200 .. 299)), Status3xx = countif(Status between (300 .. 399)), Status4xx = countif(Status between (400 .. 499)), Status5xx = countif(Status >= 500), ClientIps = dcount(ClientIp) by ResourceId",
+        "origin_public_clients": "AppServiceHTTPLogs | where TimeGenerated > ago(7d) | where tolower(_ResourceId) in ({app_ids}) | extend ResourceId = tolower(_ResourceId), Ip = iff(CIp matches regex @'^[0-9.]+:[0-9]+$', tostring(split(CIp, ':')[0]), tostring(CIp)) | extend V6 = Ip contains ':' | extend Source = case(isempty(Ip), 'unknown', V6 and {fd_v6_test}, 'front_door', not(V6) and {fd_v4_test}, 'front_door', not(V6) and (ipv4_is_private(Ip) or ipv4_is_in_any_range(Ip, dynamic([\"127.0.0.0/8\", \"203.0.113.1/10\", \"169.254.0.0/16\"]))), 'internal', V6 and ipv6_is_in_any_range(Ip, dynamic([\"::1/128\", \"fc00::/7\", \"fe80::/10\"])), 'internal', not(V6) and isnotnull(parse_ipv4(Ip)), 'public', V6 and isnotnull(parse_ipv6(Ip)), 'public', 'unknown') | where Source == 'public' | summarize Requests = count(), Served = countif(ScStatus < 400) by ResourceId, Ip | order by ResourceId asc, Requests desc | extend Rank = row_number(1, prev(ResourceId) != ResourceId) | where Rank <= 10",
+        "origin_sources": "AppServiceHTTPLogs | where TimeGenerated > ago(7d) | where tolower(_ResourceId) in ({app_ids}) | extend ResourceId = tolower(_ResourceId), Ip = iff(CIp matches regex @'^[0-9.]+:[0-9]+$', tostring(split(CIp, ':')[0]), tostring(CIp)) | extend V6 = Ip contains ':' | extend Source = case(isempty(Ip), 'unknown', V6 and {fd_v6_test}, 'front_door', not(V6) and {fd_v4_test}, 'front_door', not(V6) and (ipv4_is_private(Ip) or ipv4_is_in_any_range(Ip, dynamic([\"127.0.0.0/8\", \"203.0.113.1/10\", \"169.254.0.0/16\"]))), 'internal', V6 and ipv6_is_in_any_range(Ip, dynamic([\"::1/128\", \"fc00::/7\", \"fe80::/10\"])), 'internal', not(V6) and isnotnull(parse_ipv4(Ip)), 'public', V6 and isnotnull(parse_ipv6(Ip)), 'public', 'unknown') | summarize Requests = count(), Served = countif(ScStatus < 400), ClientIps = dcount(Ip), LastRequest = max(TimeGenerated) by ResourceId, Source"
+      },
+      "query_basic_tables": false,
+      "read_scope": "target_subscription",
+      "sample_size": 10,
+      "traffic": {
+        "allowed_flows": 19680477,
+        "allowed_ports": 25103,
+        "baseline_available": true,
+        "baseline_daily_denied_flows": 25.3,
+        "denied_flows": 201,
+        "denied_flows_per_day": {
+          "2026-11-30": 12,
+          "2026-12-01": 31,
+          "2026-12-02": 17
+        },
+        "denied_flows_per_day_in_tables_with_baseline": {
+          "2026-11-30": 12,
+          "2026-12-01": 31,
+          "2026-12-02": 17
+        },
+        "denied_spike_days": [],
+        "denied_spike_threshold": 300,
+        "flow_types": {
+          "AzurePublic": {
+            "allowed": 2006050,
+            "denied": 20,
+            "flows": 2006070
+          },
+          "ExternalPublic": {
+            "allowed": 1192765,
+            "denied": 152,
+            "flows": 1192917
+          },
+          "InterVNet": {
+            "allowed": 323802,
+            "denied": 0,
+            "flows": 323802
+          },
+          "IntraVNet": {
+            "allowed": 8343435,
+            "denied": 0,
+            "flows": 8343435
+          },
+          "MaliciousFlow": {
+            "allowed": 2178,
+            "denied": 29,
+            "flows": 2207
+          },
+          "P2S": {
+            "allowed": 296094,
+            "denied": 0,
+            "flows": 296094
+          },
+          "UnknownPrivate": {
+            "allowed": 7516153,
+            "denied": 0,
+            "flows": 7516153
+          }
+        },
+        "flows": 19680678,
+        "internet_inbound_allowed_flows": 31392,
+        "malicious_allowed_flows": 2178,
+        "new_outbound_destinations": 168,
+        "new_outbound_destinations_by_flow_type": {
+          "AzurePublic": 80,
+          "ExternalPublic": 71,
+          "InterVNet": 1,
+          "IntraVNet": 8,
+          "P2S": 1,
+          "UnknownPrivate": 7
+        },
+        "new_outbound_destinations_top": [
+          {
+            "allowed_flows": 463138,
+            "destination": "10.0.0.2",
+            "first_seen": "2026-12-04T04:53:57.8228988Z",
+            "flow_type": "UnknownPrivate"
+          }
+        ],
+        "new_ports": [
+          {
+            "allowed_flows": 157,
+            "direction": "O",
+            "distinct_sources": 2,
+            "from_internet": false,
+            "new": true,
+            "port": 54321,
+            "protocol": "T"
+          }
+        ],
+        "new_ports_count": 1668,
+        "outbound_destinations": 600,
+        "outbound_destinations_by_flow_type": {
+          "AzurePublic": 396,
+          "ExternalPublic": 154,
+          "InterVNet": 3,
+          "IntraVNet": 28,
+          "P2S": 1,
+          "UnknownPrivate": 18
+        },
+        "prior_window_days_with_records": 8,
+        "prior_window_flows": 18325955,
+        "tables_with_baseline": 1,
+        "tables_without_baseline": 0,
+        "top_allowed_ports": [
+          {
+            "allowed_flows": 7806010,
+            "direction": "O",
+            "distinct_sources": 23,
+            "from_internet": false,
+            "new": false,
+            "port": 443,
+            "protocol": "T"
+          }
+        ],
+        "top_flows": [
+          {
+            "allowed": 1835057,
+            "denied": 0,
+            "destination": "10.0.0.3",
+            "direction": "O",
+            "flow_type": "IntraVNet",
+            "flows": 1835057,
+            "last_seen": "2026-12-07T12:46:55.5549005Z",
+            "port": 3306,
+            "protocol": "T",
+            "source": "10.0.0.4"
+          }
+        ],
+        "unexpected_inbound_ports": [
+          179,
+          500,
+          3389
+        ],
+        "unexpected_inbound_ports_count": 12
+      },
+      "traffic_tables": [
+        {
+          "baseline_available": true,
+          "plan": "Analytics",
+          "retention_in_days": 30,
+          "status": "queried",
+          "table": "NTANetAnalytics",
+          "workspace_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-operations/providers/Microsoft.OperationalInsights/workspaces/example"
+        }
+      ],
+      "workspaces": [
+        {
+          "error": null,
+          "failed_queries": [],
+          "name": "example",
+          "read_tables": [
+            "NTANetAnalytics"
+          ],
+          "skipped_tables": [],
+          "status": "queried",
+          "tables": [
+            {
+              "exists": true,
+              "name": "NTANetAnalytics",
+              "plan": "Analytics",
+              "retention_in_days": 30
+            }
+          ],
+          "workspace_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-operations/providers/Microsoft.OperationalInsights/workspaces/example"
+        }
+      ]
+    },
+    "summary": {
+      "allowed_flows": 19680477,
+      "denied_flows": 201,
+      "denied_spike_days": [],
+      "denied_spike_days_count": 0,
+      "enabled_flow_logs": 5,
+      "expected_inbound_ports": [
+        80,
+        443
+      ],
+      "flow_logs": 5,
+      "flow_logs_with_traffic_analytics": 5,
+      "flows": 19680678,
+      "front_door_5xx_responses": 0,
+      "front_door_profiles": 0,
+      "front_door_profiles_access_log_unknown": 0,
+      "front_door_profiles_exporting_access_log": 0,
+      "front_door_profiles_with_requests": 0,
+      "front_door_profiles_without_access_log_records": 0,
+      "front_door_requests": 0,
+      "internet_inbound_allowed_flows": 31392,
+      "log_workspaces": 1,
+      "log_workspaces_not_authorized": 0,
+      "log_workspaces_not_found": 0,
+      "log_workspaces_queried": 1,
+      "lookback_days": 7,
+      "malicious_allowed_flows": 2178,
+      "new_outbound_destinations": 168,
+      "new_ports_count": 1668,
+      "nsg_flow_logs_with_traffic_analytics": 0,
+      "origin_apps": 0,
+      "origin_apps_bypass_unknown": 0,
+      "origin_apps_exporting_http_logs": 0,
+      "origin_apps_private_link": 0,
+      "origin_apps_reached_outside_front_door": 0,
+      "origin_apps_served_outside_front_door": 0,
+      "origin_apps_without_http_log_export": 0,
+      "origin_requests_outside_front_door": 0,
+      "origin_requests_outside_front_door_served": 0,
+      "outbound_destinations": 600,
+      "traffic_baseline_available": true,
+      "traffic_read_in_full": true,
+      "traffic_tables": 1,
+      "traffic_tables_not_present": 0,
+      "traffic_tables_read": 1,
+      "traffic_tables_skipped_basic_plan": 0,
+      "traffic_tables_without_baseline": 0,
+      "unexpected_inbound_ports": [
+        179,
+        500,
+        3389
+      ],
+      "unexpected_inbound_ports_count": 12,
+      "vnet_flow_logs_with_traffic_analytics": 5
+    }
+  }
+}

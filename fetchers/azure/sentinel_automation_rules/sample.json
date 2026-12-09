@@ -1,0 +1,71 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "azure_sentinel_automation_rules",
+  "fetcher_version": "0.2.0",
+  "source": "live",
+  "captured_on": "2026-12-07",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.workspaces[]",
+      "records": 1,
+      "fields": {
+        "active_actions_by_type": 0,
+        "active_rules": 1,
+        "expired_rules": 1,
+        "id": 1,
+        "location": 1,
+        "name": 1,
+        "playbooks_run": 0,
+        "resource_group": 1,
+        "retention_in_days": 1,
+        "rules": 0,
+        "rules_total": 1,
+        "sentinel_onboarded": 1
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "datetime": "2026-12-07T02:06:30Z",
+      "environment": "staging",
+      "partial_failure": false,
+      "subscription_id": "00000000-0000-4000-8000-111111111111",
+      "subscription_source": "target"
+    },
+    "results": {
+      "excluded": [],
+      "read_scope": "target_subscription",
+      "workspace_filter": null,
+      "workspaces": [
+        {
+          "active_actions_by_type": {},
+          "active_rules": 0,
+          "expired_rules": 0,
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-operations/providers/Microsoft.OperationalInsights/workspaces/example",
+          "location": "usgovarizona",
+          "name": "example",
+          "playbooks_run": [],
+          "resource_group": "staging-example-operations",
+          "retention_in_days": 30,
+          "rules": [],
+          "rules_total": 0,
+          "sentinel_onboarded": true
+        }
+      ],
+      "workspaces_without_sentinel": []
+    },
+    "summary": {
+      "active_rules_total": 0,
+      "excluded_workspaces": 0,
+      "in_scope_workspaces": 1,
+      "playbooks_run": 0,
+      "resource_exclusion_patterns": [],
+      "resource_exclusion_patterns_unmatched": [],
+      "workspaces_collected": 1,
+      "workspaces_with_no_active_rules": 1,
+      "workspaces_without_sentinel": 0
+    }
+  }
+}

@@ -1,0 +1,47 @@
+name: aws_securityhub_fsbp_findings
+version: 0.1.0
+description: Aggregates Security Hub FSBP findings at CRITICAL and HIGH severity into PASSED and FAILED counts per severity, listing the top failing controls and excluding suppressed or resolved findings.
+category: aws
+
+supports_targets: true
+
+runtime:
+  type: bash
+  entry: fetcher.sh
+
+output:
+  type: json
+  path: aws_securityhub_fsbp_findings.json
+  aggregation: per_target
+
+target_schema:
+  region:
+    type: string
+    required: false
+    env: AWS_DEFAULT_REGION
+    description: Optional. AWS region to collect from; falls back to the ambient region (AWS_REGION / instance) when omitted.
+  profile:
+    type: string
+    required: false
+    env: AWS_PROFILE
+    description: Optional. AWS named profile for multi-account fanout; falls back to the ambient identity (IRSA / instance role / SSO / env) when omitted.
+
+secrets: []
+
+ksis:
+  - KSI-MLA-OSM
+  - KSI-CNA-IBP
+
+evidence_set:
+  reference_id: EVD-SECURITYHUB-FSBP-FINDINGS
+  name: Security Hub FSBP Findings Summary
+  instructions: |
+    Script: aws/securityhub_fsbp_findings/fetcher.sh
+
+    Access: Read-only AWS credentials with securityhub:GetFindings and sts:GetCallerIdentity. Security Hub must be enabled in the target region; if it is not, hub_enabled is false and all counts are zero.
+
+    Commands Executed:
+    - STS GetCallerIdentity — record the account and identity collected from
+    - SecurityHub GetFindings (paginated) — FSBP findings filtered to ProductName=Security Hub, SeverityLabel=CRITICAL or HIGH, RecordState=ACTIVE, WorkflowStatus=NEW or NOTIFIED; returns Severity, ComplianceStatus, and GeneratorId per finding
+
+    Output: aws_securityhub_fsbp_findings_<profile|ambient>[_<region>].json — PASSED and FAILED counts for CRITICAL and HIGH severity FSBP controls, plus the top 20 failing controls by failed-finding count. Suppressed (WorkflowStatus=SUPPRESSED) and resolved findings are excluded from all counts.

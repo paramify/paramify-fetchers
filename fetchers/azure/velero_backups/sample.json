@@ -1,0 +1,222 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "azure_velero_backups",
+  "fetcher_version": "0.2.0",
+  "source": "live",
+  "captured_on": "2026-12-07",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.backup_locations[]",
+      "records": 1,
+      "fields": {
+        "backups": 1,
+        "backups_read": 1,
+        "backups_unreadable": 1,
+        "container": 1,
+        "customer_managed_key": 1,
+        "encryption_key_source": 1,
+        "geo_replicated": 1,
+        "prefix": 1,
+        "restores": 0,
+        "restores_read": 1,
+        "sku": 1,
+        "storage_account": 1,
+        "storage_account_id": 1
+      }
+    },
+    {
+      "path": "results.backup_locations[].backups[]",
+      "records": 10,
+      "fields": {
+        "completed": 10,
+        "errors": 10,
+        "expiration": 10,
+        "expired_not_deleted": 10,
+        "failure_resolved": 0,
+        "labels": 10,
+        "name": 10,
+        "phase": 10,
+        "resolved_by_retry": 10,
+        "schedule": 10,
+        "snapshots_resolved": 0,
+        "started": 10,
+        "volume_snapshots_attempted": 10,
+        "volume_snapshots_completed": 10,
+        "volume_snapshots_incomplete": 10,
+        "warnings": 10
+      }
+    },
+    {
+      "path": "results.backup_locations[].backups[].labels{}",
+      "records": 110,
+      "fields": {}
+    },
+    {
+      "path": "results.explicit_locations[]",
+      "records": 1,
+      "fields": {
+        "account": 1,
+        "container": 1,
+        "prefix": 1
+      }
+    },
+    {
+      "path": "results.schedules[]",
+      "records": 1,
+      "fields": {
+        "backups": 1,
+        "backups_completed": 1,
+        "backups_read": 1,
+        "exceeds_rpo": 0,
+        "expected_interval_hours": 1,
+        "hours_checked_for_missed_runs": 1,
+        "hours_since_success": 1,
+        "id": 1,
+        "location": 1,
+        "location_found": 1,
+        "missed_runs": 1,
+        "name": 1,
+        "newest_success": 1,
+        "periods_checked": 1,
+        "retention_hours": 1,
+        "success_window_hours": 1,
+        "success_within_window": 1
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "datetime": "2026-12-07T12:53:51Z",
+      "environment": "staging",
+      "partial_failure": false,
+      "subscription_id": "00000000-0000-4000-8000-111111111111",
+      "subscription_source": "target"
+    },
+    "results": {
+      "backup_locations": [
+        {
+          "backups": [
+            {
+              "completed": "2026-11-28T03:01:47Z",
+              "errors": 0,
+              "expiration": "2026-12-08T03:00:56Z",
+              "expired_not_deleted": false,
+              "failure_resolved": null,
+              "labels": {
+                "app.kubernetes.io/instance": "velero",
+                "app.kubernetes.io/managed-by": "Helm",
+                "app.kubernetes.io/name": "velero"
+              },
+              "name": "velero-examplebackup-20261128030056",
+              "phase": "Completed",
+              "resolved_by_retry": false,
+              "schedule": "velero-examplebackup",
+              "snapshots_resolved": null,
+              "started": "2026-11-28T03:00:56Z",
+              "volume_snapshots_attempted": 11,
+              "volume_snapshots_completed": 11,
+              "volume_snapshots_incomplete": false,
+              "warnings": 0
+            }
+          ],
+          "backups_read": true,
+          "backups_unreadable": 0,
+          "container": "velero",
+          "customer_managed_key": false,
+          "encryption_key_source": "Microsoft.Storage",
+          "geo_replicated": true,
+          "prefix": "example-enterprise/staging/00000000-0000-4000-8000-111111111111/staging-example-tier3-rg",
+          "restores": [],
+          "restores_read": true,
+          "sku": "Standard_GRS",
+          "storage_account": "saexampleexampleexample",
+          "storage_account_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-tier3-rg/providers/Microsoft.Storage/storageAccounts/saexampleexampleexample"
+        }
+      ],
+      "container_names": [
+        "velero"
+      ],
+      "evaluated_at": "2026-12-07T12:53:49Z",
+      "excluded": [],
+      "explicit_locations": [
+        {
+          "account": "saexampleexampleexample",
+          "container": "velero",
+          "prefix": "example-enterprise/staging/00000000-0000-4000-8000-111111111111/staging-example-tier3-rg"
+        }
+      ],
+      "read_scope": "target_subscription",
+      "schedules": [
+        {
+          "backups": 10,
+          "backups_completed": 10,
+          "backups_read": true,
+          "exceeds_rpo": null,
+          "expected_interval_hours": 24,
+          "hours_checked_for_missed_runs": 168,
+          "hours_since_success": 9.9,
+          "id": "velero-examplebackup@saexampleexampleexample/velero/example-enterprise/staging/00000000-0000-4000-8000-111111111111/staging-example-tier3-rg",
+          "location": "saexampleexampleexample/velero/example-enterprise/staging/00000000-0000-4000-8000-111111111111/staging-example-tier3-rg",
+          "location_found": true,
+          "missed_runs": 0,
+          "name": "velero-examplebackup",
+          "newest_success": "2026-12-07T03:01:05Z",
+          "periods_checked": 7,
+          "retention_hours": 240.0,
+          "success_window_hours": 26,
+          "success_within_window": true
+        }
+      ]
+    },
+    "summary": {
+      "backup_locations": 1,
+      "backup_locations_customer_managed_key": 0,
+      "backup_locations_geo_replicated": 1,
+      "backup_locations_read": 1,
+      "backups_completed": 10,
+      "backups_failed": 0,
+      "backups_failed_unresolved": 0,
+      "backups_metadata_unreadable": 0,
+      "backups_other_phase": 0,
+      "backups_partially_failed": 0,
+      "backups_total": 10,
+      "backups_volume_snapshots_incomplete": 0,
+      "backups_volume_snapshots_incomplete_unresolved": 0,
+      "clean_restore_within_interval": null,
+      "days_since_last_clean_restore": null,
+      "excluded_storage_accounts": 0,
+      "expected_schedules": 1,
+      "expected_schedules_without_backups": 0,
+      "expected_schedules_without_backups_names": [],
+      "expired_backups_not_deleted": 0,
+      "expiry_grace_hours": 24,
+      "failures_resolved_by_retry": null,
+      "in_scope_storage_accounts": 14,
+      "max_hours_since_scheduled_success": 9.9,
+      "missed_run_lookback_days": 7,
+      "missed_scheduled_runs": 0,
+      "resource_exclusion_patterns": [],
+      "resource_exclusion_patterns_unmatched": [],
+      "restore_test_interval_days": null,
+      "restores_date_unknown": 0,
+      "restores_results_missing": 0,
+      "restores_total": 0,
+      "restores_with_errors": 0,
+      "restores_with_errors_unresolved": 0,
+      "restores_without_errors": 0,
+      "retry_suffix": null,
+      "rpo_hours": null,
+      "schedules_exceeding_rpo": null,
+      "schedules_observed": 1,
+      "schedules_with_missed_runs": 0,
+      "schedules_with_success_within_window": 1,
+      "schedules_without_success_within_window": [],
+      "success_window_hours": 26,
+      "validation_backups": null,
+      "validation_backups_failed": null,
+      "validation_label": null
+    }
+  }
+}
