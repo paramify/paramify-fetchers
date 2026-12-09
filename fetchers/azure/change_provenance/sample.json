@@ -1,0 +1,235 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "azure_change_provenance",
+  "fetcher_version": "0.3.0",
+  "source": "live",
+  "captured_on": "2026-12-05",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.changes[]",
+      "records": 817,
+      "fields": {
+        "attribution": 38,
+        "change_id": 817,
+        "change_type": 817,
+        "changed_by": 817,
+        "changed_by_type": 817,
+        "changed_properties": 379,
+        "changes_count": 817,
+        "client_type": 817,
+        "correlation_id": 817,
+        "deployment_id": 6,
+        "operation": 817,
+        "origin": 817,
+        "property_changes": 171,
+        "property_changes_truncated": 719,
+        "property_value_counts": 500,
+        "resource_group": 817,
+        "table": 817,
+        "target_resource_id": 817,
+        "target_resource_type": 817,
+        "timestamp": 817,
+        "via_deployment": 817
+      }
+    },
+    {
+      "path": "results.changes[].property_changes[]",
+      "records": 422,
+      "fields": {
+        "new_value": 144,
+        "path": 422,
+        "previous_value": 130,
+        "truncated": 152,
+        "withheld": 270
+      }
+    },
+    {
+      "path": "results.deployments[]",
+      "records": 10,
+      "fields": {
+        "correlation_id": 10,
+        "duration": 10,
+        "id": 10,
+        "mode": 10,
+        "name": 10,
+        "origin": 4,
+        "output_resource_ids": 7,
+        "provisioning_state": 10,
+        "resource_group": 10,
+        "run_by": 4,
+        "scope": 10,
+        "started": 10,
+        "template_hash": 10,
+        "template_link": 0,
+        "timestamp": 10
+      }
+    },
+    {
+      "path": "summary.direct_changes_by_changed_by{}",
+      "records": 13,
+      "fields": {}
+    },
+    {
+      "path": "summary.direct_changes_by_resource_type{}",
+      "records": 40,
+      "fields": {}
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "datetime": "2026-12-05T06:00:03Z",
+      "environment": "staging",
+      "partial_failure": false,
+      "subscription_id": "00000000-0000-4000-8000-111111111111",
+      "subscription_source": "target"
+    },
+    "results": {
+      "change_sources": {
+        "resourcechanges": {
+          "pages": 1,
+          "query": "resourcechanges | where todatetime(properties.changeAttributes.timestamp) > ago(14d) | project changeId = tostring(id), targetResourceId = tostring(properties.targetResourceId), targetResourceType = tostring(properties.targetResourceType), changeType = tostring(properties.changeType), timestamp = tostring(properties.changeAttributes.timestamp), changedBy = tostring(properties.changeAttributes.changedBy), changedByType = tostring(properties.changeAttributes.changedByType), clientType = tostring(properties.changeAttributes.clientType), operation = tostring(properties.changeAttributes.operation), correlationId = tostring(properties.changeAttributes.correlationId), changesCount = toint(properties.changeAttributes.changesCount), changedProperties = bag_keys(properties.changes), changes = properties.changes | order by changeId asc",
+          "rows": 798,
+          "total_records_reported": 798
+        },
+        "resourcecontainerchanges": {
+          "pages": 1,
+          "query": "resourcecontainerchanges | where todatetime(properties.changeAttributes.timestamp) > ago(14d) | project changeId = tostring(id), targetResourceId = tostring(properties.targetResourceId), targetResourceType = tostring(properties.targetResourceType), changeType = tostring(properties.changeType), timestamp = tostring(properties.changeAttributes.timestamp), changedBy = tostring(properties.changeAttributes.changedBy), changedByType = tostring(properties.changeAttributes.changedByType), clientType = tostring(properties.changeAttributes.clientType), operation = tostring(properties.changeAttributes.operation), correlationId = tostring(properties.changeAttributes.correlationId), changesCount = toint(properties.changeAttributes.changesCount), changedProperties = bag_keys(properties.changes), changes = properties.changes | order by changeId asc",
+          "rows": 19,
+          "total_records_reported": 19
+        }
+      },
+      "changes": [
+        {
+          "attribution": null,
+          "change_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-operations/providers/Microsoft.Logic/workflows/staging-alerts-slack/providers/Microsoft.Resources/changes/08584052330542160240_00000000-0000-4000-8000-222222222222",
+          "change_type": "Update",
+          "changed_by": "user1@example.com",
+          "changed_by_type": "User",
+          "changed_properties": [
+            "properties.changedTime",
+            "properties.definition.actions.Validate_scope_and_send.actions.Send_if_approved.actions.Post_workflow_message.inputs.body.message",
+            "properties.definition.actions.Validate_scope_and_send.expression.and[2].contains[0]"
+          ],
+          "changes_count": 73,
+          "client_type": "CLI",
+          "correlation_id": "00000000-0000-4000-8000-222222222222",
+          "deployment_id": null,
+          "operation": "Microsoft.Logic/workflows/write",
+          "origin": "direct",
+          "property_changes": [
+            {
+              "path": "properties.changedTime",
+              "withheld": "not_allowlisted"
+            }
+          ],
+          "property_changes_truncated": true,
+          "property_value_counts": {
+            "not_allowlisted": 62,
+            "secret": 11,
+            "shown": 0
+          },
+          "resource_group": "staging-example-operations",
+          "table": "resourcechanges",
+          "target_resource_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-operations/providers/Microsoft.Logic/workflows/staging-alerts-slack",
+          "target_resource_type": "microsoft.logic/workflows",
+          "timestamp": "2026-12-05T04:55:25.399Z",
+          "via_deployment": false
+        }
+      ],
+      "deployments": [
+        {
+          "correlation_id": "00000000-0000-4000-8000-333333333333",
+          "duration": "PT5.6162173S",
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-operations/providers/Microsoft.Resources/deployments/example-example-staging",
+          "mode": "Incremental",
+          "name": "example-example-staging",
+          "origin": "manual_deployment",
+          "output_resource_ids": [
+            "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-operations/providers/Microsoft.Insights/components/example-example-staging",
+            "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-operations/providers/Microsoft.Insights/webtests/example-example-staging-sso",
+            "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-operations/providers/Microsoft.Insights/workbooks/00000000-0000-4000-8000-444444444444"
+          ],
+          "provisioning_state": "Succeeded",
+          "resource_group": "staging-example-operations",
+          "run_by": [
+            "user1@example.com"
+          ],
+          "scope": "resource_group",
+          "started": "2026-12-03T18:51:58Z",
+          "template_hash": "example",
+          "template_link": null,
+          "timestamp": "2026-12-03T18:52:03Z"
+        }
+      ],
+      "excluded": [],
+      "lookback_days": 14,
+      "max_property_value_changes": 500,
+      "pipeline_principals": [],
+      "property_value_paths_added": [],
+      "resource_groups_read": 10,
+      "window_start": "2026-11-21T06:00:03Z"
+    },
+    "summary": {
+      "attribution_by_method": {
+        "correlation_id": 6,
+        "same_resource": 32
+      },
+      "changes_property_values_capped": 219,
+      "changes_property_values_unknown": 0,
+      "changes_via_deployment": 0,
+      "changes_via_pipeline": 0,
+      "changes_with_property_values": 500,
+      "deployments_in_history": 10,
+      "deployments_matched_to_changes": 4,
+      "direct_changes": 713,
+      "direct_changes_by_changed_by": {
+        "00000000-0000-4000-8000-555555555555": 292,
+        "00000000-0000-4000-8000-666666666666": 7,
+        "00000000-0000-4000-8000-777777777777": 68
+      },
+      "direct_changes_by_changed_by_type": {
+        "Application": 507,
+        "System": 24,
+        "Unspecified": 8,
+        "User": 174
+      },
+      "direct_changes_by_client_type": {
+        ".NET SDK": 7,
+        "Azure Container Service": 68,
+        "Browser / Browser Based App": 4,
+        "CLI": 170,
+        "Go SDK": 292,
+        "Terraform": 78,
+        "Unknown": 34,
+        "Unspecified": 60
+      },
+      "direct_changes_by_resource_type": {
+        "microsoft.compute/disks": 1,
+        "microsoft.compute/images": 1,
+        "microsoft.compute/snapshots": 292
+      },
+      "direct_changes_in_deleted_resource_groups": 97,
+      "excluded_changes": 0,
+      "in_scope_changes": 817,
+      "manual_deployment_changes": 6,
+      "manual_deployment_changes_by_changed_by": {
+        "user1@example.com": 6
+      },
+      "percent_redeployed": 0,
+      "percent_redeployed_conservative": 0,
+      "platform_changes": 88,
+      "property_values_shown": 152,
+      "property_values_withheld_by_reason": {
+        "not_allowlisted": 284,
+        "secret": 34
+      },
+      "resource_exclusion_patterns": [],
+      "resource_exclusion_patterns_unmatched": [],
+      "resource_groups_at_deployment_history_cap": [],
+      "total_changes": 817,
+      "unattributed_changes": 10
+    }
+  }
+}

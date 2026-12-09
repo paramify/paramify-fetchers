@@ -1,0 +1,113 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "github_code_scanning_alerts",
+  "fetcher_version": "0.1.0",
+  "source": "live",
+  "captured_on": "2026-12-05",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "summary.open_older_than_days{}",
+      "records": 4,
+      "fields": {
+        "critical": 4,
+        "high": 4,
+        "medium": 4,
+        "low": 4
+      }
+    },
+    {
+      "path": "repositories[]",
+      "records": 1,
+      "fields": {
+        "repository": 1,
+        "visibility": 1,
+        "default_branch": 1,
+        "collected": 1,
+        "code_scanning_available": 1,
+        "default_setup": 1,
+        "default_setup_languages": 0,
+        "analysed": 1,
+        "tools": 0,
+        "last_analysis_at": 0,
+        "last_analysis_age_days": 0,
+        "analysis_current": 1,
+        "open_by_security_severity": 1,
+        "alerts": 0
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "collected_at": "2026-12-05T06:01:37Z",
+      "organization": "example-org",
+      "api_url": "https://api.github.com",
+      "plan": null,
+      "repositories_filter": [
+        "example-example"
+      ],
+      "include_archived": false,
+      "max_analysis_age_days": 7,
+      "as_of": "2026-12-05T06:01:37Z",
+      "rate_limit": {
+        "limit": 15000,
+        "remaining": 14597,
+        "reset": "2026-12-05T06:15:45Z"
+      },
+      "partial_failure": false,
+      "api_failures": []
+    },
+    "summary": {
+      "repositories_total": 1,
+      "not_collected": [],
+      "repositories_not_analysed": [
+        "example-example"
+      ],
+      "repositories_analysis_stale": [],
+      "tools": [],
+      "open_total": 0,
+      "open_by_security_severity": {
+        "critical": 0,
+        "high": 0,
+        "medium": 0,
+        "low": 0
+      },
+      "open_without_security_severity": 0,
+      "open_older_than_days": {
+        "7": {
+          "critical": 0,
+          "high": 0,
+          "medium": 0,
+          "low": 0
+        }
+      },
+      "fixed_total": 0,
+      "median_days_to_fix": null,
+      "dismissed_total": 0,
+      "state_unknown_total": 0
+    },
+    "repositories": [
+      {
+        "repository": "example-example",
+        "visibility": "internal",
+        "default_branch": "main",
+        "collected": true,
+        "code_scanning_available": false,
+        "default_setup": "disabled",
+        "default_setup_languages": null,
+        "analysed": false,
+        "tools": [],
+        "last_analysis_at": null,
+        "last_analysis_age_days": null,
+        "analysis_current": false,
+        "open_by_security_severity": {
+          "critical": 0,
+          "high": 0,
+          "medium": 0,
+          "low": 0
+        },
+        "alerts": []
+      }
+    ]
+  }
+}
