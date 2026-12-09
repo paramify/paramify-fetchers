@@ -41,4 +41,4 @@ evidence_set:
     Commands Executed:
     - GET SERVICENOW_CMDB_SUMMARY_API_URL — retrieves a CMDB group CI count summary from the ServiceNow Paramify Evidence Scripted REST API, returning the total CI count and a breakdown by CI class
 
-    Output: servicenow_cmdb_summary.json — the raw JSON response from the CMDB summary endpoint.
+    Output: servicenow_cmdb_summary.json — the raw JSON response from the CMDB summary endpoint, unchanged. The validators read result.total (the number of CIs in the CMDB group) and result.group.membership_partial (true when the endpoint could not read the group's whole membership). result.by_class holds the number of CIs per CI class.
