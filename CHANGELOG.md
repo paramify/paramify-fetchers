@@ -94,6 +94,15 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **Datadog agent hosts 0.2.0 and containers 0.2.0** no longer report a failed request as a complete or empty
+  inventory. A failed later page was read as the end of the list: the evidence said `success` with the hosts or
+  containers read so far, and exited 0. It is now `partial_failure` (exit 1), keeps the records read, and nulls the
+  summary counts. An unreachable API, a 401 or a 403 on the first page was read as "No hosts found" or "No
+  containers found" (exit 0, or exit 1 with no code); it is now a failure with its code (`target_unreachable`,
+  `auth_failed`, `not_authorized`). A missing key is `bad_config`. Every result now carries
+  `metadata.partial_failure` and `metadata.api_failures`, like the other Datadog fetchers. Both page through the
+  shared `datadog_paging` module, which also retries a 429.
+
 - **Okta authenticators 0.1.1, passwordless authentication 0.1.1, suspicious activity 0.1.1, and automated account management 0.1.1** call the management API paths Okta documents. App sign-in policies come from each application's `accessPolicy` link and `GET /api/v1/policies?type=ACCESS_POLICY`, not `GET /api/v1/apps/{id}/policies`. Authenticator enrollment is `MFA_ENROLL`. ThreatInsight is `GET /api/v1/threats/configuration`. Workflows registered as event hooks are `GET /api/v1/eventHooks?category=FLOW`. Policy simulation sends `appInstance` and `policyContext`. An app with no sign-in policy is no longer a failed run. Phishing-resistant enrollment is read from the policy's `settings.authenticators`, where Okta puts `webauthn` and `security_key`.
 
 - **Azure Monitor alert rules 0.5.2 and Activity Log Alerts 0.6.1** read a list page that omits its `value`

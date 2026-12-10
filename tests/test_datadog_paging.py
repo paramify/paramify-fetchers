@@ -100,6 +100,11 @@ def by_cursor(_params: Dict[str, Any], body: Dict[str, Any], _size: int) -> int:
     return int(cursor[1:]) if cursor else 0
 
 
+def by_query_cursor(params: Dict[str, Any], _body: Dict[str, Any], _size: int) -> int:
+    cursor = params.get("page[cursor]")
+    return int(cursor[1:]) if cursor else 0
+
+
 class FakeDatadog:
     """Serves `total` records; page `fail_at` answers `fail_status` or raises `fail_exc`."""
 
@@ -165,6 +170,10 @@ def hosts_body(chunk: List[Dict[str, Any]], _idx: int, _more: bool) -> Any:
     return {"host_list": chunk, "total_returned": len(chunk)}
 
 
+def containers_body(chunk: List[Dict[str, Any]], idx: int, more: bool) -> Any:
+    return {"data": chunk, "meta": {"pagination": {"next_cursor": f"c{idx + 1}" if more else None}}}
+
+
 # A creation time inside every lookback window the tests use.
 RECENT = (datetime.now(timezone.utc) - timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
 
@@ -198,6 +207,18 @@ FETCHERS: Dict[str, Dict[str, Any]] = {
     "infra_agent_checks": {
         "scheme": Scheme("GET", "/api/v1/hosts", 1000, by_offset("start"), hosts_body),
         "record": lambda i: {"name": f"host-{i}", "meta": {"agent_checks": [["disk", "disk", "", "OK", "", "", []]]}},
+        "total": 2500,
+    },
+    "agent_hosts": {
+        "scheme": Scheme("GET", "/api/v1/hosts", 1000, by_offset("start"), hosts_body),
+        "record": lambda i: {"id": i, "name": f"host-{i}", "up": True,
+                             "meta": {"platform": "linux", "agent_version": "7.50.0"}},
+        "total": 2500,
+    },
+    "containers": {
+        "scheme": Scheme("GET", "/api/v2/containers", 1000, by_query_cursor, containers_body),
+        "record": lambda i: {"attributes": {"container_id": f"ctr-{i}", "name": f"app-{i}", "state": "running",
+                                            "image_name": "registry.example/app", "tags": ["env:prod"]}},
         "total": 2500,
     },
 }
@@ -275,7 +296,7 @@ def test_mid_pagination_error_is_partial_failure(short: str, env: Path, monkeypa
     [failure] = evidence["metadata"]["api_failures"]
     assert failure["status_code"] == 500
     assert failure["pages_completed"] == 1
-    assert failure["page"] in {"page 1", f"page[offset]={page_size}", f"start={page_size}"}
+    assert failure["page"] in {"page 1", f"page[offset]={page_size}", f"start={page_size}", "page[cursor]=c1"}
     assert failure["page"] in evidence["message"]
     assert status is not None and status["code"] == "partial_failure"
     assert failure["page"] in status["error"]
@@ -294,6 +315,8 @@ TOTAL_KEY = {
     "siem_detection_rules": "total_rules",
     "siem_signals": "total_signals",
     "infra_agent_checks": "total_check_runs",
+    "agent_hosts": "total_hosts",
+    "containers": "total_containers",
 }
 
 
@@ -355,7 +378,9 @@ def test_first_page_401_is_failure_not_empty(short: str, env: Path, monkeypatch:
     assert status == {"code": "auth_failed", "error": evidence["message"]}
 
 
-@pytest.mark.parametrize("short", ["apm_services", "incidents_list", "infra_agent_checks", "monitors_list"])
+@pytest.mark.parametrize(
+    "short", ["apm_services", "incidents_list", "infra_agent_checks", "monitors_list", "agent_hosts", "containers"]
+)
 def test_first_page_403_is_failure_where_no_feature_gate(
     short: str, env: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -389,7 +414,9 @@ def test_infra_host_count_bad_json_is_failure(env: Path, monkeypatch: pytest.Mon
 # --- genuine emptiness and the SIEM feature gate ------------------------------
 
 
-@pytest.mark.parametrize("short", ["apm_services", "monitors_list", "incidents_list", "infra_agent_checks"])
+@pytest.mark.parametrize(
+    "short", ["apm_services", "monitors_list", "incidents_list", "infra_agent_checks", "agent_hosts", "containers"]
+)
 def test_genuinely_empty_is_still_partial_or_empty(short: str, env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     code, evidence, status = run(short, fake_for(short, total=0), monkeypatch, env)
 
