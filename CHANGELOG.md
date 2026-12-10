@@ -48,7 +48,7 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Changed
 
-- **A pipeline upload no longer refuses an evidence set that has validators.** The batch is created and takes the entry's `approval`. The default is `SUBMISSION`, so the batch approves on submit and the pipeline runs. `SUBMISSION_WITH_PASSING_VALIDATORS` still holds the batch until its validators pass. `paramify validate` still refuses a registry validator aimed at a pipeline set.
+- **A pipeline upload no longer refuses an evidence set that has validators.** The batch is created and takes the entry's `approval`. The default is `SUBMISSION`, so the batch approves on submit and the pipeline runs. `SUBMISSION_WITH_PASSING_VALIDATORS` still holds the batch until its validators pass. The plan warns about the validators: they can FAIL on a large pipeline file, and when they hold the batch, the plan says the pipeline runs only if they pass. `paramify validate` still refuses a registry validator aimed at a pipeline set.
 
 - **`tenable_vuln_scan_csv` 0.2.0 keeps every field of the `.nessus` file.** The 25 columns keep their names, order
   and values. After them, the CSV has a column for each other `ReportItem` attribute and child element and each host

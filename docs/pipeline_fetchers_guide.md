@@ -88,6 +88,11 @@ When `paramify upload` finds a file from a pipeline fetcher, it:
   batch only when the entry is `SUBMISSION_WITH_PASSING_VALIDATORS`.
   `paramify validate` still refuses a registry validator that targets a
   pipeline set. The uploader never removes a validator.
+
+  The plan gives a warning that names the validators. Validators can FAIL on
+  a large pipeline file. A FAIL counts against the solution capability. When
+  the batch approves only on passing validators, the plan says
+  `→ pipeline runs only if they pass`.
 - **Sends direct only when the workspace has no batches**, and says so: `sent
   direct: this workspace has no batches; the pipeline runs the pre-batch way`.
   There is no batch to approve, so `--json` shows `pipeline.approved: null`.
@@ -146,7 +151,7 @@ in the same change.
 | `kind: inventory` fails validation | Add the `pipeline:` block with `type: inventory` and an `id_scheme`. |
 | `direct is not allowed on a pipeline fetcher` | Remove `delivery: direct` or `no_request: direct` from the entry. A pipeline file never goes direct. |
 | `a pipeline file never goes direct` on upload, with no `direct` on the entry | The run was made before pipeline entries ignored a `direct` in `run.paramify`. Set `no_request: evidence` on the entry, or remove `direct` from `run.paramify`, then run again. |
-| A validator is on the set | The upload still sends the file. The batch approves on submit unless the entry's `approval` waits for validators. |
+| `has N validator(s) …` (a warning) | The upload still sends the file. The batch approves on submit unless the entry's `approval` waits for validators. Validators can FAIL on a large pipeline file. To keep them off the pipeline file, put them on a different evidence set. |
 | `approves MANUAL` | Remove `approval: MANUAL` from the entry (new batches then approve on submit), or approve each batch yourself. |
 | `SUBMITTED: waiting for approval` | The batch needs a person to approve it. The pipeline has not run. |
 | `paramify evidence` reports a problem with `asset_type` | A record has no `asset_type`, or it is empty. Set one on every record. |
