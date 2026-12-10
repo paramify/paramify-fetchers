@@ -1,23 +1,16 @@
 """Load and validate run manifests."""
 
-import json
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Sequence
 
-from jsonschema import Draft202012Validator
-
 from framework import yaml_io
+from framework.config_loader import schema_validator
 from framework.contract import Manifest, ManifestEntry, PlatformConfig, TargetInstance
-
-
-def _load_schema(repo_root: Path) -> dict:
-    schema_path = repo_root / "framework" / "schemas" / "run_manifest_schema.json"
-    return json.loads(schema_path.read_text())
 
 
 def schema_errors(data: dict, repo_root: Path) -> List[str]:
     """Return manifest schema-validation errors as readable strings (empty if valid)."""
-    validator = Draft202012Validator(_load_schema(repo_root))
+    _, validator = schema_validator(repo_root, "run_manifest_schema.json")
     return [
         f"{'.'.join(str(p) for p in e.absolute_path) or '<root>'}: {e.message}"
         for e in validator.iter_errors(data)

@@ -11,7 +11,6 @@ import json
 import os
 import subprocess
 import sys
-import threading
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -19,6 +18,8 @@ from typing import Any, Iterator, Optional
 from urllib.parse import parse_qs, urlparse
 
 import pytest
+
+from tests.local_http import serving
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SOPHOS = REPO_ROOT / "fetchers" / "sophos"
@@ -210,15 +211,8 @@ class SophosDouble(BaseHTTPRequestHandler):
 
 @pytest.fixture(scope="module")
 def server() -> Iterator[str]:
-    srv = HTTPServer(("127.0.0.1", 0), SophosDouble)
-    thread = threading.Thread(target=srv.serve_forever, daemon=True)
-    thread.start()
-    try:
-        yield f"http://127.0.0.1:{srv.server_address[1]}"
-    finally:
-        srv.shutdown()
-        srv.server_close()
-        thread.join(timeout=5)
+    with serving(HTTPServer(("127.0.0.1", 0), SophosDouble)) as url:
+        yield url
 
 
 @pytest.fixture(autouse=True)
