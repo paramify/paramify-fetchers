@@ -1,0 +1,107 @@
+"""tools/evidence_diff.py, the golden check: what it counts as a change, and its exit code.
+
+The fetcher runs themselves are covered by running the tool (see its docstring); these
+tests pin the comparison and the fake's rate-limit scenarios without running a fetcher.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+from pathlib import Path
+
+import pytest
+
+TOOLS = Path(__file__).resolve().parent.parent / "tools"
+
+
+def _load(name: str):
+    spec = importlib.util.spec_from_file_location(name, TOOLS / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+fake = _load("evidence_diff_datadog")
+evidence_diff = _load("evidence_diff")
+
+
+def test_mask_hides_retrieved_at_at_any_depth():
+    masked = evidence_diff.mask({"retrieved_at": "t1", "metadata": {"retrieved_at": "t2", "n": 1},
+                                 "rows": [{"retrieved_at": "t3"}]})
+    assert masked == {"retrieved_at": "<time>", "metadata": {"retrieved_at": "<time>", "n": 1},
+                      "rows": [{"retrieved_at": "<time>"}]}
+
+
+def test_diff_counts_every_differing_element():
+    a = [{"id": i, "up": True} for i in range(5)]
+    b = [{"id": i, "up": False} for i in range(5)]
+    assert len(evidence_diff.diff(a, b)) == 5
+
+
+def test_diff_counts_a_length_change_once_and_names_both_sides():
+    assert evidence_diff.diff({"rows": [1, 2, 3]}, {"rows": [1]}) == ["/rows: 3 items  ->  1 items"]
+
+
+def test_diff_reports_added_removed_and_changed_keys():
+    changes = evidence_diff.diff({"a": 1, "b": 2, "c": None}, {"a": 1, "c": 0, "d": True})
+    assert changes == ["/b: removed (was 2)", "/c: null  ->  0", "/d: added true"]
+
+
+def test_diff_of_equal_values_is_empty():
+    value = {"summary": {"total": 3}, "rows": [{"id": 1}, {"id": 2}]}
+    assert evidence_diff.diff(value, value) == []
+
+
+def test_compare_ignores_request_counts_and_waits():
+    base = ("EXIT 0 REQUESTS 4 WAITED 0s", {"n": 1}, None)
+    head = ("EXIT 0 REQUESTS 3 WAITED 2s", {"n": 1}, None)
+    assert evidence_diff.compare(base, head) == []
+
+
+def test_compare_reports_exit_code_and_status_file():
+    base = ("EXIT 0 REQUESTS 1 WAITED 0s", {"n": 1}, None)
+    head = ("EXIT 1 REQUESTS 1 WAITED 0s", {"n": 1}, {"error": "boom", "code": "target_unreachable"})
+    changes = evidence_diff.compare(base, head)
+    assert changes[0] == "run: EXIT 0  ->  EXIT 1"
+    assert changes[1].startswith("status file: None  ->  ")
+
+
+def test_compare_reports_a_fetcher_new_at_head():
+    head = ("EXIT 0 REQUESTS 1 WAITED 0s", {"n": 1}, None)
+    assert evidence_diff.compare((evidence_diff.ABSENT, None, None), head) == [
+        f"fetcher: {evidence_diff.ABSENT}  ->  EXIT 0 REQUESTS 1 WAITED 0s"]
+
+
+@pytest.mark.parametrize("head_evidence, exit_code", [({"n": 1}, 0), ({"n": 2}, 1)])
+def test_main_exits_1_when_any_run_changed(monkeypatch, tmp_path, capsys, head_evidence, exit_code):
+    monkeypatch.setattr(evidence_diff, "checkout", lambda ref, into: tmp_path)
+    monkeypatch.setattr(evidence_diff, "run", lambda tree, fetcher, scenario: (
+        "EXIT 0 REQUESTS 1 WAITED 0s", {"n": 1} if tree == tmp_path else head_evidence, None))
+    assert evidence_diff.main(["--base", "HEAD", "datadog/monitors_list"]) == exit_code
+    runs = len(fake.SCENARIOS)
+    unchanged = runs if exit_code == 0 else 0
+    assert f"{unchanged} of {runs} runs unchanged" in capsys.readouterr().out
+
+
+def test_unknown_category_is_refused(capsys):
+    with pytest.raises(SystemExit):
+        evidence_diff.main(["--base", "HEAD", "nosuch/fetcher"])
+    assert "no fake for" in capsys.readouterr().err
+
+
+def test_fake_later_page_429_then_ok_limits_once_with_a_reset_header():
+    calls: dict = {"n": 0}
+    call = fake.fake_datadog("later_page_429_then_ok", calls)
+    first = call("GET", "https://api.example.invalid/api/v1/monitor", params={"page": 1, "page_size": 100})
+    again = call("GET", "https://api.example.invalid/api/v1/monitor", params={"page": 1, "page_size": 100})
+    assert (first.status_code, first.headers) == (429, {"X-RateLimit-Reset": "2"})
+    assert again.status_code == 200
+
+
+def test_fake_first_page_429_and_later_page_429():
+    first = fake.fake_datadog("first_page_429", {"n": 0})
+    later = fake.fake_datadog("later_page_429", {"n": 0})
+    url = "https://api.example.invalid/api/v1/hosts"
+    assert first("GET", url, params={"start": 0, "count": 1000}).status_code == 429
+    assert later("GET", url, params={"start": 0, "count": 1000}).status_code == 200
+    assert later("GET", url, params={"start": 1000, "count": 1000}).status_code == 429

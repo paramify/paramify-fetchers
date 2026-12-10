@@ -4,16 +4,27 @@ Runs each fetcher twice, as it is at a base git ref and as it is in the working 
 against the same fake API in each scenario. It diffs the evidence file (with
 `retrieved_at` masked), the exit code and the status file, and prints "same evidence,
 same exit" or what changed. A refactor should print no change; a fix should print
-only the changes it means to make.
+only the changes it means to make. Exits 1 if any run changed, so "no change" can
+be scripted.
 
 Usage: python tools/evidence_diff.py --base origin/main datadog/agent_hosts datadog/containers
 
 Only Datadog has a fake so far (tools/evidence_diff_datadog.py, which lists the scenarios).
+
+What it can't see:
+- `.env`: every run sets PYTHON_DOTENV_DISABLED, so a change to how `.env` is found
+  or when it is read prints no change.
+- Log output and log levels: LOG_LEVEL is CRITICAL and logs aren't compared.
+- Request counts and retry waits: printed after each run, never compared. The fake
+  answers sleeps at once, so a change to how long a 429 waits prints no change.
+- Anything the fake doesn't model: other endpoints, other status codes, other
+  headers, slow responses.
 """
 
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import io
 import json
 import os
@@ -24,12 +35,24 @@ import tempfile
 from pathlib import Path
 from typing import Any, List, Optional, Tuple
 
-import evidence_diff_datadog
 import yaml
 
-REPO = Path(__file__).resolve().parent.parent
-FAKES = {"datadog": (Path(__file__).resolve().parent / "evidence_diff_datadog.py", evidence_diff_datadog.SCENARIOS)}
+TOOLS = Path(__file__).resolve().parent
+REPO = TOOLS.parent
+
+
+def _scenarios(fake: Path) -> List[str]:
+    """A fake's SCENARIOS, loaded by path so `python -I` (no script dir on sys.path) works."""
+    spec = importlib.util.spec_from_file_location(fake.stem, fake)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.SCENARIOS
+
+
+FAKES = {"datadog": (TOOLS / "evidence_diff_datadog.py", _scenarios(TOOLS / "evidence_diff_datadog.py"))}
 VOLATILE = {"retrieved_at"}
+ABSENT = "ABSENT (no fetcher.yaml)"
+SHOWN = 10  # changes printed per run; the count covers all of them
 
 
 def mask(obj: Any) -> Any:
@@ -41,6 +64,8 @@ def mask(obj: Any) -> Any:
 
 
 def diff(a: Any, b: Any, where: str = "") -> List[str]:
+    """Every difference between two JSON values, one line each (a list whose length
+    changed counts once; otherwise each differing element counts)."""
     if type(a) is not type(b):
         return [f"{where or '/'}: {json.dumps(a)[:100]}  ->  {json.dumps(b)[:100]}"]
     if isinstance(a, dict):
@@ -56,7 +81,7 @@ def diff(a: Any, b: Any, where: str = "") -> List[str]:
     if isinstance(a, list) and len(a) != len(b):
         return [f"{where}: {len(a)} items  ->  {len(b)} items"]
     if isinstance(a, list):
-        return [d for x, y in zip(a, b) for d in diff(x, y, where + "[]")][:3]
+        return [d for x, y in zip(a, b) for d in diff(x, y, where + "[]")]
     return [] if a == b else [f"{where}: {json.dumps(a)[:100]}  ->  {json.dumps(b)[:100]}"]
 
 
@@ -65,7 +90,10 @@ def checkout(ref: str, into: Path) -> Path:
     tar = subprocess.run(["git", "-C", str(REPO), "archive", "--format=tar", ref, "fetchers"],
                          check=True, capture_output=True).stdout
     with tarfile.open(fileobj=io.BytesIO(tar)) as archive:
-        archive.extractall(into, filter="data")
+        if hasattr(tarfile, "data_filter"):  # Python 3.11.4+ (and the 3.8-3.10 security backports)
+            archive.extractall(into, filter="data")
+        else:  # older Python: the archive is our own git tree, so no untrusted paths
+            archive.extractall(into)
     return into
 
 
@@ -73,6 +101,8 @@ def run(tree: Path, fetcher: str, scenario: str) -> Tuple[str, Optional[Any], Op
     category = fetcher.split("/")[0]
     fake, _ = FAKES[category]
     folder = tree / "fetchers" / fetcher
+    if not (folder / "fetcher.yaml").exists():
+        return ABSENT, None, None
     spec = yaml.safe_load((folder / "fetcher.yaml").read_text())
     with tempfile.TemporaryDirectory() as out:
         env = {"PATH": os.environ.get("PATH", ""), "HOME": out, "EVIDENCE_DIR": out,
@@ -102,18 +132,29 @@ def main(argv: List[str]) -> int:
         base = checkout(args.base, Path(tmp))
         for fetcher in args.fetchers:
             for scenario in FAKES[fetcher.split("/")[0]][1]:
-                (t1, e1, s1), (t2, e2, s2) = run(base, fetcher, scenario), run(REPO, fetcher, scenario)
-                exit1, exit2 = t1.split(" REQUESTS")[0], t2.split(" REQUESTS")[0]
-                changes = diff(e1, e2) + ([f"run: {exit1}  ->  {exit2}"] if exit1 != exit2 else []) \
-                    + ([f"status file: {s1}  ->  {s2}"] if s1 != s2 else [])
+                base_run, head_run = run(base, fetcher, scenario), run(REPO, fetcher, scenario)
+                changes = compare(base_run, head_run)
                 total += 1
                 same += not changes
                 verdict = "same evidence, same exit" if not changes else f"{len(changes)} change(s)"
-                print(f"## {fetcher} / {scenario}: {verdict}   [base {t1}; head {t2}]")
-                for change in changes:
+                print(f"## {fetcher} / {scenario}: {verdict}   [base {base_run[0]}; head {head_run[0]}]")
+                for change in changes[:SHOWN]:
                     print("   ", change)
+                if len(changes) > SHOWN:
+                    print(f"    ... and {len(changes) - SHOWN} more")
     print(f"\n{same} of {total} runs unchanged (base {args.base}, head: the working tree)")
-    return 0
+    return 0 if same == total else 1
+
+
+def compare(base: Tuple[str, Any, Any], head: Tuple[str, Any, Any]) -> List[str]:
+    """What changed between two runs: the evidence, the exit code and the status file.
+    Request counts and waits are not compared."""
+    (t1, e1, s1), (t2, e2, s2) = base, head
+    if ABSENT in (t1, t2):
+        return [] if t1 == t2 else [f"fetcher: {t1}  ->  {t2}"]
+    exit1, exit2 = t1.split(" REQUESTS")[0], t2.split(" REQUESTS")[0]
+    return diff(e1, e2) + ([f"run: {exit1}  ->  {exit2}"] if exit1 != exit2 else []) \
+        + ([f"status file: {s1}  ->  {s2}"] if s1 != s2 else [])
 
 
 if __name__ == "__main__":

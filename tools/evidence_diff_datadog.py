@@ -3,7 +3,8 @@
 Usage (evidence_diff.py does this): python -I tools/evidence_diff_datadog.py <fetcher.py> <scenario>
 No network and no credentials: requests.request and requests.get are replaced before the
 fetcher runs. Covers /api/v1/hosts (start/count), /api/v2/containers (cursor) and
-/api/v1/monitor (page/page_size).
+/api/v1/monitor (page/page_size). A 429 carries `X-RateLimit-Reset: 2`. time.sleep is
+replaced too, so a retry costs no time; the total wait is printed, not compared.
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ from urllib.parse import urlparse
 SCENARIOS = [
     "happy", "empty", "later_page_500", "later_page_conn_error", "first_page_conn_error",
     "first_page_401", "first_page_403", "first_page_500", "first_page_bad_json", "missing_key",
+    "first_page_429", "later_page_429", "later_page_429_then_ok",
 ]
 
 HOSTS = [{"id": i, "name": f"host-{i}", "aliases": [f"i-{i:010x}"] if i % 3 == 0 else [],
@@ -36,6 +38,8 @@ MONITORS = [{"id": i, "name": f"m{i}", "type": "metric alert", "overall_state": 
 class Response:
     def __init__(self, status: int, body: Any = None) -> None:
         self.status_code, self._body, self.headers, self.content = status, body, {}, b"x"
+        if status == 429:
+            self.headers["X-RateLimit-Reset"] = "2"
 
     def raise_for_status(self) -> None:
         import requests
@@ -52,10 +56,18 @@ def fake_datadog(scenario: str, calls: dict):
     import requests
 
     def failure(page: int) -> Optional[Response]:
+        if scenario == "later_page_429_then_ok":
+            if page == 1 and not calls.get("limited"):  # only the first request for the second page
+                calls["limited"] = 1
+                return Response(429, {"errors": ["Rate limit exceeded"]})
+            return None
+        if scenario == "later_page_429" and page > 0:
+            return Response(429, {"errors": ["Rate limit exceeded"]})
         if page == 0:
             if scenario == "first_page_conn_error":
                 raise requests.exceptions.ConnectionError("connection refused")
-            status = {"first_page_401": 401, "first_page_403": 403, "first_page_500": 500}.get(scenario)
+            status = {"first_page_401": 401, "first_page_403": 403, "first_page_500": 500,
+                      "first_page_429": 429}.get(scenario)
             if status:
                 return Response(status, {"errors": ["synthetic"]})
             if scenario == "first_page_bad_json":
@@ -92,10 +104,14 @@ def fake_datadog(scenario: str, calls: dict):
 
 
 def main(fetcher: str, scenario: str) -> int:
+    import time
+
     import requests
 
-    calls = {"n": 0}
+    calls: dict = {"n": 0}
+    slept: list = []
     fake = fake_datadog(scenario, calls)
+    time.sleep = slept.append
     requests.request = fake
     requests.get = lambda url, **kw: fake("GET", url, **kw)
     os.environ.update({"DATADOG_API_KEY": "fake-api-key", "DATADOG_APP_KEY": "fake-app-key",
@@ -107,7 +123,7 @@ def main(fetcher: str, scenario: str) -> int:
         code = 0
     except SystemExit as exc:
         code = exc.code or 0
-    print(f"EXIT {code} REQUESTS {calls['n']}")
+    print(f"EXIT {code} REQUESTS {calls['n']} WAITED {sum(slept):g}s")
     return 0
 
 
