@@ -14,16 +14,26 @@ import sys
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
-import requests
 from dotenv import load_dotenv
 
 # The shared failure-reporting helper lives in fetchers/_lib/ — the same import
 # mechanism as a category `_shared` module, one directory up.
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parents[1] / "_lib"))
+# Paging shared by the Datadog fetchers lives in the category's _shared/.
+sys.path.insert(0, str(SCRIPT_DIR.parent / "_shared"))
 
+from datadog_paging import (  # noqa: E402
+    PagedRecords,
+    PagingError,
+    error_result,
+    failure_result,
+    request_json,
+    walk,
+    with_paging_status,
+)
 from fetcher_status import report_failure  # noqa: E402
 
 logger = logging.getLogger("datadog_containers")
@@ -52,29 +62,27 @@ def get_base_url() -> str:
     return os.environ.get("DATADOG_BASE_URL", "https://api.ddog-gov.com").rstrip("/")
 
 
-def fetch_all_containers(base_url: str, headers: Dict[str, str]) -> List[Dict[str, Any]]:
-    all_containers: List[Dict[str, Any]] = []
-    cursor: Optional[str] = None
+def fetch_all_containers(base_url: str, headers: Dict[str, str]) -> PagedRecords:
+    """Every container. GET /api/v2/containers pages with `page[size]` and
+    `page[cursor]`; the next cursor is `meta.pagination.next_cursor`. The walk
+    stops when there is no next cursor or a page is empty. Raises PagingError
+    if the first page fails; a later failure comes back on the returned list's
+    `.error`."""
     endpoint = f"{base_url}/api/v2/containers"
 
-    while True:
+    def fetch(cursor: str) -> Tuple[List[Dict[str, Any]], Optional[str]]:
         params: Dict[str, Any] = {"page[size]": 1000}
         if cursor:
             params["page[cursor]"] = cursor
-        try:
-            response = requests.get(endpoint, headers=headers, params=params, timeout=60)
-            response.raise_for_status()
-            payload = response.json()
-            data = payload.get("data", [])
-            all_containers.extend(data)
-            cursor = payload.get("meta", {}).get("pagination", {}).get("next_cursor")
-            if not cursor or not data:
-                break
-        except requests.exceptions.RequestException as e:
-            logger.warning("Pagination interrupted: %s", e)
-            break
+        payload = request_json("GET", endpoint, headers, params=params, timeout=60)
+        if not isinstance(payload, dict):
+            raise ValueError(f"expected a JSON object, got {type(payload).__name__}")
+        data = payload.get("data") or []
+        next_cursor = ((payload.get("meta") or {}).get("pagination") or {}).get("next_cursor")
+        return data, (next_cursor if next_cursor and data else None)
 
-    return all_containers
+    # "" is the first page (no cursor); None ends the walk.
+    return walk("Datadog list containers", fetch, "", lambda cursor: f"page[cursor]={cursor or '(first page)'}")
 
 
 def parse_tag_value(tags: List[str], key: str) -> Optional[str]:
@@ -112,15 +120,18 @@ def extract_container_fields(item: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def get_containers() -> Dict[str, Any]:
-    base_url = get_base_url()
-    headers = get_dd_headers()
+    try:
+        base_url = get_base_url()
+        headers = get_dd_headers()
+    except RuntimeError as e:
+        return error_result(str(e), current_timestamp(), "bad_config")
     endpoint = f"{base_url}/api/v2/containers"
 
     try:
         raw = fetch_all_containers(base_url, headers)
 
         if not raw:
-            return {
+            return with_paging_status({
                 "status": "partial_or_empty",
                 "message": "No containers found",
                 "api_endpoint": endpoint,
@@ -137,7 +148,7 @@ def get_containers() -> Dict[str, Any]:
                     "prod_non_running_containers": 0,
                 },
                 "retrieved_at": current_timestamp(),
-            }
+            }, raw)
 
         containers = [extract_container_fields(c) for c in raw]
 
@@ -163,7 +174,7 @@ def get_containers() -> Dict[str, Any]:
             if c.get("state") != "running" and "env:prod" in c.get("tags", [])
         )
 
-        return {
+        return with_paging_status({
             "status": "success",
             "api_endpoint": endpoint,
             "record_count": len(containers),
@@ -179,12 +190,12 @@ def get_containers() -> Dict[str, Any]:
                 "prod_non_running_containers": prod_non_running,
             },
             "retrieved_at": current_timestamp(),
-        }
+        }, raw)
 
-    except RuntimeError as e:
-        return {"status": "error", "message": str(e), "retrieved_at": current_timestamp()}
+    except PagingError as e:
+        return failure_result(e, endpoint, current_timestamp())
     except Exception as e:
-        return {"status": "error", "message": str(e), "retrieved_at": current_timestamp()}
+        return error_result(str(e), current_timestamp())
 
 
 def main() -> int:
@@ -208,7 +219,7 @@ def main() -> int:
     # Last line on stderr wins: the runner reads its tail into the envelope's metadata.error.
     if result.get("status") not in {"success", "partial_or_empty"}:
         reason = result.get("message", "unknown error")
-        report_failure(reason)
+        report_failure(reason, result.get("error_code"))
         return 1
     return 0
 
