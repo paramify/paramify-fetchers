@@ -48,17 +48,29 @@ def test_partial_flag_must_be_true_not_truthy() -> None:
     assert failure_rules.is_partial({"metadata": {"partial_failure": "yes"}}) is False
 
 
+def test_a_ledger_entry_alone_is_a_failure_but_not_partial() -> None:
+    # A run that failed outright records its one failure too (datadog_paging.failure_result does).
+    result = {"status": "error", "metadata": {"partial_failure": False, "api_failures": [FAILED_CALL]}}
+    assert failure_rules.has_failures(result) is True
+    assert failure_rules.is_partial(result) is False
+
+
 # --- failure_code ---------------------------------------------------------------
 
 @pytest.mark.parametrize("result, expected", [
     ({"status": "error", "error_code": "auth_failed"}, "auth_failed"),
     ({"status": "error", "error_code": "bad_config"}, "bad_config"),
-    ({"status": "error", "error_code": "not_a_code"}, None),  # outside the contract's set
+    ({"status": "error", "error_code": "not_a_code"}, "not_a_code"),  # passed on; report_failure drops it, logged
+    # What datadog_paging.failure_result writes for a first-page 500: a failure, not partial.
+    ({"status": "error", "error_code": None, "metadata": {"partial_failure": False, "api_failures": [FAILED_CALL]}},
+     None),
     ({"status": "error", "error_code": None}, None),
     ({"status": "error"}, None),
     ({"status": "partial_failure", "metadata": {"partial_failure": True, "api_failures": [FAILED_CALL]}},
      "partial_failure"),
     ({"status": "error", "error_code": "rate_limited", "metadata": {"partial_failure": True}}, "rate_limited"),
+    ({"status": "partial_failure"}, "partial_failure"),  # the status alone says partial
+    ({"status": "success", "metadata": {"partial_failure": True}}, "partial_failure"),  # the flag alone
 ])
 def test_failure_code(result: Dict[str, Any], expected: Optional[str]) -> None:
     assert failure_rules.failure_code(result) == expected
