@@ -11,6 +11,9 @@ schemas and the `paramify` CLI — not the internal code.
 ## [Unreleased]
 
 ### Added
+- **UDS Kubernetes runtime snapshot.** Read a configured kubeconfig context and verify the cluster UID before collecting scoped resource lists.
+- **`kubernetes_uds_admission_presence` checks prescribed policy and binding names.** It uses both lists from
+  the same Runtime Snapshot and emits a separate admission evidence artifact.
 
 - **`aws_rds_auto_minor_upgrade` 0.1.0 (beta), `aws_rds_engine_version_history`, and `aws_rds_pending_maintenance` read how current the databases are.** Auto minor upgrade reports whether each instance and cluster has it enabled. Engine version history reads the last upgrade from CloudTrail. Pending maintenance counts how many minor versions behind each database is. A timestamp from the AWS CLI is read with its local offset, so a date is not treated as missing.
 

@@ -1,0 +1,48 @@
+name: kubernetes_uds_admission_presence
+version: 0.1.0
+category: kubernetes
+source: community
+status: beta
+description: Shows whether the declared UDS Kubernetes admission policies and bindings were present in the current cluster snapshot.
+
+depends_on:
+  - kubernetes_uds_runtime_snapshot
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: kubernetes_uds_admission_presence.json
+
+secrets: []
+config_schema:
+  expected_names:
+    type: string
+    required: true
+    env: KUBERNETES_EXPECTED_ADMISSION_NAMES
+    description: JSON array of the exact names expected in both the policy list and the binding list.
+ksis:
+  - KSI-SVC-SIN
+evidence_set:
+  reference_id: EVD-K8S-VAP-POLICIES-UDS
+  name: Kubernetes Admission Policies UDS
+  frequency: NOT_SET
+  instructions: |
+    Script: kubernetes/uds_admission_presence/fetcher.py
+
+    Access: A single Runtime Snapshot artifact from the same run.
+
+    Commands Executed:
+    - Read Runtime Snapshot artifact — compare the expected names with the policy and binding lists.
+
+    Output: kubernetes_uds_admission_presence.json — name presence, counts and input health.
+
+    Summary fields:
+
+    Which expected policy and binding names are present?
+    - required_admission_policies_present — all expected names were found in both lists.
+    - expected_resources — total expected policy and binding names.
+    - matching_resources — expected policy and binding names found.
+    - inputs_complete — the Runtime Snapshot completed successfully.

@@ -1,0 +1,61 @@
+name: kubernetes_uds_runtime_snapshot
+version: 0.1.0
+description: >-
+  Reads the Kubernetes runtime population for UDS clusters using an explicit
+  context and verified cluster UID, including workload image identities,
+  storage metadata, and admission and mesh policy configuration.
+category: kubernetes
+supports_targets: true
+runtime: {type: python, entry: fetcher.py}
+output: {type: json, path: kubernetes_uds_runtime_snapshot.json, aggregation: per_target}
+target_schema:
+  cluster_uid:
+    type: string
+    required: true
+    env: K8S_SNAPSHOT_CLUSTER_UID
+    description: Independently verified UID of the target cluster's kube-system namespace.
+  environment:
+    type: string
+    required: true
+    description: Source environment label included in the evidence envelope.
+config_schema:
+  context:
+    type: string
+    required: true
+    env: KUBERNETES_CONTEXT
+    description: Explicit kubeconfig context for the target cluster.
+  expected_empty_lists:
+    type: string
+    required: false
+    env: K8S_SNAPSHOT_EXPECTED_EMPTY_LISTS
+    description: JSON map of scoped reasons for expected empty replicationcontrollers or restores.velero.io lists.
+summary_fields:
+  requested_lists_complete:
+    type: boolean
+    description: True if all required resource reads and exact empty-list proofs succeeded.
+  requested_resource_types:
+    type: integer
+    description: Number of resource types the snapshot requests.
+secrets: []
+ksis: [KSI-PIY-GIV]
+evidence_set:
+  reference_id: EVD-KUBERNETES-UDS-RUNTIME-SNAPSHOT
+  name: Kubernetes Runtime Population for UDS
+  frequency: NOT_SET
+  instructions: |
+    Script: kubernetes/uds_runtime_snapshot/fetcher.py
+
+    Access: An existing kubeconfig context with read-only access to the UDS cluster. The configured UID is checked before discovery.
+
+    Commands Executed:
+    - GET /api/v1/namespaces/kube-system — verify cluster identity.
+    - GET native API discovery — resolve the scoped Kubernetes, UDS, Istio and Velero resource APIs.
+    - GET unfiltered scoped resource lists — verify native list identity, preserve expected zeroes and confirm the PeprStore API from CRD metadata. Store objects, Secrets and ConfigMaps are outside scope.
+
+    Output: kubernetes_uds_runtime_snapshot.json — projected resource identities, list states and partial failures.
+
+    Summary fields:
+
+    Are all required resource lists complete?
+    - requested_lists_complete — True if the required reads and exact empty-list proofs succeeded.
+    - requested_resource_types — Number of resource types requested in the snapshot.
