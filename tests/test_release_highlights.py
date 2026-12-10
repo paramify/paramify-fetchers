@@ -10,6 +10,7 @@ manifests it affects.
 from __future__ import annotations
 
 import fnmatch
+import functools
 import json
 from pathlib import Path
 from typing import Any, List
@@ -18,6 +19,7 @@ import pytest
 import yaml
 
 from framework import release_notes, update
+from framework.yaml_io import load_path as load_yaml
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FILES = sorted((REPO_ROOT / update.HIGHLIGHTS_DIR).glob("*.yaml"))
@@ -48,13 +50,15 @@ def _schema_errors(doc: Any) -> List[str]:
             for e in Draft202012Validator(SCHEMA).iter_errors(doc)]
 
 
-def _fetcher_names() -> set:
+@functools.cache
+def _fetcher_names() -> frozenset:
+    """Every fetcher name under fetchers/. Read once per process: each highlights file asks for it twice."""
     names = set()
     for f in (REPO_ROOT / "fetchers").rglob("fetcher.yaml"):
-        name = (yaml.safe_load(f.read_text()) or {}).get("name")
+        name = (load_yaml(f) or {}).get("name")
         if name:
             names.add(name)
-    return names
+    return frozenset(names)
 
 
 def test_there_is_at_least_one_highlights_file():
