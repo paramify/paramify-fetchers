@@ -214,7 +214,8 @@ def response(request: Any, status: int, body: Any) -> Any:
     return out
 
 
-def install(scenario: str, calls: Dict[str, int]) -> None:
+def install(scenario: str, calls: Dict[str, int], patch: Any = setattr) -> None:
+    """Replace requests.Session.send and the azure.identity credentials; a test passes monkeypatch.setattr as `patch`."""
     import azure.identity
     import requests
     from azure.core.credentials import AccessToken, AccessTokenInfo
@@ -239,7 +240,7 @@ def install(scenario: str, calls: Dict[str, int]) -> None:
             pass
 
     for name in ("DefaultAzureCredential", "AzureCliCredential", "ChainedTokenCredential", "ClientSecretCredential"):
-        setattr(azure.identity, name, FakeCredential)
+        patch(azure.identity, name, FakeCredential)
 
     def send(session: Any, request: Any, **kwargs: Any) -> Any:
         calls["n"] += 1
@@ -253,7 +254,7 @@ def install(scenario: str, calls: Dict[str, int]) -> None:
             status, body = error(404, "UnmodeledByFake", f"the fake doesn't serve {request.method} {parsed.path}")
         return response(request, status, body)
 
-    requests.Session.send = send
+    patch(requests.Session, "send", send)
 
 
 def main(fetcher: str, scenario: str) -> int:
