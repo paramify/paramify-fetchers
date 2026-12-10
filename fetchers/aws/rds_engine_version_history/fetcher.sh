@@ -124,7 +124,7 @@ jq -n \
         results: $results
     }' > "$_RENDER" || {
     log_error "Failed to render the evidence JSON"
-    report_failure "could not render $OUTPUT_JSON from the collected RDS snapshots" internal_error
+    aws_report_render_failed "could not render $OUTPUT_JSON from the collected RDS snapshots"
     exit 1
 }
 mv "$_RENDER" "$OUTPUT_JSON"

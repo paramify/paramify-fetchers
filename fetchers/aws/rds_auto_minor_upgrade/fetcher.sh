@@ -111,7 +111,7 @@ jq -n \
     # file behind and aws_finish still logs success, because jq's exit code is
     # the only signal that the evidence was never built.
     log_error "Failed to render the evidence JSON"
-    report_failure "could not render $OUTPUT_JSON from the collected RDS responses" internal_error
+    aws_report_render_failed "could not render $OUTPUT_JSON from the collected RDS responses"
     exit 1
 }
 mv "$_RENDER" "$OUTPUT_JSON"
