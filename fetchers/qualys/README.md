@@ -109,13 +109,14 @@ fails partway writes no summary and exits non-zero.
 
 ## Assessment issue reports
 
-The evidence fetchers above collect JSON evidence and summaries. Two additional
-fetchers produce CSV reports for configured Paramify assessment intake presets:
+The evidence fetchers above collect JSON evidence and summaries. Three additional
+fetchers produce reports for configured Paramify assessment intake presets:
 
 | Fetcher | Purpose |
 | --- | --- |
-| [VMDR vulnerability findings](vmdr_vulnerability_findings/README.md) | Complete detections joined to KnowledgeBase and required QVS/CISA enrichment |
-| [STIG compliance report](stig_compliance_report/README.md) | Per-policy postures, control references, remediation, and exception context |
+| [VMDR vulnerability findings](vmdr_vulnerability_findings/README.md) | Complete detections joined to KnowledgeBase and required QVS/CISA enrichment (CSV) |
+| [STIG compliance report](stig_compliance_report/README.md) | Per-policy postures, control references, remediation, and exception context (CSV) |
+| [WAS findings](was_findings/README.md) | Every open Web Application Scanning finding, in the Search Findings API's JSON shape |
 
 See [assessment report setup and intake limitations](REPORTS.md). Report-specific
 page/record limits, retries, pacing, and `allow_empty` do not change the evidence

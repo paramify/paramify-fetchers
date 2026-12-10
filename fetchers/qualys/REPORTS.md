@@ -7,6 +7,10 @@ Two read-only issue-report fetchers for Paramify assessments:
 | [VMDR vulnerability findings](vmdr_vulnerability_findings/README.md) | VULNERABILITY | Host detections joined to KnowledgeBase and mandatory QVS/CISA enrichment |
 | [STIG compliance report](stig_compliance_report/README.md) | CONFIGURATION | Every evaluated posture for each selected STIG policy, including passes, failures, errors, and exceptions |
 
+This page covers those two CSV reports. The WAS findings report,
+[`qualys_was_findings`](was_findings/README.md), writes the Search Findings
+API's own JSON and is documented in its README.
+
 These fetchers collect existing results. They do not launch scans, change policies,
 manage exceptions, or contact Paramify. Uploading uses the existing
 [`paramify issues upload` workflow](../../docs/pipelines_guide.md).

@@ -30,8 +30,12 @@ FAILURES = {
     "INVALID_CREDENTIALS": "auth_failed",
     "UNAUTHORIZED": "not_authorized",
     "INVALID_REQUEST": "bad_config",
+    "INVALID_URL": "bad_config",
     "NOT_FOUND": "bad_config",
+    "OBJECT_NOT_FOUND": "bad_config",
 }
+# Platform-wide host limits (fetchers/_categories/qualys.yaml). They select hosts, not web apps.
+HOST_LIMITS = ("QUALYS_HOST_IDS", "QUALYS_ASSET_GROUP_IDS", "QUALYS_INCLUDE_TAGS", "QUALYS_EXCLUDE_TAGS")
 
 
 def keyword_list(name: str, raw: str, allowed: set[str]) -> list[str]:
@@ -45,6 +49,19 @@ def tag_list(raw: str) -> list[str]:
     if raw and not re.fullmatch(r"[1-9]\d*(,[1-9]\d*)*", raw):
         raise QualysError("QUALYS_WAS_TAG_IDS must be comma-separated tag IDs", "bad_config")
     return raw.split(",") if raw else []
+
+
+def refuse_host_limits() -> None:
+    limits = [name for name in HOST_LIMITS if os.environ.get(name, "").strip()]
+    if limits:
+        raise QualysError(f"{', '.join(limits)} limit hosts, not web applications; run this fetcher "
+                          "without them and narrow it with webapp_tag_ids", "bad_config")
+
+
+def count_of(value, what: str) -> int:
+    if isinstance(value, bool) or not str(value).isdigit():
+        raise QualysError(f"Qualys {what} has no numeric count")
+    return int(value)
 
 
 def criteria(statuses, types, tags) -> list[dict]:
@@ -63,7 +80,7 @@ def ignored(item: dict) -> bool:
 
 class WasClient:
     def __init__(self, base_url, username, password, *, private_host="", retries=3,
-                 interval=1, session=None, sleep=time.sleep):
+                 interval=1, session=None, sleep=None):
         self.base_url = normalize_api_url(base_url, private_host)
         if not username or not password:
             raise QualysError("QUALYS_USERNAME and QUALYS_PASSWORD are required", "bad_config")
@@ -76,7 +93,7 @@ class WasClient:
             "Accept": "application/json",
             "Content-Type": "application/json",
         })
-        self.sleep = sleep
+        self.sleep = sleep or time.sleep
         self._last = None
 
     def close(self):
@@ -159,18 +176,21 @@ def retry_after(headers) -> float:
 
 def collect(client: WasClient, filters: list[dict], page_size: int, max_pages: int,
             max_records: int) -> tuple[list[dict], int]:
-    expected = client.post(COUNT, {"ServiceRequest": {"filters": {"Criteria": filters}}}).get("count")
-    if not isinstance(expected, int) and not str(expected).isdigit():
-        raise QualysError("Qualys count response has no count")
-    expected = int(expected)
+    expected = count_of(client.post(COUNT, {"ServiceRequest": {"filters": {"Criteria": filters}}}).get("count"),
+                        "count response")
     findings, seen, last_id = [], set(), 0
-    for _ in range(max_pages):
+    for number in range(1, max_pages + 1):
         page_filters = filters + ([{"field": "id", "operator": "GREATER", "value": str(last_id)}] if last_id else [])
         page = client.post(SEARCH, {"ServiceRequest": {
             "filters": {"Criteria": page_filters},
             "preferences": {"verbose": "true", "limitResults": str(page_size)},
         }})
-        for item in page.get("data") or []:
+        data = page.get("data", [])
+        if not isinstance(data, list):
+            raise QualysError(f"Qualys search page {number} has no list of findings")
+        if "count" in page and count_of(page["count"], f"search page {number}") != len(data):
+            raise QualysError(f"Qualys search page {number} says {page['count']} findings but holds {len(data)}")
+        for item in data:
             finding = item.get("Finding") if isinstance(item, dict) else None
             fid = finding.get("id") if isinstance(finding, dict) else None
             if fid is None or not str(fid).isdigit():
@@ -181,7 +201,12 @@ def collect(client: WasClient, filters: list[dict], page_size: int, max_pages: i
             findings.append(item)
             if len(findings) > max_records:
                 raise QualysError("Qualys finding count exceeds max_records; no report written")
-        if str(page.get("hasMoreRecords", "false")).lower() != "true":
+        more = str(page.get("hasMoreRecords", "")).lower()
+        if more not in {"true", "false"}:
+            if len(data) >= page_size:
+                raise QualysError(f"Qualys search page {number} is full but does not say whether more follow")
+            more = "false"
+        if more == "false":
             break
         next_id = page.get("lastId")
         if next_id is None or not str(next_id).isdigit() or int(next_id) <= last_id:
@@ -190,16 +215,18 @@ def collect(client: WasClient, filters: list[dict], page_size: int, max_pages: i
     else:
         raise QualysError("Qualys page limit reached; no complete report written")
     if len(findings) != expected:
-        raise QualysError(f"Qualys counted {expected} findings but returned {len(findings)}; "
+        raise QualysError(f"Qualys counted {expected} findings but the search returned {len(findings)}; "
                           "a scan may have finished mid-run, so retry")
     findings.sort(key=lambda item: int(item["Finding"]["id"]))
     return findings, expected
 
 
-def write_report(dest: Path, findings: list[dict], allow_empty: bool) -> None:
+def write_report(dest: Path, findings: list[dict], allow_empty: bool, read: int = 0) -> None:
     if not findings and not allow_empty:
-        raise QualysError("Qualys returned no findings; set allow_empty only if an empty report "
-                          "should resolve every open issue", "partial_failure")
+        # A complete read that found nothing; a read that failed raised before this.
+        why = f"all {read} findings read are ignored" if read else "Qualys counted and returned 0 findings"
+        raise QualysError(f"{why}; check the API user sees every web app, then set allow_empty only "
+                          "if an empty report should resolve every open issue", "bad_config")
     if dest.exists():
         raise QualysError(f"{dest.name} already exists; use a fresh output directory", "internal_error")
     body = {"ServiceResponse": {"responseCode": "SUCCESS", "count": len(findings),
@@ -216,6 +243,7 @@ def main() -> int:
     logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"), format="%(levelname)s %(message)s")
     client = None
     try:
+        refuse_host_limits()
         filters = criteria(
             keyword_list("QUALYS_WAS_STATUSES", os.environ.get("QUALYS_WAS_STATUSES", "NEW,ACTIVE,REOPENED,PROTECTED"), STATUSES),
             keyword_list("QUALYS_WAS_FINDING_TYPES", os.environ.get("QUALYS_WAS_FINDING_TYPES", "VULNERABILITY"), TYPES),
@@ -229,14 +257,17 @@ def main() -> int:
             retries=env_int("QUALYS_RETRIES", 3, 0, 10),
             interval=env_int("QUALYS_MIN_REQUEST_INTERVAL", 1, 0, 60),
         )
-        findings, _ = collect(client, filters, env_int("QUALYS_PAGE_SIZE", 1000, 1, 1000),
+        # WAS returns at most 1,000 findings a page; the platform page_size allows more for VMDR.
+        findings, _ = collect(client, filters, min(env_int("QUALYS_PAGE_SIZE", 1000, 1, 10000), 1000),
                               env_int("QUALYS_MAX_PAGES", 10000, 1, 100000),
                               env_int("QUALYS_MAX_RECORDS", 500000, 1, 10000000))
+        read = len(findings)
         if not include_ignored:
             findings = [item for item in findings if not ignored(item)]
+        logging.info("Qualys counted and returned %d WAS findings; %d kept", read, len(findings))
         dest = Path(os.environ.get("EVIDENCE_DIR", "./evidence")) / OUTPUT
         dest.parent.mkdir(parents=True, exist_ok=True)
-        write_report(dest, findings, env_bool("QUALYS_ALLOW_EMPTY"))
+        write_report(dest, findings, env_bool("QUALYS_ALLOW_EMPTY"), read=read)
         logging.info("Wrote %d WAS findings to %s", len(findings), dest)
         return 0
     except QualysError as exc:

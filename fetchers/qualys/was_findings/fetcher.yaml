@@ -17,6 +17,11 @@ output:
   type: json
   path: qualys_was_findings.json
 
+pipeline:
+  type: vulnerability
+  id_scheme: qualys-webapp-id
+  asset_id_field: ServiceResponse.data.Finding.webApp.id
+
 secrets: []
 
 config_schema:
@@ -52,6 +57,8 @@ config_schema:
     description: >-
       Optional comma-separated Qualys tag IDs; only web applications with one of
       these tags are read. Unset reads every web application in the user's scope.
+      The platform's host limits (host_ids, asset_group_ids, include_tags,
+      exclude_tags) do not apply to web applications; the run fails if one is set.
 
 issue_report:
   assessment_type: VULNERABILITY

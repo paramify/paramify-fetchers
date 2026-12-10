@@ -129,7 +129,9 @@ def test_long_rate_limit_fails_for_a_later_run():
 
 @pytest.mark.parametrize("code,status", [("INVALID_CREDENTIALS", "auth_failed"),
                                          ("UNAUTHORIZED", "not_authorized"),
-                                         ("INVALID_REQUEST", "bad_config")])
+                                         ("INVALID_REQUEST", "bad_config"),
+                                         ("INVALID_URL", "bad_config"),
+                                         ("OTHER_ERROR", "partial_failure")])
 def test_response_codes_map_to_statuses(code, status):
     c, _ = client([Resp(body={"ServiceResponse": {"responseCode": code}})])
     with pytest.raises(QualysError) as err:
@@ -172,9 +174,12 @@ def test_report_keeps_the_api_shape_and_is_stable(tmp_path):
 
 
 def test_empty_report_refused_unless_allowed(tmp_path):
-    with pytest.raises(QualysError, match="no findings"):
+    with pytest.raises(QualysError, match="counted and returned 0") as err:
         was.write_report(tmp_path / was.OUTPUT, [], allow_empty=False)
+    assert err.value.code == "bad_config"
     assert not (tmp_path / was.OUTPUT).exists()
+    with pytest.raises(QualysError, match="all 3 findings read are ignored"):
+        was.write_report(tmp_path / was.OUTPUT, [], allow_empty=False, read=3)
     was.write_report(tmp_path / was.OUTPUT, [], allow_empty=True)
     assert json.loads((tmp_path / was.OUTPUT).read_text())["ServiceResponse"]["count"] == 0
 
@@ -215,3 +220,93 @@ def test_main_failure_writes_no_file(tmp_path, monkeypatch):
         monkeypatch.setenv(key, val)
     assert was.main() == 1
     assert not list(tmp_path.iterdir())
+
+
+def test_page_count_must_match_its_findings():
+    c, _ = client([ok(count=2), ok(count=2, hasMoreRecords="false", data=[finding(1)])])
+    with pytest.raises(QualysError, match="says 2 findings but holds 1") as err:
+        was.collect(c, FILTERS, 10, 10, 100)
+    assert err.value.code == "partial_failure"
+
+
+@pytest.mark.parametrize("data", [None, {"Finding": {"id": 1}}, "x"])
+def test_page_without_a_findings_list_fails(data):
+    c, _ = client([ok(count=1), ok(hasMoreRecords="false", data=data)])
+    with pytest.raises(QualysError, match="no list of findings"):
+        was.collect(c, FILTERS, 10, 10, 100)
+
+
+@pytest.mark.parametrize("count", [None, "", "x", -1, True])
+def test_count_must_be_a_number(count):
+    c, _ = client([ok(count=count)])
+    with pytest.raises(QualysError, match="no numeric count"):
+        was.collect(c, FILTERS, 10, 10, 100)
+
+
+def test_full_page_without_paging_flag_fails():
+    c, _ = client([ok(count=2), ok(count=2, data=[finding(1), finding(2)])])
+    with pytest.raises(QualysError, match="is full but does not say"):
+        was.collect(c, FILTERS, 2, 10, 100)
+
+
+def test_short_last_page_without_paging_flag_is_complete():
+    c, _ = client([ok(count=1), ok(count=1, data=[finding(1)])])
+    findings, expected = was.collect(c, FILTERS, 2, 10, 100)
+    assert expected == 1 and len(findings) == 1
+
+
+def test_empty_account_reads_as_complete_and_empty():
+    c, _ = client([ok(count=0), ok(count=0, hasMoreRecords="false")])
+    assert was.collect(c, FILTERS, 10, 10, 100) == ([], 0)
+
+
+def test_short_read_fails_even_when_empty_is_allowed(tmp_path, monkeypatch):
+    session = Session([ok(count=3), ok(count=0, hasMoreRecords="false", data=[])])
+    run_main(tmp_path, monkeypatch, session, QUALYS_ALLOW_EMPTY="true")
+    assert not list(tmp_path.glob(was.OUTPUT))
+
+
+def test_empty_read_and_unreadable_read_fail_differently(tmp_path, monkeypatch):
+    empty = Session([ok(count=0), ok(count=0, hasMoreRecords="false")])
+    status = run_main(tmp_path / "a", monkeypatch, empty)
+    assert status["code"] == "bad_config" and "counted and returned 0" in status["error"]
+    broken = Session([ok(count=0), Resp(500), Resp(500), Resp(500)])
+    status = run_main(tmp_path / "b", monkeypatch, broken)
+    assert status["code"] == "partial_failure" and "after 3 attempts" in status["error"]
+
+
+def test_empty_read_writes_an_empty_report_only_when_allowed(tmp_path, monkeypatch):
+    session = Session([ok(count=0), ok(count=0, hasMoreRecords="false")])
+    assert run_main(tmp_path, monkeypatch, session, QUALYS_ALLOW_EMPTY="true") is None
+    assert json.loads((tmp_path / was.OUTPUT).read_text())["ServiceResponse"]["data"] == []
+
+
+@pytest.mark.parametrize("name", was.HOST_LIMITS)
+def test_host_limits_are_refused_before_any_call(tmp_path, monkeypatch, name):
+    session = Session([])
+    status = run_main(tmp_path, monkeypatch, session, **{name: "101"})
+    assert status["code"] == "bad_config" and name in status["error"]
+    assert session.calls == []
+
+
+def test_platform_page_size_above_the_was_limit_is_capped(tmp_path, monkeypatch):
+    session = Session([ok(count=1), ok(count=1, hasMoreRecords="false", data=[finding(1)])])
+    assert run_main(tmp_path, monkeypatch, session, QUALYS_PAGE_SIZE="5000") is None
+    assert session.calls[1][1]["ServiceRequest"]["preferences"]["limitResults"] == "1000"
+
+
+def run_main(tmp_path, monkeypatch, session, **env):
+    """Run main() against `session`; the status file's record on failure, None on success."""
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    status_file = tmp_path.parent / f"{tmp_path.name}.status.json"
+    monkeypatch.setattr(was.requests, "Session", lambda: session)
+    for name in was.HOST_LIMITS + ("QUALYS_ALLOW_EMPTY", "QUALYS_PAGE_SIZE"):
+        monkeypatch.delenv(name, raising=False)
+    for key, val in {"QUALYS_API_URL": BASE, "QUALYS_USERNAME": "u", "QUALYS_PASSWORD": "p",
+                     "EVIDENCE_DIR": str(tmp_path), "QUALYS_MIN_REQUEST_INTERVAL": "0", "QUALYS_RETRIES": "2",
+                     "FETCHER_STATUS_FILE": str(status_file), **env}.items():
+        monkeypatch.setenv(key, val)
+    monkeypatch.setattr(was.time, "sleep", lambda _s: None)
+    if was.main() == 0:
+        return None
+    return json.loads(status_file.read_text())

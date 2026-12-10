@@ -19,7 +19,19 @@ merged into one response, sorted by finding id, with `count` set to the total an
 
 Both send `Accept: application/json` and basic auth. The user needs the WAS
 module and the API Access permission; findings outside the user's scope are not
-returned.
+returned. Pages hold at most 1,000 findings, whatever the platform `page_size`.
+
+The platform's host limits (`host_ids`, `asset_group_ids`, `include_tags`,
+`exclude_tags`) select hosts, so they cannot narrow web applications. The run
+fails when one is set; use `webapp_tag_ids` instead.
+
+## Asset ID
+
+The `pipeline:` block names `ServiceResponse.data.Finding.webApp.id` (scheme
+`qualys-webapp-id`) as the asset ID field: the web application, not
+`Finding.url`, which carries the path and makes every finding its own asset.
+`paramify preset qualys_was_findings` shows it. Pick another `webApp` field in
+the preset only to match an inventory pipeline that keys web apps differently.
 
 ## Lifecycle
 
@@ -35,13 +47,20 @@ never stands in for resolved findings.
 ## Failure behaviour
 
 - The count and the collected total must match; a scan that finishes mid-run
-  fails the run, and the next run retries.
+  fails the run, and the next run retries. Each page's own `count` must match
+  the findings it holds, and a full page must say whether more follow.
 - Repeated finding ids, a cursor that does not advance, the page cap and the
   record cap all fail the run.
 - HTTP 409, 429 and 5xx are retried, honouring `X-RateLimit-ToWait-Sec` and
   `Retry-After` up to 60 seconds. A longer wait fails the run for a later retry.
-- No findings fails unless `allow_empty` is true, because an empty report
-  resolves every open issue at the cycle close.
+- No findings fails as `bad_config` unless `allow_empty` is true, because an
+  empty report resolves every open issue at the cycle close. A read that
+  failed fails with its own code (`auth_failed`, `partial_failure`, …), so an
+  empty account never looks like an unreadable one. An API user that cannot
+  see the findings also reads as empty: compare with the Qualys UI before
+  turning `allow_empty` on.
+- Response codes `INVALID_URL`, `INVALID_REQUEST` and `NOT_FOUND` fail as
+  `bad_config`.
 - The report is written to a temporary name and renamed; an existing report is
   never overwritten.
 
