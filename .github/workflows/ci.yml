@@ -116,9 +116,18 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-          cache: pip
-          cache-dependency-path: pyproject.toml
-      - run: python -m pip install -e ".[dev]"
+      # Every job installs with uv, not pip: the same extras resolve in seconds
+      # instead of up to a minute (azure-sdk's took 55s with pip). --system puts
+      # them in the setup-python interpreter, as pip did, so ruff, mypy, pytest
+      # and `paramify` are on PATH with no venv to activate. The cache key has the
+      # Python version and pyproject.toml's hash; the suffix keeps jobs that
+      # install different extras on the same Python from sharing one entry.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: pyproject.toml
+          cache-suffix: lint
+      - run: uv pip install --system -e ".[dev]"
       # Framework's own code only. Ported v0.x fetchers under fetchers/ are held
       # to the schema contract (the test job), not lint rules. `ruff format` is
       # intentionally not gated yet.
@@ -144,11 +153,14 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
-          cache: pip
-          cache-dependency-path: pyproject.toml
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: pyproject.toml
+          cache-suffix: test
       # tui extra: the CLI/TUI parity test reads the TUI source, and importing
       # the CLI must stay clean with textual installed.
-      - run: python -m pip install -e ".[dev,tui]"
+      - run: uv pip install --system -e ".[dev,tui]"
       # Includes tests/test_contracts.py — the schema contract gate over every
       # fetcher.yaml and _categories/*.yaml. `-n auto` (pytest-xdist) spreads the
       # suite over the runner's cores: serial it took over 4 minutes. A test that
@@ -177,14 +189,17 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-          cache: pip
-          cache-dependency-path: pyproject.toml
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: pyproject.toml
+          cache-suffix: azure
       # The only job that installs the azure extra. The `test` matrix
       # deliberately does not (23 packages, heavier than everything else here
       # combined), which left azure dependency bumps ungated: PR #59 relaxed the
       # load-bearing azure-mgmt-monitor<7 and passed all twelve checks, because
       # nothing in the suite had ever imported an Azure SDK.
-      - run: python -m pip install -e ".[dev,azure]"
+      - run: uv pip install --system -e ".[dev,azure]"
       # A guard, not a formality. tests/test_azure_sdk_surface.py opens with
       # `pytest.importorskip`, so if the extra failed to resolve the module would
       # SKIP and this job would go green having verified nothing — reinstating
@@ -212,14 +227,17 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-          cache: pip
-          cache-dependency-path: pyproject.toml
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: pyproject.toml
+          cache-suffix: oci
       # The only job that installs the oci extra. The `test` matrix deliberately
       # does not, which means every tests/test_oci_*.py SKIPS there: each opens
       # with pytest.importorskip("oci"), so the whole OCI suite would go green in
       # CI having run nothing at all — the same false confidence the azure-sdk
       # job above exists to remove.
-      - run: python -m pip install -e ".[dev,oci]"
+      - run: uv pip install --system -e ".[dev,oci]"
       - name: assert the oci extra actually installed
         run: python -c "import oci, oci._vendor.requests"
       # No credentials and no network: the fetchers run as subprocesses against
@@ -246,9 +264,12 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-          cache: pip
-          cache-dependency-path: pyproject.toml
-      - run: python -m pip install -e .
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: pyproject.toml
+          cache-suffix: smoke
+      - run: uv pip install --system -e .
       - name: paramify list / catalog / ksi
         run: |
           set -euo pipefail
@@ -310,11 +331,14 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
-          cache: pip
-          cache-dependency-path: pyproject.toml
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: pyproject.toml
+          cache-suffix: tui-${{ matrix.textual }}
       # snapshots extra: pytest-textual-snapshot, kept out of dev because it caps
       # pytest below 9 (see pyproject.toml).
-      - run: python -m pip install -e ".[dev,tui,snapshots]" "${{ matrix.pin }}"
+      - run: uv pip install --system -e ".[dev,tui,snapshots]" "${{ matrix.pin }}"
       # Same guard as azure-sdk: every TUI module opens with importorskip, so a
       # failed install would otherwise pass as a page of skips.
       - name: assert textual and the snapshot plugin actually installed
@@ -405,9 +429,12 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-          cache: pip
-          cache-dependency-path: pyproject.toml
-      - run: python -m pip install -e .
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: pyproject.toml
+          cache-suffix: release-check
+      - run: uv pip install --system -e .
       # On a pull request the checkout is the merge commit; its second parent is
       # the PR head, which is the release branch itself.
       - name: check the release file
