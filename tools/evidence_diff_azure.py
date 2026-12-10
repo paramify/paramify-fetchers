@@ -1,0 +1,293 @@
+"""A fake Azure Resource Manager for tools/evidence_diff.py: runs one fetcher file against it, in this process.
+
+Usage (evidence_diff.py does this): python -I tools/evidence_diff_azure.py <fetcher.py> <scenario>
+
+Offline scenarios: no network and no credentials. requests.Session.send is replaced, so the azure-mgmt SDK
+clients and azure_rest's client both reach the fake, and the azure.identity credentials return a fake token.
+time.sleep is replaced too, so retries cost no time; the wait is printed, not compared. Bodies follow ARM's
+JSON (camelCase under `properties`, `nextLink` paging, `{"error": {"code", "message"}}`). It serves
+subscriptions, provider registration, Microsoft.Sql servers and their sub-resources, and Microsoft.Compute
+disks; any other ARM path answers 404 and is counted as UNMODELED in the run's last line.
+
+`sandbox` (opt-in, never run unless named with --scenario) reads a real subscription, read-only: it needs
+AZURE_CONFIG_DIR (a private az profile) and AZURE_SUBSCRIPTION_ID, and refuses to run without either, so it
+never falls back to an ambient default subscription.
+"""
+
+from __future__ import annotations
+
+import base64
+import io
+import json
+import os
+import runpy
+import sys
+import types
+from typing import Any, Dict, List, Optional
+from urllib.parse import parse_qs, urlparse
+
+SCENARIOS = [
+    "happy", "empty", "not_registered", "provider_read_500", "list_403", "later_page_500", "sub_read_403",
+    "optional_404", "connection_refused", "token_fails", "ambient_subscription", "no_subscription",
+    "excluded_rg", "bad_exclusion", "read_scope_strict", "read_scope_bad_value",
+]
+EXTRA_SCENARIOS = ["sandbox"]
+PASS_ENV = ["AZURE_CONFIG_DIR", "AZURE_SUBSCRIPTION_ID"]
+VOLATILE = {"datetime"}
+
+SUB = "00000000-0000-4000-8000-000000000001"
+TENANT = "00000000-0000-4000-8000-0000000000aa"
+PAGE = 2
+
+
+def rid(group: str, *path: str) -> str:
+    return f"/subscriptions/{SUB}/resourceGroups/{group}/providers/" + "/".join(path)
+
+
+def server(name: str, group: str, public: str, tls: Optional[str], admin: bool) -> Dict[str, Any]:
+    props = {"version": "12.0", "state": "Ready", "fullyQualifiedDomainName": f"{name}.database.windows.net",
+             "publicNetworkAccess": public, "restrictOutboundNetworkAccess": "Disabled", "privateEndpointConnections": []}
+    if tls:
+        props["minimalTlsVersion"] = tls
+    if admin:
+        props["administrators"] = {"administratorType": "ActiveDirectory", "principalType": "Group", "login": "sql-admins",
+                                   "sid": "00000000-0000-4000-8000-0000000000bb", "tenantId": TENANT,
+                                   "azureADOnlyAuthentication": True}
+    else:
+        props["administratorLogin"] = "sqladmin"
+    return {"id": rid(group, "Microsoft.Sql/servers", name), "name": name, "type": "Microsoft.Sql/servers",
+            "location": "westus3", "kind": "v12.0", "tags": {}, "properties": props}
+
+
+SERVERS = [server("sql-a", "rg-golden", "Enabled", "1.2", True),
+           server("sql-b", "rg-golden-b", "Enabled", None, False),
+           server("sql-c", "rg-golden", "Disabled", "1.2", True)]
+FIREWALL = {"sql-a": [("AllowAllWindowsAzureIps", "0.0.0.0", "0.0.0.0"), ("office", "203.0.113.0", "203.0.113.255")],
+            "sql-b": [("open", "0.0.0.0", "255.255.255.255")], "sql-c": []}
+AUDITING = {"sql-a": ("Enabled", 0, True), "sql-b": ("Disabled", 0, False), "sql-c": ("Enabled", 30, False)}
+ALERTS = {"sql-a": "Enabled", "sql-b": "Disabled", "sql-c": None}
+PROTECTORS = {"sql-a": ("ServiceManaged", None, False),
+              "sql-b": ("AzureKeyVault", "https://kv-golden.vault.azure.net/keys/sql/0123456789abcdef", True),
+              "sql-c": ("ServiceManaged", None, False)}
+DATABASES = {"sql-a": [("master", None), ("app", "Enabled")], "sql-b": [("master", None), ("legacy", "Disabled")],
+             "sql-c": [("master", None)]}
+
+
+def disk(name: str, group: str, encryption: str, des: bool, ade: bool, policy: str, attached: bool) -> Dict[str, Any]:
+    props: Dict[str, Any] = {"osType": "Linux" if attached else None, "diskSizeGB": 32, "diskState": "Attached" if attached else "Unattached",
+                             "encryption": {"type": encryption}, "networkAccessPolicy": policy,
+                             "publicNetworkAccess": "Disabled" if policy == "DenyAll" else "Enabled",
+                             "timeCreated": "2026-12-01T00:00:00+00:00", "provisioningState": "Succeeded"}
+    if des:
+        props["encryption"]["diskEncryptionSetId"] = rid(group, "Microsoft.Compute/diskEncryptionSets", "des-golden")
+    if ade:
+        vault = {"id": rid(group, "Microsoft.KeyVault/vaults", "kv-golden")}
+        props["encryptionSettingsCollection"] = {"enabled": True, "encryptionSettingsVersion": "1.1", "encryptionSettings": [
+            {"diskEncryptionKey": {"sourceVault": vault, "secretUrl": "https://kv-golden.vault.azure.net/secrets/x/1"},
+             "keyEncryptionKey": {"sourceVault": vault, "keyUrl": "https://kv-golden.vault.azure.net/keys/y/2"}}]}
+    body = {"id": rid(group, "Microsoft.Compute/disks", name), "name": name, "type": "Microsoft.Compute/disks",
+            "location": "westus3", "sku": {"name": "Standard_LRS", "tier": "Standard"}, "tags": {}, "properties": props}
+    if attached:
+        body["managedBy"] = rid(group, "Microsoft.Compute/virtualMachines", "vm-golden")
+    return body
+
+
+DISKS = [disk("disk-os", "rg-golden", "EncryptionAtRestWithPlatformKey", False, True, "AllowAll", True),
+         disk("disk-cmk", "rg-golden", "EncryptionAtRestWithCustomerKey", True, False, "DenyAll", False),
+         disk("disk-spare", "rg-golden-b", "EncryptionAtRestWithPlatformKey", False, False, "AllowAll", False)]
+
+
+def error(status: int, code: str, message: str) -> tuple:
+    return status, {"error": {"code": code, "message": message}}
+
+
+FORBIDDEN = error(403, "AuthorizationFailed", "The client does not have authorization to perform action over scope "
+                  f"'/subscriptions/{SUB}' or the scope is invalid.")
+SERVER_ERROR = error(500, "InternalServerError", "Encountered internal server error. Diagnostic information: timestamp "
+                     "'20261210T000000Z', subscription id '" + SUB + "'.")
+NOT_FOUND = error(404, "ResourceNotFound", "The requested resource of type was not found.")
+
+
+def page(items: List[Dict[str, Any]], url: str, skip: int) -> Dict[str, Any]:
+    body: Dict[str, Any] = {"value": items[skip:skip + PAGE]}
+    if skip + PAGE < len(items):
+        sep = "&" if "?" in url else "?"
+        body["nextLink"] = f"{url.split('&$skiptoken')[0].split('?$skiptoken')[0]}{sep}$skiptoken={skip + PAGE}"
+    return body
+
+
+def child(server_id: str, kind: str, name: str, props: Dict[str, Any]) -> Dict[str, Any]:
+    return {"id": f"{server_id}/{kind}/{name}", "name": name, "type": f"Microsoft.Sql/servers/{kind}", "properties": props}
+
+
+def route(scenario: str, path: str, query: Dict[str, str], url: str) -> tuple:
+    """(status, body) for one ARM GET; None body when the path isn't modeled."""
+    parts = path.strip("/").split("/")
+    low = [p.lower() for p in parts]
+    skip = int(query.get("$skiptoken", "0"))
+    empty = scenario in ("empty", "not_registered")
+    if low == ["subscriptions"]:
+        subs = [] if scenario == "no_subscription" else [{"id": f"/subscriptions/{SUB}", "subscriptionId": SUB,
+                                                          "tenantId": TENANT, "displayName": "golden", "state": "Enabled"}]
+        return 200, {"value": subs}
+    if len(low) == 4 and low[2] == "providers":
+        if scenario == "provider_read_500":
+            return SERVER_ERROR
+        state = "NotRegistered" if scenario == "not_registered" else "Registered"
+        return 200, {"id": f"/subscriptions/{SUB}/providers/{parts[3]}", "namespace": parts[3], "registrationState": state}
+    if low[2:] in (["providers", "microsoft.sql", "servers"], ["providers", "microsoft.compute", "disks"]):
+        if scenario == "list_403":
+            return FORBIDDEN
+        if scenario == "later_page_500" and skip:
+            return SERVER_ERROR
+        return 200, page([] if empty else (SERVERS if low[-1] == "servers" else DISKS), url, skip)
+    if "microsoft.sql" in low and low.index("microsoft.sql") + 2 < len(low):
+        return sql_child(scenario, parts, low)
+    return None, None
+
+
+def sql_child(scenario: str, parts: List[str], low: List[str]) -> tuple:
+    i = low.index("microsoft.sql")
+    name, rest = parts[i + 2], low[i + 3:]
+    server_id = next(s["id"] for s in SERVERS if s["name"] == name)
+    if rest == ["firewallrules"]:
+        if scenario == "sub_read_403":
+            return FORBIDDEN
+        return 200, {"value": [child(server_id, "firewallRules", n, {"startIpAddress": a, "endIpAddress": b})
+                               for n, a, b in FIREWALL[name]]}
+    if rest == ["auditingsettings"]:
+        state, days, monitor = AUDITING[name]
+        return 200, {"value": [child(server_id, "auditingSettings", "Default",
+                                     {"state": state, "retentionDays": days, "isAzureMonitorTargetEnabled": monitor})]}
+    if rest == ["securityalertpolicies", "default"]:
+        if scenario == "optional_404" or ALERTS[name] is None:
+            return NOT_FOUND
+        return 200, child(server_id, "securityAlertPolicies", "Default", {
+            "state": ALERTS[name], "emailAccountAdmins": False, "emailAddresses": [], "retentionDays": 0,
+            "disabledAlerts": [""], "creationTime": "2026-12-01T00:00:00Z"})
+    if rest == ["vulnerabilityassessments", "default"]:
+        if scenario == "optional_404" or name != "sql-a":
+            return NOT_FOUND
+        return 200, child(server_id, "vulnerabilityAssessments", "Default", {
+            "storageContainerPath": "https://stgolden.blob.core.windows.net/va",
+            "recurringScans": {"isEnabled": True, "emailSubscriptionAdmins": True, "emails": []}})
+    if rest == ["encryptionprotector", "current"]:
+        if scenario == "sub_read_403":
+            return FORBIDDEN
+        if scenario == "optional_404":
+            return NOT_FOUND
+        key_type, uri, rotation = PROTECTORS[name]
+        key = "ServiceManaged" if uri is None else "kv-golden_sql_0123456789abcdef"
+        props = {"serverKeyName": key, "serverKeyType": key_type, "autoRotationEnabled": rotation}
+        if uri:
+            props["uri"] = uri
+        body = child(server_id, "encryptionProtector", "current", props)
+        body["kind"] = "servicemanaged" if uri is None else "azurekeyvault"
+        return 200, body
+    if rest == ["databases"]:
+        if scenario == "sub_read_403":
+            return FORBIDDEN
+        return 200, {"value": [{"id": f"{server_id}/databases/{db}", "name": db, "type": "Microsoft.Sql/servers/databases",
+                                "location": "westus3", "properties": {"status": "Online"}} for db, _ in DATABASES[name]]}
+    if len(rest) == 4 and rest[0] == "databases" and rest[2:] == ["transparentdataencryption", "current"]:
+        state = dict(DATABASES[name]).get(parts[i + 4])
+        if scenario == "optional_404" or state is None:
+            return NOT_FOUND
+        return 200, {"id": f"{server_id}/databases/{parts[i + 4]}/transparentDataEncryption/Current", "name": "Current",
+                     "type": "Microsoft.Sql/servers/databases/transparentDataEncryption", "properties": {"state": state}}
+    return None, None
+
+
+def response(request: Any, status: int, body: Any) -> Any:
+    import requests
+    from requests.structures import CaseInsensitiveDict
+
+    out = requests.Response()
+    out.status_code, out.url, out.request, out.encoding = status, request.url, request, "utf-8"
+    out.reason = {200: "OK", 403: "Forbidden", 404: "Not Found", 500: "Internal Server Error"}.get(status, "")
+    out.headers = CaseInsensitiveDict({"Content-Type": "application/json; charset=utf-8",
+                                       "x-ms-request-id": "00000000-0000-4000-8000-00000000000f"})
+    out._content = json.dumps(body).encode()
+    out.raw = types.SimpleNamespace(read=io.BytesIO(out._content).read)  # azure-core sets attributes on it
+    return out
+
+
+def install(scenario: str, calls: Dict[str, int]) -> None:
+    import azure.identity
+    import requests
+    from azure.core.credentials import AccessToken, AccessTokenInfo
+    from azure.core.exceptions import ClientAuthenticationError
+
+    class FakeCredential:
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            pass
+
+        def get_token(self, *scopes: str, **kwargs: Any) -> AccessToken:
+            if scenario == "token_fails":
+                raise ClientAuthenticationError("fake: no credential in the chain could get a token")
+            # A JWT-shaped token: azure_rest.token_tenant reads its tid claim.
+            claims = base64.urlsafe_b64encode(json.dumps({"tid": TENANT}).encode()).decode().rstrip("=")
+            return AccessToken(f"e30.{claims}.sig", 4102444800)
+
+        def get_token_info(self, *scopes: str, **kwargs: Any) -> Any:
+            token = self.get_token(*scopes)
+            return AccessTokenInfo(token.token, token.expires_on)
+
+        def close(self) -> None:
+            pass
+
+    for name in ("DefaultAzureCredential", "AzureCliCredential", "ChainedTokenCredential", "ClientSecretCredential"):
+        setattr(azure.identity, name, FakeCredential)
+
+    def send(session: Any, request: Any, **kwargs: Any) -> Any:
+        calls["n"] += 1
+        if scenario == "connection_refused":
+            raise requests.exceptions.ConnectionError("[Errno 61] Connection refused")
+        parsed = urlparse(request.url)
+        query = {k: v[0] for k, v in parse_qs(parsed.query).items()}
+        status, body = route(scenario, parsed.path, query, request.url) if request.method == "GET" else (None, None)
+        if body is None:
+            calls["unmodeled"] += 1
+            status, body = error(404, "UnmodeledByFake", f"the fake doesn't serve {request.method} {parsed.path}")
+        return response(request, status, body)
+
+    requests.Session.send = send
+
+
+def main(fetcher: str, scenario: str) -> int:
+    import time
+
+    calls: Dict[str, int] = {"n": 0, "unmodeled": 0}
+    slept: list = []
+    if scenario == "sandbox":
+        missing = [v for v in PASS_ENV if not os.environ.get(v)]
+        if missing:
+            print(f"REFUSED sandbox needs {' and '.join(missing)} (a private az profile and an explicit subscription)")
+            return 0
+    else:
+        for name in PASS_ENV:
+            os.environ.pop(name, None)
+        time.sleep = slept.append
+        install(scenario, calls)
+        if scenario not in ("ambient_subscription", "no_subscription"):
+            os.environ["AZURE_SUBSCRIPTION_ID"] = SUB
+        os.environ["AZURE_TENANT_ID"] = TENANT
+        env = {"excluded_rg": ("AZURE_RESOURCE_EXCLUSIONS", "rg:rg-golden-b"),
+               "bad_exclusion": ("AZURE_RESOURCE_EXCLUSIONS", "golden-b"),
+               "read_scope_strict": ("AZURE_TARGET_SUBSCRIPTION_ONLY", "true"),
+               "read_scope_bad_value": ("AZURE_TARGET_SUBSCRIPTION_ONLY", "maybe")}.get(scenario)
+        if env:
+            os.environ[env[0]] = env[1]
+    try:
+        runpy.run_path(fetcher, run_name="__main__")
+        code = 0
+    except SystemExit as exc:
+        code = exc.code or 0
+    except Exception as exc:  # noqa: BLE001 - a traceback is a result the golden check compares
+        code = f"1 (traceback: {type(exc).__name__})"
+    print(f"EXIT {code} REQUESTS {calls['n']} WAITED {sum(slept):g}s UNMODELED {calls['unmodeled']}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1], sys.argv[2]))

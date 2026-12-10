@@ -105,3 +105,67 @@ def test_fake_first_page_429_and_later_page_429():
     assert first("GET", url, params={"start": 0, "count": 1000}).status_code == 429
     assert later("GET", url, params={"start": 0, "count": 1000}).status_code == 200
     assert later("GET", url, params={"start": 1000, "count": 1000}).status_code == 429
+
+
+azure = _load("evidence_diff_azure")
+SERVERS = f"/subscriptions/{azure.SUB}/providers/Microsoft.Sql/servers"
+
+
+def test_mask_hides_a_fakes_volatile_keys_too():
+    volatile = evidence_diff.FAKES["azure"].volatile
+    assert evidence_diff.mask({"metadata": {"datetime": "t", "n": 1}}, volatile) == {"metadata": {"datetime": "<time>", "n": 1}}
+    assert evidence_diff.mask({"datetime": "t"}) == {"datetime": "t"}  # Datadog's mask is unchanged
+
+
+def test_evidence_file_finds_the_one_per_target_file(tmp_path):
+    (tmp_path / "azure_x_sub-1.json").write_text("{}")
+    assert evidence_diff.evidence_file(tmp_path, "azure_x.json").name == "azure_x_sub-1.json"
+    (tmp_path / "azure_x_sub-2.json").write_text("{}")
+    assert not evidence_diff.evidence_file(tmp_path, "azure_x.json").exists()  # two targets: no guess
+
+
+def test_opt_in_scenario_runs_only_when_named(monkeypatch, tmp_path, capsys):
+    ran = []
+    monkeypatch.setattr(evidence_diff, "checkout", lambda ref, into: tmp_path)
+    monkeypatch.setattr(evidence_diff, "run", lambda tree, fetcher, scenario: ran.append(scenario) or ("EXIT 0", {}, None))
+    evidence_diff.main(["--base", "HEAD", "azure/disk_encryption_status"])
+    assert "sandbox" not in ran and len(ran) == 2 * len(azure.SCENARIOS)
+    ran.clear()
+    evidence_diff.main(["--base", "HEAD", "--scenario", "sandbox", "azure/disk_encryption_status"])
+    assert ran == ["sandbox", "sandbox"]
+    with pytest.raises(SystemExit):
+        evidence_diff.main(["--base", "HEAD", "--scenario", "nosuch", "azure/disk_encryption_status"])
+    assert "no scenario ['nosuch']" in capsys.readouterr().err
+
+
+def test_azure_fake_pages_with_next_link_and_fails_only_the_later_page():
+    url = f"https://management.azure.com{SERVERS}?api-version=2023-08-01"
+    status, first = azure.route("happy", SERVERS, {}, url)
+    assert status == 200 and len(first["value"]) == azure.PAGE and first["nextLink"].endswith("$skiptoken=2")
+    assert azure.route("happy", SERVERS, {"$skiptoken": "2"}, first["nextLink"])[1].get("nextLink") is None
+    assert azure.route("later_page_500", SERVERS, {}, url)[0] == 200
+    assert azure.route("later_page_500", SERVERS, {"$skiptoken": "2"}, first["nextLink"])[0] == 500
+
+
+@pytest.mark.parametrize("scenario, child, status", [
+    ("happy", "sql-c/securityAlertPolicies/Default", 404),  # never configured: absent, not a failure
+    ("optional_404", "sql-a/encryptionProtector/current", 404),
+    ("sub_read_403", "sql-a/firewallRules", 403),
+    ("sub_read_403", "sql-a/auditingSettings", 200),
+])
+def test_azure_fake_child_reads(scenario, child, status):
+    path = f"/subscriptions/{azure.SUB}/resourceGroups/rg-golden/providers/Microsoft.Sql/servers/{child}"
+    got, body = azure.route(scenario, path, {}, path)
+    assert got == status
+    assert ("error" in body) == (status >= 400)
+
+
+def test_azure_fake_does_not_model_other_paths():
+    assert azure.route("happy", f"/subscriptions/{azure.SUB}/providers/Microsoft.Web/sites", {}, "") == (None, None)
+
+
+def test_azure_sandbox_refuses_without_a_private_profile_and_subscription(monkeypatch, capsys):
+    monkeypatch.delenv("AZURE_CONFIG_DIR", raising=False)
+    monkeypatch.setenv("AZURE_SUBSCRIPTION_ID", azure.SUB)
+    assert azure.main("never-run.py", "sandbox") == 0
+    assert capsys.readouterr().out.startswith("REFUSED sandbox needs AZURE_CONFIG_DIR")

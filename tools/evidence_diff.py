@@ -8,8 +8,11 @@ only the changes it means to make. Exits 1 if any run changed, so "no change" ca
 be scripted.
 
 Usage: python tools/evidence_diff.py --base origin/main datadog/agent_hosts datadog/containers
+       python tools/evidence_diff.py --base origin/main --scenario happy --scenario list_403 azure/disk_encryption_status
 
-Only Datadog has a fake so far (tools/evidence_diff_datadog.py, which lists the scenarios).
+Fakes: Datadog (tools/evidence_diff_datadog.py) and Azure Resource Manager (tools/evidence_diff_azure.py);
+each lists its scenarios. A fake may also name opt-in scenarios that run only with --scenario (Azure's
+`sandbox`, a read-only run against a real subscription), env vars passed through to it, and keys to mask.
 
 What it can't see:
 - `.env`: every run sets PYTHON_DOTENV_DISABLED, so a change to how `.env` is found
@@ -41,26 +44,42 @@ TOOLS = Path(__file__).resolve().parent
 REPO = TOOLS.parent
 
 
-def _scenarios(fake: Path) -> List[str]:
-    """A fake's SCENARIOS, loaded by path so `python -I` (no script dir on sys.path) works."""
-    spec = importlib.util.spec_from_file_location(fake.stem, fake)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module.SCENARIOS
-
-
-FAKES = {"datadog": (TOOLS / "evidence_diff_datadog.py", _scenarios(TOOLS / "evidence_diff_datadog.py"))}
 VOLATILE = {"retrieved_at"}
+
+
+class Fake:
+    """A fake's file and settings, loaded by path so `python -I` (no script dir on sys.path) works."""
+
+    def __init__(self, path: Path) -> None:
+        spec = importlib.util.spec_from_file_location(path.stem, path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        self.path, self.scenarios = path, module.SCENARIOS
+        self.known = module.SCENARIOS + getattr(module, "EXTRA_SCENARIOS", [])
+        self.pass_env = getattr(module, "PASS_ENV", [])
+        self.volatile = frozenset(VOLATILE | set(getattr(module, "VOLATILE", ())))
+
+
+FAKES = {"datadog": Fake(TOOLS / "evidence_diff_datadog.py"), "azure": Fake(TOOLS / "evidence_diff_azure.py")}
 ABSENT = "ABSENT (no fetcher.yaml)"
 SHOWN = 10  # changes printed per run; the count covers all of them
 
 
-def mask(obj: Any) -> Any:
+def mask(obj: Any, volatile: frozenset = frozenset(VOLATILE)) -> Any:
     if isinstance(obj, dict):
-        return {k: ("<time>" if k in VOLATILE else mask(v)) for k, v in obj.items()}
+        return {k: ("<time>" if k in volatile else mask(v, volatile)) for k, v in obj.items()}
     if isinstance(obj, list):
-        return [mask(v) for v in obj]
+        return [mask(v, volatile) for v in obj]
     return obj
+
+
+def evidence_file(out: Path, declared: str) -> Path:
+    """The declared output, or the one per-target file named after it (`<stem>_<target>.json`)."""
+    path = out / declared
+    if path.exists():
+        return path
+    found = sorted(out.glob(f"{Path(declared).stem}_*{Path(declared).suffix}"))
+    return found[0] if len(found) == 1 else path
 
 
 def diff(a: Any, b: Any, where: str = "") -> List[str]:
@@ -98,21 +117,21 @@ def checkout(ref: str, into: Path) -> Path:
 
 
 def run(tree: Path, fetcher: str, scenario: str) -> Tuple[str, Optional[Any], Optional[Any]]:
-    category = fetcher.split("/")[0]
-    fake, _ = FAKES[category]
+    fake = FAKES[fetcher.split("/")[0]]
     folder = tree / "fetchers" / fetcher
     if not (folder / "fetcher.yaml").exists():
         return ABSENT, None, None
     spec = yaml.safe_load((folder / "fetcher.yaml").read_text())
     with tempfile.TemporaryDirectory() as out:
         env = {"PATH": os.environ.get("PATH", ""), "HOME": out, "EVIDENCE_DIR": out,
-               "FETCHER_STATUS_FILE": f"{out}/status.json", "LOG_LEVEL": "CRITICAL", "PYTHON_DOTENV_DISABLED": "1"}
-        proc = subprocess.run([sys.executable, "-I", str(fake), str(folder / spec["runtime"]["entry"]), scenario],
+               "FETCHER_STATUS_FILE": f"{out}/status.json", "LOG_LEVEL": "CRITICAL", "PYTHON_DOTENV_DISABLED": "1",
+               **{k: os.environ[k] for k in fake.pass_env if k in os.environ}}
+        proc = subprocess.run([sys.executable, "-I", str(fake.path), str(folder / spec["runtime"]["entry"]), scenario],
                               env=env, cwd=out, capture_output=True, text=True, timeout=120)
         crash = (proc.stderr.strip().splitlines() or ["?"])[-1]
         tail = proc.stdout.strip().splitlines()[-1] if proc.stdout.strip() else f"CRASHED ({crash})"
-        evidence_path = Path(out) / spec["output"]["path"]
-        evidence = mask(json.loads(evidence_path.read_text())) if evidence_path.exists() else None
+        evidence_path = evidence_file(Path(out), spec["output"]["path"])
+        evidence = mask(json.loads(evidence_path.read_text()), fake.volatile) if evidence_path.exists() else None
         status_path = Path(out) / "status.json"
         status = json.loads(status_path.read_text()) if status_path.exists() else None
         return tail, evidence, status
@@ -121,17 +140,23 @@ def run(tree: Path, fetcher: str, scenario: str) -> Tuple[str, Optional[Any], Op
 def main(argv: List[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--base", required=True, help="git ref to compare the working tree against")
+    parser.add_argument("--scenario", action="append", help="run only this scenario (repeatable); opt-in ones need it")
     parser.add_argument("fetchers", nargs="+", help="category/name, e.g. datadog/agent_hosts")
     args = parser.parse_args(argv)
     unsupported = [f for f in args.fetchers if f.split("/")[0] not in FAKES]
     if unsupported:
         parser.error(f"no fake for {unsupported}; fakes exist for {sorted(FAKES)}")
+    for fetcher in args.fetchers:
+        known = FAKES[fetcher.split("/")[0]].known
+        unknown = sorted(set(args.scenario or []) - set(known))
+        if unknown:
+            parser.error(f"{fetcher}: no scenario {unknown}; known: {known}")
 
     same = total = 0
     with tempfile.TemporaryDirectory() as tmp:
         base = checkout(args.base, Path(tmp))
         for fetcher in args.fetchers:
-            for scenario in FAKES[fetcher.split("/")[0]][1]:
+            for scenario in args.scenario or FAKES[fetcher.split("/")[0]].scenarios:
                 base_run, head_run = run(base, fetcher, scenario), run(REPO, fetcher, scenario)
                 changes = compare(base_run, head_run)
                 total += 1
