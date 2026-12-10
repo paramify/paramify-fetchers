@@ -39,7 +39,7 @@ evidence_set:
   reference_id: EVD-SERVICENOW-RRO
   name: ServiceNow RRO Recovery Targets and Reviews
   instructions: |
-    Script: servicenow/rro/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/servicenow/rro/fetcher.py
 
     Access: Network access to the ServiceNow instance and a user with read access to the RRO scripted REST API scope (<scope>). Credentials are sent as HTTP basic auth; Accept: application/json is sent on every request to prevent ServiceNow returning XML instead of JSON.
 
