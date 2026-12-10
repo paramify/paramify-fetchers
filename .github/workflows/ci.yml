@@ -169,6 +169,19 @@ jobs:
       # The TUI suite is left to the `tui` job, which runs it on the oldest and
       # the deployed Python. Here it ran five more times and took about half of
       # each row. Keep these three in step with that job's pytest step.
+      #
+      # On a fresh checkout pytest must rewrite the asserts of every test module
+      # before it can import it, and with `-n auto` each worker does all of them
+      # at once: about three quarters of the 20 to 40 seconds a row spent before
+      # its first test. This step rewrites each module once, the files split
+      # over one collect-only process per core, and leaves the result in
+      # __pycache__ for the workers. It only warms a cache: an error here is
+      # ignored, and the pytest step collects again and reports it.
+      - name: rewrite the test modules once
+        run: |
+          files=$(ls tests/test_*.py | grep -v -E '^tests/(test_tui_|test_manifest_autosave\.py$|test_target_editor\.py$)')
+          per=$(( ($(wc -l <<<"$files") + $(nproc) - 1) / $(nproc) ))
+          xargs -P "$(nproc)" -n "$per" python -m pytest --collect-only -q -p no:cacheprovider <<<"$files" > /dev/null 2>&1 || true
       - name: pytest
         run: >-
           pytest -q -n auto
@@ -349,6 +362,12 @@ jobs:
       # `-n auto` as in the `test` job: serial, this step took 8 to 11 minutes and
       # set the wall time of the whole workflow. --shard keeps a snapshot module
       # whole in one shard, and reports the other shards' tests as deselected.
+      # As in the test job: rewrite each module once before the xdist workers start.
+      - name: rewrite the test modules once
+        run: |
+          files=$(ls tests/test_tui_*.py tests/test_manifest_autosave.py tests/test_target_editor.py)
+          per=$(( ($(wc -l <<<"$files") + $(nproc) - 1) / $(nproc) ))
+          xargs -P "$(nproc)" -n "$per" python -m pytest --collect-only -q -p no:cacheprovider <<<"$files" > /dev/null 2>&1 || true
       - name: pytest (TUI)
         run: >-
           pytest -q -rsx -n auto --fail-on-skip --snapshot-report snapshot_report.html
