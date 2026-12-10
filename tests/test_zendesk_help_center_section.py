@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -25,6 +26,7 @@ FIXTURES = REPO_ROOT / "tests" / "fixtures" / "zendesk"
 _spec = importlib.util.spec_from_file_location("zendesk_help_center_section_under_test", FETCHER_DIR / "fetcher.py")
 zd = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(zd)
+zc = sys.modules["zendesk_client"]  # the shared client the fetcher imported
 
 API = "/api/v2/help_center/en-us/sections/47348382411923"
 SECTION_PATH = "/hc/en-us/sections/47348382411923-Recommended-Secure-Configuration"
@@ -247,11 +249,14 @@ def test_count_mismatch_fails(site):
 @pytest.mark.parametrize("status_code, contract_code",
                          [(401, "auth_failed"), (403, "not_authorized"), (404, "target_unreachable"),
                           (429, "rate_limited"), (500, "target_unreachable")])
-def test_api_errors_fail(site, status_code, contract_code):
+def test_api_errors_fail(site, monkeypatch, status_code, contract_code):
+    waits: list = []
+    monkeypatch.setattr(zc, "sleep", waits.append)  # a 429 waits once and retries; don't really wait
     run, _, _ = site
     code, ev, status = run(**{f"{API}/articles.json?page=2&per_page=2": (status_code, JSON, b'{"error": "x"}')})
     _assert_failed(code, ev, status, "http_error", contract_code)
     assert f"HTTP {status_code}" in status["error"]
+    assert waits == ([5.0] if status_code == 429 else [])
 
 
 def test_section_404_fails(site):

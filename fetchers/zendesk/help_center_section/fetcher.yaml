@@ -1,5 +1,5 @@
 name: zendesk_help_center_section
-version: 0.1.0
+version: 0.1.1
 description: >-
   Lists the public articles in one Zendesk Help Center section through the
   Help Center API, read anonymously, with each article's dates, body and text,

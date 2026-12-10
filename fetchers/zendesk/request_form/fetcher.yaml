@@ -1,0 +1,115 @@
+name: zendesk_request_form
+version: 0.1.0
+description: >-
+  Shows whether Zendesk end users can reach a ticket form, which portal fields each visible form requires,
+  and whether a form offers a security or vulnerability report option.
+
+category: zendesk
+
+supports_targets: true
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: zendesk_request_form.json
+  aggregation: per_target
+
+target_schema:
+  # One target per Zendesk instance (or per set of forms).
+  name:
+    type: string
+    required: true
+    env: ZENDESK_TARGET_NAME
+    description: >
+      Label for this target, used as the discriminator in the evidence
+      filename (sanitized to [A-Za-z0-9_-]).
+  base_url:
+    type: string
+    required: true
+    env: ZENDESK_BASE_URL
+    description: >
+      Zendesk origin, e.g. https://support.example.com or
+      https://example.zendesk.com. Must be https, since the API token is sent
+      to it.
+  ticket_form_ids:
+    type: string
+    required: false
+    env: ZENDESK_TICKET_FORM_IDS
+    description: >
+      Comma-separated ticket form ids to record, e.g. 360001234567,360007654321.
+      Defaults to every form. An id the API does not return fails the run.
+  locale:
+    type: string
+    required: false
+    env: ZENDESK_LOCALE
+    description: >
+      Help Center locale for the anonymous request-page check
+      (/hc/<locale>/requests/new). Defaults to en-us.
+  verify_ssl:
+    type: boolean
+    required: false
+    default: true
+    env: ZENDESK_VERIFY_SSL
+    description: >
+      Verify TLS certificates. Defaults to true and should stay true: when
+      false, the API token is sent without checking the server's certificate,
+      the run logs a warning, and the evidence records tls_verified false.
+
+secrets:
+  - name: email
+    env: ZENDESK_EMAIL
+    required: true
+    description: >
+      Email address of the Zendesk user the API token belongs to. A read-only
+      agent or admin is enough; the fetcher only GETs.
+  - name: api_token
+    env: ZENDESK_API_TOKEN
+    required: true
+    description: >
+      A Zendesk API token (Admin Center > Apps and integrations > Zendesk API).
+      Sent as HTTP Basic "<email>/token:<token>". Never logged or written to
+      evidence.
+
+evidence_set:
+  reference_id: EVD-ZENDESK-REQUEST-FORM
+  name: Zendesk Submit-a-Request Form
+  instructions: |
+    Script: zendesk/request_form/fetcher.py
+
+    Access: A Zendesk API token for an agent or admin (Admin Center > Apps and integrations > Zendesk API); read-only is enough, since the fetcher only sends GETs. The anonymous reads need no credential.
+    Keep verify_ssl true: with it false, the token is sent without checking the server's TLS certificate, and tls_verified reads false.
+    An error on an authenticated call fails the run: 401 auth_failed, 403 not_authorized, 429 rate_limited (after one wait of Retry-After seconds, at most 60, and a retry), others target_unreachable; so do an unexpected response shape and a ticket_form_ids entry the API did not return. A failed run still keeps the anonymous forms.
+
+    Commands Executed:
+    - GET /api/v2/ticket_forms.json with no credential — the forms an anonymous visitor gets; never fails the run
+    - GET /api/v2/ticket_forms.json with the token — every ticket form with its settings and ticket_field_ids, to the last page
+    - GET /api/v2/ticket_fields.json with the token — every ticket field, to resolve each form's field ids; also the credential check, since Zendesk answers ticket_forms as the anonymous user when the token is bad
+    - GET /hc/<locale>/requests/new with no credential or cookie — whether the Submit a request page loads for a visitor; never fails the run
+
+    Output: zendesk_request_form_<target_name>.json — the fields below, then each form with Zendesk's own fields (id, name, display_name, active, default, end_user_visible, in_all_brands, restricted_brand_ids, ticket_field_ids, agent_conditions, end_user_conditions) and its field ids resolved to field records (title, title_in_portal, required_in_portal, visible_in_portal, editable_in_portal, custom_field_options and more), the anonymous forms, the request page's status and the paging used; field names follow Zendesk's API documentation, checked live only for the anonymous ticket_forms.
+
+    Summary fields:
+
+    Did the token work?
+    - credentials_supplied — True if ZENDESK_EMAIL and ZENDESK_API_TOKEN were both set, so a token was sent; false otherwise
+    - authenticated — True if the authenticated ticket_fields read succeeded; false if Zendesk answered 401 to an authenticated call; null if that read was not reached or failed another way
+    - tls_verified — True if TLS certificates were checked; false if verify_ssl was off, so the token went to a server whose certificate was not checked
+
+    Can end users reach a form?
+    - form_count — Number of ticket forms the authenticated read returned, after the ticket_form_ids filter when one is set; null when the run failed
+    - field_count — Number of ticket fields the authenticated read returned; null when the run failed
+    - forms_end_user_visible — Number of forms that are both active and end_user_visible; counted from the authenticated list, or from the anonymous list when the authenticated calls failed; null if neither list was read
+    - forms_end_user_visible_source — Whether forms_end_user_visible was counted from the authenticated or the anonymous list: authenticated, anonymous, or null when neither was read
+    - anonymous_forms_ok — True if ticket_forms was read with no credential; false on an HTTP error or an unexpected response shape; null on a network error
+    - anonymous_forms_error — The error message when anonymous_forms_ok is false or null after a read; null otherwise
+    - requests_new_public — True if the anonymous GET of /hc/<locale>/requests/new answered 200 without sending the visitor to sign in; false on a sign-in redirect or another error status; null when a Cloudflare bot challenge (cf-mitigated: challenge) or a network error left it unverified, and when the run failed
+
+    Does a form offer a security report?
+    - security_report_option — List of the form names, and the dropdown options of active portal-visible fields, on active end-user-visible forms that match secur, vulnerab or disclos (case-insensitive), each with its form id and where it was found; null when the run failed. A Paramify keyword heuristic: it shows an option exists, not that reports are handled or answered
+    - has_security_report_option — True if security_report_option lists anything; false if it is empty; null when the run failed
+
+    What must a requester fill in?
+    - required_portal_fields — List of the portal titles of active, portal-visible fields with required_in_portal true on active end-user-visible forms; field conditions are not applied, so a conditional field is listed as if always shown. Zendesk's documented field types include no requester email, so the email the page asks a visitor for is not expected here (unverified live); null when the run failed
