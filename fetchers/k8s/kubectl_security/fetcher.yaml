@@ -1,5 +1,5 @@
 name: k8s_kubectl_security
-version: 0.1.0
+version: 0.1.1
 description: For each EKS cluster, collects pod security contexts, validating webhook configurations, and network policies. Aggregates a least-privilege summary (containers with runAsNonRoot, allowPrivilegeEscalation=false, readOnlyRootFilesystem, drop ALL capabilities, etc.).
 category: k8s
 

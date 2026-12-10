@@ -94,6 +94,19 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **EKS pod inventory 0.1.1, kubectl security 0.1.1, and EKS microservice segmentation 0.1.1** report why a cluster
+  failed. The report names the cluster, the failed step, and the error text from the AWS CLI or `kubectl`, with a
+  classified code. Before, the fetchers discarded that text and reported only "Failed to update kubeconfig" or "No
+  clusters were successfully processed". A `kubectl` 401 adds the IAM identity that needs an EKS access entry. Each
+  run writes its kubeconfig to a temporary file, not `~/.kube/config`, so the operator's current `kubectl` context
+  does not change. When `$HOME` is not writable (a read-only root filesystem), the run moves `HOME` to that temporary
+  directory, because the AWS CLI creates `~/.aws` on every call. `~/.aws/config` and `~/.aws/credentials` stay in use. The kubectl security reducer had a jq syntax
+  error since the first release, so every cluster failed and no summary was made. It now counts the containers. The
+  fetchers no longer need `timeout` or the `get nodes` permission to check the connection.
+- **The `aws` and `k8s` categories pass `AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE` and `AWS_STS_REGIONAL_ENDPOINTS`
+  through.** EKS Pod Identity did not work without the token file, because the Pod Identity agent rejects a request
+  without it. The `k8s` README has a new section for IRSA and Pod Identity, and a troubleshooting table.
+
 - **Okta authenticators 0.1.1, passwordless authentication 0.1.1, suspicious activity 0.1.1, and automated account management 0.1.1** call the management API paths Okta documents. App sign-in policies come from each application's `accessPolicy` link and `GET /api/v1/policies?type=ACCESS_POLICY`, not `GET /api/v1/apps/{id}/policies`. Authenticator enrollment is `MFA_ENROLL`. ThreatInsight is `GET /api/v1/threats/configuration`. Workflows registered as event hooks are `GET /api/v1/eventHooks?category=FLOW`. Policy simulation sends `appInstance` and `policyContext`. An app with no sign-in policy is no longer a failed run. Phishing-resistant enrollment is read from the policy's `settings.authenticators`, where Okta puts `webauthn` and `security_key`.
 
 - **Azure Monitor alert rules 0.5.2 and Activity Log Alerts 0.6.1** read a list page that omits its `value`

@@ -1,5 +1,5 @@
 name: k8s_eks_microservice_segmentation
-version: 0.1.0
+version: 0.1.1
 description: For each EKS cluster in the account/region, collects default-deny network policies, VPC CNI configuration, security group policies, worker node security groups, and pod resource limits. Evidence for microservice segmentation.
 category: k8s
 

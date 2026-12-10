@@ -1,5 +1,5 @@
 name: k8s_eks_pod_inventory
-version: 0.1.0
+version: 0.1.1
 description: For each EKS cluster in the account/region, lists all pods with their namespace, node, status, and container images. Evidence for pod inventory.
 category: k8s
 
