@@ -10,7 +10,8 @@ from github_client import PLAN_UNAVAILABLE, run  # noqa: E402
 NAME = "github_access_review"
 CONFIG = {"include_organization_roles": ("GITHUB_INCLUDE_ORGANIZATION_ROLES", True),
           "scope_to_repositories": ("GITHUB_SCOPE_TO_REPOSITORIES", False),
-          "include_members": ("GITHUB_INCLUDE_MEMBERS", True)}
+          "include_members": ("GITHUB_INCLUDE_MEMBERS", True),
+          "repository_only": ("GITHUB_REPOSITORY_ONLY", False)}
 
 
 def logins(items):
@@ -65,6 +66,79 @@ def repo_record(client, org, repo, owners, outsiders):
         "collaborators_total": len(people),
         # Every account with access, for scoping organization roles; removed before the evidence is written.
         "_logins": sorted(p["login"] for p in people if p["login"]),
+    }
+
+
+def collaborator_roles(rows):
+    if rows is None:
+        return None
+    return sorted(
+        ({"login": row.get("login"), "role": role_of(row), "access": access_of(row)} for row in rows),
+        key=lambda person: (person["login"] or "").lower(),
+    )
+
+
+def repository_collaborators(client, org, repo):
+    """Effective roles from the repository API, with no claim about how access was granted."""
+    name = repo["name"]
+    visibility = repo.get("visibility")
+    path = f"repos/{org}/{name}/collaborators"
+    collaborators = collaborator_roles(client.paginate_required(path, {"affiliation": "all"}))
+    outsiders = collaborator_roles(client.paginate_required(path, {"affiliation": "outside"}))
+    outside_complete = outsiders is not None
+    if outside_complete and any(not person["login"] or person["access"] is None for person in outsiders):
+        client.fail(f"GET {path} (affiliation=outside)", "UnknownCollaboratorRole",
+                    "an outside collaborator has no login or classifiable access", "partial_failure")
+        outside_complete = False
+    return {
+        "repository": name,
+        "visibility": visibility,
+        "collected": collaborators is not None and outside_complete,
+        "enterprise_members_have_read_via_internal_visibility": (
+            visibility == "internal" if visibility in ("internal", "private", "public") else None
+        ),
+        "collaborators_total": None if collaborators is None else len(collaborators),
+        "collaborators": collaborators,
+        "outside_collaborators": outsiders,
+        "outside_collaborators_complete": outside_complete,
+    }
+
+
+def collect_repository_access(client, login, repos):
+    records = [repository_collaborators(client, login, repo) for repo in repos]
+    incomplete = [record["repository"] for record in records if not record["collected"]]
+    outside_logins = outside_writers = None
+    if records and not incomplete:
+        outsiders = [person for record in records for person in record["outside_collaborators"]]
+        outside_logins = sorted({person["login"].lower() for person in outsiders})
+        outside_writers = sorted({person["login"].lower() for person in outsiders
+                                  if person["access"] in ("write", "admin")})
+    return {
+        "metadata": {
+            "outside_collaborator_source": "repository_affiliation_outside",
+            "organization_roles_available": None,
+            "pending_invitations_available": None,
+        },
+        "summary": {
+            "owners": None,
+            "owners_total": None,
+            "members_total": None,
+            "outside_collaborators_total": None if outside_logins is None else len(outside_logins),
+            "outside_collaborators_with_write": outside_writers,
+            "pending_invitations": None,
+            "teams_total": None,
+            "teams_with_admin": None,
+            "repositories_with_non_owner_admins": None,
+            "organization_role_holders": None,
+            "organization_wide_write_or_admin": None,
+            "not_collected": incomplete,
+        },
+        "members": None,
+        "outside_collaborators": outside_logins,
+        "pending_invitations": None,
+        "teams": None,
+        "organization_roles": None,
+        "repositories": records,
     }
 
 
@@ -132,6 +206,8 @@ def token_user_is_owner(client, owners):
 
 def collect(client, org, repos, config):
     login = org["login"]
+    if config.get("repository_only"):
+        return collect_repository_access(client, login, repos)
     if config["scope_to_repositories"] and not config["include_organization_roles"]:
         # Scoping needs the roles: a team holding a role with a base role (all_repo_admin, all_repo_write...) reaches
         # every repository with no grant on any of them. Without the roles it would be left out unseen.

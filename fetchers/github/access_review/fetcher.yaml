@@ -1,5 +1,5 @@
 name: github_access_review
-version: 0.3.0
+version: 0.4.0
 description: >-
   Who can reach an organization's code and with what rights: owners, members,
   outside collaborators, pending invitations, teams and the repositories they
@@ -56,6 +56,16 @@ output:
   aggregation: per_target
 
 config_schema:
+  repository_only:
+    type: boolean
+    required: false
+    default: false
+    env: GITHUB_REPOSITORY_ONLY
+    description: >-
+      Requires an explicit repositories list. Reads repository visibility,
+      effective roles visible to the token, and GitHub's outside collaborator
+      view using repository Metadata (read). Organization membership, owners,
+      invitations, teams and roles are not collected in this mode.
   include_organization_roles:
     type: boolean
     required: false

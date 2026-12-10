@@ -1263,6 +1263,77 @@ def scoped_access_routes():
     return routes
 
 
+def test_access_review_repository_only_reports_roles_and_internal_visibility(fake, monkeypatch, tmp_path):
+    path = f"repos/{ORG}/app"
+    invited = [{"login": f"user-{i:03d}", "role_name": "read"} for i in range(100)]
+    outsiders = [{"login": "vendor-one", "role_name": "maintain"},
+                 {"login": "vendor-two", "role_name": "maintain", "permissions": {"push": True}}]
+    session = fake({
+        path: {**repo("app", full_name=f"{ORG}/app"), "visibility": "internal"},
+        f"{path}/collaborators": lambda q: outsiders if q["affiliation"] == "outside" else invited + [
+            {"login": "release-manager", "role_name": "custom-release", "permissions": {"maintain": True}},
+            {"login": "admin", "role_name": "admin"},
+        ],
+    })
+    code, evidence, _ = run_fetcher("access_review", monkeypatch, tmp_path, GITHUB_REPOSITORY_ONLY="true",
+                                    GITHUB_REPOSITORIES="app")
+    assert code == 0
+    assert evidence["metadata"]["repository_only"] is True
+    record, = evidence["repositories"]
+    assert record["visibility"] == "internal"
+    assert record["enterprise_members_have_read_via_internal_visibility"] is True
+    assert record["collaborators_total"] == 102
+    assert record["collaborators"][:2] == [
+        {"login": "admin", "role": "admin", "access": "admin"},
+        {"login": "release-manager", "role": "custom-release", "access": "write"},
+    ]
+    assert evidence["organization_roles"] is None
+    assert evidence["summary"]["repositories_with_non_owner_admins"] is None
+    assert evidence["summary"]["outside_collaborators_total"] == 2
+    assert evidence["summary"]["outside_collaborators_with_write"] == ["vendor-one", "vendor-two"]
+    assert record["outside_collaborators"] == [
+        {"login": login, "role": "maintain", "access": "write"} for login in ("vendor-one", "vendor-two")
+    ]
+    assert [route for route, _ in session.calls] == [path] + [f"{path}/collaborators"] * 3
+    assert [query["affiliation"] for _, query in session.calls[1:]] == ["all", "all", "outside"]
+    from framework.validator_eval import evaluate
+    for name in ("no_outside_collaborators_with_write", "repository_admins_owners_only"):
+        validator = yaml.safe_load(
+            (REPO_ROOT / "validators" / "github" / f"github_access_review_{name}.yaml").read_text())
+        assert evaluate(validator, json.dumps(evidence), mode="api-today")["verdict"] == "FAIL"
+
+
+@pytest.mark.parametrize("outside_rows", [[], (403, {"message": "Resource not accessible by integration"}),
+                                          [{"login": "vendor", "role_name": "unclassified-custom-role"}]])
+def test_access_review_repository_only_outside_coverage_controls_verdict(fake, monkeypatch, tmp_path, outside_rows):
+    app, site = f"repos/{ORG}/app", f"repos/{ORG}/site"
+    fake({app: repo("app", full_name=f"{ORG}/app"), site: repo("site", full_name=f"{ORG}/site"),
+          f"{app}/collaborators": [],
+          f"{site}/collaborators": lambda q: outside_rows if q["affiliation"] == "outside" else []})
+    code, evidence, _ = run_fetcher("access_review", monkeypatch, tmp_path, GITHUB_REPOSITORY_ONLY="true",
+                                    GITHUB_REPOSITORIES="app,site")
+    complete = outside_rows == []
+    assert code == (0 if complete else 1)
+    assert evidence["summary"]["outside_collaborators_with_write"] == ([] if complete else None)
+    assert evidence["summary"]["not_collected"] == ([] if complete else ["site"])
+    from framework.validator_eval import evaluate
+    file = "github_access_review_no_outside_collaborators_with_write.yaml"
+    validator = yaml.safe_load((REPO_ROOT / "validators" / "github" / file).read_text())
+    assert evaluate(validator, json.dumps(evidence), mode="api-today")["verdict"] == ("PASS" if complete else "FAIL")
+
+
+def test_access_review_repository_only_keeps_denied_access_visible(fake, monkeypatch, tmp_path):
+    path = f"repos/{ORG}/app"
+    fake({path: repo("app", full_name=f"{ORG}/app"),
+          f"{path}/collaborators": (403, {"message": "Resource not accessible by integration"})})
+    code, evidence, _ = run_fetcher("access_review", monkeypatch, tmp_path, GITHUB_REPOSITORY_ONLY="true",
+                                    GITHUB_REPOSITORIES="app")
+    assert code == 1
+    assert evidence["metadata"]["partial_failure"] is True
+    assert evidence["summary"]["not_collected"] == ["app"]
+    assert evidence["repositories"][0]["collaborators"] is None
+
+
 def test_access_review_is_organization_wide_by_default(fake, monkeypatch, tmp_path):
     fake(scoped_access_routes())
     code, ev, _ = run_fetcher("access_review", monkeypatch, tmp_path)
