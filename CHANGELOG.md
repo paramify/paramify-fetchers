@@ -22,15 +22,13 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
-- **Five validators on `EVD-WIZ-SCAN-COVERAGE` (`validators/wiz/`), and the set listed under `collection_succeeded`.**
-  `wiz_enabled_connectors_healthy` fails when any enabled connector reports a status other than `CONNECTED` or
-  `INITIAL_SCANNING`, a null status included. `wiz_connector_status_fields_present` is its integrity partner.
-  `wiz_boundary_connectors_healthy` (`source: community`) requires the four connectors that cover Paramify's
-  authorization boundary to be enabled and healthy. `wiz_stale_scan_threshold_within_cadence` requires
-  `stale_scan_threshold_days` of 3 or less, for the FedRAMP 20x Class C VDR cadence; the fetcher's default is 7, so a
-  run on defaults fails it until `WIZ_STALE_SCAN_DAYS` is set. `wiz_system_health_issues_within_threshold` requires
-  30 or fewer open Wiz system health issues. Both thresholds are written into the regex rather than compared by an
-  ordering rule, which may compare as strings.
+- **Three validators on `EVD-WIZ-SCAN-COVERAGE` (`validators/wiz/`, `source: community`), and the set listed under
+  `collection_succeeded`.** `wiz_enabled_connectors_healthy` fails when any enabled connector reports a status other
+  than `CONNECTED` or `INITIAL_SCANNING`, a null status included; `wiz_connector_status_fields_present` is its
+  integrity partner. `wiz_stale_scan_threshold_within_cadence` requires `stale_scan_threshold_days` of 3 or less, for
+  the FedRAMP 20x Class C VDR cadence; the fetcher's default is 7, so a run on defaults fails it until
+  `WIZ_STALE_SCAN_DAYS` is set. The threshold is written into the regex rather than compared by an ordering rule,
+  which may compare as strings.
 
 - **`aws_s3_public_access_block` 0.1.0 (beta) reads account and bucket Block Public Access.** A bucket with no configuration is counted apart from one whose flags are set to false. A bucket with no policy is not public. A policy that could not be read is unknown, and a named public bucket can be recorded as an explicit exception.
 

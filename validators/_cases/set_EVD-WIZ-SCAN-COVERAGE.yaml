@@ -2,19 +2,20 @@ evidence_set: EVD-WIZ-SCAN-COVERAGE
 cases:
   - name: all_compliant
     expect: PASS
-    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"status":"success","analysis":{"stale_scan_threshold_days":3,"stale_scan_count":0,"system_health_issue_count":12},"connectors":[{"id":"c1","name":"AWS GovCloud Pre/Production","enabled":true,"status":"CONNECTED"},{"id":"c2","name":"ECR in AWS GovCloud Pre/Production","enabled":true,"status":"CONNECTED"},{"id":"c3","name":"Okta Gov Paramify","enabled":true,"status":"INITIAL_SCANNING"},{"id":"c4","name":"GitLab SaaS (gitlab.com/paramify)","enabled":true,"status":"CONNECTED"}]}}'
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"status":"success","analysis":{"stale_scan_threshold_days":3,"stale_scan_count":0},"connectors":[{"id":"c1","name":"Cloud","enabled":true,"status":"CONNECTED"},{"id":"c2","name":"Registry","enabled":true,"status":"INITIAL_SCANNING"},{"id":"c3","name":"Old","enabled":false,"status":"ERROR"}]}}'
 
-  - name: gitlab_connector_in_error
+  - name: enabled_connector_in_error
     expect: FAIL
-    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"status":"success","analysis":{"stale_scan_threshold_days":3,"stale_scan_count":0,"system_health_issue_count":12},"connectors":[{"id":"c1","name":"AWS GovCloud Pre/Production","enabled":true,"status":"CONNECTED"},{"id":"c2","name":"ECR in AWS GovCloud Pre/Production","enabled":true,"status":"CONNECTED"},{"id":"c3","name":"Okta Gov Paramify","enabled":true,"status":"INITIAL_SCANNING"},{"id":"c4","name":"GitLab SaaS (gitlab.com/paramify)","enabled":true,"status":"ERROR"}]}}'
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"status":"success","analysis":{"stale_scan_threshold_days":3,"stale_scan_count":0},"connectors":[{"id":"c1","name":"Cloud","enabled":true,"status":"CONNECTED"},{"id":"c2","name":"VCS","enabled":true,"status":"ERROR"}]}}'
 
   - name: connector_keys_renamed
     expect: FAIL
     note: >
-      wiz_enabled_connectors_healthy passes this alone (zero violations read); the integrity
-      partner wiz_connector_status_fields_present is what fails it.
-    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"status":"success","analysis":{"stale_scan_threshold_days":3,"stale_scan_count":0,"system_health_issue_count":12},"connectors":[{"id":"c1","name":"AWS GovCloud Pre/Production","isEnabled":true,"state":"ERROR"}]}}'
+      Only the integrity partner fails here: wiz_enabled_connectors_healthy reads zero violations
+      and passes, the threshold and the envelope are compliant. Deleting
+      wiz_connector_status_fields_present turns this case PASS, which is the false pass it guards.
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"status":"success","analysis":{"stale_scan_threshold_days":3,"stale_scan_count":0},"connectors":[{"id":"c1","name":"Cloud","isEnabled":true,"state":"ERROR"}]}}'
 
   - name: collection_failed
     expect: FAIL
-    artifact: '{"metadata":{"exit_code":1,"status":"error"},"payload":{"status":"error","analysis":{"stale_scan_threshold_days":3,"stale_scan_count":0,"system_health_issue_count":12},"connectors":[{"id":"c1","name":"AWS GovCloud Pre/Production","enabled":true,"status":"CONNECTED"},{"id":"c2","name":"ECR in AWS GovCloud Pre/Production","enabled":true,"status":"CONNECTED"},{"id":"c3","name":"Okta Gov Paramify","enabled":true,"status":"INITIAL_SCANNING"},{"id":"c4","name":"GitLab SaaS (gitlab.com/paramify)","enabled":true,"status":"CONNECTED"}]}}'
+    artifact: '{"metadata":{"exit_code":1,"status":"error"},"payload":{"status":"error","analysis":{"stale_scan_threshold_days":3,"stale_scan_count":0},"connectors":[{"id":"c1","name":"Cloud","enabled":true,"status":"CONNECTED"}]}}'

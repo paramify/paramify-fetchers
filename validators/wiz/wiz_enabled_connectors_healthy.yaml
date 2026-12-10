@@ -2,12 +2,17 @@ key: wiz_enabled_connectors_healthy
 name: Wiz Enabled Connectors Are Healthy
 type: AUTOMATED
 role: configuration
+source: community
 statement: >-
-  Every enabled Wiz connector is in a healthy state. Each connector with enabled set to true
+  Every enabled Wiz connector is in a healthy state: each connector with enabled set to true
   reports a status of CONNECTED or INITIAL_SCANNING. Any enabled connector reporting ERROR, a null
   status, or any other status outside that allowlist is a finding - scanning coverage is degraded
-  for the sources that connector feeds. Connectors that are explicitly disabled are out of scope
-  for this check. Does not check whether the collection run succeeded; collection_succeeded does.
+  for the sources that connector feeds. Supports KSI-CNA-EIS (persistent automated assessment).
+  Does NOT check disabled connectors (out of scope), whether every connector the environment needs
+  is present, cloud account connection status or scan recency, or whether a connector's
+  last scan actually completed - Wiz's connector status is taken as reported. Needs
+  wiz_connector_status_fields_present beside it, because a renamed field reads as zero violations.
+  Does not check whether the collection run succeeded; collection_succeeded does.
 
 # wiz_scan_coverage writes each payload.connectors[] entry as id, name, enabled, status, in that
 # order, so `enabled` sits immediately before `status`. Cloud accounts carry a `status` but no

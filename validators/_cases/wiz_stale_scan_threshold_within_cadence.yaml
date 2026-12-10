@@ -16,3 +16,11 @@ cases:
   - name: threshold_key_renamed
     expect: FAIL
     artifact: '{"metadata":{"exit_code":0},"payload":{"analysis":{"stale_days":3,"stale_scan_count":0}}}'
+
+  - name: threshold_null
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"analysis":{"stale_scan_threshold_days":null,"stale_scan_count":0}}}'
+
+  - name: scaled_counts_threshold_three
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"analysis":{"cloud_account_count":40,"stale_scan_threshold_days":3,"stale_scan_count":0,"never_scanned_count":0}}}'

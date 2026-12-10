@@ -2,12 +2,14 @@ key: wiz_connector_status_fields_present
 name: Wiz Connector Status Fields Present
 type: AUTOMATED
 role: integrity
+source: community
 statement: >-
   At least one Wiz connector in the evidence carries an enabled flag immediately followed by a
   status, so the zero-violation count in wiz_enabled_connectors_healthy reflects connector health
-  rather than renamed, reordered or missing fields. Integrity partner; asserts nothing about which
-  values they hold. Fails on a tenant with no connectors, or when the connectors query was not
-  collected.
+  rather than renamed, reordered or missing fields. Integrity partner supporting KSI-CNA-EIS.
+  Does NOT assert which values the fields hold, and cannot catch drift on only some connectors -
+  one intact connector satisfies it. Fails on a tenant with no connectors, or when the connectors
+  query was not collected.
 
 # The same structural anchor its partner reads, with any value: if `enabled` or `status` is
 # renamed, or the fetcher stops writing them adjacently, this stops matching and the set fails.
