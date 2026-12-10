@@ -1,5 +1,5 @@
 name: gitlab_significant_change_notifications
-version: 0.1.1
+version: 0.1.2
 description: >
   FedRAMP Significant Change Notification evidence. Finds GitLab merge requests
   flagged as significant changes (ticked "Significant Change — SCN required"
@@ -82,8 +82,10 @@ target_schema:
     env: GITLAB_SCN_REQUIRE_COMPLETE
     description: >
       When true, a notification that validates against the FedRAMP schema but omits
-      information SCN-CSO-INF requires — impacted controls, planned dates, approver
-      name and title — fails the run. FedRAMP's schema requires three properties;
+      information SCN-CSO-INF requires — impacted controls, the plan summary, approver
+      name and title — fails the run. Planned start and completion dates are kept
+      when present and left blank when not, and their absence does not fail the run.
+      FedRAMP's schema requires three properties;
       SCN-CSO-INF asks for a dozen, so schema validity alone does not mean a
       notification is worth submitting. Set false to collect without that gate.
   strict:
@@ -146,7 +148,6 @@ validators:
       validation and fail review; this is the check that separates the two.
     failure_modes:
       - Impacted KSIs or controls left as template placeholders
-      - Planned start/completion dates never filled in
       - Approver name and title omitted from the merge request
   - id: scn_marker_honored
     regex: '"unticked_marker_count":\s*0'

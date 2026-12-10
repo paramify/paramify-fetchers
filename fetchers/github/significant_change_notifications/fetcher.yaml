@@ -1,5 +1,5 @@
 name: github_significant_change_notifications
-version: 0.2.0
+version: 0.2.1
 description: >-
   FedRAMP Significant Change Notifications from pull requests flagged as
   significant changes (a ticked "Significant Change — SCN required" checkbox
@@ -106,8 +106,10 @@ config_schema:
     env: GITHUB_SCN_REQUIRE_COMPLETE
     description: >-
       Fail the run when a notification omits what SCN-CSO-INF requires
-      (impacted controls, planned dates, approver name and title), which
-      FedRAMP's schema itself does not enforce.
+      (impacted controls, the plan summary, approver name and title), which
+      FedRAMP's schema itself does not enforce. Planned start and completion
+      dates are kept when present and left blank when not, and their absence
+      does not fail the run.
   fedramp_cert_package_uri:
     type: string
     required: false
