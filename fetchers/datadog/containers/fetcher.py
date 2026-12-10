@@ -12,7 +12,6 @@ import logging
 import os
 import sys
 from collections import Counter
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -25,6 +24,7 @@ sys.path.insert(0, str(SCRIPT_DIR.parents[1] / "_lib"))
 # Paging shared by the Datadog fetchers lives in the category's _shared/.
 sys.path.insert(0, str(SCRIPT_DIR.parent / "_shared"))
 
+from datadog_client import current_timestamp, get_base_url, get_dd_headers  # noqa: E402
 from datadog_paging import (  # noqa: E402
     PagedRecords,
     PagingError,
@@ -37,29 +37,6 @@ from datadog_paging import (  # noqa: E402
 from fetcher_status import report_failure  # noqa: E402
 
 logger = logging.getLogger("datadog_containers")
-
-
-def current_timestamp() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
-def get_env(name: str, default: Optional[str] = None) -> str:
-    value = os.environ.get(name, default)
-    if value is None or value == "":
-        raise RuntimeError(f"Missing required env var: {name}")
-    return value
-
-
-def get_dd_headers() -> Dict[str, str]:
-    return {
-        "Content-Type": "application/json",
-        "DD-API-KEY": get_env("DATADOG_API_KEY"),
-        "DD-APPLICATION-KEY": get_env("DATADOG_APP_KEY"),
-    }
-
-
-def get_base_url() -> str:
-    return os.environ.get("DATADOG_BASE_URL", "https://api.ddog-gov.com").rstrip("/")
 
 
 def fetch_all_containers(base_url: str, headers: Dict[str, str]) -> PagedRecords:
