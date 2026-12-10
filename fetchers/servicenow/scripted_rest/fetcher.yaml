@@ -81,7 +81,7 @@ evidence_set:
   reference_id: EVD-SERVICENOW-{name}
   name: ServiceNow {title|name}
   instructions: |-
-    Script: servicenow/scripted_rest/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/servicenow/scripted_rest/fetcher.py
 
     Access: A ServiceNow service account, over basic auth, with the role that the endpoint's Scripted REST API requires.
 
