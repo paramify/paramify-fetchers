@@ -48,6 +48,9 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Changed
 
+- **`aws_load_balancer_encryption_status` 0.3.0 reports the TLS listener's policy.** `ssl_policy` is the port-443 HTTPS or TLS listener's policy, or the first HTTPS or TLS listener's when 443 is absent. It was the first listener in API order, so an HTTP listener listed first read `none` on a load balancer that also terminates TLS. `encrypted` is unchanged. Each detail appends `listeners`, `all_tls_policies`, and `plaintext_listeners_not_redirecting` after `ssl_policy`. Those three are null when the listener call failed.
+
+
 - **`tenable_vuln_scan_csv` 0.2.0 keeps every field of the `.nessus` file.** The 25 columns keep their names, order
   and values. After them, the CSV has a column for each other `ReportItem` attribute and child element and each host
   property, for example `exploit_available`, `plugin_publication_date`, `cvss3_vector`, `xref`, `plugin_family`,

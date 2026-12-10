@@ -65,15 +65,19 @@ fi
 # rules the per-LB shell code did:
 #   encrypted  -- some HTTPS/TLS listener's SslPolicy contains FIPS, TLS13 or
 #                 TLS-1-2 (false when the call failed);
-#   ssl_policy -- the FIRST listener's SslPolicy, whatever its protocol, "none"
-#                 when absent, and "" when the call failed (the old pipe into jq
-#                 printed nothing on empty input).
+#   ssl_policy -- the port-443 HTTPS/TLS listener's SslPolicy, else the first
+#                 HTTPS/TLS listener's, "none" when that listener has none, and
+#                 "" when the call failed. An HTTP listener listed first used to
+#                 be reported here, which read "none" on a load balancer that
+#                 also terminates TLS.
+#   listeners, all_tls_policies, plaintext_listeners_not_redirecting are
+#                 appended after ssl_policy. null when the call failed.
 _LISTENERS_JSON="$(mktemp -t aws_load_balancer_encryption_status_listeners.XXXXXX.json)"
 trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_LISTENERS_JSON"' EXIT
 while IFS=$'\t' read -r arn type; do
     [[ "$type" == "application" || "$type" == "network" ]] || continue
     listeners=$(aws elbv2 describe-listeners --load-balancer-arn "$arn" \
-        --query "Listeners[*].{Port:Port,Protocol:Protocol,SslPolicy:SslPolicy}" \
+        --query "Listeners[*].{Port:Port,Protocol:Protocol,SslPolicy:SslPolicy,Action:DefaultActions[0].Type,RedirectProto:DefaultActions[0].RedirectConfig.Protocol}" \
         --output json 2>/dev/null)
     ec=$?
     if [ $ec -ne 0 ] || [ -z "$listeners" ]; then
@@ -85,12 +89,23 @@ done < <(echo "$load_balancers" | jq -r '.LoadBalancers[] | [.LoadBalancerArn, .
 
 jq --slurpfile stream "$_LISTENERS_JSON" '
     [range(0; $stream | length; 2) as $i | $stream[$i] + {listeners: $stream[$i + 1]}] as $lbs
-    | def details($t): [$lbs[] | select(.type == $t) | {
+    | def tls_listeners: if .listeners == null then [] else
+          [.listeners[] | select(.Protocol == "HTTPS" or .Protocol == "TLS")] end;
+      def chosen_tls: (tls_listeners | map(select(.Port == 443)) | .[0]) // (tls_listeners | .[0]);
+      def details($t): [$lbs[] | select(.type == $t) | {
         arn: .arn,
         encrypted: (if .listeners == null then false else
             any(.listeners[] | select(.Protocol == "HTTPS" or .Protocol == "TLS") | (.SslPolicy | tostring);
                 test("FIPS|TLS13|TLS-1-2")) end),
-        ssl_policy: (if .listeners == null then "" else (.listeners[0].SslPolicy // "none") end)
+        ssl_policy: (if .listeners == null then "" else (chosen_tls.SslPolicy // "none") end),
+        listeners: (if .listeners == null then null else
+            [.listeners[] | {port: .Port, protocol: .Protocol, ssl_policy: (.SslPolicy // "none"),
+              redirects_to_https: ((.Action == "redirect") and (.RedirectProto == "HTTPS"))}] end),
+        all_tls_policies: (if .listeners == null then null else
+            [tls_listeners[].SslPolicy | select(. != null)] | unique end),
+        plaintext_listeners_not_redirecting: (if .listeners == null then null else
+            [.listeners[] | select(.Protocol == "HTTP" or .Protocol == "TCP")
+              | select(.Action != "redirect" or .RedirectProto != "HTTPS") | .Port] end)
       }];
       details("application") as $alb | details("network") as $nlb
     | ($alb | length) as $alb_count | ([$alb[] | select(.encrypted)] | length) as $alb_encrypted
