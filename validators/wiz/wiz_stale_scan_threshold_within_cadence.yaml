@@ -1,0 +1,26 @@
+key: wiz_stale_scan_threshold_within_cadence
+name: Wiz Stale Scan Threshold Meets Class C VDR Cadence
+type: AUTOMATED
+role: configuration
+statement: >-
+  The Wiz scan coverage check evaluates account staleness against a threshold of three days or
+  fewer, meeting the FedRAMP 20x Class C VDR/VER reporting cadence. A larger threshold means a
+  cloud account could go unscanned past the reporting window without being counted as stale, so
+  the stale_scan_count reported in this evidence would understate the gap. The threshold is a
+  fetcher configuration value (WIZ_STALE_SCAN_DAYS, default 7); a finding here is remediated in
+  the fetcher configuration, not in Wiz.
+
+# The threshold is encoded in the regex, not in a LESS_THAN_OR_EQUAL_TO rule: Paramify does not
+# document whether ordering operators compare numerically, and "10" <= "3" holds as strings. The
+# group matches 0-3 only, and `(?!\d)` stops it reading the "1" out of 10 or 14.
+#
+# Self-guarding: a threshold above 3 and a renamed key both read as zero matches and fail.
+regex: '"stale_scan_threshold_days":\s*(?<stale_scan_threshold_days>[0-3])(?!\d)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-WIZ-SCAN-COVERAGE

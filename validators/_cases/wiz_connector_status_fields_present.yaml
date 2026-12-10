@@ -1,0 +1,13 @@
+validator: wiz_connector_status_fields_present
+cases:
+  - name: connectors_present
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0},"payload":{"connectors":[{"id":"c1","name":"AWS","enabled":false,"status":"ERROR"}]}}'
+
+  - name: no_connectors
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"data":[{"name":"acct","status":"CONNECTED"}],"connectors":[]}}'
+
+  - name: connector_keys_renamed
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"connectors":[{"id":"c1","name":"AWS","isEnabled":true,"state":"CONNECTED"}]}}'

@@ -1,0 +1,20 @@
+evidence_set: EVD-WIZ-SCAN-COVERAGE
+cases:
+  - name: all_compliant
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"status":"success","analysis":{"stale_scan_threshold_days":3,"stale_scan_count":0,"system_health_issue_count":12},"connectors":[{"id":"c1","name":"AWS GovCloud Pre/Production","enabled":true,"status":"CONNECTED"},{"id":"c2","name":"ECR in AWS GovCloud Pre/Production","enabled":true,"status":"CONNECTED"},{"id":"c3","name":"Okta Gov Paramify","enabled":true,"status":"INITIAL_SCANNING"},{"id":"c4","name":"GitLab SaaS (gitlab.com/paramify)","enabled":true,"status":"CONNECTED"}]}}'
+
+  - name: gitlab_connector_in_error
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"status":"success","analysis":{"stale_scan_threshold_days":3,"stale_scan_count":0,"system_health_issue_count":12},"connectors":[{"id":"c1","name":"AWS GovCloud Pre/Production","enabled":true,"status":"CONNECTED"},{"id":"c2","name":"ECR in AWS GovCloud Pre/Production","enabled":true,"status":"CONNECTED"},{"id":"c3","name":"Okta Gov Paramify","enabled":true,"status":"INITIAL_SCANNING"},{"id":"c4","name":"GitLab SaaS (gitlab.com/paramify)","enabled":true,"status":"ERROR"}]}}'
+
+  - name: connector_keys_renamed
+    expect: FAIL
+    note: >
+      wiz_enabled_connectors_healthy passes this alone (zero violations read); the integrity
+      partner wiz_connector_status_fields_present is what fails it.
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"status":"success","analysis":{"stale_scan_threshold_days":3,"stale_scan_count":0,"system_health_issue_count":12},"connectors":[{"id":"c1","name":"AWS GovCloud Pre/Production","isEnabled":true,"state":"ERROR"}]}}'
+
+  - name: collection_failed
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":1,"status":"error"},"payload":{"status":"error","analysis":{"stale_scan_threshold_days":3,"stale_scan_count":0,"system_health_issue_count":12},"connectors":[{"id":"c1","name":"AWS GovCloud Pre/Production","enabled":true,"status":"CONNECTED"},{"id":"c2","name":"ECR in AWS GovCloud Pre/Production","enabled":true,"status":"CONNECTED"},{"id":"c3","name":"Okta Gov Paramify","enabled":true,"status":"INITIAL_SCANNING"},{"id":"c4","name":"GitLab SaaS (gitlab.com/paramify)","enabled":true,"status":"CONNECTED"}]}}'

@@ -1,0 +1,30 @@
+validator: wiz_system_health_issues_within_threshold
+cases:
+  - name: twenty_three_issues
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0},"payload":{"analysis":{"system_health_issue_count":23}}}'
+
+  - name: exactly_thirty
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0},"payload":{"analysis":{"system_health_issue_count":30}}}'
+
+  - name: zero
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0},"payload":{"analysis":{"system_health_issue_count":0}}}'
+
+  - name: thirty_one
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"analysis":{"system_health_issue_count":31}}}'
+
+  - name: three_hundred
+    expect: FAIL
+    note: Would pass a string comparison against "30"; the regex refuses it.
+    artifact: '{"metadata":{"exit_code":0},"payload":{"analysis":{"system_health_issue_count":300}}}'
+
+  - name: count_null
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"analysis":{"system_health_issue_count":null}}}'
+
+  - name: count_key_renamed
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"analysis":{"health_issue_count":5}}}'

@@ -1,0 +1,33 @@
+validator: wiz_enabled_connectors_healthy
+cases:
+  - name: all_enabled_connected_or_initial_scanning
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"status":"success","data":[{"name":"acct","status":"DISCONNECTED"}],"connectors":[{"id":"c1","name":"AWS","enabled":true,"status":"CONNECTED"},{"id":"c2","name":"ECR","enabled":true,"status":"INITIAL_SCANNING"}]}}'
+
+  - name: disabled_connector_in_error_is_out_of_scope
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"connectors":[{"id":"c1","name":"AWS","enabled":true,"status":"CONNECTED"},{"id":"c2","name":"Old","enabled":false,"status":"ERROR"}]}}'
+
+  - name: enabled_connector_in_error
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"connectors":[{"id":"c1","name":"AWS","enabled":true,"status":"CONNECTED"},{"id":"c2","name":"GitLab","enabled":true,"status":"ERROR"}]}}'
+
+  - name: enabled_connector_status_off_allowlist_prefix
+    expect: FAIL
+    note: CONNECTED_WITH_WARNINGS shares a prefix with an allowed value and must still count.
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"connectors":[{"id":"c1","name":"AWS","enabled":true,"status":"CONNECTED_WITH_WARNINGS"}]}}'
+
+  - name: enabled_connector_null_status
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"connectors":[{"id":"c1","name":"AWS","enabled":true,"status":null}]}}'
+
+  - name: pretty_printed_across_lines
+    expect: FAIL
+    artifact: "{\n  \"payload\": {\n    \"connectors\": [\n      {\n        \"id\": \"c1\",\n        \"name\": \"GitLab\",\n        \"enabled\": true,\n        \"status\": \"ERROR\"\n      }\n    ]\n  }\n}"
+
+  - name: connector_keys_renamed
+    expect: PASS
+    note: >
+      Shown on purpose: alone, this validator passes drifted evidence with an errored connector.
+      wiz_connector_status_fields_present is what fails the set here (see set_EVD-WIZ-SCAN-COVERAGE).
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"connectors":[{"id":"c2","name":"GitLab","isEnabled":true,"state":"ERROR"}]}}'

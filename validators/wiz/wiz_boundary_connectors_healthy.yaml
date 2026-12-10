@@ -1,0 +1,35 @@
+key: wiz_boundary_connectors_healthy
+name: Boundary Wiz Connectors Present and Healthy
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  The four Wiz connectors covering the authorization boundary are present, enabled and healthy:
+  AWS GovCloud Pre/Production, ECR in AWS GovCloud Pre/Production, Okta Gov Paramify, and GitLab
+  SaaS (gitlab.com/paramify). All four must appear with enabled set to true and a status of
+  CONNECTED or INITIAL_SCANNING. Fewer than four healthy matches is a finding - a connector has
+  errored, been disabled, been removed, or been renamed.
+
+# `source: community`: the connector names are Paramify's own boundary, so this is a workspace
+# validator, not one every Wiz customer should track by default.
+#
+# Each match is one boundary connector that is enabled and healthy, anchored on the name and the
+# fetcher's id, name, enabled, status key order. The names are matched whole (the closing quote
+# follows the alternation), so "AWS GovCloud Pre/Production" does not also match inside
+# "ECR in AWS GovCloud Pre/Production".
+#
+# Self-guarding: a renamed key or a missing connectors list reads as zero matches, which fails
+# EQUALS 4. The CSV this came from split zero matches out as `disposition: ERROR`; the REST API
+# discards disposition, so that case now reports as an ordinary FAIL.
+#
+# Known edge: two connectors sharing one of these names would each count, so a duplicate could
+# mask a missing one. Wiz does not enforce unique connector names.
+regex: '"name":\s*"(?<connector_name>ECR in AWS GovCloud Pre/Production|AWS GovCloud Pre/Production|Okta Gov Paramify|GitLab SaaS \(gitlab\.com/paramify\))",\s*"enabled":\s*true,\s*"status":\s*"(?<connector_status>CONNECTED|INITIAL_SCANNING)"'
+rules_summary: MATCH_COUNT EQUALS 4
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "4" }
+
+evidence_sets:
+  - EVD-WIZ-SCAN-COVERAGE

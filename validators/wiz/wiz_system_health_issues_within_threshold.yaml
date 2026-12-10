@@ -1,0 +1,26 @@
+key: wiz_system_health_issues_within_threshold
+name: Wiz System Health Issues Within Threshold
+type: AUTOMATED
+role: configuration
+statement: >-
+  Open Wiz system health issues are at or below the threshold of 30. System health issues indicate
+  degraded data collection within Wiz itself - failed scans, permission gaps, or connector faults -
+  so a rising count signals that scan coverage reported elsewhere in this evidence may be
+  incomplete. A count above 30 is a finding requiring triage in the Wiz console. Fails when the
+  count was not collected.
+
+# The threshold is encoded in the regex rather than a LESS_THAN_OR_EQUAL_TO rule, because ordering
+# operators may compare as strings ("100" <= "30"). `[12]?\d` is 0-29 and `30` is 30; `(?!\d)`
+# rejects longer numbers such as 300.
+#
+# Self-guarding: a count above 30, a null count (the systemHealthIssues query returned nothing),
+# and a renamed key all read as zero matches and fail.
+regex: '"system_health_issue_count":\s*(?<system_health_issue_count>[12]?\d|30)(?!\d)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-WIZ-SCAN-COVERAGE

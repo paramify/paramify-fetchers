@@ -1,0 +1,18 @@
+validator: wiz_stale_scan_threshold_within_cadence
+cases:
+  - name: threshold_three
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0},"payload":{"analysis":{"stale_scan_threshold_days":3,"stale_scan_count":0}}}'
+
+  - name: threshold_default_seven
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"analysis":{"stale_scan_threshold_days":7,"stale_scan_count":0}}}'
+
+  - name: threshold_ten
+    expect: FAIL
+    note: Would pass a string comparison against "3"; the regex refuses it.
+    artifact: '{"metadata":{"exit_code":0},"payload":{"analysis":{"stale_scan_threshold_days":10,"stale_scan_count":0}}}'
+
+  - name: threshold_key_renamed
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"analysis":{"stale_days":3,"stale_scan_count":0}}}'

@@ -1,0 +1,35 @@
+key: wiz_enabled_connectors_healthy
+name: Wiz Enabled Connectors Are Healthy
+type: AUTOMATED
+role: configuration
+statement: >-
+  Every enabled Wiz connector is in a healthy state. Each connector with enabled set to true
+  reports a status of CONNECTED or INITIAL_SCANNING. Any enabled connector reporting ERROR, a null
+  status, or any other status outside that allowlist is a finding - scanning coverage is degraded
+  for the sources that connector feeds. Connectors that are explicitly disabled are out of scope
+  for this check. Does not check whether the collection run succeeded; collection_succeeded does.
+
+# wiz_scan_coverage writes each payload.connectors[] entry as id, name, enabled, status, in that
+# order, so `enabled` sits immediately before `status`. Cloud accounts carry a `status` but no
+# `enabled`, and the envelope's "status": "success" follows exit_code, so neither is counted here.
+#
+# Counts violations (shape B2): the regex matches only an enabled connector whose status is NOT on
+# the allowlist, and the rule requires zero of them. `(?!(?:CONNECTED|INITIAL_SCANNING)")` excludes
+# exactly those two values, so CONNECTED_WITH_WARNINGS or a lowercase status still counts. A null
+# status counts too: Wiz returning no status is not evidence of health.
+#
+# Zero matches is the pass condition, so this cannot tell "no unhealthy connectors" from "the
+# connector keys were renamed". wiz_connector_status_fields_present is its integrity partner.
+#
+# Translated from a CSV whose rules carried `disposition: FAIL`/`PASS`. The REST API discards
+# disposition, so every rule becomes a pass-requirement; the CSV's MATCH_COUNT >= 1 plus
+# MATCH_COUNT == 0 pair could then never pass. The single rule below is the same check.
+regex: '"enabled":\s*true,\s*"status":\s*(?:null|"(?!(?:CONNECTED|INITIAL_SCANNING)")(?<unapproved_status>[^"]*)")'
+rules_summary: MATCH_COUNT EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-WIZ-SCAN-COVERAGE
