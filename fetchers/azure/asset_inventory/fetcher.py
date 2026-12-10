@@ -12,10 +12,11 @@ azure_defender_vulnerability_report puts the same lowercase id in its `Asset ID`
 
 resource_exclusions and resource_inclusions (rg:, location:, id: and tag: patterns, through the shared ResourceScope)
 judge each resource by its id, resource group, region and tags. azure_defender_vulnerability_report judges each finding
-by the same values of the resource it is on, so the two leave out the same resources.
+by the same values of the resource it is on, so the two leave out the same resources. The scope's tag index takes its
+tags and regions from the rows this fetcher read, so a tag: pattern makes no second Resource Graph read.
 
-THE ONE RULE: all or nothing. A failed call (the tag read for a tag: pattern included), a row without an id or two
-rows with one id withholds every record (`data: []`, `records_included: false`) and exits non-zero.
+THE ONE RULE: all or nothing. A failed call, a row without an id or two rows with one id withholds every record
+(`data: []`, `records_included: false`) and exits non-zero.
 """
 
 import logging
@@ -107,7 +108,8 @@ def collect(subscription_id: str, cred, collector: Collector) -> Dict[str, Any] 
     except Incomplete as exc:
         collector.record("inventory records", exc)
         return None
-    return {"records": records, "pages": result["pages"], "total_records": result["total_records"]}
+    return {"records": records, "rows": result["rows"], "pages": result["pages"],
+            "total_records": result["total_records"]}
 
 
 def main() -> int:
@@ -140,6 +142,8 @@ def main() -> int:
     if collected is None:
         exclusions.mark_unread()
     else:
+        # The rows hold every tag and region a tag: pattern or an inclusion asks about, so the scope reads none again.
+        exclusions.seed_tag_index(subscription_id, collected["rows"])
         records, excluded = exclusions.split(collected["records"], "resource", resource_id=lambda r: r["resource_id"])
     # summary() hands a failed tag read, or a resource of unknown scope, to the collector, so it comes first.
     summary = exclusions.summary(excluded, ("resource",), {"resources": None if collected is None else len(records)})
