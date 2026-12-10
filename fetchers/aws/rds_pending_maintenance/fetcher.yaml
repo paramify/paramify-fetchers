@@ -1,0 +1,89 @@
+name: aws_rds_pending_maintenance
+version: 0.1.0
+status: beta
+description: Reports how many minor engine versions behind the newest available each RDS instance and Aurora cluster runs, with every pending maintenance action and its apply dates.
+category: aws
+
+supports_targets: true
+
+runtime:
+  type: bash
+  entry: fetcher.sh
+
+output:
+  type: json
+  path: aws_rds_pending_maintenance.json
+  aggregation: per_target
+
+target_schema:
+  region:
+    type: string
+    required: false
+    env: AWS_DEFAULT_REGION
+    description: AWS region to collect from.
+  profile:
+    type: string
+    required: false
+    env: AWS_PROFILE
+    description: AWS named profile (credentials resolved from ~/.aws / SSO).
+
+secrets: []
+
+config_schema:
+  max_minor_versions_behind:
+    type: integer
+    default: 1
+    env: RDS_MAX_MINOR_VERSIONS_BEHIND
+    description: >-
+      How many minor engine versions behind the newest available a resource may
+      run before its status becomes past_threshold. The default of 1 allows one
+      release of lag between a version shipping and the maintenance window that
+      applies it.
+  exclude_identifiers:
+    type: string
+    required: false
+    env: RDS_EXCLUDE_IDENTIFIERS
+    description: >-
+      Comma-separated DB instance and cluster identifiers to leave out of the
+      summary counts. An excluded resource keeps its row, marked excluded, so
+      the exception stays visible in the evidence.
+
+ksis:
+  - KSI-SVC-EIS
+
+evidence_set:
+  reference_id: EVD-RDS-PENDING-MAINTENANCE
+  name: RDS Pending Maintenance and Version Currency
+  instructions: |
+    Script: aws/rds_pending_maintenance/fetcher.sh
+
+    Access: sts:GetCallerIdentity, rds:DescribeDBInstances, rds:DescribeDBClusters, rds:DescribeDBEngineVersions and rds:DescribePendingMaintenanceActions. Read-only; the fetcher makes no write call.
+
+    Commands Executed:
+    - aws sts get-caller-identity — record the account the evidence was collected from
+    - aws rds describe-db-instances — read each DB instance's engine, engine version and ARN
+    - aws rds describe-db-clusters — read the same for each Aurora and Multi-AZ DB cluster
+    - aws rds describe-db-engine-versions --engine (engine) --engine-version (version) — the upgrade targets AWS offers from the running version, once per distinct engine and version pair rather than once per resource
+    - aws rds describe-pending-maintenance-actions — every pending engine or OS action in the region, with its auto-apply, forced-apply and current-apply dates
+
+    Output: aws_rds_pending_maintenance_<profile>_<region>.json — one row per DB instance and per DB cluster carrying the shared currency fields (resource, observed, latest_available, available_since, days_behind, reference_source, reference_retrieved_at, status) plus minor_versions_behind, auto_upgrade_target_available and a pending_actions list. available_since and days_behind are always null because RDS publishes no release date for an engine version; how long an item has been pending is carried by the Paramify issue instead. A resource whose upgrade-target lookup failed or returned nothing gets status unavailable, never current, so a failed lookup cannot read as a passing one. metadata.partial_failure and metadata.api_failures list any call that failed.
+
+    Summary fields:
+
+    How far behind the newest minor version is each engine?
+    - total — Number of in-scope DB instances and clusters found, not counting excluded ones
+    - max_minor_versions_behind — The configured allowance, from the max_minor_versions_behind setting
+    - current — Number of in-scope resources with no newer minor version offered
+    - behind — Number running at least one but no more than the allowance behind
+    - past_threshold — Number running more minor versions behind than the allowance
+    - unavailable — Number whose upgrade-target lookup failed or returned nothing, so currency could not be established
+    - resources_past_threshold — Identifiers of the resources counted in past_threshold
+    - no_auto_upgrade_target — Identifiers that are behind and whose newer minor versions are none of them marked AutoUpgrade, so enabling automatic minor upgrade will not move them
+
+    What maintenance is pending, and is any of it overdue?
+    - pending_actions — Number of pending maintenance actions across the in-scope resources
+    - resources_with_pending_actions — Identifiers with at least one pending action
+    - forced_apply_in_the_past — Identifiers with a pending action whose ForcedApplyDate has already passed
+
+    What was deliberately left out?
+    - excluded — Identifiers left out of every count above by the exclude_identifiers setting

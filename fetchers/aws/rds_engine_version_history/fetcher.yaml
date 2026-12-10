@@ -1,0 +1,72 @@
+name: aws_rds_engine_version_history
+version: 0.1.0
+status: beta
+description: Rebuilds each RDS resource's engine version timeline from snapshot metadata, recording one entry per version change rather than one per snapshot.
+category: aws
+
+supports_targets: true
+
+runtime:
+  type: bash
+  entry: fetcher.sh
+
+output:
+  type: json
+  path: aws_rds_engine_version_history.json
+  aggregation: per_target
+
+target_schema:
+  region:
+    type: string
+    required: false
+    env: AWS_DEFAULT_REGION
+    description: AWS region to collect from.
+  profile:
+    type: string
+    required: false
+    env: AWS_PROFILE
+    description: AWS named profile (credentials resolved from ~/.aws / SSO).
+
+secrets: []
+
+config_schema:
+  lookback_days:
+    type: integer
+    default: 400
+    env: RDS_HISTORY_LOOKBACK_DAYS
+    description: >-
+      How far back to read snapshots. The default of 400 covers a full annual
+      audit period with room for the assessment itself, which is longer than any
+      single snapshot retention setting, so older history comes from manual and
+      AWS Backup snapshots rather than automated ones.
+
+ksis:
+  - KSI-SVC-EIS
+
+evidence_set:
+  reference_id: EVD-RDS-VERSION-HISTORY
+  name: RDS Engine Version History
+  instructions: |
+    Script: aws/rds_engine_version_history/fetcher.sh
+
+    Access: sts:GetCallerIdentity, rds:DescribeDBSnapshots and rds:DescribeDBClusterSnapshots. Read-only; the fetcher makes no write call.
+
+    Commands Executed:
+    - aws sts get-caller-identity — record the account the evidence was collected from
+    - aws rds describe-db-snapshots --snapshot-type automated — automated instance snapshots, which carry the engine version at the time each was taken
+    - aws rds describe-db-snapshots --snapshot-type manual — manual instance snapshots, which outlive the automated retention window
+    - aws rds describe-db-snapshots --snapshot-type awsbackup — instance snapshots taken by AWS Backup, which usually hold the oldest history
+    - aws rds describe-db-cluster-snapshots --snapshot-type automated — the same for Aurora and Multi-AZ DB clusters
+    - aws rds describe-db-cluster-snapshots --snapshot-type manual — manual cluster snapshots
+    - aws rds describe-db-cluster-snapshots --snapshot-type awsbackup — cluster snapshots taken by AWS Backup
+
+    Output: aws_rds_engine_version_history_<profile>_<region>.json — one row per source DB instance or cluster with a timeline of its engine versions: one entry each time the version differed from the snapshot before it, carrying that version, the time of the first snapshot seen on it and which snapshot type that was. Snapshot identifiers are deliberately not recorded, only their creation times and types, because snapshot names carry internal naming. RDS keeps its own event log for 14 days only, so running this every few days is what makes a version history survive to audit time. metadata.partial_failure and metadata.api_failures list any call that failed.
+
+    Summary fields:
+
+    How much history was reconstructed?
+    - lookback_days — The window read, from the lookback_days setting
+    - resources — Number of source DB instances and clusters with at least one snapshot in the window
+    - snapshots_read — Number of snapshots read across every type, before collapsing to version changes
+    - version_changes — Number of timeline entries after the first for each resource, so the number of version changes actually seen in the window
+    - resources_with_one_version — Number of resources whose version never changed within the window
