@@ -1,0 +1,110 @@
+"""fetchers/_lib/fetcher_run.py: the run step writes evidence and reports failure by the rules.
+
+No network. Each test runs `run()` in-process with EVIDENCE_DIR and FETCHER_STATUS_FILE in tmp.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import sys
+from pathlib import Path
+from typing import Any, Dict, Optional
+
+import pytest
+
+LIB = Path(__file__).resolve().parent.parent / "fetchers" / "_lib"
+sys.path.insert(0, str(LIB))
+
+import fetcher_run  # noqa: E402
+
+OK = {"partial_failure": False, "api_failures": []}
+FAILED_CALL = {"operation": "list things", "type": "HTTPError", "message": "500 Error"}
+
+
+# --- run ----------------------------------------------------------------------------
+
+@pytest.fixture
+def env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
+    monkeypatch.setenv("EVIDENCE_DIR", str(tmp_path / "evidence"))
+    monkeypatch.setenv("FETCHER_STATUS_FILE", str(tmp_path / "status.json"))
+    monkeypatch.setenv("PYTHON_DOTENV_DISABLED", "1")
+    monkeypatch.delenv("LOG_LEVEL", raising=False)
+    return tmp_path
+
+
+def outcome(tmp_path: Path, name: str = "out.json"):
+    evidence = json.loads((tmp_path / "evidence" / name).read_text())
+    status_file = tmp_path / "status.json"
+    return evidence, (json.loads(status_file.read_text()) if status_file.exists() else None)
+
+
+LOG = logging.getLogger("test_fetcher")
+
+
+def test_run_success_writes_evidence_and_exits_0(env: Path) -> None:
+    result = {"status": "success", "data": [1, 2], "metadata": OK}
+    assert fetcher_run.run("out.json", lambda: result, LOG) == 0
+    evidence, status = outcome(env)
+    assert evidence == result
+    assert status is None
+
+
+def test_run_error_reports_code_and_reason(env: Path) -> None:
+    result = {"status": "error", "error_code": "auth_failed", "message": "401 Error", "metadata": OK}
+    assert fetcher_run.run("out.json", lambda: result, LOG) == 1
+    evidence, status = outcome(env)
+    assert evidence == result
+    assert status == {"code": "auth_failed", "error": "401 Error"}
+
+
+def test_run_partial_result_exits_1_with_partial_failure(env: Path) -> None:
+    result = {"status": "partial_failure", "message": "Incomplete collection: page 2",
+              "metadata": {"partial_failure": True, "api_failures": [FAILED_CALL]}}
+    assert fetcher_run.run("out.json", lambda: result, LOG) == 1
+    _evidence, status = outcome(env)
+    assert status == {"code": "partial_failure", "error": "Incomplete collection: page 2"}
+
+
+def test_run_collect_that_raises_still_writes_evidence(env: Path) -> None:
+    def collect() -> Dict[str, Any]:
+        raise KeyError("host_list")
+
+    assert fetcher_run.run("out.json", collect, LOG) == 1
+    evidence, status = outcome(env)
+    assert evidence["status"] == "error"
+    assert evidence["message"] == "KeyError: 'host_list'"
+    assert evidence["metadata"] == OK
+    assert status == {"error": "KeyError: 'host_list'"}  # no code: nothing mapped it
+
+
+def test_run_maps_an_escaped_exception_with_the_vendor_mapping(env: Path) -> None:
+    class VendorAuthError(Exception):
+        pass
+
+    def collect() -> Dict[str, Any]:
+        raise VendorAuthError("token expired")
+
+    def codes(e: BaseException) -> Optional[str]:
+        return "auth_failed" if isinstance(e, VendorAuthError) else None
+
+    assert fetcher_run.run("out.json", collect, LOG, error_code_for=codes) == 1
+    evidence, status = outcome(env)
+    assert evidence["error_code"] == "auth_failed"
+    assert status == {"code": "auth_failed", "error": "VendorAuthError: token expired"}
+
+
+@pytest.mark.parametrize("value, expected", [
+    (None, "INFO"), ("debug", "DEBUG"), (" warning ", "WARNING"), ("verbose", "INFO"), ("", "INFO"),
+])
+def test_log_level_falls_back_to_info(value: Optional[str], expected: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    if value is None:
+        monkeypatch.delenv("LOG_LEVEL", raising=False)
+    else:
+        monkeypatch.setenv("LOG_LEVEL", value)
+    assert fetcher_run.log_level() == expected
+
+
+def test_run_with_an_unknown_log_level_does_not_crash(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LOG_LEVEL", "verbose")
+    assert fetcher_run.run("out.json", lambda: {"status": "success", "metadata": OK}, LOG) == 0
