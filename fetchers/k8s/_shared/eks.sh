@@ -35,6 +35,24 @@ source "$_EKS_SHARED_DIR/../../aws/_shared/aws.sh"
 # kubeconfig path does not exist until `update-kubeconfig` creates it.
 _EKS_DIR="$(mktemp -d -t k8s_eks.XXXXXX)"
 export KUBECONFIG="$_EKS_DIR/kubeconfig"
+# A hardened pod (readOnlyRootFilesystem, an emptyDir on /tmp) cannot write
+# $HOME. The AWS CLI v2 creates ~/.aws (its credential cache) on every call, so
+# there it fails before it reaches AWS: "[Errno 30] Read-only file system:
+# '/root/.aws'" (seen on a live EKS test, 2026-12-10). Then HOME moves to this
+# run's directory. The config and credentials files that the old HOME holds stay
+# in use through AWS_CONFIG_FILE and AWS_SHARED_CREDENTIALS_FILE, so a profile
+# still resolves.
+if ! { [ -n "${HOME:-}" ] && { [ -w "$HOME/.aws" ] || { [ ! -e "$HOME/.aws" ] && [ -w "$HOME" ]; }; }; }; then
+    if [ -z "${AWS_CONFIG_FILE:-}" ] && [ -f "${HOME:-}/.aws/config" ]; then
+        export AWS_CONFIG_FILE="$HOME/.aws/config"
+    fi
+    if [ -z "${AWS_SHARED_CREDENTIALS_FILE:-}" ] && [ -f "${HOME:-}/.aws/credentials" ]; then
+        export AWS_SHARED_CREDENTIALS_FILE="$HOME/.aws/credentials"
+    fi
+    export HOME="$_EKS_DIR/home"
+    mkdir -p "$HOME"
+fi
+
 _EKS_FAILURES="$_EKS_DIR/failures"   # one line per failed step, across the run
 _EKS_KUBECTL_ERR="$_EKS_DIR/kubectl.err"
 : > "$_EKS_FAILURES"

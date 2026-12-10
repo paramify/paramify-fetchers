@@ -65,8 +65,9 @@ schemas and the `paramify` CLI — not the internal code.
   failed. The report names the cluster, the failed step, and the error text from the AWS CLI or `kubectl`, with a
   classified code. Before, the fetchers discarded that text and reported only "Failed to update kubeconfig" or "No
   clusters were successfully processed". A `kubectl` 401 adds the IAM identity that needs an EKS access entry. Each
-  run writes its kubeconfig to a temporary file, not `~/.kube/config`, so a read-only home directory no longer fails
-  the run and the operator's current `kubectl` context does not change. The kubectl security reducer had a jq syntax
+  run writes its kubeconfig to a temporary file, not `~/.kube/config`, so the operator's current `kubectl` context
+  does not change. When `$HOME` is not writable (a read-only root filesystem), the run moves `HOME` to that temporary
+  directory, because the AWS CLI creates `~/.aws` on every call. `~/.aws/config` and `~/.aws/credentials` stay in use. The kubectl security reducer had a jq syntax
   error since the first release, so every cluster failed and no summary was made. It now counts the containers. The
   fetchers no longer need `timeout` or the `get nodes` permission to check the connection.
 - **The `aws` and `k8s` categories pass `AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE` and `AWS_STS_REGIONAL_ENDPOINTS`

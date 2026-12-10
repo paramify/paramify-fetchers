@@ -74,7 +74,7 @@ The fetchers can run in a pod and use the pod's IAM role. Static access keys are
 2. Attach the role to the service account of the runner pod. Use IRSA (the `eks.amazonaws.com/role-arn` annotation) or an EKS Pod Identity association.
 3. Give the role access to each cluster. Add an EKS access entry for the role, or add the role to the `aws-auth` ConfigMap. Do this also for the cluster that runs the pod.
 4. Give that access entry or group read access with the [Kubernetes RBAC](#kubernetes-rbac) above.
-5. Make sure that the pod can write to `/tmp`. The fetchers keep the kubeconfig there.
+5. Make sure that the pod can write to `/tmp`. The fetchers keep the kubeconfig there. With a read-only root filesystem, they also move `HOME` there, because the AWS CLI writes to `~/.aws`.
 6. Do not set `AWS_ACCESS_KEY_ID` or `AWS_SECRET_ACCESS_KEY` in the pod. The AWS CLI uses static keys before the IRSA token.
 
 The runner passes these variables from the pod to the fetchers:

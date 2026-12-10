@@ -32,6 +32,9 @@ CALLER_ARN = "arn:aws:sts::111122223333:assumed-role/paramify-fetchers/botocore-
 # Each fake records every call (args + the KUBECONFIG it saw) to $FAKE_CALLS.
 FAKE_AWS = r"""#!/bin/bash
 printf 'aws %s | KUBECONFIG=%s\n' "$*" "${KUBECONFIG:-}" >> "$FAKE_CALLS"
+# The real CLI v2 creates ~/.aws (its credential cache) on every call, and fails
+# on a read-only root filesystem. Seen live on EKS, 2026-12-10.
+mkdir -p "$HOME/.aws" 2>/dev/null || { echo "aws: [ERROR]: [Errno 30] Read-only file system: '$HOME/.aws'" >&2; exit 255; }
 case "$1 $2" in
   "eks list-clusters")
     if [ -n "${FAKE_LIST_ERR:-}" ]; then echo "$FAKE_LIST_ERR" >&2; exit 254; fi
@@ -256,3 +259,51 @@ def test_kubectl_security_summarizes_security_contexts(tmp_path, fakes):
     assert len(summary["privileged_containers"]) == 1
     assert len(summary["excessive_capabilities_containers"]) == 1
     assert len(summary["missing_context_containers"]) == 1
+
+
+# --------------------------------------------------------------------------- #
+# Read-only root filesystem: $HOME is not writable
+# --------------------------------------------------------------------------- #
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root ignores directory permissions")
+@pytest.mark.parametrize("name", FETCHERS)
+def test_unwritable_home_still_collects(tmp_path, fakes, name):
+    """A hardened pod (readOnlyRootFilesystem, emptyDir on /tmp) cannot write
+    $HOME. The AWS CLI then fails on its first call, before it reaches AWS."""
+    home = tmp_path / "home"
+    home.mkdir()
+    home.chmod(0o555)
+    try:
+        r, report, calls, _, out = run_fetcher(tmp_path, fakes, name)
+    finally:
+        home.chmod(0o755)
+
+    assert r.returncode == 0, r.stderr
+    assert report is None
+    assert (out / f"k8s_{name}.json").exists()
+    assert not (home / ".aws").exists()
+
+
+def test_unwritable_home_keeps_the_aws_config_it_holds(tmp_path, fakes):
+    """Moving HOME must not lose the profiles in ~/.aws/config."""
+    home = tmp_path / "home"
+    (home / ".aws").mkdir(parents=True)
+    (home / ".aws" / "config").write_text("[profile audit]\nregion = us-east-1\n")
+    probe = fakes / "aws-env-probe"
+    real = (fakes / "aws").read_text()
+    (fakes / "aws").write_text(real.replace(
+        'case "$1 $2" in', 'echo "AWS_CONFIG_FILE=${AWS_CONFIG_FILE:-} HOME=$HOME" >> "%s"\ncase "$1 $2" in' % probe, 1))
+    (home / ".aws").chmod(0o555)
+    home.chmod(0o555)
+    try:
+        r, *_ = run_fetcher(tmp_path, fakes, "eks_pod_inventory")
+    finally:
+        home.chmod(0o755)
+        (home / ".aws").chmod(0o755)
+
+    if os.geteuid() == 0:
+        pytest.skip("root ignores directory permissions")
+    assert r.returncode == 0, r.stderr
+    seen = probe.read_text().splitlines()[0]
+    assert f"AWS_CONFIG_FILE={home}/.aws/config" in seen
+    assert f"HOME={home} " not in seen + " "
