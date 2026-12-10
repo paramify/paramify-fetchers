@@ -1,6 +1,8 @@
 """fetchers/_lib/failure_rules.py: one test per rule case.
 
-Validators read what these decide, so every case is pinned here. No network.
+Validators read what these decide, so every case is pinned here. No network, and no
+vendor code: the rules on results a system's shared code builds are in
+tests/test_failure_rules_<system>.py.
 """
 
 from __future__ import annotations
@@ -15,6 +17,7 @@ LIB = Path(__file__).resolve().parent.parent / "fetchers" / "_lib"
 sys.path.insert(0, str(LIB))
 
 import failure_rules  # noqa: E402
+import fetcher_run  # noqa: E402
 
 OK = {"partial_failure": False, "api_failures": []}
 FAILED_CALL = {"operation": "list things", "type": "HTTPError", "message": "500 Error"}
@@ -88,67 +91,7 @@ def test_failure_reason(result: Dict[str, Any], expected: str) -> None:
     assert failure_rules.failure_reason(result) == expected
 
 
-
-# --- the rules on what fetchers really return -------------------------------------
-# Built by the shared code the Datadog fetchers return through, not written by hand,
-# so a shape the hand-written rows above miss still gets a row here.
-
-sys.path.insert(0, str(LIB.parent / "datadog" / "_shared"))
-
-import datadog_paging  # noqa: E402
-import fetcher_run  # noqa: E402
-import requests  # noqa: E402
-
-
-class _Response:
-    def __init__(self, status: int) -> None:
-        self.status_code = status
-
-
-def _first_page(status: Optional[int] = None, exc: Optional[Exception] = None) -> Dict[str, Any]:
-    cause = exc or requests.exceptions.HTTPError(f"{status} Error", response=_Response(status or 500))
-    error = datadog_paging.PagingError("Datadog list hosts", "start=0", 0, [], cause)
-    return datadog_paging.failure_result(error, "https://api.example.invalid/api/v1/hosts", "t")
-
-
-def _later_page_failed() -> Dict[str, Any]:
-    records = datadog_paging.PagedRecords([{"id": 1}])
-    records.error = datadog_paging.PagingError(
-        "Datadog list hosts", "start=1000", 1, [{"id": 1}], requests.exceptions.ConnectionError("reset"))
-    return datadog_paging.with_paging_status({"status": "success", "summary": {"total": 1}}, records)
-
-
-def _other_request_failed() -> Dict[str, Any]:
-    failure = datadog_paging.request_failure("Datadog get settings", requests.exceptions.Timeout("timed out"))
-    return datadog_paging.with_paging_status({"status": "success"}, datadog_paging.PagedRecords([{"id": 1}]),
-                                             other_failures=[failure])
-
-
-PRODUCED = {
-    # name: (result, exit code, status-file code)
-    "first page 401": (_first_page(401), 1, "auth_failed"),
-    "first page 403": (_first_page(403), 1, "not_authorized"),
-    "first page 429 after retries": (_first_page(429), 1, "rate_limited"),
-    "first page unreachable": (_first_page(exc=requests.exceptions.ConnectionError("refused")), 1,
-                               "target_unreachable"),
-    "first page timeout": (_first_page(exc=requests.exceptions.ReadTimeout("timed out")), 1, "target_unreachable"),
-    "first page 500": (_first_page(500), 1, None),  # nothing collected: a failure, not partial
-    "first page bad JSON": (_first_page(exc=ValueError("Expecting value")), 1, None),
-    "missing key": (datadog_paging.error_result("Missing required env var: X", "t", "bad_config"), 1, "bad_config"),
-    "unexpected error": (datadog_paging.error_result("KeyError: 'x'", "t"), 1, None),
-    "later page failed": (_later_page_failed(), 1, "partial_failure"),
-    "another request failed": (_other_request_failed(), 1, "partial_failure"),
-    "success": (datadog_paging.with_paging_status({"status": "success"}, datadog_paging.PagedRecords([{"id": 1}])),
-                0, None),
-    "empty": (datadog_paging.with_paging_status({"status": "partial_or_empty"}, datadog_paging.PagedRecords()),
-              0, None),
-    "collect raised": (fetcher_run.crash_result(KeyError("x"), None), 1, "internal_error"),
-}
-
-
-@pytest.mark.parametrize("case", sorted(PRODUCED))
-def test_rules_on_produced_results(case: str) -> None:
-    result, exit_code, code = PRODUCED[case]
-    assert failure_rules.exit_code(result) == exit_code
-    if exit_code:
-        assert failure_rules.failure_code(result) == code
+def test_a_crash_from_fetcher_run_is_internal_error() -> None:
+    result = fetcher_run.crash_result(KeyError("x"), None)
+    assert failure_rules.exit_code(result) == 1
+    assert failure_rules.failure_code(result) == "internal_error"

@@ -129,6 +129,26 @@ def test_dotenv_path_is_the_nearest_one_at_or_above_the_entry(tmp_path: Path) ->
     assert fetcher_run.dotenv_path(fetcher_dir) == tmp_path / "fetchers" / "datadog" / ".env"
 
 
+# With no start, dotenv_path() finds the entry the way a real run does: `__main__.__file__`
+# (python fetcher.py, runpy), else sys.argv[0].
+def test_dotenv_path_starts_from_the_main_module_by_default(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    fetcher_dir = tmp_path / "fetchers" / "datadog" / "agent_hosts"
+    fetcher_dir.mkdir(parents=True)
+    (tmp_path / "fetchers" / ".env").write_text("A=fetchers\n")
+    monkeypatch.setattr(sys.modules["__main__"], "__file__", str(fetcher_dir / "fetcher.py"), raising=False)
+    monkeypatch.setattr(sys, "argv", ["/somewhere/else.py"])
+    assert fetcher_run.dotenv_path() == tmp_path / "fetchers" / ".env"
+
+
+def test_dotenv_path_falls_back_to_argv0_without_a_main_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    fetcher_dir = tmp_path / "fetchers" / "datadog" / "agent_hosts"
+    fetcher_dir.mkdir(parents=True)
+    (fetcher_dir / ".env").write_text("A=entry\n")
+    monkeypatch.delattr(sys.modules["__main__"], "__file__", raising=False)
+    monkeypatch.setattr(sys, "argv", [str(fetcher_dir / "fetcher.py")])
+    assert fetcher_run.dotenv_path() == fetcher_dir / ".env"
+
+
 def test_run_loads_dotenv_before_logging(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     dotenv = env / ".env"
     dotenv.write_text("PILOT_RUN_TEST_VAR=from-dotenv\n")
