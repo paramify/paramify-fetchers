@@ -12,6 +12,14 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Changed
 
+- **`azure_sql_server_configuration` 0.3.1, `azure_sql_encryption_status` 0.3.1 and `azure_disk_encryption_status`
+  0.4.1 run on `azure_rest.run_subscription`,** like 28 other Azure fetchers. What they collect is unchanged. A run
+  that finds no subscription, or can't build a credential, now writes empty `results` and `summary` instead of zeros
+  and `unknown`. With `AZURE_TARGET_SUBSCRIPTION_ONLY=true` the evidence gains `results.read_scope`. A value other
+  than `true` or `false` now stops the run before any read, with no evidence file (exit 1 as before). The credential
+  is the az CLI login that holds the target subscription, then the default chain. `.env` is read from the working
+  directory and the repo root.
+
 - **`paramify issues upload` waits on every assessment's job at once.** Reports for every assessment are sent and their
   processing jobs queued first, then all the jobs are polled together. A run that sends to several assessments waits as
   long as its slowest job instead of the sum of them, and the next assessment's reports no longer wait on the previous

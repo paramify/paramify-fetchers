@@ -1,5 +1,5 @@
 name: azure_sql_server_configuration
-version: 0.3.0
+version: 0.3.1
 description: >-
   Shows whether each Azure SQL server is closed to the public internet, requires TLS 1.2, uses Entra ID sign-in, audits activity, and runs Defender for SQL and vulnerability scans.
 category: azure

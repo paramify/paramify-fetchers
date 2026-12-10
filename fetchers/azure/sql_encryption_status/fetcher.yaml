@@ -1,5 +1,5 @@
 name: azure_sql_encryption_status
-version: 0.3.0
+version: 0.3.1
 description: >-
   Shows whether each Azure SQL server's transparent data encryption uses a customer-managed Key Vault key and whether every user database on it has encryption turned on.
 category: azure

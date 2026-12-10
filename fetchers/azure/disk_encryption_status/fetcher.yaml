@@ -1,5 +1,5 @@
 name: azure_disk_encryption_status
-version: 0.4.0
+version: 0.4.1
 description: >-
   Shows which key encrypts each managed disk at rest, whether Azure Disk Encryption is on, whether the disk is attached, and how exposed its export path is.
 category: azure
