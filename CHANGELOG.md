@@ -10,6 +10,10 @@ schemas and the `paramify` CLI — not the internal code.
 
 ## [Unreleased]
 
+### Added
+
+- **`servicenow_rro` 0.1.0** fetches RRO recovery targets (`/targets`) and RTO/RPO review records (`/reviews`) from a ServiceNow scripted REST API in a single run and writes both responses as one combined JSON artifact (`EVD-SERVICENOW-RRO`). Maps to `KSI-RPL-RRO` and `KSI-RPL-TRC`.
+
 ### Fixed
 
 - **Azure Monitor alert rules 0.5.2 and Activity Log Alerts 0.6.1** read a list page that omits its `value`
