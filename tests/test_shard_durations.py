@@ -1,8 +1,8 @@
 """--shard with --shard-durations (tests/conftest.py): the test job's shards on a pull request.
 
-The test and tui jobs split their suites into shards of about equal run time,
-read from the files in tests/shard_durations/. On main, the test job's 3.14 row
-and the tui job's latest shards record them again with --store-shard-durations. If the shards overlapped, a job would waste time; if
+The test job splits its suite into shards of about equal run time, read from
+tests/shard_durations.json. The 3.14 row on main records that file again with
+--store-shard-durations. If the shards overlapped, a job would waste time; if
 they missed a test, it would run nowhere and the job would still go green.
 
 Each shard is collected in a subprocess, as CI runs it, over tests/test_ci_plan.py:
@@ -53,19 +53,6 @@ def test_the_shards_run_every_test_once_and_follow_the_recorded_times(tmp_path):
     # The slow test outweighs all the others together, so it has a shard to itself.
     assert shards[0] == [slow]
     assert abs(len(shards[1]) - len(shards[2])) <= 1
-
-
-def test_a_directory_adds_up_the_files_each_shard_recorded(tmp_path):
-    everything = _collect()
-    slow = everything[len(everything) // 2]
-    # As the tui shards record them: each file has its own part of a module.
-    (tmp_path / "tui-1.json").write_text(json.dumps({"modules": {TARGET: 0.25}, "tests": {}}))
-    (tmp_path / "tui-2.json").write_text(json.dumps({"modules": {TARGET: 0.25}, "tests": {slow: 100.0}}))
-
-    shards = _shards(tmp_path)
-
-    assert sorted(t for shard in shards for t in shard) == sorted(everything)
-    assert shards[0] == [slow]
 
 
 def test_a_file_that_knows_none_of_the_tests_splits_them_by_count(tmp_path):

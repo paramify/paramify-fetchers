@@ -120,7 +120,7 @@ def pytest_addoption(parser):
     )
     parser.addoption(
         "--shard-durations", metavar="PATH", default=None,
-        help="with --shard, split by the run times recorded in PATH (a file, or a directory of them), not by test count",
+        help="with --shard, split by the run times recorded in PATH, not by test count",
     )
     parser.addoption(
         "--store-shard-durations", metavar="PATH", default=None,
@@ -162,18 +162,11 @@ def _not_run(config) -> list:
 # --shard I/N: the test and tui jobs split their suites over parallel jobs.
 # --------------------------------------------------------------------------- #
 
-# A test gets its own entry in a durations file if it took SLOW_TEST seconds or
-# more and at least SLOW_FACTOR times its module's mean. Every other test counts
-# as an equal part of its module's remaining time. In the test suite that is
-# about 30 tests; in the TUI suite, where most tests take 1 to 5 seconds, about
-# 15. With them the shards come out within a few percent of each other, and the
-# files stay near 20 KB. A file with every test id would be 1.8 MB.
+# A test this slow or slower gets its own entry in a durations file. Every other
+# test counts as an equal part of its module's remaining time. About 40 tests
+# are this slow, and with them the shards come out within a few percent of each
+# other; a file with every test id would be 1.8 MB.
 SLOW_TEST = 1.0
-SLOW_FACTOR = 2
-
-
-def _module(nodeid: str) -> str:
-    return nodeid.split("::", 1)[0]
 
 
 class _Durations:
@@ -188,41 +181,17 @@ class _Durations:
         self.seconds[report.nodeid] = self.seconds.get(report.nodeid, 0.0) + report.duration
 
     def pytest_sessionfinish(self) -> None:
-        total: Dict[str, float] = {}
-        count: Dict[str, int] = {}
-        for nodeid, s in self.seconds.items():
-            total[_module(nodeid)] = total.get(_module(nodeid), 0.0) + s
-            count[_module(nodeid)] = count.get(_module(nodeid), 0) + 1
-        tests = {
-            nodeid: s for nodeid, s in self.seconds.items()
-            if s >= SLOW_TEST and s >= SLOW_FACTOR * total[_module(nodeid)] / count[_module(nodeid)]
-        }
+        tests = {nodeid: s for nodeid, s in self.seconds.items() if s >= SLOW_TEST}
         modules: Dict[str, float] = {}
         for nodeid, s in self.seconds.items():
             if nodeid not in tests:
-                modules[_module(nodeid)] = modules.get(_module(nodeid), 0.0) + s
+                module = nodeid.split("::", 1)[0]
+                modules[module] = modules.get(module, 0.0) + s
         recorded = {
             "modules": {m: round(s, 2) for m, s in sorted(modules.items())},
             "tests": {t: round(s, 2) for t, s in sorted(tests.items())},
         }
         self.path.write_text(json.dumps(recorded, indent=1) + "\n", encoding="utf-8")
-
-
-def load_shard_durations(path: str) -> dict:
-    """A --store-shard-durations file, or every *.json in a directory added together.
-
-    The tui job records its suite one shard per file, so a directory sums each
-    module's time over the files and takes each slow test from the file that has it.
-    """
-    root = Path(path)
-    modules: Dict[str, float] = {}
-    tests: Dict[str, float] = {}
-    for file in sorted(root.glob("*.json")) if root.is_dir() else [root]:
-        recorded = json.loads(file.read_text(encoding="utf-8"))
-        for module, seconds in recorded.get("modules", {}).items():
-            modules[module] = modules.get(module, 0.0) + seconds
-        tests.update(recorded.get("tests", {}))
-    return {"modules": modules, "tests": tests}
 
 
 def shard_weights(nodeids: list, recorded: dict) -> dict:
@@ -304,7 +273,8 @@ def pytest_collection_modifyitems(config, items):
     nodeids = [item.nodeid for item in items]
     weights = None
     if config.getoption("--shard-durations"):
-        weights = shard_weights(nodeids, load_shard_durations(config.getoption("--shard-durations")))
+        recorded = json.loads(Path(config.getoption("--shard-durations")).read_text(encoding="utf-8"))
+        weights = shard_weights(nodeids, recorded)
     mine = set(shard_units(nodeids, whole, count, weights)[index - 1])
     keep = [item for item in items if item.nodeid in mine]
     dropped = [item for item in items if item.nodeid not in mine]

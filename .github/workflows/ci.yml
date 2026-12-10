@@ -19,8 +19,7 @@ name: CI
 #               the latest textual 8 with the deployed Python: pilot tests, SVG
 #               snapshots, the end-to-end demo flow, a 160x50 layout check, and a
 #               real pty launch. The only job that runs the TUI suite. Each
-#               textual row runs as three shards of about equal recorded run
-#               time, as `test` does on a pull request.
+#               textual row runs as three shards.
 #   lint      — the framework's own code passes ruff + mypy
 #   secrets   — no credentials in the tree or its full git history
 #   ci-ok     — passes only if every job above passed or was skipped by `changes`.
@@ -75,12 +74,12 @@ jobs:
       #
       # test rows: a pull request, whatever its scope, runs 3.11 and 3.14, each
       # as TEST_SHARDS jobs of about equal recorded run time (--shard with
-      # tests/shard_durations/). A push to main runs all five Pythons, whole,
+      # tests/shard_durations.json). A push to main runs all five Pythons, whole,
       # so 3.12, 3.13 and 3.15 are tested at the latest on merge. Main is not
       # sharded: fifteen test jobs plus the six tui shards and the other jobs
       # would ask for more than the 20 jobs the org can run at once, and every
       # open pull request would wait behind it. The 3.14 row on main records
-      # the durations again (`store`); see the test job for how to refresh them.
+      # the durations again; see the test job for how to refresh the file.
       #
       # tui rows: the lowest textual the tui extra allows and the newest it
       # resolves to, so a textual release that breaks the console fails here
@@ -90,13 +89,10 @@ jobs:
       # not drop a file named on the command line, and a skip would trip
       # --fail-on-skip.
       #
-      # Each textual row runs as TUI_SHARDS jobs of about equal recorded run time
-      # (--shard in tests/conftest.py, with tests/shard_durations/tui-*.json).
-      # Whole, the suite took 7 to 8.5 minutes on latest and set the wall time of
-      # the workflow: no test is slow, there are just 360 app starts for 4 cores.
-      # Split by count, the latest shards took 81 to 131s, because some modules
-      # start the app more often than others. Only the latest row records the
-      # times, on main: it is the one that runs the snapshots.
+      # Each textual row runs as TUI_SHARDS jobs, each with every Nth test
+      # (--shard in tests/conftest.py). Whole, the suite took 7 to 8.5 minutes on
+      # latest and set the wall time of the workflow: no test is slow, there are
+      # just 360 app starts for 4 cores.
       - name: matrices for the scope
         id: matrix
         env:
@@ -112,14 +108,14 @@ jobs:
           if [ "$EVENT" = pull_request ]; then
             for py in 3.11 3.14; do
               for i in $(seq 1 "$TEST_SHARDS"); do
-                rows+=("{\"python-version\":\"$py\",\"shard\":\"$i/$TEST_SHARDS\",\"pytest-args\":\"--shard $i/$TEST_SHARDS --shard-durations tests/shard_durations\",\"store\":\"\"}")
+                rows+=("{\"python-version\":\"$py\",\"shard\":\"$i/$TEST_SHARDS\",\"pytest-args\":\"--shard $i/$TEST_SHARDS --shard-durations tests/shard_durations.json\"}")
               done
             done
           else
             for py in 3.11 3.12 3.13 3.14 3.15; do
-              store=""
-              if [ "$py" = 3.14 ]; then store=tests/shard_durations/test.json; fi
-              rows+=("{\"python-version\":\"$py\",\"shard\":\"\",\"pytest-args\":\"\",\"store\":\"$store\"}")
+              args=""
+              if [ "$py" = 3.14 ]; then args="--store-shard-durations tests/shard_durations.json"; fi
+              rows+=("{\"python-version\":\"$py\",\"shard\":\"\",\"pytest-args\":\"$args\"}")
             done
           fi
           (IFS=,; echo "test=[${rows[*]}]") >> "$GITHUB_OUTPUT"
@@ -131,9 +127,7 @@ jobs:
           rows=()
           for row in "${textuals[@]}"; do
             for i in $(seq 1 "$TUI_SHARDS"); do
-              store=""
-              if [ "$EVENT" != pull_request ] && [ "$row" = "$latest" ]; then store=tests/shard_durations/tui-$i.json; fi
-              rows+=("{$row,\"shard\":\"$i\",\"shards\":\"$TUI_SHARDS\",\"store\":\"$store\"}")
+              rows+=("{$row,\"shard\":\"$i\",\"shards\":\"$TUI_SHARDS\"}")
             done
           done
           (IFS=,; echo "tui=[${rows[*]}]") >> "$GITHUB_OUTPUT"
@@ -202,22 +196,19 @@ jobs:
       # each row. Keep these three in step with that job's pytest step.
       #
       # A pull request's shards are about equal in recorded run time: --shard, as
-      # in the tui job, weighted by the files in tests/shard_durations/
-      # (--shard-durations in tests/conftest.py). They hold each module's time
-      # and each test that is much slower than the rest of its module; a test
-      # they do not know counts as the mean, so they can lag behind the suite.
-      # Every shard still collects the whole suite, which sets a floor on how
-      # short a shard can be: the step below keeps that near 5 seconds, against
-      # 30 without it.
+      # in the tui job, weighted by tests/shard_durations.json (--shard-durations
+      # in tests/conftest.py). The file has each module's time and each test of
+      # 1s or more; a test it does not know counts as the mean, so it can lag
+      # behind the suite. Every shard still collects the whole suite, which sets
+      # a floor on how short a shard can be: the step below keeps that near 5
+      # seconds, against 30 without it.
       #
-      # On main, this job's 3.14 row records test.json again and the tui job's
-      # latest shards record tui-1..3.json (--store-shard-durations), each as a
-      # `durations-*` artifact. Refresh the files when the shards' times drift
-      # apart, from the latest run on main (gh will not overwrite a file, so
-      # download elsewhere first):
-      #   gh run download <run-id> -p 'durations-*' -D /tmp/durations
-      #   rm tests/shard_durations/*.json
-      #   cp /tmp/durations/*/*.json tests/shard_durations/
+      # The 3.14 row on main records a fresh file (--store-shard-durations) and
+      # uploads it as the `test-durations` artifact. Refresh the committed file
+      # when the shards' times drift apart, from the latest run on main (gh will
+      # not overwrite a file, hence the move):
+      #   gh run download <run-id> -n test-durations -D /tmp/durations
+      #   mv /tmp/durations/shard_durations.json tests/
       #
       # On a fresh checkout pytest must rewrite the asserts of every test module
       # before it can import it, and with `-n auto` each worker does all of them
@@ -237,13 +228,12 @@ jobs:
           --ignore-glob='tests/test_tui_*.py'
           --ignore=tests/test_manifest_autosave.py --ignore=tests/test_target_editor.py
           ${{ matrix.pytest-args }}
-          ${{ matrix.store && format('--store-shard-durations {0}', matrix.store) || '' }}
-      - name: upload the recorded shard durations
-        if: matrix.store
+      - name: upload the recorded test durations
+        if: contains(matrix.pytest-args, '--store-shard-durations')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: durations-test
-          path: ${{ matrix.store }}
+          name: test-durations
+          path: tests/shard_durations.json
 
   azure-sdk:
     name: azure-sdk (surface)
@@ -430,15 +420,7 @@ jobs:
           pytest -q -rsx -n auto --fail-on-skip --snapshot-report snapshot_report.html
           --shard ${{ matrix.shard }}/${{ matrix.shards }}
           ${{ matrix.pytest-args }}
-          --shard-durations tests/shard_durations
-          ${{ matrix.store && format('--store-shard-durations {0}', matrix.store) || '' }}
           tests/test_tui_*.py tests/test_manifest_autosave.py tests/test_target_editor.py
-      - name: upload the recorded shard durations
-        if: matrix.store
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: durations-tui-${{ matrix.shard }}
-          path: ${{ matrix.store }}
       # Side-by-side SVG diff of every mismatched snapshot. Refresh after an
       # intended UI change: pytest tests/test_tui_snapshots.py --snapshot-update
       - name: upload the snapshot report
