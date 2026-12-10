@@ -22,6 +22,19 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **A fanout fetcher can give each target its own evidence set.** In `fetcher.yaml`, a `{field}` placeholder in
+  `evidence_set.reference_id` (and in `name`) takes that target field's value: `EVD-SERVICENOW-{name}` is
+  `EVD-SERVICENOW-PRIORITY-CASES` for the target named `priority cases`. `{a|b}` takes the first field with a
+  value. The loader refuses a placeholder that is not a required target field, and a per-target set on a
+  fetcher that feeds a pipeline; the runner refuses a target that cannot fill the set, or that reads a field the set names from `${env:}`. The envelope carries the target's set with `per_target: true`, and the upload sends one
+  batch to each target's set (delivery key `<entry>@<reference_id>`). Validator scoping,
+  `paramify status` and the TUI give one row for each target's set. The scripts sync skips these fetchers, and
+  the uploader ignores a fetcher-wide `reference_id` or `name` override for their sets.
+- **`servicenow_scripted_rest` 0.1.0** reads any number of ServiceNow Scripted REST endpoints, one target for
+  each, into one evidence set for each target (`EVD-SERVICENOW-<name>`). Ten endpoints are ten targets, not ten
+  fetchers. Target fields: `name`, `url`, and optional `title`, `last_run`, `page_size` and `records_path`. It
+  uses the same engine and failure codes as `servicenow_cases` and `servicenow_changes`. A target named `cases` or
+  `changes` uses the same evidence set as those fetchers.
 - **`aws_s3_public_access_block` 0.1.0 (beta) reads account and bucket Block Public Access.** A bucket with no configuration is counted apart from one whose flags are set to false. A bucket with no policy is not public. A policy that could not be read is unknown, and a named public bucket can be recorded as an explicit exception.
 
 - **`aws_eks_addon_currency`, `aws_eks_cluster_version_support`, `aws_eks_node_ami_currency`, and `aws_eks_update_events` 0.1.0 (beta) read how current the clusters are.** Addon currency compares each add-on to the cluster's default version. Cluster version support reads the end of standard support. Node AMI currency reads how far each node group's AMI is behind the recommended release. Update events lists recent cluster update activity. A timestamp from the AWS CLI is read with its local offset, so a date is not treated as missing.

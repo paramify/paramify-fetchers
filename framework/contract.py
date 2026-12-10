@@ -4,9 +4,12 @@ These are the in-memory shapes the runner uses; the on-disk yaml/json shapes are
 documented in framework/schemas/*.json and parsed by config_loader / manifest_loader.
 """
 
-from dataclasses import dataclass, field
+import re
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Tuple, TypeVar
+
+from framework.secret_resolver import is_env_ref_attempt, is_partial_env_ref
 
 
 @dataclass
@@ -97,19 +100,88 @@ FREQUENCY_WORDS = {
 }
 
 
+# A placeholder in a per-target evidence set's reference_id or name: {field},
+# or {field|other} for the first of the named target fields that has a value.
+_PLACEHOLDER = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*(?:\|[A-Za-z_][A-Za-z0-9_]*)*)\}")
+
+
+def _reference_part(value: str) -> str:
+    """A target value as part of a reference_id: upper case, and each run of other
+    characters than A-Z and 0-9 as one hyphen. `priority cases` is PRIORITY-CASES."""
+    return re.sub(r"[^A-Z0-9]+", "-", value.upper()).strip("-")
+
+
 @dataclass
 class EvidenceSet:
-    """Paramify evidence-set identity for a fetcher (1 fetcher = 1 evidence set).
+    """Paramify evidence-set identity for a fetcher.
 
     Shipped default declared in fetcher.yaml; the runner carries it into the
     envelope and the uploader get-or-creates the set by reference_id. Customers
     override reference_id per program in the uploader config, not here.
+
+    Usually 1 fetcher = 1 evidence set. A fanout fetcher can instead give each
+    target its own set: a `{field}` placeholder in reference_id (and in name)
+    takes that target field's value, so EVD-SERVICENOW-{name} is
+    EVD-SERVICENOW-PRIORITY-CASES for the target named priority cases.
     """
     reference_id: str
     name: str
     instructions: Optional[str] = None
     description: Optional[str] = None
     frequency: str = DEFAULT_EVIDENCE_FREQUENCY
+
+    @property
+    def per_target(self) -> bool:
+        """True when reference_id names target fields, so each target has its own set."""
+        return bool(_PLACEHOLDER.search(self.reference_id))
+
+    def target_problems(self, target_schema: Mapping[str, TargetField]) -> List[str]:
+        """Why some target of this schema could not fill the set: a placeholder that
+        names no target field, or a reference_id placeholder with no required field,
+        which a target can leave out."""
+        problems = []
+        for where, text in (("reference_id", self.reference_id), ("name", self.name)):
+            for alternatives in _PLACEHOLDER.findall(text):
+                names = alternatives.split("|")
+                unknown = [n for n in names if n not in target_schema]
+                if unknown:
+                    problems.append(f"evidence_set.{where} names {', '.join(unknown)}, "
+                                    "which target_schema does not declare")
+                elif where == "reference_id" and not any(target_schema[n].required for n in names):
+                    problems.append(f"evidence_set.reference_id placeholder {{{alternatives}}} "
+                                    "needs a required target field")
+        return problems
+
+    def for_target(self, values: Mapping[str, Any]) -> Optional["EvidenceSet"]:
+        """This set with its placeholders filled from one target's values, or None when
+        the target can't name it: a field it names holds a ${env:} reference (a set's
+        identity is written in the manifest, so every reader of the manifest names the
+        same set as the run), or a placeholder has no value (none, blank, or for
+        reference_id no letter or digit)."""
+        named = {n for text in (self.reference_id, self.name)
+                 for alternatives in _PLACEHOLDER.findall(text) for n in alternatives.split("|")}
+        if any(is_env_ref_attempt(values.get(n)) or is_partial_env_ref(values.get(n)) for n in named):
+            return None
+
+        def fill(text: str, part) -> Optional[str]:
+            missing = False
+
+            def one(m: "re.Match[str]") -> str:
+                nonlocal missing
+                for name in m.group(1).split("|"):
+                    value = part(str(values.get(name) or "").strip())
+                    if value:
+                        return value
+                missing = True
+                return ""
+            filled = _PLACEHOLDER.sub(one, text)
+            return None if missing else filled
+
+        reference_id = fill(self.reference_id, _reference_part)
+        name = fill(self.name, lambda v: v)
+        if reference_id is None or name is None:
+            return None
+        return replace(self, reference_id=reference_id, name=name)
 
 
 @dataclass
@@ -237,6 +309,29 @@ class Fetcher:
     @property
     def entry_path(self) -> Path:
         return self.path / self.runtime_entry
+
+    def evidence_set_for(self, target: Optional[Mapping[str, Any]]) -> Optional[EvidenceSet]:
+        """The evidence set this target's evidence goes to: the fetcher's set, or for a
+        per-target set the one the target's values (target_schema defaults filled in)
+        give. None when the fetcher has no set or the target cannot fill it."""
+        es = self.evidence_set
+        if es is None or not es.per_target:
+            return es
+        values = {n: f.default for n, f in self.target_schema.items() if f.default is not None}
+        values.update(target or {})
+        return es.for_target(values)
+
+    @property
+    def per_target_sets(self) -> bool:
+        """True when each target's evidence goes to its own set (see EvidenceSet)."""
+        return self.evidence_set is not None and self.evidence_set.per_target
+
+    @property
+    def script_set(self) -> Optional[EvidenceSet]:
+        """The one set the scripts sync attaches this fetcher's code to. A per-target
+        fetcher has none: its sets come from a manifest's targets, which that sync
+        does not read."""
+        return None if self.per_target_sets else self.evidence_set
 
     @property
     def is_comparator(self) -> bool:

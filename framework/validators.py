@@ -17,6 +17,7 @@ import yaml
 from framework import yaml_io
 from framework.config_loader import load_valid_yaml, schema_validator
 from framework.contract import Fetcher, Validator
+from framework.targets import entry_evidence_sets
 
 
 def _parse_validator(data: dict, path: Path) -> Validator:
@@ -81,8 +82,8 @@ def manifest_reference_ids(
     for entry in (manifest.get("run") or {}).get("fetchers") or []:
         name = entry.get("use") if isinstance(entry, dict) else None
         fetcher = fetchers.get(name) if name else None
-        if fetcher and fetcher.evidence_set and (include_pipeline or not fetcher.is_pipeline):
-            refs.add(fetcher.evidence_set.reference_id)
+        if fetcher and (include_pipeline or not fetcher.is_pipeline):
+            refs.update(es.reference_id for es in entry_evidence_sets(entry, fetcher))
     return refs
 
 
@@ -145,15 +146,16 @@ def manifest_tracked_sets(manifest: dict, fetchers: Dict[str, Fetcher],
     for entry in (manifest.get("run") or {}).get("fetchers") or []:
         name = entry.get("use") if isinstance(entry, dict) else None
         fetcher = fetchers.get(name) if name else None
-        if not fetcher or not fetcher.evidence_set or fetcher.is_pipeline:
+        if not fetcher or fetcher.is_pipeline:
             continue
-        ref = fetcher.evidence_set.reference_id
-        if refs is not None and ref not in refs:
-            continue
-        for v in tracked_for(entry, ref, validators):
-            sets = out.setdefault(v.key, [])
-            if ref not in sets:
-                sets.append(ref)
+        for es in entry_evidence_sets(entry, fetcher):
+            ref = es.reference_id
+            if refs is not None and ref not in refs:
+                continue
+            for v in tracked_for(entry, ref, validators):
+                sets = out.setdefault(v.key, [])
+                if ref not in sets:
+                    sets.append(ref)
     return out
 
 

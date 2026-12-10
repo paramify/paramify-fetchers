@@ -103,6 +103,35 @@ paramify describe <category>_<short_name>
 ```
 </details>
 
+### One evidence set for each target
+
+Usually all the targets of a fetcher send their evidence to the one evidence
+set. When each target collects a different thing, give each target its own set:
+put a target field in `reference_id` as `{field}`.
+
+```yaml
+evidence_set:
+  reference_id: EVD-SERVICENOW-{name}     # name is a required target field
+  name: ServiceNow {title|name}           # title if the target has one, else name
+```
+
+For a target named `priority cases`, the set is `EVD-SERVICENOW-PRIORITY-CASES`.
+In `reference_id`, the runner changes the value to upper case and changes each
+run of other characters than letters and digits to one hyphen. In `name`, the
+runner uses the value as written. `{a|b}` uses the first of the fields that has
+a value.
+
+The loader refuses the fetcher if `supports_targets` is not `true`, if the
+fetcher feeds a pipeline (a pipeline reads one set), if a placeholder is not a
+`target_schema` field, or if a `reference_id` placeholder has no required field.
+The runner refuses a target that cannot fill the set. A field in the set must
+have its value written in the manifest, not read from `${env:VAR}`, so that every
+tool that reads the manifest finds the same set.
+The target's value is then the identity of the set: if a user changes it, the
+evidence goes to a new set. Say this in the field's description. The
+[ServiceNow Scripted REST fetcher](../fetchers/servicenow/scripted_rest/fetcher.yaml)
+is an example.
+
 ### The `description` and `instructions` text
 
 Paramify shows both as plain text. Line breaks come through, but markdown and

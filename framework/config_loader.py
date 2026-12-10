@@ -176,6 +176,21 @@ def _parse_secrets(raw) -> list:
     ]
 
 
+def _check_per_target_set(f: Fetcher) -> None:
+    """A per-target set needs a fetcher that fans out and feeds no pipeline (a pipeline
+    reads one set), and targets that can always fill it."""
+    where = f.path / "fetcher.yaml"
+    if not f.supports_targets:
+        raise ValueError(f"{where}: evidence_set.reference_id names target fields, "
+                         "but the fetcher does not set supports_targets: true")
+    if f.is_pipeline or f.kind != "evidence":
+        raise ValueError(f"{where}: only an evidence fetcher can give each target its own "
+                         "evidence set; a pipeline reads one set")
+    problems = f.evidence_set.target_problems(f.target_schema) if f.evidence_set else []
+    if problems:
+        raise ValueError(f"{where}: " + "; ".join(problems))
+
+
 def _parse_fetcher(data: dict, path: Path) -> Fetcher:
     secrets = _parse_secrets(data.get("secrets"))
 
@@ -231,7 +246,7 @@ def _parse_fetcher(data: dict, path: Path) -> Fetcher:
         # merge in the loader.
         config_schema = {**reserved_config_schema(), **config_schema}
 
-    return Fetcher(
+    fetcher = Fetcher(
         name=data["name"],
         version=data["version"],
         description=data["description"],
@@ -256,6 +271,9 @@ def _parse_fetcher(data: dict, path: Path) -> Fetcher:
         pipeline=pipeline,
         depends_on=list(data.get("depends_on") or []),
     )
+    if fetcher.per_target_sets:
+        _check_per_target_set(fetcher)
+    return fetcher
 
 
 def discover_platforms(repo_root: Path) -> Dict[str, PlatformSpec]:
