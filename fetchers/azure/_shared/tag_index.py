@@ -30,23 +30,27 @@ def key(resource_id: Optional[str]) -> str:
     return str(resource_id or "").strip().lower().rstrip("/")
 
 
+def entry(row: dict) -> Tuple[str, Entry]:
+    """(lowercased id, (its own tags, names lowercased; its region)) for one Resource Graph row."""
+    from resource_exclusions import own_tags
+
+    tags = row.get("tags")
+    if isinstance(tags, str):
+        tags = json.loads(tags) if tags.strip() else None
+    tags = own_tags(tags) if isinstance(tags, (dict, type(None))) else {}
+    return key(row.get("id")), (tags, row.get("location") or None)
+
+
 def load_subscription(subscription_id: str, cred=None) -> Dict[str, Entry]:
     """{lowercased id: (its own tags, names lowercased; its region)} for every resource and container in it.
     `cred` reads with that credential instead of the shared DefaultAzureCredential client."""
     from azure_common import credential
-    from resource_exclusions import own_tags
     from resource_graph import query_all, resource_graph_client
 
     if cred is None and not _clients:
         _clients.append(resource_graph_client(credential()))
     client = _clients[0] if cred is None else resource_graph_client(cred)
-    held = {}
-    for row in query_all(client, subscription_id, QUERY)["rows"]:
-        tags = row.get("tags")
-        if isinstance(tags, str):
-            tags = json.loads(tags) if tags.strip() else None
-        tags = own_tags(tags) if isinstance(tags, (dict, type(None))) else {}
-        held[key(row.get("id"))] = (tags, row.get("location") or None)
+    held = dict(map(entry, query_all(client, subscription_id, QUERY)["rows"]))
     # A subscription the credential can't read comes back as no rows, not an error; its own row proves the read.
     if key(f"/subscriptions/{subscription_id}") not in held:
         raise LookupError(f"Resource Graph returned no row for subscription {subscription_id}, so it couldn't be read")
@@ -93,7 +97,24 @@ class TagIndex:
     def __init__(self, loader: Optional[Callable[[str], Dict[str, Entry]]] = None):
         self._loader = loader or load_subscription
         self._subscriptions: Dict[str, Optional[Dict[str, Entry]]] = {}
+        self._seeded: set = set()
         self.failures: List[Tuple[str, BaseException]] = []
+
+    def seed(self, subscription_id: str, rows: List[dict]) -> None:
+        """Hold a subscription's Resources rows (id, tags, location) already read, so their lookups make no read. They
+        hold no container, so a container's lookup still reads the whole subscription."""
+        sub = subscription_of(f"/subscriptions/{subscription_id}")
+        if sub in self._subscriptions:
+            return  # already read (or failed): that answer stands
+        self._subscriptions[sub] = dict(map(entry, rows))
+        self._seeded.add(sub)
+
+    def _entries_of(self, resource_id: Optional[str]) -> Optional[Dict[str, Entry]]:
+        sub = subscription_of(resource_id)
+        if sub in self._seeded and CONTAINER.match(key(resource_id)):
+            self._seeded.discard(sub)
+            del self._subscriptions[sub]
+        return self.entries(sub)
 
     def entries(self, subscription_id: Optional[str]) -> Optional[Dict[str, Entry]]:
         if not subscription_id:
@@ -108,18 +129,18 @@ class TagIndex:
 
     def held(self, resource_id: Optional[str]) -> Optional[bool]:
         """Whether the index holds this id itself; None when its subscription couldn't be read."""
-        entries = self.entries(subscription_of(resource_id))
+        entries = self._entries_of(resource_id)
         return None if entries is None else key(resource_id) in entries
 
     def tags_of(self, resource_id: Optional[str]) -> Optional[dict]:
-        entries = self.entries(subscription_of(resource_id))
+        entries = self._entries_of(resource_id)
         if entries is None:
             return None
         return next((entries[k][0] for k in _lookup_keys(resource_id) if k in entries), None)
 
     def location_of(self, resource_id: Optional[str]) -> Optional[str]:
         """The region of the id, else of its nearest held parent; None when neither is held or readable."""
-        entries = self.entries(subscription_of(resource_id))
+        entries = self._entries_of(resource_id)
         if entries is None:
             return None
         return next((entries[k][1] for k in _lookup_keys(resource_id) if k in entries), None)
