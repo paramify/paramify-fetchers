@@ -378,6 +378,45 @@ def test_first_page_401_is_failure_not_empty(short: str, env: Path, monkeypatch:
     assert status == {"code": "auth_failed", "error": evidence["message"]}
 
 
+@pytest.mark.parametrize("short", ALL)
+def test_first_page_unreachable_is_target_unreachable_not_empty(
+    short: str, env: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fail_at: Any = "total" if short == "infra_agent_checks" else 0
+    fake = fake_for(short, fail_at=fail_at, fail_exc=requests.exceptions.ConnectionError("connection refused"))
+    code, evidence, status = run(short, fake, monkeypatch, env)
+
+    assert code == 1
+    assert evidence["status"] == "error"
+    assert "record_count" not in evidence
+    assert status == {"code": "target_unreachable", "error": evidence["message"]}
+
+
+# A first-page failure with no matching code (a 500, a body that isn't JSON)
+# is a failure with no code: nothing was collected, so it is not partial.
+@pytest.mark.parametrize("short", ALL)
+def test_first_page_500_is_failure_with_no_code(short: str, env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    fail_at: Any = "total" if short == "infra_agent_checks" else 0
+    code, evidence, status = run(short, fake_for(short, fail_at=fail_at, fail_status=500), monkeypatch, env)
+
+    assert code == 1
+    assert evidence["status"] == "error"
+    assert evidence["metadata"]["partial_failure"] is False
+    assert status == {"error": evidence["message"]}
+
+
+@pytest.mark.parametrize("short", ALL)
+def test_first_page_bad_json_is_failure_with_no_code(short: str, env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def bad_json(*_a: Any, **_k: Any) -> FakeResponse:
+        return FakeResponse(200, ValueError("Expecting value: line 1 column 1"))
+
+    code, evidence, status = run(short, bad_json, monkeypatch, env)
+
+    assert code == 1
+    assert evidence["status"] == "error"
+    assert status == {"error": evidence["message"]}
+
+
 @pytest.mark.parametrize(
     "short", ["apm_services", "incidents_list", "infra_agent_checks", "monitors_list", "agent_hosts", "containers"]
 )
