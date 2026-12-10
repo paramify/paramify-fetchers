@@ -70,10 +70,19 @@ def _three(kind, make=_res, **fields):
                                ("east", "rg-in", "regioneast"))]
 
 
+def _lifecycle(m, monkeypatch):
+    """The module that runs m's main(): m itself, or azure_rest for a fetcher on run_subscription. No .env, no real credential."""
+    monkeypatch.setenv("PYTHON_DOTENV_DISABLED", "1")
+    if not hasattr(m, "run_subscription"):
+        monkeypatch.setattr(m, "credential", lambda: object())
+        return m
+    monkeypatch.setattr(sys.modules["azure_rest"], "pinned_credential", lambda sub: object())
+    return sys.modules["azure_rest"]
+
+
 def _run(m, monkeypatch, tmp_path, patterns, filename, modules):
-    monkeypatch.setattr(m, "load_dotenv", lambda *a, **k: None)
-    monkeypatch.setattr(m, "resolve_subscription", lambda c: {"subscription_id": "s1", "subscription_source": "env"})
-    monkeypatch.setattr(m, "credential", lambda: object())
+    monkeypatch.setattr(_lifecycle(m, monkeypatch), "resolve_subscription",
+                        lambda c: {"subscription_id": "s1", "subscription_source": "env"})
     monkeypatch.setattr(m, "provider_registration_status", lambda *a: "registered")
     for module_name, attrs in modules.items():
         monkeypatch.setitem(sys.modules, module_name, ns(**attrs))
@@ -99,7 +108,7 @@ def _refuse(monkeypatch, m, operation):
                 return default
             return super().guard(op, fn, default)
 
-    monkeypatch.setattr(m, "Collector", Refusing)
+    monkeypatch.setattr(sys.modules["azure_rest"] if hasattr(m, "run_subscription") else m, "Collector", Refusing)
 
 
 def _names(records) -> list:

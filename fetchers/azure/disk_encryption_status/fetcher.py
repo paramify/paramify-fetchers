@@ -14,35 +14,25 @@ an unattached disk still holds the data of whatever VM it was detached from.
 """
 
 import logging
-import os
 import sys
 from pathlib import Path
-
-from dotenv import load_dotenv
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parent / "_shared"))
 from azure_common import (  # noqa: E402
     NOT_REGISTERED,
-    REGISTRATION_UNKNOWN,
     Collector,
     arm_client_kwargs,
-    build_payload,
-    classify_failure_code,
     coverage_percentage,
-    credential,
-    failure_reason,
     model_attr,
     provider_registration_status,
-    report_failure,
-    resolve_subscription,
     resource_group_from_id,
-    sanitize_for_filename,
-    write_evidence,
 )
+from azure_rest import run_subscription  # noqa: E402
 from resource_exclusions import ResourceExclusions  # noqa: E402
 
-logger = logging.getLogger("azure_disk_encryption_status")
+NAME = "azure_disk_encryption_status"
+logger = logging.getLogger(NAME)
 
 # encryption.type (the EncryptionType enum): "…PlatformKey" is the Microsoft-managed
 # default, the other two involve a customer-managed key held in a disk encryption set,
@@ -274,33 +264,26 @@ def collect_disks(subscription_id, cred, collector: Collector, exclusions: Resou
     return sorted(disks, key=lambda r: r.get("id") or "")
 
 
-def collect_subscription(subscription_id, cred, collector: Collector) -> tuple:
-    """Provider registration, then the disks: this subscription's results and summary."""
-    disks: list[dict] | None = None
+def collect_subscription(client, subscription_id: str, collector: Collector) -> tuple:
+    """Provider registration, then the disks: this subscription's results and summary.
+
+    run_subscription calls it only once it has a subscription and a credential; the
+    compute and resource clients are built from that credential (client.cred)."""
+    cred = client.cred
     exclusions = ResourceExclusions.from_env()
     excluded: list[dict] = []
-    registration = REGISTRATION_UNKNOWN
-    if subscription_id and cred is not None:
-        # Asked BEFORE the list call, so a zero-disk result is legible: Azure returns
-        # an empty list rather than an error for an unregistered provider.
-        registration = provider_registration_status(
-            collector, subscription_id, cred, "Microsoft.Compute"
+    # Asked BEFORE the list call, so a zero-disk result is legible: Azure returns
+    # an empty list rather than an error for an unregistered provider.
+    registration = provider_registration_status(
+        collector, subscription_id, cred, "Microsoft.Compute"
+    )
+    if registration == NOT_REGISTERED:
+        logger.warning(
+            "Microsoft.Compute is not registered on subscription %s — no managed "
+            "disks in use; reporting status not_registered",
+            subscription_id,
         )
-        if registration == NOT_REGISTERED:
-            logger.warning(
-                "Microsoft.Compute is not registered on subscription %s — no managed "
-                "disks in use; reporting status not_registered",
-                subscription_id,
-            )
-        disks = collect_disks(subscription_id, cred, collector, exclusions, excluded)
-    elif not subscription_id:
-        collector.record(
-            "resolve_subscription",
-            RuntimeError(
-                "no subscription id (set AZURE_SUBSCRIPTION_ID or configure an "
-                "ambient Azure credential that can list subscriptions)"
-            ),
-        )
+    disks = collect_disks(subscription_id, cred, collector, exclusions, excluded)
 
     exclusions.record_invalid(collector)
     listed = disks is not None
@@ -323,44 +306,7 @@ def collect_subscription(subscription_id, cred, collector: Collector) -> tuple:
 
 
 def main() -> int:
-    logging.basicConfig(
-        level=os.environ.get("LOG_LEVEL", "INFO"),
-        format="%(asctime)s %(levelname)s %(name)s %(message)s",
-    )
-    # The azure-* SDKs log every request and response header at INFO, which would bury
-    # this fetcher's lines in the runner's stderr tail. Warnings still come through.
-    logging.getLogger("azure").setLevel(logging.WARNING)
-    load_dotenv()
-
-    output_dir = Path(os.environ.get("EVIDENCE_DIR", "./evidence"))
-    collector = Collector(logger)
-
-    sub = resolve_subscription(collector)
-    subscription_id = sub["subscription_id"]
-    cred = collector.guard("azure.identity.DefaultAzureCredential", credential)
-
-    results, summary = collect_subscription(subscription_id, cred, collector)
-    evidence = build_payload(
-        subscription_id=subscription_id,
-        subscription_source=sub["subscription_source"],
-        collector=collector,
-        results=results,
-        summary=summary,
-    )
-
-    filename = (
-        f"azure_disk_encryption_status_"
-        f"{sanitize_for_filename(subscription_id or 'unknown')}.json"
-    )
-    path = write_evidence(output_dir, filename, evidence)
-
-    if not collector.ok:
-        report_failure(
-            failure_reason(collector.failures), classify_failure_code(collector.failures)
-        )
-        return 1
-    logger.info("Evidence saved to %s", path)
-    return 0
+    return run_subscription(fetcher=NAME, logger=logger, collect=collect_subscription)
 
 
 if __name__ == "__main__":
