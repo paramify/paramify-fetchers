@@ -11,6 +11,15 @@ Ported from prowler/providers/azure/services/sqlserver/sqlserver_service.py
 `administrator_type == "ActiveDirectory"`) are its checks' own. The two firewall
 exposures are flagged separately, being different findings: 0.0.0.0-0.0.0.0 admits
 every Azure tenant's compute, 0.0.0.0-255.255.255.255 every routable address.
+
+Inherited rules (shared code; see each module):
+- azure_rest.run_subscription: no subscription or credential means nothing is read, empty results and summary, and
+  a recorded failure; an AZURE_TARGET_SUBSCRIPTION_ONLY other than true/false stops the run before any read, with no
+  evidence file.
+- azure_common.Collector: every failed read is listed in metadata.api_failures and sets partial_failure; the run then
+  exits 1 with that reason and code (classify_failure_code) in the status file.
+- azure_common.provider_registration_status: a failed lookup is recorded and reads "unknown".
+- resource_exclusions: an invalid pattern is a recorded failure; an unread list leaves the in-scope counts null.
 """
 
 import logging
@@ -461,10 +470,7 @@ def collect_sql_servers(subscription_id, cred, collector: Collector, exclusions=
 
 
 def collect_subscription(client, subscription_id: str, collector: Collector) -> tuple:
-    """Provider registration, then the servers: this subscription's results and summary.
-
-    run_subscription calls it only once it has a subscription and a credential; the SQL
-    and resource clients are built from that credential (client.cred)."""
+    """Provider registration, then the servers, as (results, summary); SDK clients use the runner's credential, client.cred."""
     cred = client.cred
     exclusions = ResourceExclusions.from_env()
     exclusions.record_invalid(collector)

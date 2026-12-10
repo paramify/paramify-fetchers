@@ -150,6 +150,9 @@ set.
     `https://github.com/paramify/paramify-fetchers/blob/main/<tree>/<category>/<short_name>/<entry>`,
     where `<tree>` is `fetchers` or `comparators` — alone on its line, so a
     reader of the evidence set in Paramify can open the code.
+  - **Shared code:** (optional, only when the entry reaches shared modules)
+    one `- ` line per shared file the entry imports, directly or not: its URL
+    on GitHub, ` — `, and what it does for this fetcher.
   - **Access:** the role or permission it needs, then any optional access and
     what reads as unknown without it ("Optional: …; without it, …"). Leave out
     how it signs in.

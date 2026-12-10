@@ -10,6 +10,15 @@ Ported from prowler/providers/azure/services/sqlserver/sqlserver_service.py
 `.state`, not Prowler's `.status` (absent there — every database would read as
 unknown), and the protector name is passed POSITIONALLY because 4.0.0 renamed
 `transparent_data_encryption_name` to `tde_name`.
+
+Inherited rules (shared code; see each module):
+- azure_rest.run_subscription: no subscription or credential means nothing is read, empty results and summary, and
+  a recorded failure; an AZURE_TARGET_SUBSCRIPTION_ONLY other than true/false stops the run before any read, with no
+  evidence file.
+- azure_common.Collector: every failed read is listed in metadata.api_failures and sets partial_failure; the run then
+  exits 1 with that reason and code (classify_failure_code) in the status file.
+- azure_common.provider_registration_status: a failed lookup is recorded and reads "unknown".
+- resource_exclusions: an invalid pattern is a recorded failure; an unread list leaves the in-scope counts null.
 """
 
 import logging
@@ -317,10 +326,7 @@ def _collect_databases(client, collector: Collector, group: str, server_name: st
 
 
 def collect_subscription(client, subscription_id: str, collector: Collector) -> tuple:
-    """Provider registration, then the servers and their databases: this subscription's results and summary.
-
-    run_subscription calls it only once it has a subscription and a credential; the SQL
-    and resource clients are built from that credential (client.cred)."""
+    """Provider registration, then the servers and their databases, as (results, summary); SDK clients use the runner's credential, client.cred."""
     cred = client.cred
     exclusions = ResourceExclusions.from_env()
     exclusions.record_invalid(collector)

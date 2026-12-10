@@ -11,6 +11,15 @@ Managed disks are ALWAYS encrypted at rest, so "encrypted: true" can never fail 
 varies is `encryption.type` and whether Azure Disk Encryption (dm-crypt / BitLocker) is
 on. Attached and unattached disks are summarized SEPARATELY, as Prowler's two checks do:
 an unattached disk still holds the data of whatever VM it was detached from.
+
+Inherited rules (shared code; see each module):
+- azure_rest.run_subscription: no subscription or credential means nothing is read, empty results and summary, and
+  a recorded failure; an AZURE_TARGET_SUBSCRIPTION_ONLY other than true/false stops the run before any read, with no
+  evidence file.
+- azure_common.Collector: every failed read is listed in metadata.api_failures and sets partial_failure; the run then
+  exits 1 with that reason and code (classify_failure_code) in the status file.
+- azure_common.provider_registration_status: a failed lookup is recorded and reads "unknown".
+- resource_exclusions: an invalid pattern is a recorded failure; an unread list leaves the in-scope counts null.
 """
 
 import logging
@@ -265,10 +274,7 @@ def collect_disks(subscription_id, cred, collector: Collector, exclusions: Resou
 
 
 def collect_subscription(client, subscription_id: str, collector: Collector) -> tuple:
-    """Provider registration, then the disks: this subscription's results and summary.
-
-    run_subscription calls it only once it has a subscription and a credential; the
-    compute and resource clients are built from that credential (client.cred)."""
+    """Provider registration, then the disks, as (results, summary); SDK clients use the runner's credential, client.cred."""
     cred = client.cred
     exclusions = ResourceExclusions.from_env()
     excluded: list[dict] = []
