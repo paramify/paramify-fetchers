@@ -21,13 +21,14 @@ wrong, it should be wrong loudly here rather than quietly on someone's estate.
 from __future__ import annotations
 
 import json
-import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Dict, Iterator, List
 from urllib.parse import parse_qs, urlparse
 
 import pytest
+
+from tests.local_http import serving
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CLIENT_PATH = REPO_ROOT / "fetchers" / "crowdstrike" / "_shared" / "falcon_client.py"
@@ -168,22 +169,15 @@ def falcon() -> Iterator[Any]:
     Config.overlap = False
     BATCHES.clear()
 
-    httpd = ThreadingHTTPServer(("127.0.0.1", 0), PagingHandler)
-    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
-    thread.start()
-    try:
+    with serving(ThreadingHTTPServer(("127.0.0.1", 0), PagingHandler)) as url:
         instance = client_module.FalconClient(
-            base_url=f"http://127.0.0.1:{httpd.server_address[1]}",
+            base_url=url,
             client_id="mock-id",
             client_secret="mock-secret",
             timeout=30,
         )
         instance.authenticate()
         yield instance
-    finally:
-        httpd.shutdown()
-        httpd.server_close()
-        thread.join(timeout=5)
 
 
 def expected(total: int) -> List[str]:
@@ -403,22 +397,15 @@ class SparseMetaHandler(BaseHTTPRequestHandler):
 
 @pytest.fixture
 def sparse_falcon() -> Iterator[Any]:
-    httpd = ThreadingHTTPServer(("127.0.0.1", 0), SparseMetaHandler)
-    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
-    thread.start()
-    try:
+    with serving(ThreadingHTTPServer(("127.0.0.1", 0), SparseMetaHandler)) as url:
         instance = client_module.FalconClient(
-            base_url=f"http://127.0.0.1:{httpd.server_address[1]}",
+            base_url=url,
             client_id="mock-id",
             client_secret="mock-secret",
             timeout=30,
         )
         instance.authenticate()
         yield instance
-    finally:
-        httpd.shutdown()
-        httpd.server_close()
-        thread.join(timeout=5)
 
 
 @pytest.mark.parametrize("mode", ["no_total", "no_pagination"])

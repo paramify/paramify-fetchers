@@ -33,7 +33,7 @@ evidence_set:
   reference_id: EVD-AWS-AOAG-HEALTH
   name: AWS AOAG Health
   instructions: |
-    Script: aws/aoag_health/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/aoag_health/fetcher.py
 
     Access: Read-only AWS credentials with s3:GetObject on the configured S3 paths. The fetcher uses the ambient identity (IRSA, instance role, SSO, or env) — no long-lived keys required. No write permissions are used.
 

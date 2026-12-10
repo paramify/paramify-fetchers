@@ -9,21 +9,14 @@ fetcher's validators are a reverse lookup: registry entries whose `evidence_sets
 intersect that fetcher's `evidence_set.reference_id`. See docs/validators_guide.md.
 """
 
-import json
 from pathlib import Path
 from typing import Dict, Iterable, List, Set
 
 import yaml
-from jsonschema import Draft202012Validator
 
 from framework import yaml_io
+from framework.config_loader import load_valid_yaml, schema_validator
 from framework.contract import Fetcher, Validator
-
-
-def _load_schema(repo_root: Path) -> dict:
-    return json.loads(
-        (repo_root / "framework" / "schemas" / "validator_schema.json").read_text()
-    )
 
 
 def _parse_validator(data: dict, path: Path) -> Validator:
@@ -54,8 +47,7 @@ def discover_validators(repo_root: Path) -> Dict[str, Validator]:
     if not validators_root.is_dir():
         return {}
 
-    schema = _load_schema(repo_root)
-    validator = Draft202012Validator(schema)
+    schema = schema_validator(repo_root, "validator_schema.json")
 
     out: Dict[str, Validator] = {}
     for category_dir in sorted(validators_root.iterdir()):
@@ -64,11 +56,7 @@ def discover_validators(repo_root: Path) -> Dict[str, Validator]:
         for yaml_path in sorted(category_dir.glob("*.yaml")):
             if yaml_path.name.startswith("_") or not yaml_path.is_file():
                 continue
-            data = yaml_io.load_path(yaml_path)
-            errors = list(validator.iter_errors(data))
-            if errors:
-                detail = "\n".join(f"  {e.message}" for e in errors)
-                raise ValueError(f"{yaml_path}: schema validation failed:\n{detail}")
+            data = load_valid_yaml(yaml_path, schema)
             if data["key"] != yaml_path.stem:
                 raise ValueError(
                     f"{yaml_path}: key '{data['key']}' must equal the filename "
