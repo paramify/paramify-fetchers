@@ -153,6 +153,15 @@ aws_report_target_misconfigured() {
     FETCHER="${FETCHER:-$(_fetcher_label "$0")}" report_failure "$1" bad_config
 }
 
+# aws_report_render_failed <reason> -- the AWS calls worked, but the evidence
+# could not be built from their responses (jq failed). That is a fault in the
+# fetcher, not in AWS or the target, so the code is internal_error. A fetcher
+# renders to a temp file and calls this when jq fails; without it the run
+# leaves a truncated file and aws_finish still logs success.
+aws_report_render_failed() {
+    FETCHER="${FETCHER:-$(_fetcher_label "$0")}" report_failure "$1" internal_error
+}
+
 # aws_report_failures <count> <label-reasons> -- report a partial collection to
 # the runner: the caller's call labels, the AWS error text behind them, and a
 # classified code. Replaces a hardcoded `partial_failure` at the 80 call sites.
