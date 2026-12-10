@@ -50,7 +50,7 @@ The token's admin role needs read access to:
 
 A read-only super admin role covers all of these. A custom admin role scoped to the above resource types is more appropriate for least privilege.
 
-> Some endpoints (authenticators, certain policy types) may require specific Okta SKUs or the OIE platform. If a fetcher returns a 403 or 404 on an endpoint, verify your tenant's features and the token's admin role scope.
+> Some endpoints (authenticators, certain policy types) may require specific Okta SKUs or the OIE platform. When Okta answers that a feature isn't enabled (`E0000015`), the fetcher lists the endpoint under `features_absent` in its evidence and carries on. A 403 fails the run with `partial_failure`: give the token's admin role read access to the endpoint it names. A 404 is still read as an empty list.
 
 ## Wiring into a manifest
 
