@@ -43,4 +43,4 @@ ksis:
 evidence_set:
   reference_id: EVD-HIGH-RISK-TRAINING
   name: KnowBe4 Role Specific Training for High Risk Users
-  instructions: 'Script: knowbe4/high_risk_training/fetcher.sh. Commands executed: KnowBe4 API calls for role-specific training data'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/knowbe4/high_risk_training/fetcher.sh. Commands executed: KnowBe4 API calls for role-specific training data'

@@ -36,7 +36,7 @@ evidence_set:
   reference_id: EVD-R53-RESOLVER-DNS-SECURITY
   name: Route 53 Resolver DNS Security
   instructions: |
-    Script: aws/route53_resolver_dns_security/fetcher.sh
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/route53_resolver_dns_security/fetcher.sh
 
     Access: Read access in the region to ec2:DescribeVpcs and to route53resolver ListResolverDnssecConfigs, ListFirewallRuleGroupAssociations, ListFirewallRules, ListFirewallDomainLists and ListResolverQueryLogConfigAssociations. Without one of them the run fails and the fields that call feeds read null.
 

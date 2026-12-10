@@ -101,7 +101,7 @@ evidence_set:
   reference_id: EVD-AZURE-ALERT-RULES
   name: Azure Monitor Alert Rules
   instructions: |
-    Script: azure/alert_rules/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/alert_rules/fetcher.py
 
     Access: Reader or Monitoring Reader on the subscription. Optional: Reader on other subscriptions whose action groups the rules use; without it, those rules' verdicts read unknown.
 

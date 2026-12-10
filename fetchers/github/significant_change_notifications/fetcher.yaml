@@ -133,7 +133,7 @@ evidence_set:
   reference_id: EVD-GITHUB-SCN
   name: GitHub FedRAMP Significant Change Notifications
   instructions: >-
-    Script: github/significant_change_notifications/fetcher.py. Pull requests updated in the window, per repository, newest first over
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/github/significant_change_notifications/fetcher.py. Pull requests updated in the window, per repository, newest first over
     GraphQL; those with a ticked "Significant Change — SCN required" checkbox
     or the marker label have their Significant Change section parsed into a
     FedRAMP SCN, validated against schema 2026-06-24 and checked against

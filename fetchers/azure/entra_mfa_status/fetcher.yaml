@@ -66,7 +66,7 @@ evidence_set:
   reference_id: EVD-AZURE-ENTRA-MFA
   name: Microsoft Entra ID MFA Coverage
   instructions: |
-    Script: azure/entra_mfa_status/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/entra_mfa_status/fetcher.py
 
     Access: Microsoft Graph application permissions Directory.Read.All (or User.Read.All, RoleManagement.Read.Directory and GroupMember.Read.All), Reports.Read.All and AuditLog.Read.All.
 

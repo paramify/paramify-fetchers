@@ -32,7 +32,7 @@ evidence_set:
   reference_id: EVD-SERVICENOW-AFTER-ACTION-REPORTS
   name: ServiceNow Incident After Action Reports
   instructions: |
-    Script: servicenow/after_action_reports/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/servicenow/after_action_reports/fetcher.py
 
     Access: Network access to the ServiceNow instance and a user with read access to the Paramify ITSM scoped app's after action reports endpoint. Credentials are sent as HTTP basic auth. The fetcher never creates or modifies records.
 

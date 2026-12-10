@@ -35,7 +35,7 @@ evidence_set:
     Every container image running outside the excluded namespaces: its source registry and repository, the digests
     nodes pulled, the workloads that run it, and whether its source is approved.
   instructions: |
-    Script: kubernetes/workload_images/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/kubernetes/workload_images/fetcher.py
 
     Access: A Kubernetes identity, through a kubeconfig or the in-cluster service account, with a ClusterRole allowing list on pods. Nothing else: it reads no secrets, pulls no images, can't exec into pods and writes nothing. On AKS with Microsoft Entra ID, the kubeconfig can sign in through kubelogin.
 

@@ -142,7 +142,7 @@ evidence_set:
   reference_id: EVD-AZURE-FRONTDOOR-ORIGINS
   name: Azure Front Door Origins
   instructions: |
-    Script: azure/front_door_origins/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/front_door_origins/fetcher.py
 
     Access: Reader on the subscription. Optional: Reader on other subscriptions holding origin apps; without it, those origins read as not visible and not locked.
     Azure Government (AZURE_AUTHORITY_HOST is login.microsoftonline.us): the fetcher reads Microsoft.Cdn from management.usgovcloudapi.net at API version 2025-12-01, since Azure Government doesn't offer the public-cloud versions yet, and the evidence records the version used. That version returns no origin certificate_name_check_validation_mode or token_destination_header, so both read null there; no summary field uses them.

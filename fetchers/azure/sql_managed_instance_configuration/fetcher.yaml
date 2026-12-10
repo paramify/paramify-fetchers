@@ -100,7 +100,7 @@ evidence_set:
   reference_id: EVD-AZURE-SQLMI-CONFIG
   name: Azure SQL Managed Instance Configuration
   instructions: |
-    Script: azure/sql_managed_instance_configuration/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/sql_managed_instance_configuration/fetcher.py
 
     Access: Reader on the subscription. Reader also reads the current sensitivity labels (Microsoft lists Reader among the roles that can read a database's data classification) and the public maintenance configurations.
 
