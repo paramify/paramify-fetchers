@@ -11,7 +11,8 @@ disks; any other ARM path answers 404 and is counted as UNMODELED in the run's l
 
 `sandbox` (opt-in, never run unless named with --scenario) reads a real subscription, read-only: it needs
 AZURE_CONFIG_DIR (a private az profile) and AZURE_SUBSCRIPTION_ID, and refuses to run without either, so it
-never falls back to an ambient default subscription.
+never falls back to an ambient default subscription. AZURE_RESOURCE_INCLUSIONS (e.g. `rg:<group>`) is passed
+through too, to hold the run to one resource group.
 """
 
 from __future__ import annotations
@@ -32,7 +33,8 @@ SCENARIOS = [
     "excluded_rg", "bad_exclusion", "read_scope_strict", "read_scope_bad_value",
 ]
 EXTRA_SCENARIOS = ["sandbox"]
-PASS_ENV = ["AZURE_CONFIG_DIR", "AZURE_SUBSCRIPTION_ID"]
+REQUIRED_ENV = ["AZURE_CONFIG_DIR", "AZURE_SUBSCRIPTION_ID"]
+PASS_ENV = REQUIRED_ENV + ["AZURE_RESOURCE_INCLUSIONS"]
 VOLATILE = {"datetime"}
 
 SUB = "00000000-0000-4000-8000-000000000001"
@@ -260,7 +262,7 @@ def main(fetcher: str, scenario: str) -> int:
     calls: Dict[str, int] = {"n": 0, "unmodeled": 0}
     slept: list = []
     if scenario == "sandbox":
-        missing = [v for v in PASS_ENV if not os.environ.get(v)]
+        missing = [v for v in REQUIRED_ENV if not os.environ.get(v)]
         if missing:
             print(f"REFUSED sandbox needs {' and '.join(missing)} (a private az profile and an explicit subscription)")
             return 0
