@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import sys
 from pathlib import Path
 from typing import Any, Dict, Optional
@@ -73,9 +74,17 @@ def test_run_collect_that_raises_still_writes_evidence(env: Path) -> None:
     assert fetcher_run.run("out.json", collect, LOG) == 1
     evidence, status = outcome(env)
     assert evidence["status"] == "error"
+    assert evidence["error_code"] == "internal_error"  # nothing mapped it: the contract's code for this
     assert evidence["message"] == "KeyError: 'host_list'"
     assert evidence["metadata"] == OK
-    assert status == {"error": "KeyError: 'host_list'"}  # no code: nothing mapped it
+    assert status == {"code": "internal_error", "error": "KeyError: 'host_list'"}
+
+
+def test_run_passes_an_unknown_code_to_report_failure_which_drops_it(env: Path) -> None:
+    result = {"status": "error", "error_code": "not_a_code", "message": "boom", "metadata": OK}
+    assert fetcher_run.run("out.json", lambda: result, LOG) == 1
+    _evidence, status = outcome(env)
+    assert status == {"error": "boom"}
 
 
 def test_run_maps_an_escaped_exception_with_the_vendor_mapping(env: Path) -> None:
@@ -95,7 +104,8 @@ def test_run_maps_an_escaped_exception_with_the_vendor_mapping(env: Path) -> Non
 
 
 @pytest.mark.parametrize("value, expected", [
-    (None, "INFO"), ("debug", "DEBUG"), (" warning ", "WARNING"), ("verbose", "INFO"), ("", "INFO"),
+    (None, "INFO"), ("debug", "DEBUG"), (" warning ", "WARNING"), ("WARN", "WARN"), ("fatal", "FATAL"),
+    ("NOTSET", "NOTSET"), ("verbose", "INFO"), ("", "INFO"),
 ])
 def test_log_level_falls_back_to_info(value: Optional[str], expected: str, monkeypatch: pytest.MonkeyPatch) -> None:
     if value is None:
@@ -108,3 +118,28 @@ def test_log_level_falls_back_to_info(value: Optional[str], expected: str, monke
 def test_run_with_an_unknown_log_level_does_not_crash(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("LOG_LEVEL", "verbose")
     assert fetcher_run.run("out.json", lambda: {"status": "success", "metadata": OK}, LOG) == 0
+
+
+def test_dotenv_path_is_the_nearest_one_at_or_above_the_entry(tmp_path: Path) -> None:
+    fetcher_dir = tmp_path / "fetchers" / "datadog" / "agent_hosts"
+    fetcher_dir.mkdir(parents=True)
+    (tmp_path / ".env").write_text("A=root\n")
+    assert fetcher_run.dotenv_path(fetcher_dir) == tmp_path / ".env"
+    (tmp_path / "fetchers" / "datadog" / ".env").write_text("A=category\n")
+    assert fetcher_run.dotenv_path(fetcher_dir) == tmp_path / "fetchers" / "datadog" / ".env"
+
+
+def test_run_loads_dotenv_before_logging(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    dotenv = env / ".env"
+    dotenv.write_text("PILOT_RUN_TEST_VAR=from-dotenv\n")
+    monkeypatch.delenv("PYTHON_DOTENV_DISABLED")
+    monkeypatch.delenv("PILOT_RUN_TEST_VAR", raising=False)
+    monkeypatch.setattr(fetcher_run, "dotenv_path", lambda: dotenv)
+    seen = {}
+
+    def collect() -> Dict[str, Any]:
+        seen["var"] = os.environ.get("PILOT_RUN_TEST_VAR")
+        return {"status": "success", "metadata": OK}
+
+    assert fetcher_run.run("out.json", collect, LOG) == 0
+    assert seen["var"] == "from-dotenv"

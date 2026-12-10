@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, Optional
@@ -24,9 +25,10 @@ from dotenv import load_dotenv
 from failure_rules import exit_code, failure_code, failure_reason
 from fetcher_status import report_failure
 
-__all__ = ["run", "crash_result", "log_level"]
+__all__ = ["run", "crash_result", "dotenv_path", "log_level"]
 
-_LEVELS = frozenset({"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"})
+# Every name logging.basicConfig accepts.
+_LEVELS = frozenset({"CRITICAL", "FATAL", "ERROR", "WARN", "WARNING", "INFO", "DEBUG", "NOTSET"})
 
 
 def log_level() -> str:
@@ -35,11 +37,24 @@ def log_level() -> str:
     return level if level in _LEVELS else "INFO"
 
 
+def dotenv_path(start: Optional[Path] = None) -> Optional[Path]:
+    """The nearest .env at or above the entry script's directory: where the fetcher's own
+    load_dotenv() looked. Called from here, load_dotenv() would start from fetchers/_lib/."""
+    if start is None:
+        entry = getattr(sys.modules.get("__main__"), "__file__", None) or sys.argv[0]
+        start = Path(entry).resolve().parent
+    for directory in (start, *start.parents):
+        if (directory / ".env").is_file():
+            return directory / ".env"
+    return None
+
+
 def crash_result(error: BaseException, code: Optional[str]) -> Dict[str, Any]:
-    """The evidence for a `collect` that raised: an error, never a traceback."""
+    """The evidence for a `collect` that raised: an error, never a traceback.
+    With no code from the vendor mapping, it is the contract's `internal_error`."""
     return {
         "status": "error",
-        "error_code": code,
+        "error_code": code or "internal_error",
         "message": f"{type(error).__name__}: {error}",
         "metadata": {"partial_failure": False, "api_failures": []},
         "retrieved_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -54,8 +69,11 @@ def run(
     error_code_for: Optional[Callable[[BaseException], Optional[str]]] = None,
 ) -> int:
     """Collect, write `$EVIDENCE_DIR/<output_name>`, report any failure, return the exit code."""
+    # .env first, so a LOG_LEVEL set there applies.
+    env_file = dotenv_path()
+    if env_file:
+        load_dotenv(env_file)
     logging.basicConfig(level=log_level(), format="%(asctime)s %(levelname)s %(name)s %(message)s")
-    load_dotenv()
 
     output_dir = Path(os.environ.get("EVIDENCE_DIR", "./evidence"))
     output_dir.mkdir(parents=True, exist_ok=True)
