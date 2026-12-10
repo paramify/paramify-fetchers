@@ -123,10 +123,11 @@ def user_record(user: Dict[str, Any], credentials: Optional[List[Dict[str, Any]]
     privileged = None if held_admin is None or held_realm is None else bool(held_admin or held_realm)
     created = user.get("createdTimestamp")
     inactive = None
-    # Unknown, not guessed, when the sign-in history isn't shown to cover the window or the account's age is unknown.
-    if history and user.get("enabled") and created:
+    if user.get("enabled") and created:
         older = datetime.fromtimestamp(created / 1000, tz=timezone.utc) < window_start
-        inactive = bool(older and not last_sign_in)
+        # Accounts younger than the window cannot have been inactive for its full duration.
+        if not older or history:
+            inactive = bool(older and not last_sign_in)
     return {
         "id": user.get("id"),
         "username": user.get("username"),
@@ -194,7 +195,7 @@ def summarize(records: Optional[List[Dict[str, Any]]], privileged_realm_roles: L
         "inactive_days": inactive_days,
         "sign_in_history_covers_window": history,
         "enabled_users_age_unknown": c(lambda r: not r["created"], pool=enabled),
-        "enabled_users_inactive": c(lambda r: r["inactive"], ("inactive",), enabled) if history else None,
+        "enabled_users_inactive": c(lambda r: r["inactive"], ("inactive",), enabled) if history or enabled else None,
     }
 
 

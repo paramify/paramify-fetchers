@@ -1,5 +1,5 @@
 name: keycloak_users_and_roles
-version: 0.1.0
+version: 0.1.1
 description: >-
   Lists every Keycloak user with their enabled state, authenticators, groups, effective roles and recent sign-ins, and counts privileged users, users without a second factor and inactive accounts.
 category: keycloak
@@ -90,4 +90,4 @@ evidence_set:
     - inactive_days — Days without a stored sign-in after which an enabled account is inactive
     - sign_in_history_covers_window — True if successful sign-ins (LOGIN) are stored, kept for at least inactive_days, and at least one stored event is older than the window, so the history reaches back across it; false if they are not stored or expire sooner; null if no stored event is older than the window (storage may have started or been cleared inside it), or the event settings or sign-ins could not be read
     - enabled_users_age_unknown — Number of enabled users with no creation time recorded, whose inactivity is left unknown
-    - enabled_users_inactive — Number of enabled users created before the window with no stored sign-in in it; null unless sign_in_history_covers_window is true and every enabled user's creation time is known
+    - enabled_users_inactive — Number of enabled users created before the window with no stored sign-in in it; zero when the nonempty enabled population all have known creation times within the window; otherwise null unless sign_in_history_covers_window is true and every enabled user's creation time is known
