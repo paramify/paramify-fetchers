@@ -245,8 +245,11 @@ def env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
 
 def run(short: str, fake: Callable[..., FakeResponse], monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     module = load(short)
-    # main() reads a .env file; keep the test off the working tree.
-    monkeypatch.setattr(module, "load_dotenv", lambda *a, **k: None)
+    # main() reads a .env file; keep the test off the working tree. Fetchers on
+    # fetcher_run.run() load it there; the others still call load_dotenv themselves.
+    monkeypatch.setenv("PYTHON_DOTENV_DISABLED", "1")
+    if hasattr(module, "load_dotenv"):
+        monkeypatch.setattr(module, "load_dotenv", lambda *a, **k: None)
     monkeypatch.setattr(datadog_paging.requests, "request", fake)
     code = module.main()
     evidence = json.loads((tmp_path / f"datadog_{short}.json").read_text())

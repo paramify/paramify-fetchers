@@ -7,17 +7,13 @@ including image, state, host/node, and Kubernetes metadata. Pairs with datadog_a
 (nodes) to provide a complete two-layer inventory: nodes → containers.
 """
 
-import json
 import logging
-import os
 import sys
 from collections import Counter
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from dotenv import load_dotenv
-
-# The shared failure-reporting helper lives in fetchers/_lib/ — the same import
+# The shared run step (fetcher_run) lives in fetchers/_lib/ — the same import
 # mechanism as a category `_shared` module, one directory up.
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parents[1] / "_lib"))
@@ -34,7 +30,7 @@ from datadog_paging import (  # noqa: E402
     walk,
     with_paging_status,
 )
-from fetcher_status import report_failure  # noqa: E402
+from fetcher_run import run  # noqa: E402
 
 logger = logging.getLogger("datadog_containers")
 
@@ -178,29 +174,7 @@ def get_containers() -> Dict[str, Any]:
 
 
 def main() -> int:
-    logging.basicConfig(
-        level=os.environ.get("LOG_LEVEL", "INFO"),
-        format="%(asctime)s %(levelname)s %(name)s %(message)s",
-    )
-    load_dotenv()
-
-    output_dir = Path(os.environ.get("EVIDENCE_DIR", "./evidence"))
-    output_dir.mkdir(parents=True, exist_ok=True)
-
-    result = get_containers()
-
-    output_json = output_dir / "datadog_containers.json"
-    with open(output_json, "w") as f:
-        json.dump(result, f, indent=2, default=str)
-
-    logger.info("Evidence saved to %s", output_json)
-
-    # Last line on stderr wins: the runner reads its tail into the envelope's metadata.error.
-    if result.get("status") not in {"success", "partial_or_empty"}:
-        reason = result.get("message", "unknown error")
-        report_failure(reason, result.get("error_code"))
-        return 1
-    return 0
+    return run("datadog_containers.json", get_containers, logger)
 
 
 if __name__ == "__main__":

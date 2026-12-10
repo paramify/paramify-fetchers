@@ -5,18 +5,14 @@ DataDog Monitors Retrieval
 Purpose: Retrieve monitor configurations to prove persistent alerting is defined for infrastructure and security events.
 """
 
-import json
 import logging
-import os
 import re
 import sys
 from collections import Counter
 from pathlib import Path
 from typing import Any, Dict, List
 
-from dotenv import load_dotenv
-
-# The shared failure-reporting helper lives in fetchers/_lib/ — the same import
+# The shared run step (fetcher_run) lives in fetchers/_lib/ — the same import
 # mechanism as a category `_shared` module, one directory up.
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parents[1] / "_lib"))
@@ -31,7 +27,7 @@ from datadog_paging import (  # noqa: E402
     paginate_page_number,
     with_paging_status,
 )
-from fetcher_status import report_failure  # noqa: E402
+from fetcher_run import run  # noqa: E402
 
 logger = logging.getLogger("datadog_monitors_list")
 
@@ -139,29 +135,7 @@ def get_monitors_list() -> Dict[str, Any]:
 
 
 def main() -> int:
-    logging.basicConfig(
-        level=os.environ.get("LOG_LEVEL", "INFO"),
-        format="%(asctime)s %(levelname)s %(name)s %(message)s",
-    )
-    load_dotenv()
-
-    output_dir = Path(os.environ.get("EVIDENCE_DIR", "./evidence"))
-    output_dir.mkdir(parents=True, exist_ok=True)
-
-    result = get_monitors_list()
-
-    output_json = output_dir / "datadog_monitors_list.json"
-    with open(output_json, "w") as f:
-        json.dump(result, f, indent=2, default=str)
-
-    logger.info("Evidence saved to %s", output_json)
-
-    # Last line on stderr wins: the runner reads its tail into the envelope's metadata.error.
-    if result.get("status") not in {"success", "partial_or_empty"}:
-        reason = result.get("message", "unknown error")
-        report_failure(reason, result.get("error_code"))
-        return 1
-    return 0
+    return run("datadog_monitors_list.json", get_monitors_list, logger)
 
 
 if __name__ == "__main__":
