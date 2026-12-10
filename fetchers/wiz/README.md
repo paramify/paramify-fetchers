@@ -10,7 +10,7 @@ mutation.
 
 | Fetcher | Evidence | Wiz scopes |
 |---|---|---|
-| `wiz_scan_coverage` | Cloud accounts Wiz is connected to, their status and last scan time, connector status, open system health issues | `read:cloud_accounts`, `read:connectors`, `read:system_health_issues` |
+| `wiz_scan_coverage` | Cloud accounts Wiz is connected to, their status and last scan time, connector status, open system health issues, and which of the connectors named in `WIZ_EXPECTED_CONNECTORS` are missing or unhealthy | `read:cloud_accounts`, `read:connectors`, `read:system_health_issues` |
 | `wiz_posture_issues` | Open cloud-configuration / toxic-combination issues by severity and age, ticket linkage, resolved in window | `read:issues` |
 | `wiz_infrastructure_vulnerabilities` | Open vulnerability findings on hosts and other non-container assets | `read:vulnerabilities` |
 | `wiz_container_vulnerabilities` | Open vulnerability findings on container images and containers | `read:vulnerabilities` |

@@ -1,5 +1,5 @@
 name: wiz_scan_coverage
-version: 0.1.0
+version: 0.2.0
 description: >-
   Lists every cloud account Wiz is connected to with its connection status and
   last scan time, plus Wiz connector status, so an assessor can see Wiz
@@ -60,6 +60,16 @@ config_schema:
     env: WIZ_STALE_SCAN_DAYS
     default: 7
     description: Days since last scan before an account is listed as stale.
+  expected_connectors:
+    type: string
+    required: false
+    env: WIZ_EXPECTED_CONNECTORS
+    description: >-
+      The Wiz connectors that must be enabled and healthy (CONNECTED or INITIAL_SCANNING), as comma-separated
+      case-insensitive glob patterns on the connector name, such as "Production AWS,ECR *,Okta*". List the
+      connectors that cover your authorization boundary. A pattern matched only by a disabled or unhealthy
+      connector counts as missing, like one that was removed or renamed. There is no default: while it is
+      unset, expected_connectors_missing is null. It is also null when the connectors could not be read.
 
 evidence_set:
   reference_id: EVD-WIZ-SCAN-COVERAGE
@@ -69,7 +79,8 @@ evidence_set:
     only service account (scopes read:cloud_accounts, read:connectors) and pages
     the cloudAccounts and connectors GraphQL connections. Summarizes accounts by
     provider and status, accounts not CONNECTED, accounts not scanned within the
-    stale window, and disabled connectors.
+    stale window, and disabled connectors. When WIZ_EXPECTED_CONNECTORS lists connector name patterns,
+    expected_connectors_missing counts the patterns no enabled CONNECTED or INITIAL_SCANNING connector matches.
   description: >-
     Wiz cloud account and connector coverage, evidencing that the authorization
     boundary is connected to and continuously scanned by Wiz.

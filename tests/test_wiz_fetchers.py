@@ -275,6 +275,56 @@ def test_scan_coverage_empty_is_not_success(fake, tmp_path):
     assert code == 0 and ev["status"] == "partial_or_empty" and "no cloud accounts" in ev["message"]
 
 
+def _coverage_with_connectors(fake, connectors):
+    fake.pages["cloudAccounts"] = [[{"id": "a", "name": "prod", "status": "CONNECTED", "lastScannedAt": iso(0)}]]
+    fake.pages["connectors"] = [connectors]
+
+
+def test_expected_connectors_unset_is_null(fake, tmp_path):
+    _coverage_with_connectors(fake, [{"id": "k1", "name": "Cloud", "enabled": True, "status": "CONNECTED"}])
+    code, ev = run("scan_coverage", tmp_path)
+    a = ev["analysis"]
+    assert code == 0
+    assert a["expected_connectors"] is None and a["expected_connectors_missing"] is None
+    assert a["expected_connectors_missing_patterns"] is None
+
+
+def test_expected_connectors_all_healthy(fake, tmp_path, monkeypatch):
+    monkeypatch.setenv("WIZ_EXPECTED_CONNECTORS", " Cloud Prod , registry-* ")
+    _coverage_with_connectors(fake, [{"id": "k1", "name": "cloud prod", "enabled": True, "status": "CONNECTED"},
+                                     {"id": "k2", "name": "Registry-East", "enabled": True,
+                                      "status": "INITIAL_SCANNING"},
+                                     {"id": "k3", "name": "Other", "enabled": True, "status": "ERROR"}])
+    code, ev = run("scan_coverage", tmp_path)
+    a = ev["analysis"]
+    assert code == 0
+    assert a["expected_connectors"] == ["Cloud Prod", "registry-*"]
+    assert a["expected_connectors_missing"] == 0 and a["expected_connectors_missing_patterns"] == []
+
+
+def test_expected_connectors_disabled_errored_or_absent_count_as_missing(fake, tmp_path, monkeypatch):
+    monkeypatch.setenv("WIZ_EXPECTED_CONNECTORS", "Cloud,Identity,Source Control,Registry")
+    _coverage_with_connectors(fake, [{"id": "k1", "name": "Cloud", "enabled": True, "status": "CONNECTED"},
+                                     {"id": "k2", "name": "Identity", "enabled": False, "status": "CONNECTED"},
+                                     {"id": "k3", "name": "Source Control", "enabled": True, "status": "ERROR"}])
+    code, ev = run("scan_coverage", tmp_path)
+    a = ev["analysis"]
+    assert code == 0
+    assert a["expected_connectors_missing"] == 3
+    assert a["expected_connectors_missing_patterns"] == ["Identity", "Source Control", "Registry"]
+
+
+def test_expected_connectors_null_when_connectors_unread(fake, tmp_path, monkeypatch):
+    monkeypatch.setenv("WIZ_EXPECTED_CONNECTORS", "Cloud")
+    fake.pages["cloudAccounts"] = [[{"id": "a", "name": "prod", "status": "CONNECTED", "lastScannedAt": iso(0)}]]
+    fake.errors["connectors"] = "You are not authorized to perform this action"
+    code, ev = run("scan_coverage", tmp_path)
+    a = ev["analysis"]
+    assert code == 1
+    assert a["expected_connectors"] == ["Cloud"]
+    assert a["expected_connectors_missing"] is None and a["expected_connectors_missing_patterns"] is None
+
+
 # --- vulnerabilities --------------------------------------------------------
 
 

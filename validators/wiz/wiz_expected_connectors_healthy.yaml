@@ -1,0 +1,35 @@
+key: wiz_expected_connectors_healthy
+name: Wiz Expected Connectors Enabled and Healthy
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  Every connector pattern named in the wiz_scan_coverage expected_connectors setting
+  (WIZ_EXPECTED_CONNECTORS) is matched by an enabled Wiz connector reporting CONNECTED or
+  INITIAL_SCANNING (expected_connectors_missing is 0), so each connector the operator lists as
+  covering the authorization boundary is present and feeding Wiz. Supports KSI-CNA-EIS. Fails while
+  the setting is unset or the connectors could not be read, since the count is then null, and fails
+  if the count appears other than exactly once. Does NOT check that the list itself is complete -
+  that is the operator's statement of the boundary - nor connectors outside it, nor cloud account
+  scan recency. Does not check whether the collection run succeeded; collection_succeeded does.
+
+# The list of connectors lives in the fetcher's configuration, not here, so this validator names no
+# tenant's connectors and holds as the list grows: it reads only the fetcher's own count of the
+# patterns left unmatched. A disabled or errored expected connector is counted as missing by the
+# fetcher, so this one rule covers removed, renamed, disabled and unhealthy alike.
+#
+# Self-guarding: an unset setting or failed read writes null, which `\d+` does not match, and a
+# renamed key matches nothing, so MATCH_COUNT EQUALS 1 fails all three. EQUALS on group 1 is safe
+# under a string comparison. Mirrors azure_appgw_expected_listeners_present.
+regex: '"expected_connectors_missing":\s*(?<expected_connectors_missing>\d+)'
+rules_summary: MATCH_COUNT EQUALS 1; MATCH_GROUP[1] EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "1" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }   # expected_connectors_missing
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-WIZ-SCAN-COVERAGE

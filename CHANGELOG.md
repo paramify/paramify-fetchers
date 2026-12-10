@@ -22,6 +22,15 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`wiz_scan_coverage` 0.2.0 checks a list of expected connectors.** The optional `expected_connectors` setting
+  (`WIZ_EXPECTED_CONNECTORS`) takes comma-separated, case-insensitive glob patterns on the connector name.
+  `analysis.expected_connectors_missing` counts the patterns that no enabled `CONNECTED` or `INITIAL_SCANNING`
+  connector matches, so a connector that was removed, renamed, disabled or errored counts as missing, and
+  `expected_connectors_missing_patterns` lists them. All three fields are null while the setting is unset; the
+  missing fields are also null when the connectors could not be read. The validator
+  `wiz_expected_connectors_healthy` (`source: community`) requires the count to be 0, so the connector list stays in
+  each workspace's config, not in the validator.
+
 - **`aws_s3_public_access_block` 0.1.0 (beta) reads account and bucket Block Public Access.** A bucket with no configuration is counted apart from one whose flags are set to false. A bucket with no policy is not public. A policy that could not be read is unknown, and a named public bucket can be recorded as an explicit exception.
 
 - **`aws_eks_addon_currency`, `aws_eks_cluster_version_support`, `aws_eks_node_ami_currency`, and `aws_eks_update_events` 0.1.0 (beta) read how current the clusters are.** Addon currency compares each add-on to the cluster's default version. Cluster version support reads the end of standard support. Node AMI currency reads how far each node group's AMI is behind the recommended release. Update events lists recent cluster update activity. A timestamp from the AWS CLI is read with its local offset, so a date is not treated as missing.

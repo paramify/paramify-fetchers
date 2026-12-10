@@ -1,0 +1,30 @@
+validator: wiz_expected_connectors_healthy
+cases:
+  - name: none_missing
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0},"payload":{"analysis":{"connector_count":3,"expected_connectors":["Cloud*","Identity"],"expected_connectors_missing":0,"expected_connectors_missing_patterns":[]}}}'
+
+  - name: one_missing
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"analysis":{"connector_count":3,"expected_connectors":["Cloud*","Identity"],"expected_connectors_missing":1,"expected_connectors_missing_patterns":["Identity"]}}}'
+
+  - name: ten_missing
+    expect: FAIL
+    note: Guards against reading only the "1" or "0" out of a multi-digit count.
+    artifact: '{"metadata":{"exit_code":0},"payload":{"analysis":{"expected_connectors_missing":10}}}'
+
+  - name: setting_unset_null
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"analysis":{"connector_count":3,"expected_connectors":null,"expected_connectors_missing":null,"expected_connectors_missing_patterns":null}}}'
+
+  - name: key_renamed
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"analysis":{"connector_count":3,"expected_connectors":["Cloud*"],"missing_expected_connectors":0}}}'
+
+  - name: count_written_twice
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"analysis":{"expected_connectors_missing":0},"previous":{"expected_connectors_missing":0}}}'
+
+  - name: scaled_forty_expected_none_missing
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0},"payload":{"analysis":{"connector_count":120,"expected_connectors":["Connector *"],"expected_connectors_missing":0,"expected_connectors_missing_patterns":[]}}}'

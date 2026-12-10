@@ -16,7 +16,9 @@ assessment). It reports coverage; it does not decide whether coverage is
 complete, because only the customer knows which accounts are in the boundary.
 """
 
+import fnmatch
 import logging
+import os
 import sys
 from collections import Counter
 from datetime import datetime, timezone
@@ -36,6 +38,10 @@ from wiz_client import (  # type: ignore  # noqa: E402
 )
 
 logger = logging.getLogger("wiz_scan_coverage")
+
+EXPECTED_ENV = "WIZ_EXPECTED_CONNECTORS"
+# The connector statuses that count as healthy. The same allowlist the Wiz connector validators read.
+HEALTHY_CONNECTOR_STATUSES = ("CONNECTED", "INITIAL_SCANNING")
 
 ACCOUNTS_QUERY = """
 query WizCloudAccounts($first: Int, $after: String) {
@@ -63,8 +69,36 @@ query WizSystemHealthIssues {
 """
 
 
+def expected_connector_patterns(raw: Optional[str]) -> Optional[List[str]]:
+    """Comma-separated connector name globs from the setting; None when it is unset or blank."""
+    patterns = [p.strip() for p in (raw or "").split(",") if p.strip()]
+    return patterns or None
+
+
+def expected_connectors(patterns: Optional[List[str]], connectors: Optional[List[Dict[str, Any]]]) -> Dict[str, Any]:
+    """Which expected connectors have no enabled, healthy connector matching them.
+
+    A pattern is a case-insensitive glob on the connector name. It is satisfied only by a connector that is
+    enabled and in a healthy status, so an expected connector that is disabled or in ERROR counts as missing,
+    exactly like one that was removed or renamed. Every field is null while the setting is unset, and the
+    missing fields are null when the connectors were not read, so a failed read never reads as "none missing".
+    """
+    if patterns is None:
+        return {"expected_connectors": None, "expected_connectors_missing": None,
+                "expected_connectors_missing_patterns": None}
+    if connectors is None:
+        return {"expected_connectors": patterns, "expected_connectors_missing": None,
+                "expected_connectors_missing_patterns": None}
+    healthy = [(c.get("name") or "").lower() for c in connectors
+               if c.get("enabled") is True and (c.get("status") or "").upper() in HEALTHY_CONNECTOR_STATUSES]
+    missing = [p for p in patterns if not any(fnmatch.fnmatchcase(name, p.lower()) for name in healthy)]
+    return {"expected_connectors": patterns, "expected_connectors_missing": len(missing),
+            "expected_connectors_missing_patterns": missing}
+
+
 def summarize(accounts: List[Dict[str, Any]], connectors: Optional[List[Dict[str, Any]]],
-              stale_days: int, now: Optional[datetime] = None) -> Dict[str, Any]:
+              stale_days: int, now: Optional[datetime] = None,
+              expected: Optional[List[str]] = None, connectors_read: bool = True) -> Dict[str, Any]:
     now = now or datetime.now(timezone.utc)
     rows = []
     for a in accounts:
@@ -109,6 +143,7 @@ def summarize(accounts: List[Dict[str, Any]], connectors: Optional[List[Dict[str
         disabled = [c.get("name") for c in connectors if c.get("enabled") is False]
         analysis["connectors_disabled_count"] = len(disabled)
         analysis["connectors_disabled"] = disabled
+    analysis.update(expected_connectors(expected, connectors if connectors_read else None))
     return {"accounts": rows, "analysis": analysis}
 
 
@@ -118,7 +153,12 @@ def body(client: WizClient) -> Dict[str, Any]:
     raw_connectors = client.paginate("connectors", CONNECTORS_QUERY, "connectors")
     connectors = [{"id": c.get("id"), "name": c.get("name"), "enabled": c.get("enabled"),
                    "status": c.get("status")} for c in raw_connectors]
-    result = summarize(accounts, connectors, stale_days)
+    # A connectors read that failed (or was cut short) is not a connector list: the expected-connector check
+    # reports null rather than counting every expected connector as missing, or none.
+    connectors_read = not any(f.get("operation") == "connectors" for f in client.api_failures)
+    result = summarize(accounts, connectors, stale_days,
+                       expected=expected_connector_patterns(os.environ.get(EXPECTED_ENV)),
+                       connectors_read=connectors_read)
     # System health issues are Wiz's own "your scanning is degraded" signals
     # (missing permissions, failed scans). Only the count is taken here.
     health = client.graphql("systemHealthIssues", HEALTH_QUERY)
