@@ -5,6 +5,9 @@ lines that the entry isn't the whole script. A fetcher that lists them must list
 exactly the shared files tools/shared_code.py finds. A fetcher that reaches
 shared code without listing it must be in the frozen baseline; a new one can't
 be, so the baseline only shrinks as fetchers gain their lines.
+
+Regenerate the baseline (and check a reviewer's copy with diff):
+    python tools/shared_code.py --unlisted > tests/shared_code_baseline.txt
 """
 
 from __future__ import annotations
@@ -12,10 +15,9 @@ from __future__ import annotations
 import hashlib
 import sys
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Dict
 
 import pytest
-import yaml
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "tools"))
@@ -26,20 +28,7 @@ BASELINE = Path(__file__).parent / "shared_code_baseline.txt"
 BASELINE_SHA256 = "d972df7b722a4cd815cf120edf99caa54d52409ba9fd62b562f9a8f8a4282af9"
 
 
-def _fetchers() -> List[Tuple[str, Path, str]]:
-    """(category/name, entry path, instructions) for every fetcher."""
-    out = []
-    for spec_path in sorted(shared_code.FETCHERS.glob("*/*/fetcher.yaml")):
-        if any(part.startswith("_") for part in spec_path.relative_to(shared_code.FETCHERS).parts[:-1]):
-            continue
-        spec = yaml.safe_load(spec_path.read_text())
-        entry = spec_path.parent / ((spec.get("runtime") or {}).get("entry") or "fetcher.py")
-        instructions = (spec.get("evidence_set") or {}).get("instructions") or ""
-        out.append((str(spec_path.parent.relative_to(shared_code.FETCHERS)), entry, instructions))
-    return out
-
-
-FETCHERS = _fetchers()
+FETCHERS = shared_code.fetchers()
 MODULES = shared_code.shared_modules()
 
 
@@ -62,8 +51,7 @@ def test_listed_shared_code_matches_what_the_entry_reaches() -> None:
 def test_unlisted_shared_code_is_only_in_the_frozen_baseline() -> None:
     assert hashlib.sha256(BASELINE.read_bytes()).hexdigest() == BASELINE_SHA256, "shared_code_baseline.txt is frozen"
     baseline = set(BASELINE.read_text().split())
-    unlisted = {name for name, _e, instructions in FETCHERS if REACH[name] and shared_code.listed(instructions) is None}
-    new = sorted(unlisted - baseline)
+    new = sorted(set(shared_code.unlisted(FETCHERS, REACH)) - baseline)
     assert not new, f"add a Shared code: section (python tools/shared_code.py fetchers/<name>): {new}"
 
 

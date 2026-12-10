@@ -8,7 +8,10 @@ The walk follows, transitively:
   - `sibling_fetchers.load("<name>")`, which runs fetchers/azure/<name>/fetcher.py;
   - bash `source` / `.` lines whose path runs through _shared/ or _lib/.
 
-Usage: python tools/shared_code.py fetchers/datadog/agent_hosts   # prints the Shared code: lines
+Usage:
+  python tools/shared_code.py fetchers/datadog/agent_hosts   # prints the Shared code: lines
+  python tools/shared_code.py --unlisted                     # fetchers that reach shared code without listing it
+                                                             # (this output is tests/shared_code_baseline.txt)
 """
 
 from __future__ import annotations
@@ -17,7 +20,9 @@ import ast
 import re
 import sys
 from pathlib import Path
-from typing import Dict, Iterable, Optional, Set
+from typing import Dict, Iterable, List, Optional, Set, Tuple
+
+import yaml
 
 REPO = Path(__file__).resolve().parent.parent
 FETCHERS = REPO / "fetchers"
@@ -107,7 +112,30 @@ def relative(paths: Iterable[Path]) -> Set[str]:
     return {str(p.resolve().relative_to(FETCHERS)) for p in paths}
 
 
+def fetchers() -> List[Tuple[str, Path, str]]:
+    """(category/name, entry path, instructions) for every fetcher."""
+    out = []
+    for spec_path in sorted(FETCHERS.glob("*/*/fetcher.yaml")):
+        if any(part.startswith("_") for part in spec_path.relative_to(FETCHERS).parts[:-1]):
+            continue
+        spec = yaml.safe_load(spec_path.read_text())
+        entry = spec_path.parent / ((spec.get("runtime") or {}).get("entry") or "fetcher.py")
+        instructions = (spec.get("evidence_set") or {}).get("instructions") or ""
+        out.append((str(spec_path.parent.relative_to(FETCHERS)), entry, instructions))
+    return out
+
+
+def unlisted(found: List[Tuple[str, Path, str]], reach: Dict[str, Set[str]]) -> List[str]:
+    """Fetchers that reach shared code but have no Shared code: section, sorted."""
+    return sorted(name for name, _entry, instructions in found if reach[name] and listed(instructions) is None)
+
+
 def main(argv: list[str]) -> int:
+    if argv[1:] == ["--unlisted"]:
+        found, modules = fetchers(), shared_modules()
+        reach = {name: relative(reached(entry, modules)) for name, entry, _ in found}
+        print("\n".join(unlisted(found, reach)))
+        return 0
     fetcher_dir = Path(argv[1]).resolve()
     entry = next(p for p in (fetcher_dir / "fetcher.py", fetcher_dir / "fetcher.sh") if p.is_file())
     print("Shared code:")
