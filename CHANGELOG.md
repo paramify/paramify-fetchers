@@ -12,6 +12,9 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`paramify_issues_past_sla` 0.1.0 (beta) counts open issues past their remediation SLA.** It reads the program's issues and compares each open issue's age to the SLA for its severity. A hand-set due date later than that SLA is counted as a mismatch. An unmapped severity is counted and does not drop the issue.
+
+
 - **`servicenow_cmdb_summary` 0.1.0 and two validators on it.** The fetcher pulls a CMDB group CI count summary
   from a ServiceNow Paramify Evidence Scripted REST endpoint and writes the JSON response as evidence: the group,
   its total CI count, whether the group membership read was partial, and the count per CI class. The full endpoint
