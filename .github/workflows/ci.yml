@@ -2,11 +2,12 @@ name: CI
 
 # The public API surface — schemas + manifest + envelope + the `paramify` CLI —
 # is the contract (CLAUDE.md). These jobs gate it:
-#   changes   — reads the diff and picks the scope (tools/ci_plan.py). A pull
-#               request that only touches fetchers, their tests and docs runs
-#               `test` on the oldest and the deployed Python, `tui` on the latest
-#               textual, and azure-sdk / oci only if their side changed. Anything
-#               else, and every push to main, runs everything.
+#   changes   — reads the diff and picks the scope (tools/ci_plan.py). Every
+#               pull request runs `test` on the oldest and the deployed Python,
+#               each as three shards. One that only touches fetchers, their tests
+#               and docs also runs `tui` on the latest textual only, and
+#               azure-sdk / oci only if their side changed. Every push to main
+#               runs everything, with `test` whole on all five Pythons.
 #   test      — every fetcher.yaml / category file validates against its JSON Schema
 #   azure-sdk — the Azure SDK operation groups the fetchers read still exist
 #   oci-sdk   — the OCI fetchers run against recorded responses (needs the oci extra)
@@ -53,7 +54,7 @@ jobs:
       azure: ${{ steps.plan.outputs.azure }}
       oci: ${{ steps.plan.outputs.oci }}
       release: ${{ steps.plan.outputs.release }}
-      pythons: ${{ steps.matrix.outputs.pythons }}
+      test: ${{ steps.matrix.outputs.test }}
       tui: ${{ steps.matrix.outputs.tui }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -71,6 +72,15 @@ jobs:
       # venvs run, so keep it in step with the Dockerfile's FROM and
       # Dockerfile.wolfi's python-3.14 package.
       #
+      # test rows: a pull request, whatever its scope, runs 3.11 and 3.14, each
+      # as TEST_SHARDS jobs of about equal recorded run time (--shard with
+      # tests/shard_durations.json). A push to main runs all five Pythons, whole,
+      # so 3.12, 3.13 and 3.15 are tested at the latest on merge. Main is not
+      # sharded: fifteen test jobs plus the six tui shards and the other jobs
+      # would ask for more than the 20 jobs the org can run at once, and every
+      # open pull request would wait behind it. The 3.14 row on main records
+      # the durations again; see the test job for how to refresh the file.
+      #
       # tui rows: the lowest textual the tui extra allows and the newest it
       # resolves to, so a textual release that breaks the console fails here
       # first. Each is paired with one end of the Python range, since no other
@@ -87,16 +97,31 @@ jobs:
         id: matrix
         env:
           SCOPE: ${{ steps.plan.outputs.scope }}
+          EVENT: ${{ github.event_name }}
+          TEST_SHARDS: 3
           TUI_SHARDS: 3
         run: |
           set -euo pipefail
           lowest='"textual":"lowest","python-version":"3.11","pin":"textual==8.0.0","pytest-args":"--deselect tests/test_tui_snapshots.py"'
           latest='"textual":"latest","python-version":"3.14","pin":"textual>=8,<9","pytest-args":""'
+          rows=()
+          if [ "$EVENT" = pull_request ]; then
+            for py in 3.11 3.14; do
+              for i in $(seq 1 "$TEST_SHARDS"); do
+                rows+=("{\"python-version\":\"$py\",\"shard\":\"$i/$TEST_SHARDS\",\"pytest-args\":\"--shard $i/$TEST_SHARDS --shard-durations tests/shard_durations.json\"}")
+              done
+            done
+          else
+            for py in 3.11 3.12 3.13 3.14 3.15; do
+              args=""
+              if [ "$py" = 3.14 ]; then args="--store-shard-durations tests/shard_durations.json"; fi
+              rows+=("{\"python-version\":\"$py\",\"shard\":\"\",\"pytest-args\":\"$args\"}")
+            done
+          fi
+          (IFS=,; echo "test=[${rows[*]}]") >> "$GITHUB_OUTPUT"
           if [ "$SCOPE" = fetchers ]; then
-            echo 'pythons=["3.11","3.14"]' >> "$GITHUB_OUTPUT"
             textuals=("$latest")
           else
-            echo 'pythons=["3.11","3.12","3.13","3.14","3.15"]' >> "$GITHUB_OUTPUT"
             textuals=("$lowest" "$latest")
           fi
           rows=()
@@ -139,15 +164,15 @@ jobs:
         run: mypy framework/
 
   test:
-    name: test (py ${{ matrix.python-version }})
+    name: test (py ${{ matrix.python-version }}${{ matrix.shard && format(', {0}', matrix.shard) || '' }})
     needs: changes
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        # Five Pythons, or the oldest and the deployed one for a fetcher-only
-        # pull request. The lists are in the `changes` job.
-        python-version: ${{ fromJSON(needs.changes.outputs.pythons) }}
+        # Five whole rows on main. On a pull request, the oldest and the deployed
+        # Python, each split into shards. The rows are in the `changes` job.
+        include: ${{ fromJSON(needs.changes.outputs.test) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -170,6 +195,21 @@ jobs:
       # the deployed Python. Here it ran five more times and took about half of
       # each row. Keep these three in step with that job's pytest step.
       #
+      # A pull request's shards are about equal in recorded run time: --shard, as
+      # in the tui job, weighted by tests/shard_durations.json (--shard-durations
+      # in tests/conftest.py). The file has each module's time and each test of
+      # 1s or more; a test it does not know counts as the mean, so it can lag
+      # behind the suite. Every shard still collects the whole suite, which sets
+      # a floor on how short a shard can be: the step below keeps that near 5
+      # seconds, against 30 without it.
+      #
+      # The 3.14 row on main records a fresh file (--store-shard-durations) and
+      # uploads it as the `test-durations` artifact. Refresh the committed file
+      # when the shards' times drift apart, from the latest run on main (gh will
+      # not overwrite a file, hence the move):
+      #   gh run download <run-id> -n test-durations -D /tmp/durations
+      #   mv /tmp/durations/shard_durations.json tests/
+      #
       # On a fresh checkout pytest must rewrite the asserts of every test module
       # before it can import it, and with `-n auto` each worker does all of them
       # at once: about three quarters of the 20 to 40 seconds a row spent before
@@ -187,6 +227,13 @@ jobs:
           pytest -q -n auto
           --ignore-glob='tests/test_tui_*.py'
           --ignore=tests/test_manifest_autosave.py --ignore=tests/test_target_editor.py
+          ${{ matrix.pytest-args }}
+      - name: upload the recorded test durations
+        if: contains(matrix.pytest-args, '--store-shard-durations')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-durations
+          path: tests/shard_durations.json
 
   azure-sdk:
     name: azure-sdk (surface)
