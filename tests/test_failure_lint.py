@@ -1,0 +1,75 @@
+"""No new request-error handler ends a fetch without recording the failure.
+
+tools/failure_lint.py finds `except` blocks around API calls that only log and
+then break, continue or return nothing, so a failed call reads as "done" or
+"empty". The handlers that do this today are in a frozen baseline, each to be
+fixed or justified; a new one fails here.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
+
+import failure_lint  # noqa: E402
+
+BASELINE = Path(__file__).parent / "failure_lint_baseline.txt"
+BASELINE_SHA256 = "2a8e54fc2e0f39e8aceb596a6db965afe3536b27540ffbf7b57ce3afbcb35af7"
+
+
+def test_no_new_silent_request_handlers() -> None:
+    assert hashlib.sha256(BASELINE.read_bytes()).hexdigest() == BASELINE_SHA256, "failure_lint_baseline.txt is frozen"
+    new = sorted(set(failure_lint.all_findings()) - set(BASELINE.read_text().split()))
+    assert not new, "record the failure before leaving the handler (see tools/failure_lint.py):\n" + "\n".join(new)
+
+
+def _found(body: str, exc: str = "requests.exceptions.RequestException") -> list:
+    source = (
+        "def fetch(url):\n"
+        "    while True:\n"
+        "        try:\n"
+        "            r = get(url)\n"
+        f"        except {exc} as e:\n"
+        + "".join(f"            {line}\n" for line in body.splitlines())
+    )
+    return list(failure_lint.findings_in(source, "f.py"))
+
+
+@pytest.mark.parametrize("body", [
+    "logger.warning('page failed: %s', e)\nbreak",
+    "return []",
+    "return {}",
+    "return 0",
+    "return None",
+    "print('failed')\ncontinue",
+])
+def test_flags_a_handler_that_leaves_silently(body: str) -> None:
+    assert _found(body) == ["f.py::fetch::requests.exceptions.RequestException::1"]
+
+
+@pytest.mark.parametrize("body", [
+    "api_failures.append({'operation': 'list', 'message': str(e)})\nbreak",
+    "self.api_failures.append({'endpoint': url})\nreturn []",
+    "report_failure(str(e), 'target_unreachable')\nreturn 1",
+    "records.error = e\nbreak",
+    "raise",
+    "return error_result(str(e), now())",
+    "return {'status': 'error', 'message': str(e)}",
+])
+def test_passes_a_handler_that_records_or_raises(body: str) -> None:
+    assert _found(body) == []
+
+
+@pytest.mark.parametrize("exc", ["ValueError", "KeyError", "json.JSONDecodeError"])
+def test_ignores_handlers_that_are_not_about_requests(exc: str) -> None:
+    assert _found("return None", exc) == []
+
+
+@pytest.mark.parametrize("exc", ["Exception", "(ValueError, Exception)", "HttpResponseError", "ClientError"])
+def test_catch_all_and_vendor_errors_count_as_request_errors(exc: str) -> None:
+    assert len(_found("return []", exc)) == 1

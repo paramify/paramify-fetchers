@@ -1,0 +1,5 @@
+azure/policy_assignments/fetcher.py::_built_in_definitions::Exception::1
+okta/_shared/okta_iam_core.py::OktaAPIClient.check_endpoint_availability::Exception::1
+okta/_shared/okta_iam_core.py::OktaAPIClient.get_threat_insight_settings::Exception::1
+okta/_shared/okta_iam_core.py::OktaAPIClient.list_behaviors::Exception::1
+sentinelone/agents/fetcher.py::fetch_agents_count::requests.exceptions.RequestException::1
