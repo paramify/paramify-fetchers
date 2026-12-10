@@ -21,6 +21,9 @@ schemas and the `paramify` CLI — not the internal code.
   as a failed job. Job status lines now follow all the upload lines instead of each assessment's own.
 
 ### Added
+- **`kubernetes_falco_configuration` collects UDS Falco evidence.** Read the loaded rule configuration,
+  scheduled sensor health, and Loki and Alertmanager forwarding metrics through the cluster's
+  Kubernetes and Prometheus APIs.
 
 - **`aws_s3_public_access_block` 0.1.0 (beta) reads account and bucket Block Public Access.** A bucket with no configuration is counted apart from one whose flags are set to false. A bucket with no policy is not public. A policy that could not be read is unknown, and a named public bucket can be recorded as an explicit exception.
 
