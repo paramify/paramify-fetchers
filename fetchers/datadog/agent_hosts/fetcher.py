@@ -3,6 +3,13 @@
 DataDog Agent Hosts Retrieval
 
 Purpose: Retrieve real-time inventory of all hosts reporting via DataDog agent.
+
+Inherited rules (shared code; see each module):
+- datadog_paging: a failure on the first page is a failure with its code; a
+  failure on a later page is partial_failure, keeps the records read and nulls
+  the summary counts; a 429 is retried.
+- fetcher_run / failure_rules: exit 0 only for success or partial_or_empty with
+  an empty api_failures ledger; otherwise exit 1, with the code in the status file.
 """
 
 import json
