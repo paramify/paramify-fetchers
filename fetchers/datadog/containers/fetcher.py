@@ -78,6 +78,8 @@ def fetch_all_containers(base_url: str, headers: Dict[str, str]) -> PagedRecords
         if not isinstance(payload, dict):
             raise ValueError(f"expected a JSON object, got {type(payload).__name__}")
         data = payload.get("data") or []
+        if not isinstance(data, list):
+            raise ValueError(f"expected a list at data, got {type(data).__name__}")
         next_cursor = ((payload.get("meta") or {}).get("pagination") or {}).get("next_cursor")
         return data, (next_cursor if next_cursor and data else None)
 
