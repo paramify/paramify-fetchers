@@ -26,18 +26,17 @@ mkdir -p "$OUTPUT_DIR"
 # We do NOT pass --profile/--region; the CLI reads AWS_PROFILE / AWS_DEFAULT_REGION
 # itself. Recorded in evidence metadata only; empty = ambient.
 PROFILE="${AWS_PROFILE:-}"
-REGION="${AWS_DEFAULT_REGION:-}"
+REGION="${AWS_REGION:-${AWS_DEFAULT_REGION:-}}"
 
 OUTPUT_JSON="$OUTPUT_DIR/k8s_eks_microservice_segmentation.json"
 _FETCHER_TMP_JSON="$(mktemp -t k8s_eks_microservice_segmentation.XXXXXX.json)"
-trap 'rm -f "$_FETCHER_TMP_JSON"' EXIT
 
 log_info() { printf '%s INFO k8s_eks_microservice_segmentation %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-log_error() { printf '%s ERROR k8s_eks_microservice_segmentation %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
 
-# The shared failure path: report_failure logs the reason AND writes it to
-# $FETCHER_STATUS_FILE, so the runner reports why instead of the stderr tail.
-source "$(dirname "$0")/../../_lib/status.sh"
+# Per-run kubeconfig, the CLI error text behind each failure, and the shared
+# failure path (report_failure writes the reason to $FETCHER_STATUS_FILE).
+source "$(dirname "$0")/../_shared/eks.sh"
+trap 'rm -f "$_FETCHER_TMP_JSON"; eks_cleanup' EXIT
 
 echo '{
   "metadata": {
@@ -56,9 +55,8 @@ echo '{
   }
 }' > "$OUTPUT_JSON"
 
-clusters=$(aws eks list-clusters --query "clusters" --output json 2>&1)
-if [ $? -ne 0 ]; then
-    report_failure "Failed to list EKS clusters: $clusters"
+if ! clusters=$(eks_list_clusters); then
+    eks_report_failure "Failed to list EKS clusters" ""
     exit 1
 fi
 
@@ -75,14 +73,7 @@ error_occurred=false
 while read -r cluster_name; do
     log_info "Processing cluster $cluster_name"
 
-    if ! aws eks update-kubeconfig --name "$cluster_name" >/dev/null 2>&1; then
-        log_error "Failed to update kubeconfig for cluster $cluster_name"
-        error_occurred=true
-        continue
-    fi
-
-    if ! timeout 10s kubectl cluster-info &> /dev/null; then
-        log_error "kubectl not properly configured or cluster $cluster_name not accessible"
+    if ! eks_use_cluster "$cluster_name"; then
         error_occurred=true
         continue
     fi
@@ -92,7 +83,7 @@ while read -r cluster_name; do
     # Network policies: separate the kubectl call from the grep so a real
     # kubectl failure is recorded (grep returning "no match" is not a failure).
     if ! network_policies=$(kubectl get networkpolicies -A -o jsonpath='{range .items[*]}{.metadata.namespace}{"\t"}{.metadata.name}{"\t"}{.spec.policyTypes}{"\n"}{end}' 2>/dev/null); then
-        log_error "Failed to get network policies for cluster $cluster_name"
+        eks_record_failure "$cluster_name" "kubectl get networkpolicies" "$(eks_last_kubectl_error)"
         error_occurred=true
         continue
     fi
@@ -106,8 +97,8 @@ while read -r cluster_name; do
     if ! node_instance_ids=$(aws ec2 describe-instances \
         --filters "Name=tag:kubernetes.io/cluster/$cluster_name,Values=owned" \
         --query "Reservations[*].Instances[*].InstanceId" \
-        --output text 2>/dev/null); then
-        log_error "Failed to list node instances for cluster $cluster_name"
+        --output text 2>"$_EKS_DIR/ec2.err"); then
+        eks_record_failure "$cluster_name" "aws ec2 describe-instances (nodes)" "$(cat "$_EKS_DIR/ec2.err")"
         error_occurred=true
         continue
     fi
@@ -117,16 +108,16 @@ while read -r cluster_name; do
         sg=$(aws ec2 describe-instances \
             --instance-ids "$id" \
             --query "Reservations[*].Instances[*].SecurityGroups" \
-            --output json 2>/dev/null)
+            --output json 2>"$_EKS_DIR/ec2.err")
         if [ $? -ne 0 ]; then
-            log_error "Failed to describe node instance $id for cluster $cluster_name"
+            eks_record_failure "$cluster_name" "aws ec2 describe-instances ($id)" "$(cat "$_EKS_DIR/ec2.err")"
             error_occurred=true
         fi
         node_security_groups+="$sg"
     done
 
     if ! pod_resources=$(kubectl get pods --all-namespaces -o jsonpath='{range .items[*]}{.metadata.namespace}{"\t"}{.metadata.name}{"\t"}{.spec.containers[*].resources}{"\n"}{end}' 2>/dev/null); then
-        log_error "Failed to get pod resources for cluster $cluster_name"
+        eks_record_failure "$cluster_name" "kubectl get pods (resources)" "$(eks_last_kubectl_error)"
         error_occurred=true
         continue
     fi
@@ -148,7 +139,7 @@ while read -r cluster_name; do
         }')
 
     if ! jq --argjson cluster "$cluster_data" '.results += [$cluster]' "$OUTPUT_JSON" > "$_FETCHER_TMP_JSON"; then
-        log_error "Failed to add cluster data for $cluster_name"
+        eks_record_failure "$cluster_name" "result update" "jq could not add the cluster data to $OUTPUT_JSON"
         error_occurred=true
         continue
     fi
@@ -171,12 +162,12 @@ jq --arg total "$(echo "$clusters" | jq -r '. | length')" \
    "$OUTPUT_JSON" > "$_FETCHER_TMP_JSON" && mv "$_FETCHER_TMP_JSON" "$OUTPUT_JSON"
 
 if [ "$any_cluster_successful" = false ]; then
-    report_failure "No clusters were successfully processed" target_unreachable
+    eks_report_failure "No clusters were successfully processed" target_unreachable
     exit 1
 fi
 
 if [ "$error_occurred" = true ]; then
-    report_failure "Some clusters had processing errors" partial_failure
+    eks_report_failure "Some clusters had processing errors"
     exit 1
 fi
 

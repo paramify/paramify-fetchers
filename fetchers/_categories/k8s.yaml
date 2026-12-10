@@ -66,3 +66,8 @@ auth:
     - AWS_ROLE_SESSION_NAME
     - AWS_CONTAINER_CREDENTIALS_RELATIVE_URI
     - AWS_CONTAINER_CREDENTIALS_FULL_URI
+    # EKS Pod Identity: the agent at the FULL_URI accepts only this token.
+    - AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE
+    # The EKS pod identity webhook sets this for IRSA. The CLI v2 default is
+    # already regional; pass it through so an explicit setting still applies.
+    - AWS_STS_REGIONAL_ENDPOINTS

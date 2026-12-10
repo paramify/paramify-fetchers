@@ -26,40 +26,38 @@ mkdir -p "$OUTPUT_DIR"
 # We do NOT pass --profile/--region; the CLI reads AWS_PROFILE / AWS_DEFAULT_REGION
 # itself. Recorded in evidence metadata only; empty = ambient.
 PROFILE="${AWS_PROFILE:-}"
-REGION="${AWS_DEFAULT_REGION:-}"
+REGION="${AWS_REGION:-${AWS_DEFAULT_REGION:-}}"
 
 OUTPUT_JSON="$OUTPUT_DIR/k8s_eks_pod_inventory.json"
 _FETCHER_TMP_JSON="$(mktemp -t k8s_eks_pod_inventory.XXXXXX.json)"
-trap 'rm -f "$_FETCHER_TMP_JSON"' EXIT
 
 log_info() { printf '%s INFO k8s_eks_pod_inventory %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-log_error() { printf '%s ERROR k8s_eks_pod_inventory %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
 
-# The shared failure path: report_failure logs the reason AND writes it to
-# $FETCHER_STATUS_FILE, so the runner reports why instead of the stderr tail.
-source "$(dirname "$0")/../../_lib/status.sh"
+# Per-run kubeconfig, the CLI error text behind each failure, and the shared
+# failure path (report_failure writes the reason to $FETCHER_STATUS_FILE).
+source "$(dirname "$0")/../_shared/eks.sh"
+trap 'rm -f "$_FETCHER_TMP_JSON"; eks_cleanup' EXIT
 
 echo "[]" > "$OUTPUT_JSON"
 
-if ! clusters=$(aws eks list-clusters --query "clusters[]" --output text 2>&1); then
-    report_failure "Failed to list EKS clusters: $clusters"
+if ! clusters=$(eks_list_clusters); then
+    eks_report_failure "Failed to list EKS clusters" ""
     exit 1
 fi
 
 any_cluster_successful=false
 error_occurred=false
 
-for cluster in $clusters; do
+while read -r cluster; do
     log_info "Fetching pods for cluster $cluster"
 
-    if ! aws eks update-kubeconfig --name "$cluster" >/dev/null 2>&1; then
-        log_error "Failed to update kubeconfig for cluster $cluster"
+    if ! eks_use_cluster "$cluster"; then
         error_occurred=true
         continue
     fi
 
-    if ! pod_data=$(kubectl get pods --all-namespaces -o json 2>&1); then
-        log_error "Failed to fetch pods from cluster $cluster: $pod_data"
+    if ! pod_data=$(kubectl get pods --all-namespaces -o json 2>/dev/null); then
+        eks_record_failure "$cluster" "kubectl get pods" "$(eks_last_kubectl_error)"
         error_occurred=true
         continue
     fi
@@ -76,15 +74,15 @@ for cluster in $clusters; do
     }]')
 
     jq --argjson newData "$pod_data" '. + $newData' "$OUTPUT_JSON" > "$_FETCHER_TMP_JSON" && mv "$_FETCHER_TMP_JSON" "$OUTPUT_JSON"
-done
+done < <(echo "$clusters" | jq -r '.[]')
 
 if [ "$any_cluster_successful" = false ]; then
-    report_failure "No clusters were successfully processed"
+    eks_report_failure "No clusters were successfully processed" ""
     exit 1
 fi
 
 if [ "$error_occurred" = true ]; then
-    report_failure "Some clusters had processing errors" partial_failure
+    eks_report_failure "Some clusters had processing errors"
     exit 1
 fi
 

@@ -25,35 +25,18 @@ mkdir -p "$OUTPUT_DIR"
 # We do NOT pass --profile/--region; the CLI reads AWS_PROFILE / AWS_DEFAULT_REGION
 # itself. Recorded in evidence metadata only; empty = ambient.
 PROFILE="${AWS_PROFILE:-}"
-REGION="${AWS_DEFAULT_REGION:-}"
+REGION="${AWS_REGION:-${AWS_DEFAULT_REGION:-}}"
 
 OUTPUT_JSON="$OUTPUT_DIR/k8s_kubectl_security.json"
 _FETCHER_TMP_JSON="$(mktemp -t k8s_kubectl_security.XXXXXX.json)"
 _TMP_SUMMARY="$(mktemp -t k8s_kubectl_security_summary.XXXXXX.json)"
-trap 'rm -f "$_FETCHER_TMP_JSON" "$_TMP_SUMMARY"' EXIT
 
 log_info() { printf '%s INFO k8s_kubectl_security %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-log_error() { printf '%s ERROR k8s_kubectl_security %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
 
-# The shared failure path: report_failure logs the reason AND writes it to
-# $FETCHER_STATUS_FILE, so the runner reports why instead of the stderr tail.
-source "$(dirname "$0")/../../_lib/status.sh"
-
-check_kubectl() {
-    if ! command -v kubectl &> /dev/null; then
-        log_error "kubectl is not installed"
-        return 1
-    fi
-    if ! timeout 10s kubectl cluster-info &> /dev/null; then
-        log_error "kubectl is not properly configured or cluster is not accessible"
-        return 1
-    fi
-    if ! timeout 10s kubectl get nodes &> /dev/null; then
-        log_error "Cannot access cluster nodes"
-        return 1
-    fi
-    return 0
-}
+# Per-run kubeconfig, the CLI error text behind each failure, and the shared
+# failure path (report_failure writes the reason to $FETCHER_STATUS_FILE).
+source "$(dirname "$0")/../_shared/eks.sh"
+trap 'rm -f "$_FETCHER_TMP_JSON" "$_TMP_SUMMARY"; eks_cleanup' EXIT
 
 echo '{
   "metadata": {
@@ -77,8 +60,8 @@ echo '{
   }
 }' > "$OUTPUT_JSON"
 
-if ! clusters=$(aws eks list-clusters --query "clusters" --output json 2>/dev/null); then
-    report_failure "Failed to list EKS clusters"
+if ! clusters=$(eks_list_clusters); then
+    eks_report_failure "Failed to list EKS clusters" ""
     exit 1
 fi
 
@@ -88,34 +71,27 @@ error_occurred=false
 while read -r cluster_name; do
     log_info "Processing cluster $cluster_name"
 
-    if ! aws eks update-kubeconfig --name "$cluster_name" >/dev/null 2>&1; then
-        log_error "Failed to update kubeconfig for cluster $cluster_name"
-        error_occurred=true
-        continue
-    fi
-
-    if ! check_kubectl; then
-        log_error "kubectl configuration check failed for cluster $cluster_name"
+    if ! eks_use_cluster "$cluster_name"; then
         error_occurred=true
         continue
     fi
 
     any_cluster_successful=true
 
-    if ! pod_security_contexts=$(kubectl get pods -A -o jsonpath='{range .items[*]}{.metadata.namespace}{" "}{.metadata.name}{"\n"}{range .spec.containers[*]} container: {.name}{"\n"} securityContext: {.securityContext}{"\n"}{end}{"\n"}{end}'); then
-        log_error "Failed to retrieve pod security contexts for cluster $cluster_name"
+    if ! pod_security_contexts=$(kubectl get pods -A -o jsonpath='{range .items[*]}{.metadata.namespace}{" "}{.metadata.name}{"\n"}{range .spec.containers[*]} container: {.name}{"\n"} securityContext: {.securityContext}{"\n"}{end}{"\n"}{end}' 2>/dev/null); then
+        eks_record_failure "$cluster_name" "kubectl get pods (security contexts)" "$(eks_last_kubectl_error)"
         error_occurred=true
         continue
     fi
 
-    if ! webhook_configs=$(kubectl get validatingwebhookconfigurations -A -o yaml); then
-        log_error "Failed to retrieve webhook configurations for cluster $cluster_name"
+    if ! webhook_configs=$(kubectl get validatingwebhookconfigurations -A -o yaml 2>/dev/null); then
+        eks_record_failure "$cluster_name" "kubectl get validatingwebhookconfigurations" "$(eks_last_kubectl_error)"
         error_occurred=true
         continue
     fi
 
-    if ! network_policies=$(kubectl get networkpolicies -A -o yaml); then
-        log_error "Failed to retrieve network policies for cluster $cluster_name"
+    if ! network_policies=$(kubectl get networkpolicies -A -o yaml 2>/dev/null); then
+        eks_record_failure "$cluster_name" "kubectl get networkpolicies" "$(eks_last_kubectl_error)"
         error_occurred=true
         continue
     fi
@@ -126,8 +102,8 @@ while read -r cluster_name; do
       split("\n") as $lines |
       {
         pod: ($lines[0]),
-        container: ($lines[1] | sub("container: "; "")),
-        context: ($lines[2] | sub("securityContext: "; "") | fromjson? // {})
+        container: (($lines[1] // "") | sub("container: "; "")),
+        context: (($lines[2] // "") | sub("securityContext: "; "") | fromjson? // {})
       }' | jq -s '
       reduce .[] as $item (
         {
@@ -156,9 +132,9 @@ while read -r cluster_name; do
           if $item.context.privileged == true then .privilegedContainers += [($item.container)] end
           |
           if ($item.context.capabilities?.add // []) | length > 0 then .excessiveCapsContainers += [($item.container)] end
-        )
+        ) end
       )' > "$_TMP_SUMMARY"; then
-        log_error "Failed to process security contexts for cluster $cluster_name"
+        eks_record_failure "$cluster_name" "security context summary" "jq could not process the kubectl output"
         error_occurred=true
         continue
     fi
@@ -173,7 +149,7 @@ while read -r cluster_name; do
         "missing_context_containers": $summary[0].missingContextContainers,
         "excessive_capabilities_containers": $summary[0].excessiveCapsContainers
     }' "$OUTPUT_JSON" > "$_FETCHER_TMP_JSON"; then
-        log_error "Failed to update JSON summary for cluster $cluster_name"
+        eks_record_failure "$cluster_name" "summary update" "jq could not update $OUTPUT_JSON"
         error_occurred=true
         continue
     fi
@@ -192,7 +168,7 @@ while read -r cluster_name; do
         }')
 
     if ! jq --argjson cluster "$cluster_data" '.results += [$cluster]' "$OUTPUT_JSON" > "$_FETCHER_TMP_JSON"; then
-        log_error "Failed to add cluster data for $cluster_name"
+        eks_record_failure "$cluster_name" "result update" "jq could not add the cluster data to $OUTPUT_JSON"
         error_occurred=true
         continue
     fi
@@ -216,12 +192,12 @@ while read -r cluster_name; do
 done < <(echo "$clusters" | jq -r '.[]')
 
 if [ "$any_cluster_successful" = false ]; then
-    report_failure "No clusters were successfully processed"
+    eks_report_failure "No clusters were successfully processed" ""
     exit 1
 fi
 
 if [ "$error_occurred" = true ]; then
-    report_failure "Some clusters had processing errors" partial_failure
+    eks_report_failure "Some clusters had processing errors"
     exit 1
 fi
 
