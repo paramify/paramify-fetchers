@@ -2,3 +2,5 @@
 # of the language stats (they are output, not hand-written source).
 docs/coverage-over-time.svg linguist-generated=true
 docs/coverage-over-time-dark.svg linguist-generated=true
+# Recorded by the test job on main (--store-shard-durations); see ci.yml.
+tests/shard_durations.json linguist-generated=true
