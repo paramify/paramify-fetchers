@@ -72,7 +72,7 @@ change, run `python tools/cli_goldens.py --update`.
 ### Test shards on a pull request
 
 On a pull request, CI runs the `test` job on Python 3.11 and 3.14 only. Each
-Python runs as three shards. On `main`, the job runs on all five Pythons and
+Python runs as two shards. On `main`, the job runs on all five Pythons and
 does not use shards. The shards get about the same total run time. The run
 times come from `tests/shard_durations.json`, which has the time of each test
 module and of each test that takes 1 second or more.

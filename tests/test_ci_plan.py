@@ -109,7 +109,7 @@ def test_shared_fetcher_code_runs_both_sdk_jobs(path):
 def test_every_file_the_tui_job_runs_is_outside_the_fetcher_scope():
     """The tui job is the only one that runs these, and the fetchers scope drops a textual row."""
     workflow = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text()
-    named = set(re.findall(r"tests/test_[\w*]+\.py", workflow.split("\n  tui:\n")[1].split("\n  secrets:\n")[0]))
+    named = set(re.findall(r"tests/test_[\w*]+\.py", workflow.split("\n  tui:\n")[1].split("\n  install:\n")[0]))
     assert "tests/test_tui_*.py" in named
     for pattern in named:
         for path in REPO_ROOT.glob(pattern):

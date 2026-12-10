@@ -4,7 +4,7 @@ name: CI
 # is the contract (CLAUDE.md). These jobs gate it:
 #   changes   — reads the diff and picks the scope (tools/ci_plan.py). Every
 #               pull request runs `test` on the oldest and the deployed Python,
-#               each as three shards. One that only touches fetchers, their tests
+#               each as two shards. One that only touches fetchers, their tests
 #               and docs also runs `tui` on the latest textual only, and
 #               azure-sdk / oci only if their side changed. Every push to main
 #               runs everything, with `test` whole on all five Pythons.
@@ -13,15 +13,20 @@ name: CI
 #   oci-sdk   — the OCI fetchers run against recorded responses (needs the oci extra)
 #   release-check — only on the release PR (branch release/next): the release
 #               file is complete and consistent (tools/release.py check)
-#   smoke     — the CLI discovery surface works across all fetchers, and the
-#               demo run / validate / upload --dry-run output matches its goldens
+#   smoke     — the framework's own code passes ruff + mypy; the CLI discovery
+#               surface works across all fetchers, and the demo run / validate /
+#               upload --dry-run output matches its goldens
 #   tui       — the terminal UI on the lowest textual 8 with the oldest Python and
 #               the latest textual 8 with the deployed Python: pilot tests, SVG
 #               snapshots, the end-to-end demo flow, a 160x50 layout check, and a
 #               real pty launch. The only job that runs the TUI suite. Each
 #               textual row runs as three shards.
-#   lint      — the framework's own code passes ruff + mypy
-#   secrets   — no credentials in the tree or its full git history
+#   install   — install.sh works the way users run it; and no credentials in
+#               the tree or its full git history (gitleaks)
+# A full-scope pull request runs 14 jobs at its peak: 4 test shards, 6 tui
+# shards, smoke, install, azure-sdk and oci. Two of them fit at once under the
+# org's limit of 20 running jobs only because most finish early, so add a job
+# or a shard only with a reason. Short checks share a job for the same reason.
 #   ci-ok     — passes only if every job above passed or was skipped by `changes`.
 #               The one check to require in branch protection: the matrix rows
 #               come and go with the scope, so their names cannot be required.
@@ -76,9 +81,9 @@ jobs:
       # as TEST_SHARDS jobs of about equal recorded run time (--shard with
       # tests/shard_durations.json). A push to main runs all five Pythons, whole,
       # so 3.12, 3.13 and 3.15 are tested at the latest on merge. Main is not
-      # sharded: fifteen test jobs plus the six tui shards and the other jobs
-      # would ask for more than the 20 jobs the org can run at once, and every
-      # open pull request would wait behind it. The 3.14 row on main records
+      # sharded: ten test jobs plus the six tui shards and the other jobs would
+      # ask for more than the 20 jobs the org can run at once, and every open
+      # pull request would wait behind it. The 3.14 row on main records
       # the durations again; see the test job for how to refresh the file.
       #
       # tui rows: the lowest textual the tui extra allows and the newest it
@@ -98,7 +103,7 @@ jobs:
         env:
           SCOPE: ${{ steps.plan.outputs.scope }}
           EVENT: ${{ github.event_name }}
-          TEST_SHARDS: 3
+          TEST_SHARDS: 2
           TUI_SHARDS: 3
         run: |
           set -euo pipefail
@@ -132,36 +137,6 @@ jobs:
           done
           (IFS=,; echo "tui=[${rows[*]}]") >> "$GITHUB_OUTPUT"
           cat "$GITHUB_OUTPUT"
-
-  lint:
-    name: lint (ruff + mypy)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.12"
-      # Every job installs with uv, not pip: the same extras resolve in seconds
-      # instead of up to a minute (azure-sdk's took 55s with pip). --system puts
-      # them in the setup-python interpreter, as pip did, so ruff, mypy, pytest
-      # and `paramify` are on PATH with no venv to activate. The cache key has the
-      # Python version and pyproject.toml's hash; the suffix keeps jobs that
-      # install different extras on the same Python from sharing one entry.
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          enable-cache: true
-          cache-dependency-glob: pyproject.toml
-          cache-suffix: lint
-      - run: uv pip install --system -e ".[dev]"
-      # Framework's own code only. Ported v0.x fetchers under fetchers/ are held
-      # to the schema contract (the test job), not lint rules. `ruff format` is
-      # intentionally not gated yet.
-      - name: ruff (lint + import order)
-        run: ruff check framework/
-      # Core framework. The TUI is suppressed via a pyproject override until it
-      # gets its own typing pass (see [tool.mypy] in pyproject.toml).
-      - name: mypy (core framework)
-        run: mypy framework/
 
   test:
     name: test (py ${{ matrix.python-version }}${{ matrix.shard && format(', {0}', matrix.shard) || '' }})
@@ -315,7 +290,7 @@ jobs:
         run: python tools/oci_schema_check.py
 
   smoke:
-    name: smoke (CLI discovery)
+    name: lint + smoke (ruff, mypy, CLI discovery)
     runs-on: ubuntu-latest
     # The goldens step runs real commands; a hang should not hold a runner for 6h.
     timeout-minutes: 15
@@ -324,13 +299,33 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
+      # Every job installs with uv, not pip: the same extras resolve in seconds
+      # instead of up to a minute (azure-sdk's took 55s with pip). --system puts
+      # them in the setup-python interpreter, as pip did, so ruff, mypy, pytest
+      # and `paramify` are on PATH with no venv to activate. The cache key has the
+      # Python version and pyproject.toml's hash; the suffix keeps jobs that
+      # install different extras on the same Python from sharing one entry.
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
           cache-dependency-glob: pyproject.toml
           cache-suffix: smoke
-      - run: uv pip install --system -e .
+      - run: uv pip install --system -e ".[dev]"
+      # Lint and smoke share one job: each is short, and a pull request's run
+      # has to fit beside another one under the org's 20 concurrent jobs. Every
+      # check runs even if one before it failed (!cancelled()).
+      # Framework's own code only. Ported v0.x fetchers under fetchers/ are held
+      # to the schema contract (the test job), not lint rules. `ruff format` is
+      # intentionally not gated yet.
+      - name: ruff (lint + import order)
+        run: ruff check framework/
+      # Core framework. The TUI is suppressed via a pyproject override until it
+      # gets its own typing pass (see [tool.mypy] in pyproject.toml).
+      - name: mypy (core framework)
+        if: ${{ !cancelled() }}
+        run: mypy framework/
       - name: paramify list / catalog / ksi
+        if: ${{ !cancelled() }}
         run: |
           set -euo pipefail
           paramify list --json > "$RUNNER_TEMP/fetchers.json"
@@ -341,6 +336,7 @@ jobs:
       # same Typer app as the `paramify` entry point, which the step above
       # already proves works.
       - name: paramify describe every fetcher
+        if: ${{ !cancelled() }}
         run: |
           python - "$RUNNER_TEMP/fetchers.json" <<'EOF'
           import json, sys
@@ -371,6 +367,7 @@ jobs:
       # compared with tests/goldens/cli/ after the repo path, run ids and
       # timestamps are normalised out. Refresh: python tools/cli_goldens.py --update
       - name: paramify run / validate / upload --dry-run on the demo (goldens)
+        if: ${{ !cancelled() }}
         run: python tools/cli_goldens.py
 
   tui:
@@ -432,11 +429,15 @@ jobs:
           if-no-files-found: ignore
 
   install:
-    name: install (install.sh)
+    name: install + secrets (install.sh, gitleaks full history)
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # One job for two short checks, as with lint + smoke. Neither installs into
+    # the runner's Python, so they cannot affect each other.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0  # full history, for gitleaks — scanning it is the whole point
       # 3.11: the oldest Python the installer accepts, so a newer-only feature
       # in the install fails here.
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -457,18 +458,11 @@ jobs:
           bash < install.sh
           cd "$PARAMIFY_DIR"
           "$HOME/.local/bin/paramify" run examples/demo.yaml
-
-  secrets:
-    name: secrets (gitleaks full history)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0  # full history — scanning it is the whole point
       # The OSS binary, not the marketplace action (which requires an org
       # license). `gitleaks git` scans the full commit history and exits 1 on
       # any finding.
       - name: Install gitleaks
+        if: ${{ !cancelled() }}
         run: |
           set -euo pipefail
           VERSION=8.30.1
@@ -477,6 +471,7 @@ jobs:
           sudo install gitleaks /usr/local/bin/gitleaks
           gitleaks version
       - name: gitleaks (full history)
+        if: ${{ !cancelled() }}
         run: gitleaks git --verbose --redact
 
   release-check:
@@ -514,7 +509,7 @@ jobs:
     # always(): a failed or cancelled job above would otherwise skip this one,
     # and a skipped required check counts as passing.
     if: always()
-    needs: [changes, lint, test, azure-sdk, oci-sdk, release-check, smoke, tui, install, secrets]
+    needs: [changes, test, azure-sdk, oci-sdk, release-check, smoke, tui, install]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
