@@ -1054,9 +1054,10 @@ def test_manual_approval_on_a_new_set_warns(tmp_path):
     assert any("approves MANUAL" in w for w in a.warnings)
 
 
-def test_set_with_validators_refuses(tmp_path):
+def test_set_with_validators_delivers(tmp_path):
     a = plan_one(entry(tmp_path, pipeline=INV, no_request="evidence"), observed(ev_with_channel(validators=("VAL-1",))))
-    assert a.verb == "refuse" and "VAL-1" in a.summary and "never approve" in a.summary
+    assert a.verb == "deliver" and "never approve" not in a.summary
+    assert a.summary.endswith("(approved when its validators pass) → pipeline runs")
 
 
 def test_incomplete_inventory_on_a_set_with_validators_is_noop(tmp_path):
@@ -1135,12 +1136,13 @@ def test_already_delivered_pipeline_run_with_a_new_validator_is_noop(tmp_path):
     assert a.verb == "noop" and a.summary == "already delivered in BCH-12"
 
 
-def test_open_pipeline_batch_on_a_set_with_a_new_validator_still_refuses(tmp_path):
+def test_open_pipeline_batch_on_a_set_with_validators_resumes(tmp_path):
     arts = [artifact("a.json", bid="bt-12")]
     obs = observed(ev_with_channel(validators=("VAL-1",)), requests=(), current=(), found=arts,
                    batches=[batch(ar=None)], artifacts={"bt-12": arts})
     a = plan_one(entry(tmp_path, pipeline=INV, no_request="evidence"), obs)
-    assert a.verb == "refuse" and "VAL-1" in a.summary
+    assert a.verb == "deliver" and a.payload["resume_batch_id"] == "bt-12"
+    assert [f["original_file_name"] for f in a.payload["files"]] == ["b.json"]
 
 
 # ---- the line: Paramify approves a batch only after every earlier one -------

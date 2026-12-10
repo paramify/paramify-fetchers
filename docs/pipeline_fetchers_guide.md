@@ -82,10 +82,12 @@ When `paramify upload` finds a file from a pipeline fetcher, it:
   batch it resumes) approves `MANUAL`, and says `SUBMITTED: waiting for
   approval; the pipeline has not run` when a batch is not approved. It never
   changes the set's approval rule.
-- **Wants no validators on the set.** Validators fail on files this large, so
-  the batch would never approve. The plan refuses an entry whose set has a
-  validator, and `paramify validate` refuses a registry validator that targets
-  it. The uploader never removes a validator.
+- **Sends the file when the set has validators.** A validator on the set does
+  not refuse the upload. The batch still takes the entry's `approval`, which
+  defaults to `SUBMISSION`, so it approves on submit. A validator holds the
+  batch only when the entry is `SUBMISSION_WITH_PASSING_VALIDATORS`.
+  `paramify validate` still refuses a registry validator that targets a
+  pipeline set. The uploader never removes a validator.
 - **Sends direct only when the workspace has no batches**, and says so: `sent
   direct: this workspace has no batches; the pipeline runs the pre-batch way`.
   There is no batch to approve, so `--json` shows `pipeline.approved: null`.
@@ -144,7 +146,7 @@ in the same change.
 | `kind: inventory` fails validation | Add the `pipeline:` block with `type: inventory` and an `id_scheme`. |
 | `direct is not allowed on a pipeline fetcher` | Remove `delivery: direct` or `no_request: direct` from the entry. A pipeline file never goes direct. |
 | `a pipeline file never goes direct` on upload, with no `direct` on the entry | The run was made before pipeline entries ignored a `direct` in `run.paramify`. Set `no_request: evidence` on the entry, or remove `direct` from `run.paramify`, then run again. |
-| `has N validator(s) … its batches will never approve` | Remove the validators from the evidence set in Paramify. |
+| A validator is on the set | The upload still sends the file. The batch approves on submit unless the entry's `approval` waits for validators. |
 | `approves MANUAL` | Remove `approval: MANUAL` from the entry (new batches then approve on submit), or approve each batch yourself. |
 | `SUBMITTED: waiting for approval` | The batch needs a person to approve it. The pipeline has not run. |
 | `paramify evidence` reports a problem with `asset_type` | A record has no `asset_type`, or it is empty. Set one on every record. |

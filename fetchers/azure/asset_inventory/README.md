@@ -76,7 +76,7 @@ run:
    `microsoft.compute/virtualmachines`) gives the parent component.
 3. Attach the pipeline to `EVD-AZURE-ASSET-INVENTORY` (the **Pipelines** tab of
    the set, **Manage Selection**). Do not attach it to a new set.
-4. Keep the approval of the set automatic, and add no validators.
+4. Keep the approval of the set automatic. A validator on the set does not stop the upload.
 
 ## Records
 

@@ -86,7 +86,6 @@ ALL_DROPPED = "every file was dropped"
 BEFORE_BATCHES = "already delivered before batches"
 PIPELINE_BATCHES_OFF = "this workspace has no batches, so the pipeline file goes direct, the pre-batch way"
 PIPELINE_MANUAL = "{batch} approves MANUAL; the {type} pipeline waits for someone to approve it"
-PIPELINE_VALIDATORS = "{ref} has {n} validator(s) ({names}); its batches will never approve"
 PIPELINE_RUNS = " → pipeline runs"
 PIPELINE_RESEND = "{n} file(s) of this run went direct before; sending them again in a batch so the pipeline runs"
 WAF_BLOCKED = "blocked by the production WAF"
@@ -530,11 +529,6 @@ class DeliveryProvider:
                 changes={"stack": UNKNOWN, "channel": UNKNOWN, "target": UNKNOWN},
             )
 
-        if e.pipeline and obs.evidence is not None and obs.evidence.validators and not _delivered_run(e, obs):
-            # A run already in a submitted or approved batch is a no-op below, validators or not.
-            v = obs.evidence.validators
-            return action("refuse", PIPELINE_VALIDATORS.format(ref=e.reference_id, n=len(v), names=", ".join(v)),
-                          fix=f"remove the validators from {e.reference_id} in the app")
         warnings = [w for w in (stack_drift(e, obs.stacks),) if w]
         sendable = len(files)
         direct = self._direct_reason(e)
