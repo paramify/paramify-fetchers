@@ -118,9 +118,9 @@ def test_every_file_the_tui_job_runs_is_outside_the_fetcher_scope():
 
 
 def test_every_sdk_test_file_turns_its_job_on():
-    """A change to a test the azure-sdk or oci job runs must run that job."""
+    """A change to a test the sdk job's azure or oci side runs must turn that side on."""
     workflow = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text()
-    azure_job = workflow.split("\n  azure-sdk:\n")[1].split("\n  oci-sdk:\n")[0]
+    azure_job = workflow.split("\n  sdk:\n")[1].split("- name: assert the oci extra")[0]
     for rel in re.findall(r"tests/test_\w+\.py", azure_job):
         assert ci_plan.plan("pull_request", [rel])["azure"] == "true", rel
     for path in REPO_ROOT.glob("tests/test_oci_*.py"):

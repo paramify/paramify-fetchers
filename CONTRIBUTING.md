@@ -86,13 +86,13 @@ gh run download <run-id> -n test-durations -D /tmp/durations
 mv /tmp/durations/shard_durations.json tests/
 ```
 
-To run one shard locally, for example the second of three, use the same
+To run one shard locally, for example the second of two, use the same
 options as the `test` job in `.github/workflows/ci.yml`:
 
 ```bash
 pytest -n auto --ignore-glob='tests/test_tui_*.py' \
   --ignore=tests/test_manifest_autosave.py --ignore=tests/test_target_editor.py \
-  --shard 2/3 --shard-durations tests/shard_durations.json
+  --shard 2/2 --shard-durations tests/shard_durations.json
 ```
 
 ## Adding a fetcher

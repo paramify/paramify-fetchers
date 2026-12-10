@@ -8,8 +8,8 @@ every other pull request. So a change gets one of two scopes:
 
   full      everything. Any push (main is always tested in full), and any pull
             request that touches a file outside the list below.
-  fetchers  the latest textual, and the azure-sdk / oci jobs only when their
-            side of the tree changed.
+  fetchers  the latest textual, and the azure / oci side of the sdk job only
+            when that side of the tree changed.
 
 The Pythons the `test` job runs do not depend on the scope: every pull request
 gets the oldest and the deployed Python, each in shards, and a push gets all

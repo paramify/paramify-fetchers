@@ -6,11 +6,12 @@ name: CI
 #               pull request runs `test` on the oldest and the deployed Python,
 #               each as two shards. One that only touches fetchers, their tests
 #               and docs also runs `tui` on the latest textual only, and
-#               azure-sdk / oci only if their side changed. Every push to main
+#               the azure / oci side of `sdk` only if that side changed. Every push to main
 #               runs everything, with `test` whole on all five Pythons.
 #   test      — every fetcher.yaml / category file validates against its JSON Schema
-#   azure-sdk — the Azure SDK operation groups the fetchers read still exist
-#   oci-sdk   — the OCI fetchers run against recorded responses (needs the oci extra)
+#   sdk       — the Azure SDK operation groups the fetchers read still exist, and
+#               the OCI fetchers run against recorded responses (needs the azure
+#               and oci extras); each side only if `changes` asks for it
 #   release-check — only on the release PR (branch release/next): the release
 #               file is complete and consistent (tools/release.py check)
 #   smoke     — the framework's own code passes ruff + mypy; the CLI discovery
@@ -19,12 +20,12 @@ name: CI
 #   tui       — the terminal UI on the lowest textual 8 with the oldest Python and
 #               the latest textual 8 with the deployed Python: pilot tests, SVG
 #               snapshots, the end-to-end demo flow, a 160x50 layout check, and a
-#               real pty launch. The only job that runs the TUI suite. Each
-#               textual row runs as three shards.
+#               real pty launch. The only job that runs the TUI suite. The
+#               lowest row runs as four shards, latest as three.
 #   install   — install.sh works the way users run it; and no credentials in
 #               the tree or its full git history (gitleaks)
-# A full-scope pull request runs 14 jobs at its peak: 4 test shards, 6 tui
-# shards, smoke, install, azure-sdk and oci. Two of them fit at once under the
+# A full-scope pull request runs 14 jobs at its peak: 4 test shards, 7 tui
+# shards, smoke, install and sdk. Two of them fit at once under the
 # org's limit of 20 running jobs only because most finish early, so add a job
 # or a shard only with a reason. Short checks share a job for the same reason.
 #   ci-ok     — passes only if every job above passed or was skipped by `changes`.
@@ -81,7 +82,7 @@ jobs:
       # as TEST_SHARDS jobs of about equal recorded run time (--shard with
       # tests/shard_durations.json). A push to main runs all five Pythons, whole,
       # so 3.12, 3.13 and 3.15 are tested at the latest on merge. Main is not
-      # sharded: ten test jobs plus the six tui shards and the other jobs would
+      # sharded: ten test jobs plus the seven tui shards and the other jobs would
       # ask for more than the 20 jobs the org can run at once, and every open
       # pull request would wait behind it. The 3.14 row on main records
       # the durations again; see the test job for how to refresh the file.
@@ -94,17 +95,21 @@ jobs:
       # not drop a file named on the command line, and a skip would trip
       # --fail-on-skip.
       #
-      # Each textual row runs as TUI_SHARDS jobs, each with every Nth test
+      # Each textual row runs as several jobs, each with its share of the tests
       # (--shard in tests/conftest.py). Whole, the suite took 7 to 8.5 minutes on
       # latest and set the wall time of the workflow: no test is slow, there are
-      # just 360 app starts for 4 cores.
+      # just 360 app starts for 4 cores. lowest gets 4 shards and latest 3: on
+      # 3.11 the suite is slower even without the snapshots (about 285s of pytest
+      # over its shards, against about 235s for latest), and with 3 shards each a
+      # lowest shard was the slowest job of the run.
       - name: matrices for the scope
         id: matrix
         env:
           SCOPE: ${{ steps.plan.outputs.scope }}
           EVENT: ${{ github.event_name }}
           TEST_SHARDS: 2
-          TUI_SHARDS: 3
+          TUI_SHARDS_LOWEST: 4
+          TUI_SHARDS_LATEST: 3
         run: |
           set -euo pipefail
           lowest='"textual":"lowest","python-version":"3.11","pin":"textual==8.0.0","pytest-args":"--deselect tests/test_tui_snapshots.py"'
@@ -124,17 +129,12 @@ jobs:
             done
           fi
           (IFS=,; echo "test=[${rows[*]}]") >> "$GITHUB_OUTPUT"
-          if [ "$SCOPE" = fetchers ]; then
-            textuals=("$latest")
-          else
-            textuals=("$lowest" "$latest")
-          fi
           rows=()
-          for row in "${textuals[@]}"; do
-            for i in $(seq 1 "$TUI_SHARDS"); do
-              rows+=("{$row,\"shard\":\"$i\",\"shards\":\"$TUI_SHARDS\"}")
-            done
-          done
+          add_tui() {
+            for i in $(seq 1 "$2"); do rows+=("{$1,\"shard\":\"$i\",\"shards\":\"$2\"}"); done
+          }
+          if [ "$SCOPE" != fetchers ]; then add_tui "$lowest" "$TUI_SHARDS_LOWEST"; fi
+          add_tui "$latest" "$TUI_SHARDS_LATEST"
           (IFS=,; echo "tui=[${rows[*]}]") >> "$GITHUB_OUTPUT"
           cat "$GITHUB_OUTPUT"
 
@@ -210,15 +210,22 @@ jobs:
           name: test-durations
           path: tests/shard_durations.json
 
-  azure-sdk:
-    name: azure-sdk (surface)
+  sdk:
+    name: sdk (${{ needs.changes.outputs.azure == 'true' && 'azure' || '' }}${{ needs.changes.outputs.azure == 'true' && needs.changes.outputs.oci == 'true' && ' + ' || '' }}${{ needs.changes.outputs.oci == 'true' && 'oci' || '' }})
     needs: changes
-    # Skipped only for a pull request that touches no Azure fetcher, test or doc,
-    # no shared fetcher code, and nothing outside the fetcher scope. A dependency
-    # change is outside it by construction (tools/ci_plan.py), so a bump like
-    # PR #59 below always runs this job.
-    if: needs.changes.outputs.azure == 'true'
+    # The Azure and OCI checks share one job: each is short, and a pull
+    # request's run has to fit beside another under the org's 20 running jobs.
+    # Each side runs only if `changes` says so. A side is skipped only for a
+    # pull request that touches none of its fetchers, tests or docs, no shared
+    # fetcher code, and nothing outside the fetcher scope. A dependency change is
+    # outside it by construction (tools/ci_plan.py), so a bump like PR #59 below
+    # always runs both. The two extras resolve to the same versions together as
+    # apart (uv pip compile), so installing both changes neither side's check.
+    if: needs.changes.outputs.azure == 'true' || needs.changes.outputs.oci == 'true'
     runs-on: ubuntu-latest
+    env:
+      AZURE: ${{ needs.changes.outputs.azure }}
+      OCI: ${{ needs.changes.outputs.oci }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -228,59 +235,49 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: pyproject.toml
-          cache-suffix: azure
-      # The only job that installs the azure extra. The `test` matrix
-      # deliberately does not (23 packages, heavier than everything else here
-      # combined), which left azure dependency bumps ungated: PR #59 relaxed the
-      # load-bearing azure-mgmt-monitor<7 and passed all twelve checks, because
-      # nothing in the suite had ever imported an Azure SDK.
-      - run: uv pip install --system -e ".[dev,azure]"
+          cache-suffix: sdk
+      # The only job that installs the azure and oci extras. The `test` matrix
+      # deliberately does not (azure alone is 23 packages, heavier than
+      # everything else here combined), which left azure dependency bumps
+      # ungated: PR #59 relaxed the load-bearing azure-mgmt-monitor<7 and passed
+      # all twelve checks, because nothing in the suite had ever imported an
+      # Azure SDK. Likewise every tests/test_oci_*.py SKIPS there: each opens
+      # with pytest.importorskip("oci").
+      - name: install the extras this run needs
+        run: |
+          extras=dev
+          if [ "$AZURE" = true ]; then extras+=,azure; fi
+          if [ "$OCI" = true ]; then extras+=,oci; fi
+          uv pip install --system -e ".[$extras]"
       # A guard, not a formality. tests/test_azure_sdk_surface.py opens with
       # `pytest.importorskip`, so if the extra failed to resolve the module would
       # SKIP and this job would go green having verified nothing — reinstating
       # the exact false confidence it exists to remove. Fail loudly instead.
       - name: assert the azure extra actually installed
+        if: env.AZURE == 'true'
         run: python -c "import azure.mgmt.monitor, azure.mgmt.network, msgraph"
       # No credentials and no network: azure-mgmt clients build their operation
       # groups at construction, so a fake credential is enough to introspect the
       # surface the fetchers read.
       - name: pytest (azure SDK surface and read boundaries)
+        if: env.AZURE == 'true'
         run: >-
           pytest -q tests/test_azure_sdk_surface.py tests/test_azure_entra_conditional_access_policies.py
           tests/test_azure_sdk_arm_read_boundary.py tests/test_entra_graph_source_boundary.py
           tests/test_azure_rest_read_boundary.py tests/test_azure_entra_mixed_strict_boundary.py
           tests/test_azure_network_source_boundary.py
-
-  oci-sdk:
-    name: oci (fetchers + SDK surface)
-    needs: changes
-    # Same rule as azure-sdk, for the OCI side of the tree.
-    if: needs.changes.outputs.oci == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.12"
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          enable-cache: true
-          cache-dependency-glob: pyproject.toml
-          cache-suffix: oci
-      # The only job that installs the oci extra. The `test` matrix deliberately
-      # does not, which means every tests/test_oci_*.py SKIPS there: each opens
-      # with pytest.importorskip("oci"), so the whole OCI suite would go green in
-      # CI having run nothing at all — the same false confidence the azure-sdk
-      # job above exists to remove.
-      - run: uv pip install --system -e ".[dev,oci]"
+      # The OCI steps run even if an Azure step failed (!cancelled()), so one
+      # side's failure does not hide the other's.
       - name: assert the oci extra actually installed
+        if: ${{ !cancelled() && env.OCI == 'true' }}
         run: python -c "import oci, oci._vendor.requests"
       # No credentials and no network: the fetchers run as subprocesses against
       # recorded HTTP responses (fetchers/oci/tests/cassettes), replayed through
       # the real SDK, so deserialization, pagination and the SDK's error classes
-      # all still run. Serial, the step took 64 to 81s and made this one of the
-      # slowest jobs of a run; `-n auto` spreads the subprocesses over the cores.
+      # all still run. Serial, the step took 64 to 81s and made the oci job one of
+      # the slowest of a run; `-n auto` spreads the subprocesses over the cores.
       - name: pytest (OCI fetchers, cross-check, SDK surface)
+        if: ${{ !cancelled() && env.OCI == 'true' }}
         # A glob, not a list: two SDK-dependent test files added later were in no
         # list, so they skipped in `test` and ran nowhere.
         run: pytest -q -n auto tests/test_oci_*.py
@@ -288,6 +285,7 @@ jobs:
       # a finding; a companion test (above) fails if a record function goes
       # unregistered, so this cannot pass by having nothing left to check.
       - name: oci schema check
+        if: ${{ !cancelled() && env.OCI == 'true' }}
         run: python tools/oci_schema_check.py
 
   smoke:
@@ -301,7 +299,7 @@ jobs:
         with:
           python-version: "3.12"
       # Every job installs with uv, not pip: the same extras resolve in seconds
-      # instead of up to a minute (azure-sdk's took 55s with pip). --system puts
+      # instead of up to a minute (the azure extra took 55s with pip). --system puts
       # them in the setup-python interpreter, as pip did, so ruff, mypy, pytest
       # and `paramify` are on PATH with no venv to activate. The cache key has the
       # Python version and pyproject.toml's hash; the suffix keeps jobs that
@@ -397,7 +395,7 @@ jobs:
       # snapshots extra: pytest-textual-snapshot, kept out of dev because it caps
       # pytest below 9 (see pyproject.toml).
       - run: uv pip install --system -e ".[dev,tui,snapshots]" "${{ matrix.pin }}"
-      # Same guard as azure-sdk: every TUI module opens with importorskip, so a
+      # Same guard as the sdk job: every TUI module opens with importorskip, so a
       # failed install would otherwise pass as a page of skips.
       - name: assert textual and the snapshot plugin actually installed
         run: python -c "import textual, pytest_textual_snapshot; from importlib.metadata import version; print('textual', version('textual'))"
@@ -510,7 +508,7 @@ jobs:
     # always(): a failed or cancelled job above would otherwise skip this one,
     # and a skipped required check counts as passing.
     if: always()
-    needs: [changes, test, azure-sdk, oci-sdk, release-check, smoke, tui, install]
+    needs: [changes, test, sdk, release-check, smoke, tui, install]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -520,12 +518,12 @@ jobs:
         run: |
           set -euo pipefail
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$NEEDS"
-          # Only the two SDK jobs and release-check may be skipped, and only when `changes` itself
+          # Only the SDK job and release-check may be skipped, and only when `changes` itself
           # passed: if it failed, everything after it is skipped, not cleared.
           jq -e '
             .changes.result == "success"
             and ([to_entries[]
-                  | select(.key != "azure-sdk" and .key != "oci-sdk" and .key != "release-check")
+                  | select(.key != "sdk" and .key != "release-check")
                   | .value.result] | all(. == "success"))
-            and ([."azure-sdk".result, ."oci-sdk".result, ."release-check".result] | all(. == "success" or . == "skipped"))
+            and ([.sdk.result, ."release-check".result] | all(. == "success" or . == "skipped"))
           ' <<<"$NEEDS" > /dev/null || { echo "::error::a job failed, was cancelled, or did not run"; exit 1; }
