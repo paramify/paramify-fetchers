@@ -67,7 +67,7 @@ SERVERS = [server("sql-a", "rg-golden", "Enabled", "1.2", True),
 FIREWALL = {"sql-a": [("AllowAllWindowsAzureIps", "0.0.0.0", "0.0.0.0"), ("office", "203.0.113.0", "203.0.113.255")],
             "sql-b": [("open", "0.0.0.0", "255.255.255.255")], "sql-c": []}
 AUDITING = {"sql-a": ("Enabled", 0, True), "sql-b": ("Disabled", 0, False), "sql-c": ("Enabled", 30, False)}
-ALERTS = {"sql-a": "Enabled", "sql-b": "Disabled", "sql-c": None}
+ALERTS = {"sql-a": "Enabled", "sql-b": "Disabled", "sql-c": "Disabled"}
 PROTECTORS = {"sql-a": ("ServiceManaged", None, False),
               "sql-b": ("AzureKeyVault", "https://kv-golden.vault.azure.net/keys/sql/0123456789abcdef", True),
               "sql-c": ("ServiceManaged", None, False)}
@@ -161,18 +161,22 @@ def sql_child(scenario: str, parts: List[str], low: List[str]) -> tuple:
         state, days, monitor = AUDITING[name]
         return 200, {"value": [child(server_id, "auditingSettings", "Default",
                                      {"state": state, "retentionDays": days, "isAzureMonitorTargetEnabled": monitor})]}
+    # A never-configured server answers both reads with a default object, not a 404 (seen live 2026-12-10);
+    # optional_404 is the 404 the fetchers also handle.
     if rest == ["securityalertpolicies", "default"]:
-        if scenario == "optional_404" or ALERTS[name] is None:
+        if scenario == "optional_404":
             return NOT_FOUND
         return 200, child(server_id, "securityAlertPolicies", "Default", {
             "state": ALERTS[name], "emailAccountAdmins": False, "emailAddresses": [], "retentionDays": 0,
             "disabledAlerts": [""], "creationTime": "2026-12-01T00:00:00Z"})
     if rest == ["vulnerabilityassessments", "default"]:
-        if scenario == "optional_404" or name != "sql-a":
+        if scenario == "optional_404":
             return NOT_FOUND
-        return 200, child(server_id, "vulnerabilityAssessments", "Default", {
-            "storageContainerPath": "https://stgolden.blob.core.windows.net/va",
-            "recurringScans": {"isEnabled": True, "emailSubscriptionAdmins": True, "emails": []}})
+        props = {"recurringScans": {"isEnabled": name == "sql-a", "emailSubscriptionAdmins": True}}
+        if name == "sql-a":
+            props.update(storageContainerPath="https://stgolden.blob.core.windows.net/va")
+            props["recurringScans"]["emails"] = []
+        return 200, child(server_id, "vulnerabilityAssessments", "Default", props)
     if rest == ["encryptionprotector", "current"]:
         if scenario == "sub_read_403":
             return FORBIDDEN

@@ -148,7 +148,8 @@ def test_azure_fake_pages_with_next_link_and_fails_only_the_later_page():
 
 
 @pytest.mark.parametrize("scenario, child, status", [
-    ("happy", "sql-c/securityAlertPolicies/Default", 404),  # never configured: absent, not a failure
+    ("happy", "sql-c/vulnerabilityAssessments/default", 200),  # never configured: a default object, as live ARM answers
+    ("optional_404", "sql-c/securityAlertPolicies/Default", 404),
     ("optional_404", "sql-a/encryptionProtector/current", 404),
     ("sub_read_403", "sql-a/firewallRules", 403),
     ("sub_read_403", "sql-a/auditingSettings", 200),
