@@ -21,12 +21,13 @@ import json
 import os
 import subprocess
 import sys
-import threading
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Iterator
 
 import pytest
+
+from tests.local_http import serving
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FETCHER_ROOT = REPO_ROOT / "fetchers" / "crowdstrike"
@@ -58,15 +59,8 @@ def server() -> Iterator[Any]:
     # client open a second connection while the first is still held open by
     # HTTP/1.1 keep-alive, and a single-threaded server blocks its accept loop
     # on the idle connection — the request never gets served and the test hangs.
-    httpd = ThreadingHTTPServer(("127.0.0.1", 0), mock.FalconMockHandler)
-    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
-    thread.start()
-    try:
-        yield f"http://127.0.0.1:{httpd.server_address[1]}"
-    finally:
-        httpd.shutdown()
-        httpd.server_close()
-        thread.join(timeout=5)
+    with serving(ThreadingHTTPServer(("127.0.0.1", 0), mock.FalconMockHandler)) as url:
+        yield url
 
 
 def run(name: str, base_url: str, evidence_dir: Path, **extra: str) -> tuple:
