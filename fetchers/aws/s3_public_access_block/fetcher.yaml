@@ -1,0 +1,84 @@
+name: aws_s3_public_access_block
+version: 0.1.0
+status: beta
+description: Reports account-level S3 Block Public Access and, for every bucket, its own block settings and whether its policy makes it public, against an approved allowlist.
+category: aws
+
+supports_targets: true
+
+runtime:
+  type: bash
+  entry: fetcher.sh
+  timeout: 900
+
+output:
+  type: json
+  path: aws_s3_public_access_block.json
+  aggregation: per_target
+
+target_schema:
+  region:
+    type: string
+    required: false
+    env: AWS_DEFAULT_REGION
+    description: >-
+      AWS region the calls are made from. Bucket naming is global, so the
+      evidence file is named per profile and one run covers every bucket in
+      the account.
+  profile:
+    type: string
+    required: false
+    env: AWS_PROFILE
+    description: AWS named profile (credentials resolved from ~/.aws / SSO).
+
+secrets: []
+
+config_schema:
+  public_bucket_allowlist:
+    type: string
+    required: false
+    env: S3_PUBLIC_BUCKET_ALLOWLIST
+    description: >-
+      Comma-separated bucket names that are deliberately public, for example a
+      bucket serving a public website. A bucket listed here is still reported
+      as public; it is only kept out of the count a validator reads, so the
+      exception is recorded rather than hidden.
+
+ksis:
+  - KSI-CNA-MAT
+  - KSI-CNA-RNT
+
+evidence_set:
+  reference_id: EVD-S3-PUBLIC-ACCESS-BLOCK
+  name: S3 Block Public Access
+  instructions: |
+    Script: aws/s3_public_access_block/fetcher.sh
+
+    Access: sts:GetCallerIdentity, s3control:GetPublicAccessBlock, s3:ListAllMyBuckets, s3:GetBucketPublicAccessBlock and s3:GetBucketPolicyStatus. Read-only; the fetcher makes no write call.
+
+    Commands Executed:
+    - aws sts get-caller-identity — the account ID, which the account-level call needs as an argument
+    - aws s3control get-public-access-block --account-id (account) — the four account-level Block Public Access flags
+    - aws s3api list-buckets — every bucket in the account
+    - aws s3api get-public-access-block --bucket (bucket) — that bucket's own four Block Public Access flags
+    - aws s3api get-bucket-policy-status --bucket (bucket) — whether the bucket's policy makes it public
+
+    Output: aws_s3_public_access_block_<profile>.json — the four account-level flags, then one row per bucket with its own four flags, whether its policy makes it public, whether it is on the allowlist, and a status of public, not-public or unknown. A bucket with no Block Public Access configuration records bucket_bpa_configured false with null flags, which is different from having them set to false; a bucket with no policy at all is not public rather than unknown. A bucket whose policy status could not be read is unknown and is counted apart, because a lookup that failed is not a bucket that passed. metadata.partial_failure and metadata.api_failures list any call that failed.
+
+    Summary fields:
+
+    Is Block Public Access on for the whole account?
+    - account_bpa_configured — Whether an account-level Block Public Access configuration exists at all
+    - account_bpa_full — Whether all four account-level flags are on, which blocks public access regardless of any bucket's own settings
+
+    Which buckets are public?
+    - buckets — Number of buckets in the account
+    - public_buckets — Number whose policy makes them public
+    - public_not_allowlisted — Number that are public and not on the allowlist, which is the number that should be zero when account-level blocking is off
+    - public_not_allowlisted_buckets — Names of those buckets
+    - buckets_without_full_bpa — Number whose own four flags are not all on, whether unset or set to false
+    - buckets_unreadable — Number whose policy status or block settings could not be read, so their exposure is unknown
+    - buckets_unreadable_names — Names of those buckets
+
+    What was deliberately allowed?
+    - allowlisted_buckets — Names from the public_bucket_allowlist setting that were found in the account

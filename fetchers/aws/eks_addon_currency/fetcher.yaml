@@ -1,0 +1,86 @@
+name: aws_eks_addon_currency
+version: 0.1.0
+status: beta
+description: Reports each EKS managed add-on's version against the default version for its cluster's Kubernetes version, so add-ons cannot fall behind between cluster upgrades.
+category: aws
+
+supports_targets: true
+
+runtime:
+  type: bash
+  entry: fetcher.sh
+  timeout: 900
+
+output:
+  type: json
+  path: aws_eks_addon_currency.json
+  aggregation: per_target
+
+target_schema:
+  region:
+    type: string
+    required: false
+    env: AWS_DEFAULT_REGION
+    description: AWS region to collect from.
+  profile:
+    type: string
+    required: false
+    env: AWS_PROFILE
+    description: AWS named profile (credentials resolved from ~/.aws / SSO).
+
+secrets: []
+
+config_schema:
+  policy:
+    type: string
+    default: default
+    env: EKS_ADDON_POLICY
+    description: >-
+      Which reference version an add-on is held to. "default" requires it to be
+      at or above the version AWS defaults to for the cluster's Kubernetes
+      version; "latest" requires the newest compatible version. Anything else
+      stops the run as bad config.
+  exclude_addons:
+    type: string
+    required: false
+    env: EKS_EXCLUDE_ADDONS
+    description: >-
+      Comma-separated add-on names to leave out of the summary counts. An
+      excluded add-on keeps its row, marked excluded, so the exception stays
+      visible in the evidence.
+
+ksis:
+  - KSI-SVC-EIS
+
+evidence_set:
+  reference_id: EVD-EKS-ADDON-CURRENCY
+  name: EKS Add-on Version Currency
+  instructions: |
+    Script: aws/eks_addon_currency/fetcher.sh
+
+    Access: sts:GetCallerIdentity, eks:ListClusters, eks:DescribeCluster, eks:ListAddons, eks:DescribeAddon and eks:DescribeAddonVersions. Read-only; the fetcher makes no write call.
+
+    Commands Executed:
+    - aws sts get-caller-identity — record the account the evidence was collected from
+    - aws eks list-clusters — discover every cluster in the region
+    - aws eks describe-cluster --name (cluster) — read the cluster's Kubernetes version, which decides which add-on versions are compatible
+    - aws eks list-addons --cluster-name (cluster) — the managed add-ons installed on the cluster
+    - aws eks describe-addon --cluster-name (cluster) --addon-name (addon) — the installed add-on version and when it was last modified
+    - aws eks describe-addon-versions --kubernetes-version (version) --addon-name (addon) — every compatible add-on version and which one AWS marks as the default, once per distinct Kubernetes version and add-on pair rather than once per cluster
+
+    Output: aws_eks_addon_currency_<profile>_<region>.json — one row per cluster and add-on carrying the shared currency fields (resource, observed, latest_available, available_since, days_behind, reference_source, reference_retrieved_at, status) plus default_version, meets_policy, policy, last_modified_at and the cluster's Kubernetes version. available_since and days_behind are always null because EKS publishes no release date for an add-on version. Versions are compared as a semantic version plus its eksbuild number, so v1.14.7-eksbuild.35 is correctly newer than v1.14.7-eksbuild.4 rather than sorting before it as text. An add-on whose version list could not be read gets status unavailable, never current. metadata.partial_failure and metadata.api_failures list any call that failed.
+
+    Summary fields:
+
+    Is every add-on at or above the version its policy requires?
+    - policy — Which reference the add-ons were held to, from the policy setting
+    - addons — Number of in-scope cluster and add-on pairs found, not counting excluded ones
+    - meets_policy — Number of in-scope add-ons at or above their reference version
+    - current — Number running the newest compatible version
+    - behind — Number meeting the policy but not on the newest compatible version
+    - past_threshold — Number below the version the policy requires
+    - unavailable — Number whose compatible-version list could not be read, so currency could not be established
+    - addons_past_threshold — The cluster and add-on names counted in past_threshold, written as cluster/add-on
+
+    What was deliberately left out?
+    - excluded_addons — The cluster and add-on names left out of every count above by the exclude_addons setting

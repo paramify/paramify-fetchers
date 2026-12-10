@@ -1,0 +1,86 @@
+name: aws_eks_node_ami_currency
+version: 0.1.0
+status: beta
+description: Reports each EKS managed node group's AMI release against the latest published release for its AMI type and Kubernetes version, with the days behind.
+category: aws
+
+supports_targets: true
+
+runtime:
+  type: bash
+  entry: fetcher.sh
+  timeout: 900
+
+output:
+  type: json
+  path: aws_eks_node_ami_currency.json
+  aggregation: per_target
+
+target_schema:
+  region:
+    type: string
+    required: false
+    env: AWS_DEFAULT_REGION
+    description: AWS region to collect from.
+  profile:
+    type: string
+    required: false
+    env: AWS_PROFILE
+    description: AWS named profile (credentials resolved from ~/.aws / SSO).
+
+secrets: []
+
+config_schema:
+  max_days_behind:
+    type: integer
+    default: 30
+    env: EKS_AMI_MAX_DAYS_BEHIND
+    description: >-
+      How many days a node group may run behind the newest published AMI
+      release before its status becomes past_threshold. The age is the newest
+      release's own publication date, so it counts from when the update became
+      available rather than from when anybody noticed.
+  ami_parameter_paths:
+    type: string
+    required: false
+    env: EKS_AMI_PARAMETER_PATHS
+    description: >-
+      JSON object mapping an EKS amiType to the public SSM parameter holding
+      its latest release, with {kubernetes_version} where the version goes.
+      Merged over the built-in map, so it can correct a path in a partition
+      where it differs or add an amiType the built-in map does not cover.
+
+ksis:
+  - KSI-SVC-EIS
+
+evidence_set:
+  reference_id: EVD-EKS-NODE-AMI-CURRENCY
+  name: EKS Node Group AMI Currency
+  instructions: |
+    Script: aws/eks_node_ami_currency/fetcher.sh
+
+    Access: sts:GetCallerIdentity, eks:ListClusters, eks:ListNodegroups, eks:DescribeNodegroup and ssm:GetParameter on the public AWS parameters under /aws/service/bottlerocket and /aws/service/eks. Read-only; the fetcher makes no write call.
+
+    Commands Executed:
+    - aws sts get-caller-identity — record the account the evidence was collected from
+    - aws eks list-clusters — discover every cluster in the region
+    - aws eks list-nodegroups --cluster-name (cluster) — the managed node groups on each cluster
+    - aws eks describe-nodegroup --cluster-name (cluster) --nodegroup-name (nodegroup) — the running AMI release version, AMI type, Kubernetes version and when the node group was last modified
+    - aws ssm get-parameter --name (public parameter for the AMI type and Kubernetes version) — the latest published release for that AMI, and its publication date, once per distinct parameter rather than once per node group
+
+    Output: aws_eks_node_ami_currency_<profile>_<region>.json — one row per cluster and node group carrying the shared currency fields (resource, observed, latest_available, available_since, days_behind, reference_source, reference_retrieved_at, status) plus ami_type, kubernetes_version, last_modified_at and the SSM parameter the reference came from. days_behind counts from the publication date of the newest release the node group is not running, and is zero when it is running it. A node group whose AMI type has no known parameter, or whose parameter does not exist in this partition, gets status unavailable, never current, and its AMI type or parameter name is listed in the summary so the mapping can be corrected. metadata.partial_failure and metadata.api_failures list any call that failed.
+
+    Summary fields:
+
+    Is every node group on a recent AMI release?
+    - max_days_behind — The allowance in days, from the max_days_behind setting
+    - node_groups — Number of managed node groups found
+    - current — Number running the newest published release for their AMI type and Kubernetes version
+    - behind — Number running an older release, but within the allowance
+    - past_threshold — Number running a release published more than the allowance ago
+    - unavailable — Number whose latest release could not be read, so currency could not be established
+    - node_groups_past_threshold — The cluster and node group names counted in past_threshold, written as cluster/node-group
+
+    Could every AMI type be resolved to a published release?
+    - ami_types_without_a_parameter_path — AMI types seen on a node group that the built-in map and the ami_parameter_paths setting both leave unmapped
+    - parameters_not_found — Public SSM parameter names that do not exist in this partition or region, which is what to check first when a partition reports everything unavailable
