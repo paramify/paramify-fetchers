@@ -1,0 +1,33 @@
+{
+ "modules": {
+  "tests/test_manifest_autosave.py": 6.79,
+  "tests/test_target_editor.py": 0.0,
+  "tests/test_tui_community_fetchers.py": 0.09,
+  "tests/test_tui_e2e.py": 3.95,
+  "tests/test_tui_environment.py": 2.64,
+  "tests/test_tui_fetchers_page.py": 29.57,
+  "tests/test_tui_keys.py": 12.95,
+  "tests/test_tui_kinds.py": 0.95,
+  "tests/test_tui_launch.py": 1.07,
+  "tests/test_tui_layout.py": 7.03,
+  "tests/test_tui_new_manifest.py": 19.22,
+  "tests/test_tui_panels.py": 1.28,
+  "tests/test_tui_paramify_page.py": 55.2,
+  "tests/test_tui_pattern_editor.py": 23.49,
+  "tests/test_tui_pipeline.py": 30.55,
+  "tests/test_tui_pipeline_entries.py": 6.64,
+  "tests/test_tui_shard.py": 8.8,
+  "tests/test_tui_table.py": 0.09,
+  "tests/test_tui_update.py": 26.3,
+  "tests/test_tui_upload_batches.py": 13.91,
+  "tests/test_tui_upload_plan.py": 49.19,
+  "tests/test_tui_validator_workbench.py": 22.59,
+  "tests/test_tui_validators_page.py": 4.85
+ },
+ "tests": {
+  "tests/test_target_editor.py::test_a_opens_the_add_form": 2.75,
+  "tests/test_tui_panels.py::test_add_fetchers_writes_and_selects_the_new_row": 2.56,
+  "tests/test_tui_panels.py::test_select_moves_the_cursor_to_an_entry": 2.06,
+  "tests/test_tui_update.py::test_apply_with_breaking_needs_second_confirm": 9.25
+ }
+}

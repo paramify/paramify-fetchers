@@ -69,21 +69,25 @@ The smoke job compares `paramify run`, `validate`, `upload --dry-run`,
 `tests/goldens/cli/`. After an intended output
 change, run `python tools/cli_goldens.py --update`.
 
-### Test shards on a pull request
+### Test shards
 
 On a pull request, CI runs the `test` job on Python 3.11 and 3.14 only. Each
 Python runs as three shards. On `main`, the job runs on all five Pythons and
-does not use shards. The shards get about the same total run time. The run
-times come from `tests/shard_durations.json`, which has the time of each test
-module and of each test that takes 1 second or more.
+does not use shards. The `tui` job always runs each textual row as three
+shards. The shards of a job get about the same total run time. The run times
+come from the files in `tests/shard_durations/`: `test.json` for the `test`
+job and `tui-1.json` to `tui-3.json` for the `tui` job. Each file has the time
+of each test module and of each test that is much slower than the rest of its
+module.
 
-The 3.14 job on `main` records new run times and uploads them as the
-`test-durations` artifact. When the shard times are very different, refresh
-the file from the latest run on `main`:
+On `main`, the 3.14 `test` job and the latest `tui` shards record new run times
+and upload them as `durations-*` artifacts. When the shard times are very
+different, refresh the files from the latest run on `main`:
 
 ```bash
-gh run download <run-id> -n test-durations -D /tmp/durations
-mv /tmp/durations/shard_durations.json tests/
+gh run download <run-id> -p 'durations-*' -D /tmp/durations
+rm tests/shard_durations/*.json
+cp /tmp/durations/*/*.json tests/shard_durations/
 ```
 
 To run one shard locally, for example the second of three, use the same
@@ -92,7 +96,7 @@ options as the `test` job in `.github/workflows/ci.yml`:
 ```bash
 pytest -n auto --ignore-glob='tests/test_tui_*.py' \
   --ignore=tests/test_manifest_autosave.py --ignore=tests/test_target_editor.py \
-  --shard 2/3 --shard-durations tests/shard_durations.json
+  --shard 2/3 --shard-durations tests/shard_durations
 ```
 
 ## Adding a fetcher
