@@ -8,6 +8,8 @@ supports_targets: false
 runtime:
   type: python
   entry: fetcher.py
+  # One factor read per active user, up to OKTA_MAX_PAGES pages of users.
+  timeout: 3600
 
 output:
   type: json

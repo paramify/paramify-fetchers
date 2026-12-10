@@ -24,6 +24,7 @@ Usage:
 
 import functools
 import json
+import math
 import os
 import sys
 import time
@@ -197,6 +198,8 @@ def rate_limit_wait(response: requests.Response) -> float:
         try:
             seconds = float(value) if name == "Retry-After" else float(value) - time.time() + 1
         except ValueError:
+            continue
+        if not math.isfinite(seconds):
             continue
         return min(max(seconds, 0.0), MAX_RATE_LIMIT_WAIT)
     return DEFAULT_RATE_LIMIT_WAIT
@@ -521,8 +524,8 @@ class OktaAPIClient:
             self.api_failures.append({
                 "endpoint": endpoint,
                 "type": "PaginationLimitExceeded",
-                "message": (f"stopped after {max_pages} pages with {len(results)} records; Okta has more. "
-                            f"Raise OKTA_MAX_PAGES (now {max_pages}) and rerun"),
+                "message": (f"stopped after {max_pages} pages with {len(results)} records; Okta has more. Raise "
+                            f"max_pages under platforms.okta.config (OKTA_MAX_PAGES when run directly; now {max_pages})"),
             })
             print(f"    ⚠️ {endpoint}: stopped after {max_pages} pages, the list is incomplete")
         return results
@@ -644,18 +647,20 @@ class OktaAPIClient:
     # --- System Log API ---
     # Reference: https://developer.okta.com/docs/api/openapi/okta-management/management/tag/SystemLog/
     
-    def get_system_logs(self, since: str = None, filter_query: str = None, limit: int = 500) -> List[Dict]:
+    def get_system_logs(self, since: str = None, filter_query: str = None, limit: int = 500, sample: Optional[int] = None) -> List[Dict]:
         """
-        Get system log events.
-        
+        Get system log events. With `sample`, only the first `sample` events.
+
         Filter operators supported: eq, ne, lt, le, gt, ge, sw, co
         Reference: https://developer.okta.com/docs/api/#filter
         """
-        params = {"limit": str(limit)}
+        params = {"limit": str(sample or limit)}
         if since:
             params["since"] = since
         if filter_query:
             params["filter"] = filter_query
+        if sample:
+            return self._paginated_get("/logs", params, max_pages=1, sample=True)
         return self._paginated_get("/logs", params)
 
     # --- API Tokens API ---
@@ -1819,7 +1824,8 @@ class OktaIAMEvidenceFetcher:
         since = (datetime.utcnow() - timedelta(days=7)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
         jit_events = self.client.get_system_logs(
             since=since,
-            filter_query='eventType sw "user.session" or eventType sw "user.authentication" or eventType sw "app"'
+            filter_query='eventType sw "user.session" or eventType sw "user.authentication" or eventType sw "app"',
+            sample=100,
         )
         # Filter for events that indicate JIT access
         access_grant_events = [
@@ -2657,7 +2663,8 @@ class OktaIAMEvidenceFetcher:
         print("  → Fetching lifecycle events...")
         lifecycle_events = self.client.get_system_logs(
             since=since,
-            filter_query='eventType sw "user.lifecycle"'
+            filter_query='eventType sw "user.lifecycle"',
+            sample=50,
         )
         evidence["data"]["lifecycle_events"] = lifecycle_events[:50]
 

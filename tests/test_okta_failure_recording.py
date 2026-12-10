@@ -1,11 +1,4 @@
-"""What an Okta fetcher records when Okta answers 403, 429, 401, 404, or has more than the page cap.
-
-The stubs are shaped like Okta's documented answers
-(https://developer.okta.com/docs/reference/error-codes/): an error body with
-errorCode, errorSummary, errorLink, errorId and errorCauses, and on a 429 the
-X-Rate-Limit-* headers. Each test runs a real wrapper's main() and checks the
-exit code, the status file the runner reads, and the evidence summary.
-"""
+"""Okta-shaped 403, 429, 401, 404 and page-cap answers, run through a wrapper's main()."""
 
 from __future__ import annotations
 
@@ -190,6 +183,30 @@ def test_403_on_a_single_get_records_a_failure(okta):
     assert evidence["data"]["workflow_automation"]["event_hooks_count"] == 0
 
 
+def test_feature_not_enabled_on_a_single_get_is_absent(okta):
+    fake, run, _ = okta
+    fake.route("/eventHooks", [FEATURE_NOT_ENABLED()])
+
+    code, evidence, status, client = run("automated_account_management")
+
+    assert code == 0
+    assert status is None
+    assert client.api_failures == []
+    assert [f["endpoint"] for f in evidence["features_absent"]] == ["/eventHooks", "/eventHooks"]
+    assert evidence["data"]["workflow_automation"]["event_hooks_count"] == 0
+
+
+def test_invalid_token_on_a_single_get_records_a_failure(okta):
+    fake, run, _ = okta
+    fake.route("/eventHooks", [INVALID_TOKEN()])
+
+    code, _, status, client = run("automated_account_management")
+
+    assert code == 1
+    assert [f["type"] for f in client.api_failures] == ["HTTP 401", "HTTP 401"]
+    assert "/eventHooks: HTTP 401 E0000011 Invalid token provided" in status["error"]
+
+
 # --- 429 ---------------------------------------------------------------------------
 
 
@@ -234,6 +251,18 @@ def test_retry_after_wins_over_the_reset_header(okta):
 
     assert code == 0
     assert sleeps == [7.0]
+
+
+def test_a_nan_rate_limit_header_falls_back_to_the_default_wait(okta):
+    fake, run, sleeps = okta
+    nan = okta_error(429, "E0000047", "API call exceeded rate limit due to too many requests.",
+                     {"Retry-After": "nan", "X-Rate-Limit-Reset": "nan"})
+    fake.route("/authenticators", [nan, Stub(200, [])])
+
+    code, _, _, _ = run("phishing_resistant_mfa")
+
+    assert code == 0
+    assert sleeps == [5.0]
 
 
 # --- feature not enabled -------------------------------------------------------------
@@ -305,7 +334,8 @@ def test_more_pages_than_the_default_cap_records_the_truncation(okta):
     assert code == 1
     assert client.api_failures == [{
         "endpoint": "/users", "type": "PaginationLimitExceeded",
-        "message": "stopped after 100 pages with 200 records; Okta has more. Raise OKTA_MAX_PAGES (now 100) and rerun",
+        "message": ("stopped after 100 pages with 200 records; Okta has more. Raise max_pages under "
+                    "platforms.okta.config (OKTA_MAX_PAGES when run directly; now 100)"),
     }]
     assert status["code"] == "partial_failure"
     assert "/users: PaginationLimitExceeded stopped after 100 pages" in status["error"]
@@ -337,7 +367,7 @@ def test_okta_max_pages_overrides_the_cap(okta, monkeypatch, total, failed):
     assert code == (1 if failed else 0)
     if failed:
         assert client.api_failures[0]["message"].startswith("stopped after 3 pages with 6 records")
-        assert "Raise OKTA_MAX_PAGES (now 3)" in status["error"]
+        assert "Raise max_pages under platforms.okta.config (OKTA_MAX_PAGES when run directly; now 3)" in status["error"]
     else:
         assert status is None
     assert evidence["summary"]["account_management_overview"]["total_users"] == 6
@@ -392,6 +422,25 @@ def test_a_50_user_sample_is_not_a_truncation(okta, name, sampled):
     active_calls = [query for path, query in fake.calls if path == "/users" and active(query)]
     assert [call["limit"] for call in active_calls] == [["50"]]
     assert sampled(evidence) == 50
+
+
+@pytest.mark.parametrize("name, event_type, limit, kept", [
+    ("just_in_time_authorization", "user.session", "100", lambda e: e["data"]["recent_jit_access_events"]),
+    ("automated_account_management", "user.lifecycle", "50", lambda e: e["data"]["lifecycle_events"]),
+])
+def test_a_system_log_sample_is_not_a_truncation(okta, name, event_type, limit, kept):
+    fake, run, _ = okta
+    sampled = lambda q: f'eventType sw "{event_type}"' in q.get("filter", [""])[0]  # noqa: E731
+    event = lambda i: {"uuid": f"evt{i}", "eventType": f"{event_type}.start"}  # noqa: E731
+    fake.route("/logs", pages(event, total=5000, per_page=int(limit), path="/logs", always_next=True), when=sampled)
+
+    code, evidence, status, client = run(name)
+
+    assert code == 0
+    assert status is None
+    assert client.api_failures == []
+    assert [query["limit"] for path, query in fake.calls if path == "/logs" and sampled(query)] == [[limit]]
+    assert [e["uuid"] for e in kept(evidence)] == [f"evt{i}" for i in range(50)]
 
 
 def test_system_log_polling_stops_at_the_first_empty_page(okta):
