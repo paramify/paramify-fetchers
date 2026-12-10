@@ -5,12 +5,18 @@ then breaks, continues or returns nothing (`[]`, `{}`, `0`, `None`), so a
 failed call reads as "done" or "empty". A handler is fine when it raises, or
 records the failure first: a call to something named for failing, recording or
 reporting (`report_failure`, `record(...)`, `api_failures.append`), or an
-assignment to an `error`/`fail`/`partial` target.
+assignment to an attribute or key named for it (`records.error = e`,
+`result["partial_failure"] = True`). A plain local (`last_error = e`) is not
+recording unless the function reads it again after the handler, as a retry
+loop does when it raises with the last error once the attempts run out.
 
-It reads syntax only. It can't see a status-code branch (`if r.status_code ==
-403: return []`); behaviour tests on a fake API catch those.
+It reads syntax only, so it can't see:
+- a status-code branch (`if r.status_code == 403: return []`);
+- a handler that returns what it has so far (`return out`), which may be partial;
+- a handler that logs and falls through to the code after the try.
+Behaviour tests on a fake API catch those.
 
-Usage: python tools/failure_lint.py   # prints every finding
+Usage: python tools/failure_lint.py   # prints every finding, sorted; the baseline is this output
 """
 
 from __future__ import annotations
@@ -24,8 +30,13 @@ REPO = Path(__file__).resolve().parent.parent
 FETCHERS = REPO / "fetchers"
 
 # Exception names that mean "a request failed" (or catch everything).
-_REQUEST_WORDS = ("Request", "HTTP", "Http", "Client", "Azure", "Connection", "Timeout", "Api", "API", "URLError")
+_REQUEST_WORDS = ("Request", "HTTP", "Http", "Client", "Azure", "Connection", "Timeout", "Api", "API", "URLError",
+                  "OSError", "IOError", "socket")
 _CATCH_ALL = {"bare", "Exception", "BaseException"}
+# A tuple with one of these is parsing a value, even when it also lists OSError
+# (datetime.fromtimestamp raises it); only a request word that isn't OSError counts then.
+_PARSE_ERRORS = {"ValueError", "OverflowError", "TypeError", "KeyError"}
+_OS_WORDS = ("OSError", "IOError", "socket")
 _RECORDING_WORDS = ("fail", "record", "report", "error_result")
 _FLAG_WORDS = ("error", "fail", "partial")
 _LOGGERS = {"log", "logger", "logging", "LOG", "LOGGER", "_LOGGER", "_log"}
@@ -34,7 +45,10 @@ _LOGGERS = {"log", "logger", "logging", "LOG", "LOGGER", "_LOGGER", "_log"}
 def _is_request_handler(handler: ast.ExceptHandler) -> bool:
     text = ast.unparse(handler.type) if handler.type else "bare"
     names = {n.strip() for n in text.strip("()").split(",")}
-    return bool(names & _CATCH_ALL) or any(w in text for w in _REQUEST_WORDS)
+    if names & _CATCH_ALL:
+        return True
+    words = _REQUEST_WORDS if not names & _PARSE_ERRORS else tuple(w for w in _REQUEST_WORDS if w not in _OS_WORDS)
+    return any(w in text for w in words)
 
 
 def _silent_exit(stmt: ast.stmt) -> bool:
@@ -54,7 +68,7 @@ def _silent_exit(stmt: ast.stmt) -> bool:
     return False
 
 
-def _records(handler: ast.ExceptHandler) -> bool:
+def _records(handler: ast.ExceptHandler, scope: ast.AST) -> bool:
     for node in ast.walk(handler):
         if isinstance(node, ast.Raise):
             return True
@@ -71,9 +85,22 @@ def _records(handler: ast.ExceptHandler) -> bool:
                 return True
         if isinstance(node, (ast.Assign, ast.AugAssign, ast.AnnAssign)):
             targets = node.targets if isinstance(node, ast.Assign) else [node.target]
-            if any(w in ast.unparse(t).lower() for t in targets for w in _FLAG_WORDS):
+            visible = [t for t in targets if isinstance(t, (ast.Attribute, ast.Subscript))]
+            if any(w in ast.unparse(t).lower() for t in visible for w in _FLAG_WORDS):
                 return True
-    return False
+    return _keeps_error_for_later(handler, scope)
+
+
+def _keeps_error_for_later(handler: ast.ExceptHandler, scope: ast.AST) -> bool:
+    """`last_error = e` in the handler, and the function reads `last_error` outside it."""
+    kept = {n.id for node in ast.walk(handler) if isinstance(node, ast.Assign)
+            for t in node.targets for n in ast.walk(t)
+            if isinstance(n, ast.Name) and any(w in n.id.lower() for w in _FLAG_WORDS)}
+    if not kept:
+        return False
+    inside = {id(n) for n in ast.walk(handler)}
+    return any(isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and n.id in kept and id(n) not in inside
+               for n in ast.walk(scope))
 
 
 def findings_in(source: str, label: str) -> Iterator[str]:
@@ -88,7 +115,7 @@ def findings_in(source: str, label: str) -> Iterator[str]:
                 continue
             for sub in _walk_same_scope(child):
                 if isinstance(sub, ast.ExceptHandler) and _is_request_handler(sub) and sub.body \
-                        and _silent_exit(sub.body[-1]) and not _records(sub):
+                        and _silent_exit(sub.body[-1]) and not _records(sub, node):
                     kind = ast.unparse(sub.type) if sub.type else "bare"
                     seen[kind] = seen.get(kind, 0) + 1
                     yield f"{label}::{scope or '<module>'}::{kind}::{seen[kind]}"
@@ -116,6 +143,6 @@ def all_findings(root: Optional[Path] = None) -> List[str]:
 
 
 if __name__ == "__main__":
-    found = all_findings()
+    found = sorted(all_findings())
     print("\n".join(found))
     print(f"{len(found)} handler(s)", file=sys.stderr)
