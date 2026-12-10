@@ -10,6 +10,12 @@ schemas and the `paramify` CLI — not the internal code.
 
 ## [Unreleased]
 
+- **`keycloak_users_and_roles` 0.1.1: resolve inactivity for newly created accounts.** An enabled account
+  created within the configured inactivity window cannot have been inactive for the full window. Its age
+  can establish that result while sign-in history coverage stays unknown. Older accounts and unknown
+  creation dates still require sufficient evidence.
+
+
 ### Changed
 
 - **`paramify issues upload` waits on every assessment's job at once.** Reports for every assessment are sent and their

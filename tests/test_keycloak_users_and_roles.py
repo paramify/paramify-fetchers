@@ -284,3 +284,19 @@ def test_the_realm_read_is_named_in_the_summary(keycloak, tmp_path):
     keycloak()
     ur.main()
     assert _evidence(tmp_path)["summary"]["realm"] == "example-realm"
+
+
+
+@pytest.mark.parametrize("add_older, expected", [(False, 0), (True, None)])
+def test_account_creation_can_resolve_only_accounts_younger_than_the_window(keycloak, tmp_path, add_older, expected):
+    users = [dict(u) for u in FIXTURE["/users"]]
+    for user in users:
+        if user.get("enabled"):
+            user["createdTimestamp"] = int(NOW.timestamp() * 1000 - 86400 * 1000)
+    if add_older:
+        users[0]["createdTimestamp"] = int(NOW.timestamp() * 1000 - 100 * 86400 * 1000)
+    keycloak(overrides={"/users": users, "/events": []})
+    assert ur.main() == 0
+    summary = _evidence(tmp_path)["summary"]
+    assert summary["sign_in_history_covers_window"] is None
+    assert summary["enabled_users_inactive"] == expected
