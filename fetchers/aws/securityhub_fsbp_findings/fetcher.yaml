@@ -36,7 +36,7 @@ evidence_set:
   reference_id: EVD-SECURITYHUB-FSBP-FINDINGS
   name: Security Hub FSBP Findings Summary
   instructions: |
-    Script: aws/securityhub_fsbp_findings/fetcher.sh
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/securityhub_fsbp_findings/fetcher.sh
 
     Access: Read-only AWS credentials with securityhub:GetFindings and sts:GetCallerIdentity. Security Hub must be enabled in the target region; if it is not, hub_enabled is false and all counts are zero.
 

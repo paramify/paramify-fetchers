@@ -68,7 +68,7 @@ evidence_set:
   reference_id: EVD-AZURE-WAF-DDOS-ACTIVITY
   name: Azure WAF and DDoS Activity
   instructions: |
-    Script: azure/waf_ddos_activity/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/waf_ddos_activity/fetcher.py
 
     Access: Reader on the subscription. Optional: Log Analytics Reader on the workspaces that receive WAF and DDoS logs; without it, that workspace's figures read unknown. Optional: Reader on subscriptions holding action groups that alert rules name; without it, those action groups read unresolved.
 

@@ -1,5 +1,5 @@
 name: okta_automated_account_management
-version: 0.1.0
+version: 0.1.1
 description: FedRAMP KSI-IAM-AAM evidence. Collects automated account management evidence from Okta.
 category: okta
 
@@ -28,4 +28,4 @@ ksis:
 evidence_set:
   reference_id: EVD-OKTA-KSI-IAM-07
   name: Okta Automated Account Management
-  instructions: 'Script: okta/automated_account_management/fetcher.py. Uses Okta APIs to collect account lifecycle monitoring and health evidence. Output: okta_automated_account_management.json'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/okta/automated_account_management/fetcher.py. Uses Okta APIs to collect account lifecycle monitoring and health evidence. Output: okta_automated_account_management.json'

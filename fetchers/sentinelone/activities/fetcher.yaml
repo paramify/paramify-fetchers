@@ -31,4 +31,4 @@ ksis:
 evidence_set:
   reference_id: EVD-S1-ACTIVITY
   name: SentinelOne Activities
-  instructions: 'Script: sentinelone/activities/fetcher.py. Calls /web/api/v2.1/activities with activityTypes filter (cursor pagination), aggregates activityType counts and primary descriptions, writes JSON and CSV summary.'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/sentinelone/activities/fetcher.py. Calls /web/api/v2.1/activities with activityTypes filter (cursor pagination), aggregates activityType counts and primary descriptions, writes JSON and CSV summary.'

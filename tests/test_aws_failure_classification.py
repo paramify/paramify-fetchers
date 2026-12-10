@@ -233,6 +233,28 @@ def test_target_misconfigured_reports_bad_config_against_the_fetcher(tmp_path):
     assert "aws__shared" not in r.stderr
 
 
+def test_render_failed_reports_internal_error_against_the_fetcher(tmp_path):
+    """The evidence could not be built from responses already collected (jq
+    failed). There is no AWS error to read, so the code lives in the shared
+    helper rather than being typed into a fetcher."""
+    fetcher = tmp_path / "aws" / "demo_fetcher" / "fetcher.sh"
+    fetcher.parent.mkdir(parents=True)
+    status = tmp_path / "status.json"
+    fetcher.write_text(
+        f'source "{SHARED}"\n'
+        'aws_report_render_failed "could not render out.json from the collected responses"\n'
+        'rm -f "$_AWS_ERR_LOG"\n'
+    )
+    env = {k: v for k, v in os.environ.items() if k != "FETCHER"} | {
+        "FETCHER_STATUS_FILE": str(status)}
+    r = subprocess.run(["bash", str(fetcher)], capture_output=True, text=True, env=env)
+
+    assert json.loads(status.read_text()) == {
+        "error": "could not render out.json from the collected responses", "code": "internal_error"}
+    assert " ERROR aws_demo_fetcher " in r.stderr
+    assert "aws__shared" not in r.stderr
+
+
 def test_no_such_entity_is_not_a_classifier_rule():
     """iam_password_policy, iam_users_groups and iam_roles all treat NoSuchEntity
     as meaningful absence and leave it unlogged in $_AWS_ERR_LOG. A rule for it
@@ -263,7 +285,9 @@ def test_every_aws_fetcher_reports_through_the_shared_reporter():
     exits 1 on any recorded failure, so anything after it would only run on the
     success path, which is a trap rather than a feature.
     """
-    assert len(_fetchers()) == 84
+    # At least: a glob that finds nothing must not pass. Not exactly: each new
+    # fetcher would have to edit this number, and open PRs would all conflict on it.
+    assert len(_fetchers()) >= 88
     offenders = []
     for p in _fetchers():
         code = [ln.strip() for ln in p.read_text().splitlines()

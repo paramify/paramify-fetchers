@@ -18,7 +18,8 @@ from framework.contract import (
     Secret,
 )
 from framework.envelope import build_metadata
-from framework.runner.executor import _is_sensitive_env_name, _redact, run_entry
+from framework.runner.executor import _redact, run_entry
+from framework.secret_resolver import is_sensitive_env_name
 
 # --------------------------------------------------------------------------- #
 # Builders
@@ -131,17 +132,17 @@ def test_redaction_does_not_disturb_clean_output(tmp_path, monkeypatch):
 # passthrough_env: mask ambient CREDENTIALS, preserve identity/region selectors
 # --------------------------------------------------------------------------- #
 
-def test_is_sensitive_env_name_classification():
+def testis_sensitive_env_name_classification():
     # Credential material -> masked
-    assert _is_sensitive_env_name("AWS_SECRET_ACCESS_KEY") is True
-    assert _is_sensitive_env_name("AWS_SESSION_TOKEN") is True
-    assert _is_sensitive_env_name("MY_API_PASSWORD") is True
+    assert is_sensitive_env_name("AWS_SECRET_ACCESS_KEY") is True
+    assert is_sensitive_env_name("AWS_SESSION_TOKEN") is True
+    assert is_sensitive_env_name("MY_API_PASSWORD") is True
     # Identity/region selectors and path/endpoint vars -> NOT masked (evidence content)
-    assert _is_sensitive_env_name("AWS_PROFILE") is False
-    assert _is_sensitive_env_name("AWS_DEFAULT_REGION") is False
-    assert _is_sensitive_env_name("AWS_ACCESS_KEY_ID") is False          # identifier, appears in evidence
-    assert _is_sensitive_env_name("AWS_WEB_IDENTITY_TOKEN_FILE") is False  # path, not the token
-    assert _is_sensitive_env_name("AWS_CONTAINER_CREDENTIALS_RELATIVE_URI") is False  # endpoint
+    assert is_sensitive_env_name("AWS_PROFILE") is False
+    assert is_sensitive_env_name("AWS_DEFAULT_REGION") is False
+    assert is_sensitive_env_name("AWS_ACCESS_KEY_ID") is False          # identifier, appears in evidence
+    assert is_sensitive_env_name("AWS_WEB_IDENTITY_TOKEN_FILE") is False  # path, not the token
+    assert is_sensitive_env_name("AWS_CONTAINER_CREDENTIALS_RELATIVE_URI") is False  # endpoint
 
 
 _PASSTHROUGH_LEAK_FETCHER = """\

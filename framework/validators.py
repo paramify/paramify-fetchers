@@ -9,21 +9,15 @@ fetcher's validators are a reverse lookup: registry entries whose `evidence_sets
 intersect that fetcher's `evidence_set.reference_id`. See docs/validators_guide.md.
 """
 
-import json
 from pathlib import Path
 from typing import Dict, Iterable, List, Set
 
 import yaml
-from jsonschema import Draft202012Validator
 
 from framework import yaml_io
+from framework.config_loader import load_valid_yaml, schema_validator
 from framework.contract import Fetcher, Validator
-
-
-def _load_schema(repo_root: Path) -> dict:
-    return json.loads(
-        (repo_root / "framework" / "schemas" / "validator_schema.json").read_text()
-    )
+from framework.targets import entry_evidence_sets
 
 
 def _parse_validator(data: dict, path: Path) -> Validator:
@@ -54,8 +48,7 @@ def discover_validators(repo_root: Path) -> Dict[str, Validator]:
     if not validators_root.is_dir():
         return {}
 
-    schema = _load_schema(repo_root)
-    validator = Draft202012Validator(schema)
+    schema = schema_validator(repo_root, "validator_schema.json")
 
     out: Dict[str, Validator] = {}
     for category_dir in sorted(validators_root.iterdir()):
@@ -64,11 +57,7 @@ def discover_validators(repo_root: Path) -> Dict[str, Validator]:
         for yaml_path in sorted(category_dir.glob("*.yaml")):
             if yaml_path.name.startswith("_") or not yaml_path.is_file():
                 continue
-            data = yaml_io.load_path(yaml_path)
-            errors = list(validator.iter_errors(data))
-            if errors:
-                detail = "\n".join(f"  {e.message}" for e in errors)
-                raise ValueError(f"{yaml_path}: schema validation failed:\n{detail}")
+            data = load_valid_yaml(yaml_path, schema)
             if data["key"] != yaml_path.stem:
                 raise ValueError(
                     f"{yaml_path}: key '{data['key']}' must equal the filename "
@@ -93,8 +82,8 @@ def manifest_reference_ids(
     for entry in (manifest.get("run") or {}).get("fetchers") or []:
         name = entry.get("use") if isinstance(entry, dict) else None
         fetcher = fetchers.get(name) if name else None
-        if fetcher and fetcher.evidence_set and (include_pipeline or not fetcher.is_pipeline):
-            refs.add(fetcher.evidence_set.reference_id)
+        if fetcher and (include_pipeline or not fetcher.is_pipeline):
+            refs.update(es.reference_id for es in entry_evidence_sets(entry, fetcher))
     return refs
 
 
@@ -157,15 +146,16 @@ def manifest_tracked_sets(manifest: dict, fetchers: Dict[str, Fetcher],
     for entry in (manifest.get("run") or {}).get("fetchers") or []:
         name = entry.get("use") if isinstance(entry, dict) else None
         fetcher = fetchers.get(name) if name else None
-        if not fetcher or not fetcher.evidence_set or fetcher.is_pipeline:
+        if not fetcher or fetcher.is_pipeline:
             continue
-        ref = fetcher.evidence_set.reference_id
-        if refs is not None and ref not in refs:
-            continue
-        for v in tracked_for(entry, ref, validators):
-            sets = out.setdefault(v.key, [])
-            if ref not in sets:
-                sets.append(ref)
+        for es in entry_evidence_sets(entry, fetcher):
+            ref = es.reference_id
+            if refs is not None and ref not in refs:
+                continue
+            for v in tracked_for(entry, ref, validators):
+                sets = out.setdefault(v.key, [])
+                if ref not in sets:
+                    sets.append(ref)
     return out
 
 

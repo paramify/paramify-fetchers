@@ -133,7 +133,7 @@ evidence_set:
   reference_id: EVD-AZURE-RESOURCE-DIAG-SETTINGS
   name: Azure Resource Diagnostic Settings
   instructions: |
-    Script: azure/resource_diagnostic_settings/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/resource_diagnostic_settings/fetcher.py
 
     Access: Reader or Monitoring Reader on the subscription. Optional: Reader or Log Analytics Reader on destination workspaces (the Log Analytics workspaces diagnostic settings send logs to) in other subscriptions; without it, log arrival for resources sending there reads unknown (null).
 

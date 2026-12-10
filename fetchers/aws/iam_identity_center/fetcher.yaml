@@ -35,4 +35,4 @@ ksis:
 evidence_set:
   reference_id: EVD-IAM-IDENTITY-CENTER
   name: IAM Identity Center
-  instructions: 'Script: aws/iam_identity_center/fetcher.sh. Commands executed: aws sso-admin list-instances, aws sso-admin list-permission-sets'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/iam_identity_center/fetcher.sh. Commands executed: aws sso-admin list-instances, aws sso-admin list-permission-sets'

@@ -24,12 +24,12 @@ secrets:
     env: SERVICENOW_RRO_TARGETS_API_URL
     description: >-
       Full URL of the RRO targets endpoint. Example:
-      https://<instance>.servicenowservices.com/api/x_g_ttec_ttec_co_0/rro/targets
+      https://<instance>.servicenowservices.com/api/<scope>/rro/targets
   - name: reviews_api_url
     env: SERVICENOW_RRO_REVIEWS_API_URL
     description: >-
       Full URL of the RRO reviews endpoint. Example:
-      https://<instance>.servicenowservices.com/api/x_g_ttec_ttec_co_0/rro/reviews
+      https://<instance>.servicenowservices.com/api/<scope>/rro/reviews
 
 ksis:
   - KSI-RPL-RRO
@@ -41,7 +41,7 @@ evidence_set:
   instructions: |
     Script: servicenow/rro/fetcher.py
 
-    Access: Network access to the ServiceNow instance and a user with read access to the RRO scripted REST API scope (x_g_ttec_ttec_co_0). Credentials are sent as HTTP basic auth; Accept: application/json is sent on every request to prevent ServiceNow returning XML instead of JSON.
+    Access: Network access to the ServiceNow instance and a user with read access to the RRO scripted REST API scope (<scope>). Credentials are sent as HTTP basic auth; Accept: application/json is sent on every request to prevent ServiceNow returning XML instead of JSON.
 
     Commands Executed:
     - GET SERVICENOW_RRO_TARGETS_API_URL — retrieves every active recovery target: RTO/RPO goals, criticality tier, approver and approval date, BIA dates, backup policy coverage, mapped controls, and governing policy (document, section, version)

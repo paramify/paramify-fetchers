@@ -35,4 +35,4 @@ ksis:
 evidence_set:
   reference_id: EVD-SECURITY-GROUPS
   name: Security Groups
-  instructions: 'Script: aws/security_groups/fetcher.sh. Commands executed: aws ec2 describe-security-groups'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/security_groups/fetcher.sh. Commands executed: aws ec2 describe-security-groups'

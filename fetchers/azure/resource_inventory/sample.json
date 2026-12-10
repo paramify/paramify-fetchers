@@ -1,0 +1,203 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "azure_resource_inventory",
+  "fetcher_version": "0.4.0",
+  "source": "live",
+  "captured_on": "2026-12-05",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.coverage_queries.defender_assessments.outside_inventory_by_target{}",
+      "records": 9,
+      "fields": {
+        "assessments": 9,
+        "not_applicable": 9,
+        "unhealthy": 9,
+        "unhealthy_high": 9,
+        "unhealthy_unknown_severity": 9,
+        "unknown_status": 9
+      }
+    },
+    {
+      "path": "results.resources[]",
+      "records": 307,
+      "fields": {
+        "defender_assessments": 307,
+        "defender_not_applicable": 307,
+        "defender_unhealthy": 307,
+        "defender_unhealthy_high_severity": 307,
+        "id": 307,
+        "kind": 25,
+        "location": 307,
+        "name": 307,
+        "policy_evaluations": 307,
+        "policy_non_compliant": 307,
+        "provisioning_state": 253,
+        "resource_group": 307,
+        "sku": 152,
+        "tags": 306,
+        "type": 307
+      }
+    },
+    {
+      "path": "results.resources[].tags{}",
+      "records": 2035,
+      "fields": {}
+    },
+    {
+      "path": "summary.resources_by_type{}",
+      "records": 43,
+      "fields": {}
+    },
+    {
+      "path": "summary.types_without_defender_assessment{}",
+      "records": 32,
+      "fields": {}
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "datetime": "2026-12-05T05:57:32Z",
+      "environment": "staging",
+      "partial_failure": false,
+      "subscription_id": "00000000-0000-4000-8000-111111111111",
+      "subscription_source": "target"
+    },
+    "results": {
+      "coverage_queries": {
+        "defender_assessments": {
+          "collected": true,
+          "outside_inventory_by_target": {
+            "microsoft.compute/disks": {
+              "assessments": 1,
+              "not_applicable": 0,
+              "unhealthy": 1,
+              "unhealthy_high": 0,
+              "unhealthy_unknown_severity": 0,
+              "unknown_status": 0
+            }
+          },
+          "pages_read": 1,
+          "query": "SecurityResources | where type =~ 'microsoft.security/assessments' | project id, resourceDetails = properties.resourceDetails, status = tostring(properties.status.code), severity = tostring(properties.metadata.severity) | order by id asc",
+          "total_records_reported": 282
+        },
+        "policy_states": {
+          "collected": true,
+          "outside_inventory_by_target": {
+            "microsoft.network/privateendpoints": {
+              "evaluations": 1,
+              "non_compliant": 0
+            },
+            "resource_group": {
+              "evaluations": 10,
+              "non_compliant": 0
+            },
+            "subscription": {
+              "evaluations": 30,
+              "non_compliant": 10
+            },
+            "subscription > microsoft.authorization/roledefinitions": {
+              "evaluations": 10,
+              "non_compliant": 10
+            }
+          },
+          "pages_read": 1,
+          "query": "PolicyResources | where type =~ 'microsoft.policyinsights/policystates' | project id, resourceId = tostring(properties.resourceId), complianceState = tostring(properties.complianceState) | order by id asc",
+          "total_records_reported": 744
+        }
+      },
+      "excluded": [],
+      "inventory_source": "azure_resource_graph",
+      "pages_read": 1,
+      "query": "Resources | project id, name, type, location, resourceGroup, tags, sku, kind, provisioningState = tostring(properties.provisioningState) | order by id asc",
+      "resources": [
+        {
+          "defender_assessments": 0,
+          "defender_not_applicable": 0,
+          "defender_unhealthy": 0,
+          "defender_unhealthy_high_severity": 0,
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/MC_staging-example-tier3-rg_example_usgovarizona/providers/Microsoft.Compute/snapshots/pvc-00000000-0000-4000-8000-222222222222-00000000-0000-4000-8000-333333333333",
+          "kind": null,
+          "location": "usgovarizona",
+          "name": "pvc-00000000-0000-4000-8000-222222222222-00000000-0000-4000-8000-333333333333",
+          "policy_evaluations": 1,
+          "policy_non_compliant": 0,
+          "provisioning_state": "Succeeded",
+          "resource_group": "mc_staging-example-tier3-rg_example_usgovarizona",
+          "sku": {
+            "name": "Standard_ZRS",
+            "tier": "Standard"
+          },
+          "tags": {
+            "Owner": "example",
+            "app.kubernetes.io-instance": "velero",
+            "app.kubernetes.io-managed-by": "Helm"
+          },
+          "type": "microsoft.compute/snapshots"
+        }
+      ],
+      "total_records_reported": 307
+    },
+    "summary": {
+      "all_assessable_resources_assessed_by_defender": false,
+      "all_evaluable_resources_evaluated_by_policy": true,
+      "defender_assessable_resources": 53,
+      "defender_assessed_percentage": 98,
+      "defender_assessments_outside_inventory": 51,
+      "defender_assessments_total": 257,
+      "defender_coverage_collected": true,
+      "defender_not_applicable_total": 25,
+      "defender_unhealthy_high_severity_outside_inventory": 2,
+      "defender_unhealthy_outside_inventory": 26,
+      "defender_unhealthy_without_severity_outside_inventory": 0,
+      "defender_unknown_status_total": 0,
+      "excluded_resources": 0,
+      "in_scope_resources": 307,
+      "location_count": 3,
+      "non_compliant_policy_evaluations": 180,
+      "policy_coverage_collected": true,
+      "policy_evaluable_resources": 307,
+      "policy_evaluated_percentage": 100,
+      "policy_evaluations_outside_inventory": 51,
+      "policy_evaluations_total": 744,
+      "policy_non_compliant_outside_inventory": 20,
+      "resource_exclusion_patterns": [],
+      "resource_exclusion_patterns_unmatched": [],
+      "resource_group_count": 10,
+      "resource_type_count": 43,
+      "resources_assessed_by_defender": 52,
+      "resources_by_location": {
+        "global": 40,
+        "usgovarizona": 266,
+        "usgovvirginia": 1
+      },
+      "resources_by_type": {
+        "microsoft.compute/disks": 12,
+        "microsoft.compute/snapshots": 110,
+        "microsoft.compute/virtualmachines": 1
+      },
+      "resources_covered_by_neither_by_type": {},
+      "resources_evaluated_by_policy": 307,
+      "resources_with_non_compliant_policy": 49,
+      "resources_with_unhealthy_high_severity": 2,
+      "resources_without_defender_assessment": [
+        "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-audit-archive-rg/providers/Microsoft.Storage/storageAccounts/examplestgexample"
+      ],
+      "resources_without_defender_assessment_count": 1,
+      "resources_without_policy_evaluation": [],
+      "resources_without_policy_evaluation_count": 0,
+      "tagged_resources": 306,
+      "total_resources": 307,
+      "types_without_defender_assessment": {
+        "microsoft.compute/snapshots": 110,
+        "microsoft.compute/virtualmachines/extensions": 1,
+        "microsoft.dbformysql/flexibleservers": 1
+      },
+      "types_without_policy_evaluation": {},
+      "unhealthy_assessments_without_severity": 0,
+      "unhealthy_high_severity_assessments": 3,
+      "untagged_resources": 1
+    }
+  }
+}

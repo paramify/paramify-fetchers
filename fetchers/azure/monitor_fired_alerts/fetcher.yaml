@@ -101,7 +101,7 @@ evidence_set:
   reference_id: EVD-AZURE-MONITOR-FIRED-ALERTS
   name: Azure Monitor Fired Alerts
   instructions: |
-    Script: azure/monitor_fired_alerts/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/monitor_fired_alerts/fetcher.py
 
     Access: Reader or Monitoring Reader on the subscription.
 

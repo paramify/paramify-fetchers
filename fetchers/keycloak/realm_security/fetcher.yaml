@@ -37,7 +37,7 @@ evidence_set:
   reference_id: EVD-KEYCLOAK-REALM-SECURITY
   name: Keycloak Realm Security
   instructions: |
-    Script: keycloak/realm_security/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/keycloak/realm_security/fetcher.py
 
     Access: A Keycloak client with service accounts enabled whose service account holds the client roles view-realm, view-identity-providers and view-events, reached from a network that can call the Keycloak admin endpoint. Each call below names the role Keycloak checks for it, and a call refused for a missing role records that role in api_failures, so a first run shows exactly which roles are needed. Without view-events the event settings read as null; without view-identity-providers the identity providers read as null. Keep the admin endpoint private: run the fetcher from inside the private network that reaches it. On Keycloak 26.8.2 and later, the client also needs the built-in kc-admin-api client scope as a default scope, or every call is refused with 401. For a service account in master, the roles come from the <realm>-realm client in master (such as example-realm-realm, or master-realm when the realm being read is master); for one in the realm being read, from that realm's realm-management client. When the realm settings can't be read, the bound flows are unknown, so neither flow is read. Without view-realm, Keycloak still answers the realm call but with a reduced view; the fetcher treats that as a failure and leaves the realm settings null rather than reading the missing settings as off.
 

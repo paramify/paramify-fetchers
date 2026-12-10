@@ -1,0 +1,45 @@
+name: aws_codecommit_repositories
+version: 0.1.0
+status: beta
+description: Lists every AWS CodeCommit repository in the region with its description, default branch, clone URLs, encryption key and creation and last-modified dates.
+category: aws
+
+supports_targets: true
+
+runtime:
+  type: bash
+  entry: fetcher.sh
+
+output:
+  type: json
+  path: aws_codecommit_repositories.json
+  aggregation: per_target
+
+target_schema:
+  region:
+    type: string
+    required: false
+    env: AWS_DEFAULT_REGION
+    description: AWS region to collect from.
+  profile:
+    type: string
+    required: false
+    env: AWS_PROFILE
+    description: AWS named profile (credentials resolved from ~/.aws / SSO).
+
+secrets: []
+
+evidence_set:
+  reference_id: EVD-CODECOMMIT-REPOS
+  name: AWS CodeCommit Repositories
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/codecommit_repositories/fetcher.sh
+
+    Access: sts:GetCallerIdentity, codecommit:ListRepositories and codecommit:BatchGetRepositories.
+
+    Commands Executed:
+    - aws sts get-caller-identity — record the account collected from
+    - aws codecommit list-repositories — discover every repository in the region
+    - aws codecommit batch-get-repositories — read each repository's description, default branch, clone URLs, KMS key and dates (25 repositories per call)
+
+    Output: aws_codecommit_repositories_<profile>_<region>.json — one entry per repository with its name, ID, ARN, description, default branch, HTTPS and SSH clone URLs, KMS key, creation date and last-modified date. A repository whose details cannot be read (for example, its KMS key is disabled or not accessible) keeps its row, with null details and an error giving the type and message. metadata.service_status is enabled, not-enabled (CodeCommit is not in use in the region) or unknown (the list call failed); metadata.partial_failure and metadata.api_failures list any call that failed.

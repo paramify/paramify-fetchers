@@ -7,6 +7,8 @@ starts with `_` (e.g. _shared, _categories, _template).
 
 import copy
 import json
+import os
+import time
 from pathlib import Path
 from typing import Dict, Optional, Tuple
 
@@ -26,10 +28,6 @@ from framework.contract import (
     TargetField,
 )
 from framework.issue_reports import reserved_config_schema
-
-
-def _load_schema(repo_root: Path, name: str = "fetcher_schema.json") -> dict:
-    return json.loads((repo_root / "framework" / "schemas" / name).read_text())
 
 
 def _parse_config_schema(raw: Optional[dict]) -> dict:
@@ -61,51 +59,75 @@ def _fetcher_dirs(tree_root: Path):
                 yield fetcher_dir
 
 
-#: A file's identity for the caches below: it changes when the file is edited or replaced.
-_Stamp = Tuple[int, int, int]
+#: A file's identity for the caches below: it changes when the file is edited, replaced or touched.
+_Stamp = Tuple[int, int, int, int]
+
+#: How long a file must have been left alone before its stamp is trusted. Some
+#: filesystems keep times in coarse ticks (a few ms on Linux ext4, 1 s on HFS+),
+#: so two same-size writes in place within one tick share a stamp. A file
+#: changed less than this long ago is read again on every call, like git's
+#: "racily clean" index entries. Tests that write config and discover at once
+#: hit this path; the checked-in tree, which is older, does not.
+_SETTLE_NS = 2_000_000_000
 
 
 def _stamp(path: Path) -> _Stamp:
     st = path.stat()
-    return (st.st_mtime_ns, st.st_size, st.st_ino)
+    return (st.st_mtime_ns, st.st_ctime_ns, st.st_size, st.st_ino)
+
+
+def _settled(stamp: _Stamp) -> bool:
+    """True when the file's last change (its ctime, which no one can set back) is old enough to trust."""
+    return time.time_ns() - stamp[1] > _SETTLE_NS
 
 
 #: {schema path: (stamp, validator)}.
-_validators: Dict[Path, Tuple[_Stamp, Draft202012Validator]] = {}
-#: {fetcher.yaml path: (its stamp, the schema's stamp, its parsed and schema-valid data)}.
-_valid_fetcher_yaml: Dict[Path, Tuple[_Stamp, _Stamp, dict]] = {}
+_validators: Dict[str, Tuple[_Stamp, Draft202012Validator]] = {}
+#: {yaml path: (its stamp, the schema's stamp, its parsed and schema-valid data)}.
+_valid_yaml: Dict[str, Tuple[_Stamp, _Stamp, dict]] = {}
 
 
-def _fetcher_validator(repo_root: Path) -> Tuple[_Stamp, Draft202012Validator]:
-    path = repo_root / "framework" / "schemas" / "fetcher_schema.json"
+def schema_validator(repo_root: Path, name: str) -> Tuple[_Stamp, Draft202012Validator]:
+    """framework/schemas/<name> under `repo_root` as a validator, built again only when the schema file changes."""
+    path = repo_root / "framework" / "schemas" / name
+    key = os.path.abspath(path)
     stamp = _stamp(path)
-    hit = _validators.get(path)
+    hit = _validators.get(key)
     if hit is None or hit[0] != stamp:
         hit = (stamp, Draft202012Validator(json.loads(path.read_text())))
-        _validators[path] = hit
+        if _settled(stamp):
+            _validators[key] = hit
     return hit
 
 
-def _load_valid_fetcher_yaml(yaml_path: Path, schema_stamp: _Stamp,
-                             validator: Draft202012Validator) -> dict:
-    """The parsed fetcher.yaml, checked against the schema. Raises ValueError if it is invalid.
+def load_valid_yaml(yaml_path: Path, schema: Tuple[_Stamp, Draft202012Validator]) -> dict:
+    """The parsed yaml (an empty file is {}), checked against `schema` from schema_validator.
 
-    Parsing and checking 350 files takes about 0.13s, and the TUI discovers
-    several times per start and on every reload. A file is read again only when
-    it or the schema changes. Each caller gets its own copy, so a caller that
-    changes the data or the Fetcher built from it changes nothing for the next.
+    Raises ValueError if it is invalid. This is the one cache of parsed config:
+    discovery parses and checks every fetcher.yaml (~350, 0.13s), every
+    validator yaml (~1200, 0.15s) and every category file, and the TUI
+    discovers several times per start and on every reload. A file is read again
+    only when it or the schema changes (see _SETTLE_NS). An invalid file is
+    never kept, so it fails on every call. Each caller gets its own copy, so a
+    caller that changes the data or the object built from it changes nothing for
+    the next.
     """
+    schema_stamp, validator = schema
+    key = os.path.abspath(yaml_path)
     stamp = _stamp(yaml_path)
-    hit = _valid_fetcher_yaml.get(yaml_path)
+    hit = _valid_yaml.get(key)
     if hit is None or hit[0] != stamp or hit[1] != schema_stamp:
+        _valid_yaml.pop(key, None)
         data = yaml_io.load_path(yaml_path)
+        if data is None:
+            data = {}
         errors = list(validator.iter_errors(data))
         if errors:
-            _valid_fetcher_yaml.pop(yaml_path, None)
             detail = "\n".join(f"  {e.message}" for e in errors)
             raise ValueError(f"{yaml_path}: schema validation failed:\n{detail}")
         hit = (stamp, schema_stamp, data)
-        _valid_fetcher_yaml[yaml_path] = hit
+        if _settled(stamp):
+            _valid_yaml[key] = hit
     return copy.deepcopy(hit[2])
 
 
@@ -115,7 +137,7 @@ def discover_fetchers(repo_root: Path) -> Dict[str, Fetcher]:
     Raises ValueError on schema-invalid yaml or duplicate names. A comparator's
     inputs are checked by `validate` and `run`, not here.
     """
-    schema_stamp, validator = _fetcher_validator(repo_root)
+    schema = schema_validator(repo_root, "fetcher_schema.json")
 
     fetchers: Dict[str, Fetcher] = {}
     trees = [repo_root / "fetchers"]
@@ -128,7 +150,7 @@ def discover_fetchers(repo_root: Path) -> Dict[str, Fetcher]:
             if not yaml_path.exists():
                 continue
 
-            data = _load_valid_fetcher_yaml(yaml_path.resolve(), schema_stamp, validator)
+            data = load_valid_yaml(yaml_path, schema)
             fetcher = _parse_fetcher(data, fetcher_dir)
             if fetcher.name in fetchers:
                 raise ValueError(
@@ -152,6 +174,21 @@ def _parse_secrets(raw) -> list:
         )
         for s in (raw or [])
     ]
+
+
+def _check_per_target_set(f: Fetcher) -> None:
+    """A per-target set needs a fetcher that fans out and feeds no pipeline (a pipeline
+    reads one set), and targets that can always fill it."""
+    where = f.path / "fetcher.yaml"
+    if not f.supports_targets:
+        raise ValueError(f"{where}: evidence_set.reference_id names target fields, "
+                         "but the fetcher does not set supports_targets: true")
+    if f.is_pipeline or f.kind != "evidence":
+        raise ValueError(f"{where}: only an evidence fetcher can give each target its own "
+                         "evidence set; a pipeline reads one set")
+    problems = f.evidence_set.target_problems(f.target_schema) if f.evidence_set else []
+    if problems:
+        raise ValueError(f"{where}: " + "; ".join(problems))
 
 
 def _parse_fetcher(data: dict, path: Path) -> Fetcher:
@@ -209,7 +246,7 @@ def _parse_fetcher(data: dict, path: Path) -> Fetcher:
         # merge in the loader.
         config_schema = {**reserved_config_schema(), **config_schema}
 
-    return Fetcher(
+    fetcher = Fetcher(
         name=data["name"],
         version=data["version"],
         description=data["description"],
@@ -234,6 +271,9 @@ def _parse_fetcher(data: dict, path: Path) -> Fetcher:
         pipeline=pipeline,
         depends_on=list(data.get("depends_on") or []),
     )
+    if fetcher.per_target_sets:
+        _check_per_target_set(fetcher)
+    return fetcher
 
 
 def discover_platforms(repo_root: Path) -> Dict[str, PlatformSpec]:
@@ -242,8 +282,7 @@ def discover_platforms(repo_root: Path) -> Dict[str, PlatformSpec]:
     Empty or absent files yield an empty spec for that category. Raises
     ValueError on schema-invalid category files.
     """
-    schema = _load_schema(repo_root, "category_schema.json")
-    validator = Draft202012Validator(schema)
+    schema = schema_validator(repo_root, "category_schema.json")
 
     platforms: Dict[str, PlatformSpec] = {}
     categories_dir = repo_root / "fetchers" / "_categories"
@@ -252,11 +291,7 @@ def discover_platforms(repo_root: Path) -> Dict[str, PlatformSpec]:
 
     for yaml_path in sorted(categories_dir.glob("*.yaml")):
         category = yaml_path.stem
-        data = yaml_io.load_path(yaml_path) or {}
-        errors = list(validator.iter_errors(data))
-        if errors:
-            detail = "\n".join(f"  {e.message}" for e in errors)
-            raise ValueError(f"{yaml_path}: schema validation failed:\n{detail}")
+        data = load_valid_yaml(yaml_path, schema)
 
         auth = data.get("auth") or {}
         requires = data.get("requires") or {}

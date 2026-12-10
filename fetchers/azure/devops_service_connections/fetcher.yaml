@@ -71,7 +71,7 @@ evidence_set:
   reference_id: EVD-AZURE-DEVOPS-SERVICE-CONNECTIONS
   name: Azure DevOps Service Connections
   instructions: |
-    Script: azure/devops_service_connections/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/devops_service_connections/fetcher.py
 
     Access: A personal access token for the organization with Service Connections, Variable Groups, Secure Files, Build, and Project and Team (all Read), or an Entra identity in the organization with Reader on the service connections and on the Library.
 

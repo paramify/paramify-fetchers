@@ -147,7 +147,7 @@ evidence_set:
   reference_id: EVD-AZURE-SENTINEL-ANALYTICS-RULES
   name: Azure Sentinel Analytics Rules
   instructions: |
-    Script: azure/sentinel_analytics_rules/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/sentinel_analytics_rules/fetcher.py
 
     Access: Microsoft Sentinel Reader and Log Analytics Reader on each Sentinel workspace.
 

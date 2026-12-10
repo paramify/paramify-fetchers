@@ -2,14 +2,18 @@
 """Decide how much of CI a change needs. Run by the `changes` job in ci.yml.
 
 Most pull requests add or fix a fetcher: files under fetchers/, their tests and
-their docs. Running five Pythons and two textual versions over those re-tests
+their docs. Running two textual versions and both SDK jobs over those re-tests
 framework code the change did not touch, and the queue that builds up delays
 every other pull request. So a change gets one of two scopes:
 
   full      everything. Any push (main is always tested in full), and any pull
             request that touches a file outside the list below.
-  fetchers  the oldest and the deployed Python, the latest textual, and the
-            azure-sdk / oci jobs only when their side of the tree changed.
+  fetchers  the latest textual, and the azure / oci side of the sdk job only
+            when that side of the tree changed.
+
+The Pythons the `test` job runs do not depend on the scope: every pull request
+gets the oldest and the deployed Python, each in shards, and a push gets all
+five. The `changes` job in ci.yml builds those rows from the event.
 
 The list is an ALLOWLIST. A path nobody thought about lands in `full`, so the
 planner can only ever be wrong in the direction of running too much. That is

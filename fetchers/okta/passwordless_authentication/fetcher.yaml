@@ -1,5 +1,5 @@
 name: okta_passwordless_authentication
-version: 0.1.0
+version: 0.1.1
 description: FedRAMP KSI-IAM-APM evidence. Collects passwordless authentication evidence from Okta.
 category: okta
 
@@ -28,4 +28,4 @@ ksis:
 evidence_set:
   reference_id: EVD-OKTA-KSI-IAM-02
   name: Okta Passwordless Authentication
-  instructions: 'Script: okta/passwordless_authentication/fetcher.py. Uses Okta APIs to collect passwordless authentication policy and enrollment evidence. Output: okta_passwordless_authentication.json'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/okta/passwordless_authentication/fetcher.py. Uses Okta APIs to collect passwordless authentication policy and enrollment evidence. Output: okta_passwordless_authentication.json'

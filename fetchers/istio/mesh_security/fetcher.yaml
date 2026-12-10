@@ -31,7 +31,7 @@ evidence_set:
     Istio's mTLS policy and weaker overrides, default-deny authorization, ingress gateway TLS, destination rules that
     turn TLS off, egress policy, the mesh root certificate's expiry and the workload certificate lifetime.
   instructions: |
-    Script: istio/mesh_security/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/istio/mesh_security/fetcher.py
 
     Access: A Kubernetes identity, through a kubeconfig or the in-cluster service account, with a ClusterRole allowing list on namespaces, on peerauthentications and authorizationpolicies (security.istio.io), and on gateways, virtualservices and destinationrules (networking.istio.io); and a Role in the control-plane namespace allowing get on the mesh config ConfigMap (istio, or istio-<revision>) and istio-ca-root-cert and list on deployments. Nothing else: it reads no secrets and writes nothing. On AKS with Microsoft Entra ID, the kubeconfig can sign in through kubelogin.
 

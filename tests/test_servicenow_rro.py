@@ -2,7 +2,7 @@
 
 No real ServiceNow credentials used. All HTTP calls answered by FakeSession.
 Covers: both endpoints succeed, one fails (partial), both fail, auth failure,
-redirect (SSO), non-JSON response, missing base URL env var.
+redirect (SSO), non-JSON response, missing URL env var, plain-HTTP rejection.
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 import requests
 
-ROOT = Path(__file__).resolve().parents[4]
+ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location(
     "servicenow_rro_fetcher", ROOT / "fetchers/servicenow/rro/fetcher.py"
 )
@@ -67,7 +67,6 @@ class FakeSession:
                     raise resp
                 return resp
         raise ValueError(f"unexpected URL in test: {url}")
-
 
 
 def _run(tmp_path, session, targets_url=TARGETS_URL, reviews_url=REVIEWS_URL, **env_extra):
@@ -126,8 +125,9 @@ def test_targets_fails_reviews_still_collected(tmp_path):
     assert ok is False
     assert evidence["metadata"]["partial_failure"] is True
     assert len(evidence["metadata"]["api_failures"]) == 1
-    assert evidence["metadata"]["api_failures"][0]["endpoint"] == "targets"
-    assert evidence["metadata"]["api_failures"][0]["code"] == "not_authorized"
+    failure = evidence["metadata"]["api_failures"][0]
+    assert failure["type"] == "not_authorized"
+    assert TARGETS_URL in failure["operation"]
     assert evidence["targets"] is None
     assert evidence["reviews"] == REVIEWS_PAYLOAD
     assert status["code"] == "not_authorized"
@@ -142,7 +142,8 @@ def test_reviews_fails_targets_still_collected(tmp_path):
 
     assert ok is False
     assert evidence["metadata"]["partial_failure"] is True
-    assert evidence["metadata"]["api_failures"][0]["endpoint"] == "reviews"
+    failure = evidence["metadata"]["api_failures"][0]
+    assert REVIEWS_URL in failure["operation"]
     assert evidence["targets"] == TARGETS_PAYLOAD
     assert evidence["reviews"] is None
 
@@ -156,6 +157,7 @@ def test_both_endpoints_fail(tmp_path):
 
     assert ok is False
     assert len(evidence["metadata"]["api_failures"]) == 2
+    assert all(f["type"] == "auth_failed" for f in evidence["metadata"]["api_failures"])
     assert evidence["targets"] is None
     assert evidence["reviews"] is None
     assert status["code"] == "auth_failed"
@@ -169,7 +171,7 @@ def test_connection_error_is_target_unreachable(tmp_path):
     ok, evidence, status = _run(tmp_path, session)
 
     assert ok is False
-    assert evidence["metadata"]["api_failures"][0]["code"] == "target_unreachable"
+    assert evidence["metadata"]["api_failures"][0]["type"] == "target_unreachable"
 
 
 def test_redirect_is_bad_config_with_sso_hint(tmp_path):
@@ -180,10 +182,10 @@ def test_redirect_is_bad_config_with_sso_hint(tmp_path):
     ok, evidence, status = _run(tmp_path, session)
 
     assert ok is False
-    err = evidence["metadata"]["api_failures"][0]["error"]
-    assert "302" in err
-    assert "basic auth" in err.lower() or "sso" in err.lower()
-    assert evidence["metadata"]["api_failures"][0]["code"] == "bad_config"
+    failure = evidence["metadata"]["api_failures"][0]
+    assert "302" in failure["message"]
+    assert "basic auth" in failure["message"].lower() or "sso" in failure["message"].lower()
+    assert failure["type"] == "bad_config"
 
 
 def test_non_json_response_is_bad_config_with_xml_hint(tmp_path):
@@ -195,9 +197,9 @@ def test_non_json_response_is_bad_config_with_xml_hint(tmp_path):
     ok, evidence, status = _run(tmp_path, session)
 
     assert ok is False
-    err = evidence["metadata"]["api_failures"][0]["error"]
-    assert "xml" in err.lower() or "json" in err.lower()
-    assert evidence["metadata"]["api_failures"][0]["code"] == "bad_config"
+    msg = evidence["metadata"]["api_failures"][0]["message"]
+    assert "xml" in msg.lower() or "json" in msg.lower()
+    assert evidence["metadata"]["api_failures"][0]["type"] == "bad_config"
 
 
 def test_missing_targets_url_is_bad_config(tmp_path):

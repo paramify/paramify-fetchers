@@ -26,17 +26,20 @@ import re
 from pathlib import Path
 
 import pytest
-import yaml
 from jsonschema import Draft202012Validator
 
 from framework.config_loader import discover_fetchers, discover_platforms
 from framework.contract import DEFAULT_EVIDENCE_FREQUENCY, EVIDENCE_FREQUENCIES
 from framework.runner import dependency_graph
+# The loader discovery uses: libyaml's C parser when PyYAML has it. yaml.safe_load is the pure-Python
+# parser, about ten times slower, and this module parses every fetcher.yaml several times over.
+from framework.yaml_io import load_path as load_yaml
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FETCHERS_ROOT = REPO_ROOT / "fetchers"
 COMPARATORS_ROOT = REPO_ROOT / "comparators"
 SCHEMAS_ROOT = REPO_ROOT / "framework" / "schemas"
+GITHUB_BLOB_URL = "https://github.com/paramify/paramify-fetchers/blob/main"
 
 
 def _fetcher_yamls() -> list[Path]:
@@ -90,7 +93,7 @@ def test_fetcher_yamls_discovered() -> None:
 @pytest.mark.parametrize("yaml_path", FETCHER_YAMLS, ids=_rel_ids(FETCHER_YAMLS))
 def test_fetcher_yaml_matches_schema(yaml_path: Path) -> None:
     validator = Draft202012Validator(_load_schema("fetcher_schema.json"))
-    data = yaml.safe_load(yaml_path.read_text())
+    data = load_yaml(yaml_path)
     errors = sorted(validator.iter_errors(data), key=lambda e: list(e.path))
     assert not errors, f"{yaml_path.name} violates fetcher_schema.json:\n{_format_errors(errors)}"
 
@@ -98,7 +101,7 @@ def test_fetcher_yaml_matches_schema(yaml_path: Path) -> None:
 @pytest.mark.parametrize("yaml_path", FETCHER_YAMLS, ids=_rel_ids(FETCHER_YAMLS))
 def test_fetcher_yaml_declares_its_directory_category(yaml_path: Path) -> None:
     """Without its category a fetcher gets none of the category's secrets or passthrough env under `paramify run`."""
-    declared = (yaml.safe_load(yaml_path.read_text()) or {}).get("category")
+    declared = (load_yaml(yaml_path) or {}).get("category")
     assert declared == yaml_path.parent.parent.name, (
         f"{_short(yaml_path)} declares category {declared!r}, not {yaml_path.parent.parent.name!r}"
     )
@@ -107,7 +110,7 @@ def test_fetcher_yaml_declares_its_directory_category(yaml_path: Path) -> None:
 @pytest.mark.parametrize("yaml_path", CATEGORY_YAMLS, ids=_rel_ids(CATEGORY_YAMLS))
 def test_category_yaml_matches_schema(yaml_path: Path) -> None:
     validator = Draft202012Validator(_load_schema("category_schema.json"))
-    data = yaml.safe_load(yaml_path.read_text()) or {}
+    data = load_yaml(yaml_path) or {}
     errors = sorted(validator.iter_errors(data), key=lambda e: list(e.path))
     assert not errors, f"{yaml_path.name} violates category_schema.json:\n{_format_errors(errors)}"
 
@@ -163,7 +166,7 @@ def test_template_yaml_matches_schema(yaml_path: Path) -> None:
     """Placeholders like <category>_<short_name> are fine — the schema constrains
     structure, not naming, so this catches a template with a bad block."""
     validator = Draft202012Validator(_load_schema("fetcher_schema.json"))
-    data = yaml.safe_load(yaml_path.read_text())
+    data = load_yaml(yaml_path)
     errors = sorted(validator.iter_errors(data), key=lambda e: list(e.path))
     assert not errors, f"{yaml_path} violates fetcher_schema.json:\n{_format_errors(errors)}"
 
@@ -203,15 +206,18 @@ def test_every_evidence_fetcher_has_a_frequency() -> None:
 
 
 def _script_line(yaml_path: Path, spec: dict) -> str:
-    return f"Script: {yaml_path.parent.parent.name}/{yaml_path.parent.name}/{spec['runtime']['entry']}"
+    """`Script: ` plus the entry's URL on GitHub, so a reader of the evidence set in
+    Paramify can open the code it came from."""
+    tree, category, short_name = yaml_path.parts[-4:-1]
+    return f"Script: {GITHUB_BLOB_URL}/{tree}/{category}/{short_name}/{spec['runtime']['entry']}"
 
 
 def test_instructions_open_with_the_entry_path() -> None:
-    """Instructions open with `Script: <category>/<short_name>/<entry>`, ended by a period or
-    the end of the line, so a reader can find the code."""
+    """Instructions open with `Script: <entry's GitHub URL>`, ended by a period or
+    the end of the line, so a reader can open the code."""
     bad: list[str] = []
     for yaml_path in FETCHER_YAMLS:
-        spec = yaml.safe_load(yaml_path.read_text())
+        spec = load_yaml(yaml_path)
         text = (spec.get("evidence_set") or {}).get("instructions") or ""
         expected = _script_line(yaml_path, spec)
         if text and not (text.startswith(expected + ".") or text.split("\n", 1)[0] == expected):
@@ -598,14 +604,14 @@ def test_text_format_pending_names_real_fetchers_within_the_baseline() -> None:
 
 @pytest.mark.parametrize("yaml_path", CHECKED_YAMLS, ids=_rel_ids(CHECKED_YAMLS))
 def test_fetcher_text_follows_the_format(yaml_path: Path) -> None:
-    spec = yaml.safe_load(yaml_path.read_text())
+    spec = load_yaml(yaml_path)
     problems = _text_format_problems(yaml_path, spec)
     assert not problems, f"{_short(yaml_path)}:\n  " + "\n  ".join(problems)
 
 
 def test_pending_fetchers_still_fail_the_format() -> None:
     """A pending fetcher whose text now passes must leave TEXT_FORMAT_PENDING."""
-    fixed = [_short(y) for y in PENDING_YAMLS if not _text_format_problems(y, yaml.safe_load(y.read_text()))]
+    fixed = [_short(y) for y in PENDING_YAMLS if not _text_format_problems(y, load_yaml(y))]
     assert not fixed, f"remove from TEXT_FORMAT_PENDING, their text now passes: {fixed}"
 
 
@@ -615,7 +621,7 @@ def _oversized(spec: dict) -> int | None:
 
 
 def test_instructions_fit_the_size_limit() -> None:
-    bad = [f"{_short(y)}: {n} characters" for y in FETCHER_YAMLS if (n := _oversized(yaml.safe_load(y.read_text())))]
+    bad = [f"{_short(y)}: {n} characters" for y in FETCHER_YAMLS if (n := _oversized(load_yaml(y)))]
     assert not bad, f"instructions over {MAX_INSTRUCTIONS_CHARS} characters:\n" + "\n".join(bad)
 
 
@@ -625,7 +631,7 @@ def test_size_limit_catches_long_instructions() -> None:
 
 
 def _documents_summary(yaml_path: Path) -> bool:
-    return "Summary fields:" in ((yaml.safe_load(yaml_path.read_text()).get("evidence_set") or {})
+    return "Summary fields:" in ((load_yaml(yaml_path).get("evidence_set") or {})
                                  .get("instructions") or "")
 
 
@@ -642,7 +648,9 @@ def _summary_checks(source: str) -> set[str]:
 def test_documented_summaries_are_checked_against_the_code() -> None:
     """Every fetcher whose instructions list summary fields has a test passing a full summary to
     assert_summary_documented("<category>/<name>", summary), unless it is on SUMMARY_DOCS_PENDING."""
-    checked = set().union(*(_summary_checks(p.read_text()) for p in (REPO_ROOT / "tests").rglob("test_*.py")))
+    # Only a file that names the fixture can call it, so parse just those: parsing every test file took seconds.
+    sources = (p.read_text() for p in (REPO_ROOT / "tests").rglob("test_*.py"))
+    checked = set().union(*(_summary_checks(s) for s in sources if "assert_summary_documented" in s))
     documented = {_short(y) for y in FETCHER_YAMLS if _documents_summary(y)}
     missing = sorted(documented - checked - set(SUMMARY_DOCS_PENDING))
     assert not missing, "no test calls assert_summary_documented for:\n" + "\n".join(missing)
@@ -686,7 +694,7 @@ def test_summary_check_catches_each_drift(change, problem, assert_summary_docume
 
 
 _ALERT_RULES_YAML = FETCHERS_ROOT / "azure" / "alert_rules" / "fetcher.yaml"
-_GOOD_TEXT = """Script: azure/alert_rules/fetcher.py
+_GOOD_TEXT = """Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/alert_rules/fetcher.py
 
 Access: Reader on the subscription.
 
@@ -717,7 +725,8 @@ _BREAKDOWN = "for each kind:\n  - metric (a metric alert rule)\n  - log (a log s
      "each summary field line"),
     ("- rules_by_kind — Number of alert rules for each kind:", "- total_rules — Number of rules for each kind:",
      None, "listed twice"),
-    ("Script: azure/alert_rules/fetcher.py", "Script: fetcher.py", None, "do not open with"),
+    ("https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/alert_rules/fetcher.py", "azure/alert_rules/fetcher.py",
+     None, "do not open with"),
     ("metric alert rules\n", "`metric` alert rules\n", None, "markdown"),
     ("Which rules exist?", "Which rules exist", None, "must start with a question"),
     ("Number of alert rules\n", "Number of alert rules" + " x" * 400 + "\n", None, "summary field line has"),

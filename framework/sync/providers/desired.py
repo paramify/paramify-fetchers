@@ -95,17 +95,23 @@ def override_for(metadata: Dict, overrides: Dict) -> Dict:
     return overrides.get(metadata.get("fetcher_name"), {}) or {}
 
 
+_OVERRIDABLE = ("reference_id", "name", "instructions", "description", "frequency")
+
+
 def resolve_evidence_set(metadata: Dict, overrides: Dict) -> Optional[Dict]:
     """Merge the envelope's evidence_set with any per-fetcher customer override."""
     es = metadata.get("evidence_set")
     if not es:
         return None
-    ov = override_for(metadata, overrides)
-    resolved = dict(es)
-    for key in ("reference_id", "name", "instructions", "description", "frequency"):
-        if key in ov:
-            resolved[key] = ov[key]
-    return resolved
+    return override_evidence_set(es, override_for(metadata, overrides))
+
+
+def override_evidence_set(es: Dict, override: Dict) -> Dict:
+    """An evidence set (envelope shape) with a fetcher's upload.yaml override applied.
+    A per-target set keeps its own reference_id and name: one override for the whole
+    fetcher would put every target's evidence in the same set."""
+    own = ("reference_id", "name") if es.get("per_target") else ()
+    return {**es, **{k: v for k, v in override.items() if k in _OVERRIDABLE and k not in own}}
 
 
 # Where a set's frequency can come from, first set wins. An explicit `frequency`
@@ -350,6 +356,10 @@ def desired_from_run(
         paths = [p for p in paths if p.name == only_file]
 
     groups: Dict[str, list[tuple[Path, Any, Optional[str], Optional[Dict]]]] = {}
+    # The manifest entry each group belongs to. A per-target evidence set splits an
+    # entry into one group for each set (`<entry>@<reference_id>`): a batch goes to
+    # one set, so each target's set needs its own batch.
+    base_of: Dict[str, str] = {}
     for path in paths:
         envelope: Any = None
         problem: Optional[str] = None
@@ -363,10 +373,15 @@ def desired_from_run(
             except (OSError, ValueError) as e:
                 problem = f"cannot read as JSON ({e})"
         metadata = envelope["metadata"] if problem is None else {}
-        key = overwrote.get(path.name) or file_entry.get(path.name) or metadata.get("fetcher_name") or path.stem
+        base = overwrote.get(path.name) or file_entry.get(path.name) or metadata.get("fetcher_name") or path.stem
+        es_md = metadata.get("evidence_set") or {}
+        target_set = es_md.get("reference_id") if es_md.get("per_target") else None
+        key = f"{base}@{target_set}" if target_set else base
+        base_of[key] = base
         groups.setdefault(key, []).append((path, metadata, problem, envelope))
 
-    keys = [k for k in order if k in groups] + [k for k in groups if k not in order]
+    keys = [k for b in order for k in groups if base_of[k] == b]
+    keys += [k for k in groups if k not in keys]
     state = RunState(run_dir)
     result: list[EntryDesired] = []
     for key in keys:
@@ -397,7 +412,7 @@ def desired_from_run(
             ))
         md = chosen if chosen is not None else (first_md or {})
         es_final = (chosen_es if chosen is not None else first_es) or {}
-        cfg = settings.get(key) or {}
+        cfg = settings.get(base_of[key]) or {}
         pipeline = pipeline_of(md)
         fetcher_override = override_for(md, overrides).get("frequency")
         frequency, frequency_source = resolve_frequency(
@@ -411,7 +426,7 @@ def desired_from_run(
             es_final = {**es_final, "frequency": frequency}
         result.append(EntryDesired(
             entry_key=key,
-            use=cfg.get("use") or md.get("fetcher_name") or key,
+            use=cfg.get("use") or md.get("fetcher_name") or base_of[key],
             run_id=str(run_meta.get("run_id") or md.get("run_id") or ""),
             reference_id=str(es_final.get("reference_id") or ""),
             evidence_set=es_final,
@@ -429,7 +444,7 @@ def desired_from_run(
             pipeline=pipeline,
             frequency_source=frequency_source,
             frequency_problem=frequency_problem(
-                frequency, frequency_source, str(md.get("fetcher_name") or key),
+                frequency, frequency_source, str(md.get("fetcher_name") or base_of[key]),
                 fetcher_override if frequency_source == "upload.yaml" else upload_defaults.get("frequency")),
         ))
     return result

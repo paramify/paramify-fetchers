@@ -59,7 +59,7 @@ evidence_set:
   reference_id: EVD-OCI-OBJECT-STORAGE-BUCKETS
   name: Bucket Access, Encryption and Data Logging
   instructions: |
-    Script: oci/object_storage_buckets/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/oci/object_storage_buckets/fetcher.py
 
     Access: inspect and read all-resources in the compartments in scope, without OBJECT_READ; no object content is read and no pre-authenticated request URL is retrievable.
 

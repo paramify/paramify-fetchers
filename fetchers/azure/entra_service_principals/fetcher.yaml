@@ -70,7 +70,7 @@ evidence_set:
   reference_id: EVD-AZURE-ENTRA-SERVICE-PRINCIPALS
   name: Microsoft Entra ID Service Principals and Non-User Account Credentials
   instructions: |
-    Script: azure/entra_service_principals/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/entra_service_principals/fetcher.py
 
     Access: Microsoft Graph Application.Read.All, or the Directory Readers role. Optional: DelegatedPermissionGrant.Read.All (or Directory.Read.All; the Directory Readers role covers both); without it, the delegated grant fields read null. Optional: User.Read.All (or Directory.Read.All; the Directory Readers role covers it); without it, user owners come back as an id only, so their names and account state read null and service_principals_with_only_disabled_owners reads null. Optional: Organization.Read.All; without it, the tenant's name and domain read null.
 

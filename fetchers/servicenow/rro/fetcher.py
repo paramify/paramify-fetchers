@@ -136,10 +136,10 @@ def collect(output_dir: Path, _session: requests.Session | None = None) -> bool:
 
     api_failures: list[dict] = []
     if targets_err:
-        api_failures.append({"endpoint": "targets", "error": targets_err, "code": targets_code})
+        api_failures.append({"operation": f"GET {targets_url}", "type": targets_code, "message": targets_err})
         logger.error(targets_err)
     if reviews_err:
-        api_failures.append({"endpoint": "reviews", "error": reviews_err, "code": reviews_code})
+        api_failures.append({"operation": f"GET {reviews_url}", "type": reviews_code, "message": reviews_err})
         logger.error(reviews_err)
 
     output: dict[str, Any] = {
@@ -157,8 +157,8 @@ def collect(output_dir: Path, _session: requests.Session | None = None) -> bool:
     logger.info("Evidence saved to %s", out_path)
 
     if api_failures:
-        combined = "; ".join(f["error"] for f in api_failures)
-        report_failure(combined, api_failures[0]["code"])
+        combined = "; ".join(f["message"] for f in api_failures)
+        report_failure(combined, api_failures[0]["type"])
         return False
 
     return True

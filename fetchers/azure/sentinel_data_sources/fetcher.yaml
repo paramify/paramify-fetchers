@@ -136,7 +136,7 @@ evidence_set:
   reference_id: EVD-AZURE-SENTINEL-DATA-SOURCES
   name: Azure Sentinel Data Sources
   instructions: |
-    Script: azure/sentinel_data_sources/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/sentinel_data_sources/fetcher.py
 
     Access: Microsoft Sentinel Reader and Log Analytics Reader.
 

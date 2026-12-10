@@ -59,4 +59,4 @@ ksis:
 evidence_set:
   reference_id: EVD-INSPECTOR-ECR-FINDINGS
   name: Inspector ECR Vulnerability Findings and Coverage
-  instructions: 'Script: aws/inspector_ecr_findings/fetcher.py. Read-only AWS APIs: STS GetCallerIdentity; ECR DescribeRepositories, DescribeImages and, with image_tags, BatchGetImage; Inspector2 BatchGetAccountStatus, ListCoverage and ListFindings. Includes all active finding severities in the declared scope.'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/inspector_ecr_findings/fetcher.py. Read-only AWS APIs: STS GetCallerIdentity; ECR DescribeRepositories, DescribeImages and, with image_tags, BatchGetImage; Inspector2 BatchGetAccountStatus, ListCoverage and ListFindings. Includes all active finding severities in the declared scope.'
