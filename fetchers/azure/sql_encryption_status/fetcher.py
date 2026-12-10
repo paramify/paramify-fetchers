@@ -326,22 +326,8 @@ def _collect_databases(client, collector: Collector, group: str, server_name: st
     return sorted(databases, key=lambda r: r.get("id") or "")
 
 
-def main() -> int:
-    logging.basicConfig(
-        level=os.environ.get("LOG_LEVEL", "INFO"),
-        format="%(asctime)s %(levelname)s %(name)s %(message)s",
-    )
-    # The azure-* SDKs log every request/response header at INFO — far too noisy here.
-    logging.getLogger("azure").setLevel(logging.WARNING)
-    load_dotenv()
-
-    output_dir = Path(os.environ.get("EVIDENCE_DIR", "./evidence"))
-    collector = Collector(logger)
-
-    sub = resolve_subscription(collector)
-    subscription_id = sub["subscription_id"]
-    cred = collector.guard("azure.identity.DefaultAzureCredential", credential)
-
+def collect_subscription(subscription_id, cred, collector: Collector) -> tuple:
+    """Provider registration, then the servers and their databases: this subscription's results and summary."""
     exclusions = ResourceExclusions.from_env()
     exclusions.record_invalid(collector)
     excluded: list[dict] = []
@@ -374,20 +360,42 @@ def main() -> int:
     exclusions.warn_unmatched(logger)
     servers = servers or []
 
+    results = {
+        "sql_servers": servers,
+        "provider_registration_status": registration,
+        "excluded": excluded,
+    }
+    summary = {
+        **summarize(servers),
+        "provider_registration_status": registration,
+        **exclusions.summary(excluded, ("sql_server",), {"sql_servers": len(servers) if listed else None}),
+    }
+    return results, summary
+
+
+def main() -> int:
+    logging.basicConfig(
+        level=os.environ.get("LOG_LEVEL", "INFO"),
+        format="%(asctime)s %(levelname)s %(name)s %(message)s",
+    )
+    # The azure-* SDKs log every request/response header at INFO — far too noisy here.
+    logging.getLogger("azure").setLevel(logging.WARNING)
+    load_dotenv()
+
+    output_dir = Path(os.environ.get("EVIDENCE_DIR", "./evidence"))
+    collector = Collector(logger)
+
+    sub = resolve_subscription(collector)
+    subscription_id = sub["subscription_id"]
+    cred = collector.guard("azure.identity.DefaultAzureCredential", credential)
+
+    results, summary = collect_subscription(subscription_id, cred, collector)
     evidence = build_payload(
         subscription_id=subscription_id,
         subscription_source=sub["subscription_source"],
         collector=collector,
-        results={
-            "sql_servers": servers,
-            "provider_registration_status": registration,
-            "excluded": excluded,
-        },
-        summary={
-            **summarize(servers),
-            "provider_registration_status": registration,
-            **exclusions.summary(excluded, ("sql_server",), {"sql_servers": len(servers) if listed else None}),
-        },
+        results=results,
+        summary=summary,
     )
 
     filename = (

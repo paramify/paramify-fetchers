@@ -274,23 +274,8 @@ def collect_disks(subscription_id, cred, collector: Collector, exclusions: Resou
     return sorted(disks, key=lambda r: r.get("id") or "")
 
 
-def main() -> int:
-    logging.basicConfig(
-        level=os.environ.get("LOG_LEVEL", "INFO"),
-        format="%(asctime)s %(levelname)s %(name)s %(message)s",
-    )
-    # The azure-* SDKs log every request and response header at INFO, which would bury
-    # this fetcher's lines in the runner's stderr tail. Warnings still come through.
-    logging.getLogger("azure").setLevel(logging.WARNING)
-    load_dotenv()
-
-    output_dir = Path(os.environ.get("EVIDENCE_DIR", "./evidence"))
-    collector = Collector(logger)
-
-    sub = resolve_subscription(collector)
-    subscription_id = sub["subscription_id"]
-    cred = collector.guard("azure.identity.DefaultAzureCredential", credential)
-
+def collect_subscription(subscription_id, cred, collector: Collector) -> tuple:
+    """Provider registration, then the disks: this subscription's results and summary."""
     disks: list[dict] | None = None
     exclusions = ResourceExclusions.from_env()
     excluded: list[dict] = []
@@ -325,20 +310,42 @@ def main() -> int:
     summary = summarize(disks)
     disks = disks or []
 
+    results = {
+        "disks": disks,
+        "provider_registration_status": registration,
+        "excluded": excluded,
+    }
+    return results, {
+        **summary,
+        "provider_registration_status": registration,
+        **exclusions.summary(excluded, KINDS, {"disks": len(disks) if listed else None}),
+    }
+
+
+def main() -> int:
+    logging.basicConfig(
+        level=os.environ.get("LOG_LEVEL", "INFO"),
+        format="%(asctime)s %(levelname)s %(name)s %(message)s",
+    )
+    # The azure-* SDKs log every request and response header at INFO, which would bury
+    # this fetcher's lines in the runner's stderr tail. Warnings still come through.
+    logging.getLogger("azure").setLevel(logging.WARNING)
+    load_dotenv()
+
+    output_dir = Path(os.environ.get("EVIDENCE_DIR", "./evidence"))
+    collector = Collector(logger)
+
+    sub = resolve_subscription(collector)
+    subscription_id = sub["subscription_id"]
+    cred = collector.guard("azure.identity.DefaultAzureCredential", credential)
+
+    results, summary = collect_subscription(subscription_id, cred, collector)
     evidence = build_payload(
         subscription_id=subscription_id,
         subscription_source=sub["subscription_source"],
         collector=collector,
-        results={
-            "disks": disks,
-            "provider_registration_status": registration,
-            "excluded": excluded,
-        },
-        summary={
-            **summary,
-            "provider_registration_status": registration,
-            **exclusions.summary(excluded, KINDS, {"disks": len(disks) if listed else None}),
-        },
+        results=results,
+        summary=summary,
     )
 
     filename = (
