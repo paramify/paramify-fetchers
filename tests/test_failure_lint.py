@@ -96,6 +96,45 @@ def test_passes_a_retry_loop_that_raises_with_the_last_error_afterwards() -> Non
     assert list(failure_lint.findings_in(source, "f.py")) == []
 
 
+def test_flags_a_local_read_later_only_by_a_log_call() -> None:
+    source = (
+        "def fetch(urls):\n"
+        "    error_msg = None\n"
+        "    for url in urls:\n"
+        "        try:\n"
+        "            get(url)\n"
+        "        except requests.RequestException as e:\n"
+        "            error_msg = str(e)\n"
+        "            continue\n"
+        "    logger.debug('last error: %s', error_msg)\n"
+        "    print(f'last error: {error_msg}')\n"
+    )
+    assert list(failure_lint.findings_in(source, "f.py")) == ["f.py::fetch::requests.RequestException::1"]
+
+
+@pytest.mark.parametrize("wrapper", ["if True:", "try:", "with lock:"])
+def test_checks_a_function_defined_inside_a_block(wrapper: str) -> None:
+    tail = "except ImportError:\n    pass\n" if wrapper == "try:" else ""
+    source = (
+        f"{wrapper}\n"
+        "    def fetch(url):\n"
+        "        try:\n"
+        "            return get(url)\n"
+        "        except requests.RequestException:\n"
+        "            return []\n"
+        f"{tail}"
+        "def outer():\n"
+        "    if True:\n"
+        "        def inner():\n"
+        "            try:\n"
+        "                return get(1)\n"
+        "            except requests.RequestException:\n"
+        "                return []\n"
+    )
+    assert list(failure_lint.findings_in(source, "f.py")) == [
+        "f.py::fetch::requests.RequestException::1", "f.py::outer.inner::requests.RequestException::1"]
+
+
 @pytest.mark.parametrize("body", ["return out", "logger.warning('skipped: %s', e)"])
 def test_known_blind_spots_are_not_flagged(body: str) -> None:
     # A partial list returned as if whole, and a handler that falls through:

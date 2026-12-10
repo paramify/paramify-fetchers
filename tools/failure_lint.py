@@ -8,7 +8,10 @@ reporting (`report_failure`, `record(...)`, `api_failures.append`), or an
 assignment to an attribute or key named for it (`records.error = e`,
 `result["partial_failure"] = True`). A plain local (`last_error = e`) is not
 recording unless the function reads it again after the handler, as a retry
-loop does when it raises with the last error once the attempts run out.
+loop does when it raises with the last error once the attempts run out; a read
+that only logs or prints it doesn't count.
+
+Every function is checked, including one defined inside an `if`, `try` or `with`.
 
 It reads syntax only, so it can't see:
 - a status-code branch (`if r.status_code == 403: return []`);
@@ -91,15 +94,26 @@ def _records(handler: ast.ExceptHandler, scope: ast.AST) -> bool:
     return _keeps_error_for_later(handler, scope)
 
 
+def _is_log_call(node: ast.AST) -> bool:
+    if not isinstance(node, ast.Call):
+        return False
+    func = node.func
+    if isinstance(func, ast.Name):
+        return func.id == "print"
+    return isinstance(func, ast.Attribute) and ast.unparse(func.value) in _LOGGERS
+
+
 def _keeps_error_for_later(handler: ast.ExceptHandler, scope: ast.AST) -> bool:
-    """`last_error = e` in the handler, and the function reads `last_error` outside it."""
+    """`last_error = e` in the handler, and the function reads `last_error` outside it,
+    other than in a log or print call."""
     kept = {n.id for node in ast.walk(handler) if isinstance(node, ast.Assign)
             for t in node.targets for n in ast.walk(t)
             if isinstance(n, ast.Name) and any(w in n.id.lower() for w in _FLAG_WORDS)}
     if not kept:
         return False
-    inside = {id(n) for n in ast.walk(handler)}
-    return any(isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and n.id in kept and id(n) not in inside
+    ignored = {id(n) for n in ast.walk(handler)}
+    ignored |= {id(n) for call in ast.walk(scope) if _is_log_call(call) for n in ast.walk(call)}
+    return any(isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and n.id in kept and id(n) not in ignored
                for n in ast.walk(scope))
 
 
@@ -109,26 +123,31 @@ def findings_in(source: str, label: str) -> Iterator[str]:
 
     def visit(node: ast.AST, scope: str) -> Iterator[str]:
         seen: dict = {}
+        nested: List[ast.AST] = []
         for child in ast.iter_child_nodes(node):
-            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-                yield from visit(child, f"{scope}.{child.name}" if scope else child.name)
-                continue
-            for sub in _walk_same_scope(child):
+            for sub in _walk_same_scope(child, nested):
                 if isinstance(sub, ast.ExceptHandler) and _is_request_handler(sub) and sub.body \
                         and _silent_exit(sub.body[-1]) and not _records(sub, node):
                     kind = ast.unparse(sub.type) if sub.type else "bare"
                     seen[kind] = seen.get(kind, 0) + 1
                     yield f"{label}::{scope or '<module>'}::{kind}::{seen[kind]}"
+        for child in nested:
+            yield from visit(child, f"{scope}.{child.name}" if scope else child.name)
 
     yield from visit(tree, "")
 
 
-def _walk_same_scope(node: ast.AST) -> Iterator[ast.AST]:
-    """ast.walk that stops at nested functions and classes (visit() handles those)."""
+def _walk_same_scope(node: ast.AST, nested: List[ast.AST]) -> Iterator[ast.AST]:
+    """ast.walk that stops at functions and classes, and collects them in `nested`
+    (at any depth: a def inside an `if` or `try` is collected too) for visit()."""
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+        nested.append(node)
+        return
+    if isinstance(node, ast.Lambda):
+        return
     yield node
     for child in ast.iter_child_nodes(node):
-        if not isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)):
-            yield from _walk_same_scope(child)
+        yield from _walk_same_scope(child, nested)
 
 
 def all_findings(root: Optional[Path] = None) -> List[str]:
