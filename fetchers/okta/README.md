@@ -24,6 +24,16 @@ export OKTA_KNOWN_SUPER_ADMINS="ada@example.com,grace@example.com"
 export OKTA_KNOWN_SERVICE_ACCOUNTS="ci-bot@example.com"
 ```
 
+That export is for running a fetcher script on its own. `paramify run` does not
+pass the shell's environment through. Set the list on the manifest entry, as a
+literal or as `${env:OKTA_KNOWN_SUPER_ADMINS}`:
+
+```yaml
+- use: okta_least_privilege
+  config:
+    known_super_admins: ${env:OKTA_KNOWN_SUPER_ADMINS}
+```
+
 They are tenant-specific, so keep them in your manifest or environment rather than
 committing them. For service accounts, setting `userType=Service` on the user in Okta
 is the better fix — it is name-independent and needs no configuration here.
