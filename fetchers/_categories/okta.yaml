@@ -10,3 +10,15 @@ requires:
   tools:
     - curl
     - jq
+
+config_schema:
+  max_pages:
+    type: integer
+    required: false
+    default: 100
+    env: OKTA_MAX_PAGES
+    description: >-
+      Pages read from any one Okta list, the System Log included, before the run
+      stops. A list with pages left at the cap fails the run with partial_failure
+      and names this setting. Raise it for very large tenants. The bash
+      authenticators fetcher doesn't use it.

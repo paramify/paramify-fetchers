@@ -159,6 +159,21 @@ FEATURE_NOT_ENABLED = "E0000015"
 RATE_LIMIT_RETRIES = 1
 MAX_RATE_LIMIT_WAIT = 60.0
 DEFAULT_RATE_LIMIT_WAIT = 5.0
+DEFAULT_MAX_PAGES = 100
+
+
+def max_pages_from_env() -> int:
+    """OKTA_MAX_PAGES, the page cap for every list: a whole number of at least 1, 100 when unset."""
+    raw = os.getenv("OKTA_MAX_PAGES", "").strip()
+    if not raw:
+        return DEFAULT_MAX_PAGES
+    try:
+        value = int(raw)
+    except ValueError:
+        raise RuntimeError(f"OKTA_MAX_PAGES must be a whole number (got {raw!r})") from None
+    if value < 1:
+        raise RuntimeError(f"OKTA_MAX_PAGES must be at least 1 (got {value})")
+    return value
 
 
 def okta_error(response: requests.Response) -> Dict[str, str]:
@@ -204,7 +219,8 @@ class OktaAPIClient:
             raise RuntimeError("OKTA_ORG_URL environment variable is required")
         if not self.api_token:
             raise RuntimeError("OKTA_API_TOKEN environment variable is required")
-        
+        self.max_pages = max_pages_from_env()
+
         # Okta API uses SSWS prefix for API token authentication
         # Reference: https://developer.okta.com/docs/api/#authentication
         self.headers = {
@@ -442,7 +458,7 @@ class OktaAPIClient:
             print(f"    ⚠️ Request failed for {endpoint}: {e}")
             return []
 
-    def _paginated_get(self, endpoint: str, params: Optional[Dict] = None, max_pages: int = 10, sample: bool = False) -> List[Dict]:
+    def _paginated_get(self, endpoint: str, params: Optional[Dict] = None, max_pages: Optional[int] = None, sample: bool = False) -> List[Dict]:
         """
         Handle Okta's pagination via Link headers.
         
@@ -452,7 +468,8 @@ class OktaAPIClient:
         results = []
         url = f"{self.api_base}{endpoint}"
         page = 0
-        
+        max_pages = max_pages or self.max_pages
+
         if params is None:
             params = {}
         if "limit" not in params:
@@ -504,7 +521,8 @@ class OktaAPIClient:
             self.api_failures.append({
                 "endpoint": endpoint,
                 "type": "PaginationLimitExceeded",
-                "message": f"stopped after {max_pages} pages with {len(results)} records; Okta has more",
+                "message": (f"stopped after {max_pages} pages with {len(results)} records; Okta has more. "
+                            f"Raise OKTA_MAX_PAGES (now {max_pages}) and rerun"),
             })
             print(f"    ⚠️ {endpoint}: stopped after {max_pages} pages, the list is incomplete")
         return results
@@ -638,7 +656,7 @@ class OktaAPIClient:
             params["since"] = since
         if filter_query:
             params["filter"] = filter_query
-        return self._paginated_get("/logs", params, max_pages=5)
+        return self._paginated_get("/logs", params)
 
     # --- API Tokens API ---
     
@@ -981,7 +999,7 @@ class OktaIAMEvidenceFetcher:
         
         # 7. Check user enrollments to see what's actually being used
         print("  → Checking user factor enrollments to determine enforced methods...")
-        active_users = self.client.list_users(filter_query='status eq "ACTIVE"', limit=50)
+        active_users = self.client.list_users(filter_query='status eq "ACTIVE"')
         enrolled_factor_types = set()
         security_key_enrollments = 0
         user_enrollment_summary = []

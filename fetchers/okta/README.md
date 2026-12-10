@@ -10,6 +10,7 @@ Okta fetchers pull IAM evidence — phishing-resistant MFA, passwordless authent
 | `OKTA_ORG_URL` | Yes | Okta org base URL, no trailing slash (e.g. `https://your-org.okta.com`) |
 | `OKTA_KNOWN_SERVICE_ACCOUNTS` | No | Comma-separated logins/emails to treat as service accounts, on top of the detected ones (`non_user_accounts_authentication`) |
 | `OKTA_KNOWN_SUPER_ADMINS` | No | Comma-separated logins/emails to treat as Super Admins, on top of the detected ones (`least_privilege`) |
+| `OKTA_MAX_PAGES` | No | Pages read from any one list, the System Log included (default 100). A list with pages left at the cap fails the run with `partial_failure` and names this setting |
 
 ### Account allowlists
 

@@ -293,34 +293,86 @@ def all_users(query: dict) -> bool:
     return "filter" not in query and "search" not in query
 
 
-def test_more_than_10_pages_records_the_truncation(okta):
+# Two users a page keeps 100 pages cheap; the cap counts pages, not records.
+
+
+def test_more_pages_than_the_default_cap_records_the_truncation(okta):
     fake, run, _ = okta
-    fake.route("/users", pages(user, total=2400, per_page=200, path="/users"), when=all_users)
+    fake.route("/users", pages(user, total=250, per_page=2, path="/users"), when=all_users)
 
     code, evidence, status, client = run("automated_account_management")
 
     assert code == 1
     assert client.api_failures == [{
         "endpoint": "/users", "type": "PaginationLimitExceeded",
-        "message": "stopped after 10 pages with 2000 records; Okta has more",
+        "message": "stopped after 100 pages with 200 records; Okta has more. Raise OKTA_MAX_PAGES (now 100) and rerun",
     }]
     assert status["code"] == "partial_failure"
-    assert "/users: PaginationLimitExceeded stopped after 10 pages" in status["error"]
-    # Before this change the summary said 2,000 and the run exited 0.
-    assert evidence["summary"]["account_management_overview"]["total_users"] == 2000
+    assert "/users: PaginationLimitExceeded stopped after 100 pages" in status["error"]
+    assert evidence["summary"]["account_management_overview"]["total_users"] == 200
 
 
-def test_exactly_10_full_pages_is_complete(okta):
+def test_a_list_ending_exactly_at_the_default_cap_is_complete(okta):
     fake, run, _ = okta
     # Okta can send a next link after a full last page; the page after it is empty.
-    fake.route("/users", pages(user, total=2000, per_page=200, path="/users", always_next=True), when=all_users)
+    fake.route("/users", pages(user, total=200, per_page=2, path="/users", always_next=True), when=all_users)
 
     code, evidence, status, client = run("automated_account_management")
 
     assert code == 0
     assert status is None
     assert client.api_failures == []
-    assert evidence["summary"]["account_management_overview"]["total_users"] == 2000
+    assert sum(1 for path, query in fake.calls if path == "/users" and all_users(query)) == 101  # 100 pages + probe
+    assert evidence["summary"]["account_management_overview"]["total_users"] == 200
+
+
+@pytest.mark.parametrize("total, failed", [(7, True), (6, False)])
+def test_okta_max_pages_overrides_the_cap(okta, monkeypatch, total, failed):
+    fake, run, _ = okta
+    monkeypatch.setenv("OKTA_MAX_PAGES", "3")
+    fake.route("/users", pages(user, total=total, per_page=2, path="/users", always_next=True), when=all_users)
+
+    code, evidence, status, client = run("automated_account_management")
+
+    assert code == (1 if failed else 0)
+    if failed:
+        assert client.api_failures[0]["message"].startswith("stopped after 3 pages with 6 records")
+        assert "Raise OKTA_MAX_PAGES (now 3)" in status["error"]
+    else:
+        assert status is None
+    assert evidence["summary"]["account_management_overview"]["total_users"] == 6
+
+
+@pytest.mark.parametrize("value", ["0", "lots"])
+def test_a_bad_okta_max_pages_stops_before_any_call(okta, monkeypatch, value):
+    fake, run, _ = okta
+    monkeypatch.setenv("OKTA_MAX_PAGES", value)
+
+    with pytest.raises(RuntimeError, match="OKTA_MAX_PAGES must be"):
+        run("automated_account_management")
+    assert fake.calls == []
+
+
+def test_passwordless_reads_active_users_200_a_page(okta):
+    fake, run, _ = okta
+
+    run("passwordless_authentication")
+
+    limits = [query["limit"] for path, query in fake.calls
+              if path == "/users" and query.get("filter") == ['status eq "ACTIVE"']]
+    assert limits == [["200"]]
+
+
+def test_the_system_log_reads_past_the_old_5_page_cap(okta):
+    fake, run, _ = okta
+    event = lambda i: {"uuid": f"evt{i}", "eventType": "user.authentication.auth_via_mfa"}  # noqa: E731
+    fake.route("/logs", pages(event, total=14, per_page=2, path="/logs", always_next=True))
+
+    code, evidence, _, client = run("phishing_resistant_mfa")
+
+    assert code == 0
+    assert client.api_failures == []
+    assert evidence["summary"]["mfa_events_last_7_days"] == 14
 
 
 @pytest.mark.parametrize("name, sampled", [
