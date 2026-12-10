@@ -40,7 +40,7 @@ checkov = ["azure-identity>=1.25.3,<2"]
 # cryptography: tests/test_azure_entra_authentication_policy.py builds test
 # certificates with it, and the `test` job installs dev but not the azure extra.
 # defusedxml: the qualys tests need it, and the same `test` job runs them.
-dev = ["pytest", "pytest-xdist", "ruff", "mypy", "python-dotenv>=1.2.0", "cryptography>=42.0.0,<52", "defusedxml"]
+dev = ["pytest", "pytest-xdist>=3.2", "ruff", "mypy", "python-dotenv>=1.2.0", "cryptography>=42.0.0,<52", "defusedxml"]
 # TUI SVG snapshots; not in dev because its syrupy 4.8.0 pin caps pytest below 9.
 snapshots = ["pytest-textual-snapshot==1.1.0"]
 # Azure category (fetchers/azure/*). Majors are pinned for the reasons spelled
@@ -172,9 +172,14 @@ include = ["framework*"]
 # without testpaths a bare `pytest` walks the whole tree and aborts at collection
 # on duplicate test_fetcher.py basenames. importlib import-mode additionally makes
 # duplicate basenames safe if a path outside tests/ is ever collected explicitly.
+#
+# --dist worksteal: with `-n`, an idle xdist worker takes tests from a busy one.
+# The default (load) hands out tests up front, and this suite's slow tests
+# (git, subprocess fetchers) cluster by file, so one worker was often left
+# with a long queue while the others sat idle. Without `-n` it does nothing.
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "--import-mode=importlib"
+addopts = "--import-mode=importlib --dist worksteal"
 
 # Lint + import order for the framework's OWN code. Ported v0.x fetchers under
 # fetchers/ are held to the schema contract (tests/test_contracts.py), not lint
