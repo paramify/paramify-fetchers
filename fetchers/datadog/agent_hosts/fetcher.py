@@ -12,16 +12,25 @@ import sys
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
-import requests
 from dotenv import load_dotenv
 
 # The shared failure-reporting helper lives in fetchers/_lib/ — the same import
 # mechanism as a category `_shared` module, one directory up.
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parents[1] / "_lib"))
+# Paging shared by the Datadog fetchers lives in the category's _shared/.
+sys.path.insert(0, str(SCRIPT_DIR.parent / "_shared"))
 
+from datadog_paging import (  # noqa: E402
+    PagedRecords,
+    PagingError,
+    error_result,
+    failure_result,
+    paginate_offset,
+    with_paging_status,
+)
 from fetcher_status import report_failure  # noqa: E402
 
 logger = logging.getLogger("datadog_agent_hosts")
@@ -50,48 +59,20 @@ def get_base_url() -> str:
     return os.environ.get("DATADOG_BASE_URL", "https://api.ddog-gov.com").rstrip("/")
 
 
-def get_total_hosts(base_url: str, headers: Dict[str, str]) -> int:
-    try:
-        response = requests.get(
-            f"{base_url}/api/v1/hosts",
-            headers=headers,
-            params={"count": 1},
-            timeout=30,
-        )
-        response.raise_for_status()
-        return response.json().get("total_matching", 0)
-    except requests.exceptions.HTTPError:
-        raise
-    except Exception:
-        return 0
-
-
-def fetch_all_hosts(base_url: str, headers: Dict[str, str]) -> List[Dict[str, Any]]:
-    all_hosts: List[Dict[str, Any]] = []
-    count = 1000
-    start = 0
-    endpoint = f"{base_url}/api/v1/hosts"
-
-    total_matching = get_total_hosts(base_url, headers)
-    if total_matching == 0:
-        return []
-
-    while start < total_matching:
-        params = {"start": start, "count": count}
-        try:
-            response = requests.get(endpoint, headers=headers, params=params, timeout=60)
-            response.raise_for_status()
-            payload = response.json()
-            hosts = payload.get("host_list", [])
-            if not hosts:
-                break
-            all_hosts.extend(hosts)
-            start += count
-        except requests.exceptions.RequestException as e:
-            logger.warning("Pagination interrupted at start=%s: %s", start, e)
-            break
-
-    return all_hosts
+def fetch_all_hosts(base_url: str, headers: Dict[str, str]) -> PagedRecords:
+    """Every host. GET /api/v1/hosts pages with `start` and `count` (max 1000).
+    Raises PagingError if the first page fails; a later failure comes back on
+    the returned list's `.error`."""
+    return paginate_offset(
+        f"{base_url}/api/v1/hosts",
+        headers,
+        operation="Datadog list hosts",
+        page_size=1000,
+        size_param="count",
+        offset_param="start",
+        records_key="host_list",
+        timeout=60,
+    )
 
 
 def parse_gohai(gohai_str: Optional[str]) -> Dict[str, Any]:
@@ -147,15 +128,18 @@ def extract_host_fields(host: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def get_agent_hosts() -> Dict[str, Any]:
-    base_url = get_base_url()
-    headers = get_dd_headers()
+    try:
+        base_url = get_base_url()
+        headers = get_dd_headers()
+    except RuntimeError as e:
+        return error_result(str(e), current_timestamp(), "bad_config")
     endpoint = f"{base_url}/api/v1/hosts"
 
     try:
         hosts = fetch_all_hosts(base_url, headers)
 
         if not hosts:
-            return {
+            return with_paging_status({
                 "status": "partial_or_empty",
                 "message": "No hosts found",
                 "api_endpoint": endpoint,
@@ -170,7 +154,7 @@ def get_agent_hosts() -> Dict[str, Any]:
                     "agent_version_distribution": {},
                 },
                 "retrieved_at": current_timestamp(),
-            }
+            }, hosts)
 
         extracted = [extract_host_fields(h) for h in hosts]
 
@@ -194,7 +178,7 @@ def get_agent_hosts() -> Dict[str, Any]:
             if (h.get("agent_version") or "unknown") != current_version
         ) if current_version else 0
 
-        return {
+        return with_paging_status({
             "status": "success",
             "api_endpoint": endpoint,
             "record_count": len(extracted),
@@ -209,12 +193,12 @@ def get_agent_hosts() -> Dict[str, Any]:
                 "hosts_with_outdated_agent": hosts_outdated,
             },
             "retrieved_at": current_timestamp(),
-        }
+        }, hosts)
 
-    except RuntimeError as e:
-        return {"status": "error", "message": str(e), "retrieved_at": current_timestamp()}
+    except PagingError as e:
+        return failure_result(e, endpoint, current_timestamp())
     except Exception as e:
-        return {"status": "error", "message": str(e), "retrieved_at": current_timestamp()}
+        return error_result(str(e), current_timestamp())
 
 
 def main() -> int:
@@ -238,7 +222,7 @@ def main() -> int:
     # Last line on stderr wins: the runner reads its tail into the envelope's metadata.error.
     if result.get("status") not in {"success", "partial_or_empty"}:
         reason = result.get("message", "unknown error")
-        report_failure(reason)
+        report_failure(reason, result.get("error_code"))
         return 1
     return 0
 
