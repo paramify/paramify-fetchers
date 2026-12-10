@@ -8,9 +8,13 @@ Ported from Prowler's prowler/providers/azure/services/aks/aks_service.py
 cluster mid-provision or in a failed state is exactly the one a reviewer needs to see.
 """
 
+import base64
+import binascii
 import logging
 import os
+import re
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -42,7 +46,15 @@ logger = logging.getLogger("azure_aks_cluster_configuration")
 # auto_upgrade_profile.upgrade_channel: "none" is the literal for "no automatic
 # upgrades"; an absent field means the same thing.
 UPGRADE_CHANNEL_NONE = "none"
+# auto_upgrade_profile.node_os_upgrade_channel values that replace node images (or apply security patches to them)
+# on their own. Unmanaged leaves node images alone but lets the node OS's own updater install security updates, such
+# as Ubuntu's nightly unattended upgrades with no automatic reboot; None installs nothing.
+NODE_OS_AUTO_UPGRADE_CHANNELS = frozenset({"securitypatch", "nodeimage"})
+NODE_OS_UNMANAGED_CHANNEL = "unmanaged"
 KINDS = ("cluster",)
+APPROVED_ANCHORS_ENV = "AZURE_AKS_APPROVED_TRUST_ANCHORS"
+_FINGERPRINT = re.compile(r"^[0-9a-f]{64}$")
+_PEM_BLOCK = re.compile(rb"-----BEGIN CERTIFICATE-----.+?-----END CERTIFICATE-----", re.S)
 
 
 # --- projection: the only code that touches an azure-mgmt model ---
@@ -60,6 +72,7 @@ def project_agent_pool_profile(profile) -> dict:
         "os_disk_type": model_attr(profile, "os_disk_type"),
         "enable_encryption_at_host": model_attr(profile, "enable_encryption_at_host"),
         "enable_auto_scaling": model_attr(profile, "enable_auto_scaling"),
+        "min_count": model_attr(profile, "min_count"),
         "orchestrator_version": model_attr(profile, "orchestrator_version"),
         "vnet_subnet_id": model_attr(profile, "vnet_subnet_id"),
         # Node security: FIPS image, the node image build, and the pool's security profile
@@ -115,6 +128,9 @@ def project_managed_cluster(cluster) -> dict:
         "workload_identity_enabled": model_attr(
             model_attr(security_profile, "workload_identity"), "enabled"
         ),
+        "custom_ca_trust_certificates": model_attr(security_profile, "custom_ca_trust_certificates"),
+        # Azure returned no securityProfile at all, so an empty certificate list can't be told from an unread one.
+        "security_profile_present": security_profile is not None,
         "oidc_issuer_enabled": model_attr(
             model_attr(cluster, "oidc_issuer_profile"), "enabled"
         ),
@@ -162,6 +178,7 @@ def agent_pool_record(profile: dict) -> dict:
         "os_disk_type": profile.get("os_disk_type"),
         "enable_encryption_at_host": bool(profile.get("enable_encryption_at_host") or False),
         "enable_auto_scaling": bool(profile.get("enable_auto_scaling") or False),
+        "min_count": profile.get("min_count"),
         "orchestrator_version": profile.get("orchestrator_version"),
         "vnet_subnet_id": profile.get("vnet_subnet_id"),
         # Tri-state on purpose (see project_agent_pool_profile): True, False, or None for not returned.
@@ -189,6 +206,60 @@ def _tri_state(value):
     return bool(value)
 
 
+def certificate_blocks(value) -> list[bytes]:
+    """The certificates in one customCATrustCertificates entry: PEM text, its base64, or DER; each as bytes."""
+    data = value if isinstance(value, (bytes, bytearray)) else str(value or "").encode()
+    data = bytes(data)
+    if b"-----BEGIN" not in data:
+        try:
+            decoded = base64.b64decode(data, validate=True)
+        except (binascii.Error, ValueError):
+            decoded = None
+        if decoded:
+            data = decoded
+    blocks = _PEM_BLOCK.findall(data)
+    return blocks or ([data] if data.strip() else [])
+
+
+def trust_anchor(data: bytes, now: datetime) -> dict:
+    """A trusted CA certificate's SHA-256 fingerprint, subject, issuer and expiry. Certificates are public; an
+    unreadable one keeps only the fingerprint of its bytes, so it can still be approved or flagged."""
+    # Lazy, but outside the try: a missing package fails the run instead of reading as an unreadable certificate.
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes
+
+    try:
+        cert = (x509.load_pem_x509_certificate(data) if data.lstrip().startswith(b"-----BEGIN")
+                else x509.load_der_x509_certificate(data))
+    except Exception:  # noqa: BLE001 — unreadable: identified by its bytes, judged unknown
+        from hashlib import sha256
+        return {"sha256": sha256(data).hexdigest(), "readable": False, "subject": None, "issuer": None,
+                "not_after": None, "expired": None, "is_ca": None}
+    try:
+        is_ca = cert.extensions.get_extension_for_class(x509.BasicConstraints).value.ca
+    except x509.ExtensionNotFound:
+        is_ca = None
+    not_after = cert.not_valid_after_utc
+    return {"sha256": cert.fingerprint(hashes.SHA256()).hex(), "readable": True,
+            "subject": cert.subject.rfc4514_string(), "issuer": cert.issuer.rfc4514_string(),
+            "not_after": not_after.strftime("%Y-%m-%dT%H:%M:%SZ"), "expired": not_after < now, "is_ca": is_ca}
+
+
+def parse_approved_anchors(value: str | None) -> tuple[set[str] | None, list[str]]:
+    """SHA-256 fingerprints, hex with or without colons, any case; `none` alone approves no custom CA at all.
+    None when unset. Returns (set, invalid entries)."""
+    items = [v.strip() for v in (value or "").split(",") if v.strip()]
+    if not items:
+        return None, []
+    if [i.lower() for i in items] == ["none"]:
+        return set(), []
+    approved, invalid = set(), []
+    for item in items:
+        fp = item.replace(":", "").lower()
+        (approved.add(fp) if _FINGERPRINT.match(fp) else invalid.append(item))
+    return approved, invalid
+
+
 def cluster_record(cluster: dict) -> dict:
     """Normalize one projected managed cluster into an evidence record.
 
@@ -197,6 +268,9 @@ def cluster_record(cluster: dict) -> dict:
     """
     resource_id = cluster.get("id")
     agent_pools = [agent_pool_record(p) for p in (cluster.get("agent_pool_profiles") or [])]
+    now = datetime.now(timezone.utc)
+    anchors = [trust_anchor(b, now) for v in (cluster.get("custom_ca_trust_certificates") or [])
+               for b in certificate_blocks(v)]
     authorized_ip_ranges = cluster.get("authorized_ip_ranges") or []
     private_fqdn = cluster.get("private_fqdn")
     upgrade_channel = cluster.get("auto_upgrade_channel")
@@ -234,6 +308,10 @@ def cluster_record(cluster: dict) -> dict:
         "local_accounts_disabled": bool(cluster.get("local_accounts_disabled") or False),
         "workload_identity_enabled": bool(cluster.get("workload_identity_enabled") or False),
         "oidc_issuer_enabled": bool(cluster.get("oidc_issuer_enabled") or False),
+        # --- trust anchors AKS adds to every Linux node's trust store (securityProfile.customCATrustCertificates) ---
+        "custom_ca_trust_anchors": anchors,
+        # False when Azure returned no securityProfile: the empty list above is then unverified, not zero custom CAs.
+        "custom_ca_trust_read": cluster.get("security_profile_present") is True,
         # --- network ---
         "network_policy": cluster.get("network_policy"),
         "network_policy_enabled": bool(cluster.get("network_policy")),
@@ -263,13 +341,101 @@ def cluster_record(cluster: dict) -> dict:
     }
 
 
-def summarize(clusters: list[dict] | None) -> dict:
+EXPECTED_POOLS_ENV = "AZURE_AKS_EXPECTED_AUTOSCALING_POOLS"
+_POOL = re.compile(r"^[a-z][a-z0-9]{0,11}$")
+_CLUSTER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,62}$")
+
+
+def parse_expected_pools(value: str | None) -> tuple[list[dict] | None, list[str]]:
+    """`pool` or `cluster/pool` entries; None when unset. A bound entry is checked only in that cluster, an unbound one
+    in every in-scope cluster, because pool names are unique only within a cluster."""
+    if not (value or "").strip():
+        return None, []
+    expected, invalid = [], []
+    for entry in (e.strip() for e in (value or "").split(",")):
+        if not entry:
+            continue
+        cluster, _, pool = entry.rpartition("/")
+        pool = pool.lower()
+        if _POOL.match(pool) and (not cluster or _CLUSTER.match(cluster)):
+            expected.append({"cluster": cluster or None, "pool": pool})
+        else:
+            invalid.append(entry)
+    return expected, invalid
+
+
+def expected_pool_checks(clusters: list[dict], expected: list[dict]) -> list[dict]:
+    """Each expected pool in each cluster it applies to: present, autoscaling, and its node count. A pool at zero
+    nodes stays expected and is judged like any other; a bound cluster that wasn't found leaves its pools missing."""
+    out = []
+    for c in clusters:
+        name = (c.get("name") or "").lower()
+        pools = {(p.get("name") or "").lower(): p for p in c["agent_pool_profiles"]}
+        for e in expected:
+            if e["cluster"] is not None and e["cluster"].lower() != name:
+                continue
+            p = pools.get(e["pool"])
+            out.append({"cluster": c.get("name"), "pool": e["pool"], "cluster_found": True, "present": p is not None,
+                        "autoscaling": p["enable_auto_scaling"] if p else None, "node_count": p.get("count") if p else None,
+                        "min_count": p.get("min_count") if p else None})
+    names = {(c.get("name") or "").lower() for c in clusters}
+    out += [{"cluster": e["cluster"], "pool": e["pool"], "cluster_found": False, "present": False, "autoscaling": None,
+             "node_count": None, "min_count": None}
+            for e in expected if e["cluster"] is not None and e["cluster"].lower() not in names]
+    return out
+
+
+def summarize_expected_pools(clusters: list[dict] | None, expected: list[dict] | None) -> dict:
+    keys = ("expected_autoscaling_pools", "expected_autoscaling_pools_missing", "expected_autoscaling_pools_missing_names",
+            "expected_autoscaling_pools_not_autoscaling", "expected_autoscaling_pools_not_autoscaling_names",
+            "expected_autoscaling_pools_at_zero_nodes", "all_expected_pools_autoscaling")
+    if clusters is None or expected is None:
+        return dict.fromkeys(keys)
+    checks = expected_pool_checks(clusters, expected)
+    missing = sorted(f"{k['cluster']}/{k['pool']}" for k in checks if not k["present"])
+    off = sorted(f"{k['cluster']}/{k['pool']}" for k in checks if k["present"] and not k["autoscaling"])
+    return dict(zip(keys, (len(checks), len(missing), missing, len(off), off,
+                           sum(1 for k in checks if k["present"] and k["node_count"] == 0),
+                           bool(checks) and not missing and not off)))
+
+
+def summarize_trust_anchors(clusters: list[dict] | None, approved: set[str] | None) -> dict:
+    """Custom CA trust anchors across the clusters; approval fields are null while no approved list is set."""
+    if clusters is None:
+        return dict.fromkeys(("clusters_with_custom_ca_trust", "custom_ca_trust_anchors",
+                              "custom_ca_trust_anchors_unreadable", "custom_ca_trust_anchors_expired",
+                              "approved_trust_anchors_set", "custom_ca_trust_anchors_unapproved",
+                              "clusters_with_unapproved_trust_anchor", "clusters_with_unverified_trust_anchor"))
+    anchors = {a["sha256"]: a for c in clusters for a in c.get("custom_ca_trust_anchors") or []}
+    judged = approved is not None
+    # A certificate that can't be parsed is not judged either way: it is unverified, counted on its own. So is a
+    # cluster with no securityProfile, whose custom CA list couldn't be confirmed empty.
+    unapproved = lambda a: a["readable"] and a["sha256"] not in approved  # noqa: E731
+    return {
+        "clusters_with_custom_ca_trust": sum(1 for c in clusters if c.get("custom_ca_trust_anchors")),
+        "custom_ca_trust_anchors": len(anchors),
+        "custom_ca_trust_anchors_unreadable": sum(1 for a in anchors.values() if not a["readable"]),
+        "custom_ca_trust_anchors_expired": sum(1 for a in anchors.values() if a["expired"]),
+        "approved_trust_anchors_set": judged,
+        "custom_ca_trust_anchors_unapproved": sorted(fp for fp, a in anchors.items() if unapproved(a))
+        if judged else None,
+        "clusters_with_unapproved_trust_anchor": sum(
+            1 for c in clusters if any(unapproved(a) for a in c.get("custom_ca_trust_anchors") or [])
+        ) if judged else None,
+        "clusters_with_unverified_trust_anchor": sum(
+            1 for c in clusters if c.get("custom_ca_trust_read") is not True
+            or any(not a["readable"] for a in c.get("custom_ca_trust_anchors") or [])),
+    }
+
+
+def summarize(clusters: list[dict] | None, expected_pools: list[dict] | None = None,
+              approved_anchors: set[str] | None = None) -> dict:
     """Coverage counts across the cluster estate, one per Prowler AKS check.
 
     `clusters` None means the list could not be read: every count is null, never 0.
     """
     if clusters is None:
-        return dict.fromkeys(summarize([]))
+        return dict.fromkeys(summarize([], []))
     total = len(clusters)
     private = sum(1 for c in clusters if c["private_cluster"])
     restricted = sum(1 for c in clusters if c["api_server_access_restricted"])
@@ -298,11 +464,23 @@ def summarize(clusters: list[dict] | None) -> dict:
         ),
         "clusters_with_public_node_ips": sum(1 for c in clusters if c["node_public_ip_pools"]),
         "total_agent_pools": sum(len(c["agent_pool_profiles"]) for c in clusters),
+        "autoscaling_agent_pools": sum(1 for c in clusters for p in c["agent_pool_profiles"] if p.get("enable_auto_scaling") is True),
+        # SecurityPatch and NodeImage update node images automatically. Unmanaged is counted apart: the node OS may
+        # still install its own updates, which this count must not read as "no patching".
+        "node_os_auto_upgrade_clusters": sum(
+            1 for c in clusters if str(c.get("node_os_upgrade_channel") or "").lower() in NODE_OS_AUTO_UPGRADE_CHANNELS
+        ),
+        "node_os_unmanaged_clusters": sum(
+            1 for c in clusters if str(c.get("node_os_upgrade_channel") or "").lower() == NODE_OS_UNMANAGED_CHANNEL
+        ),
+        "node_os_upgrade_channel_unknown_clusters": sum(1 for c in clusters if c.get("node_os_upgrade_channel") is None),
         **summarize_node_security([p for c in clusters for p in c["agent_pool_profiles"]]),
         # Sorted unique: the version spread at a glance, and a byte-stable payload.
         "kubernetes_versions": sorted(
             {c["kubernetes_version"] for c in clusters if c["kubernetes_version"]}
         ),
+        **summarize_expected_pools(clusters, expected_pools),
+        **summarize_trust_anchors(clusters, approved_anchors),
     }
 
 
@@ -380,6 +558,14 @@ def main() -> int:
     cred = collector.guard("azure.identity.DefaultAzureCredential", credential)
 
     clusters: list[dict] | None = None
+    expected_pools, invalid_pools = parse_expected_pools(os.environ.get(EXPECTED_POOLS_ENV))
+    approved_anchors, invalid_anchors = parse_approved_anchors(os.environ.get(APPROVED_ANCHORS_ENV))
+    if invalid_anchors:
+        collector.record(f"config {APPROVED_ANCHORS_ENV}", ValueError(
+            f"invalid setting {APPROVED_ANCHORS_ENV}: {', '.join(invalid_anchors)} not a SHA-256 fingerprint"))
+    if invalid_pools:
+        collector.record(f"config {EXPECTED_POOLS_ENV}", ValueError(
+            f"invalid setting {EXPECTED_POOLS_ENV}: {', '.join(invalid_pools)} not pool or cluster/pool"))
     exclusions = ResourceExclusions.from_env()
     excluded: list[dict] = []
     registration = REGISTRATION_UNKNOWN
@@ -422,9 +608,10 @@ def main() -> int:
             "clusters": clusters,
             "provider_registration_status": registration,
             "excluded": excluded,
+            "expected_autoscaling_pools": expected_pool_checks(clusters, expected_pools) if listed and expected_pools is not None else None,
         },
         summary={
-            **summarize(clusters if listed else None),
+            **summarize(clusters if listed else None, expected_pools, approved_anchors),
             "provider_registration_status": registration,
             **exclusions.summary(excluded, KINDS, {"clusters": len(clusters) if listed else None}),
         },

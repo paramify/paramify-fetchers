@@ -13,8 +13,8 @@ runtime:
   entry: uploader.py
 
 # Source-agnostic: the token can come from .env, a secret manager, CI vars, etc.
-# The same token the evidence uploader uses; it needs PIPELINE_INTAKE, plus
-# PIPELINE_PROCESS to process, plus PIPELINE_CLOSE to close.
+# The same token the evidence uploader uses; it needs View Pipelines, Queue
+# Pipeline Processing, View Pipeline Jobs, and Retry and Cancel Pipeline Jobs.
 secrets:
   - name: api_token
     env: PARAMIFY_UPLOAD_API_TOKEN

@@ -20,22 +20,26 @@ Run: ``pytest tests/test_contracts.py`` (needs an editable install:
 from __future__ import annotations
 
 import ast
+import hashlib
 import json
 import re
 from pathlib import Path
 
 import pytest
-import yaml
 from jsonschema import Draft202012Validator
 
 from framework.config_loader import discover_fetchers, discover_platforms
 from framework.contract import DEFAULT_EVIDENCE_FREQUENCY, EVIDENCE_FREQUENCIES
 from framework.runner import dependency_graph
+# The loader discovery uses: libyaml's C parser when PyYAML has it. yaml.safe_load is the pure-Python
+# parser, about ten times slower, and this module parses every fetcher.yaml several times over.
+from framework.yaml_io import load_path as load_yaml
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FETCHERS_ROOT = REPO_ROOT / "fetchers"
 COMPARATORS_ROOT = REPO_ROOT / "comparators"
 SCHEMAS_ROOT = REPO_ROOT / "framework" / "schemas"
+GITHUB_BLOB_URL = "https://github.com/paramify/paramify-fetchers/blob/main"
 
 
 def _fetcher_yamls() -> list[Path]:
@@ -89,7 +93,7 @@ def test_fetcher_yamls_discovered() -> None:
 @pytest.mark.parametrize("yaml_path", FETCHER_YAMLS, ids=_rel_ids(FETCHER_YAMLS))
 def test_fetcher_yaml_matches_schema(yaml_path: Path) -> None:
     validator = Draft202012Validator(_load_schema("fetcher_schema.json"))
-    data = yaml.safe_load(yaml_path.read_text())
+    data = load_yaml(yaml_path)
     errors = sorted(validator.iter_errors(data), key=lambda e: list(e.path))
     assert not errors, f"{yaml_path.name} violates fetcher_schema.json:\n{_format_errors(errors)}"
 
@@ -97,7 +101,7 @@ def test_fetcher_yaml_matches_schema(yaml_path: Path) -> None:
 @pytest.mark.parametrize("yaml_path", FETCHER_YAMLS, ids=_rel_ids(FETCHER_YAMLS))
 def test_fetcher_yaml_declares_its_directory_category(yaml_path: Path) -> None:
     """Without its category a fetcher gets none of the category's secrets or passthrough env under `paramify run`."""
-    declared = (yaml.safe_load(yaml_path.read_text()) or {}).get("category")
+    declared = (load_yaml(yaml_path) or {}).get("category")
     assert declared == yaml_path.parent.parent.name, (
         f"{_short(yaml_path)} declares category {declared!r}, not {yaml_path.parent.parent.name!r}"
     )
@@ -106,7 +110,7 @@ def test_fetcher_yaml_declares_its_directory_category(yaml_path: Path) -> None:
 @pytest.mark.parametrize("yaml_path", CATEGORY_YAMLS, ids=_rel_ids(CATEGORY_YAMLS))
 def test_category_yaml_matches_schema(yaml_path: Path) -> None:
     validator = Draft202012Validator(_load_schema("category_schema.json"))
-    data = yaml.safe_load(yaml_path.read_text()) or {}
+    data = load_yaml(yaml_path) or {}
     errors = sorted(validator.iter_errors(data), key=lambda e: list(e.path))
     assert not errors, f"{yaml_path.name} violates category_schema.json:\n{_format_errors(errors)}"
 
@@ -162,7 +166,7 @@ def test_template_yaml_matches_schema(yaml_path: Path) -> None:
     """Placeholders like <category>_<short_name> are fine — the schema constrains
     structure, not naming, so this catches a template with a bad block."""
     validator = Draft202012Validator(_load_schema("fetcher_schema.json"))
-    data = yaml.safe_load(yaml_path.read_text())
+    data = load_yaml(yaml_path)
     errors = sorted(validator.iter_errors(data), key=lambda e: list(e.path))
     assert not errors, f"{yaml_path} violates fetcher_schema.json:\n{_format_errors(errors)}"
 
@@ -202,15 +206,18 @@ def test_every_evidence_fetcher_has_a_frequency() -> None:
 
 
 def _script_line(yaml_path: Path, spec: dict) -> str:
-    return f"Script: {yaml_path.parent.parent.name}/{yaml_path.parent.name}/{spec['runtime']['entry']}"
+    """`Script: ` plus the entry's URL on GitHub, so a reader of the evidence set in
+    Paramify can open the code it came from."""
+    tree, category, short_name = yaml_path.parts[-4:-1]
+    return f"Script: {GITHUB_BLOB_URL}/{tree}/{category}/{short_name}/{spec['runtime']['entry']}"
 
 
 def test_instructions_open_with_the_entry_path() -> None:
-    """Instructions open with `Script: <category>/<short_name>/<entry>`, ended by a period or
-    the end of the line, so a reader can find the code."""
+    """Instructions open with `Script: <entry's GitHub URL>`, ended by a period or
+    the end of the line, so a reader can open the code."""
     bad: list[str] = []
     for yaml_path in FETCHER_YAMLS:
-        spec = yaml.safe_load(yaml_path.read_text())
+        spec = load_yaml(yaml_path)
         text = (spec.get("evidence_set") or {}).get("instructions") or ""
         expected = _script_line(yaml_path, spec)
         if text and not (text.startswith(expected + ".") or text.split("\n", 1)[0] == expected):
@@ -220,108 +227,248 @@ def test_instructions_open_with_the_entry_path() -> None:
 
 # --------------------------------------------------------------------------- #
 # Description and instructions text (docs/authoring_fetcher_guide.md). Paramify shows
-# both as plain text, so the layout is checked here for each converted fetcher;
-# add a category (or category/short_name) once its fetchers are converted.
+# both as plain text, so the layout is checked here for every fetcher not on TEXT_FORMAT_PENDING.
 # --------------------------------------------------------------------------- #
 
-TEXT_FORMAT_FETCHERS = (
-    "aws/route53_resolver_dns_security",
-    "azure/activity_log_alerts",
-    "azure/ai_hub_configuration",
-    "azure/aks_cluster_configuration",
-    "azure/alert_rules",
-    "azure/api_management_configuration",
-    "azure/app_gateway_backend_tls",
-    "azure/app_gateway_tls_listeners",
-    "azure/app_gateway_waf",
-    "azure/app_service_backups",
-    "azure/app_service_configuration",
-    "azure/app_service_deployments",
-    "azure/app_service_plans",
-    "azure/backup_recovery_status",
-    "azure/backup_vault_protection",
-    "azure/bastion_configuration",
-    "azure/change_provenance",
-    "azure/change_work_items",
-    "azure/container_registry_configuration",
-    "azure/container_workloads_configuration",
-    "azure/cosmosdb_configuration",
-    "azure/data_services_configuration",
-    "azure/databricks_workspace_configuration",
-    "azure/ddos_protection",
-    "azure/defender_assessments",
-    "azure/defender_plans",
-    "azure/defender_regulatory_compliance",
-    "azure/defender_vulnerability_findings",
-    "azure/devops_audit_streams",
-    "azure/devops_identities",
-    "azure/devops_permissions",
-    "azure/devops_pipelines",
-    "azure/devops_service_connections",
-    "azure/devops_work_items",
-    "azure/diagnostic_settings",
-    "azure/disk_encryption_status",
-    "azure/entra_access_reviews",
-    "azure/entra_authentication_policy",
-    "azure/entra_conditional_access_policies",
-    "azure/entra_diagnostic_settings",
-    "azure/entra_dormant_identities",
-    "azure/entra_emergency_accounts",
-    "azure/entra_groups",
-    "azure/entra_mfa_status",
-    "azure/entra_pim_assignments",
-    "azure/entra_privileged_roles",
-    "azure/entra_risky_users",
-    "azure/entra_service_principals",
-    "azure/entra_sign_ins",
-    "azure/firewall_configuration",
-    "azure/front_door_waf_policies",
-    "azure/function_app_configuration",
-    "azure/key_vault_configuration",
-    "azure/key_vault_key_rotation",
-    "azure/log_analytics_deletion_rights",
-    "azure/log_analytics_query_audit",
-    "azure/log_analytics_workspaces",
-    "azure/log_storage_immutability",
-    "azure/managed_identity_configuration",
-    "azure/managed_redis_configuration",
-    "azure/mysql_configuration",
-    "azure/network_flow_logs",
-    "azure/network_security_groups",
-    "azure/network_traffic_activity",
-    "azure/pim_activations",
-    "azure/policy_assignments",
-    "azure/policy_compliance",
-    "azure/postgresql_configuration",
-    "azure/private_dns_zone_configuration",
-    "azure/private_endpoint_configuration",
-    "azure/rbac_custom_roles",
-    "azure/redis_cache_configuration",
-    "azure/residual_resources",
-    "azure/resource_diagnostic_settings",
-    "azure/resource_inventory",
-    "azure/resource_locks",
-    "azure/sentinel_analytics_rules",
-    "azure/sentinel_automation_rules",
-    "azure/sentinel_incidents",
-    "azure/sentinel_playbooks",
-    "azure/service_availability",
-    "azure/service_health_advisories",
-    "azure/sql_encryption_status",
-    "azure/sql_managed_instance_backups",
-    "azure/sql_managed_instance_configuration",
-    "azure/sql_managed_instance_encryption",
-    "azure/sql_server_configuration",
-    "azure/storage_encryption_status",
-    "azure/virtual_wan_configuration",
-    "azure/vm_hardening_status",
-    "azure/vnet_egress_routing",
-    "azure/vpn_gateway_configuration",
-    "azure/waf_ddos_activity",
-    "azure/zone_redundancy",
-    "oci",
-    "qualys",
-    "sophos",
+# Every fetcher is checked except these, which still fail _text_format_problems. Shrink-only: a batch deletes
+# only its own lines and keeps every "# <platform>" comment, and a new fetcher is never added here. Parallel
+# batches take runs that don't touch; if a merge conflicts, keep both deletions. The frozen
+# tests/text_format_baseline.txt is the ceiling this list can't outgrow; never edit it.
+TEXT_FORMAT_PENDING = (
+    # aws
+    "aws/access_analyzer_findings",
+    "aws/acm_certificate_status",
+    "aws/apigateway_tls_enforcement",
+    "aws/athena_encryption_status",
+    "aws/auto_scaling_high_availability",
+    "aws/backup_recovery_high_availability",
+    "aws/backup_validation",
+    "aws/block_storage_encryption_status",
+    "aws/cloudformation_drift",
+    "aws/cloudfront_distribution_security",
+    "aws/cloudtrail_configuration",
+    "aws/cloudwatch_high_availability",
+    "aws/codeartifact_encryption_status",
+    "aws/codebuild_pipeline_config",
+    "aws/codepipeline_config",
+    "aws/component_ssl_enforcement_status",
+    "aws/config_inventory",
+    "aws/config_monitoring",
+    "aws/database_high_availability",
+    "aws/detect_new_aws_resource",
+    "aws/discovery_beta",
+    "aws/dlm_lifecycle_policies",
+    "aws/dms_encryption_status",
+    "aws/documentdb_encryption_status",
+    "aws/dynamodb_encryption_status",
+    "aws/dynamodb_pitr_status",
+    "aws/ebs_snapshot_status",
+    "aws/ec2_public_exposure",
+    "aws/efs_encryption_status",
+    "aws/efs_high_availability",
+    "aws/eks_high_availability",
+    "aws/eks_least_privilege",
+    "aws/elasticache_encryption_status",
+    "aws/emr_encryption_status",
+    "aws/firehose_encryption_status",
+    "aws/fsx_encryption_status",
+    "aws/glacier_encryption_status",
+    "aws/global_accelerator_ha",
+    "aws/glue_encryption_status",
+    "aws/guard_duty",
+    "aws/guard_duty_findings",
+    "aws/iam_identity_center",
+    "aws/iam_mfa_status",
+    "aws/iam_password_policy",
+    "aws/iam_policies",
+    "aws/iam_roles",
+    "aws/iam_users_groups",
+    "aws/inspector_ecr_findings",
+    "aws/inspector_vulnerability_scanning",
+    "aws/kafka_encryption_status",
+    "aws/kinesis_encryption_status",
+    "aws/kms_key_rotation",
+    "aws/load_balancer_encryption_status",
+    "aws/load_balancer_high_availability",
+    "aws/macie_data_discovery",
+    "aws/memorydb_encryption_status",
+    "aws/neptune_encryption_status",
+    "aws/network_acls",
+    "aws/network_firewall_rules",
+    "aws/network_resilience_high_availability",
+    "aws/opensearch_encryption_status",
+    "aws/organizations_scp",
+    "aws/rds_encryption_status",
+    "aws/rds_tls_configuration",
+    "aws/redshift_encryption_status",
+    "aws/resource_inventory",
+    "aws/route53_high_availability",
+    "aws/s3_encryption_status",
+    "aws/sagemaker_encryption_status",
+    "aws/secrets_manager_rotation",
+    "aws/security_groups",
+    "aws/securityhub_status",
+    "aws/shield_dos_protection",
+    "aws/sns_encryption_status",
+    "aws/sqs_encryption_status",
+    "aws/ssm_patch_compliance",
+    "aws/transfer_tls_enforcement",
+    "aws/vpc_flow_logs",
+    "aws/vpc_network_segmentation",
+    "aws/waf_all_rules",
+    "aws/waf_dos_rules",
+    # betterstack
+    "betterstack/public_status_page",
+    # checkov
+    "checkov/bicep",
+    "checkov/kubernetes",
+    "checkov/terraform",
+    # cornerstone
+    "cornerstone/incident_response_training",
+    "cornerstone/role_based_training",
+    "cornerstone/secure_development_training",
+    "cornerstone/security_awareness_training",
+    # crowdstrike
+    "crowdstrike/detections",
+    "crowdstrike/filevantage",
+    "crowdstrike/firewall_policies",
+    "crowdstrike/hosts",
+    "crowdstrike/prevention_policies",
+    "crowdstrike/spotlight_vulnerabilities",
+    "crowdstrike/zero_trust_assessment",
+    # datadog
+    "datadog/agent_hosts",
+    "datadog/apm_services",
+    "datadog/containers",
+    "datadog/incident_timelines",
+    "datadog/incidents_list",
+    "datadog/infra_agent_checks",
+    "datadog/log_archives",
+    "datadog/log_indexes",
+    "datadog/log_pipelines",
+    "datadog/monitors_list",
+    "datadog/siem_configuration",
+    "datadog/siem_detection_rules",
+    "datadog/siem_signals",
+    # demo
+    "demo/hello",
+    "demo/policy_check",
+    # fedramp_marketplace
+    "fedramp_marketplace/vendor_certification_status",
+    "fedramp_marketplace/workspace_vendor_certification_status",
+    # gcp
+    "gcp/api_keys_inventory",
+    "gcp/bigquery_dataset_configuration",
+    "gcp/cloud_logging_configuration",
+    "gcp/cloud_sql_backup_configuration",
+    "gcp/cloud_sql_encryption_status",
+    "gcp/cloud_sql_network_configuration",
+    "gcp/cloud_storage_encryption_status",
+    "gcp/compute_instance_configuration",
+    "gcp/dns_configuration",
+    "gcp/firewall_rules",
+    "gcp/gke_cluster_configuration",
+    "gcp/iam_custom_roles",
+    "gcp/iam_policy_bindings",
+    "gcp/iam_service_accounts",
+    "gcp/kms_key_configuration",
+    "gcp/load_balancer_tls_configuration",
+    "gcp/persistent_disk_encryption_status",
+    "gcp/secret_manager_configuration",
+    "gcp/vpc_network_configuration",
+    # github
+    "github/access_review",
+    "github/actions_security",
+    "github/audit_log",
+    "github/branch_protection",
+    "github/code_scanning_alerts",
+    "github/dependabot_alerts",
+    "github/deployment_controls",
+    "github/non_user_credentials",
+    "github/org_security_settings",
+    "github/pull_request_checks",
+    "github/release_integrity",
+    "github/repository_inventory",
+    "github/secret_scanning",
+    "github/significant_change_notifications",
+    "github/vulnerability_disclosure",
+    "github/workflow_runs",
+    # gitlab
+    "gitlab/ci_cd_pipeline_config",
+    "gitlab/merge_request_summary",
+    "gitlab/project_summary",
+    "gitlab/significant_change_notifications",
+    # jira
+    "jira/access_roles",
+    "jira/audit_records",
+    "jira/change_requests",
+    "jira/incident_postmortems",
+    "jira/remediation_items",
+    "jira/site_inventory",
+    # k8s
+    "k8s/eks_microservice_segmentation",
+    "k8s/eks_pod_inventory",
+    "k8s/kubectl_security",
+    # knowbe4
+    "knowbe4/developer_specific_training",
+    "knowbe4/discovery_beta",
+    "knowbe4/high_risk_training",
+    "knowbe4/module_based_summary",
+    "knowbe4/security_awareness_training",
+    # okta
+    "okta/authenticators",
+    "okta/automated_account_management",
+    "okta/just_in_time_authorization",
+    "okta/least_privilege",
+    "okta/non_user_accounts_authentication",
+    "okta/passwordless_authentication",
+    "okta/phishing_resistant_mfa",
+    "okta/suspicious_activity_management",
+    # paramify
+    "paramify/accepted_vulnerabilities",
+    "paramify/historical_ver_activity",
+    "paramify/vulnerability_detail_report",
+    # rippling
+    "rippling/all_employees",
+    "rippling/current_employees",
+    "rippling/devices",
+    # sentinelone
+    "sentinelone/activities",
+    "sentinelone/agents",
+    "sentinelone/cloud_detection_rules",
+    "sentinelone/user_config",
+    "sentinelone/xdr_assets",
+    # servicenow
+    "servicenow/cases",
+    "servicenow/changes",
+    # splunk
+    "splunk/alert_delivery",
+    "splunk/alert_rules",
+    "splunk/data_inputs",
+    "splunk/index_activity",
+    "splunk/index_retention",
+    "splunk/log_source_freshness",
+    "splunk/role_index_access",
+    # web
+    "web/page_text",
+    "web/vulnerability_disclosure",
+    # wiz
+    "wiz/attack_surface_findings",
+    "wiz/cloud_configuration_posture",
+    "wiz/code_findings",
+    "wiz/container_vulnerabilities",
+    "wiz/file_integrity_monitoring",
+    "wiz/host_configuration_posture",
+    "wiz/infrastructure_vulnerabilities",
+    "wiz/issues_report",
+    "wiz/posture_issues",
+    "wiz/scan_coverage",
+    "wiz/stig_compliance_report",
+    "wiz/tenant_security_settings",
+    "wiz/threat_detections",
+    "wiz/vulnerability_findings",
+    # zendesk
+    "zendesk/help_center_section",
 )
 # Fetchers whose instructions listed summary fields before their tests checked them; each leaves once its tests
 # call assert_summary_documented, and SUMMARY_DOCS_PENDING_MAX drops with it. A new fetcher calls the fixture instead.
@@ -365,12 +512,8 @@ BREAKDOWN_LINE = re.compile(r"^  - \S+ \(\S.*\)$")
 COMMAND_LINE = re.compile(r"^- \S.* — \S")
 
 
-def _matches(yaml_path: Path, prefix: str) -> bool:
-    rel = _short(yaml_path)
-    return rel == prefix or rel.startswith(prefix + "/")
-
-
-CONVERTED_YAMLS = [y for y in FETCHER_YAMLS if any(_matches(y, p) for p in TEXT_FORMAT_FETCHERS)]
+CHECKED_YAMLS = [y for y in FETCHER_YAMLS if _short(y) not in TEXT_FORMAT_PENDING]
+PENDING_YAMLS = [y for y in FETCHER_YAMLS if _short(y) in TEXT_FORMAT_PENDING]
 
 
 def _description_problems(label: str, desc: str, name: str) -> list[str]:
@@ -445,18 +588,31 @@ def _text_format_problems(yaml_path: Path, spec: dict) -> list[str]:
     return problems
 
 
-def test_text_format_fetchers_exist() -> None:
-    """Every TEXT_FORMAT_FETCHERS entry names real fetchers, so a typo can't switch the check off."""
-    assert TEXT_FORMAT_FETCHERS
-    missing = [p for p in TEXT_FORMAT_FETCHERS if not any(_matches(y, p) for y in FETCHER_YAMLS)]
-    assert not missing, f"no fetcher matches {missing}"
+BASELINE_SHA256 = "92d09c675c741fc09b56bb09fc95c4838103d2e74c3aa46417aebbbea02442b1"
 
 
-@pytest.mark.parametrize("yaml_path", CONVERTED_YAMLS, ids=_rel_ids(CONVERTED_YAMLS))
-def test_converted_fetcher_text_follows_the_format(yaml_path: Path) -> None:
-    spec = yaml.safe_load(yaml_path.read_text())
+def test_text_format_pending_names_real_fetchers_within_the_baseline() -> None:
+    """Pending entries are real fetchers and only ever shrink from the frozen baseline."""
+    baseline_file = Path(__file__).parent / "text_format_baseline.txt"
+    assert hashlib.sha256(baseline_file.read_bytes()).hexdigest() == BASELINE_SHA256, "text_format_baseline.txt is frozen"
+    baseline = set(baseline_file.read_text().split())
+    assert len(set(TEXT_FORMAT_PENDING)) == len(TEXT_FORMAT_PENDING), "TEXT_FORMAT_PENDING lists a fetcher twice"
+    assert not set(TEXT_FORMAT_PENDING) - baseline, f"not in the baseline, fix the text instead: {sorted(set(TEXT_FORMAT_PENDING) - baseline)}"
+    missing = set(TEXT_FORMAT_PENDING) - {_short(y) for y in FETCHER_YAMLS}
+    assert not missing, f"no fetcher matches {sorted(missing)}"
+
+
+@pytest.mark.parametrize("yaml_path", CHECKED_YAMLS, ids=_rel_ids(CHECKED_YAMLS))
+def test_fetcher_text_follows_the_format(yaml_path: Path) -> None:
+    spec = load_yaml(yaml_path)
     problems = _text_format_problems(yaml_path, spec)
     assert not problems, f"{_short(yaml_path)}:\n  " + "\n  ".join(problems)
+
+
+def test_pending_fetchers_still_fail_the_format() -> None:
+    """A pending fetcher whose text now passes must leave TEXT_FORMAT_PENDING."""
+    fixed = [_short(y) for y in PENDING_YAMLS if not _text_format_problems(y, load_yaml(y))]
+    assert not fixed, f"remove from TEXT_FORMAT_PENDING, their text now passes: {fixed}"
 
 
 def _oversized(spec: dict) -> int | None:
@@ -465,7 +621,7 @@ def _oversized(spec: dict) -> int | None:
 
 
 def test_instructions_fit_the_size_limit() -> None:
-    bad = [f"{_short(y)}: {n} characters" for y in FETCHER_YAMLS if (n := _oversized(yaml.safe_load(y.read_text())))]
+    bad = [f"{_short(y)}: {n} characters" for y in FETCHER_YAMLS if (n := _oversized(load_yaml(y)))]
     assert not bad, f"instructions over {MAX_INSTRUCTIONS_CHARS} characters:\n" + "\n".join(bad)
 
 
@@ -475,7 +631,7 @@ def test_size_limit_catches_long_instructions() -> None:
 
 
 def _documents_summary(yaml_path: Path) -> bool:
-    return "Summary fields:" in ((yaml.safe_load(yaml_path.read_text()).get("evidence_set") or {})
+    return "Summary fields:" in ((load_yaml(yaml_path).get("evidence_set") or {})
                                  .get("instructions") or "")
 
 
@@ -492,7 +648,9 @@ def _summary_checks(source: str) -> set[str]:
 def test_documented_summaries_are_checked_against_the_code() -> None:
     """Every fetcher whose instructions list summary fields has a test passing a full summary to
     assert_summary_documented("<category>/<name>", summary), unless it is on SUMMARY_DOCS_PENDING."""
-    checked = set().union(*(_summary_checks(p.read_text()) for p in (REPO_ROOT / "tests").rglob("test_*.py")))
+    # Only a file that names the fixture can call it, so parse just those: parsing every test file took seconds.
+    sources = (p.read_text() for p in (REPO_ROOT / "tests").rglob("test_*.py"))
+    checked = set().union(*(_summary_checks(s) for s in sources if "assert_summary_documented" in s))
     documented = {_short(y) for y in FETCHER_YAMLS if _documents_summary(y)}
     missing = sorted(documented - checked - set(SUMMARY_DOCS_PENDING))
     assert not missing, "no test calls assert_summary_documented for:\n" + "\n".join(missing)
@@ -536,7 +694,7 @@ def test_summary_check_catches_each_drift(change, problem, assert_summary_docume
 
 
 _ALERT_RULES_YAML = FETCHERS_ROOT / "azure" / "alert_rules" / "fetcher.yaml"
-_GOOD_TEXT = """Script: azure/alert_rules/fetcher.py
+_GOOD_TEXT = """Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/alert_rules/fetcher.py
 
 Access: Reader on the subscription.
 
@@ -567,7 +725,8 @@ _BREAKDOWN = "for each kind:\n  - metric (a metric alert rule)\n  - log (a log s
      "each summary field line"),
     ("- rules_by_kind — Number of alert rules for each kind:", "- total_rules — Number of rules for each kind:",
      None, "listed twice"),
-    ("Script: azure/alert_rules/fetcher.py", "Script: fetcher.py", None, "do not open with"),
+    ("https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/alert_rules/fetcher.py", "azure/alert_rules/fetcher.py",
+     None, "do not open with"),
     ("metric alert rules\n", "`metric` alert rules\n", None, "markdown"),
     ("Which rules exist?", "Which rules exist", None, "must start with a question"),
     ("Number of alert rules\n", "Number of alert rules" + " x" * 400 + "\n", None, "summary field line has"),

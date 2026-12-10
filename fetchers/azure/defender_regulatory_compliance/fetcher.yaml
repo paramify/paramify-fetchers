@@ -41,7 +41,7 @@ evidence_set:
   reference_id: EVD-AZURE-DEFENDER-REG-COMPLIANCE
   name: Microsoft Defender for Cloud Regulatory Compliance
   instructions: |
-    Script: azure/defender_regulatory_compliance/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/defender_regulatory_compliance/fetcher.py
 
     Access: Reader or Security Reader on the subscription.
 

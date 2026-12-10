@@ -1,0 +1,28 @@
+key: azure_appgw_waf_no_detection_only
+name: 'Application Gateway WAF: No Web Listener in Detection Mode'
+type: AUTOMATED
+role: configuration
+source: community
+statement: >
+  Every web listener that has a WAF, public or private, is confirmed in Prevention mode, counting its
+  own policy, else the gateway's policy, else the legacy WAF configuration, and every path-rule policy
+  it routes through (listeners_waf_not_enforcing is 0), on a subscription with at least one in-scope
+  web listener (total_http_listeners above 0). A WAF in Detection mode, which logs attacks without
+  blocking them, counts against it, and so does a WAF policy that could not be read, since its mode
+  is then unknown. Use where Prevention mode is expected; a gateway kept in Detection for tuning
+  fails until it is switched. Says nothing about listeners with no WAF or a disabled one; see 'Every
+  Web Listener Has a WAF'. Fails if the counts appear other than exactly once. Does not check whether
+  the collection run succeeded.
+
+regex: '"listeners_waf_not_enforcing":\s*(?<listeners_waf_not_enforcing>\d+)(?:(?!"listeners_waf_not_enforcing")[\s\S])*?"total_http_listeners":\s*(?<total_http_listeners>[1-9]\d*)'
+rules_summary: MATCH_COUNT EQUALS 1; MATCH_GROUP[1] EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "1" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }   # listeners_waf_not_enforcing
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-AZURE-APPGW-WAF

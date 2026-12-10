@@ -1,0 +1,28 @@
+# Set-level: every validator on the set, with azure_collection_succeeded.
+evidence_set: EVD-AZURE-ZONE-REDUNDANCY
+cases:
+  - name: compliant
+    expect: PASS
+    artifact: '{"metadata":{"evidence_set":{"reference_id":"EVD-AZURE-ZONE-REDUNDANCY"},"exit_code":0,"status":"success"},"payload":{"metadata":{"api_failures":[],"partial_failure":false},"results":{"excluded":[],"regions":[{"name":"eastus2","resources":4,"supports_zones":true}],"resources":[{"name":"example-lb","zone_configuration":"zone_redundant","zones":["1","2","3"]}]},"summary":{"all_zone_capable_resources_zone_redundant":true,"excluded_resources":0,"in_scope_resources":4,"region_support_read":true,"regional_resources":0,"regions_in_use":1,"resource_list_read":true,"resources_assessed":4,"resources_in_regions_without_zone_support":0,"resources_in_unlisted_regions":0,"unknown_resources":0,"zone_capable_resources":4,"zone_redundant_percentage":100,"zone_redundant_resources":4}},"schema_version":"1.0"}'
+
+  - name: collection_failed
+    expect: FAIL
+    artifact: '{"metadata":{"evidence_set":{"reference_id":"EVD-AZURE-ZONE-REDUNDANCY"},"exit_code":1,"status":"failed"},"payload":{"metadata":{"api_failures":[],"partial_failure":false},"results":{"excluded":[],"regions":[{"name":"eastus2","resources":4,"supports_zones":true}],"resources":[{"name":"example-lb","zone_configuration":"zone_redundant","zones":["1","2","3"]}]},"summary":{"all_zone_capable_resources_zone_redundant":true,"excluded_resources":0,"in_scope_resources":4,"region_support_read":true,"regional_resources":0,"regions_in_use":1,"resource_list_read":true,"resources_assessed":4,"resources_in_regions_without_zone_support":0,"resources_in_unlisted_regions":0,"unknown_resources":0,"zone_capable_resources":4,"zone_redundant_percentage":100,"zone_redundant_resources":4}},"schema_version":"1.0"}'
+
+  - name: one_regional
+    expect: FAIL
+    artifact: '{"metadata":{"evidence_set":{"reference_id":"EVD-AZURE-ZONE-REDUNDANCY"},"exit_code":0,"status":"success"},"payload":{"metadata":{"api_failures":[],"partial_failure":false},"results":{"excluded":[],"regions":[{"name":"eastus2","resources":4,"supports_zones":true}],"resources":[{"name":"example-lb","zone_configuration":"zone_redundant","zones":["1","2","3"]}]},"summary":{"all_zone_capable_resources_zone_redundant":false,"excluded_resources":0,"in_scope_resources":4,"region_support_read":true,"regional_resources":1,"regions_in_use":1,"resource_list_read":true,"resources_assessed":4,"resources_in_regions_without_zone_support":0,"resources_in_unlisted_regions":0,"unknown_resources":0,"zone_capable_resources":4,"zone_redundant_percentage":75,"zone_redundant_resources":3}},"schema_version":"1.0"}'
+
+  - name: region_without_zones
+    expect: FAIL
+    artifact: '{"metadata":{"evidence_set":{"reference_id":"EVD-AZURE-ZONE-REDUNDANCY"},"exit_code":0,"status":"success"},"payload":{"metadata":{"api_failures":[],"partial_failure":false},"results":{"excluded":[],"regions":[{"name":"eastus2","resources":4,"supports_zones":true}],"resources":[{"name":"example-lb","zone_configuration":"zone_redundant","zones":["1","2","3"]}]},"summary":{"all_zone_capable_resources_zone_redundant":true,"excluded_resources":0,"in_scope_resources":4,"region_support_read":true,"regional_resources":0,"regions_in_use":1,"resource_list_read":true,"resources_assessed":4,"resources_in_regions_without_zone_support":1,"resources_in_unlisted_regions":0,"unknown_resources":0,"zone_capable_resources":4,"zone_redundant_percentage":100,"zone_redundant_resources":4}},"schema_version":"1.0"}'
+
+  - name: partial_failure_posture_clean
+    expect: FAIL
+    note: 'Only azure_collection_succeeded fails here: the posture validators pass on what was read.'
+    artifact: '{"metadata":{"evidence_set":{"reference_id":"EVD-AZURE-ZONE-REDUNDANCY"},"exit_code":1,"status":"failed"},"payload":{"metadata":{"api_failures":[],"partial_failure":true},"results":{"excluded":[],"regions":[{"name":"eastus2","resources":4,"supports_zones":true}],"resources":[{"name":"example-lb","zone_configuration":"zone_redundant","zones":["1","2","3"]}]},"summary":{"all_zone_capable_resources_zone_redundant":true,"excluded_resources":0,"in_scope_resources":4,"region_support_read":true,"regional_resources":0,"regions_in_use":1,"resource_list_read":true,"resources_assessed":4,"resources_in_regions_without_zone_support":0,"resources_in_unlisted_regions":0,"unknown_resources":0,"zone_capable_resources":4,"zone_redundant_percentage":100,"zone_redundant_resources":4}},"schema_version":"1.0"}'
+
+  - name: nothing_in_scope
+    expect: FAIL
+    note: 'The capable validator fails here; the region validator passes.'
+    artifact: '{"metadata":{"evidence_set":{"reference_id":"EVD-AZURE-ZONE-REDUNDANCY"},"exit_code":0,"status":"success"},"payload":{"metadata":{"api_failures":[],"partial_failure":false},"results":{"excluded":[],"regions":[{"name":"eastus2","resources":4,"supports_zones":true}],"resources":[{"name":"example-lb","zone_configuration":"zone_redundant","zones":["1","2","3"]}]},"summary":{"all_zone_capable_resources_zone_redundant":null,"excluded_resources":0,"in_scope_resources":0,"region_support_read":true,"regional_resources":0,"regions_in_use":1,"resource_list_read":true,"resources_assessed":0,"resources_in_regions_without_zone_support":0,"resources_in_unlisted_regions":0,"unknown_resources":0,"zone_capable_resources":0,"zone_redundant_percentage":100,"zone_redundant_resources":4}},"schema_version":"1.0"}'

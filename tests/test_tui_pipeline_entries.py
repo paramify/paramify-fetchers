@@ -4,6 +4,7 @@ and the upload log's "waiting for approval" line."""
 from __future__ import annotations
 
 import io
+import re
 from pathlib import Path
 
 import pytest
@@ -61,10 +62,11 @@ def test_entry_form_hides_direct_settings_for_a_pipeline_entry(tmp_path, run_tui
         return {s["key"]: s for s in app.screen._groups["paramify"]}
 
     specs = run_tui(body, _manifest(tmp_path, PIPELINE))
-    assert set(specs) == {"stack", "owner", "approval", "no_request"}
-    assert specs["approval"]["help"] == "pipeline files always go in a batch; MANUAL waits for a person"
+    assert set(specs) == {"stack", "owner", "approval", "no_request", "frequency"}
+    assert specs["approval"]["help"] == "MANUAL waits for someone to approve the batch."
     assert specs["no_request"]["options"] == [("evidence", "evidence"), ("refuse", "refuse")]
-    assert specs["no_request"]["help"] == "no artifact request: blank or evidence sends a batch to the set; refuse stops"
+    assert specs["no_request"]["help"] == (
+        "If the set has no artifact request: evidence (or blank) still sends a batch, refuse stops.")
 
 
 def test_saving_the_form_keeps_a_pipeline_entrys_settings(tmp_path, run_tui):
@@ -106,7 +108,7 @@ def test_entry_form_keeps_direct_settings_for_ordinary_evidence(tmp_path, run_tu
         return {s["key"] for s in app.screen._groups["paramify"]}
 
     keys = run_tui(body, _manifest(tmp_path, _plain_evidence_name()))
-    assert keys == {"stack", "owner", "approval", "no_request", "delivery"}
+    assert keys == {"stack", "owner", "approval", "no_request", "delivery", "frequency"}
 
 
 def test_detail_pane_names_the_pipeline(tmp_path, run_tui):
@@ -119,7 +121,7 @@ def test_detail_pane_names_the_pipeline(tmp_path, run_tui):
         console.print(app.screen.query_one("#fetchers-detail").content)
         return console.file.getvalue()
 
-    assert "pipeline: inventory · " in run_tui(body, _manifest(tmp_path, PIPELINE))
+    assert re.search(r"pipeline\s+inventory · ", run_tui(body, _manifest(tmp_path, PIPELINE)))
 
 
 def test_P_opens_the_preset_sheet(tmp_path, run_tui):
@@ -157,7 +159,7 @@ def test_P_on_an_evidence_row_notifies_instead(tmp_path, run_tui):
 
     modal, messages = run_tui(body, _manifest(tmp_path, name))
     assert not modal
-    assert f"{name} is not a pipeline fetcher" in messages
+    assert f"{name} isn't a pipeline fetcher." in messages
 
 
 def test_only_an_unapproved_pipeline_entry_gets_a_warning_line():
@@ -170,6 +172,14 @@ def test_only_an_unapproved_pipeline_entry_gets_a_warning_line():
     [line] = pipeline_wait_lines(entries)
     assert "waiting for approval" in line.plain and "a" in line.plain and "B-1" in line.plain
     assert line.style == palette.WARN
+
+
+def test_a_pipeline_entry_waiting_in_the_line_names_the_batch_ahead():
+    entries = {"a": {"pipeline": {"type": "inventory", "approved": False}, "batch_reference": "BCH-2",
+                     "waiting_behind": ["BCH-1"]}}
+    [line] = pipeline_wait_lines(entries)
+    assert line.plain == ("  [WAIT] a: BCH-2 is waiting behind BCH-1; the inventory pipeline runs once "
+                          "BCH-1 is approved or deleted in Paramify")
 
 
 def test_P_is_listed_only_on_a_pipeline_row(tmp_path, run_tui):

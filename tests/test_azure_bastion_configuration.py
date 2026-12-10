@@ -237,7 +237,7 @@ class _Arm:
         self.hub_readable, self.nics_fail, self.hosts_fail, self.vnets_fail = hub_readable, nics_fail, hosts_fail, vnets_fail
         self.urls: list[str] = []
 
-    def get(self, url, params=None, headers=None, timeout=None):
+    def get(self, url, params=None, headers=None, timeout=None, **_):
         path = urlparse(url).path
         self.urls.append(path)
         if path.endswith(f"/subscriptions/{HUB_SUB}/providers/Microsoft.Network/bastionHosts"):
@@ -443,3 +443,24 @@ def test_failed_vnet_list_nulls_the_peering_count_but_not_the_in_vnet_count() ->
     assert not collector.ok
     assert summary["virtual_machines_with_bastion_via_peering"] is None
     assert summary["virtual_machines_with_bastion_in_vnet"] == 1
+
+
+def test_target_subscription_only_does_not_read_a_peered_subscription(monkeypatch) -> None:
+    """AZURE_TARGET_SUBSCRIPTION_ONLY: the peered subscription is outside the read scope, so it is not read and the
+    run does not fail; a machine reachable only through it reads unknown."""
+    monkeypatch.setenv("AZURE_TARGET_SUBSCRIPTION_ONLY", "true")
+    monkeypatch.setenv("AZURE_SUBSCRIPTION_ID", "s1")
+    arm = _Arm()
+    results, summary, collector = _collect(arm)
+    assert collector.ok, collector.failures
+    assert not any(f"/{HUB_SUB}/" in u for u in arm.urls)
+    assert results["peered_subscriptions"] == {HUB_SUB: None}
+    assert (results["read_scope"], results["peered_subscriptions_outside_read_scope"]) == ("target_subscription", [HUB_SUB])
+    paths = {v["name"]: v["bastion_path"] for v in results["virtual_machines"]}
+    assert paths == {"vm-a": bs.IN_VNET, "vm-spoke": bs.UNKNOWN, "vm-island": bs.NONE}
+    assert summary["virtual_machines_with_unknown_bastion_path"] == 1
+
+
+def test_default_mode_has_no_read_scope_fields() -> None:
+    results, _, _ = _collect(_Arm())
+    assert "read_scope" not in results and "peered_subscriptions_outside_read_scope" not in results

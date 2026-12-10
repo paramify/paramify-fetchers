@@ -58,7 +58,7 @@ evidence_set:
   reference_id: EVD-OCI-VAULT-KEYS
   name: Key Protection and Rotation
   instructions: |
-    Script: oci/vault_keys/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/oci/vault_keys/fetcher.py
 
     Access: inspect and read all-resources in the compartments in scope. No key material is read.
 

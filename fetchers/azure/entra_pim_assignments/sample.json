@@ -1,0 +1,233 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "azure_entra_pim_assignments",
+  "fetcher_version": "0.1.0",
+  "source": "live",
+  "captured_on": "2026-12-07",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.active_assignments[]",
+      "records": 19,
+      "fields": {
+        "app_scope_id": 0,
+        "assignment_type": 19,
+        "directory_scope_id": 19,
+        "end_date_time": 0,
+        "id": 19,
+        "is_built_in": 19,
+        "is_global_administrator": 19,
+        "is_permanent": 19,
+        "is_privileged": 19,
+        "member_type": 19,
+        "principal_display_name": 19,
+        "principal_id": 19,
+        "principal_type": 19,
+        "principal_user_principal_name": 18,
+        "role_definition_id": 19,
+        "role_name": 19,
+        "role_template_id": 19,
+        "standing": 19,
+        "start_date_time": 0,
+        "tenant_wide": 19
+      }
+    },
+    {
+      "path": "results.role_policies[]",
+      "records": 25,
+      "fields": {
+        "activation_approver_sets": 25,
+        "activation_authentication_context": 0,
+        "activation_maximum_duration": 25,
+        "activation_maximum_hours": 25,
+        "activation_requires_approval": 25,
+        "activation_requires_justification": 25,
+        "activation_requires_mfa": 25,
+        "activation_requires_ticket": 25,
+        "active_assignment_maximum_duration": 25,
+        "active_assignment_requires_justification": 25,
+        "active_assignment_requires_mfa": 25,
+        "eligible_assignment_maximum_duration": 25,
+        "is_built_in": 25,
+        "is_global_administrator": 25,
+        "is_organization_default": 25,
+        "is_privileged": 25,
+        "last_modified_date_time": 0,
+        "permanent_active_assignment_allowed": 25,
+        "permanent_eligible_assignment_allowed": 25,
+        "policy_id": 25,
+        "role_definition_id": 25,
+        "role_name": 25,
+        "role_template_id": 25,
+        "rules": 25
+      }
+    },
+    {
+      "path": "results.role_policies[].rules[]",
+      "records": 200,
+      "fields": {
+        "approval": 25,
+        "id": 200,
+        "rule_type": 200,
+        "is_enabled": 25,
+        "enabled_rules": 50,
+        "is_expiration_required": 75,
+        "maximum_duration": 75
+      }
+    },
+    {
+      "path": "results.role_policies[].rules[].approval.stages[]",
+      "records": 25,
+      "fields": {
+        "approval_stage_time_out_in_days": 25,
+        "is_escalation_enabled": 25,
+        "primary_approver_count": 25
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "datetime": "2026-12-07T01:56:11Z",
+      "environment": "staging",
+      "partial_failure": false,
+      "subscription_id": "00000000-0000-4000-8000-111111111111",
+      "subscription_source": "target_correlation_only",
+      "tenant_domain": "example-2.com",
+      "tenant_id": "00000000-0000-4000-8000-222222222222",
+      "tenant_name": "example-tenant-name",
+      "tenant_source": "organization"
+    },
+    "results": {
+      "active_assignments": [
+        {
+          "app_scope_id": null,
+          "assignment_type": "Assigned",
+          "directory_scope_id": "/",
+          "end_date_time": null,
+          "id": "example-1",
+          "is_built_in": true,
+          "is_global_administrator": false,
+          "is_permanent": true,
+          "is_privileged": true,
+          "member_type": "Direct",
+          "principal_display_name": "example",
+          "principal_id": "00000000-0000-4000-8000-333333333333",
+          "principal_type": "User",
+          "principal_user_principal_name": "user1@example.com",
+          "role_definition_id": "00000000-0000-4000-8000-444444444444",
+          "role_name": "Billing Administrator",
+          "role_template_id": "00000000-0000-4000-8000-444444444444",
+          "standing": "permanent",
+          "start_date_time": null,
+          "tenant_wide": true
+        }
+      ],
+      "eligible_assignments": [],
+      "pim_available": true,
+      "privileged_role_names_checked": [
+        "Application Administrator",
+        "Authentication Administrator",
+        "Billing Administrator"
+      ],
+      "role_definitions_read": 150,
+      "role_policies": [
+        {
+          "activation_approver_sets": 0,
+          "activation_authentication_context": null,
+          "activation_maximum_duration": "PT8H",
+          "activation_maximum_hours": 8.0,
+          "activation_requires_approval": false,
+          "activation_requires_justification": true,
+          "activation_requires_mfa": true,
+          "activation_requires_ticket": false,
+          "active_assignment_maximum_duration": "P180D",
+          "active_assignment_requires_justification": true,
+          "active_assignment_requires_mfa": false,
+          "eligible_assignment_maximum_duration": "P365D",
+          "is_built_in": true,
+          "is_global_administrator": false,
+          "is_organization_default": false,
+          "is_privileged": true,
+          "last_modified_date_time": null,
+          "permanent_active_assignment_allowed": true,
+          "permanent_eligible_assignment_allowed": true,
+          "policy_id": "DirectoryRole_00000000-0000-4000-8000-222222222222_00000000-0000-4000-8000-444444444444",
+          "role_definition_id": "00000000-0000-4000-8000-444444444444",
+          "role_name": "Billing Administrator",
+          "role_template_id": "00000000-0000-4000-8000-444444444444",
+          "rules": [
+            {
+              "approval": {
+                "approval_mode": "SingleStage",
+                "is_approval_required": false,
+                "is_approval_required_for_extension": false,
+                "is_requestor_justification_required": true,
+                "stages": [
+                  {
+                    "approval_stage_time_out_in_days": 1,
+                    "is_escalation_enabled": false,
+                    "primary_approver_count": 0
+                  }
+                ]
+              },
+              "id": "Approval_EndUser_Assignment",
+              "rule_type": "UnifiedRoleManagementPolicyApprovalRule"
+            }
+          ]
+        }
+      ]
+    },
+    "summary": {
+      "active_assignments": 19,
+      "active_privileged_assignments": 18,
+      "active_privileged_by_standing": {
+        "permanent": 18,
+        "pim_activated": 0,
+        "time_bound": 0
+      },
+      "collection_complete": true,
+      "eligible_assignments": 0,
+      "eligible_privileged_assignments": 0,
+      "global_administrator_eligible": 0,
+      "global_administrator_permanent_active": 8,
+      "max_privileged_activation_hours": 8.0,
+      "permanent_active_privileged_assignments": 18,
+      "permanent_active_privileged_user_assignments": 18,
+      "permanently_eligible_privileged_assignments": 0,
+      "pim_available": true,
+      "principals_eligible_for_privileged_roles": 0,
+      "principals_with_permanent_privileged_access": 13,
+      "privileged_assignments_scoped_below_tenant": 0,
+      "privileged_role_policies": 24,
+      "privileged_roles_activation_without_approval": [
+        "Application Administrator",
+        "Authentication Administrator",
+        "Billing Administrator"
+      ],
+      "privileged_roles_activation_without_justification": [],
+      "privileged_roles_activation_without_mfa_or_auth_context": [
+        "Application Administrator",
+        "Authentication Administrator",
+        "Domain Name Administrator"
+      ],
+      "privileged_roles_allowing_permanent_active_assignment": [
+        "Application Administrator",
+        "Authentication Administrator",
+        "Billing Administrator"
+      ],
+      "privileged_roles_allowing_permanent_eligible_assignment": [
+        "Application Administrator",
+        "Authentication Administrator",
+        "Billing Administrator"
+      ],
+      "privileged_roles_with_eligible_holders": [],
+      "privileged_roles_with_permanent_active_holders": [
+        "Billing Administrator",
+        "Cloud Application Administrator",
+        "Domain Name Administrator"
+      ],
+      "privileged_roles_without_policy": []
+    }
+  }
+}

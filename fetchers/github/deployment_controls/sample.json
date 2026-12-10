@@ -1,0 +1,107 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "github_deployment_controls",
+  "fetcher_version": "0.1.0",
+  "source": "live",
+  "captured_on": "2026-12-05",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "repositories[]",
+      "records": 1,
+      "fields": {
+        "repository": 1,
+        "collected": 1,
+        "default_branch": 1,
+        "environments": 1
+      }
+    },
+    {
+      "path": "repositories[].environments[]",
+      "records": 9,
+      "fields": {
+        "name": 9,
+        "production": 9,
+        "required_reviewers": 0,
+        "prevent_self_review": 0,
+        "wait_timer_minutes": 0,
+        "branch_policy": 8,
+        "allowed_refs": 8,
+        "custom_protection_rules": 0,
+        "admins_can_bypass": 9
+      }
+    },
+    {
+      "path": "repositories[].environments[].allowed_refs[]",
+      "records": 8,
+      "fields": {
+        "name": 8,
+        "type": 8
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "collected_at": "2026-12-05T05:58:40Z",
+      "organization": "example-org",
+      "api_url": "https://api.github.com",
+      "plan": null,
+      "repositories_filter": [
+        "example-example"
+      ],
+      "include_archived": false,
+      "production_environments": "prod*,prd*,live",
+      "days_back": 30,
+      "max_deployments": 500,
+      "since": "2026-11-05T05:58:36Z",
+      "rate_limit": {
+        "limit": 15000,
+        "remaining": 14666,
+        "reset": "2026-12-05T06:15:45Z"
+      },
+      "partial_failure": false,
+      "api_failures": []
+    },
+    "summary": {
+      "environments_total": 9,
+      "production_environments": [],
+      "production_without_required_reviewers": [],
+      "production_allowing_self_review": [],
+      "production_deployable_from_any_branch": [],
+      "production_admins_can_bypass": [],
+      "production_admin_bypass_unknown": [],
+      "production_deployments": 0,
+      "production_deployments_not_on_default_branch": [],
+      "production_deployments_commit_unknown": [],
+      "production_deployments_not_by_actions": [],
+      "production_deployments_by_state": {},
+      "repositories_with_production_environment": 0,
+      "not_collected": []
+    },
+    "repositories": [
+      {
+        "repository": "example-example",
+        "collected": true,
+        "default_branch": "main",
+        "environments": [
+          {
+            "name": "staging-certificate-order",
+            "production": false,
+            "required_reviewers": null,
+            "prevent_self_review": null,
+            "wait_timer_minutes": null,
+            "branch_policy": "custom",
+            "allowed_refs": [
+              {
+                "name": "main",
+                "type": "branch"
+              }
+            ],
+            "custom_protection_rules": [],
+            "admins_can_bypass": false
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,377 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "azure_entra_service_principals",
+  "fetcher_version": "0.2.0",
+  "source": "live",
+  "captured_on": "2026-12-07",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.applications_without_service_principal[]",
+      "records": 15,
+      "fields": {
+        "app_id": 15,
+        "credential_count": 15,
+        "display_name": 15,
+        "federated_identity_credential_count": 15,
+        "has_enabled_owner": 15,
+        "has_owner": 15,
+        "id": 15,
+        "owners": 10
+      }
+    },
+    {
+      "path": "results.applications_without_service_principal[].owners[]",
+      "records": 10,
+      "fields": {
+        "account_enabled": 10,
+        "display_name": 10,
+        "id": 10,
+        "principal_type": 10,
+        "user_principal_name": 10
+      }
+    },
+    {
+      "path": "results.service_principals[]",
+      "records": 388,
+      "fields": {
+        "account_enabled": 388,
+        "app_id": 388,
+        "app_owner_organization_id": 314,
+        "application_object_id": 39,
+        "application_owners": 35,
+        "application_permissions": 2,
+        "credential_count": 388,
+        "credentials": 92,
+        "delegated_permission_grants": 12,
+        "display_name": 388,
+        "federated_identity_credential_count": 388,
+        "federated_identity_credentials": 12,
+        "has_credential_expiring_soon": 388,
+        "has_credential_without_expiry": 388,
+        "has_enabled_owner": 388,
+        "has_expired_credential": 388,
+        "has_owner": 388,
+        "has_privileged_permission": 387,
+        "id": 388,
+        "is_managed_identity": 388,
+        "managed_identity_kind": 74,
+        "managed_identity_resource_id": 73,
+        "owner_eligible": 388,
+        "owners": 26,
+        "ownership": 388,
+        "privileged_application_permissions": 1,
+        "privileged_delegated_permissions": 1,
+        "service_principal_type": 388,
+        "uses_certificate": 388,
+        "uses_federated_credential": 388,
+        "uses_managed_identity": 388,
+        "uses_secret": 388
+      }
+    },
+    {
+      "path": "results.service_principals[].credentials[]",
+      "records": 99,
+      "fields": {
+        "certificate_type": 76,
+        "credential_type": 99,
+        "days_until_expiry": 99,
+        "display_name": 99,
+        "end_date_time": 99,
+        "expired": 99,
+        "expiring_soon": 99,
+        "has_expiry": 99,
+        "healthy": 99,
+        "held_on": 99,
+        "key_id": 99,
+        "platform_managed": 99,
+        "rotation_threshold_days": 99,
+        "start_date_time": 99,
+        "usage": 76
+      }
+    },
+    {
+      "path": "results.service_principals[].delegated_permission_grants[]",
+      "records": 13,
+      "fields": {
+        "consent_type": 13,
+        "judged": 13,
+        "principal_id": 4,
+        "privileged_scopes": 1,
+        "resource_app_id": 13,
+        "resource_display_name": 13,
+        "resource_id": 13,
+        "scopes": 13
+      }
+    },
+    {
+      "path": "results.service_principals[].application_owners[]",
+      "records": 48,
+      "fields": {
+        "account_enabled": 48,
+        "display_name": 48,
+        "id": 48,
+        "principal_type": 48,
+        "user_principal_name": 48
+      }
+    },
+    {
+      "path": "results.service_principals[].federated_identity_credentials[]",
+      "records": 26,
+      "fields": {
+        "audiences": 26,
+        "description": 5,
+        "issuer": 26,
+        "name": 26,
+        "subject": 26
+      }
+    },
+    {
+      "path": "results.service_principals[].owners[]",
+      "records": 32,
+      "fields": {
+        "account_enabled": 32,
+        "display_name": 32,
+        "id": 32,
+        "principal_type": 32,
+        "user_principal_name": 32
+      }
+    },
+    {
+      "path": "results.service_principals[].application_permissions[]",
+      "records": 7,
+      "fields": {
+        "app_role_id": 7,
+        "created_date_time": 7,
+        "default_access": 7,
+        "judged": 7,
+        "permission": 7,
+        "privileged": 7,
+        "resource_app_id": 7,
+        "resource_display_name": 7,
+        "resource_id": 7
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "datetime": "2026-12-07T01:56:08Z",
+      "environment": "staging",
+      "partial_failure": false,
+      "subscription_id": "00000000-0000-4000-8000-111111111111",
+      "subscription_source": "target_correlation_only",
+      "tenant_domain": "example-2.com",
+      "tenant_id": "00000000-0000-4000-8000-222222222222",
+      "tenant_name": "example-tenant-name",
+      "tenant_source": "organization"
+    },
+    "results": {
+      "applications_without_service_principal": [
+        {
+          "app_id": "00000000-0000-4000-8000-333333333333",
+          "credential_count": 0,
+          "display_name": "keycloak-saml-master-realm",
+          "federated_identity_credential_count": 0,
+          "has_enabled_owner": true,
+          "has_owner": true,
+          "id": "00000000-0000-4000-8000-444444444444",
+          "owners": [
+            {
+              "account_enabled": true,
+              "display_name": "Person1",
+              "id": "00000000-0000-4000-8000-555555555555",
+              "principal_type": "User",
+              "user_principal_name": "user1@example.com"
+            }
+          ]
+        }
+      ],
+      "evaluated_at": "2026-12-07T01:55:55Z",
+      "privileged_application_graph_permission_substrings": [
+        "FullControl",
+        "ReadWrite"
+      ],
+      "privileged_application_graph_permissions_checked": [
+        "AdministrativeUnit.ReadWrite.All",
+        "AppRoleAssignment.ReadWrite.All",
+        "Application.ReadWrite.All"
+      ],
+      "privileged_delegated_graph_permissions_checked": [
+        "AdministrativeUnit.ReadWrite.All",
+        "AppRoleAssignment.ReadWrite.All",
+        "Application.ReadWrite.All"
+      ],
+      "service_principals": [
+        {
+          "account_enabled": true,
+          "app_id": "00000000-0000-4000-8000-666666666666",
+          "app_owner_organization_id": "00000000-0000-4000-8000-222222222222",
+          "application_object_id": "00000000-0000-4000-8000-777777777777",
+          "application_owners": [
+            {
+              "account_enabled": true,
+              "display_name": "Person2",
+              "id": "00000000-0000-4000-8000-888888888888",
+              "principal_type": "User",
+              "user_principal_name": "user2@example.com"
+            }
+          ],
+          "application_permissions": [
+            {
+              "app_role_id": "00000000-0000-4000-8000-999999999999",
+              "created_date_time": "2025-10-24T18:15:00.099481Z",
+              "default_access": false,
+              "judged": true,
+              "permission": "Application.ReadWrite.All",
+              "privileged": true,
+              "resource_app_id": "00000000-0000-4000-8000-000000000010",
+              "resource_display_name": "Microsoft Graph",
+              "resource_id": "00000000-0000-4000-8000-111111111111"
+            }
+          ],
+          "credential_count": 2,
+          "credentials": [
+            {
+              "certificate_type": null,
+              "credential_type": "password",
+              "days_until_expiry": 86,
+              "display_name": "Password uploaded on Fri Sep 04 2026",
+              "end_date_time": "2027-03-03T15:10:51.668000Z",
+              "expired": false,
+              "expiring_soon": false,
+              "has_expiry": true,
+              "healthy": true,
+              "held_on": "application",
+              "key_id": "00000000-0000-4000-8000-222222222222",
+              "platform_managed": false,
+              "rotation_threshold_days": 30,
+              "start_date_time": "2026-09-04T14:10:51.668000Z",
+              "usage": null
+            }
+          ],
+          "delegated_permission_grants": [
+            {
+              "consent_type": "AllPrincipals",
+              "judged": true,
+              "principal_id": null,
+              "privileged_scopes": [],
+              "resource_app_id": "00000000-0000-4000-8000-000000000010",
+              "resource_display_name": "Microsoft Graph",
+              "resource_id": "00000000-0000-4000-8000-111111111111",
+              "scopes": [
+                "User.Read"
+              ]
+            }
+          ],
+          "display_name": "example-example-deploy",
+          "federated_identity_credential_count": 5,
+          "federated_identity_credentials": [
+            {
+              "audiences": [
+                "api://AzureADTokenExchangeUSGov"
+              ],
+              "description": "",
+              "issuer": "https://token.actions.githubusercontent.com",
+              "name": "Dev",
+              "subject": "repo:example-org-example@example/example-example@example:environment:example-dev"
+            }
+          ],
+          "has_credential_expiring_soon": false,
+          "has_credential_without_expiry": false,
+          "has_enabled_owner": true,
+          "has_expired_credential": false,
+          "has_owner": true,
+          "has_privileged_permission": true,
+          "id": "00000000-0000-4000-8000-333333333333",
+          "is_managed_identity": false,
+          "managed_identity_kind": null,
+          "managed_identity_resource_id": null,
+          "owner_eligible": true,
+          "owners": [
+            {
+              "account_enabled": true,
+              "display_name": "Person3",
+              "id": "00000000-0000-4000-8000-444444444444",
+              "principal_type": "User",
+              "user_principal_name": "user3@example.com"
+            }
+          ],
+          "ownership": "this_tenant",
+          "privileged_application_permissions": [
+            "Application.ReadWrite.All"
+          ],
+          "privileged_delegated_permissions": [],
+          "service_principal_type": "Application",
+          "uses_certificate": false,
+          "uses_federated_credential": true,
+          "uses_managed_identity": false,
+          "uses_secret": true
+        }
+      ]
+    },
+    "summary": {
+      "admin_consented_delegated_grants": 9,
+      "application_held_credentials": 24,
+      "application_permission_assignments": 7,
+      "application_permissions_readable": true,
+      "application_service_principals": 314,
+      "certificate_based_service_principals": 1,
+      "certificate_credentials": 1,
+      "credential_rotation_compliance_percentage": 58,
+      "credentials_expiring_soon": 0,
+      "credentials_without_expiry": 0,
+      "delegated_grants_readable": true,
+      "delegated_grants_status": "ok",
+      "delegated_permission_grants": 13,
+      "disabled_service_principals": 1,
+      "expired_credentials": 10,
+      "federated_identity_credentials": 26,
+      "federated_identity_credentials_on_applications_without_service_principal": 0,
+      "federated_service_principals": 12,
+      "healthy_credentials": 14,
+      "legacy_service_principals": 0,
+      "managed_identities": 74,
+      "managed_identities_with_privileged_application_permissions": 0,
+      "microsoft_first_party_service_principals": 259,
+      "other_tenant_service_principals": 16,
+      "owner_details_readable": true,
+      "owner_eligible_service_principals": 55,
+      "ownerless_applications_without_service_principal": 5,
+      "ownerless_service_principals_with_credentials": 3,
+      "ownerless_service_principals_with_privileged_application_permissions": 0,
+      "owners_readable": true,
+      "password_credentials": 23,
+      "platform_managed_credentials": 75,
+      "privileged_application_permissions_held": [
+        "Application.ReadWrite.All"
+      ],
+      "privileged_delegated_permissions_granted": [
+        "Directory.AccessAsUser.All",
+        "Domain.ReadWrite.All",
+        "User.ReadWrite.All"
+      ],
+      "rotation_threshold_days": 30,
+      "secret_based_service_principals": 18,
+      "service_principal_held_credentials": 0,
+      "service_principals_with_application_permissions": 2,
+      "service_principals_with_delegated_grants": 12,
+      "service_principals_with_only_disabled_owners": 0,
+      "service_principals_with_privileged_application_permissions": 1,
+      "service_principals_with_privileged_delegated_grants": 1,
+      "service_principals_without_owner": 20,
+      "social_idp_service_principals": 0,
+      "system_assigned_managed_identities": 10,
+      "tenant_applications_without_service_principal": 15,
+      "tenant_owned_service_principals": 39,
+      "tenant_owned_service_principals_without_credentials": 12,
+      "tenant_owned_service_principals_without_owner": 4,
+      "total_credentials": 24,
+      "total_service_principals": 388,
+      "unknown_owner_service_principals": 0,
+      "unnamed_graph_application_permissions": 0,
+      "unnamed_other_application_permissions": 0,
+      "user_assigned_managed_identities": 64
+    }
+  }
+}

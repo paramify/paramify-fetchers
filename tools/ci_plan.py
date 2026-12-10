@@ -2,14 +2,18 @@
 """Decide how much of CI a change needs. Run by the `changes` job in ci.yml.
 
 Most pull requests add or fix a fetcher: files under fetchers/, their tests and
-their docs. Running five Pythons and two textual versions over those re-tests
+their docs. Running two textual versions and both SDK jobs over those re-tests
 framework code the change did not touch, and the queue that builds up delays
 every other pull request. So a change gets one of two scopes:
 
   full      everything. Any push (main is always tested in full), and any pull
             request that touches a file outside the list below.
-  fetchers  the oldest and the deployed Python, the latest textual, and the
-            azure-sdk / oci jobs only when their side of the tree changed.
+  fetchers  the latest textual, and the azure / oci side of the sdk job only
+            when that side of the tree changed.
+
+The Pythons the `test` job runs do not depend on the scope: every pull request
+gets the oldest and the deployed Python, each in shards, and a push gets all
+five. The `changes` job in ci.yml builds those rows from the event.
 
 The list is an ALLOWLIST. A path nobody thought about lands in `full`, so the
 planner can only ever be wrong in the direction of running too much. That is
@@ -60,15 +64,25 @@ def needs_full(path: str) -> bool:
     return not path.endswith(".md")
 
 
-def plan(event: str, paths: list[str] | None) -> dict[str, str]:
-    """The scope and the SDK jobs to run. `paths` is None when the diff could not be read."""
+# The weekly release PR always comes from this branch (tools/release.py).
+RELEASE_BRANCH = "release/next"
+
+
+def plan(event: str, paths: list[str] | None, head_ref: str = "") -> dict[str, str]:
+    """The scope and the jobs to run. `paths` is None when the diff could not be read.
+
+    `head_ref` is the pull request's source branch. The release-check job runs
+    only for the release branch, whatever the scope.
+    """
+    release = str(head_ref == RELEASE_BRANCH).lower()
     if event != "pull_request" or not paths or any(needs_full(p) for p in paths):
-        return {"scope": "full", "azure": "true", "oci": "true"}
+        return {"scope": "full", "azure": "true", "oci": "true", "release": release}
     shared = any(p.startswith(SHARED_FETCHER_CODE) for p in paths)
     return {
         "scope": "fetchers",
         "azure": str(shared or any(AZURE.search(p) for p in paths)).lower(),
         "oci": str(shared or any(OCI.search(p) for p in paths)).lower(),
+        "release": release,
     }
 
 
@@ -96,7 +110,7 @@ def main() -> int:
     args = parser.parse_args()
 
     paths = changed_paths() if args.event == "pull_request" else None
-    result = plan(args.event, paths)
+    result = plan(args.event, paths, os.environ.get("GITHUB_HEAD_REF", ""))
 
     if paths:
         widening = [p for p in paths if needs_full(p)]

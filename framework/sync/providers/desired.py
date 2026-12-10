@@ -12,6 +12,11 @@ from datetime import date
 from pathlib import Path
 from typing import Any, Dict, Literal, Optional
 
+from framework.contract import (
+    DEFAULT_EVIDENCE_FREQUENCY,
+    EVIDENCE_FREQUENCIES,
+    FREQUENCY_WORDS,
+)
 from framework.run_files import RESERVED_RUN_FILES, is_evidence_file
 from framework.sync.state import RunState
 
@@ -66,6 +71,11 @@ class EntryDesired:
     # A Paramify username. It only breaks a tie between channels on the entry's stack.
     owner: Optional[str] = None
     pipeline: Optional[Dict[str, Any]] = None  # the chosen envelope's pipeline block, if any
+    # Where evidence_set["frequency"] came from (see resolve_frequency). Only the
+    # fetcher's own default is not a choice, so only it never changes a set that exists.
+    frequency_source: str = "fetcher"
+    # Why the chosen frequency can't be sent (a bad upload.yaml value); None when it can.
+    frequency_problem: Optional[str] = None
 
 
 def pipeline_of(metadata: Dict) -> Optional[Dict[str, Any]]:
@@ -85,17 +95,60 @@ def override_for(metadata: Dict, overrides: Dict) -> Dict:
     return overrides.get(metadata.get("fetcher_name"), {}) or {}
 
 
+_OVERRIDABLE = ("reference_id", "name", "instructions", "description", "frequency")
+
+
 def resolve_evidence_set(metadata: Dict, overrides: Dict) -> Optional[Dict]:
     """Merge the envelope's evidence_set with any per-fetcher customer override."""
     es = metadata.get("evidence_set")
     if not es:
         return None
-    ov = override_for(metadata, overrides)
-    resolved = dict(es)
-    for key in ("reference_id", "name", "instructions", "description", "frequency"):
-        if key in ov:
-            resolved[key] = ov[key]
-    return resolved
+    return override_evidence_set(es, override_for(metadata, overrides))
+
+
+def override_evidence_set(es: Dict, override: Dict) -> Dict:
+    """An evidence set (envelope shape) with a fetcher's upload.yaml override applied.
+    A per-target set keeps its own reference_id and name: one override for the whole
+    fetcher would put every target's evidence in the same set."""
+    own = ("reference_id", "name") if es.get("per_target") else ()
+    return {**es, **{k: v for k, v in override.items() if k in _OVERRIDABLE and k not in own}}
+
+
+# Where a set's frequency can come from, first set wins. An explicit `frequency`
+# beats the schedule, which only implies one; among explicit ones the narrower wins.
+FREQUENCY_SOURCES = ("entry", "upload.yaml", "upload.yaml defaults", "schedule", "fetcher")
+
+
+def resolve_frequency(
+    declared: Optional[str],
+    *,
+    entry: Optional[str] = None,
+    fetcher_override: Optional[str] = None,
+    upload_default: Optional[str] = None,
+    schedule_every: Optional[str] = None,
+) -> tuple[str, str]:
+    """An evidence set's frequency and where it came from: the manifest entry's
+    `paramify.frequency`, upload.yaml's `overrides.<fetcher>.frequency`, upload.yaml's
+    `defaults.frequency`, the manifest's `run.schedule.every`, else the fetcher's own.
+    Values are upper-cased (`daily` is DAILY), not checked: see frequency_problem."""
+    for value, source in zip((entry, fetcher_override, upload_default, schedule_every), FREQUENCY_SOURCES):
+        if value:
+            return str(value).strip().upper(), source
+    return str(declared or DEFAULT_EVIDENCE_FREQUENCY), "fetcher"
+
+
+def frequency_problem(frequency: str, source: str, use: str, written: Any = None) -> Optional[str]:
+    """Why a frequency resolve_frequency chose from upload.yaml can't be sent, else None.
+
+    The manifest's values are checked by its schema; upload.yaml has none, so a
+    typo there would reach every evidence set the upload touches. `written` is
+    the value as upload.yaml has it, for the message.
+    """
+    if source not in ("upload.yaml", "upload.yaml defaults") or frequency in EVIDENCE_FREQUENCIES:
+        return None
+    where = f"overrides.{use}.frequency" if source == "upload.yaml" else "defaults.frequency"
+    return (f"upload.yaml sets {where}: {written if written is not None else frequency}, which isn't a "
+            f"frequency; use one of {', '.join(EVIDENCE_FREQUENCIES)}")
 
 
 def artifact_content(envelope: Dict, mode: str) -> bytes:
@@ -176,6 +229,18 @@ _SETTING_DEFAULTS = (
 )
 
 
+def _upper(value: Any) -> Optional[str]:
+    return (str(value).strip().upper() or None) if value else None
+
+
+def _every(schedule: Any) -> Optional[str]:
+    return _upper(schedule.get("every")) if isinstance(schedule, dict) else None
+
+
+def _frequency_label(value: Optional[str]) -> str:
+    return FREQUENCY_WORDS.get(value, value) if value else "none"
+
+
 def _stack_label(cfg: Dict) -> str:
     return str(cfg.get("stack_name") or cfg.get("stack") or "none")
 
@@ -186,6 +251,8 @@ def settings_notes(
     *,
     stack_override: Optional[str] = None,
     owner_override: Optional[str] = None,
+    run_schedule: Optional[Dict] = None,
+    manifest_schedule: Optional[Dict] = None,
 ) -> list[str]:
     """One plan note per setting the manifest now sets differently from the run.
 
@@ -195,8 +262,20 @@ def settings_notes(
     The run's settings still win: these notes only say that they differ.
     The stack is not compared when `--stack` was given, since that wins over both;
     the owner likewise with `--owner`.
+
+    `run_schedule` and `manifest_schedule` are the run's and the manifest's
+    `run.schedule`: only `every` is compared, since it is the frequency of each
+    set no entry or upload.yaml sets. An upload of an older run changes sets back
+    to the frequency it recorded, so a difference is noted like the stack's.
     """
     notes: list[str] = []
+    then_every = _every(run_schedule)
+    later_every = _every(manifest_schedule)
+    if then_every != later_every:
+        notes.append(
+            f"the manifest now sets frequency {_frequency_label(later_every)}; this run was made with "
+            f"{_frequency_label(then_every)}. Run the manifest again to use it."
+        )
     for key, run_cfg in run_settings.items():
         now = manifest_settings.get(key)
         if not isinstance(run_cfg, dict) or now is None:
@@ -221,6 +300,12 @@ def settings_notes(
                 f"the manifest now sets owner {now.get('owner') or 'none'} for {key}; this run was made with "
                 f"{run_cfg.get('owner') or 'none'}. {fix}"
             )
+        then_freq, later_freq = _upper(run_cfg.get("frequency")), _upper(now.get("frequency"))
+        if then_freq != later_freq:
+            notes.append(
+                f"the manifest now sets frequency {_frequency_label(later_freq)} for {key}; this run was made with "
+                f"{_frequency_label(then_freq)}. Run the manifest again to use it."
+            )
         for field, default in _SETTING_DEFAULTS:
             then, later = run_cfg.get(field) or default, now.get(field) or default
             if then != later:
@@ -241,10 +326,13 @@ def desired_from_run(
 ) -> list[EntryDesired]:
     run_dir = Path(run_dir)
     overrides = upload_cfg.get("overrides") or {}
+    upload_defaults = upload_cfg.get("defaults") or {}
     skip_failed = bool(upload_cfg.get("skip_failed", False))
     run_meta = _run_metadata(run_dir)
     raw_settings = run_meta.get("paramify")
     settings: Dict = raw_settings if isinstance(raw_settings, dict) else {}
+    raw_schedule = run_meta.get("schedule")
+    schedule: dict = raw_schedule if isinstance(raw_schedule, dict) else {}
 
     file_entry: Dict[str, str] = {}
     # A file that an invocation wrote over holds the last such invocation's data,
@@ -268,6 +356,10 @@ def desired_from_run(
         paths = [p for p in paths if p.name == only_file]
 
     groups: Dict[str, list[tuple[Path, Any, Optional[str], Optional[Dict]]]] = {}
+    # The manifest entry each group belongs to. A per-target evidence set splits an
+    # entry into one group for each set (`<entry>@<reference_id>`): a batch goes to
+    # one set, so each target's set needs its own batch.
+    base_of: Dict[str, str] = {}
     for path in paths:
         envelope: Any = None
         problem: Optional[str] = None
@@ -281,10 +373,15 @@ def desired_from_run(
             except (OSError, ValueError) as e:
                 problem = f"cannot read as JSON ({e})"
         metadata = envelope["metadata"] if problem is None else {}
-        key = overwrote.get(path.name) or file_entry.get(path.name) or metadata.get("fetcher_name") or path.stem
+        base = overwrote.get(path.name) or file_entry.get(path.name) or metadata.get("fetcher_name") or path.stem
+        es_md = metadata.get("evidence_set") or {}
+        target_set = es_md.get("reference_id") if es_md.get("per_target") else None
+        key = f"{base}@{target_set}" if target_set else base
+        base_of[key] = base
         groups.setdefault(key, []).append((path, metadata, problem, envelope))
 
-    keys = [k for k in order if k in groups] + [k for k in groups if k not in order]
+    keys = [k for b in order for k in groups if base_of[k] == b]
+    keys += [k for k in groups if k not in keys]
     state = RunState(run_dir)
     result: list[EntryDesired] = []
     for key in keys:
@@ -315,11 +412,21 @@ def desired_from_run(
             ))
         md = chosen if chosen is not None else (first_md or {})
         es_final = (chosen_es if chosen is not None else first_es) or {}
-        cfg = settings.get(key) or {}
+        cfg = settings.get(base_of[key]) or {}
         pipeline = pipeline_of(md)
+        fetcher_override = override_for(md, overrides).get("frequency")
+        frequency, frequency_source = resolve_frequency(
+            (md.get("evidence_set") or {}).get("frequency"),
+            entry=cfg.get("frequency"),
+            fetcher_override=fetcher_override,
+            upload_default=upload_defaults.get("frequency"),
+            schedule_every=schedule.get("every"),
+        )
+        if es_final:
+            es_final = {**es_final, "frequency": frequency}
         result.append(EntryDesired(
             entry_key=key,
-            use=cfg.get("use") or md.get("fetcher_name") or key,
+            use=cfg.get("use") or md.get("fetcher_name") or base_of[key],
             run_id=str(run_meta.get("run_id") or md.get("run_id") or ""),
             reference_id=str(es_final.get("reference_id") or ""),
             evidence_set=es_final,
@@ -335,5 +442,9 @@ def desired_from_run(
             approval_explicit=bool(cfg.get("approval")),
             owner=owner_override or cfg.get("owner") or None,
             pipeline=pipeline,
+            frequency_source=frequency_source,
+            frequency_problem=frequency_problem(
+                frequency, frequency_source, str(md.get("fetcher_name") or base_of[key]),
+                fetcher_override if frequency_source == "upload.yaml" else upload_defaults.get("frequency")),
         ))
     return result

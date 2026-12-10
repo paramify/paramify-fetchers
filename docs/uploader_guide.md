@@ -26,8 +26,9 @@ syncs the scripts, `v` syncs the validators and `u` uploads the newest run. The
 Create a key with the permissions in
 [API key setup](../uploaders/paramify_evidence/README.md#paramify-api-key)
 ([help-center steps](https://support.paramify.com/hc/en-us/articles/43292803890451-Create-a-Paramify-API-Key)),
-then export it. `paramify doctor` confirms it's set. Uploads also read `.env` at
-the repo root, but `paramify doctor` doesn't.
+then export it or put it in the `.env` at the repo root. `paramify doctor`
+confirms that it is set. Uploads and `paramify doctor` read that `.env` too, and an
+exported value wins over it.
 
 ![export PARAMIFY_UPLOAD_API_TOKEN, then paramify doctor reporting the API token set from that variable](img/uploader/01-key.png)
 
@@ -82,47 +83,47 @@ overrides:
 ### Set the collection frequency
 
 The collection frequency is how often Paramify expects a new artifact on a set.
-It is not a count of your uploads. When the upload creates a set, it sets the
-frequency to `THREE_DAY` and starts the schedule on that day. To use a different
-frequency, add `frequency` to the fetcher in `upload.yaml`:
+It is not a count of your uploads. Say how often the manifest runs, and every
+set it uploads to follows it:
 
 ```yaml
-overrides:
-  aws_sqs_encryption_status:
-    frequency: DAILY
+run:
+  schedule:
+    every: DAILY
+    at: "02:00"   # optional, 24-hour
 ```
 
 The values are `DAILY`, `THREE_DAY`, `WEEKLY`, `BIWEEKLY`, `MONTHLY`,
-`QUARTERLY`, `BIANNUAL`, `ANNUAL` and `NOT_SET`. `DAILY` is the shortest, so use
-it when you upload more than once a day.
+`QUARTERLY`, `BIANNUAL` and `ANNUAL`. In the TUI, press the button after
+**frequency:** on the Fetchers tab.
 
-- **Only new sets get it.** The upload writes the frequency when it creates the
-  set. It never changes the frequency of a set that exists, so a change that you
-  make in the app stays.
-- **One entry for each fetcher.** No setting applies to all fetchers. To set
-  every fetcher to `DAILY`, add an `overrides` entry for each one.
-- **Check the key name.** The upload ignores an unknown key, for example
-  `frequncy`, and gives no warning.
+A set can differ from the schedule. The first of these that is set wins:
+
+1. The manifest entry's `paramify.frequency` (`e` on the entry in the TUI).
+2. `overrides.<fetcher>.frequency` in `upload.yaml`.
+3. `defaults.frequency` in `upload.yaml`, for every fetcher.
+4. The manifest's `run.schedule.every`.
+5. The fetcher's own default, `THREE_DAY` for most.
+
+A `frequency` that you write down beats the schedule, which only implies one.
+When two entries send to one set, a written frequency beats the schedule's, and
+between two of the same kind the set gets the shorter one. In `upload.yaml`,
+`daily` is read as `DAILY`. Any other value is refused in the plan, and that
+frequency isn't sent.
+
+- **Sets that exist change too.** The upload changes a set's frequency when one
+  of the first four chose a different one. It does this after it sends the
+  files. The confirm shows it as `~ EVD-X: frequency every 3 days → daily`. The fetcher's default never changes
+  a set that exists, so a change that you made in the app stays until you choose
+  a frequency here.
+- **A key without Write Evidences** can't change a set. The upload still sends
+  the files, leaves the frequency as it was, and says so. Any other failed
+  change is an error of the upload, after the files are sent.
+- **The run's schedule is used.** `paramify run` records the schedule and each
+  entry's settings. Run the manifest again after you change them. The plan
+  notes a frequency that the manifest now sets differently.
 - **Scheduled uploads need `--config`.** `deploy/run-and-upload.sh` does not read
   `upload.yaml` by default ([troubleshooting](#troubleshooting)).
-
-**To change sets that exist,** edit the frequency on each set in the app, or use
-the API. Each run's `upload_log.json` lists the sets that the upload used. This
-loop sets all of them to `DAILY`:
-
-```bash
-jq -r '.. | objects | select(has("evidence_id")) | .evidence_id' \
-  evidence/run-*/upload_log.json | sort -u |
-while read -r id; do
-  curl -s -X PATCH "${PARAMIFY_API_BASE_URL:-https://app.paramify.com/api/v0}/evidence/$id" \
-    -H "Authorization: Bearer $PARAMIFY_UPLOAD_API_TOKEN" \
-    -H "Content-Type: application/json" \
-    -d '{"frequency": "DAILY"}' -o /dev/null -w "$id %{http_code}\n"
-done
-```
-
-Each line shows a set ID and the HTTP status. `200` is a success. `403` means
-that the key does not have **Write Evidences**.
 
 ## 4. Upload
 
@@ -318,7 +319,8 @@ The plan says how each new batch is approved, for example
 `new batch (approved on submit)`. A batch that an earlier upload made keeps its
 mode. Paramify approves a batch a moment after the submit answers, so the
 upload can report `SUBMITTED: approved on submission; not approved yet when
-read back`. The batch needs nothing more.
+read back`. The batch needs nothing more, unless an earlier batch holds the
+line. See [Batches wait in line](#batches-wait-in-line).
 
 A workspace whose API cannot set a batch's mode yet refuses it. The upload then
 creates the batch without it, so the batch takes the set's mode, and the entry
@@ -328,6 +330,35 @@ When you set `approval` and an existing set uses a different mode, the plan
 shows a note. When the upload must create a set, all the entries that send to
 it must have the same `approval`. If they do not, the upload refuses that set.
 Entries that send to an existing set can have different values.
+
+### Batches wait in line
+
+Paramify approves batches in order. A batch waits until Paramify approves every
+earlier batch on the same channel. When the evidence set has no channel, the
+line is the evidence set. While a batch waits, the API shows `SUBMITTED`, also
+when the mode is `SUBMISSION`. The app shows **Submission Pending**.
+
+An earlier batch holds the line when it is open, submitted or rejected. A
+rejected batch holds the line too. To release the line, do one of these steps
+in the app:
+
+- Approve the earlier batch. Resubmit a rejected batch before you approve it.
+- Delete the earlier batch. Its files stay on the evidence set, but not in a
+  batch. A new upload of the same run counts these files as sent. Collect again
+  to send new evidence.
+
+The plan gives a warning for each batch ahead of the new batch, for example
+`BCH-14 (SUBMITTED) is ahead of this batch on channel CHN-3: Paramify holds
+this batch until BCH-14 is approved or deleted`. After the submit, the upload
+reads the line again. This read also finds batches from earlier entries of the
+same upload. An example is a `MANUAL` batch on the same evidence set. It also
+finds batches that a person made after the plan. When the batch still waits,
+the upload reports `SUBMITTED: waiting behind BCH-14`. The entry then gives the batches in
+`waiting_behind`. A pipeline batch that waits is not approved. Its pipeline
+runs when the line is clear.
+
+A held batch stays open, so it holds the line too. Run the same upload again to
+send the held files and submit the batch.
 
 ### Held and dropped files
 
@@ -444,8 +475,9 @@ results, see [verify validators](suggest_validator_guide.md#5-verify-in-paramify
 | `no current or past artifact request on channel …` | This appears only with `no_request: refuse`. Create an artifact request on the channel in the app, or remove `no_request: refuse` from this entry to send it direct. |
 | `batches are off for this workspace (…); every entry is sent direct, as before batches` | This is a note, not an error. The workspace has no batches, so the upload sends every entry direct. |
 | An entry shows `held` | A temporary failure stopped the batch. Run the same upload again. |
-| `… was rejected in Paramify; collect again to send new evidence` | A person rejected this run's batch in the app. The upload does not send the same evidence again. Collect again: the new run makes a new batch. |
-| A file shows `blocked by the production WAF` | The evidence holds a string the WAF rejects (`../`, `/bin/sh`, `<script`). The upload sent the rest. Remove the string and collect again. |
+| `… was rejected in Paramify, and later batches … wait behind it` | A person rejected this run's batch in the app. The rejected batch holds the line for later batches. Resubmit and approve it in the app, or delete it. Then collect again. See [Batches wait in line](#batches-wait-in-line). |
+| `SUBMITTED: waiting behind BCH-…` | An earlier batch on the same channel is not approved. Approve or delete that batch in the app. See [Batches wait in line](#batches-wait-in-line). |
+| A file shows `blocked by the production WAF` | Paramify's WAF refused the file (HTTP 403 with no request id). The upload sent the rest. Send the time of the upload and the file name to Paramify support, so they can find the rule in the WAF logs. |
 | Validators attach to `EVD-…`, not your remapped set | Validator sync uses the registry's reference IDs. Attach them on the set's **Validators** tab → **Manage Selection**. |
 | `No fetchers in the manifest …` from `scripts sync` | It found none in `manifest.yaml` at the repo root. Name your manifest, or pass `--all`. |
 | The run also collected scan reports | `paramify upload` sends evidence only. Send reports with the [issues uploader](../uploaders/paramify_issues/README.md). |

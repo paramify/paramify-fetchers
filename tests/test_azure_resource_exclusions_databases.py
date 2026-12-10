@@ -489,3 +489,28 @@ def test_a_client_that_couldnt_be_built_leaves_the_redis_cache_and_data_services
     counts = {k: v for k, v in evidence["summary"].items() if k.startswith(("in_scope_", "excluded_"))}
     assert code == 1 and len(counts) == 6 and set(counts.values()) == {None}
     assert evidence["summary"]["resource_exclusion_patterns_unmatched"] is None
+
+
+# --- run_* harnesses for the resource inclusions adopter checks ---
+
+def _harness(m, modules, filename):
+    def run(monkeypatch, tmp_path, patterns):
+        _, modules_ = modules()
+        return _run(m, monkeypatch, tmp_path, patterns, filename, modules_)
+    return run
+
+
+run_cosmosdb_configuration = _harness(cosmos, _cosmos_modules, "azure_cosmosdb_configuration")
+run_databricks_workspace_configuration = _harness(databricks, _databricks_modules,
+                                                  "azure_databricks_workspace_configuration")
+run_managed_redis_configuration = _harness(managed_redis, _managed_redis_modules, "azure_managed_redis_configuration")
+run_redis_cache_configuration = _harness(redis_cache, _redis_cache_modules, "azure_redis_cache_configuration")
+run_mysql_configuration = _harness(mysql, _mysql_modules, "azure_mysql_configuration")
+run_postgresql_configuration = _harness(postgres, _postgres_modules, "azure_postgresql_configuration")
+run_sql_encryption_status = _harness(sql_enc, _sql_modules, "azure_sql_encryption_status")
+run_sql_server_configuration = _harness(sql_cfg, _sql_modules, "azure_sql_server_configuration")
+
+
+def run_data_services_configuration(monkeypatch, tmp_path, patterns):
+    code, evidence, _ = _data_services(patterns, monkeypatch, tmp_path)
+    return code, evidence

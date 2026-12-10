@@ -45,6 +45,13 @@ variable the fetcher reads: the runner drops any it doesn't know about
 ([upload guide](uploader_guide.md)). To run once per region or project, set
 `supports_targets: true` and add a `target_schema`, as the
 [GitLab pipeline fetcher](../fetchers/gitlab/ci_cd_pipeline_config/fetcher.yaml) does.
+If you're writing it for your own workspace rather than for Paramify to ship,
+add `source: community`. The TUI then labels it COMMUNITY wherever it's listed,
+and its validators are opt-in
+([choosing validators](run_manifest_guide.md#choose-the-validators-each-fetcher-tracks)).
+If the fetcher has not run against a live system yet, or its output can still
+change, add `status: beta`. The TUI and `paramify describe` then label it BETA.
+Remove the line when the fetcher is proven. Absent means `stable`.
 
 ```yaml
 name: okta_password_policy                # <category>_<short_name>, globally unique
@@ -74,7 +81,7 @@ evidence_set:
   reference_id: EVD-OKTA-PASSWORD-POLICY
   name: Okta Password Policy
   instructions: |                         # plain text; layout below
-    Script: okta/password_policy/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/okta/password_policy/fetcher.py
 
     Access: The Read-Only Administrator role in Okta.
 
@@ -96,6 +103,35 @@ paramify describe <category>_<short_name>
 ```
 </details>
 
+### One evidence set for each target
+
+Usually all the targets of a fetcher send their evidence to the one evidence
+set. When each target collects a different thing, give each target its own set:
+put a target field in `reference_id` as `{field}`.
+
+```yaml
+evidence_set:
+  reference_id: EVD-SERVICENOW-{name}     # name is a required target field
+  name: ServiceNow {title|name}           # title if the target has one, else name
+```
+
+For a target named `priority cases`, the set is `EVD-SERVICENOW-PRIORITY-CASES`.
+In `reference_id`, the runner changes the value to upper case and changes each
+run of other characters than letters and digits to one hyphen. In `name`, the
+runner uses the value as written. `{a|b}` uses the first of the fields that has
+a value.
+
+The loader refuses the fetcher if `supports_targets` is not `true`, if the
+fetcher feeds a pipeline (a pipeline reads one set), if a placeholder is not a
+`target_schema` field, or if a `reference_id` placeholder has no required field.
+The runner refuses a target that cannot fill the set. A field in the set must
+have its value written in the manifest, not read from `${env:VAR}`, so that every
+tool that reads the manifest finds the same set.
+The target's value is then the identity of the set: if a user changes it, the
+evidence goes to a new set. Say this in the field's description. The
+[ServiceNow Scripted REST fetcher](../fetchers/servicenow/scripted_rest/fetcher.yaml)
+is an example.
+
 ### The `description` and `instructions` text
 
 Paramify shows both as plain text. Line breaks come through, but markdown and
@@ -110,7 +146,10 @@ set.
   "Lists…", "Labels each…"), and don't repeat the fetcher's name.
 - **`instructions`**: a `|` block with these sections in order, a blank line
   between each:
-  - **Script:** the entry's path under `fetchers/`, alone on its line.
+  - **Script:** the entry's URL on GitHub —
+    `https://github.com/paramify/paramify-fetchers/blob/main/<tree>/<category>/<short_name>/<entry>`,
+    where `<tree>` is `fetchers` or `comparators` — alone on its line, so a
+    reader of the evidence set in Paramify can open the code.
   - **Access:** the role or permission it needs, then any optional access and
     what reads as unknown without it ("Optional: …; without it, …"). Leave out
     how it signs in.
@@ -163,7 +202,9 @@ It fails on:
 
 [`azure/alert_rules`](../fetchers/azure/alert_rules/fetcher.yaml) is a full
 example. `tests/test_contracts.py` checks:
-- the layout, for the fetchers listed in `TEXT_FORMAT_FETCHERS`;
+- the layout, for every fetcher except those on `TEXT_FORMAT_PENDING` (older
+  fetchers that still fail it; the list only shrinks, and a new fetcher is
+  never added to it);
 - that a test calls `assert_summary_documented` for every fetcher whose
   instructions list summary fields. Fetchers that listed them before the check
   existed wait in `SUMMARY_DOCS_PENDING`, which is meant only to shrink. Its
@@ -171,8 +212,8 @@ example. `tests/test_contracts.py` checks:
   raising the count, which shows in review. A new fetcher calls the fixture
   instead.
 
-Until a platform is converted, its instructions only need to open with the
-`Script:` path.
+A fetcher on `TEXT_FORMAT_PENDING` only needs instructions that open with the
+`Script:` URL, until its text is rewritten and it leaves the list.
 
 ## 3. Write `fetcher.py` and smoke-test it
 

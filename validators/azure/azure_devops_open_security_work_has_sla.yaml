@@ -1,0 +1,27 @@
+key: azure_devops_open_security_work_has_sla
+name: Azure DevOps Open Security Work Has an SLA
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  At least one security item was collected (security_items is 1 or more: items with a configured tag,
+  of a security type, or under a security area or iteration path), and every open security item's
+  priority or severity maps to SLA days (security_items_open_without_sla is 0; it is null when
+  security_sla_days isn't set or when a project's items couldn't be read). An open item without SLA days
+  is never past an SLA, so this keeps the SLA checks from passing on items they can't judge. The SLA
+  days are the organization's own policy, set as security_sla_days. No open security work also passes.
+  Supports KSI-PIY-RSD with every open security item held to an age-based SLA. Does not prove: that
+  open items are within their SLA, or that finished items met theirs (sibling validators); that
+  priorities or severities are set correctly; that finished items had SLA days; that security work is
+  tagged, typed or filed under its paths consistently; projects the collecting identity can't see; or
+  that the collection run succeeded (the shared collection validator).
+
+regex: '"security_items":\s*(?<security_items>[1-9]\d*)[\s\S]*?"security_items_open_without_sla":\s*0\b'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-AZURE-DEVOPS-WORK-ITEMS

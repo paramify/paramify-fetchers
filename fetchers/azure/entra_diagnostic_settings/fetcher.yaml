@@ -48,7 +48,7 @@ evidence_set:
   reference_id: EVD-AZURE-ENTRA-DIAGNOSTIC-SETTINGS
   name: Azure Entra ID Diagnostic Settings
   instructions: |
-    Script: azure/entra_diagnostic_settings/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/entra_diagnostic_settings/fetcher.py
 
     Access: Security Reader or Global Reader in Entra ID. Optional: Microsoft Sentinel Reader on the destination workspaces; without it, whether a category reaches Sentinel reads as unknown (null).
 

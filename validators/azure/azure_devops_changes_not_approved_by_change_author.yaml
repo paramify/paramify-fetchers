@@ -1,0 +1,25 @@
+key: azure_devops_changes_not_approved_by_change_author
+name: Azure DevOps Change Items Not Approved by Their Change's Author
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  At least one approved change item had its in-scope linked TFVC changesets read, and no change item's
+  approval in effect was given by the person who made or checked in one of them
+  (change_items_approved_by_change_author is an empty list; it is null when an item's history or
+  comments couldn't be read, or when an approved item with in-scope linked changes isn't fully
+  covered, as when it links a Git commit or pull request). Supports KSI-CMT-RVP with separation
+  between who makes a change and who approves it. Does not prove: that the approver is authorized;
+  that changes not linked to a work item were approved; changesets left out as not readable
+  (change_items_with_unreadable_changesets); that the requester didn't approve the change (a sibling
+  validator); or that the collection run succeeded (the shared collection validator).
+
+regex: '"change_items_approved_by_change_author":\s*\[\s*\][\s\S]*?"change_items_linked_changes_checked":\s*(?<change_items_linked_changes_checked>[1-9]\d*)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-AZURE-DEVOPS-WORK-ITEMS

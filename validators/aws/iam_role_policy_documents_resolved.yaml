@@ -1,0 +1,20 @@
+key: iam_role_policy_documents_resolved
+name: IAM Role Policy Documents Resolved
+type: AUTOMATED
+role: integrity
+statement: >-
+  At least one attached or inline policy on the role had its document read back from IAM.
+  Asserts the permissions were actually resolved, not that they are appropriate; it is the
+  mandatory partner for iam_role_no_unresolved_policy_documents, whose zero-violation pass
+  condition would otherwise be satisfied by a payload where the Resolved key no longer exists.
+  Correctly fails when every policy read failed, or when the collector stops emitting Resolved.
+
+regex: '"Resolved":\s*true'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-IAM-ROLE-DETAIL

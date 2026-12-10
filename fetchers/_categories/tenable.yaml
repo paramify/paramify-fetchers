@@ -1,0 +1,12 @@
+display_name: Tenable
+description: >
+  Tenable vulnerability management platform. Exports scan results from Tenable VM
+  (FedRAMP or commercial) using the authenticated scan export API
+  (request → poll → stream).
+
+requires:
+  python_packages:
+    - requests
+    - python-dotenv
+    # tenable_vuln_scan_csv parses the .nessus XML with entities and external references refused.
+    - defusedxml

@@ -1,0 +1,132 @@
+# What `paramify update` shows for v0.8.0-beta. The full list is the
+# CHANGELOG's [0.8.0-beta] section; this is the part a user acts on.
+# Format and rules: releases/README.md.
+version: 0.8.0-beta
+date: 2026-11-30
+highlights:
+- tag: fetcher
+  title: Keycloak, Kubernetes, Istio, Alertmanager and Loki categories
+  detail: Plus Tenable and OpenSCAP scan results and four AWS fetchers
+  try: paramify catalog
+- tag: fetcher
+  title: Defender for SQL vulnerability findings as a Paramify assessment
+  try: paramify describe azure_defender_sql_vulnerability_report
+  fetchers:
+  - azure_defender_sql_vulnerability_report
+- tag: fetcher
+  title: Azure fetchers give null, not 0, when a list could not be read
+  detail: A refused read no longer looks like an empty subscription; re-check validators that compare to 0
+  fetchers:
+  - azure_*
+fetchers:
+- name: alertmanager_alert_delivery
+  version: 0.1.0
+  note: New. Alertmanager routes, receivers, active and silenced alerts, and failed notifications
+- name: aws_backup_vault_encryption
+  version: 0.1.0
+  note: New. Each AWS Backup vault's KMS key, counted as customer-managed or AWS-managed
+- name: aws_client_vpn_tls
+  version: 0.1.0
+  note: New. Client VPN endpoints with their sign-in type, connection logging and split tunnel
+- name: aws_ec2_instance_inventory
+  version: 0.1.0
+  note: New. EC2 instances in a region with their state, type, platform and network settings
+- name: aws_ssm_compliance_summary
+  version: 0.1.0
+  note: New. SSM compliance per managed node; a node is non-compliant if any type is
+- name: azure_activity_log_alerts
+  version: 0.5.0
+  note: Alerts on changes to protected log storage; counts read null, not 0, when the alert list is unread
+- name: azure_alert_rules
+  version: 0.4.0
+  note: Suppression and reaches-a-person fields read null when processing rules could not be read
+- name: azure_defender_assessments
+  version: 0.4.3
+  note: in_scope_assessments reads null, not 0, when the list was not read
+- name: azure_defender_sql_vulnerability_report
+  version: 0.2.0
+  note: New. Defender for SQL vulnerability findings as an assessment CSV, baselined rows included
+- name: azure_devops_work_items
+  version: 0.4.0
+  note: 'TFVC path inclusions: only changesets under the paths you list are checked'
+- name: azure_diagnostic_settings
+  version: 0.2.0
+  note: Counts, coverage and activity_log_exported read null, not false, when the settings are unread
+- name: azure_entra_sign_in_logs
+  version: 0.4.0
+  note: Counts interactive sign-ins Entra rejected with code 50053, and the users they belong to
+- name: azure_front_door_origins
+  version: 0.8.3
+  note: Origin, app and health fields read null, not 0, when a list they need was not read
+- name: azure_front_door_tls
+  version: 0.6.3
+  note: Custom domain routing and certificate fields read null when a list they need was not read
+- name: azure_front_door_waf_coverage
+  version: 0.6.3
+  note: WAF protection, log export and counts read null, not false or 0, when a list was not read
+- name: azure_front_door_waf_policies
+  version: 0.2.2
+  note: An unread rule set definition list no longer reports rule_definition_not_found; counts read null
+- name: azure_log_analytics_workspaces
+  version: 0.4.0
+  note: Counts and sentinel_onboarded read null, not 0 or false, when a workspace list is unread
+- name: azure_network_security_groups
+  version: 0.6.2
+  note: Every count and verdict from an unread list reads null, not 0
+- name: azure_policy_compliance
+  version: 0.6.0
+  note: An unread remediation task no longer reads as complete; unread counts read null, not 0
+- name: azure_private_dns_zone_configuration
+  version: 0.4.2
+  note: in_scope_private_dns_zones reads null, not 0, when the zone list was not read
+- name: azure_private_endpoint_configuration
+  version: 0.3.3
+  note: in_scope_private_endpoints reads null, not 0, when the endpoint list was not read
+- name: azure_residual_resources
+  version: 0.3.2
+  note: In-scope orphan and role assignment counts read null, not 0, when their lists were not read
+- name: azure_resource_diagnostic_settings
+  version: 0.5.0
+  note: Resource, coverage, ingestion and destination counts read null, not 0, when Resource Graph is unread
+- name: azure_resource_inventory
+  version: 0.5.0
+  note: 'Checks the inventory against required and allowed resources: one inventory_matches_expected verdict'
+- name: istio_mesh_security
+  version: 0.1.0
+  note: New. Istio mTLS mode, authorization policies, gateway TLS and certificate lifetimes
+- name: jira_change_requests
+  version: 0.3.0
+  note: Who approved, linked notification tickets, deployment by status, and emergency changes apart
+- name: jira_incident_postmortems
+  version: 0.2.1
+  note: Report deadlines from due-date fields, a post-mortem field, and linked action items
+- name: jira_remediation_items
+  version: 0.2.0
+  note: You can name the due-date field; risk-accepted tickets are counted apart
+- name: jira_site_inventory
+  version: 0.3.0
+  note: Service desks you leave out or declare out of scope are no longer reported as missing
+- name: keycloak_admin_events
+  version: 0.1.0
+  note: 'New. Keycloak sign-in and admin events: failures, lockouts, role grants and password resets'
+- name: keycloak_realm_security
+  version: 0.1.0
+  note: New. Keycloak realm sessions, lockout, password policy, MFA flows and event logging
+- name: keycloak_service_accounts
+  version: 0.1.0
+  note: New. Keycloak service accounts with their secret age, owner and effective roles
+- name: keycloak_users_and_roles
+  version: 0.1.0
+  note: New. Keycloak users with MFA, privileged roles and inactive accounts
+- name: kubernetes_workload_resilience
+  version: 0.1.0
+  note: New. Replicas, disruption budgets, zone spread and probes for each Deployment and StatefulSet
+- name: loki_log_ingestion
+  version: 0.1.0
+  note: New (community). Whether each expected log source is arriving in Loki, and how recently
+- name: openscap_benchmark_results
+  version: 0.1.0
+  note: 'New (community). Latest OpenSCAP benchmark per target: failed rules, waivers, scan age'
+- name: tenable_vuln_scan
+  version: 0.2.0
+  note: New. Exports the newest completed Tenable.io scan as a .nessus file for assessment intake

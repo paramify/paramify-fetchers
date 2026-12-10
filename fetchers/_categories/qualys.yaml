@@ -2,7 +2,8 @@ display_name: Qualys
 description: >-
   Qualys VMDR vulnerability management. Scan coverage per host, scan schedules
   and runs, open findings against remediation timeframes, and fixed findings.
-  Also supports enriched VMDR and STIG assessment reports.
+  Also supports enriched VMDR and STIG assessment reports, and a host
+  inventory that the VMDR report links to.
   One read-only API user per subscription.
 
 # Python (requests) against the Qualys VM/PC XML API, parsed with defusedxml.
@@ -61,6 +62,42 @@ config_schema:
       follows FedRAMP's historical continuous-monitoring convention (high 30,
       moderate 90, low 180 days, reading severity 5 and 4 as high); set your
       policy's own values.
+  host_ids:
+    type: string
+    required: false
+    env: QUALYS_HOST_IDS
+    description: >-
+      Comma-separated Qualys host IDs or ranges, e.g. 101,200-250. Qualys
+      fetchers read only these hosts. Leave unset to read every host the API
+      user can see. Scan schedules are not limited by host ID, and scan
+      coverage reports no IP ranges under a host ID or tag limit.
+  asset_group_ids:
+    type: string
+    required: false
+    env: QUALYS_ASSET_GROUP_IDS
+    description: >-
+      Comma-separated Qualys asset group IDs or ranges. Qualys fetchers read
+      only hosts in any of these groups, scan coverage measures IP gaps
+      against the groups' IPs, and scan schedules keep only the schedules
+      aimed at one of the groups. Narrowing the API user's own asset groups in
+      Qualys does the same for every fetcher without this setting.
+  include_tags:
+    type: string
+    required: false
+    env: QUALYS_INCLUDE_TAGS
+    description: >-
+      Comma-separated Qualys asset tag names, as the Qualys UI shows them,
+      e.g. "prod,utility". Qualys fetchers read only hosts carrying any of
+      these tags, and scan schedules keep only the schedules aimed at one of
+      them.
+  exclude_tags:
+    type: string
+    required: false
+    env: QUALYS_EXCLUDE_TAGS
+    description: >-
+      Comma-separated Qualys asset tag names, e.g. "staging,lab". Qualys
+      fetchers then leave out hosts carrying any of these tags, and scan
+      schedules drop a schedule only when every tag it targets is excluded.
 
   # The following settings apply to assessment reports only.
   page_size:

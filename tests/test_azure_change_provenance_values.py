@@ -361,11 +361,18 @@ def test_value_paths_is_a_manifest_pattern_list_that_reaches_the_fetcher():
     assert env["AZURE_CHANGE_VALUE_PATHS"] == "path:properties.siteConfig.*,path:kind"
 
 
-def test_value_paths_refuses_an_env_reference():
-    entry = ManifestEntry(use="azure_change_provenance", config={"value_paths": "${env:AZURE_CHANGE_VALUE_PATHS}"})
-    assert "value_paths" in merged_config(PROVENANCE, None, None, entry).errors
-    with pytest.raises(RuntimeError, match="aren't read for a pattern list"):
-        _apply_config({}, PROVENANCE, None, None, entry)
+def test_value_paths_reads_an_env_reference_and_holds_no_paths_when_it_is_unset(monkeypatch):
+    entry = ManifestEntry(use="azure_change_provenance", config={"value_paths": "${env:MY_VALUE_PATHS}"})
+    monkeypatch.delenv("MY_VALUE_PATHS", raising=False)
+    merged = merged_config(PROVENANCE, None, None, entry)
+    assert (merged.errors, merged.no_patterns) == ({}, {"value_paths": ("MY_VALUE_PATHS", "unset")})
+    unset: dict = {}
+    _apply_config(unset, PROVENANCE, None, None, entry)
+    assert unset["AZURE_CHANGE_VALUE_PATHS"] == ""
+    monkeypatch.setenv("MY_VALUE_PATHS", "path:kind, path:properties.siteConfig.*")
+    env: dict = {}
+    _apply_config(env, PROVENANCE, None, None, entry)
+    assert env["AZURE_CHANGE_VALUE_PATHS"] == "path:kind,path:properties.siteConfig.*"
 
 
 @pytest.mark.parametrize("pattern", ["path:*", "path:tags.*", "*", "tags.*", "rg-out"])

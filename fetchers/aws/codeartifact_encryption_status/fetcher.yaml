@@ -33,4 +33,4 @@ ksis:
 evidence_set:
   reference_id: EVD-CODEARTIFACT-ENC
   name: CodeArtifact Domain Encryption
-  instructions: 'Script: aws/codeartifact_encryption_status/fetcher.sh. Commands executed: aws codeartifact list-domains.'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/codeartifact_encryption_status/fetcher.sh. Commands executed: aws codeartifact list-domains.'

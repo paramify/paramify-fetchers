@@ -30,6 +30,7 @@ from typer.testing import CliRunner
 
 from framework import api, cli
 from framework.cli import app
+from tests.paramify_fake import reads_through
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 runner = CliRunner()
@@ -113,7 +114,7 @@ def test_workspace_lookups_read_token_from_dotenv(tmp_path, monkeypatch):
         os.environ["PARAMIFY_API_BASE_URL"] = "https://example.test/api/v0"
         return True
 
-    monkeypatch.setattr("dotenv.load_dotenv", fake_load_dotenv)
+    monkeypatch.setattr(api, "load_dotenv", fake_load_dotenv)
 
     seen: dict = {}
 
@@ -129,7 +130,7 @@ def test_workspace_lookups_read_token_from_dotenv(tmp_path, monkeypatch):
         seen["url"] = url
         return _Resp()
 
-    monkeypatch.setattr("requests.get", fake_get)
+    monkeypatch.setattr("framework.paramify.client.requests.Session", lambda: reads_through(fake_get))
     api.list_assessments()
     assert seen["auth"] == "Bearer from-dotenv"
     assert seen["url"].startswith("https://example.test/api/v0/")
@@ -352,6 +353,10 @@ API_TO_CLI = {
     "sync_validators": "validators sync",
     "list_artifacts": "artifacts list",
     "find_repo_root": "<implicit: every command>",
+    "update_notice": "update",
+    "update_plan": "update",
+    "apply_update": "update",
+    "rollback_update": "update",
     "discover": "<implicit: one fetcher-tree scan shared across a redraw>",
     "catalog": "list / catalog / describe",
     "list_manifests": "manifests",
@@ -371,6 +376,8 @@ API_TO_CLI = {
     # The entry form's pattern-list box: a whole list at once, which exclude/unexclude/set-config write piecewise.
     "set_pattern_list": "manifest exclude / manifest unexclude / manifest set-config",
     "category_patterns": "<implicit: the inherited list the form opens on; manifest show prints it>",
+    "category_value": "<implicit: the inherited list as written, a reference included; manifest show prints it>",
+    "refresh_env": "<implicit: validate and run read .env before checking references>",
     "grammar_text": "describe",
     "set_output_dir": "manifest set-output-dir",
     "remove_entry": "manifest remove",
@@ -385,6 +392,14 @@ API_TO_CLI = {
     "list_stacks": "stacks",
     "set_stack": "manifest set-stack",
     "set_owner": "manifest set-owner",
+    "generate_env": "env",
+    "set_schedule": "manifest set-frequency",
+    "validator_results": "artifacts list",
+    "latest_validator_results": "<implicit: the newest result per validator, from artifacts list>",
+    "result_for": "<implicit: one validator's row of artifacts list>",
+    "newest_pipeline_files": "<implicit: the files a local validator test reads; paramify runs lists the runs>",
+    "entry_frequency": "<implicit: the entry detail's frequency row; upload --plan shows the result>",
+    "default_upload_values": "<implicit: the default upload.yaml the frequency row reads; upload reads it too>",
     "list_channel_owners": "manifest set-owner",  # and `validate --online`, and the TUI's owner picker
     "owner_notes": "validate",  # --online
     "manifest_owners": "validate",  # --online: only a manifest that sets an owner lists the owners
@@ -480,12 +495,17 @@ def fetchers():
     assert allf, "no fetchers discovered — cannot run parity smoke tests"
     # A fetcher whose only requirements are its secrets: wiring them must make the
     # manifest valid. One with required config that has no default (a portal URL,
-    # a course list) would still be invalid, so it is skipped.
+    # a course list) would still be invalid, so it is skipped. The catalog lists a
+    # category's secrets on each fetcher, but the category's config only in its
+    # platform block, so both lists are checked.
     with_secret = next(
         (
-            f for f in allf
+            f for cat_ in cat["categories"] for f in cat_["fetchers"]
             if f["secrets"] and not f["supports_targets"]
-            and not any(c.get("required") and c.get("default") is None for c in f["config"])
+            and not any(
+                c.get("required") and c.get("default") is None
+                for c in [*f["config"], *((cat_.get("platform") or {}).get("config") or [])]
+            )
         ),
         None,
     )
@@ -869,10 +889,10 @@ def test_env_reference_on_a_typed_config_field_is_refused(in_repo, tmp_path, com
      "config 'owner_tag_keys' reads ${env:AZURE_CLIENT_SECRET}, which holds a secret"),
     (["set-config", "azure_storage_encryption_status", "owner_tag_keys=Owner ${env:MY_VALUE}"],
      "a ${env:} reference must be the whole value"),
-    (["set-config", "azure_front_door_tls", "scope_exclusions=${env:MY_VALUE}"],
-     "${env:} references aren't read for a pattern list"),
-    (["set-platform-config", "azure", "resource_exclusions=${env:AZURE_RESOURCE_EXCLUSIONS}"],
-     "${env:} references aren't read for a pattern list"),
+    (["set-config", "azure_front_door_tls", "scope_exclusions=qa ${env:MY_VALUE}"],
+     "config 'scope_exclusions': a ${env:} reference must be the whole value"),
+    (["set-platform-config", "azure", "resource_exclusions=${env:AZURE_CLIENT_SECRET}"],
+     "config 'resource_exclusions' reads ${env:AZURE_CLIENT_SECRET}, which holds a secret"),
 ])
 def test_env_reference_to_a_secret_or_inside_a_value_is_refused(in_repo, tmp_path, command, message):
     m = str(tmp_path / "m.yaml")
@@ -886,18 +906,29 @@ def test_env_reference_to_a_secret_or_inside_a_value_is_refused(in_repo, tmp_pat
     assert "${env:" not in json.dumps(shown)
 
 
-def test_env_reference_in_a_target_field_is_refused(in_repo, tmp_path):
+def test_a_whole_env_reference_is_stored_for_a_pattern_list_and_a_target_field(in_repo, tmp_path):
     m = str(tmp_path / "m.yaml")
     runner.invoke(app, ["manifest", "init", "-f", m])
     runner.invoke(app, ["manifest", "add", "azure_front_door_origins", "-f", m])
-    r = runner.invoke(app, ["manifest", "add-target", "azure_front_door_origins", "production_tag=${env:TAG}",
+    for command in (["set-config", "azure_front_door_origins", "scope_exclusions=${env:FD_SCOPE}"],
+                    ["set-platform-config", "azure", "resource_exclusions=${env:AZURE_RESOURCE_EXCLUSIONS}"],
+                    ["add-target", "azure_front_door_origins", "production_tag=env=prod"],
+                    ["set-target", "azure_front_door_origins", "0", "production_tag=${env:TAG}"]):
+        assert runner.invoke(app, ["manifest", *command, "-f", m, "--json"]).exit_code == 0
+    run = _json(runner.invoke(app, ["manifest", "show", "-f", m, "--json"]))["run"]
+    assert run["platforms"]["azure"]["config"] == {"resource_exclusions": "${env:AZURE_RESOURCE_EXCLUSIONS}"}
+    assert run["fetchers"][0]["config"] == {"scope_exclusions": "${env:FD_SCOPE}"}
+    assert run["fetchers"][0]["targets"] == [{"production_tag": "${env:TAG}"}]
+
+
+def test_env_reference_inside_a_target_field_is_refused(in_repo, tmp_path):
+    m = str(tmp_path / "m.yaml")
+    runner.invoke(app, ["manifest", "init", "-f", m])
+    runner.invoke(app, ["manifest", "add", "azure_front_door_origins", "-f", m])
+    r = runner.invoke(app, ["manifest", "add-target", "azure_front_door_origins", "production_tag=env=${env:TAG}",
                             "-f", m, "--json"])
-    assert r.exit_code == 1 and "target fields aren't resolved" in json.loads(r.output)["errors"][0]
-    _json(runner.invoke(app, ["manifest", "add-target", "azure_front_door_origins", "production_tag=env=prod",
-                              "-f", m, "--json"]))
-    r = runner.invoke(app, ["manifest", "set-target", "azure_front_door_origins", "0", "production_tag=${env:TAG}",
-                            "-f", m, "--json"])
-    assert r.exit_code == 1 and "target fields aren't resolved" in json.loads(r.output)["errors"][0]
+    assert r.exit_code == 1 and json.loads(r.output)["errors"] == [
+        "production_tag: a ${env:} reference must be the whole value, not part of it"]
 
 
 # --------------------------------------------------------------------------- #
@@ -1743,7 +1774,7 @@ def workspace_reads(monkeypatch):
             return _Resp(_ARTIFACT_PAYLOAD)
         raise AssertionError(f"unexpected GET {url}")
 
-    monkeypatch.setattr("requests.get", fake_get)
+    monkeypatch.setattr("framework.paramify.client.requests.Session", lambda: reads_through(fake_get))
     return seen
 
 
@@ -1818,7 +1849,8 @@ def test_artifacts_list_sorts_newest_first(workspace_reads):
     assert result.exit_code == 0, result.output
     artifacts = json.loads(result.output)["artifacts"]
     assert [a["title"] for a in artifacts] == ["Newer", "Older"]
-    assert artifacts[0]["validators"] == [{"name": "All encrypted", "result": "PASS"}]
+    # The validator id is kept (blank when the API leaves it out) so results match by id, then name.
+    assert artifacts[0]["validators"] == [{"id": "", "name": "All encrypted", "result": "PASS"}]
 
 
 def test_pull_artifact_does_not_send_the_api_token_to_s3(workspace_reads, tmp_path, monkeypatch):
@@ -1944,7 +1976,7 @@ def test_no_tags_flag_on_every_tagging_command(path):
 
 def _status_fixture(second_ready: bool = False) -> dict:
     def row(name, ref, set_id, arts, script, validators, ready):
-        return {"name": name, "kind": "evidence",
+        return {"name": name, "label": name, "kind": "evidence",
                 "evidence_set": {"reference_id": ref, "name": name, "id": set_id,
                                  "exists": set_id is not None, "artifact_count": arts},
                 "script": script, "validators": validators, "pairs": [], "ready": ready}
@@ -2054,3 +2086,12 @@ def test_status_exits_2_for_a_manifest_that_does_not_exist(monkeypatch, tmp_path
     monkeypatch.setattr(api, "paramify_status", lambda *a, **k: pytest.fail("no manifest to read"))
     result = runner.invoke(app, ["status", str(tmp_path / "no-such.yaml")])
     assert result.exit_code == 2
+
+
+def test_scripts_sync_refuses_a_missing_default_manifest(tmp_path, monkeypatch):
+    """Read as empty, the default manifest scoped the sweep to nothing; the
+    message points at the way out instead."""
+    monkeypatch.setattr(api, "find_repo_root", lambda *a, **k: tmp_path)
+    result = runner.invoke(app, ["scripts", "sync", "--dry-run", "--json"])
+    assert result.exit_code == 1
+    assert "--all" in json.loads(result.output)["errors"][0]

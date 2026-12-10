@@ -1,0 +1,98 @@
+validator: azure_devops_open_security_work_within_sla
+cases:
+  - name: compliant
+    expect: PASS
+    artifact: '{"metadata": {"evidence_set": {"reference_id": "EVD-AZURE-DEVOPS-WORK-ITEMS"}, "exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "organization": "example-org", "partial_failure": false}, "results": {"work_items": [{"id": 101, "state": "Active", "type": "Bug"}]}, "summary": {"projects_collected": 1, "security_items": 12, "security_items_finished_past_sla": [], "security_items_open": 5, "security_items_open_past_sla": [], "security_items_open_stale": [], "security_items_open_unassigned": [], "security_items_open_without_sla": 0, "security_sla_days": {"1": 15, "2": 30, "3": 60, "4": 120}, "security_sla_field": "priority", "security_stale_days": 21, "security_types": ["Bug"]}}, "schema_version": "1.0"}'
+
+  - name: compliant_pretty
+    expect: PASS
+    artifact: |
+      {
+        "metadata": {
+          "evidence_set": {
+            "reference_id": "EVD-AZURE-DEVOPS-WORK-ITEMS"
+          },
+          "exit_code": 0,
+          "status": "success"
+        },
+        "payload": {
+          "metadata": {
+            "api_failures": [],
+            "organization": "example-org",
+            "partial_failure": false
+          },
+          "results": {
+            "work_items": [
+              {
+                "id": 101,
+                "state": "Active",
+                "type": "Bug"
+              }
+            ]
+          },
+          "summary": {
+            "projects_collected": 1,
+            "security_items": 12,
+            "security_items_finished_past_sla": [],
+            "security_items_open": 5,
+            "security_items_open_past_sla": [],
+            "security_items_open_stale": [],
+            "security_items_open_unassigned": [],
+            "security_items_open_without_sla": 0,
+            "security_sla_days": {
+              "1": 15,
+              "2": 30,
+              "3": 60,
+              "4": 120
+            },
+            "security_sla_field": "priority",
+            "security_stale_days": 21,
+            "security_types": [
+              "Bug"
+            ]
+          }
+        },
+        "schema_version": "1.0"
+      }
+
+  - name: violation
+    expect: FAIL
+    artifact: '{"metadata": {"evidence_set": {"reference_id": "EVD-AZURE-DEVOPS-WORK-ITEMS"}, "exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "organization": "example-org", "partial_failure": false}, "results": {"work_items": [{"id": 101, "state": "Active", "type": "Bug"}]}, "summary": {"projects_collected": 1, "security_items": 12, "security_items_finished_past_sla": [], "security_items_open": 5, "security_items_open_past_sla": [301], "security_items_open_stale": [], "security_items_open_unassigned": [], "security_items_open_without_sla": 0, "security_sla_days": {"1": 15, "2": 30, "3": 60, "4": 120}, "security_sla_field": "priority", "security_stale_days": 21, "security_types": ["Bug"]}}, "schema_version": "1.0"}'
+
+  - name: unknown
+    expect: FAIL
+    note: The fetcher couldn't judge it (a project's items or an item's history weren't read), so the field is null.
+    artifact: '{"metadata": {"evidence_set": {"reference_id": "EVD-AZURE-DEVOPS-WORK-ITEMS"}, "exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "organization": "example-org", "partial_failure": false}, "results": {"work_items": [{"id": 101, "state": "Active", "type": "Bug"}]}, "summary": {"projects_collected": 1, "security_items": 12, "security_items_finished_past_sla": [], "security_items_open": 5, "security_items_open_past_sla": null, "security_items_open_stale": [], "security_items_open_unassigned": [], "security_items_open_without_sla": 0, "security_sla_days": {"1": 15, "2": 30, "3": 60, "4": 120}, "security_sla_field": "priority", "security_stale_days": 21, "security_types": ["Bug"]}}, "schema_version": "1.0"}'
+
+  - name: not_configured
+    expect: FAIL
+    note: security_sla_days isn't set, so the field is null and nothing was judged.
+    artifact: '{"metadata": {"evidence_set": {"reference_id": "EVD-AZURE-DEVOPS-WORK-ITEMS"}, "exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "organization": "example-org", "partial_failure": false}, "results": {"work_items": [{"id": 101, "state": "Active", "type": "Bug"}]}, "summary": {"projects_collected": 1, "security_items": 12, "security_items_finished_past_sla": [], "security_items_open": 5, "security_items_open_past_sla": null, "security_items_open_stale": [], "security_items_open_unassigned": [], "security_items_open_without_sla": 0, "security_sla_days": null, "security_sla_field": "priority", "security_stale_days": 21, "security_types": ["Bug"]}}, "schema_version": "1.0"}'
+
+  - name: key_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"evidence_set": {"reference_id": "EVD-AZURE-DEVOPS-WORK-ITEMS"}, "exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "organization": "example-org", "partial_failure": false}, "results": {"work_items": [{"id": 101, "state": "Active", "type": "Bug"}]}, "summary": {"projects_collected": 1, "security_items": 12, "security_items_finished_past_sla": [], "security_items_open": 5, "security_items_open_past_sla_list": [], "security_items_open_stale": [], "security_items_open_unassigned": [], "security_items_open_without_sla": 0, "security_sla_days": {"1": 15, "2": 30, "3": 60, "4": 120}, "security_sla_field": "priority", "security_stale_days": 21, "security_types": ["Bug"]}}, "schema_version": "1.0"}'
+
+  - name: scaled_compliant
+    expect: PASS
+    note: Ten times the population, still compliant.
+    artifact: '{"metadata": {"evidence_set": {"reference_id": "EVD-AZURE-DEVOPS-WORK-ITEMS"}, "exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "organization": "example-org", "partial_failure": false}, "results": {"work_items": [{"id": 101, "state": "Active", "type": "Bug"}]}, "summary": {"projects_collected": 1, "security_items": 120, "security_items_finished_past_sla": [], "security_items_open": 50, "security_items_open_past_sla": [], "security_items_open_stale": [], "security_items_open_unassigned": [], "security_items_open_without_sla": 0, "security_sla_days": {"1": 15, "2": 30, "3": 60, "4": 120}, "security_sla_field": "priority", "security_stale_days": 21, "security_types": ["Bug"]}}, "schema_version": "1.0"}'
+
+  - name: scaled_one_violation
+    expect: FAIL
+    artifact: '{"metadata": {"evidence_set": {"reference_id": "EVD-AZURE-DEVOPS-WORK-ITEMS"}, "exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "organization": "example-org", "partial_failure": false}, "results": {"work_items": [{"id": 101, "state": "Active", "type": "Bug"}]}, "summary": {"projects_collected": 1, "security_items": 120, "security_items_finished_past_sla": [], "security_items_open": 50, "security_items_open_past_sla": [301], "security_items_open_stale": [], "security_items_open_unassigned": [], "security_items_open_without_sla": 0, "security_sla_days": {"1": 15, "2": 30, "3": 60, "4": 120}, "security_sla_field": "priority", "security_stale_days": 21, "security_types": ["Bug"]}}, "schema_version": "1.0"}'
+
+  - name: no_security_items
+    expect: FAIL
+    note: Nothing was selected as security work, so the empty list proves nothing.
+    artifact: '{"metadata": {"evidence_set": {"reference_id": "EVD-AZURE-DEVOPS-WORK-ITEMS"}, "exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "organization": "example-org", "partial_failure": false}, "results": {"work_items": [{"id": 101, "state": "Active", "type": "Bug"}]}, "summary": {"projects_collected": 1, "security_items": 0, "security_items_finished_past_sla": [], "security_items_open": 0, "security_items_open_past_sla": [], "security_items_open_stale": [], "security_items_open_unassigned": [], "security_items_open_without_sla": 0, "security_sla_days": {"1": 15, "2": 30, "3": 60, "4": 120}, "security_sla_field": "priority", "security_stale_days": 21, "security_types": ["Bug"]}}, "schema_version": "1.0"}'
+
+  - name: other_check_failing
+    expect: PASS
+    note: Only security_items_open_past_sla is this validator's check; security_items_open_stale is another validator's.
+    artifact: '{"metadata": {"evidence_set": {"reference_id": "EVD-AZURE-DEVOPS-WORK-ITEMS"}, "exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "organization": "example-org", "partial_failure": false}, "results": {"work_items": [{"id": 101, "state": "Active", "type": "Bug"}]}, "summary": {"projects_collected": 1, "security_items": 12, "security_items_finished_past_sla": [], "security_items_open": 5, "security_items_open_past_sla": [], "security_items_open_stale": [302], "security_items_open_unassigned": [], "security_items_open_without_sla": 0, "security_sla_days": {"1": 15, "2": 30, "3": 60, "4": 120}, "security_sla_field": "priority", "security_stale_days": 21, "security_types": ["Bug"]}}, "schema_version": "1.0"}'
+
+  - name: no_open_security_work
+    expect: PASS
+    note: Security work was collected and none of it is open.
+    artifact: '{"metadata": {"evidence_set": {"reference_id": "EVD-AZURE-DEVOPS-WORK-ITEMS"}, "exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "organization": "example-org", "partial_failure": false}, "results": {"work_items": [{"id": 101, "state": "Active", "type": "Bug"}]}, "summary": {"projects_collected": 1, "security_items": 4, "security_items_finished_past_sla": [], "security_items_open": 0, "security_items_open_past_sla": [], "security_items_open_stale": [], "security_items_open_unassigned": [], "security_items_open_without_sla": 0, "security_sla_days": {"1": 15, "2": 30, "3": 60, "4": 120}, "security_sla_field": "priority", "security_stale_days": 21, "security_types": ["Bug"]}}, "schema_version": "1.0"}'

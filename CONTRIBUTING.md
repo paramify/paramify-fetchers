@@ -15,9 +15,14 @@ Thank you for your help. Most contributions start in one of three places:
 ```bash
 git clone https://github.com/paramify/paramify-fetchers.git
 cd paramify-fetchers
-python -m venv .venv && source .venv/bin/activate
+python3 -m venv .venv && source .venv/bin/activate   # Python 3.11 or later
 pip install -e '.[dev,tui]'
 ```
+
+If `python3` is older than 3.11, use a versioned command such as `python3.12`, or let uv
+supply Python: `uv venv --seed --python 3.12 && uv pip install -e '.[dev,tui]'`. The
+README's [Install](README.md#install) section covers the common errors under
+Troubleshooting.
 
 To work on Azure or GCP fetchers, add `azure` or `gcp` to the extras.
 
@@ -59,9 +64,36 @@ pytest tests/test_tui_snapshots.py --snapshot-update
 A mismatch writes `snapshot_report.html`, which shows the old and new screen
 side by side. In CI, download it from the job's `snapshot-report-*` artifact.
 
-The smoke job compares `paramify run`, `validate` and `upload --dry-run` on
-`examples/demo.yaml` with `tests/goldens/cli/`. After an intended output
+The smoke job compares `paramify run`, `validate`, `upload --dry-run`,
+`manifest set-stack` and `set-owner` on `examples/demo.yaml` with
+`tests/goldens/cli/`. After an intended output
 change, run `python tools/cli_goldens.py --update`.
+
+### Test shards on a pull request
+
+On a pull request, CI runs the `test` job on Python 3.11 and 3.14 only. Each
+Python runs as two shards. On `main`, the job runs on all five Pythons and
+does not use shards. The shards get about the same total run time. The run
+times come from `tests/shard_durations.json`, which has the time of each test
+module and of each test that takes 1 second or more.
+
+The 3.14 job on `main` records new run times and uploads them as the
+`test-durations` artifact. When the shard times are very different, refresh
+the file from the latest run on `main`:
+
+```bash
+gh run download <run-id> -n test-durations -D /tmp/durations
+mv /tmp/durations/shard_durations.json tests/
+```
+
+To run one shard locally, for example the second of two, use the same
+options as the `test` job in `.github/workflows/ci.yml`:
+
+```bash
+pytest -n auto --ignore-glob='tests/test_tui_*.py' \
+  --ignore=tests/test_manifest_autosave.py --ignore=tests/test_target_editor.py \
+  --shard 2/2 --shard-durations tests/shard_durations.json
+```
 
 ## Adding a fetcher
 

@@ -32,8 +32,10 @@ import functools
 import importlib.util
 import json
 import os
+import re
 import shutil
 import socket
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Dict
@@ -48,6 +50,14 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 @pytest.fixture(scope="session")
 def repo_root() -> Path:
     return REPO_ROOT
+
+
+@pytest.fixture(autouse=True)
+def _no_update_check(monkeypatch):
+    """The TUI asks for the update notice on start, and the real check runs `git fetch`
+    in the background and writes .paramify/state.json. Tests never do either; the
+    tests of the check itself clear this (tests/test_update.py)."""
+    monkeypatch.setenv("PARAMIFY_NO_UPDATE_CHECK", "1")
 
 
 @pytest.fixture(autouse=True)
@@ -72,6 +82,29 @@ def _no_upload_yaml_from_the_working_tree(monkeypatch):
     monkeypatch.setattr(api, "default_upload_config", default_upload_config)
 
 
+@pytest.fixture(autouse=True)
+def _no_dotenv_from_the_working_tree(monkeypatch):
+    """Tests never copy the user's own `<repo>/.env` into os.environ.
+
+    `api.run` and `api.doctor` fill unset variables from `<root>/.env`. A
+    developer's file often holds real tokens (CI never has one), and with the
+    real repo root they would land in os.environ for every later test in the
+    process. For that root only, act as if there is none. The empty assignments
+    a pattern-list reference reads start empty in every test too.
+    """
+    from framework import api, patterns
+
+    monkeypatch.setattr(patterns, "_EMPTY_IN_DOTENV", frozenset())
+    real = api.refresh_env
+
+    def refresh_env(root):
+        if Path(root).resolve() == REPO_ROOT:
+            return []
+        return real(root)
+
+    monkeypatch.setattr(api, "refresh_env", refresh_env)
+
+
 # --------------------------------------------------------------------------- #
 # --fail-on-skip: the tui job's guard against a missing textual passing as skips.
 # --------------------------------------------------------------------------- #
@@ -80,6 +113,18 @@ def pytest_addoption(parser):
     parser.addoption(
         "--fail-on-skip", action="store_true",
         help="fail the run if any test or test module is skipped or xfailed",
+    )
+    parser.addoption(
+        "--shard", metavar="I/N", default=None,
+        help="run only shard I of N (1-based) of the collected tests; the test and tui jobs' matrix rows",
+    )
+    parser.addoption(
+        "--shard-durations", metavar="PATH", default=None,
+        help="with --shard, split by the run times recorded in PATH, not by test count",
+    )
+    parser.addoption(
+        "--store-shard-durations", metavar="PATH", default=None,
+        help="record this run's times in PATH, for --shard-durations",
     )
 
 
@@ -99,13 +144,143 @@ class _NotRun:
 
 
 def pytest_configure(config):
+    if config.getoption("--shard"):
+        _shard_option(config)  # a bad value fails here, before collection
     if config.getoption("--fail-on-skip"):
         config.pluginmanager.register(_NotRun(), "fail-on-skip")
+    # Under xdist only the controller gets every report, so only it records.
+    if config.getoption("--store-shard-durations") and not hasattr(config, "workerinput"):
+        config.pluginmanager.register(_Durations(config.getoption("--store-shard-durations")), "shard-durations")
 
 
 def _not_run(config) -> list:
     plugin = config.pluginmanager.get_plugin("fail-on-skip")
     return plugin.reports if plugin else []
+
+
+# --------------------------------------------------------------------------- #
+# --shard I/N: the test and tui jobs split their suites over parallel jobs.
+# --------------------------------------------------------------------------- #
+
+# A test this slow or slower gets its own entry in a durations file. Every other
+# test counts as an equal part of its module's remaining time. About 40 tests
+# are this slow, and with them the shards come out within a few percent of each
+# other; a file with every test id would be 1.8 MB.
+SLOW_TEST = 1.0
+
+
+class _Durations:
+    """--store-shard-durations: the run time of each module, and of each slow test."""
+
+    def __init__(self, path: str) -> None:
+        self.path = Path(path)
+        self.seconds: Dict[str, float] = {}
+
+    def pytest_runtest_logreport(self, report) -> None:
+        # setup + call + teardown, as a shard pays for all three.
+        self.seconds[report.nodeid] = self.seconds.get(report.nodeid, 0.0) + report.duration
+
+    def pytest_sessionfinish(self) -> None:
+        tests = {nodeid: s for nodeid, s in self.seconds.items() if s >= SLOW_TEST}
+        modules: Dict[str, float] = {}
+        for nodeid, s in self.seconds.items():
+            if nodeid not in tests:
+                module = nodeid.split("::", 1)[0]
+                modules[module] = modules.get(module, 0.0) + s
+        recorded = {
+            "modules": {m: round(s, 2) for m, s in sorted(modules.items())},
+            "tests": {t: round(s, 2) for t, s in sorted(tests.items())},
+        }
+        self.path.write_text(json.dumps(recorded, indent=1) + "\n", encoding="utf-8")
+
+
+def shard_weights(nodeids: list, recorded: dict) -> dict:
+    """The seconds each test is expected to take, from a --store-shard-durations file.
+
+    A slow test has its own time. Every other test gets an equal part of what its
+    module took without the slow tests. A test of a module the file does not know
+    gets the mean of the tests it does know, so the file can lag behind the suite.
+    No test counts as less than a millisecond, so a file that knows none of the
+    tests still splits them by count, not all into one shard.
+    """
+    tests, modules = recorded.get("tests", {}), recorded.get("modules", {})
+    rest: Dict[str, int] = {}
+    for nodeid in nodeids:
+        if nodeid not in tests:
+            module = nodeid.split("::", 1)[0]
+            rest[module] = rest.get(module, 0) + 1
+    known = [m for m in rest if m in modules]
+    mean = sum(modules[m] for m in known) / max(sum(rest[m] for m in known), 1)
+    weights = {}
+    for nodeid in nodeids:
+        module = nodeid.split("::", 1)[0]
+        if nodeid in tests:
+            seconds = tests[nodeid]
+        elif module in modules:
+            seconds = modules[module] / rest[module]
+        else:
+            seconds = mean
+        weights[nodeid] = max(seconds, 0.001)
+    return weights
+
+def _shard_option(config) -> tuple:
+    raw = config.getoption("--shard")
+    try:
+        index, count = (int(part) for part in raw.split("/"))
+    except ValueError:
+        raise pytest.UsageError(f"--shard takes I/N, like 2/3, not {raw!r}") from None
+    if not 1 <= index <= count:
+        raise pytest.UsageError(f"--shard {raw}: I must be from 1 to N")
+    return index, count
+
+
+def shard_units(nodeids: list, whole_modules: set, count: int, weights: dict | None = None) -> list:
+    """Split nodeids into `count` shards of about equal size, the same way on every run.
+
+    A test goes to a shard on its own, except that every test of a module in
+    `whole_modules` goes to the same shard. Largest unit first, each to the
+    shard with the least so far; ties go to the lowest shard. Size is the
+    number of tests, or their seconds in `weights` (shard_weights) if given.
+    """
+    def size(unit: list) -> float:
+        return len(unit) if weights is None else sum(weights[nodeid] for nodeid in unit)
+
+    units: dict = {}
+    for nodeid in sorted(nodeids):
+        module = nodeid.split("::", 1)[0]
+        units.setdefault(module if module in whole_modules else nodeid, []).append(nodeid)
+    shards: list = [[] for _ in range(count)]
+    loads = [0.0] * count
+    for unit in sorted(units.values(), key=size, reverse=True):
+        lightest = loads.index(min(loads))
+        shards[lightest].extend(unit)
+        loads[lightest] += size(unit)
+    return shards
+
+
+@pytest.hookimpl(trylast=True)
+def pytest_collection_modifyitems(config, items):
+    """Keep only this shard's tests. Runs after --deselect, so the shards split what is left.
+
+    Every module whose tests take `snap_compare` stays in one shard, so the
+    snapshot plugin sees all of a file's snapshots in the same run. The rest are
+    reported as deselected, not skipped, so --fail-on-skip still holds.
+    """
+    if not config.getoption("--shard"):
+        return
+    index, count = _shard_option(config)
+    whole = {item.nodeid.split("::", 1)[0] for item in items if "snap_compare" in getattr(item, "fixturenames", ())}
+    nodeids = [item.nodeid for item in items]
+    weights = None
+    if config.getoption("--shard-durations"):
+        recorded = json.loads(Path(config.getoption("--shard-durations")).read_text(encoding="utf-8"))
+        weights = shard_weights(nodeids, recorded)
+    mine = set(shard_units(nodeids, whole, count, weights)[index - 1])
+    keep = [item for item in items if item.nodeid in mine]
+    dropped = [item for item in items if item.nodeid not in mine]
+    if dropped:
+        config.hook.pytest_deselected(items=dropped)
+    items[:] = keep
 
 
 def pytest_sessionfinish(session, exitstatus):
@@ -189,6 +364,11 @@ def make_result():
 # Summary fields in the instructions, checked against a summary the code built (docs/authoring_fetcher_guide.md)
 # --------------------------------------------------------------------------- #
 
+# Present only when resource_inclusions or a tag: pattern is set, so a summary without them still matches.
+SCOPE_ONLY_FIELDS = re.compile(
+    r"^(resource_inclusion_patterns(_unmatched)?|not_included_\w+|scope_not_found_resources|scope_unknown_\w+)$")
+
+
 def documented_summary(fetcher: str) -> Dict[str, list[str]]:
     """Each field under 'Summary fields:' in a fetcher's instructions, with the breakdown values listed below it."""
     import re
@@ -222,7 +402,8 @@ def assert_summary_documented():
     def _check(fetcher: str, summary: Dict[str, Any]) -> None:
         documented = documented_summary(fetcher)
         problems = [f"not in the instructions: {k}" for k in sorted(set(summary) - set(documented))]
-        problems += [f"in the instructions but not the summary: {k}" for k in sorted(set(documented) - set(summary))]
+        problems += [f"in the instructions but not the summary: {k}" for k in sorted(set(documented) - set(summary))
+                     if not SCOPE_ONLY_FIELDS.match(k)]
         for name, values in documented.items():
             if values and isinstance(summary.get(name), dict):
                 problems += [f"{name}: value {v!r} is not listed under it" for v in sorted(set(summary[name]) - set(values))]
@@ -492,6 +673,69 @@ def no_network(monkeypatch, tmp_path):
     assert not attempts, f"network attempts (the app may have swallowed the error): {attempts}"
 
 
+FAKE_PARAMIFY_URL = "https://api.example.test"
+
+
+@functools.cache
+def _paramify_fake():
+    spec = importlib.util.spec_from_file_location("paramify_fake", Path(__file__).with_name("paramify_fake.py"))
+    module = importlib.util.module_from_spec(spec)
+    sys.modules.setdefault("paramify_fake", module)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.fixture
+def fake_paramify(monkeypatch):
+    """tests/paramify_fake.py as the workspace every Paramify call reaches (stacks, owners,
+    plan, upload), with a fake upload token. Request it after demo_workspace, which clears the token."""
+    from datetime import date
+
+    from framework.paramify.client import Client
+    from framework.paramify_auth import BASE_URL_ENV, UPLOAD_TOKEN_ENV
+    from framework.paramify import connection as connection_mod
+
+    fake = _paramify_fake().FakeParamify()
+    fake.set_today(date.today())
+    monkeypatch.setenv(UPLOAD_TOKEN_ENV, "fake-token")
+    monkeypatch.setenv(BASE_URL_ENV, FAKE_PARAMIFY_URL)
+    monkeypatch.setattr(connection_mod, "Client", functools.partial(
+        Client, session=fake.session, sleep=lambda _s: None, retry_budget_s=3))
+    return fake
+
+
+@functools.cache
+def _github_fake():
+    spec = importlib.util.spec_from_file_location("github_fake", Path(__file__).with_name("github_fake.py"))
+    module = importlib.util.module_from_spec(spec)
+    sys.modules.setdefault("github_fake", module)
+    spec.loader.exec_module(module)
+    return module
+
+
+@functools.cache
+def _falcon_fake():
+    spec = importlib.util.spec_from_file_location("falcon_fake", Path(__file__).with_name("falcon_fake.py"))
+    module = importlib.util.module_from_spec(spec)
+    sys.modules.setdefault("falcon_fake", module)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.fixture
+def github_report_fake(monkeypatch, tmp_path):
+    """tests/github_fake.py as the organization a GitHub alert report reads: `.run(name, routes, **env)` runs
+    fetchers/github/<name>/fetcher.py against it and returns the exit code, CSV rows, status and calls."""
+    return _github_fake().harness(monkeypatch, tmp_path)
+
+
+@pytest.fixture
+def falcon_fake(monkeypatch, tmp_path):
+    """tests/falcon_fake.py as the Falcon API the shared CrowdStrike client reaches, with the
+    env a CrowdStrike fetcher run needs. Register a handler per path with `.route(path, fn)`."""
+    return _falcon_fake().install(monkeypatch, tmp_path)
+
+
 @pytest.fixture
 def stub_paramify_status(monkeypatch):
     """Install a fixed api.paramify_status, so a test that opens the Paramify tab
@@ -502,7 +746,7 @@ def stub_paramify_status(monkeypatch):
             "workspace": {"base_url": "https://app.paramify.com/api/v0", "base_url_source": "default",
                           "token": token},
             "fetchers": fetchers if fetchers is not None else [{
-                "name": "demo_hello", "kind": "evidence",
+                "name": "demo_hello", "label": "demo_hello", "kind": "evidence",
                 "evidence_set": {"reference_id": "EVD-DEMO-HELLO", "name": "Demo", "id": None, "exists": False,
                                  "artifact_count": 0},
                 "script": None, "validators": [], "pairs": [], "ready": False,

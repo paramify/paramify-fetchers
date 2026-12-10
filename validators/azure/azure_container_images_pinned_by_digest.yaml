@@ -1,0 +1,27 @@
+key: azure_container_images_pinned_by_digest
+name: 'Azure Container Workloads: Every Image Pinned by Digest'
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  At least one container was collected, and every container in Container Apps, Container Apps jobs
+  and Container Instances groups, init containers included, names its image by an @sha256 digest
+  (containers_image_pinned_by_digest equals total_containers). A digest names one exact image, so
+  the image that runs is the one the deployment named, and a pull returns content with that hash.
+  Supports KSI-SVC-VRI. Does not prove: that the digest is an approved, scanned or signed image, or
+  that it comes from an approved registry; anything about older Container Apps revisions still
+  active beside the current template; workloads in subscriptions or resources outside the run's
+  scope; or that the collection run succeeded (the shared collection validator).
+
+regex: '"containers_image_pinned_by_digest":\s*(?<containers_image_pinned_by_digest>\d+)[\s\S]*?"total_containers":\s*(?<total_containers>[1-9]\d*)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS MATCH_GROUP[2]
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }   # containers_image_pinned_by_digest
+    criteria: EQUALS
+    value: { type: MATCH_GROUP, groupNumber: 2 }            # total_containers
+
+evidence_sets:
+  - EVD-AZURE-CONTAINER-WORKLOADS-CONFIG

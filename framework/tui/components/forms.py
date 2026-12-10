@@ -17,13 +17,16 @@ A field spec is a plain dict:
 secret value); the caller turns it into a ${env:VAR} reference via api.set_secret.
 
 `kind == "patterns"` is a text area, one `pattern  # reason` per line (see
-patterns.to_lines). Its spec adds "prefixes" and "bare" (the field's grammar)
+patterns.to_lines). Its spec adds "prefixes", "bare" and "globs" (the field's grammar)
 and "note" (where the list comes from). get_value() is None while the text
-holds the patterns it opened with, else the list as manifest items.
+holds the patterns it opened with, else the list as manifest items. With
+"readonly" (a list read from a ${env:VAR} reference, whose patterns are in .env)
+it shows its value and get_value() is always None.
 """
 
 from __future__ import annotations
 
+import re
 from typing import Any, Optional
 
 from textual.app import ComposeResult
@@ -64,14 +67,9 @@ class FieldRow(Vertical):
         req = " [b red]*[/]" if spec.get("required") else ""
         help_text = spec.get("help") or ""
 
-        if kind == "secret":
-            # Make it unmistakable: this field holds the NAME of an env var, not
-            # the credential itself.
+        if kind == "secret" and not help_text:
+            # The group label already says this field holds an env var's name, not the secret.
             yield Label(f"{head}{req}", classes="field-label")
-            note = "the env var NAME — not the secret value; the runner reads the value from it at run time"
-            if help_text:
-                note = f"{note}  ·  {help_text}"
-            yield Label(note, classes="field-note")
         else:
             suffix = f"  [dim]{help_text}[/]" if help_text else ""
             yield Label(f"{head}{req}{suffix}", classes="field-label")
@@ -80,7 +78,8 @@ class FieldRow(Vertical):
             if spec.get("note"):
                 yield Label(spec["note"], classes="field-note")
             yield TextArea(spec.get("value") or "", placeholder=spec.get("placeholder", ""), soft_wrap=False,
-                           show_line_numbers=False, id="field-input", classes="patterns-input")
+                           show_line_numbers=False, read_only=bool(spec.get("readonly")), id="field-input",
+                           classes="patterns-input")
         elif kind == "bool":
             yield Switch(value=bool(spec.get("value")), id="field-input")
         elif kind == "select":
@@ -102,18 +101,27 @@ class FieldRow(Vertical):
             )
 
     def problems(self) -> list:
-        """What stops this row from being saved; only a pattern list is checked here."""
-        if self.spec.get("kind") != "patterns":
+        """What stops this row from being saved: a text value that misses the spec's
+        `pattern` (its `pattern_help` says why), or a bad pattern list."""
+        if self.spec.get("pattern"):
+            value = self.get_value()
+            if value and not re.fullmatch(self.spec["pattern"], str(value)):
+                return [self.spec.get("pattern_help") or "isn't valid"]
+            return []
+        if self.spec.get("kind") != "patterns" or self.spec.get("readonly"):
             return []
         items, shape = patterns.from_lines(self.query_one(TextArea).text)
         if shape or self.get_value() is None:
             # An untouched list writes nothing, so what it already holds is validate's to report, not the form's.
             return shape
-        return patterns.check(items, self.spec.get("prefixes", ()), self.spec.get("bare", True))
+        return patterns.check(items, self.spec.get("prefixes", ()), self.spec.get("bare", True),
+                              self.spec.get("globs", True))
 
     def get_value(self) -> Any:
         kind = self.spec.get("kind", "text")
         if kind == "patterns":
+            if self.spec.get("readonly"):
+                return None
             items = patterns.from_lines(self.query_one(TextArea).text)[0]
             if items == patterns.from_lines(self.spec.get("value") or "")[0]:
                 return None

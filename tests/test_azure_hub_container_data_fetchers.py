@@ -220,6 +220,8 @@ def test_firewall_rule_classification():
         ("Enabled", [_rule("0.0.0.0", "255.255.255.255")], "allow_all"),
         ("Enabled", [_rule("10.0.0.1", "10.0.0.9")], "restricted"),
         ("Enabled", [], "no_rules"),
+        ("Disabled", None, "disabled"),  # disabled settles it without the rules
+        ("Enabled", None, None),
         # Judged on width, not the exact 0.0.0.0-255.255.255.255 pair:
         ("Enabled", [_rule("0.0.0.0", "127.255.255.255"), _rule("128.0.0.0", "255.255.255.255")], "allow_all"),
         ("Enabled", [_rule("1.0.0.0", "255.255.255.255")], "broad"),  # near-total
@@ -393,6 +395,27 @@ def test_distinct_connections_count_inherited_once():
 )
 def test_image_reference(image, tag, mutable, digest):
     assert cw.image_reference(image) == {"image_tag": tag, "image_tag_mutable": mutable, "image_pinned_by_digest": digest}
+
+
+CONTAINER_COUNTS = ("total_containers", "containers_image_pinned_by_digest")
+
+
+@pytest.mark.parametrize("unread, nulled", [
+    ("environments", False), ("container_apps", True), ("jobs", True), ("container_groups", True)])
+def test_container_counts_read_null_when_a_workload_list_is_unread(unread, nulled):
+    pinned = NS(name="c", image="example.azurecr.io/app@sha256:00")
+    app = cw.project_workload("container_app", NS(id="a", name="a", template=NS(containers=[pinned])))
+    app.update(internet_facing=False, **cw.project_auth_config([]))  # what collect() adds
+    lists = {"environments": [], "container_apps": [app], "jobs": [], "container_groups": []}
+    assert [cw.summarize(*lists.values())[k] for k in CONTAINER_COUNTS] == [1, 1]
+    lists[unread] = []
+    empty = cw.summarize(*lists.values())
+    lists[unread] = None
+    summary = cw.summarize(*lists.values())
+    assert [summary[k] for k in CONTAINER_COUNTS] == ([None, None] if nulled else [1, 1])
+    # Every other field still reads an unread list as empty.
+    others = lambda s: {k: v for k, v in s.items() if k not in CONTAINER_COUNTS}  # noqa: E731
+    assert others(summary) == others(empty)
 
 
 def test_easy_auth_states():
@@ -571,6 +594,46 @@ def test_collect_mongo_firewall_width(monkeypatch):
     assert records[0]["public_access"] == "allow_all"  # two halves cover every address
     assert records[0]["firewall_allowed_address_percentage"] == 100.0
     assert records[0]["audit_logs_exported"] is True  # category matched case-insensitively
+
+
+def test_collect_mongo_disabled_public_access_survives_unreadable_firewall_rules(monkeypatch):
+    def _clusters(pna):
+        return {"id": f"{RG}/providers/Microsoft.DocumentDB/mongoClusters/{pna}", "name": pna, "resource_group": "ai",
+                "public_network_access": pna}
+
+    def _refuse(rg, name):
+        raise RuntimeError("403")
+
+    mongo = _Client(mongo_clusters=_Group(list=lambda: [_clusters("Disabled"), _clusters("Enabled")]),
+                    firewall_rules=_Group(list_by_mongo_cluster=_refuse))
+    _fake_module(monkeypatch, "azure.mgmt.mongocluster", MongoClusterMgmtClient=lambda **k: mongo)
+    _fake_module(monkeypatch, "azure.mgmt.kusto", KustoManagementClient=lambda **k: _Client())
+    _fake_module(monkeypatch, "azure.mgmt.eventhub", EventHubManagementClient=lambda **k: _Client())
+    monkeypatch.setattr(ds, "project_mongo_cluster", lambda m: dict(m))
+    monkeypatch.setattr(ds, "monitor_client", lambda sub, cred: "monitor")
+    monkeypatch.setattr(ds, "list_diagnostic_settings", lambda monitor, rid: [])
+    records, _, _ = ds.collect(SUB.split("/")[-1], object(), _collector())
+    assert [(r["name"], r["public_access"]) for r in records] == [("Disabled", "disabled"), ("Enabled", None)]
+    assert records[0]["firewall_rules"] is None
+
+
+def test_summarize_gives_null_for_every_count_of_an_unread_service():
+    read = ds.summarize([], [], [])
+    assert read["total_mongo_clusters"] == 0 and read["total_event_hubs"] == 0
+    for unread, prefixes in (
+        ("mongo", ("total_mongo_clusters", "mongo_clusters_")),
+        ("kusto", ("total_data_explorer_clusters", "data_explorer_")),
+        ("eventhub", ("total_event_hub", "event_hub")),
+    ):
+        lists = {"mongo": [], "kusto": [], "eventhub": []}
+        lists[unread] = None
+        summary = ds.summarize(lists["mongo"], lists["kusto"], lists["eventhub"])
+        assert set(summary) == set(read)
+        for key, value in summary.items():
+            if key.startswith(prefixes):
+                assert value is None, key
+            else:
+                assert value == read[key], key
 
 
 # --------------------------------------------------------------------------- #

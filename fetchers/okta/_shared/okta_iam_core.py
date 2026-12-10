@@ -285,7 +285,6 @@ class OktaAPIClient:
             ("/logs?limit=1", "System Log API"),
             ("/authenticators", "Authenticators API (OIE)"),
             ("/policies?type=ACCESS_POLICY", "Access Policies (OIE)"),
-            ("/policies?type=AUTHENTICATOR_ENROLLMENT", "Authenticator Enrollment (OIE)"),
             ("/authorizationServers", "Authorization Servers (API AM)"),
             ("/groups/rules", "Group Rules"),
             ("/policies?type=MFA_ENROLL", "MFA Enrollment Policies"),
@@ -521,8 +520,9 @@ class OktaAPIClient:
     def list_policies(self, policy_type: str) -> List[Dict]:
         """
         List policies by type.
-        Types: OKTA_SIGN_ON, PASSWORD, MFA_ENROLL, ACCESS_POLICY, 
-               PROFILE_ENROLLMENT, AUTHENTICATOR_ENROLLMENT
+        Types: OKTA_SIGN_ON, PASSWORD, MFA_ENROLL, ACCESS_POLICY,
+               PROFILE_ENROLLMENT. Authenticator enrollment policies are
+               MFA_ENROLL; AUTHENTICATOR_ENROLLMENT is not a Policy API type.
         """
         return self._paginated_get("/policies", params={"type": policy_type})
     
@@ -576,11 +576,12 @@ class OktaAPIClient:
     # Reference: https://developer.okta.com/docs/api/openapi/okta-management/management/tag/ThreatInsight/
     
     def get_threat_insight_settings(self) -> Dict:
-        """Get ThreatInsight settings (Security > Identity Threat Protection > ThreatInsight)."""
+        """ThreatInsight configuration (GET /api/v1/threats/configuration)."""
         try:
-            return self._request("GET", "/threatInsight")
+            result = self._request("GET", "/threats/configuration")
         except Exception:
             return {}
+        return result if isinstance(result, dict) else {}
     
     # --- Behavior Detection API ---
     # Reference: https://developer.okta.com/docs/api/openapi/okta-management/management/tag/Behavior/
@@ -823,12 +824,9 @@ class OktaIAMEvidenceFetcher:
             policy["rules"] = self.client.list_policy_rules(policy["id"])
         evidence["data"]["mfa_enrollment_policies"] = mfa_policies
 
-        # 3. Authenticator enrollment policies
-        print("  → Fetching authenticator enrollment policies...")
-        auth_enroll_policies = self.client.list_policies("AUTHENTICATOR_ENROLLMENT")
-        for policy in auth_enroll_policies:
-            policy["rules"] = self.client.list_policy_rules(policy["id"])
-        evidence["data"]["authenticator_enrollment_policies"] = auth_enroll_policies
+        # Authenticator enrollment policies are type MFA_ENROLL. Okta rejects
+        # type=AUTHENTICATOR_ENROLLMENT with HTTP 400.
+        evidence["data"]["authenticator_enrollment_policies"] = mfa_policies
 
         # 4. Passwordless-capable authenticators
         print("  → Identifying passwordless authenticators...")
@@ -2406,7 +2404,9 @@ class OktaIAMEvidenceFetcher:
             if threat_insight_settings:
                 evidence["data"]["threat_insight_settings"] = threat_insight_settings
                 threat_insight_action = threat_insight_settings.get("action", "none")
-                threat_insight_exempt_zones = threat_insight_settings.get("exemptZones", [])
+                threat_insight_exempt_zones = threat_insight_settings.get("excludeZones")
+                if threat_insight_exempt_zones is None:
+                    threat_insight_exempt_zones = threat_insight_settings.get("exemptZones") or []
                 threat_insight_configured = threat_insight_action != "none" and threat_insight_action is not None
         except Exception as e:
             print(f"    ⚠️ ThreatInsight API not available: {e}")
@@ -2961,16 +2961,19 @@ class OktaIAMEvidenceFetcher:
         except Exception as e:
             print(f"    ⚠️ Inline Hooks API not available: {e}")
         
-        # Check for Okta Workflows (if available)
+        # Workflows are not GET /api/v1/workflows (that path 405s). A flow
+        # registered as an event hook is listed with category=FLOW.
         workflows = []
         try:
-            workflows_response = self.client._request("GET", "/workflows")
+            workflows_response = self.client._request(
+                "GET", "/eventHooks", params={"category": "FLOW"}
+            )
             if isinstance(workflows_response, list):
                 workflows = workflows_response
             elif isinstance(workflows_response, dict) and "data" in workflows_response:
                 workflows = workflows_response["data"]
         except Exception as e:
-            print(f"    ⚠️ Workflows API not available: {e}")
+            print(f"    ⚠️ Workflow event hooks not available: {e}")
         
         evidence["data"]["workflow_automation"] = {
             "event_hooks": [{

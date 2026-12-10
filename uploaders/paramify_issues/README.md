@@ -40,8 +40,9 @@ python uploaders/paramify_issues/uploader.py --dry-run
 ```
 
 Auth is `PARAMIFY_UPLOAD_API_TOKEN` (falling back to `PARAMIFY_API_TOKEN`), the
-same token the evidence uploader uses. The key needs `PIPELINE_INTAKE`, plus
-`PIPELINE_PROCESS` to process, plus `PIPELINE_CLOSE` to close. As everywhere
+same token the evidence uploader uses. The key needs the View Pipelines and Queue
+Pipeline Processing permissions, plus View Pipeline Jobs and Retry and Cancel
+Pipeline Jobs. API keys can't be edited, so add them by creating a new key. As everywhere
 else, a non-https `PARAMIFY_API_BASE_URL` is refused before the token can leave
 the machine, localhost excepted.
 
@@ -61,9 +62,11 @@ the run's reports are bound to:
    assessment's `close_cycle` is `after_run` **and** every target bound to it in
    the run succeeded and uploaded. Otherwise it is `PROCESS`, and the output says
    why the close was skipped.
-4. **Wait.** The job is polled until it completes, fails, or is blocked behind a
-   failed job, and its counts are printed: issues created, updated, seen-closed,
-   auto-closed. A job that did not complete fails the command.
+4. **Wait.** Once every assessment's reports are sent and its job is queued, the
+   jobs are polled together until each completes, fails, or is blocked behind a
+   failed job, so the wait lasts as long as the slowest job rather than the sum.
+   Each job's counts are printed as it finishes: issues created, updated,
+   seen-closed, auto-closed. A job that did not complete fails the command.
 
 ## The close, and why it is not automatic
 
@@ -117,7 +120,7 @@ paramify issues jobs --cancel <job-id>        # and every unfinished job queued 
 paramify issues close <assessment-id>         # close the current cycle; asks first
 ```
 
-In the TUI's Paramify tab, `i` sends a run's reports, `j` lists jobs (enter on a
+In the TUI's Pipelines tab (`6`), `i` sends a run's reports, `j` lists jobs (enter on a
 failed or queued one to retry or cancel it), and `C` closes one of the manifest's
 assessments' cycles, after a warning.
 
@@ -166,7 +169,8 @@ paramify:
 # Skip reports whose collection failed. Default true — see below.
 skip_failed: true
 
-# How long to wait for each process job, in seconds.
+# How long to wait for each process job, in seconds, counted from when the job
+# leaves the queue or every job before it has settled.
 wait_timeout_sec: 900
 
 # Send one fetcher's reports to a different assessment, or with a different

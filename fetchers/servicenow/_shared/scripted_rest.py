@@ -63,6 +63,10 @@ class LimitOffset:
     limit_param: str = "limit"
     offset_param: str = "offset"
 
+    def __post_init__(self) -> None:
+        if self.limit < 1:
+            raise ValueError("page_size must be 1 or more")
+
 
 @dataclass(frozen=True)
 class Endpoint:
@@ -83,7 +87,9 @@ class Endpoint:
         if bool(self.since_env) != bool(self.since_param):
             raise ValueError("since_env and since_param go together")
         if self.paging and not self.records_path:
-            raise ValueError("a paged endpoint needs records_path")
+            raise ValueError("a paged endpoint needs records_path: the path to the records in each page")
+        if self.records_path and not self.paging:
+            raise ValueError("records_path is used only by a paged endpoint (page_size)")
 
 
 class Abort(Exception):

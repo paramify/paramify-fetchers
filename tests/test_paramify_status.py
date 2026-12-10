@@ -17,6 +17,7 @@ import pytest
 from framework import api
 from framework import validators as registry
 from framework.contract import Validator
+from tests.paramify_fake import reads_through
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -278,7 +279,7 @@ def raw_api(monkeypatch, tmp_path):
             return _Resp(json.loads((FIXTURES / "synthetic_solution_capabilities.json").read_text()))
         raise AssertionError(f"unexpected GET {url}")
 
-    monkeypatch.setattr("requests.get", fake_get)
+    monkeypatch.setattr("framework.paramify.client.requests.Session", lambda: reads_through(fake_get))
     return seen
 
 
@@ -308,3 +309,26 @@ def test_every_read_goes_to_the_uploader_configs_host(tmp_path, raw_api):
     assert status["workspace"]["base_url"] == "https://stage.example.test/api/v0"
     assert sorted(raw_api) == ["https://stage.example.test/api/v0/evidence",
                                "https://stage.example.test/api/v0/solution-capabilities"]
+
+
+def test_a_per_target_fetcher_has_a_row_for_each_targets_set(tmp_path, workspace):
+    """Each target's set is its own row. It needs no script (the scripts sync has
+    no single set for it), and a fetcher-wide override does not merge the sets."""
+    path = tmp_path / "status.yaml"
+    path.write_text(f"""run:
+  output_dir: {tmp_path / 'evidence'}
+  fetchers:
+    - use: servicenow_scripted_rest
+      targets:
+        - {{name: priority-cases, url: 'https://a'}}
+        - {{name: security-cases, url: 'https://b'}}
+""")
+    config = tmp_path / "upload.yaml"
+    config.write_text("overrides:\n  servicenow_scripted_rest:\n    reference_id: EVD-ONE\n")
+    workspace["sets"] = [{"id": "ev-p", "reference_id": "EVD-SERVICENOW-PRIORITY-CASES", "name": "P",
+                          "artifact_count": 1, "validators": []}]
+    rows = api.paramify_status(REPO_ROOT, path, config)["fetchers"]
+    assert [(r["label"], r["evidence_set"]["reference_id"], r["ready"]) for r in rows] == [
+        ("servicenow_scripted_rest EVD-SERVICENOW-PRIORITY-CASES", "EVD-SERVICENOW-PRIORITY-CASES", True),
+        ("servicenow_scripted_rest EVD-SERVICENOW-SECURITY-CASES", "EVD-SERVICENOW-SECURITY-CASES", False),
+    ]

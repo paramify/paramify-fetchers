@@ -33,6 +33,8 @@ SI_PREVIEW_API = "2025-10-01-preview"
 LAW_API = "2023-09-01"
 DIAG_API = "2021-05-01-preview"
 HTTP_TIMEOUT = 60
+# Seconds to open a connection to a server outside ARM that may be out of reach (get_url).
+CONNECT_TIMEOUT = 10
 QUERY_TIMEOUT = 600
 # Throttling and transient server errors, retried as azure-core's policy does for the SDK fetchers.
 RETRY_STATUSES = frozenset({408, 429, 500, 502, 503, 504})
@@ -40,6 +42,11 @@ MAX_RETRIES = 4
 MAX_RETRY_WAIT = 120
 # Each timed-out try costs HTTP_TIMEOUT, and most fetchers run inside the runner's 600 s default.
 MAX_TIMEOUT_RETRIES = 1
+# Back-off hints in seconds that Cost Management sends on a 429 in place of Retry-After.
+RETRY_AFTER_SECONDS_HEADERS = (
+    "x-ms-ratelimit-microsoft.costmanagement-qpu-retry-after",
+    "x-ms-ratelimit-microsoft.consumption-retry-after",
+)
 # Sent as x-ms-app so LAQueryLogs can tell this collector's queries from people's.
 CLIENT_APP = "paramify-fetchers"
 WORKSPACES_ENV = "SENTINEL_WORKSPACES"
@@ -84,6 +91,13 @@ def retry_wait(response, attempt: int) -> float:
             return min(float(raw) / 1000, MAX_RETRY_WAIT)
         except ValueError:
             pass
+    for name in RETRY_AFTER_SECONDS_HEADERS:
+        raw = headers.get(name)
+        if raw:
+            try:
+                return min(max(float(raw), 0.0), MAX_RETRY_WAIT)
+            except ValueError:
+                pass
     raw = headers.get("Retry-After")
     if raw:
         try:
@@ -128,21 +142,28 @@ class AzureRestClient:
             self._tokens[resource] = cached
         return cached.token
 
-    def _validate_read_url(self, url: str, resource: str, method: str) -> bool:
-        """Reject untrusted targets before obtaining or sending a bearer token."""
+    def _validate_read_url(self, url: str, resource: str, method: str, origin: Optional[str] = None) -> bool:
+        """Reject untrusted targets before obtaining or sending a bearer token.
+
+        `origin` is the server the caller already trusts for a token audience that is not a URL (an AKS cluster's
+        API server, read through ARM, for the AKS server application ID); the URL must be on it."""
         scoped_arm = resource == self.arm and self.arm_subscription_scope is not None
         guarded = self.arm_subscription_scope is not None or resource == self.graph
         if not guarded:
             return False
-        validate_read_url(url, resource, self.arm_subscription_scope if scoped_arm else None,
+        validate_read_url(url, origin or resource, self.arm_subscription_scope if scoped_arm else None,
                           allow_subscription_root=method == "get")
         return True
 
-    def _send(self, method: str, url: str, resource: str, headers: Optional[Dict[str, str]] = None, **kwargs: Any):
-        """One request, retried on throttling, transient 5xx and dropped connections, and a GET on a timeout."""
+    def _send(self, method: str, url: str, resource: str, headers: Optional[Dict[str, str]] = None,
+              retry_connect: bool = True, origin: Optional[str] = None, **kwargs: Any):
+        """One request, retried on throttling, transient 5xx and dropped connections, and a GET on a timeout.
+
+        retry_connect False raises on the first connection failure (a connect timeout included): for a server that
+        may be out of reach, where every retry waits out the whole timeout again. 429 and 5xx are still retried."""
         import requests  # lazy
 
-        guarded = self._validate_read_url(url, resource, method)
+        guarded = self._validate_read_url(url, resource, method, origin)
         if guarded:
             kwargs["allow_redirects"] = False
         timeouts = 0
@@ -151,7 +172,7 @@ class AzureRestClient:
             try:
                 response = getattr(self.session, method)(url, headers=sent, **kwargs)
             except requests.ConnectionError:
-                if attempt == MAX_RETRIES:
+                if not retry_connect or attempt == MAX_RETRIES:
                     raise
                 time.sleep(float(min(2 ** attempt, MAX_RETRY_WAIT)))
                 continue
@@ -197,9 +218,35 @@ class AzureRestClient:
             items.extend(body.get("value") or [])
         return items
 
+    def get_url(self, url: str, resource: str, params: Optional[Dict[str, str]] = None, verify: Any = None,
+                origin: Optional[str] = None):
+        """A GET to a service outside ARM that takes an Entra token for `resource`, such as an AKS cluster's Kubernetes
+        API; `verify` is the CA bundle path for a server whose certificate a private CA signed. The raw response.
+        `origin` is the trusted server when `resource` is not a URL: with AZURE_TARGET_SUBSCRIPTION_ONLY the URL must be
+        on it, and without `origin` such a read is refused.
+
+        Such a server may be out of reach (a private cluster, or authorized IP ranges that leave out the runner), so a
+        connection failure is not retried and the connect timeout is short; 429 and 5xx answers are still retried."""
+        kwargs: Dict[str, Any] = {"params": params, "timeout": (CONNECT_TIMEOUT, HTTP_TIMEOUT)}
+        if verify is not None:
+            kwargs["verify"] = verify
+        return self._send("get", url, resource, retry_connect=False, origin=origin, **kwargs)
+
     def post(self, path: str, api_version: str) -> Dict[str, Any]:
         """An ARM read action that takes no body, such as fetchEventDetails."""
         response = self._send("post", f"{self.arm}{path}", self.arm, params={"api-version": api_version}, timeout=HTTP_TIMEOUT)
+        if response.status_code >= 400:
+            raise ArmError(response.status_code, *_error_parts(response))
+        return response.json()
+
+    def post_json(self, url: str, body: Dict[str, Any], api_version: Optional[str] = None) -> Dict[str, Any]:
+        """An ARM read POST with a JSON body, such as a Cost Management query; `url` is a path or a nextLink on ARM."""
+        if url.startswith("/") and not url.startswith("//"):
+            url = f"{self.arm}{url}"
+        elif not url.lower().startswith(self.arm.lower() + "/"):
+            raise ValueError(f"refusing to send the ARM token outside {self.arm}: {url[:120]}")
+        params = {"api-version": api_version} if api_version else None
+        response = self._send("post", url, self.arm, params=params, json=body, timeout=HTTP_TIMEOUT)
         if response.status_code >= 400:
             raise ArmError(response.status_code, *_error_parts(response))
         return response.json()
@@ -370,9 +417,10 @@ def find_workspaces(client: AzureRestClient, subscription_id: str, collector: Co
         for name in wanted:
             out = [e for e in out_of_scope if _matches(e, name)]
             if out and not any(_matches(ws, name) for ws in selected):
+                why = (f"resource exclusion pattern {out[0]['pattern']!r} takes it out of scope" if out[0]["pattern"]
+                       else f"no resource inclusion pattern takes it in ({out[0]['reason']})")
                 collector.record(f"config {WORKSPACES_ENV}", ValueError(
-                    f"workspace {name!r} is named in {WORKSPACES_ENV} but resource exclusion pattern "
-                    f"{out[0]['pattern']!r} takes it out of scope"))
+                    f"workspace {name!r} is named in {WORKSPACES_ENV} but {why}"))
     out = []
     for ws in selected:
         onboarded = collector.guard(
@@ -600,7 +648,7 @@ def run_workspaces(
                 exclusions.mark_unread()
             exclusions.warn_unmatched(logger)
             results["excluded"] = excluded
-            summary.update(exclusions.summary(excluded, ("workspace",), {"workspaces": len(found)}))
+            summary.update(exclusions.summary(excluded, ("workspace",), {"workspaces": len(found) if listed else None}))
             if not listed:  # unknown, not none, when the workspace list wasn't read
                 summary.update(excluded_workspaces=None, in_scope_workspaces=None)
         return results, summary

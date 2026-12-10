@@ -1,0 +1,27 @@
+key: azure_devops_open_security_work_not_stale
+name: Azure DevOps Open Security Work Not Stale
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  At least one security item was collected (security_items is 1 or more: items with a configured tag,
+  of a security type, or under a security area or iteration path), and no open security item has gone
+  more than the configured number of days without a state change, counted from its creation if it never
+  moved (security_items_open_stale is an empty list; it is null when security_stale_days isn't set, or
+  when an open security item's state history or a project's items couldn't be read). The day limit is
+  the organization's own policy, set as security_stale_days. No open security work also passes. Supports
+  KSI-PIY-RES with open security work kept moving, judged by days since its last state change rather
+  than by sprint or planned date. Does not prove: that a state change was real progress (any move
+  between states counts); that open items have an owner or are on time against a planned date; that
+  security work is tagged, typed or filed under its paths consistently; projects the collecting
+  identity can't see; or that the collection run succeeded (the shared collection validator).
+
+regex: '"security_items":\s*(?<security_items>[1-9]\d*)[\s\S]*?"security_items_open_stale":\s*\[\s*\]'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-AZURE-DEVOPS-WORK-ITEMS

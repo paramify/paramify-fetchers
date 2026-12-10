@@ -1,0 +1,144 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "azure_log_analytics_deletion_rights",
+  "fetcher_version": "0.2.0",
+  "source": "live",
+  "captured_on": "2026-12-07",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.workspaces[]",
+      "records": 1,
+      "fields": {
+        "deletion_grants": 1,
+        "eligible_assignments_at_scope": 1,
+        "groups_with_deletion_rights": 1,
+        "id": 1,
+        "location": 1,
+        "name": 1,
+        "notes": 0,
+        "principals_eligible_only": 1,
+        "principals_who_can_delete_workspace": 1,
+        "principals_who_can_shorten_retention": 1,
+        "principals_with_delete_data": 1,
+        "principals_with_deletion_rights": 1,
+        "principals_with_explicit_grant": 1,
+        "principals_with_purge": 1,
+        "resource_group": 1,
+        "retention_in_days": 1,
+        "role_assignments_at_scope": 1,
+        "sentinel_onboarded": 1
+      }
+    },
+    {
+      "path": "results.workspaces[].deletion_grants[]",
+      "records": 8,
+      "fields": {
+        "assignment_type": 8,
+        "can_delete_data": 8,
+        "can_delete_workspace": 8,
+        "can_purge": 8,
+        "can_shorten_retention": 8,
+        "condition": 1,
+        "eligibility_end": 0,
+        "granted": 8,
+        "principal_app_id": 2,
+        "principal_id": 8,
+        "principal_name": 8,
+        "principal_type": 8,
+        "principal_upn": 6,
+        "role_name": 8,
+        "role_type": 8,
+        "scope": 8,
+        "scope_level": 8
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "datetime": "2026-12-07T01:38:05Z",
+      "environment": "staging",
+      "partial_failure": false,
+      "subscription_id": "00000000-0000-4000-8000-111111111111",
+      "subscription_source": "target"
+    },
+    "results": {
+      "excluded": [],
+      "read_scope": "target_subscription",
+      "workspace_filter": null,
+      "workspaces": [
+        {
+          "deletion_grants": [
+            {
+              "assignment_type": "active",
+              "can_delete_data": true,
+              "can_delete_workspace": true,
+              "can_purge": true,
+              "can_shorten_retention": true,
+              "condition": "((!(ActionMatches{'Microsoft.Authorization/roleAssignments/write'})) OR (@Request[Microsoft.Authorization/roleAssignments:RoleDefinitionId] ForAnyOfAllValues:GuidNotEquals {00000000-0000-4000-8000-222222222222, 00000000-0000-4000-8000-333333333333, 00000000-0000-4000-8000-444444444444})) AND ((!(ActionMatches{'Microsoft.Authorization/roleAssignments/delete'})) OR (@Resource[Microsoft.Authorization/roleAssignments:RoleDefinitionId] ForAnyOfAllValues:GuidNotEquals {00000000-0000-4000-8000-222222222222, 00000000-0000-4000-8000-333333333333, 00000000-0000-4000-8000-444444444444}))",
+              "eligibility_end": null,
+              "granted": {
+                "change_table_retention": {
+                  "kind": "wildcard",
+                  "via": "*"
+                },
+                "change_workspace_retention": {
+                  "kind": "wildcard",
+                  "via": "*"
+                },
+                "delete_data": {
+                  "kind": "wildcard",
+                  "via": "*"
+                },
+                "delete_workspace": {
+                  "kind": "wildcard",
+                  "via": "*"
+                },
+                "purge": {
+                  "kind": "wildcard",
+                  "via": "*"
+                }
+              },
+              "principal_app_id": null,
+              "principal_id": "00000000-0000-4000-8000-555555555555",
+              "principal_name": "example",
+              "principal_type": "User",
+              "principal_upn": "user1@example.com",
+              "role_name": "Owner",
+              "role_type": "BuiltInRole",
+              "scope": "/subscriptions/00000000-0000-4000-8000-111111111111",
+              "scope_level": "subscription"
+            }
+          ],
+          "eligible_assignments_at_scope": 1,
+          "groups_with_deletion_rights": 0,
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-operations/providers/Microsoft.OperationalInsights/workspaces/example",
+          "location": "usgovarizona",
+          "name": "example",
+          "notes": [],
+          "principals_eligible_only": 0,
+          "principals_who_can_delete_workspace": 7,
+          "principals_who_can_shorten_retention": 7,
+          "principals_with_delete_data": 7,
+          "principals_with_deletion_rights": 7,
+          "principals_with_explicit_grant": 0,
+          "principals_with_purge": 7,
+          "resource_group": "staging-example-operations",
+          "retention_in_days": 30,
+          "role_assignments_at_scope": 23,
+          "sentinel_onboarded": true
+        }
+      ]
+    },
+    "summary": {
+      "excluded_workspaces": 0,
+      "in_scope_workspaces": 1,
+      "max_principals_with_deletion_rights": 7,
+      "resource_exclusion_patterns": [],
+      "resource_exclusion_patterns_unmatched": [],
+      "workspaces_collected": 1,
+      "workspaces_with_explicit_grants": 0
+    }
+  }
+}

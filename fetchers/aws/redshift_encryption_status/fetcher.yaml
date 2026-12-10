@@ -33,4 +33,4 @@ ksis:
 evidence_set:
   reference_id: EVD-REDSHIFT-ENC
   name: Redshift Encryption
-  instructions: 'Script: aws/redshift_encryption_status/fetcher.sh. Commands executed: aws redshift describe-clusters, aws redshift describe-cluster-parameters.'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/redshift_encryption_status/fetcher.sh. Commands executed: aws redshift describe-clusters, aws redshift describe-cluster-parameters.'

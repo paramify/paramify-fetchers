@@ -1,0 +1,28 @@
+key: nist_cmvp_listed_certificates_all_validated
+name: 'NIST CMVP: Every Listed Module Certificate Currently Validated'
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  At least one CMVP certificate number was listed, and NIST's page for every listed certificate shows
+  it currently validated: the page is for that number, Status is Active, the standard is FIPS 140-2
+  or FIPS 140-3, and the sunset date is the run date or later (certificates_validated equals
+  certificates_total; it is null when any certificate could not be checked). A Historical, Revoked,
+  sunset or unknown certificate fails. Supports KSI-SVC-VRI. Does not prove: that the listed
+  certificates are all the cryptographic modules the system uses, or the modules it actually runs
+  (the organization chooses the list); that a module runs in its approved mode, on a tested
+  operating environment or within its certificate's caveats; algorithms, key sizes or certificates
+  in use; or that the collection run succeeded (the shared collection validator).
+
+regex: '"certificates_total":\s*(?<certificates_total>[1-9]\d*)[\s\S]*?"certificates_validated":\s*(?<certificates_validated>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS MATCH_GROUP[2]
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }   # certificates_total
+    criteria: EQUALS
+    value: { type: MATCH_GROUP, groupNumber: 2 }            # certificates_validated
+
+evidence_sets:
+  - EVD-NIST-CMVP-MODULE-VALIDATION

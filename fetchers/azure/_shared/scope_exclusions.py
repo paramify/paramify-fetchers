@@ -9,6 +9,12 @@ from fnmatch import fnmatchcase
 from typing import Iterable, Optional
 
 SEPARATORS = re.compile(r"[\s,]+")
+# A run with no space or comma outside double quotes, so tag:"Cost Center"=Shared is one pattern.
+TOKEN = re.compile(r'(?:"[^"]*"?|[^\s,"])+')
+
+
+def plural(kind: str) -> str:
+    return kind[:-1] + "ies" if kind.endswith("y") and kind[-2:-1] not in "aeiou" else kind + "s"
 
 
 def normalize(name: str) -> str:
@@ -25,7 +31,7 @@ def split_kind(pattern: str) -> tuple[Optional[str], str]:
 def parse_patterns(raw: Optional[str]) -> list[str]:
     """Comma- or whitespace-separated globs, in configured order, duplicates (ignoring case) dropped."""
     parts: list[str] = []
-    for part in SEPARATORS.split(raw or ""):
+    for part in TOKEN.findall(raw or ""):
         # "route: qa-*" is one pattern, not an empty route: plus a bare host pattern.
         if parts and parts[-1].endswith(":") and part:
             parts[-1] += part
@@ -48,6 +54,7 @@ class ScopeExclusions:
         self.kinds = tuple(kinds)  # the prefixes this fetcher matches on, such as "route"
         self._keys = [split_kind(p) for p in self.patterns]
         self._matched: set = set()
+        self._unread = False
 
     @classmethod
     def from_env(cls, env_var: str, kinds: Iterable[str] = ()) -> "ScopeExclusions":
@@ -77,24 +84,33 @@ class ScopeExclusions:
             collector.record(f"config {env_var}", ValueError(
                 f"scope exclusion pattern {pattern!r} has an unknown prefix or nothing after it (known prefixes: {known})"))
 
-    def unmatched(self) -> list[str]:
-        return [p for p in self.patterns if p not in self._matched]
+    def mark_unread(self) -> None:
+        """A list was not read: no pattern was compared to it, so none can be called unmatched."""
+        self._unread = True
+
+    def unmatched(self) -> Optional[list[str]]:
+        return None if self._unread else [p for p in self.patterns if p not in self._matched]
 
     def summary(self, excluded: list[dict], kinds: Iterable[str], in_scope: dict) -> dict:
-        """The patterns, the ones that matched nothing, how many items of each kind were excluded, and how many of each
-        stayed in scope (in_scope maps a plural name to a count), so a check can require some to remain."""
+        """The patterns, the unmatched ones, and per-kind excluded and in-scope counts; None for a list not read."""
+        if any(count is None for count in in_scope.values()):
+            self.mark_unread()
         return {
             "scope_exclusion_patterns": list(self.patterns),
             "scope_exclusion_patterns_unmatched": self.unmatched(),
-            **{f"excluded_{kind}s": sum(1 for e in excluded if e["kind"] == kind) for kind in kinds},
+            **{f"excluded_{plural(kind)}": None if in_scope.get(plural(kind), 0) is None
+               else sum(1 for e in excluded if e["kind"] == kind) for kind in kinds},
             **{f"in_scope_{name}": count for name, count in in_scope.items()},
         }
 
     def warn_unmatched(self, logger: logging.Logger) -> None:
-        for pattern in self.unmatched():
+        for pattern in self.unmatched() or ():
             logger.warning("scope exclusion pattern %r matched nothing", pattern)
 
 
 def excluded_item(kind: str, name: Optional[str], pattern: Optional[str], reason: str = "name_matched", **context) -> dict:
-    """One excluded item; `pattern` is None when the item is out of scope only because the items it serves are."""
+    """One excluded item; `pattern` is None when the item is out of scope only because the items it serves are, or
+    when no inclusion took it in (a resource scope's not_included or scope_unknown answer, which becomes the reason)."""
+    if getattr(pattern, "scope_reason", None):
+        pattern, reason = None, pattern.scope_reason
     return {"kind": kind, "name": name, "pattern": pattern, "reason": reason, **context}
