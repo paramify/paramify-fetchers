@@ -1,5 +1,5 @@
 name: okta_least_privilege
-version: 0.1.0
+version: 0.2.0
 description: FedRAMP KSI-IAM-ELP evidence. Collects least privilege evidence from Okta.
 category: okta
 

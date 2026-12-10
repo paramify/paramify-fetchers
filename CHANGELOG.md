@@ -94,6 +94,21 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **Okta phishing-resistant MFA, passwordless authentication, non-user accounts, just-in-time authorization, least
+  privilege, suspicious activity and automated account management 0.2.0: exit code may now be non-zero.** They share
+  `okta_iam_core`, which read some of Okta's answers as "nothing found" and exited 0. A 403 now records a failed call,
+  and so does a 401 other than Okta's "feature not enabled" (`E0000015`). A 429 is retried once, after `Retry-After`
+  or `X-Rate-Limit-Reset` (at most 60 seconds), and a second 429 records a failed call. A list that still has pages
+  at the page cap (10 pages, 5 for the System Log) records the truncation. Each of these makes the run exit 1 with
+  `partial_failure`; the evidence file is still written. A token whose admin role can't read an endpoint now fails the
+  run instead of reading as an empty tenant. An `E0000015` answer is not a failure: the evidence lists the endpoint
+  under `features_absent`. A 404 is still read as an empty list. Paging also stops at the first empty page, so a
+  System Log read no longer fetches empty pages up to the cap. Phishing-resistant MFA and just-in-time authorization
+  read their 50-user sample as one page of 50 instead of up to 1,000 users, so a large tenant isn't a truncation
+  there; the sample is still the first 50 users Okta lists. Versions: phishing-resistant MFA, non-user accounts,
+  just-in-time authorization and least privilege 0.1.0 → 0.2.0; passwordless authentication, suspicious activity and
+  automated account management 0.1.1 → 0.2.0. `okta_authenticators` doesn't use `okta_iam_core` and is unchanged.
+
 - **Okta authenticators 0.1.1, passwordless authentication 0.1.1, suspicious activity 0.1.1, and automated account management 0.1.1** call the management API paths Okta documents. App sign-in policies come from each application's `accessPolicy` link and `GET /api/v1/policies?type=ACCESS_POLICY`, not `GET /api/v1/apps/{id}/policies`. Authenticator enrollment is `MFA_ENROLL`. ThreatInsight is `GET /api/v1/threats/configuration`. Workflows registered as event hooks are `GET /api/v1/eventHooks?category=FLOW`. Policy simulation sends `appInstance` and `policyContext`. An app with no sign-in policy is no longer a failed run. Phishing-resistant enrollment is read from the policy's `settings.authenticators`, where Okta puts `webauthn` and `security_key`.
 
 - **Azure Monitor alert rules 0.5.2 and Activity Log Alerts 0.6.1** read a list page that omits its `value`
