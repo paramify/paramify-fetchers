@@ -571,6 +571,27 @@ def test_a_non_list_page_body_is_an_error(monkeypatch: pytest.MonkeyPatch) -> No
     assert isinstance(caught.value.cause, ValueError)
 
 
+# containers reads pages with its own fetch step, so it checks `data` itself.
+@pytest.mark.parametrize("bad_page, outcome", [(0, "error"), (1, "partial_failure")])
+def test_containers_page_whose_data_is_not_a_list_is_a_failed_page(
+    bad_page: int, outcome: str, env: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake = fake_for("containers")
+
+    def dict_at_data(*args: Any, **kwargs: Any) -> FakeResponse:
+        if by_query_cursor(kwargs.get("params") or {}, {}, 0) == bad_page:
+            return FakeResponse(200, {"data": {"id": "not-a-list"}, "meta": {"pagination": {"next_cursor": None}}})
+        return fake(*args, **kwargs)
+
+    code, evidence, _status = run("containers", dict_at_data, monkeypatch, env)
+
+    assert code == 1
+    assert evidence["status"] == outcome
+    assert evidence.get("record_count", 0) == bad_page * 1000
+    [failure] = evidence["metadata"]["api_failures"]
+    assert (failure["type"], failure["message"]) == ("ValueError", "expected a list at data, got dict")
+
+
 # --- rate limits ---------------------------------------------------------------
 
 
