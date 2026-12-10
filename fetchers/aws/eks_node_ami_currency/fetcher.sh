@@ -208,7 +208,7 @@ jq -n \
         results: ($results | sort_by(.resource))
     }' > "$_RENDER" || {
     log_error "Failed to render the evidence JSON"
-    report_failure "could not render $OUTPUT_JSON from the collected EKS node group responses" internal_error
+    aws_report_render_failed "could not render $OUTPUT_JSON from the collected EKS node group responses"
     exit 1
 }
 mv "$_RENDER" "$OUTPUT_JSON"

@@ -164,7 +164,7 @@ jq -n \
         results: ($kept | sort_by(.event_time) | reverse)
     }' > "$_RENDER" || {
     log_error "Failed to render the evidence JSON"
-    report_failure "could not render $OUTPUT_JSON from the collected CloudTrail events" internal_error
+    aws_report_render_failed "could not render $OUTPUT_JSON from the collected CloudTrail events"
     exit 1
 }
 mv "$_RENDER" "$OUTPUT_JSON"
