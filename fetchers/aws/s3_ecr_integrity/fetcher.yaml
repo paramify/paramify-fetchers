@@ -35,7 +35,7 @@ evidence_set:
   reference_id: EVD-S3-ECR-INTEGRITY
   name: S3 and ECR Integrity
   instructions: |
-    Script: aws/s3_ecr_integrity/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/s3_ecr_integrity/fetcher.py
 
     Access: Read-only AWS credentials with sts:GetCallerIdentity, ecr:DescribeRepositories, ecr:DescribeImages, s3:ListAllMyBuckets, s3:GetBucketLocation, s3:GetBucketVersioning, s3:GetObjectLockConfiguration, and s3:GetBucketNotificationConfiguration. No write permissions are used.
 

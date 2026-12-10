@@ -34,4 +34,4 @@ ksis:
 evidence_set:
   reference_id: EVD-NETWORK-RESILIENCE-HA
   name: Network Resilience High Availability
-  instructions: 'Script: aws/network_resilience_high_availability/fetcher.sh. Commands executed: aws ec2 describe-subnets, aws ec2 describe-nat-gateways'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/network_resilience_high_availability/fetcher.sh. Commands executed: aws ec2 describe-subnets, aws ec2 describe-nat-gateways'

@@ -28,7 +28,7 @@ evidence_set:
     Alertmanager's routing, receivers, active and suppressed alerts, silences, and the notifications started and finally
     failed per receiver or integration type.
   instructions: |
-    Script: alertmanager/alert_delivery/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/alertmanager/alert_delivery/fetcher.py
 
     Access: Network access to the Alertmanager API and its metrics endpoint. Alertmanager has no authentication of its own; set the optional token only when a proxy in front of it requires one. Every call is a GET: the fetcher never creates, changes or expires silences or alerts.
 

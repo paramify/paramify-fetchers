@@ -68,7 +68,7 @@ evidence_set:
   reference_id: EVD-AZURE-ENTRA-APP-CREDS
   name: Microsoft Entra ID App Registration Credentials
   instructions: |
-    Script: azure/entra_app_registrations/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/entra_app_registrations/fetcher.py
 
     Access: Microsoft Graph Application.Read.All. Optional: Organization.Read.All; without it, the tenant's name and domain read null.
 

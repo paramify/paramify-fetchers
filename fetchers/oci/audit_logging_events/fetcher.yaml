@@ -71,7 +71,7 @@ evidence_set:
   reference_id: EVD-OCI-AUDIT-LOGGING-EVENTS
   name: Audit Retention, Logging Coverage and Change Monitoring
   instructions: |
-    Script: oci/audit_logging_events/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/oci/audit_logging_events/fetcher.py
 
     Access: inspect and read all-resources in the compartments in scope. Optional: AUDIT_CONFIGURATION on the tenancy to read audit retention (it also allows changing retention); without it, set skip_audit_retention and the retention fields read null.
 

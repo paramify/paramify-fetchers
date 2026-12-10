@@ -34,7 +34,7 @@ evidence_set:
   reference_id: EVD-SERVICENOW-CMDB-SUMMARY
   name: ServiceNow CMDB Summary
   instructions: |
-    Script: servicenow/cmdb_summary/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/servicenow/cmdb_summary/fetcher.py
 
     Access: Network access to the ServiceNow instance and a user with read access to the Paramify CMDB export scoped app's summary endpoint. Credentials are sent as HTTP basic auth. The fetcher never creates or modifies records.
 

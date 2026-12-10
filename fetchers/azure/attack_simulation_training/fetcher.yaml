@@ -66,7 +66,7 @@ evidence_set:
   reference_id: EVD-AZURE-ATTACK-SIMULATION-TRAINING
   name: Microsoft Defender for Office 365 Attack Simulation Training
   instructions: |
-    Script: azure/attack_simulation_training/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/attack_simulation_training/fetcher.py
 
     Access: Microsoft Graph AttackSimulation.Read.All, on a tenant with Microsoft Defender for Office 365 Plan 2 or Microsoft 365 E5. When Graph refuses the reads because the tenant lacks that licence, simulation_list reads not_licensed, every figure reads null and the run still succeeds. Without the permission the run fails as not_authorized and the figures read null. Only simulations run in Attack Simulation Training are read; phishing tests from another tool, and training given outside it, are not seen.
 

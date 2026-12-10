@@ -33,7 +33,7 @@ evidence_set:
   reference_id: EVD-CODECOMMIT-REPOS
   name: AWS CodeCommit Repositories
   instructions: |
-    Script: aws/codecommit_repositories/fetcher.sh
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/codecommit_repositories/fetcher.sh
 
     Access: sts:GetCallerIdentity, codecommit:ListRepositories and codecommit:BatchGetRepositories.
 

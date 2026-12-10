@@ -35,7 +35,7 @@ evidence_set:
   reference_id: EVD-AWS-SSM-COMPLIANCE
   name: AWS SSM Compliance Summary
   instructions: |
-    Script: aws/ssm_compliance_summary/fetcher.sh
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/ssm_compliance_summary/fetcher.sh
 
     Access: AmazonSSMReadOnlyAccess or equivalent read-only permissions on the target account.
 

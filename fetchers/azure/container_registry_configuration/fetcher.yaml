@@ -98,7 +98,7 @@ evidence_set:
   reference_id: EVD-AZURE-ACR-CONFIG
   name: Azure Container Registry Configuration
   instructions: |
-    Script: azure/container_registry_configuration/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/container_registry_configuration/fetcher.py
 
     Access: Reader on the subscription.
 

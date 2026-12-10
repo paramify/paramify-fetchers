@@ -59,7 +59,7 @@ evidence_set:
   reference_id: EVD-AZURE-DEVOPS-PERMISSIONS
   name: Azure DevOps Permissions
   instructions: |
-    Script: azure/devops_permissions/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/devops_permissions/fetcher.py
 
     Access: A personal access token for the organization with Security (Manage), Identity (Read), Code (Read) and Project and Team (Read), since Azure DevOps has no read-only scope for permissions and the fetcher only reads; or an Entra identity in the organization that can view permissions in each namespace and read every Git repository, since repositories it can't read aren't counted.
 

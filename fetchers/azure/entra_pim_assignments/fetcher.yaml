@@ -76,7 +76,7 @@ evidence_set:
   reference_id: EVD-AZURE-ENTRA-PIM-ASSIGNMENTS
   name: Microsoft Entra ID PIM Role Assignments
   instructions: |
-    Script: azure/entra_pim_assignments/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/entra_pim_assignments/fetcher.py
 
     Access: Microsoft Graph RoleManagement.Read.Directory, in a tenant with Entra ID P2 or ID Governance. Optional: Organization.Read.All; without it, the tenant name reads null.
 

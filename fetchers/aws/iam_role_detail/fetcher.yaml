@@ -41,7 +41,7 @@ evidence_set:
   reference_id: EVD-IAM-ROLE-DETAIL
   name: IAM Role Detail
   instructions: |
-    Script: aws/iam_role_detail/fetcher.sh
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/iam_role_detail/fetcher.sh
 
     Access: iam:GetRole, iam:ListAttachedRolePolicies, iam:ListRolePolicies, iam:GetRolePolicy, iam:GetPolicy and iam:GetPolicyVersion, all carried by ReadOnlyAccess and SecurityAudit. Optional: sts:GetCallerIdentity; without it the account id and caller ARN recorded alongside the evidence read as unknown.
 

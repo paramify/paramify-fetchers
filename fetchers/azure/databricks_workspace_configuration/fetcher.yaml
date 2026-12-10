@@ -94,7 +94,7 @@ evidence_set:
   reference_id: EVD-AZURE-DBRICKS-CONFIG
   name: Azure Databricks Workspace Configuration
   instructions: |
-    Script: azure/databricks_workspace_configuration/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/databricks_workspace_configuration/fetcher.py
 
     Access: Reader on the subscription.
 
