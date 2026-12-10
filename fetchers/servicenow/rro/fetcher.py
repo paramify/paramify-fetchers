@@ -104,7 +104,7 @@ def _get(session: requests.Session, url: str, label: str) -> tuple[Any, str | No
         return None, f"{label} endpoint returned HTTP {resp.status_code}: {resp.text[:300]}", "bad_config"
 
 
-def collect(output_dir: Path, _session: requests.Session | None = None) -> bool:
+def collect(output_dir: Path, _session: requests.Session | None = None) -> tuple[bool, list]:
     username = os.environ.get(USERNAME_ENV, "").strip()
     password = os.environ.get(PASSWORD_ENV, "").strip()
     targets_url = os.environ.get(TARGETS_URL_ENV, "").strip()
@@ -117,13 +117,15 @@ def collect(output_dir: Path, _session: requests.Session | None = None) -> bool:
         (REVIEWS_URL_ENV, reviews_url),
     ]:
         if not val:
-            report_failure(f"{env} is not set", "bad_config")
-            return False
+            msg = f"{env} is not set"
+            report_failure(msg, "bad_config")
+            return False, [{"operation": "config_check", "type": "bad_config", "message": msg}]
 
     for env, url in [(TARGETS_URL_ENV, targets_url), (REVIEWS_URL_ENV, reviews_url)]:
         if not url.startswith("https://"):
-            report_failure(f"{env} must be an https:// URL", "bad_config")
-            return False
+            msg = f"{env} must be an https:// URL"
+            report_failure(msg, "bad_config")
+            return False, [{"operation": "config_check", "type": "bad_config", "message": msg}]
 
     session = _session
     if session is None:
@@ -159,9 +161,9 @@ def collect(output_dir: Path, _session: requests.Session | None = None) -> bool:
     if api_failures:
         combined = "; ".join(f["message"] for f in api_failures)
         report_failure(combined, api_failures[0]["type"])
-        return False
+        return False, api_failures
 
-    return True
+    return True, []
 
 
 def main() -> int:
@@ -171,11 +173,14 @@ def main() -> int:
     )
     load_dotenv()
     try:
-        ok = collect(Path(os.environ.get("EVIDENCE_DIR", "./evidence")))
+        ok, failures = collect(Path(os.environ.get("EVIDENCE_DIR", "./evidence")))
     except OSError as exc:
         report_failure(f"could not write evidence file: {exc}", "internal_error")
         return 1
-    return 0 if ok else 1
+    if failures:
+        report_failure("; ".join(f["message"] for f in failures), failures[0]["type"])
+        return 1
+    return 0
 
 
 if __name__ == "__main__":

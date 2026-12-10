@@ -83,7 +83,7 @@ def _run(tmp_path, session, targets_url=TARGETS_URL, reviews_url=REVIEWS_URL, **
     for k, v in env.items():
         os.environ[k] = v
     try:
-        ok = fetcher.collect(tmp_path, _session=session)
+        ok, _ = fetcher.collect(tmp_path, _session=session)
     finally:
         for k, v in old.items():
             if v is None:
@@ -207,7 +207,7 @@ def test_missing_targets_url_is_bad_config(tmp_path):
     old = os.environ.pop("SERVICENOW_RRO_TARGETS_API_URL", None)
     os.environ["FETCHER_STATUS_FILE"] = str(status_file)
     try:
-        ok = fetcher.collect(tmp_path)
+        ok, _ = fetcher.collect(tmp_path)
     finally:
         if old is not None:
             os.environ["SERVICENOW_RRO_TARGETS_API_URL"] = old
