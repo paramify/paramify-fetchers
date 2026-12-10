@@ -12,6 +12,10 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`aws_report_render_failed` in `fetchers/aws/_shared/aws.sh`.** An AWS fetcher that renders its evidence to a
+  temp file calls it when jq fails. It reports `internal_error` against the fetcher, so a fetcher never types the
+  code. The AWS fetcher count check is now a minimum (at least 88), so a new fetcher no longer edits it.
+
 - **`servicenow_cmdb_summary` 0.1.0 and two validators on it.** The fetcher pulls a CMDB group CI count summary
   from a ServiceNow Paramify Evidence Scripted REST endpoint and writes the JSON response as evidence: the group,
   its total CI count, whether the group membership read was partial, and the count per CI class. The full endpoint
