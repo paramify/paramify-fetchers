@@ -12,7 +12,7 @@ for each target, and each target has its own evidence set. Ten endpoints are
 ten targets in the manifest, not ten fetchers. See
 [`servicenow_scripted_rest`](#servicenow_scripted_rest-one-target-for-each-endpoint).
 
-The cases, changes and scripted REST fetchers use one shared engine,
+The cases, changes, CMDB summary and scripted REST fetchers use one shared engine,
 `_shared/scripted_rest.py`. The engine does the request and the checks.
 
 ---
@@ -106,6 +106,12 @@ If an endpoint uses a different service account, add a second
 |---|---|---|
 | `last_run` | No | Watermark timestamp in `YYYY-MM-DD HH:MM:SS` format, sent as `sysparm_last_run`. When set, the API returns only reports modified since that time. Omit for a full pull. |
 
+### `servicenow_cmdb_summary`
+
+| Variable | Required | Description |
+|---|---|---|
+| `SERVICENOW_CMDB_SUMMARY_API_URL` | Yes | Full URL of the CMDB group summary endpoint, e.g. `https://<instance>.service-now.com/api/<scope>/cmdb_export/groups/default/summary` |
+
 `last_run` is manifest **config**, not a secret — a timestamp is not a
 credential, and declaring it as an optional secret made it impossible to omit
 (the runner honors `required: false` on a secret only when the manifest leaves
@@ -128,11 +134,12 @@ meaningfully assert against.
 | `servicenow_cases` | `$EVIDENCE_DIR/servicenow_cases.json` |
 | `servicenow_changes` | `$EVIDENCE_DIR/servicenow_changes.json` |
 | `servicenow_after_action_reports` | `$EVIDENCE_DIR/servicenow_after_action_reports.json` |
+| `servicenow_cmdb_summary` | `$EVIDENCE_DIR/servicenow_cmdb_summary.json` |
 
-`servicenow_scripted_rest`, `servicenow_cases` and `servicenow_changes` write the JSON response from the API
-without changing its content. The runner wraps each file in an evidence envelope.
+`servicenow_scripted_rest`, `servicenow_cases`, `servicenow_changes` and `servicenow_cmdb_summary` write the
+JSON response from the API without changing its content. The runner wraps each file in an evidence envelope.
 
-A run of one of these three fails, and writes no evidence file, when:
+A run of one of these four fails, and writes no evidence file, when:
 
 | Condition | Failure code |
 |---|---|
@@ -178,6 +185,11 @@ run:
       username: ${env:SERVICENOW_USERNAME}
       password: ${env:SERVICENOW_PASSWORD}
       api_url: ${env:SERVICENOW_AFTER_ACTION_REPORTS_API_URL}
+  - use: servicenow_cmdb_summary
+    secrets:
+      username: ${env:SERVICENOW_USERNAME}
+      password: ${env:SERVICENOW_PASSWORD}
+      api_url: ${env:SERVICENOW_CMDB_SUMMARY_API_URL}
 ```
 
 The framework is secret-source-agnostic: populate the runner's environment by
