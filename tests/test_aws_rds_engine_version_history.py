@@ -24,8 +24,13 @@ pytestmark = pytest.mark.skipif(
 FETCHER = "rds_engine_version_history"
 
 
+# Frozen once: _ago() is called both when building a snapshot and when asserting
+# on it, and a run that straddles a second would otherwise disagree with itself.
+_NOW = datetime.now(timezone.utc)
+
+
 def _ago(days: int) -> str:
-    return (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%S+00:00")
+    return (_NOW - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%S+00:00")
 
 
 def _snap(source, version, days_ago, *, cluster=False, name=None):

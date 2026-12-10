@@ -119,7 +119,15 @@ jq -n \
   --slurpfile targets "$_TARGETS" --slurpfile failures "$_API_FAILURES" '
     def vkey: (. // "") | split(".") | map(if test("^[0-9]+$") then tonumber else . end);
     def epoch: if . == null or . == "" then null
-               else (try ((. | sub("\\.[0-9]+";"") | sub("\\+00:00$";"Z")) | fromdateiso8601) catch null) end;
+               else (sub("\\.[0-9]+";"")) as $t
+                    | (if ($t | test("[+-][0-9]{2}:[0-9]{2}$"))
+                       then ($t | capture("^(?<b>.+)(?<s>[+-])(?<hh>[0-9]{2}):(?<mm>[0-9]{2})$")) as $m
+                            | (try (($m.b + "Z") | fromdateiso8601) catch null)
+                            | (if . == null then null
+                               else . - (if $m.s == "+" then 1 else -1 end)
+                                        * (($m.hh | tonumber) * 3600 + ($m.mm | tonumber) * 60) end)
+                       else (try ($t | fromdateiso8601) catch null)
+                       end) end;
     ($datetime | epoch) as $now
     | (reduce $targets[] as $t ({}; .["\($t.engine)|\($t.version)"] = $t)) as $lookup
     | (reduce ($pending[] | {arn: .ResourceIdentifier, details: (.PendingMaintenanceActionDetails // [])}) as $p
