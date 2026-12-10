@@ -76,7 +76,7 @@ def fake(monkeypatch, tmp_path) -> FakeWiz:
     monkeypatch.setattr(wiz_client, "load_dotenv", lambda *a, **k: False)
     for k in ("WIZ_INVENTORY_RESOURCE_TYPES", "WIZ_INVENTORY_CLOUD_ACCOUNT_IDS", "WIZ_INVENTORY_PROJECT_IDS",
               "WIZ_ENVIRONMENT_TAG_KEYS", "WIZ_OWNER_TAG_KEYS", "WIZ_MAX_RECORDS", "WIZ_PAGE_SIZE",
-              "WIZ_INVENTORY_INCLUDE_TAGS"):
+              "WIZ_INVENTORY_INCLUDE_TAGS", "WIZ_RESOURCE_INCLUSIONS", "WIZ_RESOURCE_EXCLUSIONS"):
         monkeypatch.delenv(k, raising=False)
     monkeypatch.setenv("WIZ_CLIENT_ID", "id")
     monkeypatch.setenv("WIZ_CLIENT_SECRET", SECRET)
@@ -216,6 +216,138 @@ def test_tags_are_copied_only_when_asked(fake, tmp_path, monkeypatch):
     fake.pages = [[vm("1", tags=[{"key": "Owner", "value": "x"}, {"key": "team", "value": ""}])]]
     _, ev = run(tmp_path)
     assert ev["data"][0]["tags"] == ["Owner=x", "team"] and ev["scope"]["tags_included"] is True
+
+
+def _tagged_estate():
+    return [[
+        vm("1", tags=[{"key": "Boundary", "value": "FedRAMP"}]),
+        vm("2", tags=[{"key": "boundary", "value": "fedramp"}, {"key": "Environment", "value": "dev"}]),
+        vm("3", tags=[{"key": "Boundary", "value": "Corporate"}]),
+        vm("4", tags=[{"key": "Cost Center", "value": "Shared, East"}]),
+        vm("5"),
+    ]]
+
+
+def _ids(ev):
+    return [r["unique_asset_identifier"] for r in ev["data"]]
+
+
+def test_inclusions_keep_only_matching_resources(fake, tmp_path, monkeypatch):
+    monkeypatch.setenv("WIZ_RESOURCE_INCLUSIONS", "tag:Boundary=FedRAMP")
+    fake.pages = _tagged_estate()
+    code, ev = run(tmp_path)
+    assert code == 0 and _ids(ev) == ["1", "2"]
+    a = ev["analysis"]
+    assert a["not_included_resources"] == 3 and a["excluded_resources"] == 0
+    assert a["resource_inclusion_patterns"] == ["tag:Boundary=FedRAMP"]
+    assert a["resource_inclusion_patterns_unmatched"] == []
+    # The Wiz query itself is unchanged: scoping runs on returned tags.
+    assert fake.calls[0]["variables"]["filterBy"] == {"type": {"equals": load().DEFAULT_RESOURCE_TYPES}}
+
+
+def test_exclusions_win_over_inclusions(fake, tmp_path, monkeypatch):
+    monkeypatch.setenv("WIZ_RESOURCE_INCLUSIONS", "tag:Boundary=FedRAMP")
+    monkeypatch.setenv("WIZ_RESOURCE_EXCLUSIONS", "tag:environment=DEV")
+    fake.pages = _tagged_estate()
+    _, ev = run(tmp_path)
+    assert _ids(ev) == ["1"]
+    assert ev["analysis"]["excluded_resources"] == 1 and ev["analysis"]["not_included_resources"] == 3
+
+
+def test_exclusions_alone_and_bare_name_matches_any_value(fake, tmp_path, monkeypatch):
+    monkeypatch.setenv("WIZ_RESOURCE_EXCLUSIONS", "tag:Environment")
+    fake.pages = _tagged_estate()
+    _, ev = run(tmp_path)
+    assert _ids(ev) == ["1", "3", "4", "5"]
+
+
+def test_value_globs_and_quoted_names(fake, tmp_path, monkeypatch):
+    monkeypatch.setenv("WIZ_RESOURCE_INCLUSIONS", 'tag:Boundary=Fed*, tag:"Cost Center"="Shared, East"')
+    fake.pages = _tagged_estate()
+    _, ev = run(tmp_path)
+    assert _ids(ev) == ["1", "2", "4"]
+    assert ev["analysis"]["resource_inclusion_patterns"] == ["tag:Boundary=Fed*", 'tag:"Cost Center"="Shared, East"']
+
+
+def test_a_glob_in_a_name_is_literal(fake, tmp_path, monkeypatch):
+    monkeypatch.setenv("WIZ_RESOURCE_INCLUSIONS", "tag:Bound*")
+    fake.pages = _tagged_estate()
+    _, ev = run(tmp_path)
+    assert _ids(ev) == [] and ev["analysis"]["resource_inclusion_patterns_unmatched"] == ["tag:Bound*"]
+
+
+def test_unmatched_patterns_are_listed(fake, tmp_path, monkeypatch):
+    monkeypatch.setenv("WIZ_RESOURCE_INCLUSIONS", "tag:Boundary=FedRAMP,tag:Boundry=FedRAMP")
+    monkeypatch.setenv("WIZ_RESOURCE_EXCLUSIONS", "tag:Scope=Out")
+    fake.pages = _tagged_estate()
+    _, ev = run(tmp_path)
+    assert ev["analysis"]["resource_inclusion_patterns_unmatched"] == ["tag:Boundry=FedRAMP"]
+    assert ev["analysis"]["resource_exclusion_patterns_unmatched"] == ["tag:Scope=Out"]
+
+
+def test_an_inclusion_matching_only_excluded_resources_is_not_unmatched(fake, tmp_path, monkeypatch):
+    monkeypatch.setenv("WIZ_RESOURCE_INCLUSIONS", "tag:Environment, tag:Boundary=FedRAMP")
+    monkeypatch.setenv("WIZ_RESOURCE_EXCLUSIONS", "tag:Environment")
+    fake.pages = _tagged_estate()
+    _, ev = run(tmp_path)
+    assert _ids(ev) == ["1"]
+    assert ev["analysis"]["resource_inclusion_patterns_unmatched"] == []
+    assert ev["analysis"]["resource_exclusion_patterns_unmatched"] == []
+
+
+def test_no_patterns_keep_everything(fake, tmp_path):
+    fake.pages = _tagged_estate()
+    _, ev = run(tmp_path)
+    a = ev["analysis"]
+    assert ev["record_count"] == 5 and a["excluded_resources"] == 0 and a["not_included_resources"] == 0
+    assert a["resource_inclusion_patterns"] == [] and a["resource_exclusion_patterns"] == []
+
+
+def test_scoping_that_leaves_nothing_is_empty_not_a_failure(fake, tmp_path, monkeypatch):
+    monkeypatch.setenv("WIZ_RESOURCE_INCLUSIONS", "tag:NoSuchTag")
+    fake.pages = _tagged_estate()
+    code, ev = run(tmp_path)
+    assert code == 0 and ev["record_count"] == 0 and ev["status"] == "partial_or_empty"
+    assert "left out every one" in ev["message"]
+
+
+@pytest.mark.parametrize("setting", ["Boundary=FedRAMP", "rg:prod", "tag:=x", "tag:", 'tag:"Boundary=x',
+                                     "tag:Boundary=FedRAMP,Environment"])
+@pytest.mark.parametrize("var", ["WIZ_RESOURCE_INCLUSIONS", "WIZ_RESOURCE_EXCLUSIONS"])
+def test_a_malformed_pattern_fails_before_any_query(fake, tmp_path, monkeypatch, var, setting):
+    monkeypatch.setenv(var, setting)
+    fake.pages = _tagged_estate()
+    code, ev = run(tmp_path)
+    assert code != 0 and not ev.get("data")
+    assert fake.calls == []  # no GraphQL query was sent
+
+
+def test_none_and_odd_tag_shapes_do_not_crash_scoping(fake, tmp_path, monkeypatch):
+    monkeypatch.setenv("WIZ_RESOURCE_INCLUSIONS", "tag:Boundary, tag:Empty=")
+    odd = vm("2")
+    odd["tags"] = [None, "x", {"key": None, "value": None}, {"key": "Boundary", "value": 1}]
+    no_tags = vm("3")
+    no_tags["tags"] = None
+    empty_value = vm("4", tags=[{"key": "Empty", "value": None}])
+    fake.pages = [[vm("1", tags=[{"key": "Boundary", "value": "x"}]), odd, no_tags, empty_value]]
+    code, ev = run(tmp_path)
+    assert code == 0 and _ids(ev) == ["1", "2", "4"]
+
+
+def test_scoping_does_not_copy_tags_into_records(fake, tmp_path, monkeypatch):
+    monkeypatch.setenv("WIZ_RESOURCE_INCLUSIONS", "tag:Boundary")
+    fake.pages = _tagged_estate()
+    _, ev = run(tmp_path)
+    assert all(r["tags"] == [] for r in ev["data"])
+
+
+def test_a_failed_collection_with_scoping_still_ships_no_records(fake, tmp_path, monkeypatch):
+    monkeypatch.setenv("WIZ_RESOURCE_INCLUSIONS", "tag:Boundary")
+    no_id = vm("x")
+    no_id["id"] = None
+    fake.pages = [[vm("1", tags=[{"key": "Boundary", "value": "FedRAMP"}]), no_id]]
+    code, ev = run(tmp_path)
+    assert code == 1 and ev["data"] == [] and ev["records_included"] is False
 
 
 def test_resource_without_id_fails_the_run_and_ships_no_records(fake, tmp_path):
