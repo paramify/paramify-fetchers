@@ -4,8 +4,10 @@
 plus another fetcher's entry loaded through azure's sibling_fetchers.load().
 The walk follows, transitively:
   - Python imports whose top-level name is a module in some _shared/ or _lib/
-    (stems are unique across the tree, which the tests' shared sys.path needs);
-  - `sibling_fetchers.load("<name>")`, which runs fetchers/azure/<name>/fetcher.py;
+    (stems must be unique across the tree, which the tests' shared sys.path needs;
+    shared_modules() raises on a repeat);
+  - `sibling_fetchers.load("<name>")`, or `load("<name>")` after
+    `from sibling_fetchers import load`, which runs fetchers/azure/<name>/fetcher.py;
   - bash `source` / `.` lines whose path runs through _shared/ or _lib/.
 
 Usage:
@@ -31,19 +33,28 @@ GITHUB = "https://github.com/paramify/paramify-fetchers/blob/main/fetchers/"
 _SOURCE = re.compile(r"^\s*(?:source|\.)\s+(.+)$", re.M)
 _SHARED_PATH = re.compile(r"/(_shared|_lib)/([\w.-]+)")
 _SECTION = re.compile(r"^Shared code:\s*$(.*?)(?:^\s*$|\Z)", re.M | re.S)
+# Anything that looks like the heading: other case, other spacing, links on the same line.
+_HEADING_LIKE = re.compile(r"^\W*shared[\s_-]*code\s*(?::|$)", re.M | re.I)
 _LINK = re.compile(re.escape(GITHUB) + r"(\S+)")
 
 
-def shared_modules() -> Dict[str, Path]:
-    """Every shared Python module by import name."""
+def shared_modules(root: Optional[Path] = None) -> Dict[str, Path]:
+    """Every shared Python module by import name. Raises if two share a name."""
+    root = root or FETCHERS
     found: Dict[str, Path] = {}
-    for path in sorted(FETCHERS.glob("*/_shared/*.py")) + sorted(FETCHERS.glob("_lib/*.py")):
+    for path in sorted(root.glob("*/_shared/*.py")) + sorted(root.glob("_lib/*.py")):
+        if path.stem in found:
+            raise ValueError(f"two shared modules are named {path.stem}: {found[path.stem]} and {path}")
         found[path.stem] = path
     return found
 
 
 def _python_reach(path: Path, modules: Dict[str, Path]) -> Set[Path]:
     tree = ast.parse(path.read_text(), filename=str(path))
+    # Names bound to sibling_fetchers.load by `from sibling_fetchers import load [as x]`.
+    bare = {a.asname or a.name for node in ast.walk(tree)
+            if isinstance(node, ast.ImportFrom) and node.module == "sibling_fetchers"
+            for a in node.names if a.name == "load"}
     out: Set[Path] = set()
     for node in ast.walk(tree):
         names: Iterable[str] = ()
@@ -52,16 +63,18 @@ def _python_reach(path: Path, modules: Dict[str, Path]) -> Set[Path]:
         elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
             names = (node.module.split(".")[0],)
         elif isinstance(node, ast.Call):
-            out |= _sibling_load(node)
+            out |= _sibling_load(node, bare)
         out |= {modules[n] for n in names if n in modules}
     return out
 
 
-def _sibling_load(call: ast.Call) -> Set[Path]:
-    """`sibling_fetchers.load("x")` or a bare `load("x")` imported from it."""
+def _sibling_load(call: ast.Call, bare: Set[str] = frozenset()) -> Set[Path]:
+    """`sibling_fetchers.load("x")`, or `load("x")` where `bare` holds the name
+    `from sibling_fetchers import load` bound. Only a literal name is followed."""
     func = call.func
     named = (isinstance(func, ast.Attribute) and func.attr == "load"
-             and isinstance(func.value, ast.Name) and func.value.id == "sibling_fetchers")
+             and isinstance(func.value, ast.Name) and func.value.id == "sibling_fetchers") \
+        or (isinstance(func, ast.Name) and func.id in bare)
     if not named or not call.args or not isinstance(call.args[0], ast.Constant):
         return set()
     target = FETCHERS / "azure" / str(call.args[0].value) / "fetcher.py"
@@ -101,11 +114,18 @@ def reached(entry: Path, modules: Optional[Dict[str, Path]] = None) -> Set[Path]
 
 
 def listed(instructions: str) -> Optional[Set[str]]:
-    """Paths (relative to fetchers/) in the instructions' `Shared code:` section; None if it has none."""
+    """Paths (relative to fetchers/) in the instructions' `Shared code:` section; None if it has none.
+    A heading in any other form reads as none: misheaded() catches that."""
     match = _SECTION.search(instructions or "")
     if not match:
         return None
     return set(_LINK.findall(match.group(1)))
+
+
+def misheaded(instructions: str) -> bool:
+    """Something like a `Shared code:` heading (`Shared Code:`, links on the same line)
+    that listed() can't read, so the section would go unchecked."""
+    return bool(_HEADING_LIKE.search(instructions or "")) and not _SECTION.search(instructions or "")
 
 
 def relative(paths: Iterable[Path]) -> Set[str]:
