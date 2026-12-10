@@ -278,11 +278,12 @@ jobs:
       # No credentials and no network: the fetchers run as subprocesses against
       # recorded HTTP responses (fetchers/oci/tests/cassettes), replayed through
       # the real SDK, so deserialization, pagination and the SDK's error classes
-      # all still run. ~11s for all seventeen.
+      # all still run. Serial, the step took 64 to 81s and made this one of the
+      # slowest jobs of a run; `-n auto` spreads the subprocesses over the cores.
       - name: pytest (OCI fetchers, cross-check, SDK surface)
         # A glob, not a list: two SDK-dependent test files added later were in no
         # list, so they skipped in `test` and ran nowhere.
-        run: pytest -q tests/test_oci_*.py
+        run: pytest -q -n auto tests/test_oci_*.py
       # The field-name check against the SDK's generated models. Exits non-zero on
       # a finding; a companion test (above) fails if a record function goes
       # unregistered, so this cannot pass by having nothing left to check.
