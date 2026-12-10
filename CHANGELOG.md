@@ -12,6 +12,9 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`aws_s3_public_access_block` 0.1.0 (beta) reads account and bucket Block Public Access.** A bucket with no configuration is counted apart from one whose flags are set to false. A bucket with no policy is not public. A policy that could not be read is unknown, and a named public bucket can be recorded as an explicit exception.
+
+
 - **`servicenow_cmdb_summary` 0.1.0 and two validators on it.** The fetcher pulls a CMDB group CI count summary
   from a ServiceNow Paramify Evidence Scripted REST endpoint and writes the JSON response as evidence: the group,
   its total CI count, whether the group membership read was partial, and the count per CI class. The full endpoint
