@@ -110,9 +110,16 @@ jq -n \
   --slurpfile clusters "$_CLUSTERS" --slurpfile failures "$_API_FAILURES" '
     def vkey: (. // "") | split(".") | map(if test("^[0-9]+$") then tonumber else . end);
     def epoch: if . == null or . == "" then null
-               else (try ((. | sub("\\.[0-9]+";"") | sub("\\+00:00$";"Z")
-                             | if test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$") then . + "T00:00:00Z" else . end)
-                          | fromdateiso8601) catch null) end;
+               else (sub("\\.[0-9]+";"")) as $t
+                    | (if ($t | test("[+-][0-9]{2}:[0-9]{2}$"))
+                       then ($t | capture("^(?<b>.+)(?<s>[+-])(?<hh>[0-9]{2}):(?<mm>[0-9]{2})$")) as $m
+                            | (try (($m.b + "Z") | fromdateiso8601) catch null)
+                            | (if . == null then null
+                               else . - (if $m.s == "+" then 1 else -1 end)
+                                        * (($m.hh | tonumber) * 3600 + ($m.mm | tonumber) * 60) end)
+                       else (try (($t | if test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
+                               then . + "T00:00:00Z" else . end) | fromdateiso8601) catch null)
+                       end) end;
     ($datetime | epoch) as $now
     | (reduce $calendar[] as $c ({}; .[$c.version] = $c)) as $by_version
     | ([$calendar[] | select(.support_status == "STANDARD_SUPPORT")] | if length == 0 then null
