@@ -597,7 +597,10 @@ def test_every_service_an_aws_fetcher_reads_is_discovered():
     module = _load_aws()
     covered = {r.path.split()[0] for r in module.REGIONAL + module.GLOBAL}
     covered.add("resource-explorer-2")  # the Resource Explorer layer
-    exempt = {"sts"}  # identity, not a resource
+    # sts: identity, not a resource. s3control: the account's S3 settings (Block
+    # Public Access), not a resource; a fetcher that reads it also reads s3api, which
+    # discovery covers.
+    exempt = {"sts", "s3control"}
     missing = sorted(used - covered - exempt)
     assert not missing, f"AWS services read by a fetcher but not discovered: {missing}"
 
