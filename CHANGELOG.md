@@ -98,6 +98,9 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **`gitlab_significant_change_notifications` 0.1.2 and `github_significant_change_notifications` 0.2.1 leave planned dates blank instead of failing the run.** `planAndTimeline.plannedStart` and `planAndTimeline.plannedCompletion` are still parsed when the merge request or pull request has them, and a template placeholder is still omitted. Their absence no longer makes the notification incomplete under SCN-CSO-INF and no longer fails the run. The other SCN-CSO-INF fields still do.
+
+
 - **Okta authenticators 0.1.1, passwordless authentication 0.1.1, suspicious activity 0.1.1, and automated account management 0.1.1** call the management API paths Okta documents. App sign-in policies come from each application's `accessPolicy` link and `GET /api/v1/policies?type=ACCESS_POLICY`, not `GET /api/v1/apps/{id}/policies`. Authenticator enrollment is `MFA_ENROLL`. ThreatInsight is `GET /api/v1/threats/configuration`. Workflows registered as event hooks are `GET /api/v1/eventHooks?category=FLOW`. Policy simulation sends `appInstance` and `policyContext`. An app with no sign-in policy is no longer a failed run. Phishing-resistant enrollment is read from the policy's `settings.authenticators`, where Okta puts `webauthn` and `security_key`.
 
 - **Azure Monitor alert rules 0.5.2 and Activity Log Alerts 0.6.1** read a list page that omits its `value`
