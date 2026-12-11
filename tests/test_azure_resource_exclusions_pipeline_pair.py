@@ -62,11 +62,11 @@ def _env(monkeypatch, tmp_path, module, patterns):
         monkeypatch.setenv(ENV, patterns)
 
 
-def run_asset_inventory(monkeypatch, tmp_path, patterns):
+def run_asset_inventory(monkeypatch, tmp_path, patterns, rows=RESOURCES):
     _env(monkeypatch, tmp_path, inv, patterns)
     monkeypatch.setenv("EVIDENCE_DIR", str(tmp_path))
     monkeypatch.setattr(inv, "query_all", lambda client, sub, query: {
-        "rows": json.loads(json.dumps(RESOURCES)), "total_records": len(RESOURCES), "pages": 1})
+        "rows": json.loads(json.dumps(rows)), "total_records": len(rows), "pages": 1})
     code = inv.main()
     return code, json.loads((tmp_path / f"azure_asset_inventory_{SUB}.json").read_text())
 
@@ -144,16 +144,16 @@ def test_report_inclusions_keep_only_findings_on_what_they_match(monkeypatch, tm
 
 
 def test_inventory_tag_patterns_use_each_records_own_tags(monkeypatch, tmp_path, assert_summary_documented):
-    """The tag read fails to hold vm-out (newer than the read), so its record's own tags judge it."""
+    """Each resource is judged by the tags in its own row; the tag index is seeded with those rows, so it never reads."""
     import tag_index
-    from resource_exclusions import own_tags
 
-    held = {tag_index.key(f"/subscriptions/{SUB}"): ({}, None),
-            tag_index.key(VM_IN): (own_tags({"Boundary": "FedRAMP"}), "regionwest"),
-            tag_index.key(ACR_EAST): ({}, "regioneast")}
-    monkeypatch.setattr(tag_index, "load_subscription", lambda subscription_id: held)
+    def no_read(subscription_id):
+        raise AssertionError("the tag index read Resource Graph again")
+
+    monkeypatch.setattr(tag_index, "load_subscription", no_read)
+    rows = [{**r, "tags": tags} for r, tags in zip(RESOURCES, ({"Boundary": "FedRAMP"}, {"owner": "x"}, None))]
     monkeypatch.setenv(INCLUSIONS_ENV, "tag:Boundary=FedRAMP")
-    code, evidence = run_asset_inventory(monkeypatch, tmp_path, "tag:owner=x")
+    code, evidence = run_asset_inventory(monkeypatch, tmp_path, "tag:owner=x", rows=rows)
     summary = evidence["summary"]
     assert code == 0
     assert [r["unique_asset_identifier"] for r in evidence["data"]] == [VM_IN.lower()]

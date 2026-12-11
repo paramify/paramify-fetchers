@@ -1,5 +1,5 @@
 name: azure_asset_inventory
-version: 0.1.0
+version: 0.1.1
 description: >-
   Lists every resource in an Azure subscription from Resource Graph, one record each, keyed by its lowercase resource ID for a Paramify inventory pipeline.
 category: azure
@@ -61,9 +61,8 @@ config_schema:
       from a resource group or a parent resource. A resource no pattern matches
       gets no record and is listed under results.excluded as not_included (1000
       at most; the rest are counted in not_included_resources_not_listed).
-      tag: patterns read every resource's tags once from Resource Graph: a failed
-      read fails the run and writes no evidence. A resource that this read does
-      not hold (newer than the read) is judged by the tags in its own record, as
+      tag: patterns judge each resource by the tags in its own row of the
+      inventory's one Resource Graph read, as
       azure_defender_vulnerability_report judges it. A pattern without a prefix
       fails the run. Set it once under platforms.azure.config, so this inventory and
       azure_defender_vulnerability_report keep the same resources; manifest
@@ -102,8 +101,7 @@ evidence_set:
 
     Commands Executed:
     - subscriptions.list() — picks a subscription when none is set
-    - Resource Graph Resources (every page) — every resource with its type, location, resource group, tags, SKU, kind and provisioning state; the same query as azure_resource_inventory
-    - Resource Graph Resources | union ResourceContainers — every resource's own tags and region, read once and only when resource_exclusions or resource_inclusions holds a tag: pattern, or resource_inclusions holds a location: pattern
+    - Resource Graph Resources (every page) — every resource with its type, location, resource group, tags, SKU, kind and provisioning state; the same query as azure_resource_inventory. resource_exclusions and resource_inclusions judge each resource by the tags and region in these rows, with no second read
 
     Output: azure_asset_inventory_<subscription>.json — one record per resource under payload.data, keyed by unique_asset_identifier, the Azure resource ID in lowercase (the same value as the Asset ID column of azure_defender_vulnerability_report), with asset_type (the resource type, such as microsoft.compute/virtualmachines), resource_id (the ID as Azure returned it), name, location, resource_group, subscription_id, kind, sku_name, sku_tier, provisioning_state and tags; resources a resource_exclusions pattern matches, or no resource_inclusions pattern matches, get no record and are listed under results.excluded; a run that could not read every page writes no records, and the uploader does not send it.
 
