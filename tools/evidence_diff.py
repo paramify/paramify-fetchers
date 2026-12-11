@@ -22,8 +22,9 @@ What it can't see:
 - `.env`: every run sets PYTHON_DOTENV_DISABLED, so a change to how `.env` is found
   or when it is read prints no change.
 - Log output and log levels: LOG_LEVEL is CRITICAL and logs aren't compared.
-- Request counts and retry waits: printed after each run, never compared. The fake
-  answers sleeps at once, so a change to how long a 429 waits prints no change.
+- Request counts and retry waits: printed after each run, never compared. When base
+  and head differ, an `(info)` line under the run says so. The fake answers sleeps at
+  once, so a change to how long a 429 waits prints no change.
 - Anything the fake doesn't model: other endpoints, other status codes, other
   headers, slow responses.
 """
@@ -96,6 +97,16 @@ def not_run(tail: str) -> Optional[str]:
         return f"{unmodeled.group(1)} request(s) the fake doesn't serve"
     files = re.search(r"\bFILES (\d+)", tail)
     return f"{files.group(1)} evidence files, and the check compares one" if files else None
+
+
+def cost(base_tail: str, head_tail: str) -> Optional[str]:
+    """The requests and waits that differ between two runs (`requests 4 -> 3, waited 0s -> 2s`), or None."""
+    moved = []
+    for word in ("REQUESTS", "WAITED"):
+        base, head = (re.search(rf"\b{word} (\S+)", tail) for tail in (base_tail, head_tail))
+        if base and head and base.group(1) != head.group(1):
+            moved.append(f"{word.lower()} {base.group(1)} -> {head.group(1)}")
+    return ", ".join(moved) or None
 
 
 def diff(a: Any, b: Any, where: str = "") -> List[str]:
@@ -193,6 +204,9 @@ def main(argv: List[str]) -> int:
                     print("   ", change)
                 if len(changes) > SHOWN:
                     print(f"    ... and {len(changes) - SHOWN} more")
+                moved = cost(base_run[0], head_run[0])
+                if moved:
+                    print(f"    (info) {moved}; not compared")
     print(f"\n{same} of {total} runs unchanged (base {args.base}, head: the working tree)"
           + (f"; {skipped} not counted, and those fail the check" if skipped else ""))
     return 0 if same == total else 1
@@ -200,7 +214,7 @@ def main(argv: List[str]) -> int:
 
 def compare(base: Tuple[str, Any, Any], head: Tuple[str, Any, Any]) -> List[str]:
     """What changed between two runs: the evidence, the exit code and the status file.
-    Request counts and waits are not compared."""
+    Request counts, waits and UNMODELED are not compared (see `cost` and `not_run`)."""
     (t1, e1, s1), (t2, e2, s2) = base, head
     if ABSENT in (t1, t2):
         return [] if t1 == t2 else [f"fetcher: {t1}  ->  {t2}"]
