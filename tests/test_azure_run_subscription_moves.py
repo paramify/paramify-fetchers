@@ -13,6 +13,11 @@ from pathlib import Path
 
 import pytest
 
+# The fetchers and the fake's credentials need the azure extra; CI runs this file in the sdk job.
+pytest.importorskip("azure.identity")
+pytest.importorskip("azure.mgmt.sql")
+pytest.importorskip("azure.mgmt.compute")
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 AZURE = REPO_ROOT / "fetchers" / "azure"
 sys.path.insert(0, str(AZURE / "_shared"))
