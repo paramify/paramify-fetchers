@@ -7,6 +7,10 @@ same exit" or what changed. A refactor should print no change; a fix should prin
 only the changes it means to make. Exits 1 if any run changed, so "no change" can
 be scripted.
 
+A run counts only if it really ran. A refused run, a request the fake doesn't serve (`UNMODELED n`
+in the fake's last line) or more than one evidence file reads the same at base and head, so any of
+them prints NOT COUNTED and fails the check.
+
 Usage: python tools/evidence_diff.py --base origin/main datadog/agent_hosts datadog/containers
        python tools/evidence_diff.py --base origin/main --scenario happy --scenario list_403 azure/disk_encryption_status
 
@@ -31,6 +35,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 import tarfile
@@ -57,6 +62,7 @@ class Fake:
         self.path, self.scenarios = path, module.SCENARIOS
         self.known = module.SCENARIOS + getattr(module, "EXTRA_SCENARIOS", [])
         self.pass_env = getattr(module, "PASS_ENV", [])
+        self.required_env = getattr(module, "REQUIRED_ENV", [])  # for its opt-in scenarios
         self.volatile = frozenset(VOLATILE | set(getattr(module, "VOLATILE", ())))
 
 
@@ -73,13 +79,23 @@ def mask(obj: Any, volatile: frozenset = frozenset(VOLATILE)) -> Any:
     return obj
 
 
-def evidence_file(out: Path, declared: str) -> Path:
-    """The declared output, or the one per-target file named after it (`<stem>_<target>.json`)."""
+def evidence_files(out: Path, declared: str) -> List[Path]:
+    """The declared output, or else every per-target file named after it (`<stem>_<target>.json`)."""
     path = out / declared
     if path.exists():
-        return path
-    found = sorted(out.glob(f"{Path(declared).stem}_*{Path(declared).suffix}"))
-    return found[0] if len(found) == 1 else path
+        return [path]
+    return sorted(out.glob(f"{Path(declared).stem}_*{Path(declared).suffix}"))
+
+
+def not_run(tail: str) -> Optional[str]:
+    """Why a run doesn't count, or None."""
+    if tail.startswith("REFUSED"):
+        return "refused"
+    unmodeled = re.search(r"\bUNMODELED (\d+)", tail)
+    if unmodeled and int(unmodeled.group(1)):
+        return f"{unmodeled.group(1)} request(s) the fake doesn't serve"
+    files = re.search(r"\bFILES (\d+)", tail)
+    return f"{files.group(1)} evidence files, and the check compares one" if files else None
 
 
 def diff(a: Any, b: Any, where: str = "") -> List[str]:
@@ -130,8 +146,10 @@ def run(tree: Path, fetcher: str, scenario: str) -> Tuple[str, Optional[Any], Op
                               env=env, cwd=out, capture_output=True, text=True, timeout=120)
         crash = (proc.stderr.strip().splitlines() or ["?"])[-1]
         tail = proc.stdout.strip().splitlines()[-1] if proc.stdout.strip() else f"CRASHED ({crash})"
-        evidence_path = evidence_file(Path(out), spec["output"]["path"])
-        evidence = mask(json.loads(evidence_path.read_text()), fake.volatile) if evidence_path.exists() else None
+        files = evidence_files(Path(out), spec["output"]["path"])
+        if len(files) > 1:
+            tail += f" FILES {len(files)}"
+        evidence = mask(json.loads(files[0].read_text()), fake.volatile) if len(files) == 1 else None
         status_path = Path(out) / "status.json"
         status = json.loads(status_path.read_text()) if status_path.exists() else None
         return tail, evidence, status
@@ -147,27 +165,36 @@ def main(argv: List[str]) -> int:
     if unsupported:
         parser.error(f"no fake for {unsupported}; fakes exist for {sorted(FAKES)}")
     for fetcher in args.fetchers:
-        known = FAKES[fetcher.split("/")[0]].known
-        unknown = sorted(set(args.scenario or []) - set(known))
+        fake = FAKES[fetcher.split("/")[0]]
+        unknown = sorted(set(args.scenario or []) - set(fake.known))
         if unknown:
-            parser.error(f"{fetcher}: no scenario {unknown}; known: {known}")
+            parser.error(f"{fetcher}: no scenario {unknown}; known: {fake.known}")
+        opt_in = sorted(set(args.scenario or []) - set(fake.scenarios))
+        missing = [v for v in fake.required_env if not os.environ.get(v)]
+        if opt_in and missing:
+            parser.error(f"{fetcher}: {opt_in} needs {' and '.join(missing)} set")
 
-    same = total = 0
+    same = total = skipped = 0
     with tempfile.TemporaryDirectory() as tmp:
         base = checkout(args.base, Path(tmp))
         for fetcher in args.fetchers:
             for scenario in args.scenario or FAKES[fetcher.split("/")[0]].scenarios:
                 base_run, head_run = run(base, fetcher, scenario), run(REPO, fetcher, scenario)
                 changes = compare(base_run, head_run)
+                why = [f"{side} {reason}" for side, (tail, _, _) in (("base", base_run), ("head", head_run))
+                       for reason in [not_run(tail)] if reason]
                 total += 1
-                same += not changes
+                skipped += bool(why)
+                same += not changes and not why
                 verdict = "same evidence, same exit" if not changes else f"{len(changes)} change(s)"
+                verdict = f"NOT COUNTED ({'; '.join(why)})" if why else verdict
                 print(f"## {fetcher} / {scenario}: {verdict}   [base {base_run[0]}; head {head_run[0]}]")
                 for change in changes[:SHOWN]:
                     print("   ", change)
                 if len(changes) > SHOWN:
                     print(f"    ... and {len(changes) - SHOWN} more")
-    print(f"\n{same} of {total} runs unchanged (base {args.base}, head: the working tree)")
+    print(f"\n{same} of {total} runs unchanged (base {args.base}, head: the working tree)"
+          + (f"; {skipped} not counted, and those fail the check" if skipped else ""))
     return 0 if same == total else 1
 
 

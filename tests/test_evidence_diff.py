@@ -117,15 +117,66 @@ def test_mask_hides_a_fakes_volatile_keys_too():
     assert evidence_diff.mask({"datetime": "t"}) == {"datetime": "t"}  # Datadog's mask is unchanged
 
 
-def test_evidence_file_finds_the_one_per_target_file(tmp_path):
+def test_evidence_files_finds_every_per_target_file(tmp_path):
     (tmp_path / "azure_x_sub-1.json").write_text("{}")
-    assert evidence_diff.evidence_file(tmp_path, "azure_x.json").name == "azure_x_sub-1.json"
+    assert [p.name for p in evidence_diff.evidence_files(tmp_path, "azure_x.json")] == ["azure_x_sub-1.json"]
     (tmp_path / "azure_x_sub-2.json").write_text("{}")
-    assert not evidence_diff.evidence_file(tmp_path, "azure_x.json").exists()  # two targets: no guess
+    assert len(evidence_diff.evidence_files(tmp_path, "azure_x.json")) == 2
+
+
+@pytest.mark.parametrize("tail, reason", [
+    ("EXIT 0 REQUESTS 3 WAITED 0s UNMODELED 0", None),
+    ("EXIT 0 REQUESTS 3 WAITED 0s", None),
+    ("EXIT 1 (traceback: ValueError) REQUESTS 1 WAITED 0s UNMODELED 0", None),
+    (evidence_diff.ABSENT, None),
+    ("REFUSED sandbox needs AZURE_CONFIG_DIR", "refused"),
+    ("EXIT 0 REQUESTS 3 WAITED 0s UNMODELED 2", "2 request(s) the fake doesn't serve"),
+    ("EXIT 0 REQUESTS 3 WAITED 0s UNMODELED 0 FILES 2", "2 evidence files, and the check compares one"),
+])
+def test_not_run_names_why_a_run_does_not_count(tail, reason):
+    assert evidence_diff.not_run(tail) == reason
+
+
+@pytest.mark.parametrize("tail", ["REFUSED sandbox needs AZURE_CONFIG_DIR",
+                                  "EXIT 0 REQUESTS 1 WAITED 0s UNMODELED 1",
+                                  "EXIT 0 REQUESTS 1 WAITED 0s UNMODELED 0 FILES 2"])
+def test_main_fails_identical_runs_that_did_not_really_run(monkeypatch, tmp_path, capsys, tail):
+    monkeypatch.setattr(evidence_diff, "checkout", lambda ref, into: tmp_path)
+    monkeypatch.setattr(evidence_diff, "run", lambda tree, fetcher, scenario: (tail, None, None))
+    assert evidence_diff.main(["--base", "HEAD", "--scenario", "happy", "azure/disk_encryption_status"]) == 1
+    out = capsys.readouterr().out
+    assert "NOT COUNTED (base " in out and "0 of 1 runs unchanged" in out and "1 not counted" in out
+
+
+def test_run_marks_several_evidence_files(monkeypatch, tmp_path):
+    folder = tmp_path / "fetchers" / "azure" / "two_targets"
+    folder.mkdir(parents=True)
+    (folder / "fetcher.yaml").write_text("runtime: {entry: fetcher.py}\noutput: {path: azure_two.json}\n")
+    (folder / "fetcher.py").write_text(
+        "import os, pathlib\n"
+        "for t in ('a', 'b'):\n"
+        "    pathlib.Path(os.environ['EVIDENCE_DIR'], f'azure_two_{t}.json').write_text('{}')\n")
+    monkeypatch.setenv("AZURE_CONFIG_DIR", str(tmp_path))
+    monkeypatch.setenv("AZURE_SUBSCRIPTION_ID", azure.SUB)
+    tail, evidence, _ = evidence_diff.run(tmp_path, "azure/two_targets", "sandbox")
+    assert tail.endswith("UNMODELED 0 FILES 2") and evidence is None
+
+
+def test_opt_in_scenario_without_its_env_is_refused_before_any_run(monkeypatch, tmp_path, capsys):
+    ran = []
+    monkeypatch.setattr(evidence_diff, "checkout", lambda ref, into: tmp_path)
+    monkeypatch.setattr(evidence_diff, "run", lambda tree, fetcher, scenario: ran.append(scenario))
+    monkeypatch.delenv("AZURE_CONFIG_DIR", raising=False)
+    monkeypatch.setenv("AZURE_SUBSCRIPTION_ID", azure.SUB)
+    with pytest.raises(SystemExit):
+        evidence_diff.main(["--base", "HEAD", "--scenario", "sandbox", "azure/disk_encryption_status"])
+    assert ran == [] and "['sandbox'] needs AZURE_CONFIG_DIR set" in capsys.readouterr().err
 
 
 def test_opt_in_scenario_runs_only_when_named(monkeypatch, tmp_path, capsys):
     ran = []
+    monkeypatch.setenv("AZURE_CONFIG_DIR", str(tmp_path))
+    monkeypatch.setenv("AZURE_SUBSCRIPTION_ID", azure.SUB)
     monkeypatch.setattr(evidence_diff, "checkout", lambda ref, into: tmp_path)
     monkeypatch.setattr(evidence_diff, "run", lambda tree, fetcher, scenario: ran.append(scenario) or ("EXIT 0", {}, None))
     evidence_diff.main(["--base", "HEAD", "azure/disk_encryption_status"])
