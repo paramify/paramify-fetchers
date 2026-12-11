@@ -220,6 +220,16 @@ appears in `summary.indexes_summary` with its retention. The audit figures
 Each index record has an `is_audit_index` flag, so the evidence shows which
 indexes the figures count.
 
+## Shared code
+
+Code more than one Datadog fetcher runs lives in `_shared/`; each module's docstring says what it does and how to import it.
+
+- `datadog_client.py`: the base URL and API keys (`get_base_url`, `get_dd_headers`). `agent_hosts`, `containers` and `monitors_list` use it; the other fetchers still carry their own copies, to move when they are next changed.
+- `datadog_paging.py`: paging, 429 retries, and what a failed page means (see the paging note below).
+- `datadog_incidents.py`, `datadog_siem_state.py`: helpers for the incident and SIEM fetchers.
+
+`agent_hosts`, `containers` and `monitors_list` also finish through `fetchers/_lib/fetcher_run.py`, which writes the evidence file and sets the exit code by `fetchers/_lib/failure_rules.py`. Each of those fetchers lists its shared code in its evidence set's instructions (`Shared code:`).
+
 ## Notes
 
 - Datadog GovCloud (`ddog-gov.com`) and commercial (`datadoghq.com`) are separate tenants with separate credentials. The fetchers default to GovCloud. Set `DATADOG_BASE_URL=https://api.datadoghq.com` for commercial tenants.
