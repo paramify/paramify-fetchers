@@ -7,6 +7,9 @@ same exit" or what changed. A refactor should print no change; a fix should prin
 only the changes it means to make. Exits 1 if any run changed, so "no change" can
 be scripted.
 
+A run counts only if it really ran. A request the fake doesn't serve (`UNMODELED n` in the fake's
+last line) reads the same at base and head, so it prints NOT COUNTED and fails the check.
+
 Usage: python tools/evidence_diff.py --base origin/main datadog/agent_hosts datadog/containers
 
 Only Datadog has a fake so far (tools/evidence_diff_datadog.py, which lists the scenarios).
@@ -15,8 +18,9 @@ What it can't see:
 - `.env`: every run sets PYTHON_DOTENV_DISABLED, so a change to how `.env` is found
   or when it is read prints no change.
 - Log output and log levels: LOG_LEVEL is CRITICAL and logs aren't compared.
-- Request counts and retry waits: printed after each run, never compared. The fake
-  answers sleeps at once, so a change to how long a 429 waits prints no change.
+- Request counts and retry waits: printed after each run, never compared. When base
+  and head differ, an `(info)` line under the run says so. The fake answers sleeps at
+  once, so a change to how long a 429 waits prints no change.
 - Anything the fake doesn't model: other endpoints, other status codes, other
   headers, slow responses.
 """
@@ -28,6 +32,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 import tarfile
@@ -61,6 +66,24 @@ def mask(obj: Any) -> Any:
     if isinstance(obj, list):
         return [mask(v) for v in obj]
     return obj
+
+
+def not_run(tail: str) -> Optional[str]:
+    """Why a run doesn't count, or None."""
+    unmodeled = re.search(r"\bUNMODELED (\d+)", tail)
+    if unmodeled and int(unmodeled.group(1)):
+        return f"{unmodeled.group(1)} request(s) the fake doesn't serve"
+    return None
+
+
+def cost(base_tail: str, head_tail: str) -> Optional[str]:
+    """The requests and waits that differ between two runs (`requests 4 -> 3, waited 0s -> 2s`), or None."""
+    moved = []
+    for word in ("REQUESTS", "WAITED"):
+        base, head = (re.search(rf"\b{word} (\S+)", tail) for tail in (base_tail, head_tail))
+        if base and head and base.group(1) != head.group(1):
+            moved.append(f"{word.lower()} {base.group(1)} -> {head.group(1)}")
+    return ", ".join(moved) or None
 
 
 def diff(a: Any, b: Any, where: str = "") -> List[str]:
@@ -127,28 +150,36 @@ def main(argv: List[str]) -> int:
     if unsupported:
         parser.error(f"no fake for {unsupported}; fakes exist for {sorted(FAKES)}")
 
-    same = total = 0
+    same = total = skipped = 0
     with tempfile.TemporaryDirectory() as tmp:
         base = checkout(args.base, Path(tmp))
         for fetcher in args.fetchers:
             for scenario in FAKES[fetcher.split("/")[0]][1]:
                 base_run, head_run = run(base, fetcher, scenario), run(REPO, fetcher, scenario)
                 changes = compare(base_run, head_run)
+                why = [f"{side} {reason}" for side, (tail, _, _) in (("base", base_run), ("head", head_run))
+                       for reason in [not_run(tail)] if reason]
                 total += 1
-                same += not changes
+                skipped += bool(why)
+                same += not changes and not why
                 verdict = "same evidence, same exit" if not changes else f"{len(changes)} change(s)"
+                verdict = f"NOT COUNTED ({'; '.join(why)})" if why else verdict
                 print(f"## {fetcher} / {scenario}: {verdict}   [base {base_run[0]}; head {head_run[0]}]")
                 for change in changes[:SHOWN]:
                     print("   ", change)
                 if len(changes) > SHOWN:
                     print(f"    ... and {len(changes) - SHOWN} more")
-    print(f"\n{same} of {total} runs unchanged (base {args.base}, head: the working tree)")
+                moved = cost(base_run[0], head_run[0])
+                if moved:
+                    print(f"    (info) {moved}; not compared")
+    print(f"\n{same} of {total} runs unchanged (base {args.base}, head: the working tree)"
+          + (f"; {skipped} not counted, and those fail the check" if skipped else ""))
     return 0 if same == total else 1
 
 
 def compare(base: Tuple[str, Any, Any], head: Tuple[str, Any, Any]) -> List[str]:
     """What changed between two runs: the evidence, the exit code and the status file.
-    Request counts and waits are not compared."""
+    Request counts, waits and UNMODELED are not compared (see `cost` and `not_run`)."""
     (t1, e1, s1), (t2, e2, s2) = base, head
     if ABSENT in (t1, t2):
         return [] if t1 == t2 else [f"fetcher: {t1}  ->  {t2}"]

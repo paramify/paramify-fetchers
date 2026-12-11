@@ -76,3 +76,15 @@ def test_rules_on_produced_results(case: str) -> None:
     assert failure_rules.exit_code(result) == exit_code
     if exit_code:
         assert failure_rules.failure_code(result) == code
+
+
+@pytest.mark.parametrize("case", sorted(PRODUCED))
+def test_rules_agree_with_the_old_datadog_main(case: str) -> None:
+    """The rule each Datadog main() applied before it called run_fetcher(): exit 1 unless the
+    status is success or partial_or_empty, and the status-file code is the result's error_code
+    as is. failure_rules must agree on every result Datadog's code builds."""
+    result = PRODUCED[case][0]
+    old_exit = 0 if result.get("status") in {"success", "partial_or_empty"} else 1
+    assert failure_rules.exit_code(result) == old_exit
+    if old_exit:
+        assert failure_rules.failure_code(result) == result.get("error_code")

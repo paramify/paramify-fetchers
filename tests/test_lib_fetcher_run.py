@@ -1,6 +1,6 @@
 """fetchers/_lib/fetcher_run.py: the run step writes evidence and reports failure by the rules.
 
-No network. Each test runs `run()` in-process with EVIDENCE_DIR and FETCHER_STATUS_FILE in tmp.
+No network. Each test runs `run_fetcher()` in-process with EVIDENCE_DIR and FETCHER_STATUS_FILE in tmp.
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ OK = {"partial_failure": False, "api_failures": []}
 FAILED_CALL = {"operation": "list things", "type": "HTTPError", "message": "500 Error"}
 
 
-# --- run ----------------------------------------------------------------------------
+# --- run_fetcher --------------------------------------------------------------------
 
 @pytest.fixture
 def env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
@@ -45,7 +45,7 @@ LOG = logging.getLogger("test_fetcher")
 
 def test_run_success_writes_evidence_and_exits_0(env: Path) -> None:
     result = {"status": "success", "data": [1, 2], "metadata": OK}
-    assert fetcher_run.run("out.json", lambda: result, LOG) == 0
+    assert fetcher_run.run_fetcher("out.json", lambda: result, LOG) == 0
     evidence, status = outcome(env)
     assert evidence == result
     assert status is None
@@ -53,7 +53,7 @@ def test_run_success_writes_evidence_and_exits_0(env: Path) -> None:
 
 def test_run_error_reports_code_and_reason(env: Path) -> None:
     result = {"status": "error", "error_code": "auth_failed", "message": "401 Error", "metadata": OK}
-    assert fetcher_run.run("out.json", lambda: result, LOG) == 1
+    assert fetcher_run.run_fetcher("out.json", lambda: result, LOG) == 1
     evidence, status = outcome(env)
     assert evidence == result
     assert status == {"code": "auth_failed", "error": "401 Error"}
@@ -62,7 +62,7 @@ def test_run_error_reports_code_and_reason(env: Path) -> None:
 def test_run_partial_result_exits_1_with_partial_failure(env: Path) -> None:
     result = {"status": "partial_failure", "message": "Incomplete collection: page 2",
               "metadata": {"partial_failure": True, "api_failures": [FAILED_CALL]}}
-    assert fetcher_run.run("out.json", lambda: result, LOG) == 1
+    assert fetcher_run.run_fetcher("out.json", lambda: result, LOG) == 1
     _evidence, status = outcome(env)
     assert status == {"code": "partial_failure", "error": "Incomplete collection: page 2"}
 
@@ -71,7 +71,7 @@ def test_run_collect_that_raises_still_writes_evidence(env: Path) -> None:
     def collect() -> Dict[str, Any]:
         raise KeyError("host_list")
 
-    assert fetcher_run.run("out.json", collect, LOG) == 1
+    assert fetcher_run.run_fetcher("out.json", collect, LOG) == 1
     evidence, status = outcome(env)
     assert evidence["status"] == "error"
     assert evidence["error_code"] == "internal_error"  # nothing mapped it: the contract's code for this
@@ -82,7 +82,7 @@ def test_run_collect_that_raises_still_writes_evidence(env: Path) -> None:
 
 def test_run_passes_an_unknown_code_to_report_failure_which_drops_it(env: Path) -> None:
     result = {"status": "error", "error_code": "not_a_code", "message": "boom", "metadata": OK}
-    assert fetcher_run.run("out.json", lambda: result, LOG) == 1
+    assert fetcher_run.run_fetcher("out.json", lambda: result, LOG) == 1
     _evidence, status = outcome(env)
     assert status == {"error": "boom"}
 
@@ -97,7 +97,7 @@ def test_run_maps_an_escaped_exception_with_the_vendor_mapping(env: Path) -> Non
     def codes(e: BaseException) -> Optional[str]:
         return "auth_failed" if isinstance(e, VendorAuthError) else None
 
-    assert fetcher_run.run("out.json", collect, LOG, error_code_for=codes) == 1
+    assert fetcher_run.run_fetcher("out.json", collect, LOG, error_code_for=codes) == 1
     evidence, status = outcome(env)
     assert evidence["error_code"] == "auth_failed"
     assert status == {"code": "auth_failed", "error": "VendorAuthError: token expired"}
@@ -117,7 +117,7 @@ def test_log_level_falls_back_to_info(value: Optional[str], expected: str, monke
 
 def test_run_with_an_unknown_log_level_does_not_crash(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("LOG_LEVEL", "verbose")
-    assert fetcher_run.run("out.json", lambda: {"status": "success", "metadata": OK}, LOG) == 0
+    assert fetcher_run.run_fetcher("out.json", lambda: {"status": "success", "metadata": OK}, LOG) == 0
 
 
 def test_dotenv_path_is_the_nearest_one_at_or_above_the_entry(tmp_path: Path) -> None:
@@ -149,17 +149,23 @@ def test_dotenv_path_falls_back_to_argv0_without_a_main_file(tmp_path: Path, mon
     assert fetcher_run.dotenv_path() == fetcher_dir / ".env"
 
 
-def test_run_loads_dotenv_before_logging(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_run_fetcher_loads_dotenv_before_logging(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A LOG_LEVEL set only in .env reaches logging.basicConfig, so .env must load first."""
     dotenv = env / ".env"
-    dotenv.write_text("PILOT_RUN_TEST_VAR=from-dotenv\n")
+    dotenv.write_text("LOG_LEVEL=DEBUG\nPILOT_RUN_TEST_VAR=from-dotenv\n")
     monkeypatch.delenv("PYTHON_DOTENV_DISABLED")
-    monkeypatch.delenv("PILOT_RUN_TEST_VAR", raising=False)
+    for var in ("LOG_LEVEL", "PILOT_RUN_TEST_VAR"):  # set, then delete: the undo also clears what .env sets
+        monkeypatch.setenv(var, "")
+        monkeypatch.delenv(var)
     monkeypatch.setattr(fetcher_run, "dotenv_path", lambda: dotenv)
+    levels = []
+    monkeypatch.setattr(fetcher_run.logging, "basicConfig", lambda **kwargs: levels.append(kwargs["level"]))
     seen = {}
 
     def collect() -> Dict[str, Any]:
         seen["var"] = os.environ.get("PILOT_RUN_TEST_VAR")
         return {"status": "success", "metadata": OK}
 
-    assert fetcher_run.run("out.json", collect, LOG) == 0
+    assert fetcher_run.run_fetcher("out.json", collect, LOG) == 0
+    assert levels == ["DEBUG"]
     assert seen["var"] == "from-dotenv"
