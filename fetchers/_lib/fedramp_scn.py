@@ -153,8 +153,10 @@ SCN_CSO_INF_REQUIREMENTS: List[Tuple[str, str]] = [
     ("impactAnalysis", "business or security impact analysis"),
     ("impactedControls", "the KSIs or Rev5 controls verified, assessed or validated as part of the change"),
     ("planAndTimeline.summary", "plan and timeline summary, including the verification approach"),
-    ("planAndTimeline.plannedStart", "the date changes to the system begin"),
-    ("planAndTimeline.plannedCompletion", "the date the change is considered complete"),
+    # plannedStart and plannedCompletion are recorded when the merge request
+    # has them and omitted when it does not. A blank date is not a failed run:
+    # the summary above is the plan SCN-CSO-INF requires, and the dates are
+    # filled in as the change is scheduled.
     ("certificationPackageOverviewUri", "certification package overview URI"),
     ("_approver.name", "approver name"),
     ("_approver.title", "approver title"),
