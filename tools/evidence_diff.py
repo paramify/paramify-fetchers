@@ -7,14 +7,18 @@ same exit" or what changed. A refactor should print no change; a fix should prin
 only the changes it means to make. Exits 1 if any run changed, so "no change" can
 be scripted.
 
-A run counts only if it really ran. A request the fake doesn't serve (`UNMODELED n` in the fake's
-last line), a run that crashed before the fake printed its last line (the fake couldn't start), and a
-fetcher missing at both refs (a mistyped name) each read the same at base and head, so any of them
-prints NOT COUNTED and fails the check.
+A run counts only if it really ran. A refused run, a request the fake doesn't serve (`UNMODELED n`
+in the fake's last line), more than one evidence file, a run that crashed before the fake printed its
+last line (the fake couldn't start, such as one without its SDK), and a fetcher missing at both refs
+(a mistyped name) each read the same at base and head, so any of them prints NOT COUNTED and fails
+the check.
 
 Usage: python tools/evidence_diff.py --base origin/main datadog/agent_hosts datadog/containers
+       python tools/evidence_diff.py --base origin/main --scenario happy --scenario list_403 azure/disk_encryption_status
 
-Only Datadog has a fake so far (tools/evidence_diff_datadog.py, which lists the scenarios).
+Fakes: Datadog (tools/evidence_diff_datadog.py) and Azure Resource Manager (tools/evidence_diff_azure.py);
+each lists its scenarios. A fake may also name opt-in scenarios that run only with --scenario (Azure's
+`sandbox`, a read-only run against a real subscription), env vars passed through to it, and keys to mask.
 
 What it can't see:
 - `.env`: every run sets PYTHON_DOTENV_DISABLED, so a change to how `.env` is found
@@ -48,36 +52,55 @@ TOOLS = Path(__file__).resolve().parent
 REPO = TOOLS.parent
 
 
-def _scenarios(fake: Path) -> List[str]:
-    """A fake's SCENARIOS, loaded by path so `python -I` (no script dir on sys.path) works."""
-    spec = importlib.util.spec_from_file_location(fake.stem, fake)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module.SCENARIOS
-
-
-FAKES = {"datadog": (TOOLS / "evidence_diff_datadog.py", _scenarios(TOOLS / "evidence_diff_datadog.py"))}
 VOLATILE = {"retrieved_at"}
+
+
+class Fake:
+    """A fake's file and settings, loaded by path so `python -I` (no script dir on sys.path) works."""
+
+    def __init__(self, path: Path) -> None:
+        spec = importlib.util.spec_from_file_location(path.stem, path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        self.path, self.scenarios = path, module.SCENARIOS
+        self.known = module.SCENARIOS + getattr(module, "EXTRA_SCENARIOS", [])
+        self.pass_env = getattr(module, "PASS_ENV", [])
+        self.required_env = getattr(module, "REQUIRED_ENV", [])  # for its opt-in scenarios
+        self.volatile = frozenset(VOLATILE | set(getattr(module, "VOLATILE", ())))
+
+
+FAKES = {"datadog": Fake(TOOLS / "evidence_diff_datadog.py"), "azure": Fake(TOOLS / "evidence_diff_azure.py")}
 ABSENT = "ABSENT (no fetcher.yaml)"
 SHOWN = 10  # changes printed per run; the count covers all of them
 
 
-def mask(obj: Any) -> Any:
+def mask(obj: Any, volatile: frozenset = frozenset(VOLATILE)) -> Any:
     if isinstance(obj, dict):
-        return {k: ("<time>" if k in VOLATILE else mask(v)) for k, v in obj.items()}
+        return {k: ("<time>" if k in volatile else mask(v, volatile)) for k, v in obj.items()}
     if isinstance(obj, list):
-        return [mask(v) for v in obj]
+        return [mask(v, volatile) for v in obj]
     return obj
+
+
+def evidence_files(out: Path, declared: str) -> List[Path]:
+    """The declared output, or else every per-target file named after it (`<stem>_<target>.json`)."""
+    path = out / declared
+    if path.exists():
+        return [path]
+    return sorted(out.glob(f"{Path(declared).stem}_*{Path(declared).suffix}"))
 
 
 def not_run(tail: str) -> Optional[str]:
     """Why a run doesn't count, or None."""
+    if tail.startswith("REFUSED"):
+        return "refused"
     if tail.startswith("CRASHED"):
         return "crashed"
     unmodeled = re.search(r"\bUNMODELED (\d+)", tail)
     if unmodeled and int(unmodeled.group(1)):
         return f"{unmodeled.group(1)} request(s) the fake doesn't serve"
-    return None
+    files = re.search(r"\bFILES (\d+)", tail)
+    return f"{files.group(1)} evidence files, and the check compares one" if files else None
 
 
 def cost(base_tail: str, head_tail: str) -> Optional[str]:
@@ -125,21 +148,23 @@ def checkout(ref: str, into: Path) -> Path:
 
 
 def run(tree: Path, fetcher: str, scenario: str) -> Tuple[str, Optional[Any], Optional[Any]]:
-    category = fetcher.split("/")[0]
-    fake, _ = FAKES[category]
+    fake = FAKES[fetcher.split("/")[0]]
     folder = tree / "fetchers" / fetcher
     if not (folder / "fetcher.yaml").exists():
         return ABSENT, None, None
     spec = yaml.safe_load((folder / "fetcher.yaml").read_text())
     with tempfile.TemporaryDirectory() as out:
         env = {"PATH": os.environ.get("PATH", ""), "HOME": out, "EVIDENCE_DIR": out,
-               "FETCHER_STATUS_FILE": f"{out}/status.json", "LOG_LEVEL": "CRITICAL", "PYTHON_DOTENV_DISABLED": "1"}
-        proc = subprocess.run([sys.executable, "-I", str(fake), str(folder / spec["runtime"]["entry"]), scenario],
+               "FETCHER_STATUS_FILE": f"{out}/status.json", "LOG_LEVEL": "CRITICAL", "PYTHON_DOTENV_DISABLED": "1",
+               **{k: os.environ[k] for k in fake.pass_env if k in os.environ}}
+        proc = subprocess.run([sys.executable, "-I", str(fake.path), str(folder / spec["runtime"]["entry"]), scenario],
                               env=env, cwd=out, capture_output=True, text=True, timeout=120)
         crash = (proc.stderr.strip().splitlines() or ["?"])[-1]
         tail = proc.stdout.strip().splitlines()[-1] if proc.stdout.strip() else f"CRASHED ({crash})"
-        evidence_path = Path(out) / spec["output"]["path"]
-        evidence = mask(json.loads(evidence_path.read_text())) if evidence_path.exists() else None
+        files = evidence_files(Path(out), spec["output"]["path"])
+        if len(files) > 1:
+            tail += f" FILES {len(files)}"
+        evidence = mask(json.loads(files[0].read_text()), fake.volatile) if len(files) == 1 else None
         status_path = Path(out) / "status.json"
         status = json.loads(status_path.read_text()) if status_path.exists() else None
         return tail, evidence, status
@@ -148,17 +173,27 @@ def run(tree: Path, fetcher: str, scenario: str) -> Tuple[str, Optional[Any], Op
 def main(argv: List[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--base", required=True, help="git ref to compare the working tree against")
+    parser.add_argument("--scenario", action="append", help="run only this scenario (repeatable); opt-in ones need it")
     parser.add_argument("fetchers", nargs="+", help="category/name, e.g. datadog/agent_hosts")
     args = parser.parse_args(argv)
     unsupported = [f for f in args.fetchers if f.split("/")[0] not in FAKES]
     if unsupported:
         parser.error(f"no fake for {unsupported}; fakes exist for {sorted(FAKES)}")
+    for fetcher in args.fetchers:
+        fake = FAKES[fetcher.split("/")[0]]
+        unknown = sorted(set(args.scenario or []) - set(fake.known))
+        if unknown:
+            parser.error(f"{fetcher}: no scenario {unknown}; known: {fake.known}")
+        opt_in = sorted(set(args.scenario or []) - set(fake.scenarios))
+        missing = [v for v in fake.required_env if not os.environ.get(v)]
+        if opt_in and missing:
+            parser.error(f"{fetcher}: {opt_in} needs {' and '.join(missing)} set")
 
     same = total = skipped = 0
     with tempfile.TemporaryDirectory() as tmp:
         base = checkout(args.base, Path(tmp))
         for fetcher in args.fetchers:
-            for scenario in FAKES[fetcher.split("/")[0]][1]:
+            for scenario in args.scenario or FAKES[fetcher.split("/")[0]].scenarios:
                 base_run, head_run = run(base, fetcher, scenario), run(REPO, fetcher, scenario)
                 changes = compare(base_run, head_run)
                 why = [f"{side} {reason}" for side, (tail, _, _) in (("base", base_run), ("head", head_run))
