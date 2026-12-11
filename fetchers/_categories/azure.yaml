@@ -78,6 +78,7 @@ requires:
     - azure-identity
     - azure-keyvault-keys
     - azure-keyvault-certificates
+    - azure-keyvault-secrets
     - azure-mgmt-apimanagement
     - azure-mgmt-appcontainers
     - azure-mgmt-authorization

@@ -538,6 +538,15 @@ schemas and the `paramify` CLI — not the internal code.
   needs at least one item moved out of review; both fail until `code_review_states` is set. The fetcher now also lists KSI-PIY-RSD. A few summary field descriptions are
   shorter, so the instructions stay under 20,000 characters.
 
+- **`azure_key_vault_key_rotation` 0.7.0: keys and secrets of vaults that refuse ARM come from the data plane.**
+  When a vault's network rules (a private endpoint or firewall) make ARM answer `ForbiddenByConnection` to
+  `keys.list()` or `secrets.list()`, the fetcher lists that vault's keys with `KeyClient.list_properties_of_keys()`
+  and its secrets with `SecretClient.list_properties_of_secrets()` instead: names, dates and expiry, never a secret's
+  value. Run it from inside the vault's network for this to work; if the data plane can't list them either, the run
+  fails and the counts read unknown, not 0. Keys listed this way have `key_type` and `key_size` null. Each vault
+  gains `management_plane_status`, `keys_source` and `secrets_source`, and the summary gains
+  `management_plane_forbidden_by_connection_vaults`. Adds the `azure-keyvault-secrets` dependency.
+
 - **`azure_devops_work_items` 0.6.0: change items' owners and dates, and an approval window for emergency changes.**
   `change_items_open`, `change_items_open_unassigned` and `change_items_overdue` do for every change item what the
   `tagged_items_*` fields do for security work. `emergency_approval_days` sets the days after an emergency item's first
