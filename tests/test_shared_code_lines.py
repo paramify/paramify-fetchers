@@ -4,8 +4,9 @@ Paramify gets only a fetcher's entry script, so an assessor learns from these
 lines that the entry isn't the whole script. A fetcher that lists them must list
 exactly the shared files tools/shared_code.py finds, under a heading written
 exactly `Shared code:` on its own line. A fetcher that reaches shared code without
-listing it must be in the frozen baseline; a new one can't be. The baseline
-shrinks as fetchers gain their lines.
+listing it must be in the frozen baseline; a new one can't be. The baseline only
+shrinks: a baselined fetcher that gains its lines must leave it, so deleting
+those lines later fails here too.
 
 Deleting or renaming a fetcher in the baseline changes the baseline too:
 test_baseline_names_real_fetchers fails until you regenerate it and update
@@ -20,7 +21,7 @@ from __future__ import annotations
 import hashlib
 import sys
 from pathlib import Path
-from typing import Dict, List, Set, Tuple
+from typing import List, Set, Tuple
 
 import pytest
 
@@ -39,19 +40,20 @@ def fetchers() -> List[Tuple[str, Path, str]]:
     return shared_code.fetchers()
 
 
-@pytest.fixture(scope="module")
-def reach(fetchers: List[Tuple[str, Path, str]]) -> Dict[str, Set[str]]:
+def test_shared_code_lines_match_what_each_entry_reaches(fetchers) -> None:
+    """Both tree-wide checks in one test, so the walk over every fetcher (about 4 s) runs
+    once per CI run: CI shards by test, and a shared fixture would walk again in each shard."""
+    assert hashlib.sha256(BASELINE.read_bytes()).hexdigest() == BASELINE_SHA256, "shared_code_baseline.txt is frozen"
     modules = shared_code.shared_modules()  # raises if two shared modules share a name
-    return {name: shared_code.relative(shared_code.reached(entry, modules)) for name, entry, _ in fetchers}
-
-
-def test_listed_shared_code_matches_what_the_entry_reaches(fetchers, reach) -> None:
+    reach = {name: shared_code.relative(shared_code.reached(entry, modules)) for name, entry, _ in fetchers}
     wrong = []
     for name, _entry, instructions in fetchers:
         listed = shared_code.listed(instructions)
         if listed is not None and listed != reach[name]:
             wrong.append(f"{name}: missing {sorted(reach[name] - listed)}, extra {sorted(listed - reach[name])}")
     assert not wrong, "Shared code: lines don't match (python tools/shared_code.py <dir> prints them):\n" + "\n".join(wrong)
+    new = sorted(set(shared_code.unlisted(fetchers, reach)) - set(BASELINE.read_text().split()))
+    assert not new, f"add a Shared code: section (python tools/shared_code.py fetchers/<name>): {new}"
 
 
 def test_a_shared_code_heading_is_written_exactly(fetchers) -> None:
@@ -60,11 +62,10 @@ def test_a_shared_code_heading_is_written_exactly(fetchers) -> None:
     assert not wrong, f"write the heading as `Shared code:` on its own line, links below it: {wrong}"
 
 
-def test_unlisted_shared_code_is_only_in_the_frozen_baseline(fetchers, reach) -> None:
-    assert hashlib.sha256(BASELINE.read_bytes()).hexdigest() == BASELINE_SHA256, "shared_code_baseline.txt is frozen"
-    baseline = set(BASELINE.read_text().split())
-    new = sorted(set(shared_code.unlisted(fetchers, reach)) - baseline)
-    assert not new, f"add a Shared code: section (python tools/shared_code.py fetchers/<name>): {new}"
+def test_baseline_only_shrinks(fetchers) -> None:
+    listed_now = sorted(name for name, _entry, instructions in fetchers
+                        if name in set(BASELINE.read_text().split()) and shared_code.listed(instructions) is not None)
+    assert not listed_now, f"now listed: regenerate the baseline and update BASELINE_SHA256: {listed_now}"
 
 
 def test_baseline_names_real_fetchers(fetchers) -> None:
@@ -75,6 +76,11 @@ def test_baseline_names_real_fetchers(fetchers) -> None:
 
 # --- the walk, on fetchers that use each mechanism ----------------------------------
 
+def _reach(fetchers: List[Tuple[str, Path, str]], name: str) -> Set[str]:
+    entry = next(e for n, e, _i in fetchers if n == name)
+    return shared_code.relative(shared_code.reached(entry))
+
+
 @pytest.mark.parametrize("fetcher, expected", [
     # Python imports, followed transitively (fetcher_run imports failure_rules and fetcher_status).
     ("datadog/agent_hosts", {"_lib/failure_rules.py", "_lib/fetcher_run.py", "_lib/fetcher_status.py",
@@ -82,12 +88,12 @@ def test_baseline_names_real_fetchers(fetchers) -> None:
     # bash `source`, followed into aws.sh, which sources status.sh.
     ("aws/s3_public_access_block", {"aws/_shared/aws.sh", "_lib/status.sh"}),
 ])
-def test_reach_follows_imports_and_source(reach, fetcher: str, expected: set) -> None:
-    assert reach[fetcher] == expected
+def test_reach_follows_imports_and_source(fetchers, fetcher: str, expected: set) -> None:
+    assert _reach(fetchers, fetcher) == expected
 
 
-def test_reach_includes_a_sibling_fetcher_loaded_by_name(reach) -> None:
-    assert "azure/resource_inventory/fetcher.py" in reach["azure/asset_inventory"]
+def test_reach_includes_a_sibling_fetcher_loaded_by_name(fetchers) -> None:
+    assert "azure/resource_inventory/fetcher.py" in _reach(fetchers, "azure/asset_inventory")
 
 
 @pytest.mark.parametrize("source, followed", [

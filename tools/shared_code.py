@@ -10,6 +10,10 @@ The walk follows, transitively:
     `from sibling_fetchers import load`, which runs fetchers/azure/<name>/fetcher.py;
   - bash `source` / `.` lines whose path runs through _shared/ or _lib/.
 
+It can't see a file loaded by path with importlib (`spec_from_file_location`).
+istio/encryption_coverage loads its own `_collector.py` that way, and that file
+imports _lib/fetcher_status.py, so the walk finds no shared code for it.
+
 Usage:
   python tools/shared_code.py fetchers/datadog/agent_hosts   # prints the Shared code: lines
   python tools/shared_code.py --unlisted                     # fetchers that reach shared code without listing it
