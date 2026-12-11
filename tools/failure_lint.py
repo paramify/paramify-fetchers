@@ -3,8 +3,9 @@
 The defect it targets: an `except` around an API call whose body only logs and
 then breaks, continues or returns nothing (`[]`, `{}`, `0`, `None`), so a
 failed call reads as "done" or "empty". A handler is fine when it raises, or
-records the failure first: a call to something named for failing, recording or
-reporting (`report_failure`, `record(...)`, `api_failures.append`), or an
+records the failure first: a call whose name is for failing, recording or
+reporting (`report_failure`, `self.record(...)`), a call on a ledger named for
+failures or errors (`api_failures.append`, `errors.append`), or an
 assignment to an attribute or key named for it (`records.error = e`,
 `result["partial_failure"] = True`). A plain local (`last_error = e`) is not
 recording unless the function reads it again after the handler, as a retry
@@ -40,7 +41,8 @@ _CATCH_ALL = {"bare", "Exception", "BaseException"}
 # (datetime.fromtimestamp raises it); only a request word that isn't OSError counts then.
 _PARSE_ERRORS = {"ValueError", "OverflowError", "TypeError", "KeyError"}
 _OS_WORDS = ("OSError", "IOError", "socket")
-_RECORDING_WORDS = ("fail", "record", "report", "error_result")
+_RECORDING_WORDS = ("fail", "record", "report", "error_result")  # in the called name
+_LEDGER_WORDS = ("fail", "error")  # in what it is called on: `records.extend(page)` is not a ledger
 _FLAG_WORDS = ("error", "fail", "partial")
 _LOGGERS = {"log", "logger", "logging", "LOG", "LOGGER", "_LOGGER", "_log"}
 
@@ -81,10 +83,10 @@ def _records(handler: ast.ExceptHandler, scope: ast.AST) -> bool:
                 owner = ast.unparse(func.value)
                 if owner in _LOGGERS:
                     continue
-                name = f"{owner}.{func.attr}".lower()
-            else:
-                name = ast.unparse(func).lower()
-            if any(w in name for w in _RECORDING_WORDS):
+                if any(w in func.attr.lower() for w in _RECORDING_WORDS) \
+                        or any(w in owner.lower() for w in _LEDGER_WORDS):
+                    return True
+            elif any(w in ast.unparse(func).lower() for w in _RECORDING_WORDS):
                 return True
         if isinstance(node, (ast.Assign, ast.AugAssign, ast.AnnAssign)):
             targets = node.targets if isinstance(node, ast.Assign) else [node.target]

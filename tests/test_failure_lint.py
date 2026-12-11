@@ -51,6 +51,8 @@ def _found(body: str, exc: str = "requests.exceptions.RequestException") -> list
     "return None",
     "print('failed')\ncontinue",
     "last_error = e\nbreak",  # a local nothing reads afterwards is not a record
+    "records.extend(page)\nbreak",  # named for records, but not a failure ledger
+    "self.records.append(row)\nreturn []",
 ])
 def test_flags_a_handler_that_leaves_silently(body: str) -> None:
     assert _found(body) == ["f.py::fetch::requests.exceptions.RequestException::1"]
@@ -59,6 +61,8 @@ def test_flags_a_handler_that_leaves_silently(body: str) -> None:
 @pytest.mark.parametrize("body", [
     "api_failures.append({'operation': 'list', 'message': str(e)})\nbreak",
     "self.api_failures.append({'endpoint': url})\nreturn []",
+    "errors.append(str(e))\nbreak",
+    "self.record_failure(url, e)\nreturn []",
     "report_failure(str(e), 'target_unreachable')\nreturn 1",
     "records.error = e\nbreak",
     "raise",
