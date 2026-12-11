@@ -681,6 +681,35 @@ schemas and the `paramify` CLI — not the internal code.
   the policy list unread, each network's coverage is null. Domain lists are counted, not copied. Takes
   `resource_exclusions`. Mapped to KSI-CNA-RNT and KSI-MLA-LET.
 
+- **Three new validators on `EVD-WIZ-ATTACK-SURFACE`, the first on any Wiz evidence set**, and the set now also
+  lists the shared `collection_succeeded` for its completeness check.
+  `wiz_attack_surface_no_findings_past_remediation_window` (configuration) requires
+  `analysis.open_past_window_by_severity` to hold no non-zero count, so no open Attack Surface Management finding
+  has outlived the remediation window for its severity. The windows are the fetcher's own `WIZ_SLA_*_DAYS` settings
+  and are written into the evidence as `remediation_windows_days`, so the threshold sits beside the verdict instead
+  of inside the regex. `wiz_attack_surface_remediation_tracking_present` (integrity) is its mandatory partner: a
+  violation count of zero cannot tell "nothing is overdue" from "the key is gone".
+  `wiz_attack_surface_finding_ages_readable` (integrity) is the second partner, asserting
+  `analysis.open_findings_without_age` is 0 so the ageing claim covers every open finding rather than only the
+  dateable ones. The set-level case file proves each partner is what catches its own drift.
+  A tenant with no exposed weaknesses passes all four, which is the right reading for a findings-style collector.
+  Nothing reads `payload.status`: `partial_or_empty` is written for any empty result, and the cases where an empty
+  result would be *suspect* — a missing `read:attack_surface` scope, an ASM root field absent from the tenant
+  schema, a null connection — are all recorded as api_failures by `wiz_client.graphql`, so they exit non-zero and
+  `collection_succeeded` already catches them. 26 behaviour cases across four files.
+
+### Fixed
+
+- **`wiz_attack_surface_findings` 0.1.1 no longer reports an undateable finding as one inside its remediation
+  window.** `slim()` reads `firstSeenAt` or `createdAt`; with neither available `age_days` was `None`, and
+  `summarize()` compared `(age_days or 0) > window`, so a finding nobody could date never counted as past its
+  window and `open_past_window_by_severity` stayed empty. The `PUBLISHED` fallback selection — the one used when the
+  tenant schema check cannot read the `AttackSurfaceFinding` type — requested neither field, so on that path *every*
+  finding was undateable and the summary read clean no matter how old the findings were. The fallback now requests
+  both fields, undateable open findings are excluded from the window comparison explicitly rather than by
+  coincidence, and they are counted in the new `analysis.open_findings_without_age`. Findings that *could* be dated
+  are still reported as overdue, so the fix flags the gap without discarding the measurement.
+
 ## [0.8.0-beta] - 2026-11-30
 ### Changed
 
