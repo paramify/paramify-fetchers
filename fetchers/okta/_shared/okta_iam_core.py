@@ -189,6 +189,10 @@ class OktaAPIClient:
         # as expected "feature unavailable" signals by callers below.
         # Wrappers can read this list at end-of-run to decide exit code.
         self.api_failures: List[Dict[str, Any]] = []
+        # GET /users/{id}/roles refused or rate-limited. Later lookups return
+        # empty without another request, and the refusal is not an api_failure:
+        # the rest of the evidence is still worth collecting.
+        self.roles_unreadable = False
 
     def check_endpoint_availability(self, endpoint: str, feature_name: str) -> bool:
         """Check if an endpoint is available and track the result."""
@@ -463,8 +467,66 @@ class OktaAPIClient:
         return self._paginated_get(f"/users/{user_id}/factors")
     
     def list_user_roles(self, user_id: str) -> List[Dict]:
-        """List admin roles assigned to a user."""
-        return self._paginated_get(f"/users/{user_id}/roles")
+        """List admin roles assigned to a user.
+
+        Reference: https://developer.okta.com/docs/api/openapi/okta-management/management/tag/RoleAssignment/
+
+        A 401, 403, or 429 is remembered. Later calls return [] without another
+        request, and the refusal is not an api_failure. A token that cannot
+        read roles still collects the rest of the evidence; a configured
+        super-admin list covers what this call cannot see. A 404 is that one
+        user, not a reason to stop reading roles for the others.
+        """
+        if self.roles_unreadable:
+            return []
+        results: List[Dict] = []
+        url = f"{self.api_base}/users/{user_id}/roles"
+        params: Optional[Dict] = {"limit": "200"}
+        for _page in range(10):
+            if not url:
+                break
+            try:
+                response = requests.get(url, headers=self.headers, params=params, timeout=30)
+            except requests.exceptions.RequestException as e:
+                self.api_failures.append({
+                    "endpoint": f"/users/{user_id}/roles",
+                    "type": type(e).__name__,
+                    "message": str(e),
+                })
+                print(f"    ⚠️ Request failed for /users/{user_id}/roles: {e}")
+                return results
+            if response.status_code in (401, 403, 429):
+                self.roles_unreadable = True
+                print(
+                    "    ⚠️ Assigned roles could not be read "
+                    f"(HTTP {response.status_code}). Further role lookups are skipped."
+                )
+                return []
+            if response.status_code == 404:
+                return results
+            try:
+                response.raise_for_status()
+            except requests.exceptions.RequestException as e:
+                self.api_failures.append({
+                    "endpoint": f"/users/{user_id}/roles",
+                    "type": type(e).__name__,
+                    "message": str(e),
+                })
+                print(f"    ⚠️ Request failed for /users/{user_id}/roles: {e}")
+                return results
+            data = response.json() if response.content else []
+            if isinstance(data, list):
+                results.extend(data)
+            elif isinstance(data, dict):
+                results.append(data)
+            url = None
+            params = None
+            link_header = response.headers.get("Link", "") if response.headers else ""
+            for link in link_header.split(","):
+                if 'rel="next"' in link:
+                    url = link.split(";")[0].strip("<> ")
+                    break
+        return results
 
     # --- Groups API ---
     # Reference: https://developer.okta.com/docs/api/openapi/okta-management/management/tag/Group/
@@ -1872,6 +1934,61 @@ class OktaIAMEvidenceFetcher:
                             "is_super_admin": True,
                             "admin_type": "SUPER_ADMIN"
                         })
+
+        # Method 1: standard role assignment. Group name and the allowlist do
+        # not see a SUPER_ADMIN role granted directly to the user.
+        print("      Method 1: Checking assigned standard roles...")
+
+        def mark_super_admin(user_obj: Dict, detection_method: str) -> None:
+            user_id = user_obj["id"]
+            profile = user_obj.get("profile", {})
+            if user_id in admin_user_ids:
+                for admin in admins:
+                    if admin["id"] != user_id:
+                        continue
+                    admin["is_super_admin"] = True
+                    admin["admin_type"] = "SUPER_ADMIN"
+                    current = admin.get("detection_method") or ""
+                    if detection_method not in current.split(" | "):
+                        admin["detection_method"] = (
+                            f"{current} | {detection_method}" if current else detection_method
+                        )
+                    break
+                return
+            admin_user_ids.add(user_id)
+            admins.append({
+                "id": user_id,
+                "login": profile.get("login"),
+                "email": profile.get("email"),
+                "name": f"{profile.get('firstName', '')} {profile.get('lastName', '')}".strip(),
+                "detection_method": detection_method,
+                "is_super_admin": True,
+                "admin_type": "SUPER_ADMIN",
+            })
+
+        role_super_admins = 0
+        for user in all_users:
+            if self.client.roles_unreadable:
+                break
+            roles = self.client.list_user_roles(user["id"])
+            if self.client.roles_unreadable:
+                break
+            if any(
+                (role.get("type") or "").upper() == "SUPER_ADMIN"
+                and (role.get("status") or "ACTIVE").upper() == "ACTIVE"
+                for role in roles
+            ):
+                login = user.get("profile", {}).get("login") or user.get("profile", {}).get("email")
+                print(f"        ✓ Assigned SUPER_ADMIN role: {login}")
+                mark_super_admin(user, "assigned_role")
+                role_super_admins += 1
+        if self.client.roles_unreadable:
+            print(
+                "        ⚠️ Assigned roles could not be read. Super Admins granted only "
+                "by role are missed unless listed in known_super_admins."
+            )
+        else:
+            print(f"        Found {role_super_admins} user(s) with an assigned SUPER_ADMIN role")
         
         # Method 1: Check admin groups (Okta Administrators, etc.)
         print("      Method 2: Checking admin groups...")
@@ -2198,7 +2315,9 @@ class OktaIAMEvidenceFetcher:
             email = user.get("profile", {}).get("email", "").lower()
             status = user.get("status", "unknown")
             is_admin = "✓ ADMIN" if user["id"] in admin_user_ids else ""
-            is_super = "⭐ SUPER ADMIN" if email in known_super_admin_emails or login in known_super_admin_emails else ""
+            is_super = "⭐ SUPER ADMIN" if any(
+                admin.get("id") == user["id"] and admin.get("is_super_admin") for admin in admins
+            ) else ""
             print(f"          - {login} ({status}) {is_admin} {is_super}")
         
         # Highlight the configured Super Admins
@@ -2221,7 +2340,8 @@ class OktaIAMEvidenceFetcher:
         print(f"\n      🔍 If Super Admins are missing, they may be:")
         print(f"        1. In a group not named 'Okta Administrators'")
         print(f"        2. Not assigned to the Okta Admin Console app")
-        print(f"        3. Check Okta Admin Console manually to verify admin assignments")
+        print(f"        3. Not assigned the standard SUPER_ADMIN role, and not listed in known_super_admins")
+        print(f"        4. Check Okta Admin Console manually to verify admin assignments")
 
         # 2. Group membership analysis
         print("  → Analyzing group memberships...")

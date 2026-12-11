@@ -1,5 +1,5 @@
 name: okta_least_privilege
-version: 0.1.0
+version: 0.2.0
 description: FedRAMP KSI-IAM-ELP evidence. Collects least privilege evidence from Okta.
 category: okta
 
@@ -27,7 +27,7 @@ config_schema:
     type: string
     default: ''
     env: OKTA_KNOWN_SUPER_ADMINS
-    description: Optional comma-separated Okta logins/emails to treat as Super Admins on top of the role, group, and app detection methods. For tenants that grant Super Admin outside a discoverable group. Empty by default.
+    description: Optional comma-separated Okta logins/emails to treat as Super Admins in addition to users with an assigned SUPER_ADMIN role. Empty by default.
 
 ksis:
   - KSI-IAM-ELP
