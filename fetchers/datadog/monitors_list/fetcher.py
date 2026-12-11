@@ -36,7 +36,7 @@ from datadog_paging import (  # noqa: E402
     paginate_page_number,
     with_paging_status,
 )
-from fetcher_run import run  # noqa: E402
+from fetcher_run import run_fetcher  # noqa: E402
 
 logger = logging.getLogger("datadog_monitors_list")
 
@@ -144,7 +144,7 @@ def get_monitors_list() -> Dict[str, Any]:
 
 
 def main() -> int:
-    return run("datadog_monitors_list.json", get_monitors_list, logger)
+    return run_fetcher("datadog_monitors_list.json", get_monitors_list, logger)
 
 
 if __name__ == "__main__":

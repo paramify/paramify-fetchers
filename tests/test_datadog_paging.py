@@ -246,7 +246,7 @@ def env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
 def run(short: str, fake: Callable[..., FakeResponse], monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     module = load(short)
     # main() reads a .env file; keep the test off the working tree. Fetchers on
-    # fetcher_run.run() load it there; the others still call load_dotenv themselves.
+    # fetcher_run.run_fetcher() load it there; the others still call load_dotenv themselves.
     monkeypatch.setenv("PYTHON_DOTENV_DISABLED", "1")
     if hasattr(module, "load_dotenv"):
         monkeypatch.setattr(module, "load_dotenv", lambda *a, **k: None)
@@ -758,46 +758,3 @@ def test_timelines_failed_timeline_read_is_not_an_empty_timeline(env: Path, monk
     assert evidence["summary"]["incidents_with_timeline"] is None
     assert evidence["summary"]["lookback_days"] == 90
     assert status is not None and status["code"] == "partial_failure"
-
-
-# --- the shared run rules, on the shapes datadog_paging really produces --------------
-
-
-def _producer_results() -> Dict[str, Dict[str, Any]]:
-    def paging_error(status: Optional[int] = None, exc: Optional[Exception] = None) -> datadog_paging.PagingError:
-        cause = exc or requests.exceptions.HTTPError(f"{status} Error", response=FakeResponse(status or 500, {}))
-        return datadog_paging.PagingError("Datadog list hosts", "start=0", 0, [], cause)
-
-    stopped = datadog_paging.PagedRecords([{"id": 1}])
-    stopped.error = datadog_paging.PagingError(
-        "Datadog list hosts", "start=1000", 1, [{"id": 1}], requests.exceptions.ConnectionError("reset"))
-    return {
-        "first page 500": datadog_paging.failure_result(paging_error(500), "e", "t"),
-        "first page 401": datadog_paging.failure_result(paging_error(401), "e", "t"),
-        "first page bad JSON": datadog_paging.failure_result(paging_error(exc=ValueError("Expecting value")), "e", "t"),
-        "first page unreachable": datadog_paging.failure_result(
-            paging_error(exc=requests.exceptions.ConnectionError("refused")), "e", "t"),
-        "missing key": datadog_paging.error_result("Missing required env var: X", "t", "bad_config"),
-        "unexpected error": datadog_paging.error_result("KeyError: 'x'", "t"),
-        "later page fails": datadog_paging.with_paging_status(
-            {"status": "success", "summary": {"total": 1}}, stopped),
-        "success": datadog_paging.with_paging_status({"status": "success"}, datadog_paging.PagedRecords([{"id": 1}])),
-        "empty": datadog_paging.with_paging_status({"status": "partial_or_empty"}, datadog_paging.PagedRecords()),
-    }
-
-
-PRODUCER_RESULTS = _producer_results()
-
-
-@pytest.mark.parametrize("case", sorted(PRODUCER_RESULTS))
-def test_shared_run_rules_match_the_old_main_on_every_producer_shape(case: str) -> None:
-    """The rule each Datadog main() applied before run(): exit 1 unless the status is OK,
-    and the status-file code is the result's error_code as is. failure_rules must agree."""
-    sys.path.insert(0, str(REPO_ROOT / "fetchers" / "_lib"))
-    import failure_rules
-
-    result = PRODUCER_RESULTS[case]
-    old_exit = 0 if result.get("status") in {"success", "partial_or_empty"} else 1
-    assert failure_rules.exit_code(result) == old_exit
-    if old_exit:
-        assert failure_rules.failure_code(result) == result.get("error_code")

@@ -39,7 +39,7 @@ from datadog_paging import (  # noqa: E402
     walk,
     with_paging_status,
 )
-from fetcher_run import run  # noqa: E402
+from fetcher_run import run_fetcher  # noqa: E402
 
 logger = logging.getLogger("datadog_containers")
 
@@ -183,7 +183,7 @@ def get_containers() -> Dict[str, Any]:
 
 
 def main() -> int:
-    return run("datadog_containers.json", get_containers, logger)
+    return run_fetcher("datadog_containers.json", get_containers, logger)
 
 
 if __name__ == "__main__":
