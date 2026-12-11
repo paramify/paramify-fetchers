@@ -1,0 +1,169 @@
+"""Find request-error handlers that end a fetch without recording a failure.
+
+The defect it targets: an `except` around an API call whose body only logs and
+then breaks, continues or returns nothing (`[]`, `{}`, `0`, `None`), so a
+failed call reads as "done" or "empty". A handler is fine when it raises, or
+records the failure first: a call whose name is for failing, recording or
+reporting (`report_failure`, `self.record(...)`), a call on a ledger named for
+failures or errors (`api_failures.append`, `errors.append`), or an
+assignment to an attribute or key named for it (`records.error = e`,
+`result["partial_failure"] = True`). A plain local (`last_error = e`) is not
+recording unless the function reads it again after the handler, as a retry
+loop does when it raises with the last error once the attempts run out; a read
+that only logs or prints it doesn't count.
+
+Every function is checked, including one defined inside an `if`, `try` or `with`.
+
+It reads syntax only, so it can't see:
+- a status-code branch (`if r.status_code == 403: return []`);
+- a handler that returns what it has so far (`return out`), which may be partial;
+- a handler that logs and falls through to the code after the try.
+Behaviour tests on a fake API catch those.
+
+Usage: python tools/failure_lint.py   # prints every finding, sorted; the baseline is this output
+"""
+
+from __future__ import annotations
+
+import ast
+import sys
+from pathlib import Path
+from typing import Iterator, List, Optional
+
+REPO = Path(__file__).resolve().parent.parent
+FETCHERS = REPO / "fetchers"
+
+# Exception names that mean "a request failed" (or catch everything).
+_REQUEST_WORDS = ("Request", "HTTP", "Http", "Client", "Azure", "Connection", "Timeout", "Api", "API", "URLError",
+                  "OSError", "IOError", "socket")
+_CATCH_ALL = {"bare", "Exception", "BaseException"}
+# A tuple with one of these is parsing a value, even when it also lists OSError
+# (datetime.fromtimestamp raises it); only a request word that isn't OSError counts then.
+_PARSE_ERRORS = {"ValueError", "OverflowError", "TypeError", "KeyError"}
+_OS_WORDS = ("OSError", "IOError", "socket")
+_RECORDING_WORDS = ("fail", "record", "report", "error_result")  # in the called name
+_LEDGER_WORDS = ("fail", "error")  # in what it is called on: `records.extend(page)` is not a ledger
+_FLAG_WORDS = ("error", "fail", "partial")
+_LOGGERS = {"log", "logger", "logging", "LOG", "LOGGER", "_LOGGER", "_log"}
+
+
+def _is_request_handler(handler: ast.ExceptHandler) -> bool:
+    text = ast.unparse(handler.type) if handler.type else "bare"
+    names = {n.strip() for n in text.strip("()").split(",")}
+    if names & _CATCH_ALL:
+        return True
+    words = _REQUEST_WORDS if not names & _PARSE_ERRORS else tuple(w for w in _REQUEST_WORDS if w not in _OS_WORDS)
+    return any(w in text for w in words)
+
+
+def _silent_exit(stmt: ast.stmt) -> bool:
+    if isinstance(stmt, (ast.Break, ast.Continue)):
+        return True
+    if not isinstance(stmt, ast.Return):
+        return False
+    v = stmt.value
+    if v is None:
+        return True
+    if isinstance(v, ast.Constant):
+        return v.value in (None, 0, False, "")
+    if isinstance(v, (ast.List, ast.Tuple, ast.Set)):
+        return not v.elts
+    if isinstance(v, ast.Dict):
+        return not v.keys
+    return False
+
+
+def _records(handler: ast.ExceptHandler, scope: ast.AST) -> bool:
+    for node in ast.walk(handler):
+        if isinstance(node, ast.Raise):
+            return True
+        if isinstance(node, ast.Call):
+            func = node.func
+            if isinstance(func, ast.Attribute):
+                owner = ast.unparse(func.value)
+                if owner in _LOGGERS:
+                    continue
+                if any(w in func.attr.lower() for w in _RECORDING_WORDS) \
+                        or any(w in owner.lower() for w in _LEDGER_WORDS):
+                    return True
+            elif any(w in ast.unparse(func).lower() for w in _RECORDING_WORDS):
+                return True
+        if isinstance(node, (ast.Assign, ast.AugAssign, ast.AnnAssign)):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            visible = [t for t in targets if isinstance(t, (ast.Attribute, ast.Subscript))]
+            if any(w in ast.unparse(t).lower() for t in visible for w in _FLAG_WORDS):
+                return True
+    return _keeps_error_for_later(handler, scope)
+
+
+def _is_log_call(node: ast.AST) -> bool:
+    if not isinstance(node, ast.Call):
+        return False
+    func = node.func
+    if isinstance(func, ast.Name):
+        return func.id == "print"
+    return isinstance(func, ast.Attribute) and ast.unparse(func.value) in _LOGGERS
+
+
+def _keeps_error_for_later(handler: ast.ExceptHandler, scope: ast.AST) -> bool:
+    """`last_error = e` in the handler, and the function reads `last_error` outside it,
+    other than in a log or print call."""
+    kept = {n.id for node in ast.walk(handler) if isinstance(node, ast.Assign)
+            for t in node.targets for n in ast.walk(t)
+            if isinstance(n, ast.Name) and any(w in n.id.lower() for w in _FLAG_WORDS)}
+    if not kept:
+        return False
+    ignored = {id(n) for n in ast.walk(handler)}
+    ignored |= {id(n) for call in ast.walk(scope) if _is_log_call(call) for n in ast.walk(call)}
+    return any(isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and n.id in kept and id(n) not in ignored
+               for n in ast.walk(scope))
+
+
+def findings_in(source: str, label: str) -> Iterator[str]:
+    """`label::function::exception::n` for each silent handler, n counting within the function."""
+    tree = ast.parse(source)
+
+    def visit(node: ast.AST, scope: str) -> Iterator[str]:
+        seen: dict = {}
+        nested: List[ast.AST] = []
+        for child in ast.iter_child_nodes(node):
+            for sub in _walk_same_scope(child, nested):
+                if isinstance(sub, ast.ExceptHandler) and _is_request_handler(sub) and sub.body \
+                        and _silent_exit(sub.body[-1]) and not _records(sub, node):
+                    kind = ast.unparse(sub.type) if sub.type else "bare"
+                    seen[kind] = seen.get(kind, 0) + 1
+                    yield f"{label}::{scope or '<module>'}::{kind}::{seen[kind]}"
+        for child in nested:
+            yield from visit(child, f"{scope}.{child.name}" if scope else child.name)
+
+    yield from visit(tree, "")
+
+
+def _walk_same_scope(node: ast.AST, nested: List[ast.AST]) -> Iterator[ast.AST]:
+    """ast.walk that stops at functions and classes, and collects them in `nested`
+    (at any depth: a def inside an `if` or `try` is collected too) for visit()."""
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+        nested.append(node)
+        return
+    if isinstance(node, ast.Lambda):
+        return
+    yield node
+    for child in ast.iter_child_nodes(node):
+        yield from _walk_same_scope(child, nested)
+
+
+def all_findings(root: Optional[Path] = None) -> List[str]:
+    root = root or FETCHERS
+    out: List[str] = []
+    for path in sorted(root.rglob("*.py")):
+        rel = path.relative_to(root)
+        if any(part.startswith("_template") or part == "__pycache__" for part in rel.parts):
+            continue
+        out.extend(findings_in(path.read_text(), str(rel)))
+    return out
+
+
+if __name__ == "__main__":
+    found = sorted(all_findings())
+    print("\n".join(found))
+    print(f"{len(found)} handler(s)", file=sys.stderr)
