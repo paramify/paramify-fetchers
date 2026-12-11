@@ -1,0 +1,21 @@
+key: azure_attack_simulation_no_overdue_training
+name: 'Attack Simulation Training: No Assigned Training Is Overdue'
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  At least one training is assigned and none is overdue (trainings_assigned is 1 or more and trainings_overdue
+  is 0), using the due dates Defender for Office 365 sets. Fails when any training is overdue, when none is
+  assigned, and when either field is null (training report not read). Does not show training content. Does not
+  check whether the collection run succeeded.
+regex: '"trainings_assigned":\s*[1-9]\d*,[\s\S]*?"trainings_overdue":\s*0\b'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+- regexOperation:
+    type: MATCH_COUNT
+  criteria: NOT_EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+evidence_sets:
+- EVD-AZURE-ATTACK-SIMULATION-TRAINING

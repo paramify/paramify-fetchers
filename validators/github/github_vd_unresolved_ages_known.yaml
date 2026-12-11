@@ -1,0 +1,20 @@
+key: github_vd_unresolved_ages_known
+name: 'GitHub: Every Unresolved Advisory Has a Known Age'
+type: AUTOMATED
+role: integrity
+source: community
+statement: >-
+  Every advisory awaiting resolution has a known creation time (unresolved_age_unknown is an empty list), so the
+  90-day check reads every waiting advisory. Fails when the token cannot see an advisory's history, and when the
+  field is missing or null. Does not check whether the collection run succeeded.
+regex: '"unresolved_age_unknown":\s*\[\s*\]'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+- regexOperation:
+    type: MATCH_COUNT
+  criteria: NOT_EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+evidence_sets:
+- EVD-GITHUB-VULNERABILITY-DISCLOSURE

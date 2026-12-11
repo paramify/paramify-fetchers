@@ -1,0 +1,21 @@
+key: azure_attack_simulations_read
+name: 'Attack Simulation Training: Simulations Were Read'
+type: AUTOMATED
+role: completeness
+source: community
+statement: >-
+  The tenant's attack simulations were read (simulation_list is read). Fails when the tenant has no Defender for
+  Office 365 Plan 2 (not_licensed), when the grant is missing (not_authorized) or the read failed (not_read), so
+  a tenant without simulations is never read as compliant. Does not show that a simulation ran. Does not check
+  whether the collection run succeeded.
+regex: '"simulation_list":\s*"read"'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+- regexOperation:
+    type: MATCH_COUNT
+  criteria: NOT_EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+evidence_sets:
+- EVD-AZURE-ATTACK-SIMULATION-TRAINING

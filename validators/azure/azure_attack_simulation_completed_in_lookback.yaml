@@ -1,0 +1,21 @@
+key: azure_attack_simulation_completed_in_lookback
+name: 'Attack Simulation Training: A Simulation Completed in the Lookback'
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  At least one phishing simulation completed in the lookback (simulations_completed_in_lookback is 1 or more).
+  The lookback is 92 days unless ATTACK_SIMULATION_LOOKBACK_DAYS sets it, so the default means at least one
+  simulation a quarter. Fails when none completed, and when the field is null (simulations not read). Does not
+  show how many users it reached. Does not check whether the collection run succeeded.
+regex: '"simulations_completed_in_lookback":\s*[1-9]\d*'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+- regexOperation:
+    type: MATCH_COUNT
+  criteria: NOT_EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+evidence_sets:
+- EVD-AZURE-ATTACK-SIMULATION-TRAINING
