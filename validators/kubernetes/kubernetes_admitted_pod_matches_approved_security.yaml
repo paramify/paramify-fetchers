@@ -1,0 +1,27 @@
+key: kubernetes_admitted_pod_matches_approved_security
+name: 'Kubernetes Pod: Admitted Security Settings Match the Approved Template'
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  The run's single admitted Pod and its approved Job template have equal
+  SHA-256 fingerprints for the versioned security projection. The producer
+  derives the fingerprints from the service account, host namespace settings,
+  container identities, security contexts and volume mount declarations. The
+  artifact retains both projections and binds the observed Pod to its owning
+  Job. Missing, malformed, duplicated or different fingerprints fail. This
+  supports the runtime workload portion of KSI-CNA-DFP for the observed Pod.
+  It relies on a qualified producer for the template provenance and canonical
+  fingerprints. It does not establish the effective IAM grants, network path,
+  admission policy coverage, or posture of other workloads.
+regex: '"pod_security_comparison"\s*:\s*\{\s*"format"\s*:\s*"admitted_pod_security_v1"\s*,\s*"approved_sha256"\s*:\s*"(?<approved_sha256>[0-9a-f]{64})"\s*,\s*"admitted_sha256"\s*:\s*"(?<admitted_sha256>[0-9a-f]{64})"\s*\}'
+rules_summary: MATCH_COUNT EQUALS 1; MATCH_GROUP[1] EQUALS MATCH_GROUP[2]
+validation_rules:
+  - regexOperation: {type: MATCH_COUNT}
+    criteria: EQUALS
+    value: {type: CUSTOM_TEXT, customText: '1'}
+  - regexOperation: {type: MATCH_GROUP, groupNumber: 1}
+    criteria: EQUALS
+    value: {type: MATCH_GROUP, groupNumber: 2}
+evidence_sets:
+  - EVD-KUBERNETES-ADMITTED-POD-SECURITY
