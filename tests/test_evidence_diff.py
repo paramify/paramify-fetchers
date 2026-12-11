@@ -105,3 +105,68 @@ def test_fake_first_page_429_and_later_page_429():
     assert first("GET", url, params={"start": 0, "count": 1000}).status_code == 429
     assert later("GET", url, params={"start": 0, "count": 1000}).status_code == 200
     assert later("GET", url, params={"start": 1000, "count": 1000}).status_code == 429
+
+
+@pytest.mark.parametrize("tail, reason", [
+    ("EXIT 0 REQUESTS 3 WAITED 0s UNMODELED 0", None),
+    ("EXIT 0 REQUESTS 3 WAITED 0s", None),
+    ("EXIT 1 (traceback: ValueError) REQUESTS 1 WAITED 0s UNMODELED 0", None),
+    (evidence_diff.ABSENT, None),
+    ("EXIT 0 REQUESTS 3 WAITED 0s UNMODELED 2", "2 request(s) the fake doesn't serve"),
+])
+def test_not_run_names_why_a_run_does_not_count(tail, reason):
+    assert evidence_diff.not_run(tail) == reason
+
+
+def test_main_fails_identical_datadog_runs_with_an_unmodeled_request(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(evidence_diff, "checkout", lambda ref, into: tmp_path)
+    monkeypatch.setattr(evidence_diff, "run", lambda tree, fetcher, scenario: (
+        "EXIT 1 REQUESTS 1 WAITED 0s UNMODELED 1", None, None))
+    assert evidence_diff.main(["--base", "HEAD", "datadog/monitors_list"]) == 1
+    out = capsys.readouterr().out
+    runs = len(fake.SCENARIOS)
+    assert "NOT COUNTED (base 1 request(s) the fake doesn't serve; head 1 request(s)" in out
+    assert f"0 of {runs} runs unchanged" in out and f"{runs} not counted" in out
+
+
+def test_fake_counts_a_path_it_does_not_serve():
+    calls: dict = {"n": 0, "unmodeled": 0}
+    with pytest.raises(AssertionError, match="doesn't serve GET"):
+        fake.fake_datadog("happy", calls)("GET", "https://api.example.invalid/api/v1/nosuch")
+    assert calls["unmodeled"] == 1
+
+
+@pytest.mark.parametrize("body", ["try:\n    get()\nexcept Exception:\n    pass\n", "get()\n"],
+                         ids=["swallowed", "uncaught"])
+def test_run_reports_unmodeled_whether_or_not_the_fetcher_catches_it(tmp_path, body):
+    folder = tmp_path / "fetchers" / "datadog" / "probe"
+    folder.mkdir(parents=True)
+    (folder / "fetcher.yaml").write_text("runtime: {entry: fetcher.py}\noutput: {path: datadog_probe.json}\n")
+    (folder / "fetcher.py").write_text(
+        "import requests\n\n\ndef get():\n    requests.get('https://api.example.invalid/api/v1/nosuch')\n\n\n" + body)
+    tail, evidence, _ = evidence_diff.run(tmp_path, "datadog/probe", "happy")
+    assert tail.endswith("UNMODELED 1") and evidence is None
+    assert evidence_diff.not_run(tail) == "1 request(s) the fake doesn't serve"
+
+
+@pytest.mark.parametrize("base, head, moved", [
+    ("EXIT 0 REQUESTS 4 WAITED 0s UNMODELED 0", "EXIT 0 REQUESTS 3 WAITED 2s UNMODELED 0",
+     "requests 4 -> 3, waited 0s -> 2s"),
+    ("EXIT 0 REQUESTS 4 WAITED 0s UNMODELED 0", "EXIT 1 REQUESTS 4 WAITED 6s UNMODELED 0", "waited 0s -> 6s"),
+    ("EXIT 0 REQUESTS 4 WAITED 0s UNMODELED 0", "EXIT 0 REQUESTS 4 WAITED 0s UNMODELED 0", None),
+    (evidence_diff.ABSENT, "EXIT 0 REQUESTS 4 WAITED 0s UNMODELED 0", None),
+])
+def test_cost_names_the_requests_and_waits_that_moved(base, head, moved):
+    assert evidence_diff.cost(base, head) == moved
+
+
+def test_main_prints_an_info_line_that_does_not_change_the_verdict(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(evidence_diff, "checkout", lambda ref, into: tmp_path)
+    monkeypatch.setattr(evidence_diff, "run", lambda tree, fetcher, scenario: (
+        f"EXIT 0 REQUESTS {4 if tree == tmp_path else 3} WAITED {0 if tree == tmp_path else 2}s UNMODELED 0",
+        {"n": 1}, None))
+    assert evidence_diff.main(["--base", "HEAD", "datadog/monitors_list"]) == 0
+    out = capsys.readouterr().out
+    runs = len(fake.SCENARIOS)
+    assert out.count("    (info) requests 4 -> 3, waited 0s -> 2s; not compared") == runs
+    assert f"{runs} of {runs} runs unchanged" in out and "not counted" not in out
