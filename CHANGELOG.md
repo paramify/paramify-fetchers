@@ -18,7 +18,8 @@ schemas and the `paramify` CLI — not the internal code.
   and `unknown`. With `AZURE_TARGET_SUBSCRIPTION_ONLY=true` the evidence gains `results.read_scope`. A value other
   than `true` or `false` now stops the run before any read, with no evidence file (exit 1 as before). The credential
   is the az CLI login that holds the target subscription, then the default chain. `.env` is read from the working
-  directory and the repo root.
+  directory and the repo root. Each version moves because the fetcher's own files changed how it collects, and by a
+  patch because no verdict changed.
 
 - **`paramify issues upload` waits on every assessment's job at once.** Reports for every assessment are sent and their
   processing jobs queued first, then all the jobs are polled together. A run that sends to several assessments waits as
