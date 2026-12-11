@@ -1,5 +1,5 @@
 name: datadog_containers
-version: 0.1.0
+version: 0.2.0
 description: Retrieves real-time inventory of all running containers across the organization, including image, state, host, and Kubernetes metadata.
 category: datadog
 
