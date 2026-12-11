@@ -8,8 +8,10 @@ only the changes it means to make. Exits 1 if any run changed, so "no change" ca
 be scripted.
 
 A run counts only if it really ran. A refused run, a request the fake doesn't serve (`UNMODELED n`
-in the fake's last line) or more than one evidence file reads the same at base and head, so any of
-them prints NOT COUNTED and fails the check.
+in the fake's last line), more than one evidence file, a run that crashed before the fake printed its
+last line (the fake couldn't start, such as one without its SDK), and a fetcher missing at both refs
+(a mistyped name) each read the same at base and head, so any of them prints NOT COUNTED and fails
+the check.
 
 Usage: python tools/evidence_diff.py --base origin/main datadog/agent_hosts datadog/containers
        python tools/evidence_diff.py --base origin/main --scenario happy --scenario list_403 azure/disk_encryption_status
@@ -92,6 +94,8 @@ def not_run(tail: str) -> Optional[str]:
     """Why a run doesn't count, or None."""
     if tail.startswith("REFUSED"):
         return "refused"
+    if tail.startswith("CRASHED"):
+        return "crashed"
     unmodeled = re.search(r"\bUNMODELED (\d+)", tail)
     if unmodeled and int(unmodeled.group(1)):
         return f"{unmodeled.group(1)} request(s) the fake doesn't serve"
@@ -194,6 +198,8 @@ def main(argv: List[str]) -> int:
                 changes = compare(base_run, head_run)
                 why = [f"{side} {reason}" for side, (tail, _, _) in (("base", base_run), ("head", head_run))
                        for reason in [not_run(tail)] if reason]
+                if base_run[0] == head_run[0] == ABSENT:
+                    why.append("no fetcher.yaml at either ref")
                 total += 1
                 skipped += bool(why)
                 same += not changes and not why

@@ -1,0 +1,50 @@
+name: servicenow_rro
+version: 0.1.0
+description: Pulls RRO recovery targets and RTO/RPO review records from a ServiceNow scripted REST API and writes both responses as a single combined JSON artifact.
+category: servicenow
+
+supports_targets: false
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: servicenow_rro.json
+
+secrets:
+  - name: username
+    env: SERVICENOW_USERNAME
+    description: ServiceNow username for basic auth.
+  - name: password
+    env: SERVICENOW_PASSWORD
+    description: ServiceNow password for basic auth.
+  - name: targets_api_url
+    env: SERVICENOW_RRO_TARGETS_API_URL
+    description: >-
+      Full URL of the RRO targets endpoint. Example:
+      https://<instance>.servicenowservices.com/api/<scope>/rro/targets
+  - name: reviews_api_url
+    env: SERVICENOW_RRO_REVIEWS_API_URL
+    description: >-
+      Full URL of the RRO reviews endpoint. Example:
+      https://<instance>.servicenowservices.com/api/<scope>/rro/reviews
+
+ksis:
+  - KSI-RPL-RRO
+  - KSI-RPL-TRC
+
+evidence_set:
+  reference_id: EVD-SERVICENOW-RRO
+  name: ServiceNow RRO Recovery Targets and Reviews
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/servicenow/rro/fetcher.py
+
+    Access: Network access to the ServiceNow instance and a user with read access to the RRO scripted REST API scope (<scope>). Credentials are sent as HTTP basic auth; Accept: application/json is sent on every request to prevent ServiceNow returning XML instead of JSON.
+
+    Commands Executed:
+    - GET SERVICENOW_RRO_TARGETS_API_URL — retrieves every active recovery target: RTO/RPO goals, criticality tier, approver and approval date, BIA dates, backup policy coverage, mapped controls, and governing policy (document, section, version)
+    - GET SERVICENOW_RRO_REVIEWS_API_URL — retrieves RTO/RPO reviews (annual, contingency test, event-triggered) with check results, alignment outcome, sign-off, and for contingency test reviews the measured test timeline (RTO, RPO, WRT, outage, integrity verified)
+
+    Output: servicenow_rro.json — combined JSON with metadata (partial_failure, api_failures), a targets key holding the /targets response, and a reviews key holding the /reviews response.

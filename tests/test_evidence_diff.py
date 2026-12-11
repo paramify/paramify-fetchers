@@ -132,6 +132,7 @@ def test_evidence_files_finds_every_per_target_file(tmp_path):
     ("REFUSED sandbox needs AZURE_CONFIG_DIR", "refused"),
     ("EXIT 0 REQUESTS 3 WAITED 0s UNMODELED 2", "2 request(s) the fake doesn't serve"),
     ("EXIT 0 REQUESTS 3 WAITED 0s UNMODELED 0 FILES 2", "2 evidence files, and the check compares one"),
+    ("CRASHED (ModuleNotFoundError: No module named 'azure')", "crashed"),
 ])
 def test_not_run_names_why_a_run_does_not_count(tail, reason):
     assert evidence_diff.not_run(tail) == reason
@@ -223,6 +224,7 @@ def test_azure_sandbox_refuses_without_a_private_profile_and_subscription(monkey
     assert capsys.readouterr().out.startswith("REFUSED sandbox needs AZURE_CONFIG_DIR")
 
 
+
 def test_main_fails_identical_datadog_runs_with_an_unmodeled_request(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(evidence_diff, "checkout", lambda ref, into: tmp_path)
     monkeypatch.setattr(evidence_diff, "run", lambda tree, fetcher, scenario: (
@@ -275,3 +277,43 @@ def test_main_prints_an_info_line_that_does_not_change_the_verdict(monkeypatch, 
     runs = len(fake.SCENARIOS)
     assert out.count("    (info) requests 4 -> 3, waited 0s -> 2s; not compared") == runs
     assert f"{runs} of {runs} runs unchanged" in out and "not counted" not in out
+
+
+def test_a_fake_that_cannot_start_is_not_counted(monkeypatch, tmp_path, capsys):
+    """As a fake does without its SDK (the Azure fake without `azure.identity`): it dies before it
+    prints its last line, at base and head alike, and that must not read as unchanged."""
+    folder = tmp_path / "fetchers" / "datadog" / "probe"
+    folder.mkdir(parents=True)
+    (folder / "fetcher.yaml").write_text("runtime: {entry: fetcher.py}\noutput: {path: datadog_probe.json}\n")
+    (folder / "fetcher.py").write_text("")
+    broken = tmp_path / "fake_without_its_sdk.py"
+    broken.write_text('SCENARIOS = ["happy"]\n'  # loads as a fake; dies only when it runs a fetcher
+                      'if __name__ == "__main__":\n    raise ModuleNotFoundError("No module named \'azure\'")\n')
+    monkeypatch.setitem(evidence_diff.FAKES, "datadog", evidence_diff.Fake(broken))
+    monkeypatch.setattr(evidence_diff, "checkout", lambda ref, into: tmp_path)
+    monkeypatch.setattr(evidence_diff, "REPO", tmp_path)
+    assert evidence_diff.main(["--base", "HEAD", "datadog/probe"]) == 1
+    out = capsys.readouterr().out
+    assert "NOT COUNTED (base crashed; head crashed)" in out and "[base CRASHED (ModuleNotFoundError" in out
+    assert "0 of 1 runs unchanged" in out and "1 not counted" in out
+
+
+def test_a_fetcher_missing_at_both_refs_is_not_counted(monkeypatch, tmp_path, capsys):
+    """A mistyped name is ABSENT at base and head alike."""
+    monkeypatch.setattr(evidence_diff, "checkout", lambda ref, into: tmp_path)
+    monkeypatch.setattr(evidence_diff, "REPO", tmp_path)
+    assert evidence_diff.main(["--base", "HEAD", "datadog/agent_host"]) == 1
+    out = capsys.readouterr().out
+    runs = len(fake.SCENARIOS)
+    assert out.count("NOT COUNTED (no fetcher.yaml at either ref)") == runs
+    assert f"0 of {runs} runs unchanged" in out and f"{runs} not counted" in out
+
+
+def test_a_fetcher_new_at_head_is_a_change_not_a_skip(monkeypatch, tmp_path, capsys):
+    head = ("EXIT 0 REQUESTS 1 WAITED 0s UNMODELED 0", {"n": 1}, None)
+    monkeypatch.setattr(evidence_diff, "checkout", lambda ref, into: tmp_path)
+    monkeypatch.setattr(evidence_diff, "run", lambda tree, fetcher, scenario: (
+        (evidence_diff.ABSENT, None, None) if tree == tmp_path else head))
+    assert evidence_diff.main(["--base", "HEAD", "datadog/monitors_list"]) == 1
+    out = capsys.readouterr().out
+    assert "NOT COUNTED" not in out and "datadog/monitors_list / happy: 1 change(s)" in out
