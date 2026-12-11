@@ -218,11 +218,13 @@ FedRAMP's JSON schema requires exactly three properties:
 else — impacted controls, planned dates, customer impact, the approver — is
 optional to the validator.
 
-SCN-CSO-INF asks for all of it. So a notification can validate perfectly and
-still tell a reviewer nothing about which controls the change touches, when it
-happens, or who signed it off. That document passes automated validation and
-fails review, which is the worst of both: it looks green right up until it
-doesn't.
+SCN-CSO-INF asks for the substance of the change. So a notification can
+validate perfectly and still tell a reviewer nothing about which controls the
+change touches or who signed it off. That document passes automated validation
+and fails review, which is the worst of both: it looks green right up until it
+doesn't. Planned start and completion are the exception: they are written when
+the merge request has them and left blank when it does not, and a blank date
+does not fail the run.
 
 Each notification therefore carries a `completeness` block naming exactly what
 SCN-CSO-INF wants and didn't get:
@@ -233,8 +235,6 @@ SCN-CSO-INF wants and didn't get:
   "missing": [
     {"field": "impactedControls",
      "requirement": "the KSIs or Rev5 controls verified, assessed or validated as part of the change"},
-    {"field": "planAndTimeline.plannedStart",
-     "requirement": "the date changes to the system begin"},
     {"field": "approver.name", "requirement": "approver name"}
   ]
 }
