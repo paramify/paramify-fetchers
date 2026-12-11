@@ -1,5 +1,5 @@
 name: azure_disk_encryption_status
-version: 0.4.0
+version: 0.4.1
 description: >-
   Shows which key encrypts each managed disk at rest, whether Azure Disk Encryption is on, whether the disk is attached, and how exposed its export path is.
 category: azure
@@ -94,6 +94,17 @@ evidence_set:
   name: Azure Managed Disk Encryption
   instructions: |
     Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/disk_encryption_status/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/_shared/azure_rest.py — run_subscription: picks the subscription and credential, writes the evidence file, sets the exit code and status file
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/_shared/azure_common.py — the failure list every read records into, provider registration, the evidence payload, and the failure reason and code
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/_shared/resource_exclusions.py — resource_exclusions and resource_inclusions: which disks are in scope
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/_shared/scope_exclusions.py — how a pattern is parsed and how an excluded item is listed
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/_shared/tag_index.py — each resource's tags, read only when a tag: pattern needs them
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/_shared/resource_graph.py — the Resource Graph paging behind tag_index
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/_shared/read_boundaries.py — the optional strict read scope (AZURE_TARGET_SUBSCRIPTION_ONLY)
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/_shared/entra_graph.py — the Microsoft Graph host; imported by azure_rest, not called here
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
 
     Access: Reader on the subscription. Key material is never read: only the Key Vault that holds a disk's Azure Disk Encryption keys is recorded, not the key or secret addresses.
 

@@ -510,6 +510,7 @@ MAX_FIELD_LINE_CHARS = 800
 FIELD_LINE = re.compile(r"^- (\S+) — \S")
 BREAKDOWN_LINE = re.compile(r"^  - \S+ \(\S.*\)$")
 COMMAND_LINE = re.compile(r"^- \S.* — \S")
+SHARED_CODE_LINE = re.compile(r"^- https://github\.com/paramify/paramify-fetchers/blob/main/fetchers/\S+ — \S")
 
 
 CHECKED_YAMLS = [y for y in FETCHER_YAMLS if _short(y) not in TEXT_FORMAT_PENDING]
@@ -542,6 +543,10 @@ def _text_format_problems(yaml_path: Path, spec: dict) -> list[str]:
     problems += [f"summary field line has {len(ln)} characters; at most {MAX_FIELD_LINE_CHARS}: {ln[:40]!r}"
                  for ln in text.splitlines() if FIELD_LINE.match(ln) and len(ln) > MAX_FIELD_LINE_CHARS]
     blocks = [b.split("\n") for b in text.strip("\n").split("\n\n")]
+    if len(blocks) > 1 and blocks[1][0] == "Shared code:":  # optional, right after Script
+        shared = blocks.pop(1)
+        if len(shared) < 2 or any(not SHARED_CODE_LINE.match(ln) for ln in shared[1:]):
+            problems.append("each Shared code line must read '- <GitHub link to a file under fetchers/> — <what it does>'")
     labels = [b[0] for b in blocks]
     if labels[0] != _script_line(yaml_path, spec):
         problems.append(f"instructions do not open with {_script_line(yaml_path, spec)!r} on a line of its own")
@@ -589,6 +594,15 @@ def _text_format_problems(yaml_path: Path, spec: dict) -> list[str]:
 
 
 BASELINE_SHA256 = "92d09c675c741fc09b56bb09fc95c4838103d2e74c3aa46417aebbbea02442b1"
+
+
+def test_text_format_takes_an_optional_shared_code_block_after_script() -> None:
+    path = REPO_ROOT / "fetchers/azure/disk_encryption_status/fetcher.yaml"
+    spec = load_yaml(path)
+    text = spec["evidence_set"]["instructions"]
+    assert "\n\nShared code:\n" in text and not _text_format_problems(path, spec)
+    spec["evidence_set"]["instructions"] = text.replace(" — run_subscription", " run_subscription", 1)
+    assert any("Shared code line" in p for p in _text_format_problems(path, spec))
 
 
 def test_text_format_pending_names_real_fetchers_within_the_baseline() -> None:
