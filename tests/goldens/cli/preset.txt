@@ -6,6 +6,6 @@ Inventory pipeline for EVD-SOPHOS-ENDPOINT-INVENTORY  (attach it to this set, no
   Data path         payload.data
   Unique ID         unique_asset_identifier   (scheme: sophos-endpoint-id)
   Parent component  derive from asset_type. The asset_type values need a run (run the fetcher first)
-  Evidence set      approval must be automatic; attach no validators
+  Evidence set      approval must be automatic
   Linked fetchers   none in the catalog use sophos-endpoint-id
 --- stderr

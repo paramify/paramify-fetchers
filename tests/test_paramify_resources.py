@@ -55,12 +55,16 @@ def test_channels_carry_their_owners_username(fake, res):
 
 @pytest.mark.parametrize("raw, owner", [
     ({"owner": {"type": "user", "username": "Owner A", "email": "a@example.test"}}, "Owner A"),
+    ({"owner": {"type": "team", "name": "GRC"}}, "GRC"),
+    ({"owner": {"type": "user", "username": "Owner A", "name": "Display"}}, "Owner A"),
     ({}, None),
     ({"owner": None}, None),
     ({"owner": "Owner A"}, None),
     ({"owner": {"type": "user", "email": "a@example.test"}}, None),
     ({"owner": {"type": "user", "username": ""}}, None),
-], ids=["present", "missing", "null", "not-a-dict", "no-username", "blank-username"])
+    ({"owner": {"type": "team", "name": ""}}, None),
+], ids=["user", "team", "user-wins-over-name", "missing", "null", "not-a-dict",
+        "no-username", "blank-username", "blank-team-name"])
 def test_channel_owner_is_parsed_defensively(raw, owner):
     from framework.paramify.resources import _channel
 

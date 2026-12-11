@@ -122,7 +122,7 @@ def test_no_registry_validator_targets_a_pipeline_set():
 def test_a_validator_on_a_pipeline_set_is_a_conflict():
     v = Validator(key="k", name="K", type="AUTOMATED", statement="s", evidence_sets=["EVD-X-INVENTORY"])
     [msg] = pipeline_conflicts([v], {"x_inventory": fake_inventory_fetcher("EVD-X-INVENTORY")})
-    assert "k" in msg and "EVD-X-INVENTORY" in msg and "never approve" in msg
+    assert "k" in msg and "EVD-X-INVENTORY" in msg and "not associated" in msg
 
 
 def test_manifest_scope_leaves_out_pipeline_sets():
@@ -153,7 +153,7 @@ def test_validate_refuses_a_validator_on_a_pipeline_set(monkeypatch):
     v = Validator(key="k", name="K", type="AUTOMATED", statement="s", evidence_sets=["EVD-X-INVENTORY"])
     monkeypatch.setattr("framework.validators.discover_validators", lambda root: {"k": v})
     errs = api.validate(manifest_using("x_inventory"), REPO_ROOT, fetchers=fetchers)
-    assert any("never approve" in e for e in errs)
+    assert any("not associated" in e for e in errs)
 
 
 def test_collect_validators_drops_pipeline_sets_from_explicit_reference_ids(monkeypatch):

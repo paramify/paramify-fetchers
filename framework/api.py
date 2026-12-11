@@ -1592,8 +1592,9 @@ def validate(manifest: dict, root: Path, fetchers=None, platforms=None, *, struc
                        for setting in ("delivery", "no_request") if paramify.get(setting) == "direct"]
 
     errors += [f"platforms.{cat}.config: {problem} (for {', '.join(uses)})" for (cat, problem), uses in shared.items()]
-    # Validators on a pipeline set mean the batch never approves, so the pipeline never runs.
-    # Only manifests with a pipeline entry pay for loading the registry.
+    # A registry validator is not associated with a pipeline set. A validator already
+    # attached in the app does not refuse the upload. Only manifests with a pipeline
+    # entry pay for loading the registry.
     if any(e.use in fetchers and fetchers[e.use].is_pipeline for e in parsed.entries):
         try:
             scoped = select_validators(discover_validators(root).values(),
@@ -3162,7 +3163,7 @@ def render_preset_sheet(sheet: Dict[str, Any]) -> str:
             rows.append(("Parent component", f"derive from asset_type. Values in the last run:\n{' ' * 22}{counts}"))
     else:
         rows.append(("Asset ID field", f"{sheet['asset_id_field']}   (scheme: {sheet['id_scheme']})"))
-    rows.append(("Evidence set", "approval must be automatic; attach no validators"))
+    rows.append(("Evidence set", "approval must be automatic"))
     linked = ", ".join(sheet["linked"]) if sheet["linked"] else f"none in the catalog use {sheet['id_scheme']}"
     rows.append(("Linked fetchers", linked))
     head = f"{sheet['type'].capitalize()} pipeline for {ref}  (attach it to this set, not a new one)"
