@@ -1,0 +1,198 @@
+"""Golden (characterization) check: does a change alter a fetcher's evidence?
+
+Runs each fetcher twice, as it is at a base git ref and as it is in the working tree,
+against the same fake API in each scenario. It diffs the evidence file (with
+`retrieved_at` masked), the exit code and the status file, and prints "same evidence,
+same exit" or what changed. A refactor should print no change; a fix should print
+only the changes it means to make. Exits 1 if any run changed, so "no change" can
+be scripted.
+
+A run counts only if it really ran. A request the fake doesn't serve (`UNMODELED n` in the fake's
+last line), a run that crashed before the fake printed its last line (the fake couldn't start), and a
+fetcher missing at both refs (a mistyped name) each read the same at base and head, so any of them
+prints NOT COUNTED and fails the check.
+
+Usage: python tools/evidence_diff.py --base origin/main datadog/agent_hosts datadog/containers
+
+Only Datadog has a fake so far (tools/evidence_diff_datadog.py, which lists the scenarios).
+
+What it can't see:
+- `.env`: every run sets PYTHON_DOTENV_DISABLED, so a change to how `.env` is found
+  or when it is read prints no change.
+- Log output and log levels: LOG_LEVEL is CRITICAL and logs aren't compared.
+- Request counts and retry waits: printed after each run, never compared. When base
+  and head differ, an `(info)` line under the run says so. The fake answers sleeps at
+  once, so a change to how long a 429 waits prints no change.
+- Anything the fake doesn't model: other endpoints, other status codes, other
+  headers, slow responses.
+"""
+
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import io
+import json
+import os
+import re
+import subprocess
+import sys
+import tarfile
+import tempfile
+from pathlib import Path
+from typing import Any, List, Optional, Tuple
+
+import yaml
+
+TOOLS = Path(__file__).resolve().parent
+REPO = TOOLS.parent
+
+
+def _scenarios(fake: Path) -> List[str]:
+    """A fake's SCENARIOS, loaded by path so `python -I` (no script dir on sys.path) works."""
+    spec = importlib.util.spec_from_file_location(fake.stem, fake)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.SCENARIOS
+
+
+FAKES = {"datadog": (TOOLS / "evidence_diff_datadog.py", _scenarios(TOOLS / "evidence_diff_datadog.py"))}
+VOLATILE = {"retrieved_at"}
+ABSENT = "ABSENT (no fetcher.yaml)"
+SHOWN = 10  # changes printed per run; the count covers all of them
+
+
+def mask(obj: Any) -> Any:
+    if isinstance(obj, dict):
+        return {k: ("<time>" if k in VOLATILE else mask(v)) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [mask(v) for v in obj]
+    return obj
+
+
+def not_run(tail: str) -> Optional[str]:
+    """Why a run doesn't count, or None."""
+    if tail.startswith("CRASHED"):
+        return "crashed"
+    unmodeled = re.search(r"\bUNMODELED (\d+)", tail)
+    if unmodeled and int(unmodeled.group(1)):
+        return f"{unmodeled.group(1)} request(s) the fake doesn't serve"
+    return None
+
+
+def cost(base_tail: str, head_tail: str) -> Optional[str]:
+    """The requests and waits that differ between two runs (`requests 4 -> 3, waited 0s -> 2s`), or None."""
+    moved = []
+    for word in ("REQUESTS", "WAITED"):
+        base, head = (re.search(rf"\b{word} (\S+)", tail) for tail in (base_tail, head_tail))
+        if base and head and base.group(1) != head.group(1):
+            moved.append(f"{word.lower()} {base.group(1)} -> {head.group(1)}")
+    return ", ".join(moved) or None
+
+
+def diff(a: Any, b: Any, where: str = "") -> List[str]:
+    """Every difference between two JSON values, one line each (a list whose length
+    changed counts once; otherwise each differing element counts)."""
+    if type(a) is not type(b):
+        return [f"{where or '/'}: {json.dumps(a)[:100]}  ->  {json.dumps(b)[:100]}"]
+    if isinstance(a, dict):
+        out: List[str] = []
+        for k in sorted(set(a) | set(b)):
+            if k not in a:
+                out.append(f"{where}/{k}: added {json.dumps(b[k])[:100]}")
+            elif k not in b:
+                out.append(f"{where}/{k}: removed (was {json.dumps(a[k])[:60]})")
+            else:
+                out += diff(a[k], b[k], f"{where}/{k}")
+        return out
+    if isinstance(a, list) and len(a) != len(b):
+        return [f"{where}: {len(a)} items  ->  {len(b)} items"]
+    if isinstance(a, list):
+        return [d for x, y in zip(a, b) for d in diff(x, y, where + "[]")]
+    return [] if a == b else [f"{where}: {json.dumps(a)[:100]}  ->  {json.dumps(b)[:100]}"]
+
+
+def checkout(ref: str, into: Path) -> Path:
+    """`fetchers/` as it is at `ref`, extracted under `into`."""
+    tar = subprocess.run(["git", "-C", str(REPO), "archive", "--format=tar", ref, "fetchers"],
+                         check=True, capture_output=True).stdout
+    with tarfile.open(fileobj=io.BytesIO(tar)) as archive:
+        if hasattr(tarfile, "data_filter"):  # Python 3.11.4+ (and the 3.8-3.10 security backports)
+            archive.extractall(into, filter="data")
+        else:  # older Python: the archive is our own git tree, so no untrusted paths
+            archive.extractall(into)
+    return into
+
+
+def run(tree: Path, fetcher: str, scenario: str) -> Tuple[str, Optional[Any], Optional[Any]]:
+    category = fetcher.split("/")[0]
+    fake, _ = FAKES[category]
+    folder = tree / "fetchers" / fetcher
+    if not (folder / "fetcher.yaml").exists():
+        return ABSENT, None, None
+    spec = yaml.safe_load((folder / "fetcher.yaml").read_text())
+    with tempfile.TemporaryDirectory() as out:
+        env = {"PATH": os.environ.get("PATH", ""), "HOME": out, "EVIDENCE_DIR": out,
+               "FETCHER_STATUS_FILE": f"{out}/status.json", "LOG_LEVEL": "CRITICAL", "PYTHON_DOTENV_DISABLED": "1"}
+        proc = subprocess.run([sys.executable, "-I", str(fake), str(folder / spec["runtime"]["entry"]), scenario],
+                              env=env, cwd=out, capture_output=True, text=True, timeout=120)
+        crash = (proc.stderr.strip().splitlines() or ["?"])[-1]
+        tail = proc.stdout.strip().splitlines()[-1] if proc.stdout.strip() else f"CRASHED ({crash})"
+        evidence_path = Path(out) / spec["output"]["path"]
+        evidence = mask(json.loads(evidence_path.read_text())) if evidence_path.exists() else None
+        status_path = Path(out) / "status.json"
+        status = json.loads(status_path.read_text()) if status_path.exists() else None
+        return tail, evidence, status
+
+
+def main(argv: List[str]) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("--base", required=True, help="git ref to compare the working tree against")
+    parser.add_argument("fetchers", nargs="+", help="category/name, e.g. datadog/agent_hosts")
+    args = parser.parse_args(argv)
+    unsupported = [f for f in args.fetchers if f.split("/")[0] not in FAKES]
+    if unsupported:
+        parser.error(f"no fake for {unsupported}; fakes exist for {sorted(FAKES)}")
+
+    same = total = skipped = 0
+    with tempfile.TemporaryDirectory() as tmp:
+        base = checkout(args.base, Path(tmp))
+        for fetcher in args.fetchers:
+            for scenario in FAKES[fetcher.split("/")[0]][1]:
+                base_run, head_run = run(base, fetcher, scenario), run(REPO, fetcher, scenario)
+                changes = compare(base_run, head_run)
+                why = [f"{side} {reason}" for side, (tail, _, _) in (("base", base_run), ("head", head_run))
+                       for reason in [not_run(tail)] if reason]
+                if base_run[0] == head_run[0] == ABSENT:
+                    why.append("no fetcher.yaml at either ref")
+                total += 1
+                skipped += bool(why)
+                same += not changes and not why
+                verdict = "same evidence, same exit" if not changes else f"{len(changes)} change(s)"
+                verdict = f"NOT COUNTED ({'; '.join(why)})" if why else verdict
+                print(f"## {fetcher} / {scenario}: {verdict}   [base {base_run[0]}; head {head_run[0]}]")
+                for change in changes[:SHOWN]:
+                    print("   ", change)
+                if len(changes) > SHOWN:
+                    print(f"    ... and {len(changes) - SHOWN} more")
+                moved = cost(base_run[0], head_run[0])
+                if moved:
+                    print(f"    (info) {moved}; not compared")
+    print(f"\n{same} of {total} runs unchanged (base {args.base}, head: the working tree)"
+          + (f"; {skipped} not counted, and those fail the check" if skipped else ""))
+    return 0 if same == total else 1
+
+
+def compare(base: Tuple[str, Any, Any], head: Tuple[str, Any, Any]) -> List[str]:
+    """What changed between two runs: the evidence, the exit code and the status file.
+    Request counts, waits and UNMODELED are not compared (see `cost` and `not_run`)."""
+    (t1, e1, s1), (t2, e2, s2) = base, head
+    if ABSENT in (t1, t2):
+        return [] if t1 == t2 else [f"fetcher: {t1}  ->  {t2}"]
+    exit1, exit2 = t1.split(" REQUESTS")[0], t2.split(" REQUESTS")[0]
+    return diff(e1, e2) + ([f"run: {exit1}  ->  {exit2}"] if exit1 != exit2 else []) \
+        + ([f"status file: {s1}  ->  {s2}"] if s1 != s2 else [])
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
