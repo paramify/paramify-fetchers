@@ -1,0 +1,127 @@
+# What `paramify update` shows for v0.10.0-beta. The full list is the
+# CHANGELOG's [0.10.0-beta] section; this is the part a user acts on.
+# Format and rules: releases/README.md.
+version: 0.10.0-beta
+date: 2026-12-11
+highlights: []
+fetchers:
+- name: aws_aoag_health
+  version: 0.1.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: aws_codecommit_repositories
+  version: 0.1.0
+  note: (beta) lists every CodeCommit repository in the region
+  draft: true
+- name: aws_eks_addon_currency
+  version: 0.1.0
+  note: (beta) read how current the clusters are
+  draft: true
+- name: aws_eks_cluster_version_support
+  version: 0.1.0
+  note: (beta) read how current the clusters are
+  draft: true
+- name: aws_eks_node_ami_currency
+  version: 0.1.0
+  note: (beta) read how current the clusters are
+  draft: true
+- name: aws_eks_update_events
+  version: 0.1.0
+  note: (beta) read how current the clusters are
+  draft: true
+- name: aws_iam_role_detail
+  version: 0.1.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: aws_lambda_scheduled_cleanup
+  version: 0.1.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: aws_rds_auto_minor_upgrade
+  version: 0.1.0
+  note: (beta), `aws_rds_engine_version_history`, and `aws_rds_pending_maintenance` read how current the databases are
+  draft: true
+- name: aws_rds_engine_version_history
+  version: 0.1.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: aws_rds_pending_maintenance
+  version: 0.1.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: aws_s3_ecr_integrity
+  version: 0.1.0
+  note: new fetcher for KSI-SVC-VRI
+  draft: true
+- name: aws_s3_public_access_block
+  version: 0.1.0
+  note: (beta) reads account and bucket Block Public Access
+  draft: true
+- name: aws_securityhub_fsbp_findings
+  version: 0.1.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: aws_transit_gateway_routes
+  version: 0.1.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_activity_log_alerts
+  version: 0.6.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_alert_rules
+  version: 0.5.2
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_security_spend
+  version: 0.1.0
+  note: what the resources tagged as security cost
+  draft: true
+- name: fedramp_marketplace_service_filter
+  version: 0.1.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: github_significant_change_notifications
+  version: 0.2.1
+  note: leave planned dates blank instead of failing the run
+  draft: true
+- name: gitlab_significant_change_notifications
+  version: 0.1.2
+  note: leave planned dates blank instead of failing the run
+  draft: true
+- name: istio_encryption_coverage
+  version: 0.1.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: okta_authenticators
+  version: 0.1.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: okta_automated_account_management
+  version: 0.1.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: okta_passwordless_authentication
+  version: 0.1.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: okta_suspicious_activity_management
+  version: 0.1.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: servicenow_cmdb_summary
+  version: 0.1.0
+  note: and two validators on it
+  draft: true
+- name: servicenow_rro
+  version: 0.1.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: servicenow_scripted_rest
+  version: 0.1.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: tenable_vuln_scan_csv
+  version: 0.2.0
+  note: keeps every field of the `.nessus` file
+  draft: true
