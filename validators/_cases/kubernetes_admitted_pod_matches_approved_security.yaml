@@ -1,0 +1,25 @@
+validator: kubernetes_admitted_pod_matches_approved_security
+cases:
+  - name: matching_profile
+    expect: PASS
+    artifact: |
+      {"metadata":{"exit_code":0},"payload":{"summary":{"pod_security_comparison":{
+        "format":"admitted_pod_security_v1",
+        "approved_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "admitted_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }}}}
+  - name: admission_changed_the_profile
+    expect: FAIL
+    artifact: '{"payload":{"summary":{"pod_security_comparison":{"format":"admitted_pod_security_v1","approved_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","admitted_sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}}}}'
+  - name: observed_key_renamed
+    expect: FAIL
+    artifact: '{"payload":{"summary":{"pod_security_comparison":{"format":"admitted_pod_security_v1","approved_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","pod_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}}}'
+  - name: empty_profile
+    expect: FAIL
+    artifact: '{"payload":{"summary":{"pod_security_comparison":{"format":"admitted_pod_security_v1","approved_sha256":"","admitted_sha256":""}}}}'
+  - name: unsupported_format
+    expect: FAIL
+    artifact: '{"payload":{"summary":{"pod_security_comparison":{"format":"admitted_pod_security_v2","approved_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","admitted_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}}}'
+  - name: duplicated_comparison
+    expect: FAIL
+    artifact: '{"a":{"pod_security_comparison":{"format":"admitted_pod_security_v1","approved_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","admitted_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}},"b":{"pod_security_comparison":{"format":"admitted_pod_security_v1","approved_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","admitted_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}}'
