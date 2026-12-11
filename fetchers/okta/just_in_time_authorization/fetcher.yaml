@@ -1,5 +1,5 @@
 name: okta_just_in_time_authorization
-version: 0.1.0
+version: 0.2.0
 description: FedRAMP KSI-IAM-JIT evidence. Collects just-in-time authorization evidence from Okta.
 category: okta
 

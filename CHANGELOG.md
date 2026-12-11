@@ -98,6 +98,30 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **Okta phishing-resistant MFA, passwordless authentication, non-user accounts, just-in-time authorization, least
+  privilege, suspicious activity and automated account management 0.2.0: exit code may now be non-zero.** They share
+  `okta_iam_core`, which read some of Okta's answers as "nothing found" and exited 0. A 403 now records a failed call,
+  and so does a 401 other than Okta's "feature not enabled" (`E0000015`). A 429 is retried once, after `Retry-After` or
+  `X-Rate-Limit-Reset` (at most 60 seconds), and a second 429 records a failed call. A list that still has pages at the
+  page cap records the truncation. Each of these makes the run exit 1 with `partial_failure`; the evidence file is still
+  written. A token whose admin role can't read an endpoint now fails the run instead of reading as an empty tenant: with
+  a Read-only Administrator token, expect it for admin role assignments. The API token list may answer 403 or list only
+  the token owner's tokens, which the run can't tell from a complete list; the README and the `api_token` descriptions
+  name the role these reads need. An `E0000015` answer is not a failure: the evidence lists the endpoint under
+  `features_absent`. A 404 is still read as an empty list. The page cap goes from 10 pages (5 for the System Log) to 100
+  for every list, the System Log included; set `max_pages` under `platforms.okta.config` to change it (`OKTA_MAX_PAGES`
+  when a fetcher runs on its own). A large tenant can still reach the cap on the System Log counts (MFA events over 7
+  days, failed sign-ins and security events over 30 days, user creations and deactivations over 90 days, least
+  privilege's 180-day admin activity), and then the run fails rather than undercounting. Passwordless authentication
+  reads active users 200 a page instead of 50, so it covers up to 20,000 of them instead of 500, with one factor read
+  per user as before; its timeout goes from the runner's 600 seconds to 3,600. Paging stops at the first empty page, so
+  a System Log read no longer fetches empty pages up to the cap. Reads that keep only a sample read one page of that
+  size and are never a truncation: the 50 active users in phishing-resistant MFA and just-in-time authorization,
+  just-in-time authorization's 100 recent access events, and automated account management's 50 lifecycle events. Each
+  sample is still the first records Okta lists. Versions: phishing-resistant MFA, non-user accounts, just-in-time
+  authorization and least privilege 0.1.0 → 0.2.0; passwordless authentication, suspicious activity and automated
+  account management 0.1.1 → 0.2.0. `okta_authenticators` doesn't use `okta_iam_core` and is unchanged.
+
 - **Okta authenticators 0.1.1, passwordless authentication 0.1.1, suspicious activity 0.1.1, and automated account management 0.1.1** call the management API paths Okta documents. App sign-in policies come from each application's `accessPolicy` link and `GET /api/v1/policies?type=ACCESS_POLICY`, not `GET /api/v1/apps/{id}/policies`. Authenticator enrollment is `MFA_ENROLL`. ThreatInsight is `GET /api/v1/threats/configuration`. Workflows registered as event hooks are `GET /api/v1/eventHooks?category=FLOW`. Policy simulation sends `appInstance` and `policyContext`. An app with no sign-in policy is no longer a failed run. Phishing-resistant enrollment is read from the policy's `settings.authenticators`, where Okta puts `webauthn` and `security_key`.
 
 - **Azure Monitor alert rules 0.5.2 and Activity Log Alerts 0.6.1** read a list page that omits its `value`

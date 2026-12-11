@@ -10,6 +10,7 @@ Okta fetchers pull IAM evidence — phishing-resistant MFA, passwordless authent
 | `OKTA_ORG_URL` | Yes | Okta org base URL, no trailing slash (e.g. `https://your-org.okta.com`) |
 | `OKTA_KNOWN_SERVICE_ACCOUNTS` | No | Comma-separated logins/emails to treat as service accounts, on top of the detected ones (`non_user_accounts_authentication`) |
 | `OKTA_KNOWN_SUPER_ADMINS` | No | Comma-separated logins/emails to treat as Super Admins, on top of the detected ones (`least_privilege`) |
+| `OKTA_MAX_PAGES` | No | Pages read from any one list, the System Log included (default 100). Under `paramify run`, set `max_pages` under `platforms.okta.config` in the manifest instead: the runner writes this variable from it. A list with pages left at the cap fails the run with `partial_failure` and names the setting |
 
 ### Account allowlists
 
@@ -33,7 +34,7 @@ is the better fix — it is name-independent and needs no configuration here.
 1. Log in to Okta as an admin.
 2. Navigate to **Security → API → Tokens**.
 3. Click **Create Token** and name it `paramify-evidence-fetchers`.
-4. Assign a read-only admin role — the fetchers read users, groups, apps, policies, authenticators, and system logs.
+4. Create it as an admin whose role covers the reads under [Required permissions](#required-permissions) — the fetchers read users, groups, apps, policies, authenticators, system logs, admin role assignments, and API tokens.
 5. Copy the token immediately — it is not shown again.
 6. Store it in your secrets manager as `OKTA_API_TOKEN`.
 
@@ -48,9 +49,19 @@ The token's admin role needs read access to:
 - System logs
 - API token list
 
-A read-only super admin role covers all of these. A custom admin role scoped to the above resource types is more appropriate for least privilege.
+Super Admin covers all of these. Okta's Read-only Administrator role doesn't cover two of them, so the fetchers that make those reads need Super Admin, or a custom admin role that can view administrators and API tokens:
 
-> Some endpoints (authenticators, certain policy types) may require specific Okta SKUs or the OIE platform. If a fetcher returns a 403 or 404 on an endpoint, verify your tenant's features and the token's admin role scope.
+| Read | Fetchers | What Okta documents |
+|---|---|---|
+| Each user's admin role assignments (`GET /api/v1/users/{id}/roles`) | `okta_non_user_accounts_authentication` | OAuth scope `okta.roles.read`. Okta's admin role comparison lists viewing administrators under Super Admin only. The custom-role permission `okta.iam.read` lets an admin "view roles, resources, and admin assignments"; that it covers this endpoint is inferred, since Okta doesn't map it. |
+| The API token list (`GET /api/v1/api-tokens`) | `okta_non_user_accounts_authentication`, `okta_least_privilege`, `okta_automated_account_management` | OAuth scope `okta.apiTokens.read`. Okta names no admin role for this endpoint. Inferred: in the admin role comparison a Read-only Administrator can view only its own tokens, and the closest custom-role permission is `okta.users.apitokens.read` ("view API tokens"). |
+
+With a Read-only Administrator token (inferred from the role comparison, not checked on a live tenant):
+
+- admin role assignments are expected to answer 403, and the run fails with `partial_failure`;
+- the API token list may answer 403, which fails the run, or list only the token owner's own tokens. The run can't tell that short list from a complete one.
+
+> Some endpoints (authenticators, certain policy types) may require specific Okta SKUs or the OIE platform. When Okta answers that a feature isn't enabled (`E0000015`), the fetcher lists the endpoint under `features_absent` in its evidence and carries on. A 403 fails the run with `partial_failure`: give the token's admin role read access to the endpoint it names. A 404 is still read as an empty list.
 
 ## Wiring into a manifest
 

@@ -22,9 +22,12 @@ Usage:
     (Or use the dedicated wrapper scripts, e.g. python okta_phishing_resistant_mfa.py)
 """
 
+import functools
 import json
+import math
 import os
 import sys
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Dict, List, Optional, Any
@@ -151,6 +154,57 @@ def account_list_from_env(var_name: str) -> List[str]:
     return [entry.strip().lower() for entry in raw.replace("\n", ",").split(",") if entry.strip()]
 
 
+# Okta's "Feature not enabled" error (HTTP 401): the org lacks the feature, which is not a failed call.
+# https://developer.okta.com/docs/reference/error-codes/
+FEATURE_NOT_ENABLED = "E0000015"
+RATE_LIMIT_RETRIES = 1
+MAX_RATE_LIMIT_WAIT = 60.0
+DEFAULT_RATE_LIMIT_WAIT = 5.0
+DEFAULT_MAX_PAGES = 100
+
+
+def max_pages_from_env() -> int:
+    """OKTA_MAX_PAGES, the page cap for every list: a whole number of at least 1, 100 when unset."""
+    raw = os.getenv("OKTA_MAX_PAGES", "").strip()
+    if not raw:
+        return DEFAULT_MAX_PAGES
+    try:
+        value = int(raw)
+    except ValueError:
+        raise RuntimeError(f"OKTA_MAX_PAGES must be a whole number (got {raw!r})") from None
+    if value < 1:
+        raise RuntimeError(f"OKTA_MAX_PAGES must be at least 1 (got {value})")
+    return value
+
+
+def okta_error(response: requests.Response) -> Dict[str, str]:
+    """errorCode and errorSummary from an Okta error body, when it has them."""
+    try:
+        body = response.json()
+    except ValueError:
+        return {}
+    if not isinstance(body, dict):
+        return {}
+    return {key: str(body[key]) for key in ("errorCode", "errorSummary") if body.get(key)}
+
+
+def rate_limit_wait(response: requests.Response) -> float:
+    """Seconds to wait after a 429: Retry-After if sent, else until X-Rate-Limit-Reset (epoch seconds)."""
+    headers = response.headers or {}
+    for name in ("Retry-After", "X-Rate-Limit-Reset"):
+        value = headers.get(name)
+        if value is None:
+            continue
+        try:
+            seconds = float(value) if name == "Retry-After" else float(value) - time.time() + 1
+        except ValueError:
+            continue
+        if not math.isfinite(seconds):
+            continue
+        return min(max(seconds, 0.0), MAX_RATE_LIMIT_WAIT)
+    return DEFAULT_RATE_LIMIT_WAIT
+
+
 class OktaAPIClient:
     """
     Okta API Client based on official documentation.
@@ -168,7 +222,8 @@ class OktaAPIClient:
             raise RuntimeError("OKTA_ORG_URL environment variable is required")
         if not self.api_token:
             raise RuntimeError("OKTA_API_TOKEN environment variable is required")
-        
+        self.max_pages = max_pages_from_env()
+
         # Okta API uses SSWS prefix for API token authentication
         # Reference: https://developer.okta.com/docs/api/#authentication
         self.headers = {
@@ -184,11 +239,10 @@ class OktaAPIClient:
         self.feature_availability = {}
         self.unavailable_features = []
 
-        # Track network-level API failures (connection errors, timeouts, DNS
-        # failures). 4xx HTTP responses are NOT tracked here — they're treated
-        # as expected "feature unavailable" signals by callers below.
-        # Wrappers can read this list at end-of-run to decide exit code.
+        # Failed calls and cut-short lists; wrappers exit non-zero when it isn't empty. A 404 isn't recorded yet.
         self.api_failures: List[Dict[str, Any]] = []
+        # Endpoints Okta answered with "feature not enabled": absent from this org, not failed.
+        self.features_absent: List[Dict[str, Any]] = []
 
     def check_endpoint_availability(self, endpoint: str, feature_name: str) -> bool:
         """Check if an endpoint is available and track the result."""
@@ -325,6 +379,49 @@ class OktaAPIClient:
             "feature_availability": self.feature_availability
         }
 
+    def _send(self, endpoint: str, send) -> requests.Response:
+        """Send a request, retrying after a 429 as long as RATE_LIMIT_RETRIES allows."""
+        response = send()
+        for _ in range(RATE_LIMIT_RETRIES):
+            if response.status_code != 429:
+                break
+            wait = rate_limit_wait(response)
+            print(f"    ⚠️ Rate limited on {endpoint}, retrying in {wait:.0f}s")
+            time.sleep(wait)
+            response = send()
+        return response
+
+    def _record_error_status(self, response: requests.Response, endpoint: str) -> bool:
+        """Record a 401, 403, 404 or 429 answer. True means it holds no data to read."""
+        status = response.status_code
+        if status not in (401, 403, 404, 429):
+            return False
+        error = okta_error(response)
+        code = error.get("errorCode", "")
+        if code == FEATURE_NOT_ENABLED:
+            self.features_absent.append({"endpoint": endpoint, "status_code": status, "error_code": code})
+            print(f"    ℹ️ Feature not enabled for {endpoint} ({code}), recorded as absent")
+        elif status != 404:
+            message = " ".join(filter(None, (code, error.get("errorSummary")))) or str(response.reason or "")
+            self.api_failures.append({
+                "endpoint": endpoint,
+                "type": f"HTTP {status}",
+                "message": message,
+                "status_code": status,
+            })
+            print(f"    ⚠️ HTTP {status} on {endpoint}: {message}")
+        return True
+
+    def _more_pages(self, url: str) -> bool:
+        """Whether the page after the cap holds records. A page that can't be read counts as yes."""
+        try:
+            response = requests.get(url, headers=self.headers, timeout=30)
+            if response.status_code != 200:
+                return True
+            return bool(response.json() if response.content else [])
+        except (requests.exceptions.RequestException, ValueError):
+            return True
+
     def _request(self, method: str, endpoint: str, params: Optional[Dict] = None, data: Optional[Dict] = None) -> Any:
         """
         Make an API request to Okta.
@@ -334,26 +431,17 @@ class OktaAPIClient:
         url = f"{self.api_base}{endpoint}"
         
         try:
-            response = requests.request(
+            response = self._send(endpoint, lambda: requests.request(
                 method=method,
                 url=url,
                 headers=self.headers,
                 params=params,
                 json=data,
                 timeout=30
-            )
+            ))
             
-            # Handle common error codes
             # Reference: https://developer.okta.com/docs/api/#errors
-            if response.status_code == 401:
-                raise RuntimeError(f"Authentication failed. Check your OKTA_API_TOKEN.")
-            elif response.status_code == 403:
-                print(f"    ⚠️ Access denied for {endpoint}")
-                return []
-            elif response.status_code == 404:
-                return []
-            elif response.status_code == 429:
-                print(f"    ⚠️ Rate limited on {endpoint}")
+            if self._record_error_status(response, endpoint):
                 return []
             
             response.raise_for_status()
@@ -373,7 +461,7 @@ class OktaAPIClient:
             print(f"    ⚠️ Request failed for {endpoint}: {e}")
             return []
 
-    def _paginated_get(self, endpoint: str, params: Optional[Dict] = None, max_pages: int = 10) -> List[Dict]:
+    def _paginated_get(self, endpoint: str, params: Optional[Dict] = None, max_pages: Optional[int] = None, sample: bool = False) -> List[Dict]:
         """
         Handle Okta's pagination via Link headers.
         
@@ -383,7 +471,8 @@ class OktaAPIClient:
         results = []
         url = f"{self.api_base}{endpoint}"
         page = 0
-        
+        max_pages = max_pages or self.max_pages
+
         if params is None:
             params = {}
         if "limit" not in params:
@@ -391,16 +480,9 @@ class OktaAPIClient:
         
         while url and page < max_pages:
             try:
-                response = requests.get(url, headers=self.headers, params=params, timeout=30)
+                response = self._send(endpoint, lambda: requests.get(url, headers=self.headers, params=params, timeout=30))
                 
-                if response.status_code == 401:
-                    # Don't crash - some endpoints return 401 when feature is not licensed
-                    print(f"    ⚠️ Access denied (401) - feature may require additional license")
-                    break
-                elif response.status_code in [403, 404]:
-                    break
-                elif response.status_code == 429:
-                    print(f"    ⚠️ Rate limited, stopping pagination")
+                if self._record_error_status(response, endpoint):
                     break
                     
                 response.raise_for_status()
@@ -411,6 +493,8 @@ class OktaAPIClient:
                     results.extend(data)
                 elif isinstance(data, dict):
                     results.append(data)
+                if not data:
+                    break  # an empty page ends the list: System Log polling sends a next link even after the last record
                 
                 # Parse Link header for pagination
                 # Reference: https://developer.okta.com/docs/api/#link-header
@@ -435,6 +519,15 @@ class OktaAPIClient:
                 print(f"    ⚠️ Pagination failed: {e}")
                 break
                 
+        # A sample wants only the first pages, so stopping there doesn't cut anything short.
+        if not sample and url and page >= max_pages and self._more_pages(url):
+            self.api_failures.append({
+                "endpoint": endpoint,
+                "type": "PaginationLimitExceeded",
+                "message": (f"stopped after {max_pages} pages with {len(results)} records; Okta has more. Raise "
+                            f"max_pages under platforms.okta.config (OKTA_MAX_PAGES when run directly; now {max_pages})"),
+            })
+            print(f"    ⚠️ {endpoint}: stopped after {max_pages} pages, the list is incomplete")
         return results
 
     # =========================================================================
@@ -445,13 +538,15 @@ class OktaAPIClient:
     # --- Users API ---
     # Reference: https://developer.okta.com/docs/api/openapi/okta-management/management/tag/User/
     
-    def list_users(self, filter_query: str = None, search: str = None, limit: int = 200) -> List[Dict]:
-        """List users with optional filter."""
-        params = {"limit": str(limit)}
+    def list_users(self, filter_query: str = None, search: str = None, limit: int = 200, sample: Optional[int] = None) -> List[Dict]:
+        """List users with optional filter. With `sample`, only the first `sample` users."""
+        params = {"limit": str(sample or limit)}
         if filter_query:
             params["filter"] = filter_query
         if search:
             params["search"] = search
+        if sample:
+            return self._paginated_get("/users", params, max_pages=1, sample=True)
         return self._paginated_get("/users", params)
     
     def get_user(self, user_id: str) -> Dict:
@@ -552,19 +647,21 @@ class OktaAPIClient:
     # --- System Log API ---
     # Reference: https://developer.okta.com/docs/api/openapi/okta-management/management/tag/SystemLog/
     
-    def get_system_logs(self, since: str = None, filter_query: str = None, limit: int = 500) -> List[Dict]:
+    def get_system_logs(self, since: str = None, filter_query: str = None, limit: int = 500, sample: Optional[int] = None) -> List[Dict]:
         """
-        Get system log events.
-        
+        Get system log events. With `sample`, only the first `sample` events.
+
         Filter operators supported: eq, ne, lt, le, gt, ge, sw, co
         Reference: https://developer.okta.com/docs/api/#filter
         """
-        params = {"limit": str(limit)}
+        params = {"limit": str(sample or limit)}
         if since:
             params["since"] = since
         if filter_query:
             params["filter"] = filter_query
-        return self._paginated_get("/logs", params, max_pages=5)
+        if sample:
+            return self._paginated_get("/logs", params, max_pages=1, sample=True)
+        return self._paginated_get("/logs", params)
 
     # --- API Tokens API ---
     
@@ -594,6 +691,17 @@ class OktaAPIClient:
             return []
 
 
+def _records_absent_features(collect):
+    """Put the endpoints Okta answered "feature not enabled" in the evidence, so their empty lists read as absent."""
+    @functools.wraps(collect)
+    def wrapper(self):
+        evidence = collect(self)
+        if self.client.features_absent:
+            evidence["features_absent"] = list(self.client.features_absent)
+        return evidence
+    return wrapper
+
+
 class OktaIAMEvidenceFetcher:
     """
     Fetches IAM evidence from Okta.
@@ -611,6 +719,7 @@ class OktaIAMEvidenceFetcher:
     # =========================================================================
     # Phishing-Resistant MFA
     # =========================================================================
+    @_records_absent_features
     def collect_phishing_resistant_mfa(self) -> Dict:
         """Phishing-Resistant MFA.
 
@@ -686,7 +795,7 @@ class OktaIAMEvidenceFetcher:
 
         # 4. Sample users with MFA factors
         print("  → Fetching user MFA factors (sampling active users)...")
-        active_users = self.client.list_users(filter_query='status eq "ACTIVE"', limit=100)
+        active_users = self.client.list_users(filter_query='status eq "ACTIVE"', sample=50)
         users_with_factors = []
         
         for i, user in enumerate(active_users[:50]):  # Sample first 50
@@ -775,6 +884,7 @@ class OktaIAMEvidenceFetcher:
     # =========================================================================
     # Passwordless Authentication
     # =========================================================================
+    @_records_absent_features
     def collect_passwordless_authentication(self) -> Dict:
         """Passwordless Authentication.
 
@@ -894,7 +1004,7 @@ class OktaIAMEvidenceFetcher:
         
         # 7. Check user enrollments to see what's actually being used
         print("  → Checking user factor enrollments to determine enforced methods...")
-        active_users = self.client.list_users(filter_query='status eq "ACTIVE"', limit=50)
+        active_users = self.client.list_users(filter_query='status eq "ACTIVE"')
         enrolled_factor_types = set()
         security_key_enrollments = 0
         user_enrollment_summary = []
@@ -1258,6 +1368,7 @@ class OktaIAMEvidenceFetcher:
     # =========================================================================
     # Non-User Accounts
     # =========================================================================
+    @_records_absent_features
     def collect_non_user_accounts_authentication(self) -> Dict:
         """Non-User Accounts.
 
@@ -1529,6 +1640,7 @@ class OktaIAMEvidenceFetcher:
     # =========================================================================
     # Just-in-Time Authorization
     # =========================================================================
+    @_records_absent_features
     def collect_just_in_time_authorization(self) -> Dict:
         """Just-in-Time Authorization.
 
@@ -1686,7 +1798,7 @@ class OktaIAMEvidenceFetcher:
 
         # 7. User-to-app assignments (showing JIT provisioning patterns)
         print("  → Analyzing user-to-app assignment patterns...")
-        all_users = self.client.list_users(filter_query='status eq "ACTIVE"', limit=100)
+        all_users = self.client.list_users(filter_query='status eq "ACTIVE"', sample=50)
         users_with_app_assignments = 0
         total_app_assignments = 0
         
@@ -1712,7 +1824,8 @@ class OktaIAMEvidenceFetcher:
         since = (datetime.utcnow() - timedelta(days=7)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
         jit_events = self.client.get_system_logs(
             since=since,
-            filter_query='eventType sw "user.session" or eventType sw "user.authentication" or eventType sw "app"'
+            filter_query='eventType sw "user.session" or eventType sw "user.authentication" or eventType sw "app"',
+            sample=100,
         )
         # Filter for events that indicate JIT access
         access_grant_events = [
@@ -1806,6 +1919,7 @@ class OktaIAMEvidenceFetcher:
     # =========================================================================
     # Least Privilege
     # =========================================================================
+    @_records_absent_features
     def collect_least_privilege(self) -> Dict:
         """Least Privilege.
 
@@ -2345,6 +2459,7 @@ class OktaIAMEvidenceFetcher:
     # =========================================================================
     # Suspicious Activity
     # =========================================================================
+    @_records_absent_features
     def collect_suspicious_activity_management(self) -> Dict:
         """Suspicious Activity.
 
@@ -2506,6 +2621,7 @@ class OktaIAMEvidenceFetcher:
     # =========================================================================
     # Automated Account Management
     # =========================================================================
+    @_records_absent_features
     def collect_automated_account_management(self) -> Dict:
         """Automated Account Management.
 
@@ -2547,7 +2663,8 @@ class OktaIAMEvidenceFetcher:
         print("  → Fetching lifecycle events...")
         lifecycle_events = self.client.get_system_logs(
             since=since,
-            filter_query='eventType sw "user.lifecycle"'
+            filter_query='eventType sw "user.lifecycle"',
+            sample=50,
         )
         evidence["data"]["lifecycle_events"] = lifecycle_events[:50]
 

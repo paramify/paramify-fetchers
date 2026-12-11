@@ -1,5 +1,5 @@
 name: okta_automated_account_management
-version: 0.1.1
+version: 0.2.0
 description: FedRAMP KSI-IAM-AAM evidence. Collects automated account management evidence from Okta.
 category: okta
 
@@ -17,7 +17,7 @@ secrets:
 - name: api_token
   env: OKTA_API_TOKEN
   description: >-
-    Okta SSWS API token created by a read-only admin (Security → API → Tokens).
+    Okta SSWS API token (Security → API → Tokens) created by an admin whose role can view API tokens, such as Super Admin. See Required permissions in fetchers/okta/README.md.
 - name: org_url
   env: OKTA_ORG_URL
   description: Okta org base URL, no trailing slash (e.g. https://your-org.okta.com).
