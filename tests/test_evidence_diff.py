@@ -224,6 +224,27 @@ def test_azure_sandbox_refuses_without_a_private_profile_and_subscription(monkey
     assert capsys.readouterr().out.startswith("REFUSED sandbox needs AZURE_CONFIG_DIR")
 
 
+def test_azure_runs_without_the_sdk_are_not_counted(monkeypatch, tmp_path, capsys):
+    """The real Azure fake and fetcher, with only `azure.*` imports blocked in the fake's process (as in
+    CI's `test` job): install() can't import azure.identity, so both sides crash and nothing counts."""
+    wrapper = tmp_path / "azure_fake_without_its_sdk.py"
+    wrapper.write_text(
+        f"SCENARIOS = {azure.SCENARIOS!r}\n"
+        "if __name__ == '__main__':\n"
+        "    import importlib.abc, runpy, sys\n\n"
+        "    class NoAzure(importlib.abc.MetaPathFinder):\n"
+        "        def find_spec(self, name, path, target=None):\n"
+        "            if name.split('.')[0] == 'azure':\n"
+        "                raise ModuleNotFoundError(f'No module named {name!r}', name=name)\n\n"
+        "    sys.meta_path.insert(0, NoAzure())\n"
+        f"    runpy.run_path({str(TOOLS / 'evidence_diff_azure.py')!r}, run_name='__main__')\n")
+    monkeypatch.setitem(evidence_diff.FAKES, "azure", evidence_diff.Fake(wrapper))
+    monkeypatch.setattr(evidence_diff, "checkout", lambda ref, into: evidence_diff.REPO)
+    assert evidence_diff.main(["--base", "HEAD", "--scenario", "happy", "azure/disk_encryption_status"]) == 1
+    out = capsys.readouterr().out
+    assert "NOT COUNTED (base crashed; head crashed)" in out and "[base CRASHED (ModuleNotFoundError" in out
+    assert "No module named 'azure" in out and "0 of 1 runs unchanged" in out and "1 not counted" in out
+
 
 def test_main_fails_identical_datadog_runs_with_an_unmodeled_request(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(evidence_diff, "checkout", lambda ref, into: tmp_path)
