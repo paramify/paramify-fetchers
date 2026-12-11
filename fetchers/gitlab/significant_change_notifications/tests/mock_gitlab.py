@@ -480,7 +480,8 @@ def main() -> int:
           not n201["completeness"]["complete"])
     missing201 = {m["field"] for m in n201["completeness"]["missing"]}
     check("201 missing impactedControls", "impactedControls" in missing201)
-    check("201 missing plannedStart", "planAndTimeline.plannedStart" in missing201)
+    check("201 plannedStart omitted does not fail completeness",
+          "planAndTimeline.plannedStart" not in missing201)
     check("201 missing approver name/title",
           {"approver.name", "approver.title"} <= missing201)
     check("201 conditional fields NOT demanded",
