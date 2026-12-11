@@ -3,7 +3,7 @@
 A fetcher keeps its calls, fields and summary in `collect`; this writes the
 evidence file and turns the result into the exit code and status file:
 
-    sys.exit(run("datadog_monitors_list.json", collect, logger))
+    sys.exit(run_fetcher("datadog_monitors_list.json", collect, logger))
 
 `collect` takes no arguments: build the vendor client inside it. The only
 vendor knowledge allowed here is `error_code_for`, which maps an exception that
@@ -25,7 +25,7 @@ from dotenv import load_dotenv
 from failure_rules import exit_code, failure_code, failure_reason
 from fetcher_status import report_failure
 
-__all__ = ["run", "crash_result", "dotenv_path", "log_level"]
+__all__ = ["run_fetcher", "crash_result", "dotenv_path", "log_level"]
 
 # Every name logging.basicConfig accepts.
 _LEVELS = frozenset({"CRITICAL", "FATAL", "ERROR", "WARN", "WARNING", "INFO", "DEBUG", "NOTSET"})
@@ -61,7 +61,7 @@ def crash_result(error: BaseException, code: Optional[str]) -> Dict[str, Any]:
     }
 
 
-def run(
+def run_fetcher(
     output_name: str,
     collect: Callable[[], Dict[str, Any]],
     logger: logging.Logger,

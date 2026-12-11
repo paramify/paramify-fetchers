@@ -3,8 +3,11 @@
 Usage (evidence_diff.py does this): python -I tools/evidence_diff_datadog.py <fetcher.py> <scenario>
 No network and no credentials: requests.request and requests.get are replaced before the
 fetcher runs. Covers /api/v1/hosts (start/count), /api/v2/containers (cursor) and
-/api/v1/monitor (page/page_size). A 429 carries `X-RateLimit-Reset: 2`. time.sleep is
-replaced too, so a retry costs no time; the total wait is printed, not compared.
+/api/v1/monitor (page/page_size); any other path raises AssertionError and is counted as
+UNMODELED in the run's last line. The golden check doesn't count a run with any, since a
+fetcher's `except Exception` turns that AssertionError into an ordinary error. A 429 carries
+`X-RateLimit-Reset: 2`. time.sleep is replaced too, so a retry costs no time; the total wait
+is printed, not compared.
 """
 
 from __future__ import annotations
@@ -98,6 +101,7 @@ def fake_datadog(scenario: str, calls: dict):
             page, size = int(params.get("page", 0)), int(params.get("page_size", 100))
             rows = [] if empty else MONITORS
             return failure(page) or Response(200, rows[page * size:(page + 1) * size])
+        calls["unmodeled"] += 1
         raise AssertionError(f"the fake doesn't serve {method} {url}")
 
     return call
@@ -108,7 +112,7 @@ def main(fetcher: str, scenario: str) -> int:
 
     import requests
 
-    calls: dict = {"n": 0}
+    calls: dict = {"n": 0, "unmodeled": 0}
     slept: list = []
     fake = fake_datadog(scenario, calls)
     time.sleep = slept.append
@@ -123,7 +127,9 @@ def main(fetcher: str, scenario: str) -> int:
         code = 0
     except SystemExit as exc:
         code = exc.code or 0
-    print(f"EXIT {code} REQUESTS {calls['n']} WAITED {sum(slept):g}s")
+    except Exception as exc:  # noqa: BLE001 - a traceback is a result the golden check compares
+        code = f"1 (traceback: {type(exc).__name__})"
+    print(f"EXIT {code} REQUESTS {calls['n']} WAITED {sum(slept):g}s UNMODELED {calls['unmodeled']}")
     return 0
 
 

@@ -2,8 +2,22 @@
 
 Validators read exactly what these decide (`metadata.partial_failure`,
 `metadata.api_failures`, the exit code), so a change here changes the evidence
-of every fetcher that uses them. Change one only with a test for each case in
-tests/test_lib_failure_rules.py. Stdlib only, like fetcher_status.
+of every fetcher that uses them. A change here needs all four checks:
+
+1. a unit test for each case: rows in tests/test_lib_failure_rules.py, and
+   `PRODUCED` rows built by each system's own code in
+   tests/test_failure_rules_<system>.py;
+2. the golden check (tools/evidence_diff.py) on every fetcher that has a fake;
+3. a sandbox run, where the system has one;
+4. a CHANGELOG line.
+
+Versions: a fetcher bumps whenever its own files change how it collects
+evidence, even when the golden check shows no difference. A change here that
+changes no fetcher's evidence bumps nothing; the commit stamp says which code
+ran. Each fetcher whose evidence it does change bumps. Minor if a validator
+verdict can change, patch if not.
+
+Stdlib only, like fetcher_status.
 """
 
 from __future__ import annotations

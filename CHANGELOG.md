@@ -12,10 +12,11 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Changed
 
-- **Datadog agent hosts, containers and monitors list run through the shared `fetchers/_lib/fetcher_run.py`.** Their
-  evidence, exit codes and status files are unchanged. Two things around them change: an unknown `LOG_LEVEL` falls back
-  to INFO instead of stopping the run before it writes evidence, and a `LOG_LEVEL` set in `.env` now applies. Each
-  evidence set's instructions list the shared code the fetcher runs, under `Shared code:`.
+- **Datadog agent hosts 0.2.1, containers 0.2.1 and monitors list 0.1.2 run through the shared
+  `fetchers/_lib/fetcher_run.py`.** Their evidence, exit codes and status files are unchanged. Two things around them
+  change: an unknown `LOG_LEVEL` falls back to INFO instead of stopping the run before it writes evidence, and a
+  `LOG_LEVEL` set in `.env` now applies. Each evidence set's instructions list the shared code the fetcher runs, under
+  `Shared code:`.
 
 - **`paramify issues upload` waits on every assessment's job at once.** Reports for every assessment are sent and their
   processing jobs queued first, then all the jobs are polled together. A run that sends to several assessments waits as
@@ -106,7 +107,8 @@ schemas and the `paramify` CLI — not the internal code.
   containers found" (exit 0, or exit 1 with no code); it is now a failure with its code (`target_unreachable`,
   `auth_failed`, `not_authorized`). A missing key is `bad_config`. Every result now carries
   `metadata.partial_failure` and `metadata.api_failures`, like the other Datadog fetchers. Both page through the
-  shared `datadog_paging` module, which also retries a 429.
+  shared `datadog_paging` module, which also retries a 429. A rate-limited request is retried up to 3 times, waiting
+  up to 60 seconds each time, so a run can now take a few minutes longer before it fails.
 
 - **Okta authenticators 0.1.1, passwordless authentication 0.1.1, suspicious activity 0.1.1, and automated account management 0.1.1** call the management API paths Okta documents. App sign-in policies come from each application's `accessPolicy` link and `GET /api/v1/policies?type=ACCESS_POLICY`, not `GET /api/v1/apps/{id}/policies`. Authenticator enrollment is `MFA_ENROLL`. ThreatInsight is `GET /api/v1/threats/configuration`. Workflows registered as event hooks are `GET /api/v1/eventHooks?category=FLOW`. Policy simulation sends `appInstance` and `policyContext`. An app with no sign-in policy is no longer a failed run. Phishing-resistant enrollment is read from the policy's `settings.authenticators`, where Okta puts `webauthn` and `security_key`.
 

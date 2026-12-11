@@ -38,7 +38,7 @@ from datadog_paging import (  # noqa: E402
     paginate_offset,
     with_paging_status,
 )
-from fetcher_run import run  # noqa: E402
+from fetcher_run import run_fetcher  # noqa: E402
 
 logger = logging.getLogger("datadog_agent_hosts")
 
@@ -186,7 +186,7 @@ def get_agent_hosts() -> Dict[str, Any]:
 
 
 def main() -> int:
-    return run("datadog_agent_hosts.json", get_agent_hosts, logger)
+    return run_fetcher("datadog_agent_hosts.json", get_agent_hosts, logger)
 
 
 if __name__ == "__main__":

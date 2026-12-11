@@ -1,5 +1,5 @@
 name: datadog_agent_hosts
-version: 0.2.0
+version: 0.2.1
 description: Retrieves real-time inventory of all hosts reporting via the Datadog agent, including platform, cloud provider, agent version, and up/muted status.
 category: datadog
 
