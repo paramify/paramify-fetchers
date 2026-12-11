@@ -7,7 +7,8 @@ clients and azure_rest's client both reach the fake, and the azure.identity cred
 time.sleep is replaced too, so retries cost no time; the wait is printed, not compared. Bodies follow ARM's
 JSON (camelCase under `properties`, `nextLink` paging, `{"error": {"code", "message"}}`). It serves
 subscriptions, provider registration, Microsoft.Sql servers and their sub-resources, and Microsoft.Compute
-disks; any other ARM path answers 404 and is counted as UNMODELED in the run's last line.
+disks; any other ARM path answers 404 and is counted as UNMODELED in the run's last line, and the golden
+check doesn't count a run with any (a fetcher reads that 404 as "not configured").
 
 `sandbox` (opt-in, never run unless named with --scenario) reads a real subscription, read-only: it needs
 AZURE_CONFIG_DIR (a private az profile) and AZURE_SUBSCRIPTION_ID, and refuses to run without either, so it
