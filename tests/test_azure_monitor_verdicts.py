@@ -150,6 +150,32 @@ def test_suppression_with_conditions_is_possible_not_certain():
     assert (r["suppressed"], r["reaches_human"]) == (None, None)
 
 
+
+@pytest.mark.parametrize(
+    "target_ids, operator, observed_id, expected",
+    [
+        (["sentinel"], "Equals", "waf", (False, True)),
+        (["sentinel", "WAF"], "Equals", "waf", (None, None)),
+        (["sentinel"], "Contains", "waf", (None, None)),
+        (["sentinel"], "Equals", None, (None, None)),
+        ([], "Equals", "waf", (None, None)),
+        (["sentinel", None], "Equals", "waf", (None, None)),
+    ],
+)
+def test_alert_id_filter_excludes_only_definite_nonmatches(target_ids, operator, observed_id, expected):
+    def alert_id(name):
+        return f"{RG}/providers/Microsoft.Insights/scheduledQueryRules/{name}/" if name else None
+
+    rule = processing_rule([RG], conditions=[
+        {"field": "AlertRuleId", "operator": operator, "values": [alert_id(name) for name in target_ids]},
+        {"field": "MonitorCondition", "operator": "Equals", "values": ["Resolved"]},
+    ])
+    result = routing.route(
+        True, [AG_EMAIL], [VAULT], groups(EMAIL_GROUP), [rule], alert_rule_id=alert_id(observed_id),
+    )
+    assert (result["suppressed"], result["reaches_human"]) == expected
+
+
 def test_suppression_narrower_than_the_alert_is_partial():
     # A subscription-wide alert, silenced only for what fires in one resource group.
     r = routing.route(True, [AG_EMAIL], [SUB], groups(EMAIL_GROUP), [processing_rule([RG])])
