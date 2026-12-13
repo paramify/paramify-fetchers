@@ -98,6 +98,10 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **Azure WAF and DDoS activity 0.2.1** uses the shared alert routing logic to skip processing rules
+  whose exact alert rule ID filter excludes the observed alert. Matching rules and conditions that
+  cannot be evaluated still affect the route.
+
 - **`GET /stacks` unwraps `{"stacks": [...]}`.** Paramify now returns stacks inside an object. The client still treated the body as a bare list, so `paramify upload`, `paramify stacks`, and any TUI/CLI path that resolves a stack failed immediately with `string indices must be integers, not 'str'` before any file was sent. A bare list response still works.
 
 - **`gitlab_significant_change_notifications` 0.1.2 and `github_significant_change_notifications` 0.2.1 leave planned dates blank instead of failing the run.** `planAndTimeline.plannedStart` and `planAndTimeline.plannedCompletion` are still parsed when the merge request or pull request has them, and a template placeholder is still omitted. Their absence no longer makes the notification incomplete under SCN-CSO-INF and no longer fails the run. The other SCN-CSO-INF fields still do.

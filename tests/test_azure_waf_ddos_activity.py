@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import logging
+from datetime import datetime, timezone
 import re
 import sys
 from pathlib import Path
@@ -140,6 +141,29 @@ def log_alert(query, scopes=(LAW,), kind="LogAlert", enabled=True):
 def test_alert_rule_record(rule_type, raw, waf, ddos, enabled):
     record = wda.alert_rule_record(rule_type, raw)
     assert (record["watches_waf"], record["watches_ddos_attack"], record["enabled"]) == (waf, ddos, enabled)
+
+
+
+def test_waf_route_ignores_processing_rule_for_another_alert_on_its_workspace():
+    waf = wda.alert_rule_record("log_search", log_alert("AGWFirewallLogs | where Action == 'Blocked'"))
+    sentinel = f"{RG}/providers/Microsoft.Insights/scheduledQueryRules/sentinel"
+    group = wda.action_group_record({
+        "id": GROUP, "properties": {"enabled": True, "emailReceivers": [{"status": "Enabled"}]},
+    })
+    processing = wda.processing_rule_record({
+        "id": f"{RG}/providers/Microsoft.AlertsManagement/actionRules/quiet-resolved",
+        "properties": {
+            "enabled": True, "scopes": [LAW],
+            "conditions": [
+                {"field": "AlertRuleId", "operator": "Equals", "values": [sentinel]},
+                {"field": "MonitorCondition", "operator": "Equals", "values": ["Resolved"]},
+            ],
+            "actions": [{"actionType": "RemoveAllActionGroups"}],
+        },
+    }, datetime.now(timezone.utc))
+    result = wda.routed(waf, {GROUP.lower(): group}, [processing])
+    assert result["suppressed"] is False
+    assert result["reaches_human"] is True
 
 
 def rule(scopes, rule_type="metric", enabled=True, waf=True, reaches=True, waf_types=("front_door",)):

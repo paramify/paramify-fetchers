@@ -173,14 +173,38 @@ def scope_match(rule_scopes: Iterable[str], alert_scopes: Iterable[str]) -> Opti
     return None
 
 
-def matching_processing_rules(alert_scopes: list[str], rules: list[dict]) -> list[dict]:
+_ALERT_RESOURCE_ID = re.compile(
+    r"/subscriptions/[^/]+/(?:resourcegroups/[^/]+/)?providers/[^/]+/(?:[^/]+/[^/]+/)*[^/]+/[^/]+"
+)
+
+
+def _excludes_alert_rule(conditions: list[dict], alert_rule_id: Optional[str]) -> bool:
+    alert_id = _norm(alert_rule_id)
+    if not _ALERT_RESOURCE_ID.fullmatch(alert_id):
+        return False
+    for condition in conditions:
+        if not isinstance(condition, dict) or (condition.get("field"), condition.get("operator")) != ("AlertRuleId", "Equals"):
+            continue
+        values = condition.get("values")
+        if not isinstance(values, list) or not values:
+            continue
+        ids = [_norm(value) if isinstance(value, str) else "" for value in values]
+        # Filters are ANDed, with OR between values in an Equals filter.
+        if all(_ALERT_RESOURCE_ID.fullmatch(value) for value in ids) and alert_id not in ids:
+            return True
+    return False
+
+
+def matching_processing_rules(
+    alert_scopes: list[str], rules: list[dict], *, alert_rule_id: Optional[str] = None,
+) -> list[dict]:
     """Enabled, possibly active rules overlapping the alert; applies_to_every_fire when they act on all its notifications."""
     matches = []
     for rule in rules:
         if not rule["enabled"] or rule["active_now"] is False:
             continue
         match = scope_match(rule["scopes"], alert_scopes)
-        if match:
+        if match and not _excludes_alert_rule(rule["conditions"], alert_rule_id):
             every_fire = match == SCOPE_FULL and rule["active_now"] is True and not rule["conditions"]
             matches.append({"rule": rule, "scope_match": match, "applies_to_every_fire": every_fire})
     return matches
@@ -195,11 +219,14 @@ def _tri(groups: list[dict], has: Callable[[dict], bool]) -> Optional[bool]:
     return False
 
 
-def route(enabled: bool, group_ids: list[str], alert_scopes: list[str], groups: dict, rules: list[dict] | None) -> dict:
+def route(
+    enabled: bool, group_ids: list[str], alert_scopes: list[str], groups: dict, rules: list[dict] | None,
+    *, alert_rule_id: Optional[str] = None,
+) -> dict:
     """Resolve an alert rule's notification path; `groups` is keyed by lower-cased action group id.
 
     rules=None means the processing rule list was not read, so whether anything suppresses the alert is unknown."""
-    matches = matching_processing_rules(alert_scopes, rules or [])
+    matches = matching_processing_rules(alert_scopes, rules or [], alert_rule_id=alert_rule_id)
     own = {}
     for gid in group_ids:
         if gid:

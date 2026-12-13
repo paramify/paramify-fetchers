@@ -131,7 +131,10 @@ PROJECT = {RULE_METRIC: metric_rule, RULE_LOG_SEARCH: log_search_rule, RULE_SMAR
 
 def rule_record(rule_type: str, raw: dict, groups: dict, processing_rules: list[dict] | None) -> dict:
     rule = {"id": raw.get("id"), "name": raw.get("name"), **PROJECT[rule_type](raw)}
-    return {**rule, **route(rule["enabled"], rule["action_group_ids"], rule["scopes"], groups, processing_rules)}
+    return {**rule, **route(
+        rule["enabled"], rule["action_group_ids"], rule["scopes"], groups, processing_rules,
+        alert_rule_id=rule.get("id"),
+    )}
 
 
 def _count(rules: list[dict], field: str, value) -> int:
@@ -265,7 +268,7 @@ def main() -> int:
             # Other subscriptions' groups are read only for in-scope rules' routes and in-scope processing rules.
             projected = [PROJECT[t](r) for t, r in raw_rules]
             referenced = [gid for p in projected for gid in p["action_group_ids"]]
-            referenced += [gid for p in projected for m in matching_processing_rules(p["scopes"], processing_rules)
+            referenced += [gid for p in projected for m in matching_processing_rules(p["scopes"], processing_rules, alert_rule_id=p.get("id"))
                            for gid in m["rule"]["added_action_group_ids"]]
             referenced += [gid for p in in_scope_processing for gid in p["added_action_group_ids"]]
             by_id = {(g["id"] or "").lower(): g for g in group_records}

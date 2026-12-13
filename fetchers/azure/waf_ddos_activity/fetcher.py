@@ -315,7 +315,10 @@ def alert_rule_record(rule_type: str, raw: dict) -> dict:
 
 
 def routed(rule: dict, groups: dict, processing_rules: list[dict]) -> dict:
-    r = route(rule["enabled"], rule["action_group_ids"], rule["scopes"], groups, processing_rules)
+    r = route(
+        rule["enabled"], rule["action_group_ids"], rule["scopes"], groups, processing_rules,
+        alert_rule_id=rule.get("id"),
+    )
     return {
         **{k: rule[k] for k in ("id", "name", "rule_type", "enabled", "signals", "watches_waf", "waf_resource_types",
                                 "watches_ddos_attack")},

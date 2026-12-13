@@ -298,7 +298,10 @@ def operation_coverage(alerts: list[dict], operations_map=MONITORED_OPERATIONS) 
 
 
 def with_routing(alert: dict, groups: dict, processing_rules: list[dict] | None) -> dict:
-    return {**alert, **route(alert["enabled"], alert["action_groups"], alert["scopes"], groups, processing_rules)}
+    return {**alert, **route(
+        alert["enabled"], alert["action_groups"], alert["scopes"], groups, processing_rules,
+        alert_rule_id=alert.get("id"),
+    )}
 
 
 ALERT_FIELDS = (
@@ -521,7 +524,7 @@ def main() -> int:
             # Other subscriptions' groups are read only for in-scope alerts' routes and in-scope processing rules.
             in_scope_processing, excluded_processing = exclusions.split(processing_rules, "processing_rule")
             referenced = [g for a in alerts for g in a["action_groups"]]
-            referenced += [g for a in alerts for m in matching_processing_rules(a["scopes"], processing_rules)
+            referenced += [g for a in alerts for m in matching_processing_rules(a["scopes"], processing_rules, alert_rule_id=a.get("id"))
                            for g in m["rule"]["added_action_group_ids"]]
             referenced += [g for p in in_scope_processing for g in p["added_action_group_ids"]]
             if strict:
