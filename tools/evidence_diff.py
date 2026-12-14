@@ -14,7 +14,8 @@ prints NOT COUNTED and fails the check.
 
 Usage: python tools/evidence_diff.py --base origin/main datadog/agent_hosts datadog/containers
 
-Only Datadog has a fake so far (tools/evidence_diff_datadog.py, which lists the scenarios).
+Fakes exist for Datadog (tools/evidence_diff_datadog.py) and for the paths Okta's passwordless
+authentication reads (tools/evidence_diff_okta.py); each lists its scenarios.
 
 What it can't see:
 - `.env`: every run sets PYTHON_DOTENV_DISABLED, so a change to how `.env` is found
@@ -61,7 +62,8 @@ def _scenarios(fake: Path) -> List[str]:
     return module.SCENARIOS
 
 
-FAKES = {"datadog": (TOOLS / "evidence_diff_datadog.py", _scenarios(TOOLS / "evidence_diff_datadog.py"))}
+FAKES = {category: (TOOLS / f"evidence_diff_{category}.py", _scenarios(TOOLS / f"evidence_diff_{category}.py"))
+         for category in ("datadog", "okta")}
 VOLATILE = {"retrieved_at"}
 ABSENT = "ABSENT (no fetcher.yaml)"
 SHOWN = 10  # changes printed per run; the count covers all of them

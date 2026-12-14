@@ -249,3 +249,40 @@ def test_a_real_run_of_an_unchanged_fetcher_is_unchanged(capsys):
     assert evidence_diff.main(["--base", "HEAD", "datadog/monitors_list"]) == 0
     runs = len(fake.SCENARIOS)
     assert f"{runs} of {runs} runs unchanged" in capsys.readouterr().out
+
+
+okta_fake = _load("evidence_diff_okta")
+OKTA = "https://fake-org.okta.example.invalid/api/v1"
+
+
+def test_okta_fake_pages_active_users_200_at_a_time():
+    call = okta_fake.fake_okta("happy", {"n": 0, "unmodeled": 0})
+    first = call("GET", f"{OKTA}/users", params={"filter": 'status eq "ACTIVE"', "limit": "200"})
+    nxt = first.headers["Link"].split(";")[0].strip("<> ")
+    second = call("GET", nxt)
+    assert (len(first.json()), len(second.json())) == (200, 200)
+    assert second.json()[0]["id"] == "00u00200"
+
+
+def test_okta_fake_429_then_ok_limits_a_factor_read_once_with_a_reset_header():
+    call = okta_fake.fake_okta("factors_429_then_ok", {"n": 0, "unmodeled": 0})
+    first, again = (call("GET", f"{OKTA}/users/00u00017/factors") for _ in range(2))
+    assert first.status_code == 429 and "Retry-After" not in first.headers
+    assert first.headers["X-Rate-Limit-Remaining"] == "0" and "X-Rate-Limit-Reset" in first.headers
+    assert again.status_code == 200
+
+
+def test_okta_fake_sleep_moves_the_clock_by_the_wait():
+    clock = okta_fake.Clock()
+    before = clock.monotonic()
+    clock.sleep(3)
+    clock.sleep(1)
+    assert clock.ahead == 4
+    assert clock.monotonic() - before == pytest.approx(4, abs=0.5)
+
+
+def test_okta_fake_counts_a_path_it_does_not_serve():
+    calls: dict = {"n": 0, "unmodeled": 0}
+    with pytest.raises(AssertionError, match="doesn't serve GET"):
+        okta_fake.fake_okta("happy", calls)("GET", f"{OKTA}/groups")
+    assert calls["unmodeled"] == 1

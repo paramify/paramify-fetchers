@@ -17,13 +17,24 @@ schemas and the `paramify` CLI — not the internal code.
   changed in the evidence, the exit code and the status file. A refactor should print no change; a fix should print
   only the changes it means to make. A run that didn't really run (it crashed, made a request the fake doesn't
   serve, or names a fetcher that is at neither ref) prints `NOT COUNTED`. The tool exits 1 if any run changed or
-  wasn't counted. Run it as `python tools/evidence_diff.py --base origin/main datadog/agent_hosts`. Only Datadog
-  has a fake so far (`tools/evidence_diff_datadog.py`, which lists the scenarios); nothing in the checkout changes
-  and no request leaves the machine.
+  wasn't counted. Run it as `python tools/evidence_diff.py --base origin/main datadog/agent_hosts`. Fakes exist
+  for Datadog (`tools/evidence_diff_datadog.py`) and for the paths `okta/passwordless_authentication` reads
+  (`tools/evidence_diff_okta.py`), and each lists its scenarios; nothing in the checkout changes and no request leaves
+  the machine.
 - **`servicenow_rro` 0.1.0** fetches RRO recovery targets (`/targets`) and RTO/RPO review records (`/reviews`) from a ServiceNow scripted REST API in a single run and writes both responses as one combined JSON artifact (`EVD-SERVICENOW-RRO`). Maps to `KSI-RPL-RRO` and `KSI-RPL-TRC`.
 
 ### Changed
 
+- **`okta_passwordless_authentication` 0.3.0 reads active users' factors with a small worker pool.** Up to
+  `factor_read_workers` reads run at once (default 4, 1 to 16; `OKTA_FACTOR_READ_WORKERS` when run directly), so a
+  large tenant can finish inside the factor read budget. The reads share one rate limiter. A 429 still gets one retry
+  after `Retry-After` or `X-Rate-Limit-Reset`, but every read waits out that pause, not only the one that got the 429,
+  and the reads resume one at a time at the window's pace rather than all at once. When `X-Rate-Limit-Remaining` runs
+  low, the calls left are spread until the window resets. The evidence lists the same users in the same order as a
+  one-at-a-time run, and failed reads appear in `metadata.api_failures` in user order. The factor read budget,
+  `TimeBudgetExceeded`, `null` counts for unread or failed reads, and a 403 failing the run are unchanged: a read
+  starts only inside the budget, and reads already started finish, so the users read are always the first ones. A
+  worker count outside 1 to 16 stops the run before any call. Other Okta reads are unchanged.
 - **`paramify issues upload` waits on every assessment's job at once.** Reports for every assessment are sent and their
   processing jobs queued first, then all the jobs are polled together. A run that sends to several assessments waits as
   long as its slowest job instead of the sum of them, and the next assessment's reports no longer wait on the previous
