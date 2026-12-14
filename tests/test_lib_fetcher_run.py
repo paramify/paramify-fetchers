@@ -30,6 +30,8 @@ def env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     monkeypatch.setenv("EVIDENCE_DIR", str(tmp_path / "evidence"))
     monkeypatch.setenv("FETCHER_STATUS_FILE", str(tmp_path / "status.json"))
     monkeypatch.setenv("PYTHON_DOTENV_DISABLED", "1")
+    # No .env, whatever python-dotenv is installed (before 1.2.0 it ignores the switch above).
+    monkeypatch.setattr(fetcher_run, "dotenv_path", lambda: None)
     monkeypatch.delenv("LOG_LEVEL", raising=False)
     return tmp_path
 
@@ -67,6 +69,13 @@ def test_run_partial_result_exits_1_with_partial_failure(env: Path) -> None:
     assert status == {"code": "partial_failure", "error": "Incomplete collection: page 2"}
 
 
+def test_run_ok_status_with_a_failed_call_is_partial_with_the_calls_message(env: Path) -> None:
+    result = {"status": "success", "data": [1], "metadata": {"partial_failure": False, "api_failures": [FAILED_CALL]}}
+    assert fetcher_run.run_fetcher("out.json", lambda: result, LOG) == 1
+    _evidence, status = outcome(env)
+    assert status == {"code": "partial_failure", "error": "500 Error"}
+
+
 def test_run_collect_that_raises_still_writes_evidence(env: Path) -> None:
     def collect() -> Dict[str, Any]:
         raise KeyError("host_list")
@@ -78,6 +87,28 @@ def test_run_collect_that_raises_still_writes_evidence(env: Path) -> None:
     assert evidence["message"] == "KeyError: 'host_list'"
     assert evidence["metadata"] == OK
     assert status == {"code": "internal_error", "error": "KeyError: 'host_list'"}
+
+
+def test_run_logs_the_traceback_when_collect_raises(env: Path, caplog: pytest.LogCaptureFixture) -> None:
+    def collect() -> Dict[str, Any]:
+        raise KeyError("host_list")
+
+    with caplog.at_level(logging.ERROR, logger=LOG.name):
+        assert fetcher_run.run_fetcher("out.json", collect, LOG) == 1
+    [record] = [r for r in caplog.records if r.name == LOG.name and r.levelno == logging.ERROR]
+    assert record.exc_info is not None and record.exc_info[0] is KeyError
+
+
+@pytest.mark.parametrize("blocked", ["the evidence directory is a file", "the evidence file is a directory"])
+def test_run_that_cannot_write_evidence_fails_as_internal_error(env: Path, blocked: str) -> None:
+    if blocked == "the evidence directory is a file":
+        (env / "evidence").write_text("")
+    else:
+        (env / "evidence" / "out.json").mkdir(parents=True)
+    assert fetcher_run.run_fetcher("out.json", lambda: {"status": "success", "metadata": OK}, LOG) == 1
+    status = json.loads((env / "status.json").read_text())
+    assert status["code"] == "internal_error"
+    assert status["error"].startswith("could not write the evidence file: ")
 
 
 def test_run_passes_an_unknown_code_to_report_failure_which_drops_it(env: Path) -> None:

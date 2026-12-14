@@ -37,6 +37,8 @@ FAILED_CALL = {"operation": "list things", "type": "HTTPError", "message": "500 
     ({"status": "Success", "metadata": OK}, 1),  # statuses are exact
     ({"status": "success", "metadata": "not a dict"}, 0),  # a malformed ledger reads as empty
     ({"status": "success", "metadata": {"api_failures": "not a list"}}, 0),
+    # The flag must be the boolean true: a string is ignored (no fetcher writes one), on purpose.
+    ({"status": "success", "metadata": {"partial_failure": "true", "api_failures": []}}, 0),
 ])
 def test_exit_code(result: Dict[str, Any], expected: int) -> None:
     assert failure_rules.exit_code(result) == expected
@@ -74,6 +76,9 @@ def test_a_ledger_entry_alone_is_a_failure_but_not_partial() -> None:
     ({"status": "error", "error_code": "rate_limited", "metadata": {"partial_failure": True}}, "rate_limited"),
     ({"status": "partial_failure"}, "partial_failure"),  # the status alone says partial
     ({"status": "success", "metadata": {"partial_failure": True}}, "partial_failure"),  # the flag alone
+    # An OK status with a ledger entry: records were written and a call failed, so the run is partial.
+    ({"status": "success", "metadata": {"partial_failure": False, "api_failures": [FAILED_CALL]}}, "partial_failure"),
+    ({"status": "partial_or_empty", "metadata": {"api_failures": [FAILED_CALL]}}, "partial_failure"),
 ])
 def test_failure_code(result: Dict[str, Any], expected: Optional[str]) -> None:
     assert failure_rules.failure_code(result) == expected
@@ -86,6 +91,11 @@ def test_failure_code(result: Dict[str, Any], expected: Optional[str]) -> None:
     ({"message": ""}, "collection failed"),
     ({}, "collection failed"),
     ({"message": 42}, "42"),
+    # No message: the first ledger entry that has one says what failed.
+    ({"status": "success", "metadata": {"api_failures": [FAILED_CALL]}}, "500 Error"),
+    ({"message": "", "metadata": {"api_failures": [{"operation": "x"}, FAILED_CALL]}}, "500 Error"),
+    ({"message": "Incomplete collection: page 2", "metadata": {"api_failures": [FAILED_CALL]}},
+     "Incomplete collection: page 2"),
 ])
 def test_failure_reason(result: Dict[str, Any], expected: str) -> None:
     assert failure_rules.failure_reason(result) == expected
