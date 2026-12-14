@@ -143,7 +143,6 @@ azure/devops_pipelines
 azure/devops_service_connections
 azure/devops_work_items
 azure/diagnostic_settings
-azure/disk_encryption_status
 azure/dns_configuration
 azure/dns_resolver_policy
 azure/endpoint_availability
@@ -204,11 +203,9 @@ azure/sentinel_playbooks
 azure/service_availability
 azure/service_health_advisories
 azure/service_log_records
-azure/sql_encryption_status
 azure/sql_managed_instance_backups
 azure/sql_managed_instance_configuration
 azure/sql_managed_instance_encryption
-azure/sql_server_configuration
 azure/storage_encryption_status
 azure/velero_backups
 azure/virtual_wan_configuration
