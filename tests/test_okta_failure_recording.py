@@ -793,6 +793,19 @@ def test_an_answer_from_the_run_out_window_does_not_end_the_spacing_after_a_429(
     assert sleeps == pytest.approx([3.0, 0.1, 0.1, 0.1])
 
 
+def test_a_429_holds_the_pool_as_soon_as_it_is_seen(gate):
+    rate_gate, sleeps = gate
+
+    def in_flight() -> Stub:
+        rate_gate.send(lambda: limited())  # another read's 429, before its _send calls back_off
+        return window(limit=600, remaining=500, reset_in=2)  # then this read's answer, from the window that ran out
+
+    rate_gate.send(in_flight)
+    for _ in range(4):
+        rate_gate.send(lambda: Stub(200, []))
+    assert sleeps == pytest.approx([3.0, 0.1, 0.1, 0.1])
+
+
 def test_a_hold_set_while_a_read_waits_for_its_slot_holds_that_read(gate, monkeypatch):
     rate_gate, sleeps = gate
     rate_gate.send(lambda: window(limit=600, remaining=5, reset_in=10))  # little left: one call every 2 s
