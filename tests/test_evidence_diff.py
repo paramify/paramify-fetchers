@@ -1,12 +1,13 @@
 """tools/evidence_diff.py, the golden check: what it counts as a change, and its exit code.
 
-The fetcher runs themselves are covered by running the tool (see its docstring); these
-tests pin the comparison and the fake's rate-limit scenarios without running a fetcher.
+One test runs the tool end to end on `datadog/monitors_list`; the others pin the comparison,
+the fake's scenarios and the NOT COUNTED rule, most of them with a stand-in for the runs.
 """
 
 from __future__ import annotations
 
 import importlib.util
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -40,6 +41,24 @@ def test_diff_counts_every_differing_element():
 
 def test_diff_counts_a_length_change_once_and_names_both_sides():
     assert evidence_diff.diff({"rows": [1, 2, 3]}, {"rows": [1]}) == ["/rows: 3 items  ->  1 items"]
+
+
+def test_diff_matches_items_by_id_when_a_list_changes_length():
+    """One record removed and another changed: both show, not just the counts."""
+    a = {"rows": [{"id": "h1", "up": True}, {"id": "h2", "up": True}, {"id": "h3", "up": True}]}
+    b = {"rows": [{"id": "h1", "up": False}, {"id": "h3", "up": True}]}
+    assert evidence_diff.diff(a, b) == ["/rows: 3 items  ->  2 items", '/rows: 1 removed by id ("h2")',
+                                        '/rows[id="h1"]/up: true  ->  false']
+
+
+def test_diff_names_only_the_first_ids_added_so_other_changes_still_show():
+    a, b = {"rows": [{"id": 0}]}, {"rows": [{"id": i} for i in range(8)]}
+    assert evidence_diff.diff(a, b) == ["/rows: 1 items  ->  8 items", "/rows: 7 added by id (1, 2, 3, 4, 5, ...)"]
+
+
+@pytest.mark.parametrize("rows", [[{"id": 1}, {"id": 1}], [{"id": 1}, {"name": "x"}], [{"id": [1]}, {"id": 2}]])
+def test_diff_counts_only_the_length_without_a_unique_id_on_every_item(rows):
+    assert evidence_diff.diff({"rows": rows}, {"rows": rows[:1]}) == ["/rows: 2 items  ->  1 items"]
 
 
 def test_diff_reports_added_removed_and_changed_keys():
@@ -149,20 +168,6 @@ def test_main_fails_identical_runs_that_did_not_really_run(monkeypatch, tmp_path
     assert "NOT COUNTED (base " in out and "0 of 1 runs unchanged" in out and "1 not counted" in out
 
 
-def test_run_marks_several_evidence_files(monkeypatch, tmp_path):
-    folder = tmp_path / "fetchers" / "azure" / "two_targets"
-    folder.mkdir(parents=True)
-    (folder / "fetcher.yaml").write_text("runtime: {entry: fetcher.py}\noutput: {path: azure_two.json}\n")
-    (folder / "fetcher.py").write_text(
-        "import os, pathlib\n"
-        "for t in ('a', 'b'):\n"
-        "    pathlib.Path(os.environ['EVIDENCE_DIR'], f'azure_two_{t}.json').write_text('{}')\n")
-    monkeypatch.setenv("AZURE_CONFIG_DIR", str(tmp_path))
-    monkeypatch.setenv("AZURE_SUBSCRIPTION_ID", azure.SUB)
-    tail, evidence, _ = evidence_diff.run(tmp_path, "azure/two_targets", "sandbox")
-    assert tail.endswith("UNMODELED 0 FILES 2") and evidence is None
-
-
 def test_opt_in_scenario_without_its_env_is_refused_before_any_run(monkeypatch, tmp_path, capsys):
     ran = []
     monkeypatch.setattr(evidence_diff, "checkout", lambda ref, into: tmp_path)
@@ -224,26 +229,77 @@ def test_azure_sandbox_refuses_without_a_private_profile_and_subscription(monkey
     assert capsys.readouterr().out.startswith("REFUSED sandbox needs AZURE_CONFIG_DIR")
 
 
-def test_azure_runs_without_the_sdk_are_not_counted(monkeypatch, tmp_path, capsys):
-    """The real Azure fake and fetcher, with only `azure.*` imports blocked in the fake's process (as in
-    CI's `test` job): install() can't import azure.identity, so both sides crash and nothing counts."""
-    wrapper = tmp_path / "azure_fake_without_its_sdk.py"
+def _blocking_fake(tmp_path, prefix):
+    """The real Azure fake, run with every import under `prefix` blocked in its process."""
+    wrapper = tmp_path / "azure_fake_blocked.py"
     wrapper.write_text(
         f"SCENARIOS = {azure.SCENARIOS!r}\n"
         "if __name__ == '__main__':\n"
         "    import importlib.abc, runpy, sys\n\n"
-        "    class NoAzure(importlib.abc.MetaPathFinder):\n"
+        "    class Block(importlib.abc.MetaPathFinder):\n"
         "        def find_spec(self, name, path, target=None):\n"
-        "            if name.split('.')[0] == 'azure':\n"
+        f"            if name == {prefix!r} or name.startswith({prefix + '.'!r}):\n"
         "                raise ModuleNotFoundError(f'No module named {name!r}', name=name)\n\n"
-        "    sys.meta_path.insert(0, NoAzure())\n"
+        "    sys.meta_path.insert(0, Block())\n"
         f"    runpy.run_path({str(TOOLS / 'evidence_diff_azure.py')!r}, run_name='__main__')\n")
-    monkeypatch.setitem(evidence_diff.FAKES, "azure", evidence_diff.Fake(wrapper))
+    return evidence_diff.Fake(wrapper)
+
+
+@pytest.mark.parametrize("prefix, missing", [
+    ("azure", "azure.identity, azure.mgmt.resource"),  # no SDK at all, as in CI's `test` job
+    ("azure.mgmt", "azure.mgmt.sql"),  # azure-identity alone, which other extras pull in
+])
+def test_azure_runs_without_the_sdk_are_not_counted(monkeypatch, capsys, tmp_path, prefix, missing):
+    monkeypatch.setitem(evidence_diff.FAKES, "azure", _blocking_fake(tmp_path, prefix))
     monkeypatch.setattr(evidence_diff, "checkout", lambda ref, into: evidence_diff.REPO)
     assert evidence_diff.main(["--base", "HEAD", "--scenario", "happy", "azure/disk_encryption_status"]) == 1
     out = capsys.readouterr().out
-    assert "NOT COUNTED (base crashed; head crashed)" in out and "[base CRASHED (ModuleNotFoundError" in out
-    assert "No module named 'azure" in out and "0 of 1 runs unchanged" in out and "1 not counted" in out
+    assert "NOT COUNTED (base refused; head refused)" in out and "[base REFUSED azure extra not installed " in out
+    assert missing in out and "0 of 1 runs unchanged" in out and "1 not counted" in out
+
+
+def _stub_azure_tree(tmp_path, files=("",)):
+    """A fetcher that writes evidence and fails without a request (as one does when its own SDK import fails),
+    and a wrapper that runs the real fake's main() with the SDK check and install() stubbed out."""
+    folder = tmp_path / "fetchers" / "azure" / "stub"
+    folder.mkdir(parents=True)
+    (folder / "fetcher.yaml").write_text("runtime: {entry: fetcher.py}\noutput: {path: azure_stub.json}\n")
+    names = [f"azure_stub{'_' + f if f else ''}.json" for f in files]
+    (folder / "fetcher.py").write_text(
+        f"import os, pathlib\nfor name in {names!r}:\n"
+        "    pathlib.Path(os.environ['EVIDENCE_DIR'], name).write_text('{}')\n"
+        "raise SystemExit(1)\n")
+    wrapper = tmp_path / "azure_fake_stubbed.py"
+    wrapper.write_text(
+        f"SCENARIOS = {azure.SCENARIOS!r}\n"
+        "if __name__ == '__main__':\n"
+        "    import importlib.util, sys\n"
+        f"    spec = importlib.util.spec_from_file_location('fake', {str(TOOLS / 'evidence_diff_azure.py')!r})\n"
+        "    fake = importlib.util.module_from_spec(spec)\n"
+        "    spec.loader.exec_module(fake)\n"
+        "    fake.missing_sdk = lambda: []\n"
+        "    fake.install = lambda scenario, calls, patch=None: None\n"
+        "    sys.exit(fake.main(sys.argv[1], sys.argv[2]))\n")
+    return evidence_diff.Fake(wrapper)
+
+
+def test_run_marks_several_evidence_files(monkeypatch, tmp_path):
+    monkeypatch.setitem(evidence_diff.FAKES, "azure", _stub_azure_tree(tmp_path, files=("a", "b")))
+    tail, evidence, _ = evidence_diff.run(tmp_path, "azure/stub", "token_fails")
+    assert tail.endswith("UNMODELED 0 FILES 2") and evidence is None
+
+
+@pytest.mark.parametrize("scenario, reason", [("happy", "no request reached the fake"), ("token_fails", None)])
+def test_a_run_that_reaches_no_request_is_not_counted(monkeypatch, tmp_path, scenario, reason):
+    monkeypatch.setitem(evidence_diff.FAKES, "azure", _stub_azure_tree(tmp_path))
+    tail, evidence, _ = evidence_diff.run(tmp_path, "azure/stub", scenario)
+    assert tail.startswith("EXIT 1 REQUESTS 0") and evidence == {}
+    assert evidence_diff.not_run(tail) == reason
+
+
+def test_azure_fake_answers_an_unknown_server_as_unmodeled():
+    path = f"/subscriptions/{azure.SUB}/resourceGroups/rg-golden/providers/Microsoft.Sql/servers/sql-z/firewallRules"
+    assert azure.route("happy", path, {}, path) == (None, None)
 
 
 def test_main_fails_identical_datadog_runs_with_an_unmodeled_request(monkeypatch, tmp_path, capsys):
@@ -338,3 +394,22 @@ def test_a_fetcher_new_at_head_is_a_change_not_a_skip(monkeypatch, tmp_path, cap
     assert evidence_diff.main(["--base", "HEAD", "datadog/monitors_list"]) == 1
     out = capsys.readouterr().out
     assert "NOT COUNTED" not in out and "datadog/monitors_list / happy: 1 change(s)" in out
+
+
+def test_main_stops_on_a_python_dotenv_that_ignores_the_switch(monkeypatch, capsys):
+    """Before 1.2.0, python-dotenv ignores PYTHON_DOTENV_DISABLED, so a run could read the reviewer's .env."""
+    monkeypatch.setattr(evidence_diff.importlib.metadata, "version", lambda name: "1.1.1")
+    assert evidence_diff.main(["--base", "HEAD", "datadog/monitors_list"]) == 2
+    assert "python-dotenv 1.1.1 ignores PYTHON_DOTENV_DISABLED" in capsys.readouterr().err
+
+
+def test_a_real_run_of_an_unchanged_fetcher_is_unchanged(capsys):
+    """End to end, with no stand-ins: git archive, the fake and the fetcher. Catches a break between the
+    tool and the fetchers, such as a renamed `runtime.entry` or `output.path` key (about 5 seconds)."""
+    dirty = subprocess.run(["git", "-C", str(evidence_diff.REPO), "status", "--porcelain", "--",
+                            "fetchers/datadog", "fetchers/_lib"], capture_output=True, text=True)
+    if dirty.returncode or dirty.stdout.strip():
+        pytest.skip("needs a git checkout with no uncommitted change under fetchers/datadog or fetchers/_lib")
+    assert evidence_diff.main(["--base", "HEAD", "datadog/monitors_list"]) == 0
+    runs = len(fake.SCENARIOS)
+    assert f"{runs} of {runs} runs unchanged" in capsys.readouterr().out

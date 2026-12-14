@@ -8,10 +8,10 @@ only the changes it means to make. Exits 1 if any run changed, so "no change" ca
 be scripted.
 
 A run counts only if it really ran. A refused run, a request the fake doesn't serve (`UNMODELED n`
-in the fake's last line), more than one evidence file, a run that crashed before the fake printed its
-last line (the fake couldn't start, such as one without its SDK), and a fetcher missing at both refs
-(a mistyped name) each read the same at base and head, so any of them prints NOT COUNTED and fails
-the check.
+in the fake's last line), a run that reached no request where it should have (`NOT_REACHED`), more than
+one evidence file, a run that crashed before the fake printed its last line (the fake couldn't start,
+such as one without its SDK), and a fetcher missing at both refs (a mistyped name) each read the same
+at base and head, so any of them prints NOT COUNTED and fails the check.
 
 Usage: python tools/evidence_diff.py --base origin/main datadog/agent_hosts datadog/containers
        python tools/evidence_diff.py --base origin/main --scenario happy --scenario list_403 azure/disk_encryption_status
@@ -22,18 +22,23 @@ each lists its scenarios. A fake may also name opt-in scenarios that run only wi
 
 What it can't see:
 - `.env`: every run sets PYTHON_DOTENV_DISABLED, so a change to how `.env` is found
-  or when it is read prints no change.
+  or when it is read prints no change. python-dotenv reads that switch from 1.2.0, so the
+  tool stops on an older one rather than let a run read your `.env`.
 - Log output and log levels: LOG_LEVEL is CRITICAL and logs aren't compared.
 - Request counts and retry waits: printed after each run, never compared. When base
   and head differ, an `(info)` line under the run says so. The fake answers sleeps at
   once, so a change to how long a 429 waits prints no change.
 - Anything the fake doesn't model: other endpoints, other status codes, other
   headers, slow responses.
+
+A run that takes over 120 seconds, or an evidence file that isn't JSON, stops the tool with a
+traceback rather than a verdict.
 """
 
 from __future__ import annotations
 
 import argparse
+import importlib.metadata
 import importlib.util
 import io
 import json
@@ -60,6 +65,7 @@ class Fake:
 
     def __init__(self, path: Path) -> None:
         spec = importlib.util.spec_from_file_location(path.stem, path)
+        assert spec is not None and spec.loader is not None, path
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         self.path, self.scenarios = path, module.SCENARIOS
@@ -96,6 +102,8 @@ def not_run(tail: str) -> Optional[str]:
         return "refused"
     if tail.startswith("CRASHED"):
         return "crashed"
+    if re.search(r"\bNOT_REACHED\b", tail):
+        return "no request reached the fake"
     unmodeled = re.search(r"\bUNMODELED (\d+)", tail)
     if unmodeled and int(unmodeled.group(1)):
         return f"{unmodeled.group(1)} request(s) the fake doesn't serve"
@@ -113,9 +121,30 @@ def cost(base_tail: str, head_tail: str) -> Optional[str]:
     return ", ".join(moved) or None
 
 
+def dotenv_problem() -> Optional[str]:
+    """Why a run could read the reviewer's `.env`, or None (python-dotenv reads PYTHON_DOTENV_DISABLED from 1.2.0)."""
+    try:
+        version = importlib.metadata.version("python-dotenv")
+    except importlib.metadata.PackageNotFoundError:
+        return None  # without python-dotenv, no fetcher reads .env
+    if tuple(int(n) for n in re.findall(r"\d+", version)[:2]) >= (1, 2):
+        return None
+    return f"python-dotenv {version} ignores PYTHON_DOTENV_DISABLED, so a run could read your .env; install 1.2.0 or later"
+
+
+def by_id(items: List[Any]) -> Optional[dict]:
+    """A list's items keyed by `id`, when every item is an object with its own string or number id."""
+    if not all(isinstance(item, dict) and isinstance(item.get("id"), (str, int)) for item in items):
+        return None
+    keyed = {item["id"]: item for item in items}
+    return keyed if len(keyed) == len(items) else None
+
+
 def diff(a: Any, b: Any, where: str = "") -> List[str]:
-    """Every difference between two JSON values, one line each (a list whose length
-    changed counts once; otherwise each differing element counts)."""
+    """Every difference between two JSON values, one line each. A list whose length changed counts
+    once; when every item has its own `id`, the ids removed and the ids added count once each (the
+    first few named), and each change inside a kept item counts. Otherwise each differing element
+    counts."""
     if type(a) is not type(b):
         return [f"{where or '/'}: {json.dumps(a)[:100]}  ->  {json.dumps(b)[:100]}"]
     if isinstance(a, dict):
@@ -129,7 +158,15 @@ def diff(a: Any, b: Any, where: str = "") -> List[str]:
                 out += diff(a[k], b[k], f"{where}/{k}")
         return out
     if isinstance(a, list) and len(a) != len(b):
-        return [f"{where}: {len(a)} items  ->  {len(b)} items"]
+        out = [f"{where}: {len(a)} items  ->  {len(b)} items"]
+        old, new = by_id(a), by_id(b)
+        if old is None or new is None:
+            return out
+        for word, ids in (("removed", [k for k in old if k not in new]), ("added", [k for k in new if k not in old])):
+            if ids:
+                named = ", ".join(json.dumps(k) for k in ids[:5]) + (", ..." if len(ids) > 5 else "")
+                out.append(f"{where}: {len(ids)} {word} by id ({named})")
+        return out + [d for k in old if k in new for d in diff(old[k], new[k], f"{where}[id={json.dumps(k)}]")]
     if isinstance(a, list):
         return [d for x, y in zip(a, b) for d in diff(x, y, where + "[]")]
     return [] if a == b else [f"{where}: {json.dumps(a)[:100]}  ->  {json.dumps(b)[:100]}"]
@@ -171,6 +208,10 @@ def run(tree: Path, fetcher: str, scenario: str) -> Tuple[str, Optional[Any], Op
 
 
 def main(argv: List[str]) -> int:
+    problem = dotenv_problem()
+    if problem:
+        print(f"evidence_diff: {problem}", file=sys.stderr)
+        return 2
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--base", required=True, help="git ref to compare the working tree against")
     parser.add_argument("--scenario", action="append", help="run only this scenario (repeatable); opt-in ones need it")
