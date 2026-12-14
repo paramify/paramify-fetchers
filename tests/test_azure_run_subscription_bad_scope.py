@@ -127,3 +127,15 @@ def test_the_setting_is_read_after_the_dotenv_files(run, monkeypatch, tmp_path, 
         assert_bad_config(out, f"{NAME}_{SUB}.json", SUB, "target")
     else:
         assert out.code == 0 and out.evidence["results"] == {"read_scope": "target_subscription"}
+
+
+def test_true_with_the_subscription_only_in_dotenv_collects_scoped(run, monkeypatch, tmp_path):
+    # The check used to run before .env loaded, so this crashed with "AZURE_SUBSCRIPTION_ID is required".
+    monkeypatch.setenv("AZURE_SUBSCRIPTION_ID", "placeholder")
+    monkeypatch.delenv("AZURE_SUBSCRIPTION_ID")  # restored to unset after the test, as load_dotenv sets it
+    monkeypatch.delenv("PYTHON_DOTENV_DISABLED")
+    monkeypatch.setattr(azure_rest, "REPO_ROOT", tmp_path / "no-repo")
+    (tmp_path / ".env").write_text(f"AZURE_SUBSCRIPTION_ID={SUB}\n")
+    out = run(AZURE_TARGET_SUBSCRIPTION_ONLY="true")
+    assert out.code == 0 and out.status is None and out.files == [f"{NAME}_{SUB}.json"]
+    assert out.collected == [(SUB, SUB)] and out.evidence["results"] == {"read_scope": "target_subscription"}
