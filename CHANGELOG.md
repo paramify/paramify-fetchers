@@ -20,6 +20,16 @@ schemas and the `paramify` CLI — not the internal code.
   wasn't counted. Run it as `python tools/evidence_diff.py --base origin/main datadog/agent_hosts`. Only Datadog
   has a fake so far (`tools/evidence_diff_datadog.py`, which lists the scenarios); nothing in the checkout changes
   and no request leaves the machine.
+- **Two checks for contributors: a `Shared code:` section in the instructions, and a lint for request errors that
+  leave silently.** A fetcher whose entry reaches a file under `fetchers/_lib/` or a category's `_shared/` lists
+  each file in its evidence set's instructions, in a `Shared code:` section right after `Script:`: the files the
+  entry calls into first, then the ones it only imports (`python tools/shared_code.py fetchers/<category>/<name>`
+  prints the lines in that order). `tests/test_shared_code_lines.py` checks the list and its order against what the
+  entry reaches, and the text-format check accepts the section. The fetchers that
+  don't list it yet are in `tests/shared_code_baseline.txt`, which only shrinks. `tools/failure_lint.py` finds an
+  `except` around an API call that only logs and then breaks, continues or returns nothing, so a failed call reads
+  as done or empty; `tests/test_failure_lint.py` fails on a new one, and the handlers that predate it are in
+  `tests/failure_lint_baseline.txt`. The authoring guide and the contract guide describe both.
 - **`servicenow_rro` 0.1.0** fetches RRO recovery targets (`/targets`) and RTO/RPO review records (`/reviews`) from a ServiceNow scripted REST API in a single run and writes both responses as one combined JSON artifact (`EVD-SERVICENOW-RRO`). Maps to `KSI-RPL-RRO` and `KSI-RPL-TRC`.
 
 ### Changed
