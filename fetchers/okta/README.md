@@ -64,7 +64,7 @@ With a Read-only Administrator token (inferred from the role comparison, not che
 - admin role assignments are expected to answer 403, and the run fails with `partial_failure`;
 - the API token list may answer 403, which fails the run, or list only the token owner's own tokens. The run can't tell that short list from a complete one.
 
-> Some endpoints (authenticators, certain policy types) may require specific Okta SKUs or the OIE platform. When Okta answers that a feature isn't enabled (`E0000015`), the fetcher lists the endpoint under `features_absent` in its evidence and carries on. A 403 fails the run with `partial_failure`: give the token's admin role read access to the endpoint it names. A 404 is still read as an empty list.
+> Some endpoints (authenticators, certain policy types) may require specific Okta SKUs or the OIE platform. When Okta answers that a feature isn't enabled (`E0000015`), the fetcher lists the endpoint under `features_absent` in its evidence and carries on. A 403 fails the run with `partial_failure`: give the token's admin role read access to the endpoint it names. The evidence file is still written, and its `metadata` has `partial_failure: true` and an `api_failures[]` entry (`operation`, `type`, `message`, `status_code`) for each failed call. A 404 is still read as an empty list.
 
 ## Wiring into a manifest
 
