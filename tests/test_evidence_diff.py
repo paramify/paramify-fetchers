@@ -1,12 +1,13 @@
 """tools/evidence_diff.py, the golden check: what it counts as a change, and its exit code.
 
-The fetcher runs themselves are covered by running the tool (see its docstring); these
-tests pin the comparison and the fake's rate-limit scenarios without running a fetcher.
+One test runs the tool end to end on `datadog/monitors_list`; the others pin the comparison,
+the fake's scenarios and the NOT COUNTED rule, most of them with a stand-in for the runs.
 """
 
 from __future__ import annotations
 
 import importlib.util
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -40,6 +41,24 @@ def test_diff_counts_every_differing_element():
 
 def test_diff_counts_a_length_change_once_and_names_both_sides():
     assert evidence_diff.diff({"rows": [1, 2, 3]}, {"rows": [1]}) == ["/rows: 3 items  ->  1 items"]
+
+
+def test_diff_matches_items_by_id_when_a_list_changes_length():
+    """One record removed and another changed: both show, not just the counts."""
+    a = {"rows": [{"id": "h1", "up": True}, {"id": "h2", "up": True}, {"id": "h3", "up": True}]}
+    b = {"rows": [{"id": "h1", "up": False}, {"id": "h3", "up": True}]}
+    assert evidence_diff.diff(a, b) == ["/rows: 3 items  ->  2 items", '/rows: 1 removed by id ("h2")',
+                                        '/rows[id="h1"]/up: true  ->  false']
+
+
+def test_diff_names_only_the_first_ids_added_so_other_changes_still_show():
+    a, b = {"rows": [{"id": 0}]}, {"rows": [{"id": i} for i in range(8)]}
+    assert evidence_diff.diff(a, b) == ["/rows: 1 items  ->  8 items", "/rows: 7 added by id (1, 2, 3, 4, 5, ...)"]
+
+
+@pytest.mark.parametrize("rows", [[{"id": 1}, {"id": 1}], [{"id": 1}, {"name": "x"}], [{"id": [1]}, {"id": 2}]])
+def test_diff_counts_only_the_length_without_a_unique_id_on_every_item(rows):
+    assert evidence_diff.diff({"rows": rows}, {"rows": rows[:1]}) == ["/rows: 2 items  ->  1 items"]
 
 
 def test_diff_reports_added_removed_and_changed_keys():
@@ -375,3 +394,22 @@ def test_a_fetcher_new_at_head_is_a_change_not_a_skip(monkeypatch, tmp_path, cap
     assert evidence_diff.main(["--base", "HEAD", "datadog/monitors_list"]) == 1
     out = capsys.readouterr().out
     assert "NOT COUNTED" not in out and "datadog/monitors_list / happy: 1 change(s)" in out
+
+
+def test_main_stops_on_a_python_dotenv_that_ignores_the_switch(monkeypatch, capsys):
+    """Before 1.2.0, python-dotenv ignores PYTHON_DOTENV_DISABLED, so a run could read the reviewer's .env."""
+    monkeypatch.setattr(evidence_diff.importlib.metadata, "version", lambda name: "1.1.1")
+    assert evidence_diff.main(["--base", "HEAD", "datadog/monitors_list"]) == 2
+    assert "python-dotenv 1.1.1 ignores PYTHON_DOTENV_DISABLED" in capsys.readouterr().err
+
+
+def test_a_real_run_of_an_unchanged_fetcher_is_unchanged(capsys):
+    """End to end, with no stand-ins: git archive, the fake and the fetcher. Catches a break between the
+    tool and the fetchers, such as a renamed `runtime.entry` or `output.path` key (about 5 seconds)."""
+    dirty = subprocess.run(["git", "-C", str(evidence_diff.REPO), "status", "--porcelain", "--",
+                            "fetchers/datadog", "fetchers/_lib"], capture_output=True, text=True)
+    if dirty.returncode or dirty.stdout.strip():
+        pytest.skip("needs a git checkout with no uncommitted change under fetchers/datadog or fetchers/_lib")
+    assert evidence_diff.main(["--base", "HEAD", "datadog/monitors_list"]) == 0
+    runs = len(fake.SCENARIOS)
+    assert f"{runs} of {runs} runs unchanged" in capsys.readouterr().out
