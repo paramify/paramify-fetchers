@@ -12,6 +12,14 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`tools/evidence_diff.py` shows whether a change alters a fetcher's evidence.** It runs each fetcher twice, as it is
+  at a base git ref and as it is in the working tree, against the same fake API in each scenario, and prints what
+  changed in the evidence, the exit code and the status file. A refactor should print no change; a fix should print
+  only the changes it means to make. A run that didn't really run (it crashed, made a request the fake doesn't
+  serve, or names a fetcher that is at neither ref) prints `NOT COUNTED`. The tool exits 1 if any run changed or
+  wasn't counted. Run it as `python tools/evidence_diff.py --base origin/main datadog/agent_hosts`. Only Datadog
+  has a fake so far (`tools/evidence_diff_datadog.py`, which lists the scenarios); nothing in the checkout changes
+  and no request leaves the machine.
 - **`servicenow_rro` 0.1.0** fetches RRO recovery targets (`/targets`) and RTO/RPO review records (`/reviews`) from a ServiceNow scripted REST API in a single run and writes both responses as one combined JSON artifact (`EVD-SERVICENOW-RRO`). Maps to `KSI-RPL-RRO` and `KSI-RPL-TRC`.
 
 ### Changed
@@ -103,7 +111,8 @@ schemas and the `paramify` CLI — not the internal code.
   containers read so far, and exited 0. It is now `partial_failure` (exit 1), keeps the records read, and nulls the
   summary counts. An unreachable API, a 401 or a 403 on the first page was read as "No hosts found" or "No
   containers found" (exit 0, or exit 1 with no code); it is now a failure with its code (`target_unreachable`,
-  `auth_failed`, `not_authorized`). A missing key is `bad_config`. Every result now carries
+  `auth_failed`, `not_authorized`). A missing key is `bad_config`. A page whose `host_list` or `data` is missing or
+  null (for example an error body sent with a 200) is a failed page, not "none found". Every result now carries
   `metadata.partial_failure` and `metadata.api_failures`, like the other Datadog fetchers. Both page through the
   shared `datadog_paging` module, which also retries a 429. A rate-limited request is retried up to 3 times, waiting
   up to 60 seconds each time, so a run can now take a few minutes longer before it fails.

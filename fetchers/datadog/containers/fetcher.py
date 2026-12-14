@@ -77,7 +77,9 @@ def fetch_all_containers(base_url: str, headers: Dict[str, str]) -> PagedRecords
         payload = request_json("GET", endpoint, headers, params=params, timeout=60)
         if not isinstance(payload, dict):
             raise ValueError(f"expected a JSON object, got {type(payload).__name__}")
-        data = payload.get("data") or []
+        data = payload.get("data")
+        if data is None:  # a missing or null key is a failed page, never "no containers"
+            raise ValueError("no list at data: the key is missing or null")
         if not isinstance(data, list):
             raise ValueError(f"expected a list at data, got {type(data).__name__}")
         next_cursor = ((payload.get("meta") or {}).get("pagination") or {}).get("next_cursor")
