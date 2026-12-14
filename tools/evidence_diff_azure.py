@@ -8,17 +8,22 @@ time.sleep is replaced too, so retries cost no time; the wait is printed, not co
 JSON (camelCase under `properties`, `nextLink` paging, `{"error": {"code", "message"}}`). It serves
 subscriptions, provider registration, Microsoft.Sql servers and their sub-resources, and Microsoft.Compute
 disks; any other ARM path answers 404 and is counted as UNMODELED in the run's last line, and the golden
-check doesn't count a run with any (a fetcher reads that 404 as "not configured").
+check doesn't count a run with any (a fetcher reads that 404 as "not configured"). `throttled` answers the
+first list read with a 429 and `Retry-After: 2`, so the wait shows in the run line.
 
 Runs that never reach the fake don't count either. The fake refuses to run without the azure SDK modules it
 needs (with only azure-identity installed, each fetcher fails its own `import azure.mgmt...` before any
-request, the same at base and head). An offline run that makes no request, outside the scenarios meant to
-stop before one, ends its last line with NOT_REACHED.
+request, the same at base and head). A run that makes no request, outside the scenarios meant to stop
+before one, ends its last line with NOT_REACHED.
 
-`sandbox` (opt-in, never run unless named with --scenario) reads a real subscription, read-only: it needs
+`sandbox` (opt-in, never run unless named with --scenario) reads a real subscription: it needs
 AZURE_CONFIG_DIR (a private az profile) and AZURE_SUBSCRIPTION_ID, and refuses to run without either, so it
 never falls back to an ambient default subscription. AZURE_RESOURCE_INCLUSIONS (e.g. `rg:<group>`) is passed
-through too, to hold the run to one resource group.
+through too, to hold the run to one resource group. It is read-only by code as well: any request to
+any Azure Resource Manager host (every cloud azure_common knows) other than a GET, or a read-only POST
+(Resource Graph, Policy Insights queries), is refused with a 403 and counted as UNMODELED. The sandbox
+reads the public cloud only: AZURE_AUTHORITY_HOST is not passed to the run. Its output can carry real resource names and ids: never paste it
+into a PR description or comment, since the repository is public.
 """
 
 from __future__ import annotations
@@ -31,16 +36,18 @@ import os
 import runpy
 import sys
 import types
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
 from urllib.parse import parse_qs, urlparse
 
 SCENARIOS = [
     "happy", "empty", "not_registered", "provider_read_500", "list_403", "later_page_500", "sub_read_403",
     "optional_404", "connection_refused", "token_fails", "ambient_subscription", "no_subscription",
-    "excluded_rg", "bad_exclusion", "read_scope_strict", "read_scope_bad_value",
+    "excluded_rg", "bad_exclusion", "read_scope_strict", "read_scope_bad_value", "throttled",
 ]
 NO_REQUEST_SCENARIOS = {"token_fails", "bad_exclusion", "read_scope_bad_value"}  # meant to stop before any request
 SDK_MODULES = ["azure.identity", "azure.mgmt.resource", "azure.mgmt.subscription", "azure.mgmt.sql", "azure.mgmt.compute"]
+READ_POSTS = ("/providers/microsoft.resourcegraph/resources", "/providers/microsoft.policyinsights/")
 EXTRA_SCENARIOS = ["sandbox"]
 REQUIRED_ENV = ["AZURE_CONFIG_DIR", "AZURE_SUBSCRIPTION_ID"]
 PASS_ENV = REQUIRED_ENV + ["AZURE_RESOURCE_INCLUSIONS"]
@@ -215,15 +222,16 @@ def sql_child(scenario: str, parts: List[str], low: List[str]) -> tuple:
     return None, None
 
 
-def response(request: Any, status: int, body: Any) -> Any:
+def response(request: Any, status: int, body: Any, headers: Optional[Dict[str, str]] = None) -> Any:
     import requests
     from requests.structures import CaseInsensitiveDict
 
     out = requests.Response()
     out.status_code, out.url, out.request, out.encoding = status, request.url, request, "utf-8"
-    out.reason = {200: "OK", 403: "Forbidden", 404: "Not Found", 500: "Internal Server Error"}.get(status, "")
+    out.reason = {200: "OK", 403: "Forbidden", 404: "Not Found", 429: "Too Many Requests",
+                  500: "Internal Server Error"}.get(status, "")
     out.headers = CaseInsensitiveDict({"Content-Type": "application/json; charset=utf-8",
-                                       "x-ms-request-id": "00000000-0000-4000-8000-00000000000f"})
+                                       "x-ms-request-id": "00000000-0000-4000-8000-00000000000f", **(headers or {})})
     out._content = json.dumps(body).encode()
     out.raw = types.SimpleNamespace(read=io.BytesIO(out._content).read)  # azure-core sets attributes on it
     return out
@@ -256,6 +264,12 @@ def install(scenario: str, calls: Dict[str, int], patch: Any = setattr) -> None:
 
     for name in ("DefaultAzureCredential", "AzureCliCredential", "ChainedTokenCredential", "ClientSecretCredential"):
         patch(azure.identity, name, FakeCredential)
+    patch(requests.Session, "send", transport(scenario, calls))
+
+
+def transport(scenario: str, calls: Dict[str, int]) -> Any:
+    """The fake's requests.Session.send for one scenario."""
+    import requests
 
     def send(session: Any, request: Any, **kwargs: Any) -> Any:
         calls["n"] += 1
@@ -267,9 +281,13 @@ def install(scenario: str, calls: Dict[str, int], patch: Any = setattr) -> None:
         if body is None:
             calls["unmodeled"] += 1
             status, body = error(404, "UnmodeledByFake", f"the fake doesn't serve {request.method} {parsed.path}")
+        elif scenario == "throttled" and "value" in body and not calls.get("throttled"):
+            calls["throttled"] = 1
+            status, body = error(429, "TooManyRequests", "The request is being throttled.")
+            return response(request, status, body, {"Retry-After": "2"})
         return response(request, status, body)
 
-    patch(requests.Session, "send", send)
+    return send
 
 
 def missing_sdk() -> List[str]:
@@ -285,10 +303,42 @@ def missing_sdk() -> List[str]:
     return missing
 
 
+def arm_hosts() -> frozenset:
+    """Every Resource Manager hostname azure_common maps an authority to, lower case."""
+    path = Path(__file__).resolve().parent.parent / "fetchers" / "azure" / "_shared" / "azure_common.py"
+    spec = importlib.util.spec_from_file_location("_sandbox_azure_common", path)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return frozenset((urlparse(u).hostname or "").lower() for u in module._AUTHORITY_TO_ARM_ENDPOINT.values())
+
+
+def guard_writes(calls: Dict[str, int], patch: Any = setattr) -> None:
+    """Sandbox: pass reads to the real transport, and refuse any other request to Resource Manager."""
+    import requests
+
+    real = requests.Session.send
+    hosts = arm_hosts()
+
+    def send(session: Any, request: Any, **kwargs: Any) -> Any:
+        calls["n"] += 1
+        parsed = urlparse(request.url)
+        path = parsed.path.lower()
+        read = request.method in ("GET", "HEAD") or (request.method == "POST" and path.endswith(READ_POSTS[0])) \
+            or (request.method == "POST" and READ_POSTS[1] in path and path.endswith(("/queryresults", "/summarize")))
+        if (parsed.hostname or "").lower().rstrip(".") in hosts and not read:
+            calls["unmodeled"] += 1
+            status, body = error(403, "WriteRefusedBySandbox", f"the sandbox run refuses {request.method} {parsed.path}")
+            return response(request, status, body)
+        return real(session, request, **kwargs)
+
+    patch(requests.Session, "send", send)
+
+
 def main(fetcher: str, scenario: str) -> int:
     import time
 
-    calls: Dict[str, int] = {"n": 0, "unmodeled": 0}
+    calls: Dict[str, int] = {"n": 0, "unmodeled": 0, "throttled": 0}
     slept: list = []
     if scenario == "sandbox":
         missing = [v for v in REQUIRED_ENV if not os.environ.get(v)]
@@ -299,7 +349,9 @@ def main(fetcher: str, scenario: str) -> int:
     if sdk:
         print(f"REFUSED azure extra not installed ({', '.join(sdk)}; pip install -e '.[azure]')")
         return 0
-    if scenario != "sandbox":
+    if scenario == "sandbox":
+        guard_writes(calls)
+    else:
         for name in PASS_ENV:
             os.environ.pop(name, None)
         time.sleep = slept.append
@@ -321,7 +373,7 @@ def main(fetcher: str, scenario: str) -> int:
         code = exc.code or 0
     except Exception as exc:  # noqa: BLE001 - a traceback is a result the golden check compares
         code = f"1 (traceback: {type(exc).__name__})"
-    reached = "" if calls["n"] or scenario in NO_REQUEST_SCENARIOS or scenario == "sandbox" else " NOT_REACHED"
+    reached = "" if calls["n"] or scenario in NO_REQUEST_SCENARIOS else " NOT_REACHED"
     print(f"EXIT {code} REQUESTS {calls['n']} WAITED {sum(slept):g}s UNMODELED {calls['unmodeled']}{reached}")
     return 0
 
