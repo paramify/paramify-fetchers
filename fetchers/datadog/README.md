@@ -230,6 +230,10 @@ Code more than one Datadog fetcher runs lives in `_shared/`; each module's docst
 
 `agent_hosts`, `containers` and `monitors_list` also finish through `fetchers/_lib/fetcher_run.py`, which writes the evidence file and sets the exit code by `fetchers/_lib/failure_rules.py`. Each of those fetchers lists its shared code in its evidence set's instructions (`Shared code:`).
 
+When you change a Datadog fetcher or this shared code, show what the change does to the evidence with
+`python tools/evidence_diff.py --base origin/main datadog/<name>`. A refactor should print no change; see
+`CONTRIBUTING.md` for how to read the output.
+
 ## Notes
 
 - Datadog GovCloud (`ddog-gov.com`) and commercial (`datadoghq.com`) are separate tenants with separate credentials. The fetchers default to GovCloud. Set `DATADOG_BASE_URL=https://api.datadoghq.com` for commercial tenants.

@@ -13,16 +13,17 @@ of every fetcher that uses them. A change here needs all four checks:
 
 Versions: a fetcher bumps whenever its own files change how it collects
 evidence, even when the golden check shows no difference. A change here that
-changes no fetcher's evidence bumps nothing; the commit stamp says which code
-ran. Each fetcher whose evidence it does change bumps. Minor if a validator
-verdict can change, patch if not.
+changes no fetcher's evidence bumps nothing: a commit stamp in the evidence is
+planned to say which code ran, and until it is built, the CHANGELOG line is the
+only record. Each fetcher whose evidence it does change bumps. Minor if a
+validator verdict can change, patch if not.
 
 Stdlib only, like fetcher_status.
 """
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Mapping, Optional
+from typing import Any, List, Mapping, Optional
 
 __all__ = ["OK_STATUSES", "api_failures", "has_failures", "is_partial", "exit_code", "failure_code",
            "failure_reason"]
@@ -31,7 +32,7 @@ __all__ = ["OK_STATUSES", "api_failures", "has_failures", "is_partial", "exit_co
 OK_STATUSES = frozenset({"success", "partial_or_empty"})
 
 
-def api_failures(result: Mapping[str, Any]) -> List[Dict[str, Any]]:
+def api_failures(result: Mapping[str, Any]) -> List[Mapping[str, Any]]:
     """The failure ledger: `metadata.api_failures`, or [] when it is absent or malformed."""
     metadata = result.get("metadata")
     failures = metadata.get("api_failures") if isinstance(metadata, Mapping) else None
@@ -39,11 +40,14 @@ def api_failures(result: Mapping[str, Any]) -> List[Dict[str, Any]]:
 
 
 def is_partial(result: Mapping[str, Any]) -> bool:
-    """True when the run collected some records but not all: the flag, or the status, says so.
-    A run that failed outright also records its failure in the ledger, so an entry alone isn't partial."""
+    """True when the run collected some records but not all: the flag (the boolean true) or the
+    status says so, or an OK status comes with a ledger entry (records written, and a call failed).
+    A run that failed outright also records its failure in the ledger, so an entry with an error
+    status isn't partial."""
     metadata = result.get("metadata")
     flagged = isinstance(metadata, Mapping) and metadata.get("partial_failure") is True
-    return flagged or result.get("status") == "partial_failure"
+    status = result.get("status")
+    return flagged or status == "partial_failure" or (status in OK_STATUSES and bool(api_failures(result)))
 
 
 def has_failures(result: Mapping[str, Any]) -> bool:
@@ -66,6 +70,7 @@ def failure_code(result: Mapping[str, Any]) -> Optional[str]:
 
 
 def failure_reason(result: Mapping[str, Any]) -> str:
-    """The status-file `error`: the result's message, or a fixed fallback."""
-    message = result.get("message")
+    """The status-file `error`: the result's message, else the first ledger entry's message,
+    else a fixed fallback."""
+    message = result.get("message") or next((f["message"] for f in api_failures(result) if f.get("message")), None)
     return str(message) if message else "collection failed"

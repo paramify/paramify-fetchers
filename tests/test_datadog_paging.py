@@ -246,8 +246,12 @@ def env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
 def run(short: str, fake: Callable[..., FakeResponse], monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     module = load(short)
     # main() reads a .env file; keep the test off the working tree. Fetchers on
-    # fetcher_run.run_fetcher() load it there; the others still call load_dotenv themselves.
+    # fetcher_run.run_fetcher() find it with dotenv_path(), stubbed here so no .env loads whatever
+    # python-dotenv is installed (before 1.2.0 it ignores PYTHON_DOTENV_DISABLED); the others still
+    # call load_dotenv themselves.
     monkeypatch.setenv("PYTHON_DOTENV_DISABLED", "1")
+    if "fetcher_run" in sys.modules:
+        monkeypatch.setattr(sys.modules["fetcher_run"], "dotenv_path", lambda: None)
     if hasattr(module, "load_dotenv"):
         monkeypatch.setattr(module, "load_dotenv", lambda *a, **k: None)
     monkeypatch.setattr(datadog_paging.requests, "request", fake)
@@ -593,6 +597,35 @@ def test_containers_page_whose_data_is_not_a_list_is_a_failed_page(
     assert evidence.get("record_count", 0) == bad_page * 1000
     [failure] = evidence["metadata"]["api_failures"]
     assert (failure["type"], failure["message"]) == ("ValueError", "expected a list at data, got dict")
+
+
+# A 200 page whose record key is missing or null didn't have the shape the fetcher reads (an error
+# body sent with a 200, a proxy page, a renamed field). It is a failed page, never "no hosts" or
+# "no containers"; test_genuinely_empty_is_still_partial_or_empty covers an empty list.
+@pytest.mark.parametrize("short, key", [("agent_hosts", "host_list"), ("containers", "data")])
+@pytest.mark.parametrize("page_body", ["key missing", "key null"])
+@pytest.mark.parametrize("bad_page, outcome", [(0, "error"), (1, "partial_failure")])
+def test_a_page_without_its_record_key_is_a_failed_page(
+    short: str, key: str, page_body: str, bad_page: int, outcome: str, env: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake = fake_for(short)
+    scheme = FETCHERS[short]["scheme"]
+
+    def without_records(*args: Any, **kwargs: Any) -> FakeResponse:
+        if scheme.index(kwargs.get("params") or {}, kwargs.get("json") or {}, scheme.page_size) == bad_page:
+            return FakeResponse(200, {"errors": ["sent with a 200"]} if page_body == "key missing" else {key: None})
+        return fake(*args, **kwargs)
+
+    code, evidence, status = run(short, without_records, monkeypatch, env)
+
+    assert code == 1
+    assert evidence["status"] == outcome
+    assert evidence.get("record_count", 0) == bad_page * 1000
+    [failure] = evidence["metadata"]["api_failures"]
+    assert (failure["type"], failure["message"]) == ("ValueError", f"no list at {key}: the key is missing or null")
+    if outcome == "partial_failure":
+        assert evidence["summary"][TOTAL_KEY[short]] is None
+        assert status is not None and status["code"] == "partial_failure"
 
 
 # --- rate limits ---------------------------------------------------------------
