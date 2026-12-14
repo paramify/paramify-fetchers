@@ -16,10 +16,14 @@ schemas and the `paramify` CLI — not the internal code.
   at a base git ref and as it is in the working tree, against the same fake API in each scenario, and prints what
   changed in the evidence, the exit code and the status file. A refactor should print no change; a fix should print
   only the changes it means to make. A run that didn't really run (it crashed, made a request the fake doesn't
-  serve, or names a fetcher that is at neither ref) prints `NOT COUNTED`. The tool exits 1 if any run changed or
-  wasn't counted. Run it as `python tools/evidence_diff.py --base origin/main datadog/agent_hosts`. Only Datadog
-  has a fake so far (`tools/evidence_diff_datadog.py`, which lists the scenarios); nothing in the checkout changes
-  and no request leaves the machine.
+  serve, was refused, reached no request, wrote more than one evidence file, or names a fetcher that is at neither
+  ref) prints `NOT COUNTED`. The tool exits 1 if any run changed or wasn't counted. Run it as
+  `python tools/evidence_diff.py --base origin/main datadog/agent_hosts`, and add `--scenario <name>` (repeatable)
+  to run only some scenarios. Two fakes list their scenarios: Datadog (`tools/evidence_diff_datadog.py`) and Azure
+  Resource Manager (`tools/evidence_diff_azure.py`, which needs the `azure` extra). Nothing in the checkout changes
+  and no request leaves the machine, except in Azure's opt-in `sandbox` scenario, which reads a real subscription:
+  it runs only when named, needs `AZURE_CONFIG_DIR` and `AZURE_SUBSCRIPTION_ID`, and refuses any write to Resource
+  Manager.
 - **Two checks for contributors: a `Shared code:` section in the instructions, and a lint for request errors that
   leave silently.** A fetcher whose entry reaches a file under `fetchers/_lib/` or a category's `_shared/` lists
   each file in its evidence set's instructions, in a `Shared code:` section right after `Script:`: the files the
