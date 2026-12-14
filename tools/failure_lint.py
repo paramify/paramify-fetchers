@@ -4,9 +4,11 @@ The defect it targets: an `except` around an API call whose body only logs and
 then breaks, continues or returns nothing (`[]`, `{}`, `0`, `None`), so a
 failed call reads as "done" or "empty". A handler is fine when it raises, or
 records the failure first: a call whose name is for failing, recording or
-reporting (`report_failure`, `self.record(...)`), a call on a ledger named for
-failures or errors (`api_failures.append`, `errors.append`), or an
-assignment to an attribute or key named for it (`records.error = e`,
+reporting (`report_failure`, `self.record(...)`), a call on a ledger, which is a
+name or attribute chain whose last part is named for failures or errors
+(`api_failures.append`, `self.api_failures.append`, `result.errors.append`) and
+doesn't start at the handler's own exception (`error.response.json()` only
+reads it), or an assignment to an attribute or key named for it (`records.error = e`,
 `result["partial_failure"] = True`). A plain local (`last_error = e`) is not
 recording unless the function reads it again after the handler, as a retry
 loop does when it raises with the last error once the attempts run out; a read
@@ -42,7 +44,7 @@ _CATCH_ALL = {"bare", "Exception", "BaseException"}
 _PARSE_ERRORS = {"ValueError", "OverflowError", "TypeError", "KeyError"}
 _OS_WORDS = ("OSError", "IOError", "socket")
 _RECORDING_WORDS = ("fail", "record", "report", "error_result")  # in the called name
-_LEDGER_WORDS = ("fail", "error")  # in what it is called on: `records.extend(page)` is not a ledger
+_LEDGER_WORDS = ("fail", "error")  # in the last part of what it is called on: `records.extend(page)` is not a ledger
 _FLAG_WORDS = ("error", "fail", "partial")
 _LOGGERS = {"log", "logger", "logging", "LOG", "LOGGER", "_LOGGER", "_log"}
 _Scope = Union[ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef]
@@ -74,6 +76,16 @@ def _silent_exit(stmt: ast.stmt) -> bool:
     return False
 
 
+def _is_ledger(owner: ast.expr, bound: Optional[str]) -> bool:
+    root = owner
+    while isinstance(root, ast.Attribute):
+        root = root.value
+    if not isinstance(root, ast.Name) or root.id == bound:
+        return False
+    last = owner.attr if isinstance(owner, ast.Attribute) else root.id
+    return any(w in last.lower() for w in _LEDGER_WORDS)
+
+
 def _records(handler: ast.ExceptHandler, scope: ast.AST) -> bool:
     for node in ast.walk(handler):
         if isinstance(node, ast.Raise):
@@ -84,8 +96,7 @@ def _records(handler: ast.ExceptHandler, scope: ast.AST) -> bool:
                 owner = ast.unparse(func.value)
                 if owner in _LOGGERS:
                     continue
-                if any(w in func.attr.lower() for w in _RECORDING_WORDS) \
-                        or any(w in owner.lower() for w in _LEDGER_WORDS):
+                if any(w in func.attr.lower() for w in _RECORDING_WORDS) or _is_ledger(func.value, handler.name):
                     return True
             elif any(w in ast.unparse(func).lower() for w in _RECORDING_WORDS):
                 return True

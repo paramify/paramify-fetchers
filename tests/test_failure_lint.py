@@ -31,13 +31,13 @@ def test_no_new_silent_request_handlers() -> None:
     assert not new, "record the failure before leaving the handler (see tools/failure_lint.py):\n" + "\n".join(new)
 
 
-def _found(body: str, exc: str = "requests.exceptions.RequestException") -> list:
+def _found(body: str, exc: str = "requests.exceptions.RequestException", name: str = "e") -> list:
     source = (
         "def fetch(url):\n"
         "    while True:\n"
         "        try:\n"
         "            r = get(url)\n"
-        f"        except {exc} as e:\n"
+        f"        except {exc} as {name}:\n"
         + "".join(f"            {line}\n" for line in body.splitlines())
     )
     return list(failure_lint.findings_in(source, "f.py"))
@@ -60,9 +60,20 @@ def test_flags_a_handler_that_leaves_silently(body: str) -> None:
 
 
 @pytest.mark.parametrize("body", [
+    "detail = error.response.json().get('message')\nreturn []",
+    "if 'timeout' in str(error).lower():\n    logger.info('timed out')\nreturn []",
+    "error.errors.append(url)\nreturn []",
+])
+def test_flags_a_handler_that_only_reads_an_exception_named_error(body: str) -> None:
+    # The exception's own name is not a ledger, nor is a call or a key: only a name or attribute chain counts.
+    assert _found(body, name="error") == ["f.py::fetch::requests.exceptions.RequestException::1"]
+
+
+@pytest.mark.parametrize("body", [
     "api_failures.append({'operation': 'list', 'message': str(e)})\nbreak",
     "self.api_failures.append({'endpoint': url})\nreturn []",
     "errors.append(str(e))\nbreak",
+    "result.errors.append(str(e))\nbreak",
     "self.record_failure(url, e)\nreturn []",
     "report_failure(str(e), 'target_unreachable')\nreturn 1",
     "records.error = e\nbreak",
@@ -72,6 +83,14 @@ def test_flags_a_handler_that_leaves_silently(body: str) -> None:
 ])
 def test_passes_a_handler_that_records_or_raises(body: str) -> None:
     assert _found(body) == []
+
+
+@pytest.mark.parametrize("body", [
+    "errors.append(str(error))\nbreak",
+    "self.api_failures.append({'endpoint': url, 'message': str(error)})\nreturn []",
+])
+def test_passes_a_ledger_when_the_exception_is_named_error(body: str) -> None:
+    assert _found(body, name="error") == []
 
 
 @pytest.mark.parametrize("exc", ["ValueError", "KeyError", "json.JSONDecodeError", "(OverflowError, OSError, ValueError)"])

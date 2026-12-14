@@ -124,6 +124,11 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **`tools/failure_lint.py` no longer takes reading an exception named `error` for recording it.** A call records on a
+  ledger only when it is made on a name or attribute chain whose last part is named for failures or errors
+  (`api_failures.append`, `self.api_failures.append`, `result.errors.append`) and that doesn't start at the handler's
+  own exception. A handler bound `as error` that only reads it (`error.response.json()`, `str(error).lower()`) and
+  then returns nothing is now flagged, as it already was when bound `as e`. The baseline is unchanged.
 - **`azure_asset_inventory` 0.1.1 reads Resource Graph once, even with a `tag:` pattern.** The resource scope's tag
   index now takes each resource's tags and region from the rows the inventory already read, instead of reading them
   again. A failed second read no longer fails the run and withholds the records. Scope results are unchanged. The
