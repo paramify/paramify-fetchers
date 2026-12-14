@@ -224,7 +224,7 @@ class FakeParamify:
         if path.startswith("/batches") and not self._batches_enabled:
             return FakeResponse(404, text="Not Found")
         if method == "GET" and path == "/stacks":
-            return FakeResponse(200, self._stacks)
+            return FakeResponse(200, {"stacks": self._stacks})
         if path == "/evidence":
             if method == "GET":
                 ref = params.get("referenceId")
