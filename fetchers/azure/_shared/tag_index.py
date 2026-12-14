@@ -102,7 +102,8 @@ class TagIndex:
 
     def seed(self, subscription_id: str, rows: List[dict]) -> None:
         """Hold a subscription's Resources rows (id, tags, location) already read, so their lookups make no read. They
-        hold no container, so a container's lookup still reads the whole subscription."""
+        hold no container, so a container's lookup still reads the whole subscription.
+        That read replaces the seed: if it fails, every later lookup in the subscription is of unknown scope."""
         sub = subscription_of(f"/subscriptions/{subscription_id}")
         if not sub or sub in self._subscriptions:
             return  # no subscription to hold, or already read (or failed): that answer stands
