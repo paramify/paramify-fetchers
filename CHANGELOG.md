@@ -173,8 +173,8 @@ schemas and the `paramify` CLI — not the internal code.
   summary counts. The `api_failures` entry says `no list at data: the key is missing or null`. SIEM configuration's
   notification rules read fails the same way, and an incident timeline read without its list leaves that incident's
   timeline null and the run `partial_failure`. The shared `datadog_paging` checks the list on every walk: `records_at`
-  replaces `_records_at`, and `paginate_offset` drops `require_records_key`, which only agent hosts passed. Agent
-  hosts' and containers' evidence is unchanged. The Datadog fake for `tools/evidence_diff.py` now serves these eight
+  replaces `_records_at`, and `paginate_offset` drops `require_records_key`, which only agent hosts passed: agent
+  hosts 0.3.1 drops that argument (patch: its evidence is unchanged). Containers is unchanged. The Datadog fake for `tools/evidence_diff.py` now serves these eight
   fetchers' endpoints and gains `first_page_no_records` and `later_page_no_records` scenarios.
 - **Datadog agent hosts 0.3.0 and infrastructure agent checks 0.2.0 check the host list against `total_matching`.**
   The hosts API reports on every page how many hosts match. A page that came back short with no error ended the walk,
