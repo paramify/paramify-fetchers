@@ -10,6 +10,15 @@ schemas and the `paramify` CLI — not the internal code.
 
 ## [Unreleased]
 
+### Added
+
+- **`qualys_was_findings`: Qualys WAS findings for a vulnerability assessment.** Reads every Web Application
+  Scanning finding the API user can see with the Search Findings API (open statuses and `VULNERABILITY` by default)
+  and writes one JSON in that API's own `ServiceResponse` shape, sorted by finding id. The total must match the count
+  API and each page its own count; a short, failed or stalled read writes no file, and an empty read fails as
+  `bad_config` unless `allow_empty` is set. Its `pipeline:` block names `webApp.id` as the asset ID (scheme
+  `qualys-webapp-id`). The platform host limits do not apply to web apps, so the run fails when one is set.
+
 ## [0.10.0-beta] - 2026-12-14
 ### Added
 
