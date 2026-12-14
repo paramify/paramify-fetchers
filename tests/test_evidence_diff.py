@@ -297,6 +297,45 @@ def test_a_run_that_reaches_no_request_is_not_counted(monkeypatch, tmp_path, sce
     assert evidence_diff.not_run(tail) == reason
 
 
+def _request(method, url):
+    import requests
+
+    return requests.Request(method, url, json={} if method != "GET" else None).prepare()
+
+
+def test_azure_fake_throttles_the_first_list_read_once():
+    send = azure.transport("throttled", {"n": 0, "unmodeled": 0})
+    url = f"https://management.azure.com{SERVERS}?api-version=2023-08-01"
+    first, again = send(None, _request("GET", url)), send(None, _request("GET", url))
+    assert (first.status_code, first.headers["Retry-After"]) == (429, "2")
+    assert again.status_code == 200 and again.json()["value"]
+
+
+@pytest.mark.parametrize("method, url, passed", [
+    ("GET", f"https://management.azure.com{SERVERS}", True),
+    ("POST", "https://management.azure.com/providers/Microsoft.ResourceGraph/resources?api-version=2022-10-01", True),
+    ("POST", f"https://management.azure.com/subscriptions/{azure.SUB}/providers/Microsoft.PolicyInsights/policyStates/"
+             "latest/queryResults", True),
+    ("PUT", f"https://management.azure.com{SERVERS}/sql-a", False),
+    ("DELETE", f"https://management.azure.com{SERVERS}/sql-a", False),
+    ("POST", f"https://management.azure.com/subscriptions/{azure.SUB}/resourceGroups/rg/providers/"
+             "Microsoft.Storage/storageAccounts/st/listKeys", False),
+    ("POST", "https://login.microsoftonline.com/tenant/oauth2/v2.0/token", True),  # not Resource Manager
+])
+def test_sandbox_refuses_anything_but_a_read_to_resource_manager(monkeypatch, method, url, passed):
+    import requests
+
+    sent = []
+    monkeypatch.setattr(requests.Session, "send", lambda session, request, **kw: sent.append(request) or "real")
+    calls = {"n": 0, "unmodeled": 0}
+    azure.guard_writes(calls, patch=monkeypatch.setattr)
+    got = requests.Session.send(requests.Session(), _request(method, url))
+    assert (got == "real") is passed and len(sent) == int(passed)
+    assert calls == {"n": 1, "unmodeled": 0 if passed else 1}
+    if not passed:
+        assert got.status_code == 403 and got.json()["error"]["code"] == "WriteRefusedBySandbox"
+
+
 def test_azure_fake_answers_an_unknown_server_as_unmodeled():
     path = f"/subscriptions/{azure.SUB}/resourceGroups/rg-golden/providers/Microsoft.Sql/servers/sql-z/firewallRules"
     assert azure.route("happy", path, {}, path) == (None, None)

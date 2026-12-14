@@ -22,7 +22,8 @@ schemas and the `paramify` CLI — not the internal code.
   to run only some scenarios. Two fakes list their scenarios: Datadog (`tools/evidence_diff_datadog.py`) and Azure
   Resource Manager (`tools/evidence_diff_azure.py`, which needs the `azure` extra). Nothing in the checkout changes
   and no request leaves the machine, except in Azure's opt-in `sandbox` scenario, which reads a real subscription:
-  it runs only when named, and needs `AZURE_CONFIG_DIR` and `AZURE_SUBSCRIPTION_ID`.
+  it runs only when named, needs `AZURE_CONFIG_DIR` and `AZURE_SUBSCRIPTION_ID`, and refuses any write to Resource
+  Manager.
 - **`servicenow_rro` 0.1.0** fetches RRO recovery targets (`/targets`) and RTO/RPO review records (`/reviews`) from a ServiceNow scripted REST API in a single run and writes both responses as one combined JSON artifact (`EVD-SERVICENOW-RRO`). Maps to `KSI-RPL-RRO` and `KSI-RPL-TRC`.
 
 ### Changed
