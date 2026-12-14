@@ -61,6 +61,13 @@ def crash_result(error: BaseException, code: Optional[str]) -> Dict[str, Any]:
     }
 
 
+def _no_evidence(path: Path, error: OSError, logger: logging.Logger) -> int:
+    """The evidence file can't be written: fail as internal_error, with a status file the runner reads."""
+    logger.error("Could not write the evidence file %s: %s", path, error)
+    report_failure(f"could not write the evidence file: {type(error).__name__}: {error}", "internal_error")
+    return 1
+
+
 def run_fetcher(
     output_name: str,
     collect: Callable[[], Dict[str, Any]],
@@ -75,17 +82,23 @@ def run_fetcher(
         load_dotenv(env_file)
     logging.basicConfig(level=log_level(), format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
-    output_dir = Path(os.environ.get("EVIDENCE_DIR", "./evidence"))
-    output_dir.mkdir(parents=True, exist_ok=True)
+    output_path = Path(os.environ.get("EVIDENCE_DIR", "./evidence")) / output_name
+    try:
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+    except OSError as e:
+        return _no_evidence(output_path, e, logger)
 
     try:
         result = collect()
     except Exception as e:  # noqa: BLE001 - the evidence file is written even on an unexpected fault
+        logger.exception("collect raised; the evidence records it as an error")  # the stack stays in the run log
         result = crash_result(e, error_code_for(e) if error_code_for else None)
 
-    output_path = output_dir / output_name
-    with open(output_path, "w") as f:
-        json.dump(result, f, indent=2, default=str)
+    try:
+        with open(output_path, "w") as f:
+            json.dump(result, f, indent=2, default=str)
+    except OSError as e:
+        return _no_evidence(output_path, e, logger)
     logger.info("Evidence saved to %s", output_path)
 
     code = exit_code(result)
