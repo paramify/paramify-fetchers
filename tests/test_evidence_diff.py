@@ -320,6 +320,11 @@ def test_azure_fake_throttles_the_first_list_read_once():
     ("DELETE", f"https://management.azure.com{SERVERS}/sql-a", False),
     ("POST", f"https://management.azure.com/subscriptions/{azure.SUB}/resourceGroups/rg/providers/"
              "Microsoft.Storage/storageAccounts/st/listKeys", False),
+    ("PUT", f"https://management.usgovcloudapi.net{SERVERS}/sql-a", False),
+    ("DELETE", f"https://management.usgovcloudapi.net{SERVERS}/sql-a", False),
+    ("POST", f"https://management.usgovcloudapi.net/subscriptions/{azure.SUB}/resourceGroups/rg/providers/"
+             "Microsoft.Storage/storageAccounts/st/listKeys", False),
+    ("PUT", f"https://MANAGEMENT.AZURE.COM.{SERVERS}/sql-a", False),
     ("POST", "https://login.microsoftonline.com/tenant/oauth2/v2.0/token", True),  # not Resource Manager
 ])
 def test_sandbox_refuses_anything_but_a_read_to_resource_manager(monkeypatch, method, url, passed):

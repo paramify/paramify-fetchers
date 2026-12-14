@@ -20,8 +20,9 @@ before one, ends its last line with NOT_REACHED.
 AZURE_CONFIG_DIR (a private az profile) and AZURE_SUBSCRIPTION_ID, and refuses to run without either, so it
 never falls back to an ambient default subscription. AZURE_RESOURCE_INCLUSIONS (e.g. `rg:<group>`) is passed
 through too, to hold the run to one resource group. It is read-only by code as well: any request to
-management.azure.com other than a GET, or a read-only POST (Resource Graph, Policy Insights queries), is
-refused with a 403 and counted as UNMODELED. Its output can carry real resource names and ids: never paste it
+any Azure Resource Manager host (every cloud azure_common knows) other than a GET, or a read-only POST
+(Resource Graph, Policy Insights queries), is refused with a 403 and counted as UNMODELED. The sandbox
+reads the public cloud only: AZURE_AUTHORITY_HOST is not passed to the run. Its output can carry real resource names and ids: never paste it
 into a PR description or comment, since the repository is public.
 """
 
@@ -35,6 +36,7 @@ import os
 import runpy
 import sys
 import types
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
 from urllib.parse import parse_qs, urlparse
 
@@ -301,11 +303,22 @@ def missing_sdk() -> List[str]:
     return missing
 
 
+def arm_hosts() -> frozenset:
+    """Every Resource Manager hostname azure_common maps an authority to, lower case."""
+    path = Path(__file__).resolve().parent.parent / "fetchers" / "azure" / "_shared" / "azure_common.py"
+    spec = importlib.util.spec_from_file_location("_sandbox_azure_common", path)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return frozenset((urlparse(u).hostname or "").lower() for u in module._AUTHORITY_TO_ARM_ENDPOINT.values())
+
+
 def guard_writes(calls: Dict[str, int], patch: Any = setattr) -> None:
     """Sandbox: pass reads to the real transport, and refuse any other request to Resource Manager."""
     import requests
 
     real = requests.Session.send
+    hosts = arm_hosts()
 
     def send(session: Any, request: Any, **kwargs: Any) -> Any:
         calls["n"] += 1
@@ -313,7 +326,7 @@ def guard_writes(calls: Dict[str, int], patch: Any = setattr) -> None:
         path = parsed.path.lower()
         read = request.method in ("GET", "HEAD") or (request.method == "POST" and path.endswith(READ_POSTS[0])) \
             or (request.method == "POST" and READ_POSTS[1] in path and path.endswith(("/queryresults", "/summarize")))
-        if parsed.hostname == "management.azure.com" and not read:
+        if (parsed.hostname or "").lower().rstrip(".") in hosts and not read:
             calls["unmodeled"] += 1
             status, body = error(403, "WriteRefusedBySandbox", f"the sandbox run refuses {request.method} {parsed.path}")
             return response(request, status, body)
