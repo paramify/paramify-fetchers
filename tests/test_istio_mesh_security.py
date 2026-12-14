@@ -650,7 +650,7 @@ def test_waypoint_requires_current_gateway_ownership_binding_and_exact_enforced_
 
 
 @pytest.mark.parametrize("case", ["scoped", "wrong-port", "no-deny", "dry-run", "wide-deny-exemption",
-                                  "broad-kube", "named-broad-kube", "broad-other-port", "matched-mesh-identity"])
+                                  "broad-kube", "named-broad-kube", "split-cidr", "broad-other-port", "matched-mesh-identity"])
 def test_no_principal_allow_is_evaluated_at_the_actual_webhook_port(case):
     source = {"notPrincipals": ["*"]} if case != "matched-mesh-identity" else {"notPrincipals": ["cluster.local/ns/x/sa/y"]}
     to = [{"operation": {"ports": ["10250"]}}]
@@ -669,6 +669,10 @@ def test_no_principal_allow_is_evaluated_at_the_actual_webhook_port(case):
         _network([{"from": webhook_peers, "ports": [{"port": 10250}, {"port": 15008}]}], name="callback"),
         _network([{"from": [{"ipBlock": {"cidr": "169.254.7.127/32"}}]}], name="health"),
     ]
+    if case == "split-cidr":
+        for cidr in ("0.0.0.0/1", "128.0.0.0/1"):
+            policies.append(_network([{"ports": [{"port": 10250}], "from": [{"ipBlock": {"cidr": cidr}}]}],
+                                     name=f"range-{cidr.split('.')[0]}"))
     if case in ("broad-kube", "named-broad-kube", "broad-other-port"):
         port = {"broad-kube": 10250, "named-broad-kube": "unknown", "broad-other-port": 443}[case]
         policies.append(_network([{"ports": [{"port": port}]}], name="broad"))

@@ -228,6 +228,21 @@ def _may_admit_tcp(rule, port):
     )
 
 
+def _scoped_identityless_peer(peer):
+    # Use positive identities rather than broad CIDRs or complementary
+    # namespace selectors that could open the whole port when combined.
+    block = peer.get("ipBlock")
+    if block:
+        network = ip_network(block["cidr"], strict=False)
+        return network.prefixlen == network.max_prefixlen
+    pods = peer.get("podSelector") or {}
+    namespaces = peer.get("namespaceSelector")
+    if namespaces is None:
+        return bool("podSelector" in peer)
+    name = (namespaces.get("matchLabels") or {}).get("kubernetes.io/metadata.name")
+    return bool(name and pods.get("matchLabels"))
+
+
 def _scoped_identityless_ports(rule, deny_ports, ingress):
     # The exception applies only to requests without a mesh principal. Each
     # affected TCP port must have a finite set of Kubernetes sources and an
@@ -244,7 +259,8 @@ def _scoped_identityless_ports(rule, deny_ports, ingress):
         return set()
     for port in ports:
         admitting = [rule for rule in ingress if _may_admit_tcp(rule, int(port))]
-        if not admitting or any(_any_kubernetes_source(rule) for rule in admitting):
+        if not admitting or any(not _scoped_identityless_peer(peer)
+                                for rule in admitting for peer in rule.get("from") or [{}]):
             return set()
     return ports
 
