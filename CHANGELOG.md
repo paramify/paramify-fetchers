@@ -12,6 +12,14 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`tools/evidence_diff.py` shows whether a change alters a fetcher's evidence.** It runs each fetcher twice, as it is
+  at a base git ref and as it is in the working tree, against the same fake API in each scenario, and prints what
+  changed in the evidence, the exit code and the status file. A refactor should print no change; a fix should print
+  only the changes it means to make. A run that didn't really run (it crashed, made a request the fake doesn't
+  serve, or names a fetcher that is at neither ref) prints `NOT COUNTED`. The tool exits 1 if any run changed or
+  wasn't counted. Run it as `python tools/evidence_diff.py --base origin/main datadog/agent_hosts`. Only Datadog
+  has a fake so far (`tools/evidence_diff_datadog.py`, which lists the scenarios); nothing in the checkout changes
+  and no request leaves the machine.
 - **`servicenow_rro` 0.1.0** fetches RRO recovery targets (`/targets`) and RTO/RPO review records (`/reviews`) from a ServiceNow scripted REST API in a single run and writes both responses as one combined JSON artifact (`EVD-SERVICENOW-RRO`). Maps to `KSI-RPL-RRO` and `KSI-RPL-TRC`.
 
 ### Changed
