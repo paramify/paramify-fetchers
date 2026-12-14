@@ -186,7 +186,12 @@ class Resources:
             page += 1
 
     def stacks(self) -> List[Stack]:
-        return [Stack(id=s["id"], name=s["name"]) for s in self._client.get("/stacks") or []]
+        # Production wraps the list as {"stacks": [...]}; older shapes (and some
+        # fakes) still return a bare list. Accept either so a dict body is not
+        # iterated as string keys (`s["id"]` → "string indices must be integers").
+        body = self._client.get("/stacks") or {}
+        rows = body if isinstance(body, list) else (body.get("stacks") or [])
+        return [Stack(id=s["id"], name=s["name"]) for s in rows]
 
     def evidence_sets(self) -> List[EvidenceSet]:
         """Every evidence set in the workspace, with its channels."""
