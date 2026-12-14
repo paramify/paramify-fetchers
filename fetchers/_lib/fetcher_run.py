@@ -51,11 +51,15 @@ def dotenv_path(start: Optional[Path] = None) -> Optional[Path]:
 
 def crash_result(error: BaseException, code: Optional[str]) -> Dict[str, Any]:
     """The evidence for a `collect` that raised: an error, never a traceback.
-    With no code from the vendor mapping, it is the contract's `internal_error`."""
+    With no code from the vendor mapping, it is the contract's `internal_error`.
+
+    The message names only the exception's type. Its text can hold a request URL or a response
+    body, and the evidence and the status file both reach Paramify, so the text and the traceback
+    go only to the run log (run_fetcher logs them)."""
     return {
         "status": "error",
         "error_code": code or "internal_error",
-        "message": f"{type(error).__name__}: {error}",
+        "message": f"{type(error).__name__} (see the run log)",
         "metadata": {"partial_failure": False, "api_failures": []},
         "retrieved_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
@@ -91,7 +95,7 @@ def run_fetcher(
     try:
         result = collect()
     except Exception as e:  # noqa: BLE001 - the evidence file is written even on an unexpected fault
-        logger.exception("collect raised; the evidence records it as an error")  # the stack stays in the run log
+        logger.exception("collect raised")  # the text and the stack go only to the run log, not the evidence
         result = crash_result(e, error_code_for(e) if error_code_for else None)
 
     try:

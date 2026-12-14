@@ -84,9 +84,23 @@ def test_run_collect_that_raises_still_writes_evidence(env: Path) -> None:
     evidence, status = outcome(env)
     assert evidence["status"] == "error"
     assert evidence["error_code"] == "internal_error"  # nothing mapped it: the contract's code for this
-    assert evidence["message"] == "KeyError: 'host_list'"
+    assert evidence["message"] == "KeyError (see the run log)"
     assert evidence["metadata"] == OK
-    assert status == {"code": "internal_error", "error": "KeyError: 'host_list'"}
+    assert status == {"code": "internal_error", "error": "KeyError (see the run log)"}
+
+
+def test_a_crash_keeps_the_exception_text_out_of_the_evidence(env: Path, caplog: pytest.LogCaptureFixture) -> None:
+    """The text can hold a URL or a response body; it goes only to the run log."""
+    def collect() -> Dict[str, Any]:
+        raise RuntimeError("GET https://api.example.invalid/v1/things?token=abc123 returned <html>secret</html>")
+
+    with caplog.at_level(logging.ERROR, logger=LOG.name):
+        assert fetcher_run.run_fetcher("out.json", collect, LOG) == 1
+    evidence, status = outcome(env)
+    assert evidence["message"] == "RuntimeError (see the run log)"
+    assert status == {"code": "internal_error", "error": "RuntimeError (see the run log)"}
+    assert "abc123" not in json.dumps(evidence) and "abc123" not in json.dumps(status)
+    assert "abc123" in caplog.text  # the traceback in the run log keeps it
 
 
 def test_run_logs_the_traceback_when_collect_raises(env: Path, caplog: pytest.LogCaptureFixture) -> None:
@@ -131,7 +145,7 @@ def test_run_maps_an_escaped_exception_with_the_vendor_mapping(env: Path) -> Non
     assert fetcher_run.run_fetcher("out.json", collect, LOG, error_code_for=codes) == 1
     evidence, status = outcome(env)
     assert evidence["error_code"] == "auth_failed"
-    assert status == {"code": "auth_failed", "error": "VendorAuthError: token expired"}
+    assert status == {"code": "auth_failed", "error": "VendorAuthError (see the run log)"}
 
 
 @pytest.mark.parametrize("value, expected", [
