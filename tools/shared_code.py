@@ -10,12 +10,19 @@ The walk follows, transitively:
     `from sibling_fetchers import load`, which runs fetchers/azure/<name>/fetcher.py;
   - bash `source` / `.` lines whose path runs through _shared/ or _lib/.
 
+The lines are in a fixed order, which the test checks: first the files the entry
+script itself calls into (a call through a name it imports from a shared module,
+a sibling fetcher it loads, or a file a bash entry sources), then the files it only
+imports (reached through other shared code, or imported with no call). Within each
+group, the category's own _shared/ files come before _lib/, each by path.
+
 It can't see a file loaded by path with importlib (`spec_from_file_location`).
 istio/encryption_coverage loads its own `_collector.py` that way, and that file
 imports _lib/fetcher_status.py, so the walk finds no shared code for it.
 
 Usage:
-  python tools/shared_code.py fetchers/datadog/agent_hosts   # prints the Shared code: lines
+  python tools/shared_code.py fetchers/datadog/agent_hosts   # prints the Shared code: lines, in order, with the
+                                                             # words already listed for each file
   python tools/shared_code.py --unlisted                     # fetchers that reach shared code without listing it
                                                              # (this output is tests/shared_code_baseline.txt)
 """
@@ -40,6 +47,7 @@ _SECTION = re.compile(r"^Shared code:\s*$(.*?)(?:^\s*$|\Z)", re.M | re.S)
 # Anything that looks like the heading: other case, other spacing, links on the same line.
 _HEADING_LIKE = re.compile(r"^\W*shared[\s_-]*code\s*(?::|$)", re.M | re.I)
 _LINK = re.compile(re.escape(GITHUB) + r"(\S+)")
+_LISTED_LINE = re.compile(r"^\s*- " + re.escape(GITHUB) + r"(\S+)(?: — (.*))?$", re.M)
 
 
 def shared_modules(root: Optional[Path] = None) -> Dict[str, Path]:
@@ -70,6 +78,50 @@ def _python_reach(path: Path, modules: Dict[str, Path]) -> Set[Path]:
             out |= _sibling_load(node, bare)
         out |= {modules[n] for n in names if n in modules}
     return out
+
+
+def _called(entry: Path, modules: Dict[str, Path]) -> Set[Path]:
+    """The shared files the entry script itself calls into: a call through a name it imports from a
+    shared module (`paginate_offset(...)`, `datadog_paging.walk(...)`), a sibling fetcher it loads, or,
+    for a bash entry, a file it sources. A module imported only for a class or constant isn't called."""
+    if entry.suffix != ".py":
+        return _bash_reach(entry)
+    tree = ast.parse(entry.read_text(), filename=str(entry))
+    bound: Dict[str, Path] = {}
+    bare: Set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                top = alias.name.split(".")[0]
+                if top in modules:
+                    bound[alias.asname or top] = modules[top]
+        elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+            top = node.module.split(".")[0]
+            for alias in node.names:
+                if top in modules:
+                    bound[alias.asname or alias.name] = modules[top]
+                if node.module == "sibling_fetchers" and alias.name == "load":
+                    bare.add(alias.asname or alias.name)
+    out: Set[Path] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            root = node.func
+            while isinstance(root, ast.Attribute):
+                root = root.value
+            if isinstance(root, ast.Name) and root.id in bound:
+                out.add(bound[root.id])
+            out |= _sibling_load(node, bare)
+    return out
+
+
+def ordered(entry: Path, modules: Optional[Dict[str, Path]] = None) -> List[str]:
+    """Every shared file the entry reaches (relative to fetchers/), in the Shared code: order: the
+    files the entry calls into, then the ones it only imports; in each group the category's own
+    _shared/ before _lib/, each by path."""
+    modules = modules if modules is not None else shared_modules()
+    reach = relative(reached(entry, modules))
+    called = relative(_called(entry, modules))
+    return sorted(reach, key=lambda rel: (rel not in called, rel.startswith("_lib/"), rel))
 
 
 def _sibling_load(call: ast.Call, bare: AbstractSet[str] = frozenset()) -> Set[Path]:
@@ -120,10 +172,24 @@ def reached(entry: Path, modules: Optional[Dict[str, Path]] = None) -> Set[Path]
 def listed(instructions: str) -> Optional[Set[str]]:
     """Paths (relative to fetchers/) in the instructions' `Shared code:` section; None if it has none.
     A heading in any other form reads as none: misheaded() catches that."""
+    in_order = listed_in_order(instructions)
+    return None if in_order is None else set(in_order)
+
+
+def listed_in_order(instructions: str) -> Optional[List[str]]:
+    """The same paths as listed(), in the order the section lists them."""
     match = _SECTION.search(instructions or "")
     if not match:
         return None
-    return set(_LINK.findall(match.group(1)))
+    return _LINK.findall(match.group(1))
+
+
+def descriptions(instructions: str) -> Dict[str, str]:
+    """The words after ` — ` on each Shared code: line, by path, so the generator can keep them."""
+    match = _SECTION.search(instructions or "")
+    if not match:
+        return {}
+    return {rel: (words or "").strip() for rel, words in _LISTED_LINE.findall(match.group(1))}
 
 
 def misheaded(instructions: str) -> bool:
@@ -165,9 +231,12 @@ def main(argv: list[str]) -> int:
     if entry is None:
         print(f"shared_code: no fetcher.py or fetcher.sh in {argv[1]}", file=sys.stderr)
         return 2
+    spec_path = fetcher_dir / "fetcher.yaml"
+    spec = yaml.safe_load(spec_path.read_text()) if spec_path.is_file() else {}
+    words = descriptions(((spec or {}).get("evidence_set") or {}).get("instructions") or "")
     print("Shared code:")
-    for rel in sorted(relative(reached(entry))):
-        print(f"- {GITHUB}{rel} — ")
+    for rel in ordered(entry):
+        print(f"- {GITHUB}{rel} — {words.get(rel, '')}")
     return 0
 
 

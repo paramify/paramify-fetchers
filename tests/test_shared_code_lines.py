@@ -2,7 +2,8 @@
 
 Paramify gets only a fetcher's entry script, so an assessor learns from these
 lines that the entry isn't the whole script. A fetcher that lists them must list
-exactly the shared files tools/shared_code.py finds, under a heading written
+exactly the shared files tools/shared_code.py finds, in its order (the files the
+entry calls into first, the ones it only imports last), under a heading written
 exactly `Shared code:` on its own line. A fetcher that reaches shared code without
 listing it must be in the frozen baseline; a new one can't be. The baseline only
 shrinks: a baselined fetcher that gains its lines must leave it, so deleting
@@ -47,10 +48,15 @@ def test_shared_code_lines_match_what_each_entry_reaches(fetchers) -> None:
     modules = shared_code.shared_modules()  # raises if two shared modules share a name
     reach = {name: shared_code.relative(shared_code.reached(entry, modules)) for name, entry, _ in fetchers}
     wrong = []
-    for name, _entry, instructions in fetchers:
-        listed = shared_code.listed(instructions)
-        if listed is not None and listed != reach[name]:
-            wrong.append(f"{name}: missing {sorted(reach[name] - listed)}, extra {sorted(listed - reach[name])}")
+    for name, entry, instructions in fetchers:
+        listed = shared_code.listed_in_order(instructions)
+        if listed is None:
+            continue
+        if set(listed) != reach[name]:
+            wrong.append(f"{name}: missing {sorted(reach[name] - set(listed))}, extra {sorted(set(listed) - reach[name])}")
+        elif listed != shared_code.ordered(entry, modules):
+            wrong.append(f"{name}: out of order; called files first, imported-only last: "
+                         f"{shared_code.ordered(entry, modules)}")
     assert not wrong, "Shared code: lines don't match (python tools/shared_code.py <dir> prints them):\n" + "\n".join(wrong)
     new = sorted(set(shared_code.unlisted(fetchers, reach)) - set(BASELINE.read_text().split()))
     assert not new, f"add a Shared code: section (python tools/shared_code.py fetchers/<name>): {new}"
@@ -90,6 +96,35 @@ def _reach(fetchers: List[Tuple[str, Path, str]], name: str) -> Set[str]:
 ])
 def test_reach_follows_imports_and_source(fetchers, fetcher: str, expected: set) -> None:
     assert _reach(fetchers, fetcher) == expected
+
+
+def test_order_puts_the_files_the_entry_calls_first(fetchers) -> None:
+    entry = next(e for n, e, _i in fetchers if n == "datadog/agent_hosts")
+    # The entry calls into the first three; fetcher_run imports the last two.
+    assert shared_code.ordered(entry) == ["datadog/_shared/datadog_client.py", "datadog/_shared/datadog_paging.py",
+                                          "_lib/fetcher_run.py", "_lib/failure_rules.py", "_lib/fetcher_status.py"]
+
+
+@pytest.mark.parametrize("source, called", [
+    ("from mod_a import go\ngo()\n", {"mod_a"}),
+    ("import mod_a\nmod_a.client.go()\n", {"mod_a"}),  # through an attribute chain
+    ("from mod_a import go as run\nrun()\n", {"mod_a"}),
+    ("from mod_a import Failed\ntry:\n    pass\nexcept Failed:\n    pass\n", set()),  # imported, never called
+    ("from mod_a import go\nfrom mod_b import LIMIT\ngo(LIMIT)\n", {"mod_a"}),  # a constant isn't a call
+])
+def test_called_counts_only_calls_from_the_entry(tmp_path: Path, source: str, called: set) -> None:
+    modules = {name: tmp_path / f"{name}.py" for name in ("mod_a", "mod_b")}
+    entry = tmp_path / "fetcher.py"
+    entry.write_text(source)
+    assert {path.stem for path in shared_code._called(entry, modules)} == called
+
+
+def test_the_generator_keeps_the_words_already_listed(capsys) -> None:
+    assert shared_code.main(["shared_code.py", str(shared_code.FETCHERS / "datadog" / "agent_hosts")]) == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0] == "Shared code:"
+    assert lines[1] == f"- {LINK}datadog/_shared/datadog_client.py — Datadog base URL and API keys"
+    assert lines[-1].startswith(f"- {LINK}_lib/fetcher_status.py — ")
 
 
 def test_reach_includes_a_sibling_fetcher_loaded_by_name(fetchers) -> None:

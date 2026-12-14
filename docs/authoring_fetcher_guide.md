@@ -157,10 +157,14 @@ set.
     `fetchers/_lib/` or a category's `_shared/` (by an import or a `source`
     line, directly or through another shared file). One `- ` line per file: its
     URL on GitHub, ` — `, and a few words on what it does for this fetcher.
-    Almost every fetcher reaches `fetchers/_lib/fetcher_status.py` through
-    `report_failure`, so almost every fetcher has this section.
+    The files the entry calls into come first, then the ones it only imports
+    (reached through other shared code, or imported with no call), so a reader
+    sees the code that acts on this evidence first. Almost every fetcher reaches
+    `fetchers/_lib/fetcher_status.py` through `report_failure`, so almost every
+    fetcher has this section.
     `python tools/shared_code.py fetchers/<category>/<short_name>` prints the
-    lines; write the words after each ` — `.
+    lines in that order and keeps any words already written; write the words
+    after each new ` — `.
   - **Access:** the role or permission it needs, then any optional access and
     what reads as unknown without it ("Optional: …; without it, …"). Leave out
     how it signs in.
@@ -228,7 +232,7 @@ A fetcher on `TEXT_FORMAT_PENDING` only needs instructions that open with the
 
 `tests/test_shared_code_lines.py` checks every fetcher's `Shared code:` lines
 against the files its entry really reaches, and fails on a missing, extra or
-misspelled one. Fetchers that reached shared code before the check wait in
+misspelled one, or on lines out of the command's order. Fetchers that reached shared code before the check wait in
 `tests/shared_code_baseline.txt`, which only shrinks; a new fetcher is never
 added to it.
 
