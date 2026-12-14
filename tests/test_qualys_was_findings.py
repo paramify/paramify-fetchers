@@ -214,6 +214,26 @@ def test_config_validation():
     assert was.criteria(["ACTIVE"], ["VULNERABILITY"], ["4"])[-1]["field"] == "webApp.tags.id"
 
 
+@pytest.mark.parametrize("raw,tags", [("", []), ("4", ["4"]), ("4,5", ["4", "5"]), ("5, 4", ["4", "5"]),
+                                      (" 4 ,5,4, ", ["4", "5"])])
+def test_tag_ids_accept_spaces_like_the_other_lists(raw, tags):
+    assert was.tag_list(raw) == tags
+
+
+@pytest.mark.parametrize("raw", [",", "4, x", "0", "4 5", "-4"])
+def test_tag_ids_refuse_anything_but_ids(raw):
+    with pytest.raises(QualysError) as err:
+        was.tag_list(raw)
+    assert err.value.code == "bad_config"
+
+
+def test_tag_ids_with_spaces_reach_both_calls(tmp_path, monkeypatch):
+    session = Session([ok(count=1), ok(count=1, hasMoreRecords="false", data=[finding(1)])])
+    assert run_main(tmp_path, monkeypatch, session, QUALYS_WAS_TAG_IDS="12, 7") is None
+    for _url, body in session.calls:
+        assert {"field": "webApp.tags.id", "operator": "IN", "value": "7,12"} in body["ServiceRequest"]["filters"]["Criteria"]
+
+
 def test_main_end_to_end_without_ignored(tmp_path, monkeypatch):
     session = Session([ok(count=2), ok(hasMoreRecords="false", data=[finding(1), finding(2, ignored=True)])])
     assert run_main(tmp_path, monkeypatch, session, QUALYS_WAS_INCLUDE_IGNORED="false") is None

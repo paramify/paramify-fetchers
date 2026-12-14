@@ -47,9 +47,12 @@ def keyword_list(name: str, raw: str, allowed: set[str]) -> list[str]:
 
 
 def tag_list(raw: str) -> list[str]:
-    if raw and not re.fullmatch(r"[1-9]\d*(,[1-9]\d*)*", raw):
+    if not raw.strip():
+        return []
+    items = [v.strip() for v in raw.split(",") if v.strip()]
+    if not items or any(not re.fullmatch(r"[1-9]\d*", v) for v in items):
         raise QualysError("QUALYS_WAS_TAG_IDS must be comma-separated tag IDs", "bad_config")
-    return raw.split(",") if raw else []
+    return sorted(set(items), key=int)
 
 
 def refuse_host_limits() -> None:
