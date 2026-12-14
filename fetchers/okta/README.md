@@ -49,7 +49,10 @@ The token's admin role needs read access to:
 - System logs
 - API token list
 
-Super Admin covers all of these. Okta's Read-only Administrator role doesn't cover two of them, so the fetchers that make those reads need Super Admin, or a custom admin role that can view administrators and API tokens:
+Okta's Read-only Administrator role doesn't cover two of them (table below). Two options do:
+
+1. **Recommended, least privilege:** a custom admin role that can view administrators and API tokens, with read access to the rest of the list above.
+2. **Super Admin.** It covers every read, but it gives write access: a token acts with the permissions of the admin who creates it, so a Super Admin token can change anything in the org.
 
 | Read | Fetchers | What Okta documents |
 |---|---|---|

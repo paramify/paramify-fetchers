@@ -167,7 +167,11 @@ def test_403_records_a_failure_and_exits_1(okta):
     }]
     assert status["code"] == "partial_failure"
     assert "/users: HTTP 403 E0000006" in status["error"]
-    # The summary still reads zero users; the exit code and status file now say why.
+    assert evidence["metadata"] == {"partial_failure": True, "api_failures": [{
+        "operation": "/users", "type": "HTTP 403", "status_code": 403,
+        "message": "E0000006 You do not have permission to perform the requested action",
+    }]}
+    # The summary still reads zero users; the exit code, status file and metadata now say why.
     assert evidence["summary"]["total_users"] == 0
 
 
@@ -219,6 +223,7 @@ def test_429_then_success_retries_once_and_exits_0(okta):
     assert code == 0
     assert status is None
     assert client.api_failures == []
+    assert evidence["metadata"] == {"partial_failure": False, "api_failures": []}
     assert fake.count("/authenticators") == 2
     assert len(sleeps) == 1 and 2 <= sleeps[0] <= 4  # until X-Rate-Limit-Reset, plus a second
     assert [a["id"] for a in evidence["data"]["authenticators"]] == ["aut1"]
@@ -339,6 +344,10 @@ def test_more_pages_than_the_default_cap_records_the_truncation(okta):
     }]
     assert status["code"] == "partial_failure"
     assert "/users: PaginationLimitExceeded stopped after 100 pages" in status["error"]
+    assert evidence["metadata"]["partial_failure"] is True
+    assert evidence["metadata"]["api_failures"] == [{
+        "operation": "/users", "type": "PaginationLimitExceeded", "message": client.api_failures[0]["message"],
+    }]
     assert evidence["summary"]["account_management_overview"]["total_users"] == 200
 
 
@@ -354,6 +363,28 @@ def test_a_list_ending_exactly_at_the_default_cap_is_complete(okta):
     assert client.api_failures == []
     assert sum(1 for path, query in fake.calls if path == "/users" and all_users(query)) == 101  # 100 pages + probe
     assert evidence["summary"]["account_management_overview"]["total_users"] == 200
+
+
+def test_a_429_on_the_probe_after_the_cap_is_retried(okta, monkeypatch):
+    fake, run, sleeps = okta
+    monkeypatch.setenv("OKTA_MAX_PAGES", "3")
+    listed = pages(user, total=6, per_page=2, path="/users", always_next=True)
+    probes: list[Stub] = [rate_limited(retry_after="2")]
+
+    def answer(query: dict) -> Stub:
+        if query.get("after") == ["6"] and probes:
+            return probes.pop(0)
+        return listed(query)
+
+    fake.route("/users", answer, when=all_users)
+
+    code, evidence, status, client = run("automated_account_management")
+
+    assert code == 0
+    assert status is None
+    assert client.api_failures == []
+    assert sleeps == [2.0]
+    assert evidence["summary"]["account_management_overview"]["total_users"] == 6
 
 
 @pytest.mark.parametrize("total, failed", [(7, True), (6, False)])

@@ -17,7 +17,7 @@ secrets:
 - name: api_token
   env: OKTA_API_TOKEN
   description: >-
-    Okta SSWS API token (Security → API → Tokens) created by an admin whose role can view API tokens, such as Super Admin. See Required permissions in fetchers/okta/README.md.
+    Okta SSWS API token (Security → API → Tokens) created by an admin with a custom role that can view API tokens, the least-privilege option (see Required permissions in fetchers/okta/README.md). Super Admin also works, but it gives write access.
 - name: org_url
   env: OKTA_ORG_URL
   description: Okta org base URL, no trailing slash (e.g. https://your-org.okta.com).

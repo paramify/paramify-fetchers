@@ -30,7 +30,7 @@ import sys
 import time
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Dict, List, Optional, Any
+from typing import Any, Dict, List, Mapping, Optional
 
 import requests
 from dotenv import load_dotenv
@@ -190,7 +190,7 @@ def okta_error(response: requests.Response) -> Dict[str, str]:
 
 def rate_limit_wait(response: requests.Response) -> float:
     """Seconds to wait after a 429: Retry-After if sent, else until X-Rate-Limit-Reset (epoch seconds)."""
-    headers = response.headers or {}
+    headers: Mapping[str, str] = response.headers or {}
     for name in ("Retry-After", "X-Rate-Limit-Reset"):
         value = headers.get(name)
         if value is None:
@@ -412,10 +412,10 @@ class OktaAPIClient:
             print(f"    ⚠️ HTTP {status} on {endpoint}: {message}")
         return True
 
-    def _more_pages(self, url: str) -> bool:
+    def _more_pages(self, endpoint: str, url: str) -> bool:
         """Whether the page after the cap holds records. A page that can't be read counts as yes."""
         try:
-            response = requests.get(url, headers=self.headers, timeout=30)
+            response = self._send(endpoint, lambda: requests.get(url, headers=self.headers, timeout=30))
             if response.status_code != 200:
                 return True
             return bool(response.json() if response.content else [])
@@ -520,7 +520,7 @@ class OktaAPIClient:
                 break
                 
         # A sample wants only the first pages, so stopping there doesn't cut anything short.
-        if not sample and url and page >= max_pages and self._more_pages(url):
+        if not sample and url and page >= max_pages and self._more_pages(endpoint, url):
             self.api_failures.append({
                 "endpoint": endpoint,
                 "type": "PaginationLimitExceeded",
@@ -691,11 +691,26 @@ class OktaAPIClient:
             return []
 
 
+def _failure_ledger(failures: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """The contract's api_failures[] entries: operation, type and message, plus status_code when there is one."""
+    ledger = []
+    for failure in failures:
+        entry = {"operation": failure.get("endpoint"), "type": failure.get("type"), "message": failure.get("message")}
+        if "status_code" in failure:
+            entry["status_code"] = failure["status_code"]
+        ledger.append(entry)
+    return ledger
+
+
 def _records_absent_features(collect):
-    """Put the endpoints Okta answered "feature not enabled" in the evidence, so their empty lists read as absent."""
+    """Add the failure ledger to the evidence's metadata, and the endpoints Okta answered "feature not enabled"."""
     @functools.wraps(collect)
     def wrapper(self):
         evidence = collect(self)
+        evidence.setdefault("metadata", {}).update({
+            "partial_failure": bool(self.client.api_failures),
+            "api_failures": _failure_ledger(self.client.api_failures),
+        })
         if self.client.features_absent:
             evidence["features_absent"] = list(self.client.features_absent)
         return evidence
