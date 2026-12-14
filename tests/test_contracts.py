@@ -510,6 +510,7 @@ MAX_FIELD_LINE_CHARS = 800
 FIELD_LINE = re.compile(r"^- (\S+) — \S")
 BREAKDOWN_LINE = re.compile(r"^  - \S+ \(\S.*\)$")
 COMMAND_LINE = re.compile(r"^- \S.* — \S")
+# Only fetchers/ for now: the guide also allows comparators/, which no Shared code block uses yet.
 SHARED_CODE_LINE = re.compile(r"^- https://github\.com/paramify/paramify-fetchers/blob/main/fetchers/\S+ — \S")
 
 
