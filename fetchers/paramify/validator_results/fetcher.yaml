@@ -48,7 +48,11 @@ evidence_set:
   reference_id: EVD-PARAMIFY-TAGGED-VALIDATOR-RESULTS
   name: Paramify Tagged Validator Results
   instructions: |
-    Script: paramify/validator_results/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/paramify/validator_results/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/paramify/_shared/ver_common.py — paged, retried Paramify API reads and the run timestamp
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the status file the runner reads
 
     Access: A Paramify API key with read access to evidence sets and their artifacts, validators and custom tags.
 
@@ -59,7 +63,7 @@ evidence_set:
     - GET /evidence — lists every evidence set with its paired validators and collection frequency
     - GET /evidence/{id}/artifacts (per evidence set paired with a tagged validator) — finds the set's latest upload and each validator's result on every artifact in it
 
-    Output: paramify_validator_results.json — one record per tagged validator and evidence set it is paired with: the validator's result on each artifact of the set's latest upload, the worst of them as the pair's result, and whether that upload is stale; then the tagged validators paired with no set. The latest upload is the newest artifact of each file (by original file name) that is the set's newest artifact, is in the newest artifact's batch, or is still within the set's collection frequency, so every target of a run and every channel still uploading counts; a URL artifact counts only for a validator listed on it. A pair's result is the worst on those artifacts: FAIL, then ERROR, then an undetermined result, then PASS. Pairs on this evidence set itself are left out, so its own validator never reads its own last result. Paramify evaluates an artifact after it is uploaded, so the results are those of artifacts uploaded before this run.
+    Output: paramify_validator_results.json — one record per tagged validator and evidence set it is paired with: the validator's result on each artifact of the set's latest upload, the worst of them as the pair's result, and whether that upload is stale; then the tagged validators paired with no set. The latest upload is the newest artifact of each file (by original file name) that is the set's newest artifact, is in the newest artifact's batch, or is still within the set's collection frequency, so every target of a run and every channel still uploading counts; a URL artifact counts only for a validator listed on it. A pair's result is the worst on those artifacts: FAIL, then ERROR, then an undetermined result, then PASS. Pairs on this evidence set itself are left out, so its own validator never reads its own last result. A validator deleted while the run is reading it fails the run closed on purpose: its 404 is recorded as a failed read, so failing_results is null, the validator fails and the run exits non-zero. Paramify evaluates an artifact after it is uploaded, so the results are those of artifacts uploaded before this run.
 
     Summary fields:
 
@@ -85,7 +89,7 @@ evidence_set:
       - UNREAD (the evidence set's artifacts couldn't be read, or a result wasn't one the API documents)
     - decided_results — Number of pairs whose latest result is PASS, FAIL or ERROR; null when pairs_checked is null
     - undetermined_results — Number of pairs whose latest result is NOT_SET, PENDING, NOT_RUN or NO_ARTIFACT; null when pairs_checked is null
-    - stale_results — Number of pairs whose latest upload is stale: its newest artifact was created longer ago than the set's collection frequency plus one day (DAILY 1 day, THREE_DAY 3, WEEKLY 7, BIWEEKLY 14, MONTHLY 31, QUARTERLY 92, BIANNUAL 183, ANNUAL 366), or than stale_after_days when the set has none; null when pairs_checked is null
+    - stale_results — Number of pairs whose latest upload is stale (a stale PASS still counts as passing; the validator does not read this field): its newest artifact was created longer ago than the set's collection frequency plus one day (DAILY 1 day, THREE_DAY 3, WEEKLY 7, BIWEEKLY 14, MONTHLY 31, QUARTERLY 92, BIANNUAL 183, ANNUAL 366), or than stale_after_days when the set has none; null when pairs_checked is null
     - stale_after_days — Days after which an artifact of a set with no collection frequency is stale (the stale_after_days setting)
 
     Does any tagged validator fail?

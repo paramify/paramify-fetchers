@@ -7,8 +7,9 @@ statement: >
   latest upload of an evidence set it is paired with (every target of the newest batch, and the
   newest artifact of each other file still within the set's collection frequency), and at least
   one returned PASS, FAIL or ERROR. Supports
-  KSI-PIY-RIS. Does not count NOT_SET, pending, not-run, artifact-less or stale results as
-  failing, does not show that every relevant validator carries the tag, and reads Paramify's
+  KSI-PIY-RIS. Does not count NOT_SET, pending, not-run or artifact-less results as failing.
+  A stale PASS counts as passing: an evidence set that stopped receiving uploads still passes on
+  its last upload, and stale_results counts those pairs without the validator reading it. Does not show that every relevant validator carries the tag, and reads Paramify's
   results as of the run before. Fails when any tagged result is FAIL or ERROR, and when the
   count is null: the tag is unset or missing from the workspace, no tagged validator has a
   decided result, or a read failed. Does not check whether the collection run succeeded.

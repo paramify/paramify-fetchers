@@ -53,7 +53,9 @@ LIMITATIONS = [
     "rules are sufficient.",
     "Only the newest artifact of each file is read, so a failure that has since passed is not counted, and a "
     "file no longer uploaded drops out once it is stale. URL artifacts count only for validators listed on them.",
-    "Stale results and NOT_SET, PENDING, NOT_RUN or NO_ARTIFACT results are counted but are not failing.",
+    "A stale PASS counts as passing: an evidence set that stopped receiving uploads still reads PASS on its last "
+    "upload. stale_results counts those pairs, but the validator does not read it.",
+    "NOT_SET, PENDING, NOT_RUN or NO_ARTIFACT results are counted but are not failing.",
 ]
 
 

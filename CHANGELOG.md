@@ -17,7 +17,7 @@ schemas and the `paramify` CLI — not the internal code.
   workspace's own Paramify API and records the result on each paired evidence set's latest upload. The upload is
   every artifact of the newest batch, plus the newest artifact of each other file still within the set's collection
   frequency, and a pair takes the worst result among them. NOT_SET, pending, not-run, artifact-less and stale results
-  are counted apart from failures. The validator requires `failing_results` (FAIL or ERROR) to be 0. That count is
+  are counted apart from failures; a stale PASS counts as passing. The validator requires `failing_results` (FAIL or ERROR) to be 0. That count is
   null, and the validator fails, when the tag is unset or not in the workspace, no tagged validator has a decided
   result, or any read failed. An unset tag writes evidence saying so and fails the run with `bad_config`. The fetcher
   declares the category's `cert_package_uri` optional for itself, since only the VER reports read it.

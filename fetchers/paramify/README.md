@@ -143,6 +143,13 @@ tagged validator fails and ignore the untagged ones.
   every count null, and exits non-zero. A tag no workspace tag matches does the
   same.
 - **Its own set is skipped,** so its validator never reads its own last result.
+  The skip matches the reference ID `EVD-PARAMIFY-TAGGED-VALIDATOR-RESULTS`; a workspace
+  that holds this set under another reference ID would read its own last result, and one
+  FAIL would stay FAIL on every later run.
+- **A validator deleted mid-run fails the run closed, on purpose:** the 404 is recorded
+  as a failed read, so `failing_results` is null and the run exits non-zero.
+- **A stale PASS counts as passing.** `stale_results` counts those pairs; no validator
+  reads it.
 - **Results lag by one run:** Paramify evaluates an artifact after upload.
 - **Paging:** none of the five endpoints it reads pages in the 0.19.0 spec. A
   response that reports more pages is walked with `page` and `pageSize`, as the
