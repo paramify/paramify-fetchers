@@ -171,8 +171,55 @@ def test_403_records_a_failure_and_exits_1(okta):
         "operation": "/users", "type": "HTTP 403", "status_code": 403,
         "message": "E0000006 You do not have permission to perform the requested action",
     }]}
-    # The summary still reads zero users; the exit code, status file and metadata now say why.
-    assert evidence["summary"]["total_users"] == 0
+    # Counts from the failed read are unknown, not zero; a count from a read that worked stays a number.
+    assert evidence["summary"]["total_users"] is None
+    assert evidence["summary"]["users_with_phishing_resistant_mfa"] is None
+    assert evidence["summary"]["phishing_resistant_mfa_percentage"] is None
+    assert evidence["summary"]["phishing_resistant_authenticator_types_count"] == 0
+
+
+def dig(evidence: dict, path: str) -> Any:
+    value: Any = evidence
+    for key in path.split("."):
+        value = value[key]
+    return value
+
+
+@pytest.mark.parametrize("name, path, unknown, still_known", [
+    ("phishing_resistant_mfa", "/logs", ["summary.mfa_events_last_7_days"], ["summary.total_users"]),
+    ("passwordless_authentication", "/policies",
+     ["summary.password_policies_count", "summary.mfa_enrollment_policies_count"],
+     ["summary.passwordless_authenticators_count", "summary.total_active_users_checked"]),
+    ("non_user_accounts_authentication", "/api-tokens",
+     ["summary.api_tokens_count", "summary.api_token_owners_count", "summary.service_accounts_count"],
+     ["summary.oauth_apps_count", "summary.authorization_servers_count"]),
+    ("just_in_time_authorization", "/groups/rules",
+     ["data.group_rules_analysis.total_rules", "data.group_rules_analysis.active_rules",
+      "summary.dynamic_group_membership.active_dynamic_rules"],
+     ["data.access_policies_analysis.total_policies", "data.authorization_servers_analysis.total_servers"]),
+    ("least_privilege", "/api-tokens",
+     ["summary.admin_users_count", "summary.regular_users_count", "summary.admin_percentage",
+      "summary.super_admin_count", "summary.other_admin_count"],
+     ["summary.total_active_users", "summary.groups_analyzed"]),
+    ("suspicious_activity_management", "/logs",
+     ["summary.security_event_monitoring.security_events_last_30_days",
+      "summary.security_event_monitoring.failed_auth_attempts", "summary.security_event_monitoring.account_lockouts"],
+     ["summary.security_event_monitoring.suspended_users"]),
+    ("automated_account_management", "/apps",
+     ["data.integration_inventory.hr_integration_count", "data.integration_inventory.other_automation_count"],
+     ["summary.account_management_overview.total_users", "data.workflow_automation.event_hooks_count"]),
+])
+def test_a_count_from_a_failed_read_is_null(okta, name, path, unknown, still_known):
+    fake, run, _ = okta
+    fake.route(path, [ACCESS_DENIED()])
+
+    code, evidence, status, _ = run(name)
+
+    assert code == 1 and status["code"] == "partial_failure"
+    assert evidence["metadata"]["partial_failure"] is True
+    assert {(path, "HTTP 403")} <= {(f["operation"], f["type"]) for f in evidence["metadata"]["api_failures"]}
+    assert {key: dig(evidence, key) for key in unknown} == dict.fromkeys(unknown)
+    assert all(dig(evidence, key) == 0 for key in still_known), {key: dig(evidence, key) for key in still_known}
 
 
 def test_403_on_a_single_get_records_a_failure(okta):
@@ -184,7 +231,9 @@ def test_403_on_a_single_get_records_a_failure(okta):
     assert code == 1
     assert [f["endpoint"] for f in client.api_failures] == ["/eventHooks", "/eventHooks"]  # hooks, then FLOW hooks
     assert "/eventHooks: HTTP 403 E0000006" in status["error"]
-    assert evidence["data"]["workflow_automation"]["event_hooks_count"] == 0
+    assert evidence["data"]["workflow_automation"]["event_hooks_count"] is None
+    assert evidence["data"]["workflow_automation"]["workflows_count"] is None
+    assert evidence["data"]["workflow_automation"]["inline_hooks_count"] == 0
 
 
 def test_feature_not_enabled_on_a_single_get_is_absent(okta):
@@ -245,7 +294,7 @@ def test_429_twice_records_a_failure(okta):
     }]
     assert status["code"] == "partial_failure"
     assert "/authenticators: HTTP 429 E0000047" in status["error"]
-    assert evidence["summary"]["phishing_resistant_authenticator_types_count"] == 0
+    assert evidence["summary"]["phishing_resistant_authenticator_types_count"] is None
 
 
 def test_retry_after_wins_over_the_reset_header(okta):
@@ -348,7 +397,9 @@ def test_more_pages_than_the_default_cap_records_the_truncation(okta):
     assert evidence["metadata"]["api_failures"] == [{
         "operation": "/users", "type": "PaginationLimitExceeded", "message": client.api_failures[0]["message"],
     }]
-    assert evidence["summary"]["account_management_overview"]["total_users"] == 200
+    # 200 of more than 200 users: the count is unknown, not 200.
+    assert evidence["summary"]["account_management_overview"]["total_users"] is None
+    assert len(evidence["summary"]["account_management_overview"]["total_users_details"]) == 200
 
 
 def test_a_list_ending_exactly_at_the_default_cap_is_complete(okta):
@@ -401,7 +452,7 @@ def test_okta_max_pages_overrides_the_cap(okta, monkeypatch, total, failed):
         assert "Raise max_pages under platforms.okta.config (OKTA_MAX_PAGES when run directly; now 3)" in status["error"]
     else:
         assert status is None
-    assert evidence["summary"]["account_management_overview"]["total_users"] == 6
+    assert evidence["summary"]["account_management_overview"]["total_users"] == (None if failed else 6)
 
 
 @pytest.mark.parametrize("value", ["0", "lots"])
@@ -422,6 +473,67 @@ def test_passwordless_reads_active_users_200_a_page(okta):
     limits = [query["limit"] for path, query in fake.calls
               if path == "/users" and query.get("filter") == ['status eq "ACTIVE"']]
     assert limits == [["200"]]
+
+
+def factor_clock(monkeypatch: pytest.MonkeyPatch, fake: FakeOkta, seconds_per_read: float) -> None:
+    """A clock that moves only when a user's factors are read."""
+    now = [0.0]
+    monkeypatch.setattr(time, "monotonic", lambda: now[0])
+
+    def factors(_: dict) -> Stub:
+        now[0] += seconds_per_read
+        return Stub(200, [{"factorType": "webauthn", "provider": "FIDO", "status": "ACTIVE"}])
+
+    for i in range(5):
+        fake.route(f"/users/{user(i)['id']}/factors", factors)
+
+
+def test_passwordless_stops_reading_factors_when_the_budget_runs_out(okta, monkeypatch):
+    fake, run, _ = okta
+    monkeypatch.setenv("OKTA_FACTOR_READ_BUDGET_SECONDS", "2")
+    fake.route("/users", [Stub(200, [user(i) for i in range(5)])], when=lambda q: q.get("filter") == ['status eq "ACTIVE"'])
+    factor_clock(monkeypatch, fake, seconds_per_read=1)
+
+    code, evidence, status, client = run("passwordless_authentication")
+
+    assert code == 1 and status["code"] == "partial_failure"
+    assert [f["type"] for f in client.api_failures] == ["TimeBudgetExceeded"]
+    assert evidence["metadata"]["api_failures"] == [{
+        "operation": "/users/{id}/factors", "type": "TimeBudgetExceeded", "users_read": 2, "users_total": 5,
+        "message": ("read factors for 2 of 5 active users before the 2 s budget ran out. Raise "
+                    "factor_read_budget_seconds under the fetcher's config (OKTA_FACTOR_READ_BUDGET_SECONDS when "
+                    "run directly), keeping it below runtime.timeout"),
+    }]
+    # The users read so far are in the evidence; the counts that needed every user are unknown.
+    assert [u["user_id"] for u in evidence["data"]["user_authentication_enrollments"]] == ["00u00000", "00u00001"]
+    summary = evidence["summary"]
+    assert summary["users_with_security_key_enrolled"] is None
+    assert summary["total_active_users_checked"] is None
+    assert summary["security_key_enrollment_percentage"] is None
+    assert summary["password_policies_count"] == 0
+
+
+def test_passwordless_within_the_budget_reads_every_user(okta, monkeypatch):
+    fake, run, _ = okta
+    fake.route("/users", [Stub(200, [user(i) for i in range(5)])], when=lambda q: q.get("filter") == ['status eq "ACTIVE"'])
+    factor_clock(monkeypatch, fake, seconds_per_read=599)  # 2,995 s in all, under the default 3,000 s
+
+    code, evidence, status, client = run("passwordless_authentication")
+
+    assert code == 0 and status is None and client.api_failures == []
+    assert evidence["summary"]["total_active_users_checked"] == 5
+    assert evidence["summary"]["users_with_security_key_enrolled"] == 5
+    assert evidence["summary"]["security_key_enrollment_percentage"] == 100.0
+
+
+@pytest.mark.parametrize("value", ["0", "an hour"])
+def test_a_bad_factor_read_budget_stops_before_any_call(okta, monkeypatch, value):
+    fake, run, _ = okta
+    monkeypatch.setenv("OKTA_FACTOR_READ_BUDGET_SECONDS", value)
+
+    with pytest.raises(RuntimeError, match="OKTA_FACTOR_READ_BUDGET_SECONDS must be"):
+        run("passwordless_authentication")
+    assert fake.calls == []
 
 
 def test_the_system_log_reads_past_the_old_5_page_cap(okta):

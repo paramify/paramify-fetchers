@@ -11,6 +11,7 @@ Okta fetchers pull IAM evidence — phishing-resistant MFA, passwordless authent
 | `OKTA_KNOWN_SERVICE_ACCOUNTS` | No | Comma-separated logins/emails to treat as service accounts, on top of the detected ones (`non_user_accounts_authentication`) |
 | `OKTA_KNOWN_SUPER_ADMINS` | No | Comma-separated logins/emails to treat as Super Admins, on top of the detected ones (`least_privilege`) |
 | `OKTA_MAX_PAGES` | No | Pages read from any one list, the System Log included (default 100). Under `paramify run`, set `max_pages` under `platforms.okta.config` in the manifest instead: the runner writes this variable from it. A list with pages left at the cap fails the run with `partial_failure` and names the setting |
+| `OKTA_FACTOR_READ_BUDGET_SECONDS` | No | Seconds from the start of a `passwordless_authentication` run after which it stops reading active users' factors (default 3000, below its 3600-second timeout). Under `paramify run`, set `factor_read_budget_seconds` in the fetcher's config. When it runs out, the evidence keeps the users read so far, the counts that needed every user are null, and the run fails with `partial_failure` and a `TimeBudgetExceeded` entry that gives users read and users total |
 
 ### Account allowlists
 
@@ -64,7 +65,7 @@ With a Read-only Administrator token (inferred from the role comparison, not che
 - admin role assignments are expected to answer 403, and the run fails with `partial_failure`;
 - the API token list may answer 403, which fails the run, or list only the token owner's own tokens. The run can't tell that short list from a complete one.
 
-> Some endpoints (authenticators, certain policy types) may require specific Okta SKUs or the OIE platform. When Okta answers that a feature isn't enabled (`E0000015`), the fetcher lists the endpoint under `features_absent` in its evidence and carries on. A 403 fails the run with `partial_failure`: give the token's admin role read access to the endpoint it names. The evidence file is still written, and its `metadata` has `partial_failure: true` and an `api_failures[]` entry (`operation`, `type`, `message`, `status_code`) for each failed call. A 404 is still read as an empty list.
+> Some endpoints (authenticators, certain policy types) may require specific Okta SKUs or the OIE platform. When Okta answers that a feature isn't enabled (`E0000015`), the fetcher lists the endpoint under `features_absent` in its evidence and carries on. A 403 fails the run with `partial_failure`: give the token's admin role read access to the endpoint it names. The evidence file is still written, and its `metadata` has `partial_failure: true` and an `api_failures[]` entry (`operation`, `type`, `message`, `status_code`) for each failed call. A count that comes from a failed read (a 403, a second 429, the page cap) is `null`, not 0. A 404 is still read as an empty list.
 
 ## Wiring into a manifest
 
