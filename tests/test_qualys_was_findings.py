@@ -24,9 +24,9 @@ BASE = "https://qualysapi.qualys.com"
 FILTERS = was.criteria(["ACTIVE", "NEW"], ["VULNERABILITY"], [])
 
 
-def finding(fid, status="ACTIVE", ignored=False):
+def finding(fid, status="ACTIVE", ignored=False, webapp=7):
     return {"Finding": {"id": fid, "qid": 150001, "status": status, "severity": 5, "isIgnored": ignored,
-                        "url": f"https://app.example.com/{fid}", "webApp": {"id": 7, "name": "Example"}}}
+                        "url": f"https://app.example.com/{fid}", "webApp": {"id": webapp, "name": "Example"}}}
 
 
 class Resp:
@@ -172,6 +172,19 @@ def test_report_keeps_the_api_shape_and_is_stable(tmp_path):
     was.write_report(again, [finding(1), finding(2)], allow_empty=False)
     assert again.read_bytes() == dest.read_bytes()
     assert not list(tmp_path.glob(".*.part"))
+
+
+def test_asset_id_field_resolves_for_every_finding_in_the_report(tmp_path):
+    """The pipeline's asset ID path, walked through a written report, names each finding's web app."""
+    spec = yaml.safe_load((QUALYS / "was_findings/fetcher.yaml").read_text())
+    assert spec["pipeline"]["id_scheme"] == "qualys-webapp-id"
+    dest = tmp_path / was.OUTPUT
+    was.write_report(dest, [finding(1, webapp=7), finding(2, webapp=8), finding(3, webapp=7)], allow_empty=False)
+    values = [json.loads(dest.read_text())]
+    for key in spec["pipeline"]["asset_id_field"].split("."):
+        values = [v for value in values for v in (value if isinstance(value, list) else [value])]
+        values = [value[key] for value in values]
+    assert values == [7, 8, 7]
 
 
 def test_empty_report_refused_unless_allowed(tmp_path):
