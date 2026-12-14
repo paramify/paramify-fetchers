@@ -5,16 +5,17 @@ then breaks, continues or returns nothing (`[]`, `{}`, `0`, `None`), so a
 failed call reads as "done" or "empty". A handler is fine when it raises, or
 records the failure first: a call whose name is for failing, recording or
 reporting (`report_failure`, `self.record(...)`), a call on a ledger, which is a
-name or attribute chain whose last part is named for failures or errors
-(`api_failures.append`, `self.api_failures.append`, `self.failures[url].append`),
-or an assignment to an attribute, string key or ledger named for it
-(`records.error = e`, `result["partial_failure"] = True`, `self.errors[url] = msg`).
-Neither counts when it starts at the handler's own exception (`error.response.json()`
-only reads it), and what a key reads never counts (`cache[str(error)] = None`).
-A plain local (`last_error = e`) is not
-recording unless the function reads it again after the handler, as a retry
-loop does when it raises with the last error once the attempts run out; a read
-that only logs or prints it doesn't count.
+name or attribute chain whose last part or string key is named for failures or
+errors (`api_failures.append`, `self.failures[url].append`,
+`metadata["api_failures"].append`), or an assignment to an attribute, string key
+or ledger named for it (`records.error = e`, `result["partial_failure"] = True`,
+`self.errors[url] = msg`). Neither counts when it starts at the handler's own
+exception (`error.response.json()` only reads it) or at what a call returns
+(`result.setdefault("errors", []).append`), and what a key reads never counts
+(`cache[str(error)] = None`). A plain local (`last_error = e`) is not recording
+unless the function reads it again after the handler, as a retry loop does when
+it raises with the last error once the attempts run out; a read that only logs
+or prints it doesn't count.
 
 Every function is checked, including one defined inside an `if`, `try` or `with`.
 
@@ -91,20 +92,23 @@ def _chain(node: ast.expr) -> Tuple[Optional[str], str]:
     return root.id, node.attr if isinstance(node, ast.Attribute) else root.id
 
 
+def _named_parts(node: ast.expr, bound: Optional[str]) -> List[str]:
+    """The parts of a chain that can name a ledger: its last part and its own string key (`metadata["api_failures"]`).
+    None when it starts at the handler's own exception or at what a call returns."""
+    root, last = _chain(node)
+    if root is None or root == bound:
+        return []
+    key = node.slice if isinstance(node, ast.Subscript) else None
+    return [last] + ([key.value] if isinstance(key, ast.Constant) and isinstance(key.value, str) else [])
+
+
 def _is_ledger(owner: ast.expr, bound: Optional[str]) -> bool:
-    root, last = _chain(owner)
-    return root is not None and root != bound and any(w in last.lower() for w in _LEDGER_WORDS)
+    return any(w in part.lower() for part in _named_parts(owner, bound) for w in _LEDGER_WORDS)
 
 
 def _names_a_failure(target: ast.expr, bound: Optional[str]) -> bool:
-    if not isinstance(target, (ast.Attribute, ast.Subscript)):
-        return False
-    root, last = _chain(target)
-    if root is None or root == bound:
-        return False
-    key = target.slice if isinstance(target, ast.Subscript) else None
-    parts = [last] + ([key.value] if isinstance(key, ast.Constant) and isinstance(key.value, str) else [])
-    return any(w in part.lower() for part in parts for w in _FLAG_WORDS)
+    return isinstance(target, (ast.Attribute, ast.Subscript)) \
+        and any(w in part.lower() for part in _named_parts(target, bound) for w in _FLAG_WORDS)
 
 
 def _records(handler: ast.ExceptHandler, scope: ast.AST) -> bool:

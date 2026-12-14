@@ -66,6 +66,8 @@ def test_flags_a_handler_that_leaves_silently(body: str) -> None:
     "cache[str(error)] = None\nreturn []",
     "self.seen[error.response.status_code] = 1\nreturn []",
     "error.failed = True\nreturn []",
+    "error['errors'].append(url)\nreturn []",
+    "cache[str(error)].append(1)\nreturn []",
 ])
 def test_flags_a_handler_that_only_reads_an_exception_named_error(body: str) -> None:
     # The exception itself is not a ledger, nor is a call or what a key reads: only a name or attribute chain counts.
@@ -84,6 +86,9 @@ def test_flags_a_handler_that_only_reads_an_exception_named_error(body: str) -> 
     "self.errors[url] = str(e)\nbreak",
     "self.failures[url].append(str(e))\nreturn []",
     "self.by_target[name].failures.append(url)\ncontinue",
+    "out['failed_queries'].append(url)\ncontinue",
+    "metadata['api_failures'].append({'operation': 'list', 'message': str(e)})\nreturn []",
+    "result['errors'].append(str(e))\nreturn []",
     "raise",
     "return error_result(str(e), now())",
     "return {'status': 'error', 'message': str(e)}",

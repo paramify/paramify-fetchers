@@ -129,8 +129,9 @@ schemas and the `paramify` CLI — not the internal code.
 ### Fixed
 
 - **`tools/failure_lint.py` no longer takes reading an exception named `error` for recording it.** A call records on a
-  ledger only when it is made on a name or attribute chain, keys allowed, whose last part is named for failures or
-  errors (`api_failures.append`, `self.failures[url].append`). An assignment records only when the attribute, the
+  ledger only when it is made on a name or attribute chain whose last part or string key is named for failures or
+  errors (`api_failures.append`, `self.failures[url].append`, `metadata["api_failures"].append`); what a call returns
+  is not a ledger (`result.setdefault("errors", []).append`). An assignment records only when the attribute, the
   string key or the ledger it writes to is named for one (`records.error = e`, `result["partial_failure"] = True`,
   `self.errors[url] = msg`); what a key reads no longer counts. Neither counts when it starts at the handler's own
   exception. A handler bound `as error` that only reads it (`error.response.json()`, `str(error).lower()`,
