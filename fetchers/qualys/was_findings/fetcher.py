@@ -104,7 +104,7 @@ class WasClient:
             if self._last is not None:
                 self.sleep(max(0, self.interval - (time.monotonic() - self._last)))
             self._last = time.monotonic()
-            headers, retry_code = {}, "partial_failure"
+            headers, retry_code, cause = {}, "partial_failure", ""
             try:
                 with self.session.post(self.base_url + path, data=json.dumps(body),
                                        timeout=(10, 300), allow_redirects=False, stream=True) as resp:
@@ -116,6 +116,7 @@ class WasClient:
                         raise QualysError(f"Qualys refused access at {path}", "not_authorized")
                     if resp.status_code in {409, 429, 500, 502, 503, 504}:
                         retry_code = "rate_limited" if resp.status_code in {409, 429} else "partial_failure"
+                        cause = f"HTTP {resp.status_code}"
                     elif resp.status_code != 200:
                         raise QualysError(f"Qualys request failed at {path} (HTTP {resp.status_code})",
                                           "bad_config" if resp.status_code == 400 else "partial_failure")
@@ -126,10 +127,12 @@ class WasClient:
                             return payload
                         raise QualysError(f"Qualys returned {code or 'no responseCode'} at {path}",
                                           FAILURES.get(code, "partial_failure"))
-            except requests.RequestException:
+            except requests.RequestException as exc:
                 retry_code = "target_unreachable"
+                cause = type(exc).__name__
             if attempt == self.retries:
-                raise QualysError(f"Qualys request failed after {attempt + 1} attempts at {path}", retry_code)
+                raise QualysError(f"Qualys request failed after {attempt + 1} attempt(s) at {path} ({cause})",
+                                  retry_code)
             wait = max(2**attempt, retry_after(headers))
             if wait > 60:
                 raise QualysError("Qualys retry delay exceeds 60 seconds; retry the run later", retry_code)
@@ -273,8 +276,9 @@ def main() -> int:
     except QualysError as exc:
         report_failure(str(exc), exc.code)
         return 1
-    except Exception:
-        report_failure("Unexpected WAS collection or file-write failure", "internal_error")
+    except Exception as exc:
+        logging.exception("Unexpected WAS collection or file-write failure")
+        report_failure(f"Unexpected WAS collection or file-write failure ({type(exc).__name__})", "internal_error")
         return 1
     finally:
         if client is not None:

@@ -1,6 +1,6 @@
 # qualys_was_findings
 
-Every Qualys Web Application Scanning (WAS) finding in the API user's scope, read
+The Qualys Web Application Scanning (WAS) findings in the API user's scope, open vulnerabilities by default, read
 with the Search Findings API and written as one JSON in that API's own
 `ServiceResponse` shape. It feeds a Paramify VULNERABILITY assessment whose file
 intake preset reads `ServiceResponse.data.Finding.*`. Send it with
@@ -59,7 +59,7 @@ never stands in for resolved findings.
   empty account never looks like an unreadable one. An API user that cannot
   see the findings also reads as empty: compare with the Qualys UI before
   turning `allow_empty` on.
-- Response codes `INVALID_URL`, `INVALID_REQUEST` and `NOT_FOUND` fail as
+- Response codes `INVALID_URL`, `INVALID_REQUEST`, `NOT_FOUND` and `OBJECT_NOT_FOUND` fail as
   `bad_config`.
 - The report is written to a temporary name and renamed; an existing report is
   never overwritten.

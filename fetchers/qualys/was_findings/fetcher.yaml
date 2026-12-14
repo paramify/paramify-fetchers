@@ -1,8 +1,8 @@
 name: qualys_was_findings
 version: 0.1.0
 description: >-
-  Pulls every Qualys WAS finding in the user's scope from the Search Findings API
-  as one JSON in the API's own shape, for a Paramify vulnerability assessment.
+  Lists the Qualys WAS findings the API user can see, open vulnerabilities by default,
+  as one JSON report for a Paramify vulnerability assessment.
 category: qualys
 kind: issue_report
 

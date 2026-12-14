@@ -202,23 +202,14 @@ def test_config_validation():
 
 def test_main_end_to_end_without_ignored(tmp_path, monkeypatch):
     session = Session([ok(count=2), ok(hasMoreRecords="false", data=[finding(1), finding(2, ignored=True)])])
-    monkeypatch.setattr(was.requests, "Session", lambda: session)
-    for key, val in {"QUALYS_API_URL": BASE, "QUALYS_USERNAME": "u", "QUALYS_PASSWORD": "p",
-                     "EVIDENCE_DIR": str(tmp_path), "QUALYS_WAS_INCLUDE_IGNORED": "false",
-                     "QUALYS_MIN_REQUEST_INTERVAL": "0"}.items():
-        monkeypatch.setenv(key, val)
-    assert was.main() == 0
+    assert run_main(tmp_path, monkeypatch, session, QUALYS_WAS_INCLUDE_IGNORED="false") is None
     body = json.loads((tmp_path / was.OUTPUT).read_text())
     assert [d["Finding"]["id"] for d in body["ServiceResponse"]["data"]] == [1]
 
 
 def test_main_failure_writes_no_file(tmp_path, monkeypatch):
     session = Session([Resp(body={"ServiceResponse": {"responseCode": "UNAUTHORIZED"}})])
-    monkeypatch.setattr(was.requests, "Session", lambda: session)
-    for key, val in {"QUALYS_API_URL": BASE, "QUALYS_USERNAME": "u", "QUALYS_PASSWORD": "p",
-                     "EVIDENCE_DIR": str(tmp_path)}.items():
-        monkeypatch.setenv(key, val)
-    assert was.main() == 1
+    assert run_main(tmp_path, monkeypatch, session) is not None
     assert not list(tmp_path.iterdir())
 
 
@@ -272,7 +263,7 @@ def test_empty_read_and_unreadable_read_fail_differently(tmp_path, monkeypatch):
     assert status["code"] == "bad_config" and "counted and returned 0" in status["error"]
     broken = Session([ok(count=0), Resp(500), Resp(500), Resp(500)])
     status = run_main(tmp_path / "b", monkeypatch, broken)
-    assert status["code"] == "partial_failure" and "after 3 attempts" in status["error"]
+    assert status["code"] == "partial_failure" and "after 3 attempt(s)" in status["error"] and "(HTTP 500)" in status["error"]
 
 
 def test_empty_read_writes_an_empty_report_only_when_allowed(tmp_path, monkeypatch):
