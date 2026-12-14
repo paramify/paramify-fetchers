@@ -9,7 +9,8 @@ Inherited rules (shared code; see each module):
   auth_failed, 403 not_authorized, 429 rate_limited (after 3 retries),
   connection error or timeout target_unreachable, anything else no code. A
   failure on a later page is partial_failure: the records read are kept and the
-  summary counts are null.
+  summary counts are null. So is a walk that ends with fewer hosts than
+  total_matching reports, with no request error.
 - fetcher_run / failure_rules: exit 0 only for success or partial_or_empty with
   nothing failed; otherwise exit 1, with that code (if any) in the status file.
 """
@@ -45,8 +46,8 @@ logger = logging.getLogger("datadog_agent_hosts")
 
 def fetch_all_hosts(base_url: str, headers: Dict[str, str]) -> PagedRecords:
     """Every host. GET /api/v1/hosts pages with `start` and `count` (max 1000).
-    Raises PagingError if the first page fails; a later failure comes back on
-    the returned list's `.error`."""
+    Raises PagingError if the first page fails; a later failure, or a walk that
+    ends short of `total_matching`, comes back on the returned list's `.error`."""
     return paginate_offset(
         f"{base_url}/api/v1/hosts",
         headers,
@@ -56,6 +57,7 @@ def fetch_all_hosts(base_url: str, headers: Dict[str, str]) -> PagedRecords:
         offset_param="start",
         records_key="host_list",
         require_records_key=True,  # a page with no host_list is a failed page, never "no hosts"
+        total_key="total_matching",  # a walk that ends short of this count is partial_failure
         timeout=60,
     )
 

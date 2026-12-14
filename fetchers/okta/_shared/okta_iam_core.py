@@ -27,10 +27,23 @@ import json
 import math
 import os
 import sys
+import threading
 import time
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from contextlib import contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional
+from typing import (
+    Any,
+    Callable,
+    Dict,
+    Iterable,
+    Iterator,
+    List,
+    Mapping,
+    Optional,
+    Tuple,
+)
 
 import requests
 from dotenv import load_dotenv
@@ -163,6 +176,14 @@ DEFAULT_RATE_LIMIT_WAIT = 5.0
 DEFAULT_MAX_PAGES = 100
 # Under the passwordless fetcher's 3,600 s runtime.timeout, so a run that stops reading factors still writes evidence.
 DEFAULT_FACTOR_READ_BUDGET = 3000
+# Factor reads in flight at once. Okta's org-wide concurrency limit (75 on Workforce) is shared with every other
+# integration: https://developer.okta.com/docs/reference/rl2-concurrency/
+DEFAULT_FACTOR_READ_WORKERS = 4
+MAX_FACTOR_READ_WORKERS = 16
+# Okta's rate-limit counters typically reset every 60 seconds: https://developer.okta.com/docs/reference/rate-limits/
+RATE_LIMIT_WINDOW = 60.0
+# Spacing after a 429 that names no limit (a concurrency 429 sends X-Rate-Limit-Limit: 0).
+RESUME_SPACING = 1.0
 
 
 def whole_number_from_env(name: str, default: int) -> int:
@@ -182,6 +203,15 @@ def whole_number_from_env(name: str, default: int) -> int:
 def max_pages_from_env() -> int:
     """OKTA_MAX_PAGES, the page cap for every list: a whole number of at least 1, 100 when unset."""
     return whole_number_from_env("OKTA_MAX_PAGES", DEFAULT_MAX_PAGES)
+
+
+def factor_read_workers_from_env() -> int:
+    """OKTA_FACTOR_READ_WORKERS, the factor reads in flight at once: 1 to 16, 4 when unset."""
+    workers = whole_number_from_env("OKTA_FACTOR_READ_WORKERS", DEFAULT_FACTOR_READ_WORKERS)
+    if workers > MAX_FACTOR_READ_WORKERS:
+        raise RuntimeError(f"OKTA_FACTOR_READ_WORKERS must be at most {MAX_FACTOR_READ_WORKERS} (got {workers}): "
+                           f"Okta's concurrency limit is shared by the whole org")
+    return workers
 
 
 class _Unread:
@@ -241,6 +271,93 @@ def rate_limit_wait(response: requests.Response) -> float:
     return DEFAULT_RATE_LIMIT_WAIT
 
 
+def rate_limit_headers(response: requests.Response) -> Tuple[Optional[int], Optional[int], Optional[float]]:
+    """X-Rate-Limit-Limit, X-Rate-Limit-Remaining, and seconds until X-Rate-Limit-Reset; None for any not sent."""
+    headers: Mapping[str, str] = response.headers or {}
+
+    def number(name: str) -> Optional[float]:
+        try:
+            value = float(headers.get(name, ""))
+        except ValueError:
+            return None
+        return value if math.isfinite(value) else None
+
+    limit, remaining, reset = (number(f"X-Rate-Limit-{name}") for name in ("Limit", "Remaining", "Reset"))
+    return (None if limit is None else int(limit), None if remaining is None else int(remaining),
+            None if reset is None else max(reset - time.time(), 0.0))
+
+
+class _Unpaced:
+    """The rate gate outside the factor-read pool: send at once, and wait out a 429 alone."""
+
+    @staticmethod
+    def send(send: Callable[[], requests.Response]) -> requests.Response:
+        return send()
+
+    @staticmethod
+    def back_off(wait: float) -> None:
+        time.sleep(wait)
+
+
+class RateGate:
+    """Paces the factor-read workers as one. After a 429 every worker waits, and requests resume one at a time at the
+    window's pace rather than in a burst. When X-Rate-Limit-Remaining runs low, the calls left are spread until the
+    window resets. https://developer.okta.com/docs/reference/rl-best-practices/
+    """
+
+    def __init__(self, workers: int) -> None:
+        self.workers = workers
+        self._lock = threading.Lock()
+        self._held_until = 0.0  # monotonic time a 429's hold ends
+        self._next = 0.0  # monotonic time the next spaced request may start
+        self._spacing = 0.0  # seconds between request starts
+        self._spacing_until = math.inf  # the window's reset, after which the spacing no longer applies
+
+    def send(self, send: Callable[[], requests.Response]) -> requests.Response:
+        held: Optional[float] = None
+        while True:
+            with self._lock:
+                now = time.monotonic()
+                # Go, unless a hold set while this read waited for its slot is still on: then wait it out too.
+                if held is not None and (self._held_until <= held or self._held_until <= now):
+                    break
+                held = self._held_until
+                start = max(now, held, self._next)
+                step = start + self._spacing
+                self._next = step if step < self._spacing_until else max(start, self._spacing_until)
+            if start > now:
+                time.sleep(start - now)
+        response = send()
+        self._observe(response)
+        return response
+
+    def back_off(self, wait: float) -> None:
+        """Hold every worker's next request, this one's retry included, for `wait` seconds."""
+        with self._lock:
+            self._held_until = max(self._held_until, time.monotonic() + wait)
+
+    def _observe(self, response: requests.Response) -> None:
+        limit, remaining, reset_in = rate_limit_headers(response)
+        limited = response.status_code == 429
+        if limited:
+            spacing, until = (RATE_LIMIT_WINDOW / limit if limit else RESUME_SPACING), math.inf
+        elif remaining is None or reset_in is None:
+            return
+        elif remaining <= max(2 * self.workers, (limit or 0) // 10):
+            spacing, until = reset_in / max(remaining, 1), time.monotonic() + reset_in
+        else:
+            spacing, until = 0.0, math.inf
+        with self._lock:
+            now = time.monotonic()
+            if limited:
+                self._held_until = max(self._held_until, now + rate_limit_wait(response))
+            elif now < self._held_until:
+                return  # an answer from the window that ran out
+            self._spacing, self._spacing_until = min(spacing, MAX_RATE_LIMIT_WAIT), until
+            if not spacing:
+                self._next = 0.0
+
+
 class OktaAPIClient:
     """
     Okta API Client based on official documentation.
@@ -277,6 +394,10 @@ class OktaAPIClient:
 
         # Failed calls and cut-short lists; wrappers exit non-zero when it isn't empty. A 404 isn't recorded yet.
         self.api_failures: List[Dict[str, Any]] = []
+        # A pool worker records its read's failures here instead (own_failures), so they can be kept in user order.
+        self._local = threading.local()
+        # Set while the factor-read pool runs; every other read is unpaced.
+        self.rate_gate: Optional[RateGate] = None
         # Endpoints Okta answered with "feature not enabled": absent from this org, not failed.
         self.features_absent: List[Dict[str, Any]] = []
 
@@ -415,25 +536,71 @@ class OktaAPIClient:
             "feature_availability": self.feature_availability
         }
 
+    def _failures(self) -> List[Dict[str, Any]]:
+        """Where this thread records failures: its own_failures() list in a pool worker, else api_failures."""
+        mine = getattr(self._local, "failures", None)
+        return self.api_failures if mine is None else mine
+
+    @contextmanager
+    def own_failures(self) -> Iterator[List[Dict[str, Any]]]:
+        """Record this thread's failures in a list of their own until the block ends."""
+        mine: List[Dict[str, Any]] = []
+        self._local.failures = mine
+        try:
+            yield mine
+        finally:
+            del self._local.failures
+
     def mark(self) -> int:
         """A point to check failed_since() against."""
-        return len(self.api_failures)
+        return len(self._failures())
 
     def failed_since(self, mark: int) -> bool:
-        """Whether a read recorded a failure after mark()."""
-        return len(self.api_failures) > mark
+        """Whether a read in this thread recorded a failure after mark()."""
+        return len(self._failures()) > mark
 
     def _send(self, endpoint: str, send) -> requests.Response:
-        """Send a request, retrying after a 429 as long as RATE_LIMIT_RETRIES allows."""
-        response = send()
+        """Send a request, retrying after a 429 as long as RATE_LIMIT_RETRIES allows. In the factor-read pool the
+        rate gate paces the send and holds every worker for the wait."""
+        gate = self.rate_gate or _Unpaced
+        response = gate.send(send)
         for _ in range(RATE_LIMIT_RETRIES):
             if response.status_code != 429:
                 break
             wait = rate_limit_wait(response)
             print(f"    ⚠️ Rate limited on {endpoint}, retrying in {wait:.0f}s")
-            time.sleep(wait)
-            response = send()
+            gate.back_off(wait)
+            response = gate.send(send)
         return response
+
+    def read_user_factors(self, user_ids: Iterable[str], workers: int,
+                          out_of_time: Callable[[], bool]) -> List[Tuple[List[Dict], List[Dict[str, Any]]]]:
+        """Each user's factors and the failures that read recorded, in the order of user_ids.
+
+        Up to `workers` reads run at once behind one RateGate. A read is dispatched only while out_of_time() is false,
+        and reads already dispatched finish, so the users read are always the first ones, as in a one-at-a-time run.
+        """
+        def read(user_id: str) -> Tuple[List[Dict], List[Dict[str, Any]]]:
+            with self.own_failures() as failures:
+                return self.list_user_factors(user_id), failures
+
+        self.rate_gate = RateGate(workers)
+        try:
+            with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="okta-factors") as pool:
+                started: List[Any] = []
+                running: set = set()
+                for user_id in user_ids:
+                    if len(running) >= workers:
+                        done, running = wait(running, return_when=FIRST_COMPLETED)
+                        for future in done:
+                            future.result()  # an unexpected error stops the run, as it would one at a time
+                    if out_of_time():
+                        break
+                    started.append(pool.submit(read, user_id))
+                    running.add(started[-1])
+            return [future.result() for future in started]
+        finally:
+            self.rate_gate = None
 
     def _record_error_status(self, response: requests.Response, endpoint: str) -> bool:
         """Record a 401, 403, 404 or 429 answer. True means it holds no data to read."""
@@ -447,7 +614,7 @@ class OktaAPIClient:
             print(f"    ℹ️ Feature not enabled for {endpoint} ({code}), recorded as absent")
         elif status != 404:
             message = " ".join(filter(None, (code, error.get("errorSummary")))) or str(response.reason or "")
-            self.api_failures.append({
+            self._failures().append({
                 "endpoint": endpoint,
                 "type": f"HTTP {status}",
                 "message": message,
@@ -498,7 +665,7 @@ class OktaAPIClient:
             return response.json()
             
         except requests.exceptions.RequestException as e:
-            self.api_failures.append({
+            self._failures().append({
                 "endpoint": endpoint,
                 "type": type(e).__name__,
                 "message": str(e),
@@ -557,7 +724,7 @@ class OktaAPIClient:
                 page += 1
                 
             except requests.exceptions.RequestException as e:
-                self.api_failures.append({
+                self._failures().append({
                     "endpoint": endpoint,
                     "type": type(e).__name__,
                     "message": str(e),
@@ -567,7 +734,7 @@ class OktaAPIClient:
                 
         # A sample wants only the first pages, so stopping there doesn't cut anything short.
         if not sample and url and page >= max_pages and self._more_pages(endpoint, url):
-            self.api_failures.append({
+            self._failures().append({
                 "endpoint": endpoint,
                 "type": "PaginationLimitExceeded",
                 "message": (f"stopped after {max_pages} pages with {len(results)} records; Okta has more. Raise "
@@ -954,6 +1121,7 @@ class OktaIAMEvidenceFetcher:
         """
         print("\n📌 Passwordless Authentication")
         factor_read_budget = whole_number_from_env("OKTA_FACTOR_READ_BUDGET_SECONDS", DEFAULT_FACTOR_READ_BUDGET)
+        factor_read_workers = factor_read_workers_from_env()
         started = time.monotonic()
         evidence = {
             "name": "Passwordless Authentication",
@@ -1072,23 +1240,12 @@ class OktaIAMEvidenceFetcher:
         security_key_enrollments = 0
         user_enrollment_summary = []
         factors_failed = False
+        reads = self.client.read_user_factors(
+            (user["id"] for user in active_users), factor_read_workers,
+            out_of_time=lambda: time.monotonic() - started >= factor_read_budget)
 
-        for users_read, user in enumerate(active_users):
-            if time.monotonic() - started >= factor_read_budget:
-                factors_failed = True
-                self.client.api_failures.append({
-                    "endpoint": "/users/{id}/factors",
-                    "type": "TimeBudgetExceeded",
-                    "message": (f"read factors for {users_read} of {len(active_users)} active users before the "
-                                f"{factor_read_budget} s budget ran out. Raise factor_read_budget_seconds under the "
-                                f"fetcher's config (OKTA_FACTOR_READ_BUDGET_SECONDS when run directly), keeping it "
-                                f"below runtime.timeout"),
-                    "users_read": users_read,
-                    "users_total": len(active_users),
-                })
-                print(f"    ⚠️ Factor read budget ran out after {users_read} of {len(active_users)} users")
-                break
-            factors = self.client.list_user_factors(user["id"])
+        for user, (factors, failures) in zip(active_users, reads):
+            self.client.api_failures.extend(failures)
             factors_failed = factors_failed or unread(factors)
             user_factors = []
             has_security_key = False
@@ -1121,7 +1278,22 @@ class OktaIAMEvidenceFetcher:
                 "has_security_key": has_security_key,
                 "enrolled_factors": user_factors
             })
-        
+
+        users_read = len(reads)
+        if users_read < len(active_users):
+            factors_failed = True
+            self.client.api_failures.append({
+                "endpoint": "/users/{id}/factors",
+                "type": "TimeBudgetExceeded",
+                "message": (f"read factors for {users_read} of {len(active_users)} active users before the "
+                            f"{factor_read_budget} s budget ran out. Raise factor_read_budget_seconds under the "
+                            f"fetcher's config (OKTA_FACTOR_READ_BUDGET_SECONDS when run directly), keeping it "
+                            f"below runtime.timeout"),
+                "users_read": users_read,
+                "users_total": len(active_users),
+            })
+            print(f"    ⚠️ Factor read budget ran out after {users_read} of {len(active_users)} users")
+
         evidence["data"]["user_authentication_enrollments"] = user_enrollment_summary
         
         # Determine if security key is enforced based on:

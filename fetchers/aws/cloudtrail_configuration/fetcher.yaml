@@ -1,5 +1,5 @@
 name: aws_cloudtrail_configuration
-version: 0.1.0
+version: 0.1.1
 description: Lists CloudTrail trails and captures per-trail configuration, logging status, and a summary (logging/multi-region counts, health status, issues).
 category: aws
 

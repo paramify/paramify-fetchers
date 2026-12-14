@@ -4,7 +4,8 @@ Paramify gets only a fetcher's entry script, so an assessor learns from these
 lines that the entry isn't the whole script. A fetcher that lists them must list
 exactly the shared files tools/shared_code.py finds, in its order (the files the
 entry calls into first, the ones it only imports last), under a heading written
-exactly `Shared code:` on its own line. A fetcher that reaches shared code without
+exactly `Shared code:` on its own line. Issue reports are skipped: they have no evidence set to list
+them in. A fetcher that reaches shared code without
 listing it must be in the frozen baseline; a new one can't be. The baseline only
 shrinks: a baselined fetcher that gains its lines must leave it, so deleting
 those lines later fails here too.
@@ -32,7 +33,7 @@ sys.path.insert(0, str(REPO / "tools"))
 import shared_code  # noqa: E402
 
 BASELINE = Path(__file__).parent / "shared_code_baseline.txt"
-BASELINE_SHA256 = "d972df7b722a4cd815cf120edf99caa54d52409ba9fd62b562f9a8f8a4282af9"
+BASELINE_SHA256 = "9f52fbc6fcb42b5c84cfd18ee313209d1d2df83a51f39743ae530bd9fe06906d"
 LINK = "https://github.com/paramify/paramify-fetchers/blob/main/fetchers/"
 
 
@@ -182,3 +183,15 @@ def test_misheaded_finds_a_heading_listed_cannot_read(text: str, misheaded: bool
 def test_a_folder_with_no_entry_script_gets_a_message_not_a_traceback(tmp_path: Path, capsys) -> None:
     assert shared_code.main(["shared_code.py", str(tmp_path / "okta" / "no_such_fetcher")]) == 2
     assert "no fetcher.py or fetcher.sh in" in capsys.readouterr().err
+
+
+def test_issue_reports_are_skipped_and_evidence_fetchers_are_not(tmp_path: Path, monkeypatch) -> None:
+    # An issue report has no evidence set, so it has nowhere to list shared code.
+    for name, kind in (("report", "issue_report"), ("evidence", "evidence")):
+        folder = tmp_path / "cat" / name
+        folder.mkdir(parents=True)
+        (folder / "fetcher.yaml").write_text(f"name: {name}\nkind: {kind}\n")
+        (folder / "fetcher.py").write_text("")
+    monkeypatch.setattr(shared_code, "FETCHERS", tmp_path)
+    assert [name for name, _entry, _instructions in shared_code.fetchers()] == ["cat/evidence"]
+    assert shared_code.unlisted(shared_code.fetchers(), {"cat/evidence": {"_lib/x.py"}}) == ["cat/evidence"]
