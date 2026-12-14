@@ -126,6 +126,16 @@ def test_fake_first_page_429_and_later_page_429():
     assert later("GET", url, params={"start": 1000, "count": 1000}).status_code == 429
 
 
+def test_fake_later_page_short_serves_half_a_hosts_page_with_the_full_count():
+    call = fake.fake_datadog("later_page_short", {"n": 0})
+    url = "https://api.example.invalid/api/v1/hosts"
+    first = call("GET", url, params={"start": 0, "count": 1000}).json()
+    short = call("GET", url, params={"start": 1000, "count": 1000})
+    assert len(first["host_list"]) == 1000
+    assert (short.status_code, len(short.json()["host_list"])) == (200, 500)
+    assert short.json()["total_matching"] == len(fake.HOSTS)
+
+
 @pytest.mark.parametrize("tail, reason", [
     ("EXIT 0 REQUESTS 3 WAITED 0s UNMODELED 0", None),
     ("EXIT 0 REQUESTS 3 WAITED 0s", None),
