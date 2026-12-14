@@ -162,6 +162,9 @@ schemas and the `paramify` CLI — not the internal code.
 ### Fixed
 
 - **`aws_cloudtrail_configuration` 0.1.1 reads trails whose home region is not the run's region.** `list-trails` returns the trails of every region, but the fetcher looked each one up by name, which finds a trail only in its home region. Such a trail failed with `TrailNotFoundException`, was left out of the evidence, and made the run a partial failure. The fetcher now looks up each trail by its ARN, which works from any region. The output does not change.
+- **The `Shared code:` test skips issue reports.** An issue report has no evidence set, so it has nowhere to list
+  its shared code, and a new one could not pass the test. Evidence fetchers are checked as before. The frozen baseline
+  shrinks by the 15 issue reports it held.
 - **`azure_asset_inventory` 0.1.1 reads Resource Graph once, even with a `tag:` pattern.** The resource scope's tag
   index now takes each resource's tags and region from the rows the inventory already read, instead of reading them
   again. A failed second read no longer fails the run and withholds the records. Scope results are unchanged. The
