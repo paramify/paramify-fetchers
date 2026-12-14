@@ -47,8 +47,13 @@ def test_diff_matches_items_by_id_when_a_list_changes_length():
     """One record removed and another changed: both show, not just the counts."""
     a = {"rows": [{"id": "h1", "up": True}, {"id": "h2", "up": True}, {"id": "h3", "up": True}]}
     b = {"rows": [{"id": "h1", "up": False}, {"id": "h3", "up": True}]}
-    assert evidence_diff.diff(a, b) == ["/rows: 3 items  ->  2 items", '/rows[id="h2"]: removed',
+    assert evidence_diff.diff(a, b) == ["/rows: 3 items  ->  2 items", '/rows: 1 removed by id ("h2")',
                                         '/rows[id="h1"]/up: true  ->  false']
+
+
+def test_diff_names_only_the_first_ids_added_so_other_changes_still_show():
+    a, b = {"rows": [{"id": 0}]}, {"rows": [{"id": i} for i in range(8)]}
+    assert evidence_diff.diff(a, b) == ["/rows: 1 items  ->  8 items", "/rows: 7 added by id (1, 2, 3, 4, 5, ...)"]
 
 
 @pytest.mark.parametrize("rows", [[{"id": 1}, {"id": 1}], [{"id": 1}, {"name": "x"}], [{"id": [1]}, {"id": 2}]])

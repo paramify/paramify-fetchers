@@ -116,8 +116,9 @@ def by_id(items: List[Any]) -> Optional[dict]:
 
 def diff(a: Any, b: Any, where: str = "") -> List[str]:
     """Every difference between two JSON values, one line each. A list whose length changed counts
-    once; when every item has its own `id`, each id added or removed and each change inside a kept
-    item count too. Otherwise each differing element counts."""
+    once; when every item has its own `id`, the ids removed and the ids added count once each (the
+    first few named), and each change inside a kept item counts. Otherwise each differing element
+    counts."""
     if type(a) is not type(b):
         return [f"{where or '/'}: {json.dumps(a)[:100]}  ->  {json.dumps(b)[:100]}"]
     if isinstance(a, dict):
@@ -135,8 +136,10 @@ def diff(a: Any, b: Any, where: str = "") -> List[str]:
         old, new = by_id(a), by_id(b)
         if old is None or new is None:
             return out
-        out += [f"{where}[id={json.dumps(k)}]: removed" for k in old if k not in new]
-        out += [f"{where}[id={json.dumps(k)}]: added" for k in new if k not in old]
+        for word, ids in (("removed", [k for k in old if k not in new]), ("added", [k for k in new if k not in old])):
+            if ids:
+                named = ", ".join(json.dumps(k) for k in ids[:5]) + (", ..." if len(ids) > 5 else "")
+                out.append(f"{where}: {len(ids)} {word} by id ({named})")
         return out + [d for k in old if k in new for d in diff(old[k], new[k], f"{where}[id={json.dumps(k)}]")]
     if isinstance(a, list):
         return [d for x, y in zip(a, b) for d in diff(x, y, where + "[]")]
