@@ -617,6 +617,15 @@ def test_text_format_pending_names_real_fetchers_within_the_baseline() -> None:
     assert not missing, f"no fetcher matches {sorted(missing)}"
 
 
+def test_text_format_reads_a_shared_code_block_after_script() -> None:
+    path = REPO_ROOT / "fetchers/servicenow/rro/fetcher.yaml"
+    spec = load_yaml(path)
+    text = spec["evidence_set"]["instructions"]
+    assert "\n\nShared code:\n" in text and not _text_format_problems(path, spec)
+    spec["evidence_set"]["instructions"] = text.replace(" — writes the failure reason", " writes the failure reason", 1)
+    assert any("Shared code line" in p for p in _text_format_problems(path, spec))
+
+
 @pytest.mark.parametrize("yaml_path", CHECKED_YAMLS, ids=_rel_ids(CHECKED_YAMLS))
 def test_fetcher_text_follows_the_format(yaml_path: Path) -> None:
     spec = load_yaml(yaml_path)

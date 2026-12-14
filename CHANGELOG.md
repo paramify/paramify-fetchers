@@ -23,6 +23,16 @@ schemas and the `paramify` CLI — not the internal code.
   Resource Manager (`tools/evidence_diff_azure.py`, which needs the `azure` extra). Nothing in the checkout changes
   and no request leaves the machine, except in Azure's opt-in `sandbox` scenario, which reads a real subscription:
   it runs only when named, and needs `AZURE_CONFIG_DIR` and `AZURE_SUBSCRIPTION_ID`.
+- **Two checks for contributors: a `Shared code:` section in the instructions, and a lint for request errors that
+  leave silently.** A fetcher whose entry reaches a file under `fetchers/_lib/` or a category's `_shared/` lists
+  each file in its evidence set's instructions, in a `Shared code:` section right after `Script:`: the files the
+  entry calls into first, then the ones it only imports (`python tools/shared_code.py fetchers/<category>/<name>`
+  prints the lines in that order). `tests/test_shared_code_lines.py` checks the list and its order against what the
+  entry reaches, and the text-format check accepts the section. The fetchers that
+  don't list it yet are in `tests/shared_code_baseline.txt`, which only shrinks. `tools/failure_lint.py` finds an
+  `except` around an API call that only logs and then breaks, continues or returns nothing, so a failed call reads
+  as done or empty; `tests/test_failure_lint.py` fails on a new one, and the handlers that predate it are in
+  `tests/failure_lint_baseline.txt`. The authoring guide and the contract guide describe both.
 - **`servicenow_rro` 0.1.0** fetches RRO recovery targets (`/targets`) and RTO/RPO review records (`/reviews`) from a ServiceNow scripted REST API in a single run and writes both responses as one combined JSON artifact (`EVD-SERVICENOW-RRO`). Maps to `KSI-RPL-RRO` and `KSI-RPL-TRC`.
 
 ### Changed
@@ -35,6 +45,13 @@ schemas and the `paramify` CLI — not the internal code.
   is the az CLI login that holds the target subscription, then the default chain. `.env` is read from the working
   directory and the repo root. Each version moves because the fetcher's own files changed how it collects, and by a
   patch because no verdict changed.
+- **Datadog agent hosts 0.2.1, containers 0.2.1 and monitors list 0.1.2 run through the shared
+  `fetchers/_lib/fetcher_run.py`.** Their evidence, exit codes and status files are unchanged. Two things around them
+  change: an unknown `LOG_LEVEL` falls back to INFO instead of stopping the run before it writes evidence, and a
+  `LOG_LEVEL` set in `.env` now applies. A fault inside the fetcher, which used to stop it with a traceback and no
+  evidence, now writes error evidence with code `internal_error` and only the exception's type (for example
+  `KeyError (see the run log)`); the exception's text and the traceback go only to the run log. Each evidence set's
+  instructions list the shared code the fetcher runs, under `Shared code:`.
 
 - **`paramify issues upload` waits on every assessment's job at once.** Reports for every assessment are sent and their
   processing jobs queued first, then all the jobs are polled together. A run that sends to several assessments waits as
@@ -118,10 +135,56 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **`azure_asset_inventory` 0.1.1 reads Resource Graph once, even with a `tag:` pattern.** The resource scope's tag
+  index now takes each resource's tags and region from the rows the inventory already read, instead of reading them
+  again. A failed second read no longer fails the run and withholds the records. Scope results are unchanged. The
+  shared tag index gains `TagIndex.seed` (and `ResourceScope.seed_tag_index`); no other fetcher uses it.
+- **Okta phishing-resistant MFA, passwordless authentication, non-user accounts, just-in-time authorization, least
+  privilege, suspicious activity and automated account management 0.2.0: exit code may now be non-zero.** They share
+  `okta_iam_core`, which read some of Okta's answers as "nothing found" and exited 0. A 403 now records a failed call,
+  and so does a 401 other than Okta's "feature not enabled" (`E0000015`). A 429 is retried once, after `Retry-After` or
+  `X-Rate-Limit-Reset` (at most 60 seconds), and a second 429 records a failed call. A list that still has pages at the
+  page cap records the truncation. Each of these makes the run exit 1 with `partial_failure`; the evidence file is still
+  written, and its `metadata` says so: `partial_failure: true` and one `api_failures[]` entry per failed call
+  (`operation`, `type`, `message`, and `status_code` for an HTTP answer). A count that comes from a failed read is
+  `null`, not 0: for example `total_users` after a 403 on `/users`, `api_tokens_count` after a 403 on `/api-tokens`, or
+  a user count cut short by the page cap. Counts from reads that worked are unchanged. A token whose admin role can't
+  read an endpoint now fails the run instead of reading as an empty tenant: with a Read-only Administrator token, expect
+  it for admin role assignments. The API token list may answer 403 or list only the token owner's tokens, which the run
+  can't tell from a complete list; the README and the `api_token` descriptions name the role these reads need: a custom
+  role that can view administrators and API tokens first, and Super Admin second, which gives write access. An
+  `E0000015` answer is not a failure: the evidence lists the endpoint under `features_absent`. A 404 is still read as an
+  empty list. The page cap goes from 10 pages (5 for the System Log) to 100 for every list, the System Log included; set
+  `max_pages` under `platforms.okta.config` to change it (`OKTA_MAX_PAGES` when a fetcher runs on its own). A large
+  tenant can still reach the cap on the System Log counts (MFA events over 7 days, failed sign-ins and security events
+  over 30 days, user creations and deactivations over 90 days, least privilege's 180-day admin activity), and then the
+  run fails rather than undercounting. Passwordless authentication reads active users 200 a page instead of 50, so it
+  covers up to 20,000 of them instead of 500, with one factor read per user as before; its timeout goes from the
+  runner's 600 seconds to 3,600. A factor read budget stops those reads before the timeout (`factor_read_budget_seconds`
+  in the fetcher's config, `OKTA_FACTOR_READ_BUDGET_SECONDS` when run directly; default 3,000 seconds from the start of
+  the run). When it runs out, the evidence keeps the users read so far, the counts that needed every user are `null`,
+  and a `TimeBudgetExceeded` failure gives users read and users total; the run exits 1 instead of being stopped with no
+  evidence file. Paging stops at the first empty page, so a System Log read no longer fetches empty pages up to the cap.
+  Reads that keep only a sample read one page of that size and are never a truncation: the 50 active users in
+  phishing-resistant MFA and just-in-time authorization, just-in-time authorization's 100 recent access events, and
+  automated account management's 50 lifecycle events. Each sample is still the first records Okta lists. Versions:
+  phishing-resistant MFA, non-user accounts, just-in-time authorization and least privilege 0.1.0 → 0.2.0; passwordless
+  authentication, suspicious activity and automated account management 0.1.1 → 0.2.0. `okta_authenticators` doesn't use
+  `okta_iam_core` and is unchanged.
+- **Datadog agent hosts 0.2.0 and containers 0.2.0** no longer report a failed request as a complete or empty
+  inventory. A failed later page was read as the end of the list: the evidence said `success` with the hosts or
+  containers read so far, and exited 0. It is now `partial_failure` (exit 1), keeps the records read, and nulls the
+  summary counts. An unreachable API, a 401 or a 403 on the first page was read as "No hosts found" or "No
+  containers found" (exit 0, or exit 1 with no code); it is now a failure with its code (`target_unreachable`,
+  `auth_failed`, `not_authorized`). A missing key is `bad_config`. A page whose `host_list` or `data` is missing or
+  null (for example an error body sent with a 200) is a failed page, not "none found". Every result now carries
+  `metadata.partial_failure` and `metadata.api_failures`, like the other Datadog fetchers. Both page through the
+  shared `datadog_paging` module, which also retries a 429. A rate-limited request is retried up to 3 times, waiting
+  up to 60 seconds each time, so a run can now take a few minutes longer before it fails.
+
 - **`GET /stacks` unwraps `{"stacks": [...]}`.** Paramify now returns stacks inside an object. The client still treated the body as a bare list, so `paramify upload`, `paramify stacks`, and any TUI/CLI path that resolves a stack failed immediately with `string indices must be integers, not 'str'` before any file was sent. A bare list response still works.
 
 - **`gitlab_significant_change_notifications` 0.1.2 and `github_significant_change_notifications` 0.2.1 leave planned dates blank instead of failing the run.** `planAndTimeline.plannedStart` and `planAndTimeline.plannedCompletion` are still parsed when the merge request or pull request has them, and a template placeholder is still omitted. Their absence no longer makes the notification incomplete under SCN-CSO-INF and no longer fails the run. The other SCN-CSO-INF fields still do.
-
 
 - **Okta authenticators 0.1.1, passwordless authentication 0.1.1, suspicious activity 0.1.1, and automated account management 0.1.1** call the management API paths Okta documents. App sign-in policies come from each application's `accessPolicy` link and `GET /api/v1/policies?type=ACCESS_POLICY`, not `GET /api/v1/apps/{id}/policies`. Authenticator enrollment is `MFA_ENROLL`. ThreatInsight is `GET /api/v1/threats/configuration`. Workflows registered as event hooks are `GET /api/v1/eventHooks?category=FLOW`. Policy simulation sends `appInstance` and `policyContext`. An app with no sign-in policy is no longer a failed run. Phishing-resistant enrollment is read from the policy's `settings.authenticators`, where Okta puts `webauthn` and `security_key`.
 
