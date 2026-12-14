@@ -31,6 +31,8 @@ TIMESTAMP = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\
 ASCTIME = re.compile(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2},\d{3}")
 _DURATION = re.compile(r"duration=\d+(?:\.\d+)?s")
 _RUN_LINE = re.compile(r"^Run \S+ → (.+)$", re.MULTILINE)
+# Printed only where the checkout has no public history, such as CI's shallow merge commit.
+_CODE_STAMP_NOTE = re.compile(r"^  NOTE  code stamp unknown: .*\n", re.MULTILINE)
 
 
 def paramify() -> str:
@@ -83,7 +85,7 @@ def _capture(args: list, proc: subprocess.CompletedProcess) -> tuple:
     shown = " ".join(["paramify", *args])
     text = f"$ {shown}\nexit {proc.returncode}\n--- stdout\n{proc.stdout}--- stderr\n{proc.stderr}"
     text = normalise(text, {str(REPO_ROOT), str(REPO_ROOT.resolve())})
-    return _DURATION.sub("duration=<n>s", text), proc.returncode
+    return _CODE_STAMP_NOTE.sub("", _DURATION.sub("duration=<n>s", text)), proc.returncode
 
 
 def _announced_run(stdout) -> Path | None:

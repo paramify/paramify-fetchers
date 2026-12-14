@@ -308,7 +308,9 @@ def test_git_refusing_the_repo_names_safe_directory_without_a_path(repo, tmp_pat
     real = shutil.which("git")
     wrapper = tmp_path / "bin" / "git"
     wrapper.parent.mkdir()
-    wrapper.write_text(f'#!/bin/sh\nGIT_TEST_ASSUME_DIFFERENT_OWNER=1 exec "{real}" "$@"\n')
+    # No system or global config: a CI runner's safe.directory there would let git through.
+    wrapper.write_text('#!/bin/sh\nGIT_TEST_ASSUME_DIFFERENT_OWNER=1 GIT_CONFIG_NOSYSTEM=1 '
+                       f'GIT_CONFIG_GLOBAL=/dev/null exec "{real}" "$@"\n')
     wrapper.chmod(0o755)
     monkeypatch.setattr(code_stamp.shutil, "which", lambda name: str(wrapper))
     s = stamp(repo)
