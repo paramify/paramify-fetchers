@@ -124,6 +124,9 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **The `Shared code:` test skips issue reports.** An issue report has no evidence set, so it has nowhere to list
+  its shared code, and a new one could not pass the test. Evidence fetchers are checked as before. The frozen baseline
+  shrinks by the 15 issue reports it held.
 - **`azure_asset_inventory` 0.1.1 reads Resource Graph once, even with a `tag:` pattern.** The resource scope's tag
   index now takes each resource's tags and region from the rows the inventory already read, instead of reading them
   again. A failed second read no longer fails the run and withholds the records. Scope results are unchanged. The
