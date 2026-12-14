@@ -194,42 +194,28 @@ def test_main_prints_an_info_line_that_does_not_change_the_verdict(monkeypatch, 
     assert f"{runs} of {runs} runs unchanged" in out and "not counted" not in out
 
 
-def test_a_fake_that_cannot_start_is_not_counted(monkeypatch, tmp_path, capsys):
+@pytest.mark.parametrize("prints, verdict, shown", [
+    ("", "base crashed; head crashed", "[base CRASHED (ModuleNotFoundError"),
+    ('print("installing fake")\n    ', "base ended without an EXIT line; head ended without an EXIT line",
+     "[base installing fake; head installing fake]"),
+], ids=["silent", "prints_first"])
+def test_a_fake_that_cannot_start_is_not_counted(monkeypatch, tmp_path, capsys, prints, verdict, shown):
     """As a fake does without its SDK (the Azure fake without `azure.identity`): it dies before it
-    prints its last line, at base and head alike, and that must not read as unchanged."""
+    prints its EXIT line, at base and head alike, and that must not read as unchanged, even when it
+    printed something else first."""
     folder = tmp_path / "fetchers" / "datadog" / "probe"
     folder.mkdir(parents=True)
     (folder / "fetcher.yaml").write_text("runtime: {entry: fetcher.py}\noutput: {path: datadog_probe.json}\n")
     (folder / "fetcher.py").write_text("")
     broken = tmp_path / "fake_without_its_sdk.py"
     broken.write_text('SCENARIOS = ["happy"]\n'  # loads as a fake; dies only when it runs a fetcher
-                      'if __name__ == "__main__":\n    raise ModuleNotFoundError("No module named \'azure\'")\n')
+                      f'if __name__ == "__main__":\n    {prints}raise ModuleNotFoundError("No module named \'azure\'")\n')
     monkeypatch.setitem(evidence_diff.FAKES, "datadog", (broken, ["happy"]))
     monkeypatch.setattr(evidence_diff, "checkout", lambda ref, into: tmp_path)
     monkeypatch.setattr(evidence_diff, "REPO", tmp_path)
     assert evidence_diff.main(["--base", "HEAD", "datadog/probe"]) == 1
     out = capsys.readouterr().out
-    assert "NOT COUNTED (base crashed; head crashed)" in out and "[base CRASHED (ModuleNotFoundError" in out
-    assert "0 of 1 runs unchanged" in out and "1 not counted" in out
-
-
-def test_a_fake_that_prints_and_then_dies_is_not_counted(monkeypatch, tmp_path, capsys):
-    """Output that stops before the fake's EXIT line, at base and head alike, must not read as unchanged."""
-    folder = tmp_path / "fetchers" / "datadog" / "probe"
-    folder.mkdir(parents=True)
-    (folder / "fetcher.yaml").write_text("runtime: {entry: fetcher.py}\noutput: {path: datadog_probe.json}\n")
-    (folder / "fetcher.py").write_text("")
-    broken = tmp_path / "fake_that_dies.py"
-    broken.write_text('SCENARIOS = ["happy"]\n'
-                      'if __name__ == "__main__":\n    print("installing fake")\n'
-                      '    raise ModuleNotFoundError("No module named \'azure\'")\n')
-    monkeypatch.setitem(evidence_diff.FAKES, "datadog", (broken, ["happy"]))
-    monkeypatch.setattr(evidence_diff, "checkout", lambda ref, into: tmp_path)
-    monkeypatch.setattr(evidence_diff, "REPO", tmp_path)
-    assert evidence_diff.main(["--base", "HEAD", "datadog/probe"]) == 1
-    out = capsys.readouterr().out
-    assert "NOT COUNTED (base ended without an EXIT line; head ended without an EXIT line)" in out
-    assert "[base installing fake; head installing fake]" in out
+    assert f"NOT COUNTED ({verdict})" in out and shown in out
     assert "0 of 1 runs unchanged" in out and "1 not counted" in out
 
 
