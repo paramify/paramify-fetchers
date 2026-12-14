@@ -133,6 +133,8 @@ def test_fake_first_page_429_and_later_page_429():
     (evidence_diff.ABSENT, None),
     ("EXIT 0 REQUESTS 3 WAITED 0s UNMODELED 2", "2 request(s) the fake doesn't serve"),
     ("CRASHED (ModuleNotFoundError: No module named 'azure')", "crashed"),
+    ("installing fake", "ended without an EXIT line"),
+    ("EXITED 0", "ended without an EXIT line"),
 ])
 def test_not_run_names_why_a_run_does_not_count(tail, reason):
     assert evidence_diff.not_run(tail) == reason
@@ -208,6 +210,26 @@ def test_a_fake_that_cannot_start_is_not_counted(monkeypatch, tmp_path, capsys):
     assert evidence_diff.main(["--base", "HEAD", "datadog/probe"]) == 1
     out = capsys.readouterr().out
     assert "NOT COUNTED (base crashed; head crashed)" in out and "[base CRASHED (ModuleNotFoundError" in out
+    assert "0 of 1 runs unchanged" in out and "1 not counted" in out
+
+
+def test_a_fake_that_prints_and_then_dies_is_not_counted(monkeypatch, tmp_path, capsys):
+    """Output that stops before the fake's EXIT line, at base and head alike, must not read as unchanged."""
+    folder = tmp_path / "fetchers" / "datadog" / "probe"
+    folder.mkdir(parents=True)
+    (folder / "fetcher.yaml").write_text("runtime: {entry: fetcher.py}\noutput: {path: datadog_probe.json}\n")
+    (folder / "fetcher.py").write_text("")
+    broken = tmp_path / "fake_that_dies.py"
+    broken.write_text('SCENARIOS = ["happy"]\n'
+                      'if __name__ == "__main__":\n    print("installing fake")\n'
+                      '    raise ModuleNotFoundError("No module named \'azure\'")\n')
+    monkeypatch.setitem(evidence_diff.FAKES, "datadog", (broken, ["happy"]))
+    monkeypatch.setattr(evidence_diff, "checkout", lambda ref, into: tmp_path)
+    monkeypatch.setattr(evidence_diff, "REPO", tmp_path)
+    assert evidence_diff.main(["--base", "HEAD", "datadog/probe"]) == 1
+    out = capsys.readouterr().out
+    assert "NOT COUNTED (base ended without an EXIT line; head ended without an EXIT line)" in out
+    assert "[base installing fake; head installing fake]" in out
     assert "0 of 1 runs unchanged" in out and "1 not counted" in out
 
 
