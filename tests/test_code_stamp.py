@@ -229,6 +229,33 @@ def test_the_newest_of_two_release_tags_wins(repo):
     assert fields(repo)["code_tag"] == "v0.10.0-beta"
 
 
+@pytest.mark.parametrize("tag", ["v1.2.3", "v0.10.0-beta", "v0.10.0-beta.2", "v1.0.0-alpha", "v1.0.0-rc.1"])
+def test_paramify_release_forms_are_tags(repo, tag):
+    git(repo, "tag", tag)
+    assert fields(repo)["code_tag"] == tag
+
+
+@pytest.mark.parametrize("tag", ["v0.10.0-acmecorp", "v0.10.0-beta-ourbuild", "v0.10.0-rc.1.acme", "v1.2", "1.2.3"])
+def test_a_tag_a_user_made_never_reaches_the_stamp(repo, tag):
+    git(repo, "tag", tag)
+    assert "code_tag" not in fields(repo)
+
+
+def _mirror_at_the_public_base(repo: Path) -> None:
+    git(repo, "remote", "rename", "origin", "upstream")
+    git(repo, "remote", "add", "origin", PRIVATE)
+    publish(repo, "origin", "main")
+    git(repo, "branch", "-q", "--set-upstream-to=origin/main")
+
+
+def test_a_private_copy_takes_only_paramify_prefixed_tags(repo):
+    _mirror_at_the_public_base(repo)
+    git(repo, "tag", "v0.11.0")
+    assert fields(repo) == {"code_commit": git(repo, "rev-parse", "HEAD"), "code_local_commits": 0, "code_dirty": False}
+    git(repo, "tag", "paramify/v0.10.0-beta")
+    assert fields(repo)["code_tag"] == "v0.10.0-beta"
+
+
 def test_no_tag_once_there_are_local_commits(repo):
     git(repo, "tag", "v0.9.0-beta")
     commit(repo, "manifest.yaml")
@@ -277,6 +304,31 @@ def test_no_git_binary_is_unknown(repo, monkeypatch):
     assert stamp(repo).note == "code stamp unknown: git is not on PATH"
 
 
+def test_git_refusing_the_repo_names_safe_directory_without_a_path(repo, tmp_path, monkeypatch):
+    real = shutil.which("git")
+    wrapper = tmp_path / "bin" / "git"
+    wrapper.parent.mkdir()
+    wrapper.write_text(f'#!/bin/sh\nGIT_TEST_ASSUME_DIFFERENT_OWNER=1 exec "{real}" "$@"\n')
+    wrapper.chmod(0o755)
+    monkeypatch.setattr(code_stamp.shutil, "which", lambda name: str(wrapper))
+    s = stamp(repo)
+    assert s.note == "code stamp unknown: git refused the repo (safe.directory)"
+    assert str(tmp_path) not in json.dumps(s.record())
+
+
+def test_git_never_prompts_or_fetches(repo, monkeypatch):
+    seen = []
+    real = subprocess.run
+
+    def spy(*args, **kwargs):
+        seen.append(kwargs)
+        return real(*args, **kwargs)
+    monkeypatch.setattr(code_stamp.subprocess, "run", spy)
+    assert stamp(repo).known
+    assert seen and all(k["stdin"] is subprocess.DEVNULL and k["env"]["GIT_TERMINAL_PROMPT"] == "0"
+                        and k["env"]["GIT_NO_LAZY_FETCH"] == "1" for k in seen)
+
+
 def test_a_broken_git_dir_is_unknown_not_an_error(tmp_path):
     (tmp_path / ".git").write_text("gitdir: /nowhere\n")
     assert stamp(tmp_path).note == "code stamp unknown: git status failed"
@@ -291,7 +343,7 @@ def test_a_slow_git_is_unknown(repo, monkeypatch):
 
 def test_any_other_failure_is_unknown(repo, monkeypatch):
     monkeypatch.setattr(code_stamp, "_from_git", lambda root, git: 1 / 0)
-    assert stamp(repo).note == "code stamp unknown: git could not be read (ZeroDivisionError)"
+    assert stamp(repo).note == "code stamp unknown: the stamp could not be read (ZeroDivisionError)"
 
 
 def test_the_image_stamp_is_read_without_a_git_dir(tmp_path, monkeypatch):
@@ -314,6 +366,10 @@ def test_the_stamp_variable_never_overrides_git(repo, monkeypatch):
     ('{"code_commit": "' + "a" * 40 + '", "code_local_commits": 0, "code_dirty": "no"}', "not a boolean"),
     ('{"code_commit": "' + "a" * 40 + '", "code_local_commits": 0, "code_dirty": false, "code_tag": "x"}',
      "not a release tag"),
+    ('{"code_commit": "' + "a" * 40 + '", "code_local_commits": 0, "code_dirty": false, '
+     '"code_tag": "v0.10.0-acmecorp"}', "not a release tag"),
+    ("[" * 100_000 + "]" * 100_000, "nested too deeply"),
+    ('{"a":' * 100_000 + "1" + "}" * 100_000, "nested too deeply"),
 ])
 def test_a_malformed_stamp_variable_is_unknown(tmp_path, monkeypatch, raw, why):
     monkeypatch.setenv(ENV_VAR, raw)

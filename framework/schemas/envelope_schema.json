@@ -110,8 +110,8 @@
         },
         "code_tag": {
           "type": "string",
-          "pattern": "^v\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?$",
-          "description": "The release tag at code_commit, without a paramify/ prefix. Present only when HEAD is code_commit itself."
+          "pattern": "^v\\d+\\.\\d+\\.\\d+(-(alpha|beta|rc)(\\.\\d+)?)?$",
+          "description": "The release tag at code_commit (vX.Y.Z, or vX.Y.Z-beta, -alpha or -rc with an optional .N), without a paramify/ prefix. Present only when HEAD is code_commit itself. In a private copy, only a paramify/v* tag counts."
         }
       }
     },

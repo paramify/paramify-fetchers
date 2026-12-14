@@ -22,7 +22,8 @@ UNKNOWN = "unknown"
 CODE_PATHS = ("fetchers", "comparators", "framework")
 
 _PUBLIC_URL = re.compile(r"(?:^|[@/])github\.com[:/]paramify/paramify-fetchers(?:\.git)?/?$", re.IGNORECASE)
-_RELEASE_TAG = re.compile(r"^(?:paramify/)?(v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$")
+# Paramify's own forms only, so a tag a user made (v1.0.0-ourbuild) never reaches the evidence.
+_RELEASE_TAG = re.compile(r"^(?:paramify/)?(v\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)(?:\.\d+)?)?)$")
 _SHA = re.compile(r"^[0-9a-f]{40}$")
 _TIMEOUT_SEC = 5
 
@@ -80,20 +81,20 @@ def note_token(meta: dict) -> Optional[str]:
 def stamp(root: Path) -> CodeStamp:
     """The stamp for the code under `root`. Never raises: what cannot be known is "unknown"."""
     root = Path(root)
-    # exists(), not is_dir(): in a worktree .git is a file.
-    if not (root / ".git").exists():
-        return _from_env()
-    git = shutil.which("git")
-    if git is None:
-        return unknown("git is not on PATH")
     try:
+        # exists(), not is_dir(): in a worktree .git is a file.
+        if not (root / ".git").exists():
+            return _from_env()
+        git = shutil.which("git")
+        if git is None:
+            return unknown("git is not on PATH")
         return _from_git(root, git)
     except _Unknown as e:
         return unknown(str(e))
     except subprocess.TimeoutExpired:
         return unknown(f"git took over {_TIMEOUT_SEC}s")
     except Exception as e:  # noqa: BLE001 - a stamp never fails the run
-        return unknown(f"git could not be read ({type(e).__name__})")
+        return unknown(f"the stamp could not be read ({type(e).__name__})")
 
 
 def parse(raw: str) -> CodeStamp:
@@ -125,6 +126,8 @@ def _from_env() -> CodeStamp:
         return parse(raw)
     except ValueError as e:
         return unknown(f"{ENV_VAR} is not a code stamp ({e})")
+    except RecursionError:
+        return unknown(f"{ENV_VAR} is not a code stamp (nested too deeply)")
 
 
 def _remotes(config_out: str) -> List[Tuple[str, str]]:
@@ -137,18 +140,21 @@ def _remotes(config_out: str) -> List[Tuple[str, str]]:
 
 
 def _from_git(root: Path, git: str) -> CodeStamp:
-    # A GIT_DIR or GIT_INDEX_FILE from a calling hook would point git at another repo.
+    # A GIT_DIR or GIT_INDEX_FILE from a calling hook would point git at another repo. Nothing may prompt or fetch.
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env.update(GIT_TERMINAL_PROMPT="0", GIT_NO_LAZY_FETCH="1")
 
     def run(*args: str) -> subprocess.CompletedProcess:
         return subprocess.run(
-            [git, "--no-optional-locks", "-C", str(root), *args],
+            [git, "--no-optional-locks", "-C", str(root), *args], stdin=subprocess.DEVNULL,
             capture_output=True, text=True, timeout=_TIMEOUT_SEC, env=env, check=False,
         )
 
     status = run("status", "--porcelain=v2", "--branch", "--untracked-files=normal", "--", *CODE_PATHS)
     if status.returncode != 0:
-        raise _Unknown("git status failed")
+        # The path git names stays out of the reason.
+        refused = "safe.directory" in status.stderr or "dubious ownership" in status.stderr
+        raise _Unknown("git refused the repo (safe.directory)" if refused else "git status failed")
     head, upstream, dirty = None, None, False
     for line in status.stdout.splitlines():
         if line.startswith("# branch.oid "):
@@ -165,6 +171,8 @@ def _from_git(root: Path, git: str) -> CodeStamp:
     if not public:
         raise _Unknown("no remote is github.com/paramify/paramify-fetchers")
     public.sort(key=lambda name: name != "origin")
+    # In a private copy, plain v* tags may be the copy's own; Paramify's arrive as paramify/v*.
+    mirror = "origin" not in public
     refs = [f"refs/remotes/{upstream}"] if upstream and any(upstream.startswith(f"{r}/") for r in public) else []
     refs += [f"refs/remotes/{r}/main" for r in public]
     base = None
@@ -188,7 +196,7 @@ def _from_git(root: Path, git: str) -> CodeStamp:
         tags = run("-c", "versionsort.suffix=-", "tag", "--points-at", "HEAD", "--sort=-v:refname")
         for name in tags.stdout.split() if tags.returncode == 0 else []:
             match = _RELEASE_TAG.match(name)
-            if match:
+            if match and (name.startswith("paramify/") or not mirror):
                 tag = match.group(1)
                 break
     return CodeStamp(base, local, dirty, tag)

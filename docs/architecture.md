@@ -54,15 +54,15 @@ Here is a finished evidence file from an AWS VPC segmentation run, shortened:
     "collected_at": "2026-06-16T16:00:14Z",
     "status": "success",
     "exit_code": 0,
-    "code_commit": "a453d92e6c870b2ad6e1488a7535ffe82adc83a4",
-    "code_local_commits": 0,
-    "code_dirty": false,
     "evidence_set": {
       "reference_id": "EVD-VPC-SEGMENTATION",
       "name": "VPC Network Segmentation",
       "instructions": "Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/vpc_network_segmentation/fetcher.sh. Commands: aws ec2 describe-vpcs, describe-subnets, describe-vpc-peering-connections, describe-vpc-endpoints.",
       "description": "Lists VPCs, subnets, peering connections, and endpoints to document network topology and segmentation."
-    }
+    },
+    "code_commit": "a453d92e6c870b2ad6e1488a7535ffe82adc83a4",
+    "code_local_commits": 0,
+    "code_dirty": false
   },
   "payload": {
     "metadata": { "account_id": "111122223333", "region": "us-east-1", "datetime": "2026-06-16T16:00:14Z" },
