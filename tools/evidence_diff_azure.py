@@ -10,6 +10,11 @@ subscriptions, provider registration, Microsoft.Sql servers and their sub-resour
 disks; any other ARM path answers 404 and is counted as UNMODELED in the run's last line, and the golden
 check doesn't count a run with any (a fetcher reads that 404 as "not configured").
 
+Runs that never reach the fake don't count either. The fake refuses to run without the azure SDK modules it
+needs (with only azure-identity installed, each fetcher fails its own `import azure.mgmt...` before any
+request, the same at base and head). An offline run that makes no request, outside the scenarios meant to
+stop before one, ends its last line with NOT_REACHED.
+
 `sandbox` (opt-in, never run unless named with --scenario) reads a real subscription, read-only: it needs
 AZURE_CONFIG_DIR (a private az profile) and AZURE_SUBSCRIPTION_ID, and refuses to run without either, so it
 never falls back to an ambient default subscription. AZURE_RESOURCE_INCLUSIONS (e.g. `rg:<group>`) is passed
@@ -19,13 +24,14 @@ through too, to hold the run to one resource group.
 from __future__ import annotations
 
 import base64
+import importlib.util
 import io
 import json
 import os
 import runpy
 import sys
 import types
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple, Union
 from urllib.parse import parse_qs, urlparse
 
 SCENARIOS = [
@@ -33,6 +39,8 @@ SCENARIOS = [
     "optional_404", "connection_refused", "token_fails", "ambient_subscription", "no_subscription",
     "excluded_rg", "bad_exclusion", "read_scope_strict", "read_scope_bad_value",
 ]
+NO_REQUEST_SCENARIOS = {"token_fails", "bad_exclusion", "read_scope_bad_value"}  # meant to stop before any request
+SDK_MODULES = ["azure.identity", "azure.mgmt.resource", "azure.mgmt.subscription", "azure.mgmt.sql", "azure.mgmt.compute"]
 EXTRA_SCENARIOS = ["sandbox"]
 REQUIRED_ENV = ["AZURE_CONFIG_DIR", "AZURE_SUBSCRIPTION_ID"]
 PASS_ENV = REQUIRED_ENV + ["AZURE_RESOURCE_INCLUSIONS"]
@@ -48,7 +56,7 @@ def rid(group: str, *path: str) -> str:
 
 
 def server(name: str, group: str, public: str, tls: Optional[str], admin: bool) -> Dict[str, Any]:
-    props = {"version": "12.0", "state": "Ready", "fullyQualifiedDomainName": f"{name}.database.windows.net",
+    props: Dict[str, Any] = {"version": "12.0", "state": "Ready", "fullyQualifiedDomainName": f"{name}.database.windows.net",
              "publicNetworkAccess": public, "restrictOutboundNetworkAccess": "Disabled", "privateEndpointConnections": []}
     if tls:
         props["minimalTlsVersion"] = tls
@@ -72,7 +80,7 @@ ALERTS = {"sql-a": "Enabled", "sql-b": "Disabled", "sql-c": "Disabled"}
 PROTECTORS = {"sql-a": ("ServiceManaged", None, False),
               "sql-b": ("AzureKeyVault", "https://kv-golden.vault.azure.net/keys/sql/0123456789abcdef", True),
               "sql-c": ("ServiceManaged", None, False)}
-DATABASES = {"sql-a": [("master", None), ("app", "Enabled")], "sql-b": [("master", None), ("legacy", "Disabled")],
+DATABASES: Dict[str, List[Tuple[str, Optional[str]]]] = {"sql-a": [("master", None), ("app", "Enabled")], "sql-b": [("master", None), ("legacy", "Disabled")],
              "sql-c": [("master", None)]}
 
 
@@ -152,7 +160,9 @@ def route(scenario: str, path: str, query: Dict[str, str], url: str) -> tuple:
 def sql_child(scenario: str, parts: List[str], low: List[str]) -> tuple:
     i = low.index("microsoft.sql")
     name, rest = parts[i + 2], low[i + 3:]
-    server_id = next(s["id"] for s in SERVERS if s["name"] == name)
+    server_id = next((s["id"] for s in SERVERS if s["name"] == name), None)
+    if server_id is None:
+        return None, None
     if rest == ["firewallrules"]:
         if scenario == "sub_read_403":
             return FORBIDDEN
@@ -173,7 +183,7 @@ def sql_child(scenario: str, parts: List[str], low: List[str]) -> tuple:
     if rest == ["vulnerabilityassessments", "default"]:
         if scenario == "optional_404":
             return NOT_FOUND
-        props = {"recurringScans": {"isEnabled": name == "sql-a", "emailSubscriptionAdmins": True}}
+        props: Dict[str, Any] = {"recurringScans": {"isEnabled": name == "sql-a", "emailSubscriptionAdmins": True}}
         if name == "sql-a":
             props.update(storageContainerPath="https://stgolden.blob.core.windows.net/va")
             props["recurringScans"]["emails"] = []
@@ -197,11 +207,11 @@ def sql_child(scenario: str, parts: List[str], low: List[str]) -> tuple:
         return 200, {"value": [{"id": f"{server_id}/databases/{db}", "name": db, "type": "Microsoft.Sql/servers/databases",
                                 "location": "westus3", "properties": {"status": "Online"}} for db, _ in DATABASES[name]]}
     if len(rest) == 4 and rest[0] == "databases" and rest[2:] == ["transparentdataencryption", "current"]:
-        state = dict(DATABASES[name]).get(parts[i + 4])
-        if scenario == "optional_404" or state is None:
+        tde = dict(DATABASES[name]).get(parts[i + 4])
+        if scenario == "optional_404" or tde is None:
             return NOT_FOUND
         return 200, {"id": f"{server_id}/databases/{parts[i + 4]}/transparentDataEncryption/Current", "name": "Current",
-                     "type": "Microsoft.Sql/servers/databases/transparentDataEncryption", "properties": {"state": state}}
+                     "type": "Microsoft.Sql/servers/databases/transparentDataEncryption", "properties": {"state": tde}}
     return None, None
 
 
@@ -262,6 +272,19 @@ def install(scenario: str, calls: Dict[str, int], patch: Any = setattr) -> None:
     patch(requests.Session, "send", send)
 
 
+def missing_sdk() -> List[str]:
+    """The SDK modules this fake's fetchers import that can't be imported here."""
+    missing = []
+    for name in SDK_MODULES:
+        try:
+            found = importlib.util.find_spec(name) is not None
+        except ImportError:  # a parent package is missing
+            found = False
+        if not found:
+            missing.append(name)
+    return missing
+
+
 def main(fetcher: str, scenario: str) -> int:
     import time
 
@@ -272,7 +295,11 @@ def main(fetcher: str, scenario: str) -> int:
         if missing:
             print(f"REFUSED sandbox needs {' and '.join(missing)} (a private az profile and an explicit subscription)")
             return 0
-    else:
+    sdk = missing_sdk()
+    if sdk:
+        print(f"REFUSED azure extra not installed ({', '.join(sdk)}; pip install -e '.[azure]')")
+        return 0
+    if scenario != "sandbox":
         for name in PASS_ENV:
             os.environ.pop(name, None)
         time.sleep = slept.append
@@ -286,6 +313,7 @@ def main(fetcher: str, scenario: str) -> int:
                "read_scope_bad_value": ("AZURE_TARGET_SUBSCRIPTION_ONLY", "maybe")}.get(scenario)
         if env:
             os.environ[env[0]] = env[1]
+    code: Union[int, str, None]
     try:
         runpy.run_path(fetcher, run_name="__main__")
         code = 0
@@ -293,7 +321,8 @@ def main(fetcher: str, scenario: str) -> int:
         code = exc.code or 0
     except Exception as exc:  # noqa: BLE001 - a traceback is a result the golden check compares
         code = f"1 (traceback: {type(exc).__name__})"
-    print(f"EXIT {code} REQUESTS {calls['n']} WAITED {sum(slept):g}s UNMODELED {calls['unmodeled']}")
+    reached = "" if calls["n"] or scenario in NO_REQUEST_SCENARIOS or scenario == "sandbox" else " NOT_REACHED"
+    print(f"EXIT {code} REQUESTS {calls['n']} WAITED {sum(slept):g}s UNMODELED {calls['unmodeled']}{reached}")
     return 0
 
 

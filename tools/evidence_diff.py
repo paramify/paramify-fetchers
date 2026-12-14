@@ -8,10 +8,10 @@ only the changes it means to make. Exits 1 if any run changed, so "no change" ca
 be scripted.
 
 A run counts only if it really ran. A refused run, a request the fake doesn't serve (`UNMODELED n`
-in the fake's last line), more than one evidence file, a run that crashed before the fake printed its
-last line (the fake couldn't start, such as one without its SDK), and a fetcher missing at both refs
-(a mistyped name) each read the same at base and head, so any of them prints NOT COUNTED and fails
-the check.
+in the fake's last line), a run that reached no request where it should have (`NOT_REACHED`), more than
+one evidence file, a run that crashed before the fake printed its last line (the fake couldn't start,
+such as one without its SDK), and a fetcher missing at both refs (a mistyped name) each read the same
+at base and head, so any of them prints NOT COUNTED and fails the check.
 
 Usage: python tools/evidence_diff.py --base origin/main datadog/agent_hosts datadog/containers
        python tools/evidence_diff.py --base origin/main --scenario happy --scenario list_403 azure/disk_encryption_status
@@ -60,6 +60,7 @@ class Fake:
 
     def __init__(self, path: Path) -> None:
         spec = importlib.util.spec_from_file_location(path.stem, path)
+        assert spec is not None and spec.loader is not None, path
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         self.path, self.scenarios = path, module.SCENARIOS
@@ -96,6 +97,8 @@ def not_run(tail: str) -> Optional[str]:
         return "refused"
     if tail.startswith("CRASHED"):
         return "crashed"
+    if re.search(r"\bNOT_REACHED\b", tail):
+        return "no request reached the fake"
     unmodeled = re.search(r"\bUNMODELED (\d+)", tail)
     if unmodeled and int(unmodeled.group(1)):
         return f"{unmodeled.group(1)} request(s) the fake doesn't serve"
