@@ -111,7 +111,8 @@ schemas and the `paramify` CLI — not the internal code.
   containers read so far, and exited 0. It is now `partial_failure` (exit 1), keeps the records read, and nulls the
   summary counts. An unreachable API, a 401 or a 403 on the first page was read as "No hosts found" or "No
   containers found" (exit 0, or exit 1 with no code); it is now a failure with its code (`target_unreachable`,
-  `auth_failed`, `not_authorized`). A missing key is `bad_config`. Every result now carries
+  `auth_failed`, `not_authorized`). A missing key is `bad_config`. A page whose `host_list` or `data` is missing or
+  null (for example an error body sent with a 200) is a failed page, not "none found". Every result now carries
   `metadata.partial_failure` and `metadata.api_failures`, like the other Datadog fetchers. Both page through the
   shared `datadog_paging` module, which also retries a 429. A rate-limited request is retried up to 3 times, waiting
   up to 60 seconds each time, so a run can now take a few minutes longer before it fails.
