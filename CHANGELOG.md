@@ -98,10 +98,14 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **`azure_asset_inventory` 0.1.1 reads Resource Graph once, even with a `tag:` pattern.** The resource scope's tag
+  index now takes each resource's tags and region from the rows the inventory already read, instead of reading them
+  again. A failed second read no longer fails the run and withholds the records. Scope results are unchanged. The
+  shared tag index gains `TagIndex.seed` (and `ResourceScope.seed_tag_index`); no other fetcher uses it.
+
 - **`GET /stacks` unwraps `{"stacks": [...]}`.** Paramify now returns stacks inside an object. The client still treated the body as a bare list, so `paramify upload`, `paramify stacks`, and any TUI/CLI path that resolves a stack failed immediately with `string indices must be integers, not 'str'` before any file was sent. A bare list response still works.
 
 - **`gitlab_significant_change_notifications` 0.1.2 and `github_significant_change_notifications` 0.2.1 leave planned dates blank instead of failing the run.** `planAndTimeline.plannedStart` and `planAndTimeline.plannedCompletion` are still parsed when the merge request or pull request has them, and a template placeholder is still omitted. Their absence no longer makes the notification incomplete under SCN-CSO-INF and no longer fails the run. The other SCN-CSO-INF fields still do.
-
 
 - **Okta authenticators 0.1.1, passwordless authentication 0.1.1, suspicious activity 0.1.1, and automated account management 0.1.1** call the management API paths Okta documents. App sign-in policies come from each application's `accessPolicy` link and `GET /api/v1/policies?type=ACCESS_POLICY`, not `GET /api/v1/apps/{id}/policies`. Authenticator enrollment is `MFA_ENROLL`. ThreatInsight is `GET /api/v1/threats/configuration`. Workflows registered as event hooks are `GET /api/v1/eventHooks?category=FLOW`. Policy simulation sends `appInstance` and `policyContext`. An app with no sign-in policy is no longer a failed run. Phishing-resistant enrollment is read from the policy's `settings.authenticators`, where Okta puts `webauthn` and `security_key`.
 
