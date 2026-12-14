@@ -1,0 +1,166 @@
+# What `paramify update` shows for v0.10.0-beta. The full list is the
+# CHANGELOG's [0.10.0-beta] section; this is the part a user acts on.
+# Format and rules: releases/README.md.
+version: 0.10.0-beta
+date: 2026-12-14
+highlights:
+- tag: fix
+  title: paramify upload works with Paramify's new stacks response
+  detail: Upload, paramify stacks and the TUI stopped with "string indices must be integers"
+- tag: fetcher
+  title: Sixteen new AWS fetchers
+  detail: EKS and RDS version currency, IAM role detail, S3 Block Public Access, Security Hub FSBP
+  try: paramify catalog
+- tag: fetcher
+  title: servicenow_scripted_rest reads any number of Scripted REST endpoints
+  detail: Each endpoint is a target with its own evidence set; the TUI shows one row for each
+  try: paramify describe servicenow_scripted_rest
+  fetchers:
+  - servicenow_scripted_rest
+- tag: fetcher
+  title: What your security-tagged Azure resources cost each month
+  detail: Set SECURITY_SPEND_TAG to the tag, as name=value
+  try: paramify describe azure_security_spend
+  fetchers:
+  - azure_security_spend
+- tag: cli
+  title: paramify issues upload waits on every assessment's job at once
+  detail: A run to several assessments now waits only as long as its slowest job
+- tag: new
+  title: Each evidence set's Script line links to its fetcher on GitHub
+  detail: Only for sets that upload creates; sets that exist keep their text
+- tag: improved
+  title: tenable_vuln_scan_csv keeps every field of the .nessus file
+  detail: The CSV can be several times larger; above 512 MB the run fails, so split the scan
+  fetchers:
+  - tenable_vuln_scan_csv
+- tag: improved
+  title: Seven Okta fetchers fail the run when Okta refuses a read
+  detail: A 403, a repeated 429 or the page cap gives partial_failure and null counts, not 0
+  fetchers:
+  - okta_automated_account_management
+  - okta_just_in_time_authorization
+  - okta_least_privilege
+  - okta_non_user_accounts_authentication
+  - okta_passwordless_authentication
+  - okta_phishing_resistant_mfa
+  - okta_suspicious_activity_management
+fetchers:
+- name: aws_aoag_health
+  version: 0.1.0
+  note: New. SQL Server Always On replica sync health, from the per-node CSV files in S3 (AOAG_S3_PATHS)
+- name: aws_cloudtrail_configuration
+  version: 0.1.1
+  note: reads trails whose home region is not the run's region
+  draft: true
+- name: aws_codecommit_repositories
+  version: 0.1.0
+  note: New (beta). Every CodeCommit repository in the region, with its default branch, clone URLs and KMS key
+- name: aws_eks_addon_currency
+  version: 0.1.0
+  note: New (beta). How far each EKS add-on is behind the cluster's default version
+- name: aws_eks_cluster_version_support
+  version: 0.1.0
+  note: New (beta). Each EKS cluster's version and the date its standard support ends
+- name: aws_eks_node_ami_currency
+  version: 0.1.0
+  note: New (beta). How far each node group's AMI is behind the recommended release
+- name: aws_eks_update_events
+  version: 0.1.0
+  note: New (beta). Recent update activity on each EKS cluster
+- name: aws_iam_role_detail
+  version: 0.1.0
+  note: 'New. One named IAM role in depth: trust policy, permissions, boundary, last use; eight validators'
+- name: aws_lambda_scheduled_cleanup
+  version: 0.1.0
+  note: New. The EventBridge rule and Lambda function behind a scheduled inactive-account cleanup
+- name: aws_rds_auto_minor_upgrade
+  version: 0.1.0
+  note: New (beta). Whether each RDS instance and cluster has auto minor version upgrade on
+- name: aws_rds_engine_version_history
+  version: 0.1.0
+  note: New (beta). Each database's last engine upgrade, read from CloudTrail
+- name: aws_rds_pending_maintenance
+  version: 0.1.0
+  note: New (beta). How many minor versions behind each RDS database is
+- name: aws_s3_ecr_integrity
+  version: 0.1.0
+  note: New. ECR digests and tag immutability, and S3 versioning, Object Lock and event notifications
+- name: aws_s3_public_access_block
+  version: 0.1.0
+  note: New (beta). Block Public Access for the account and each bucket; S3_PUBLIC_BUCKET_ALLOWLIST lists exceptions
+- name: aws_securityhub_fsbp_findings
+  version: 0.1.0
+  note: New. Security Hub FSBP pass and fail counts at CRITICAL and HIGH, and the controls that fail most
+- name: aws_transit_gateway_routes
+  version: 0.1.0
+  note: New. Transit Gateway route tables with route counts, static and propagated routes, and blackholes
+- name: azure_activity_log_alerts
+  version: 0.6.1
+  note: A list page with a missing or malformed value array fails the run instead of counting zero
+- name: azure_alert_rules
+  version: 0.5.2
+  note: A list page with a missing or malformed value array fails the run instead of counting zero
+- name: azure_asset_inventory
+  version: 0.1.1
+  note: 'Reads Resource Graph once with a tag: pattern; a failed second read no longer withholds the records'
+- name: azure_security_spend
+  version: 0.1.0
+  note: New (beta). What the resources with your security tag cost each month (SECURITY_SPEND_TAG)
+- name: datadog_agent_hosts
+  version: 0.2.1
+  note: A failed request now fails the run with its code, never a complete or empty host list
+- name: datadog_containers
+  version: 0.2.1
+  note: A failed request now fails the run with its code, never a complete or empty container list
+- name: datadog_monitors_list
+  version: 0.1.2
+  note: A crash now writes error evidence (internal_error), and a LOG_LEVEL set in .env applies
+- name: fedramp_marketplace_service_filter
+  version: 0.1.0
+  note: New. The FedRAMP status of the services you name in FEDRAMP_SERVICES; needs no credentials
+- name: github_significant_change_notifications
+  version: 0.2.1
+  note: A missing planned start or completion date stays blank and no longer fails the run
+- name: gitlab_significant_change_notifications
+  version: 0.1.2
+  note: A missing planned start or completion date stays blank and no longer fails the run
+- name: istio_encryption_coverage
+  version: 0.1.0
+  note: New (beta). Istio mTLS and workload enrollment, with exact exceptions from ISTIO_COVERAGE_EXCEPTIONS
+- name: okta_authenticators
+  version: 0.1.1
+  note: No more HTTP 400 or 405 errors; an app with no sign-in policy no longer fails the run
+- name: okta_automated_account_management
+  version: 0.2.0
+  note: Uses Okta's documented API paths; a refused or rate-limited read now fails the run instead of counting 0
+- name: okta_just_in_time_authorization
+  version: 0.2.0
+  note: A 403, a repeated 429 or the page cap now fails the run (partial_failure) instead of counting 0
+- name: okta_least_privilege
+  version: 0.2.0
+  note: A 403, a repeated 429 or the page cap now fails the run (partial_failure) instead of counting 0
+- name: okta_non_user_accounts_authentication
+  version: 0.2.0
+  note: A 403, a repeated 429 or the page cap now fails the run (partial_failure) instead of counting 0
+- name: okta_passwordless_authentication
+  version: 0.2.0
+  note: Uses Okta's documented API paths; a refused or rate-limited read now fails the run instead of counting 0
+- name: okta_phishing_resistant_mfa
+  version: 0.2.0
+  note: A 403, a repeated 429 or the page cap now fails the run (partial_failure) instead of counting 0
+- name: okta_suspicious_activity_management
+  version: 0.2.0
+  note: Uses Okta's documented API paths; a refused or rate-limited read now fails the run instead of counting 0
+- name: servicenow_cmdb_summary
+  version: 0.1.0
+  note: New. CI counts per class for a CMDB group, from your Scripted REST endpoint; two validators
+- name: servicenow_rro
+  version: 0.1.0
+  note: New. RRO recovery targets and RTO/RPO reviews from a ServiceNow Scripted REST API, in one file
+- name: servicenow_scripted_rest
+  version: 0.1.0
+  note: New. Any number of ServiceNow Scripted REST endpoints, each with its own evidence set
+- name: tenable_vuln_scan_csv
+  version: 0.2.0
+  note: Keeps every .nessus field as extra columns; a CSV above 512 MB now fails the run, so split the scan
