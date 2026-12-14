@@ -115,7 +115,7 @@ evidence_set:
   reference_id: EVD-AZURE-SERVICE-HEALTH
   name: Azure Service Health Advisories
   instructions: |
-    Script: azure/service_health_advisories/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/service_health_advisories/fetcher.py
 
     Access: Reader on the subscription. Optional: Microsoft.ResourceHealth/events/fetchEventDetails/action for security advisory summaries and updates, and Microsoft.ResourceHealth/events/listSecurityAdvisoryImpactedResources/action for the resources a security advisory names (a custom role; Reader has neither); without them, those read unknown and the run does not fail.
 

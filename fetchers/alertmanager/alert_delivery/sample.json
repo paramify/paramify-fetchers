@@ -1,0 +1,161 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "alertmanager_alert_delivery",
+  "fetcher_version": "0.1.0",
+  "source": "live",
+  "captured_on": "2026-12-07",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.alerts[]",
+      "records": 5,
+      "fields": {
+        "alertname": 5,
+        "inhibited": 5,
+        "receivers": 5,
+        "severity": 5,
+        "silenced": 5,
+        "starts_at": 5,
+        "state": 5
+      }
+    },
+    {
+      "path": "results.receivers[]",
+      "records": 2,
+      "fields": {
+        "integration_types": 1,
+        "integrations": 2,
+        "name": 2
+      }
+    },
+    {
+      "path": "results.routes[]",
+      "records": 3,
+      "fields": {
+        "continue": 3,
+        "depth": 3,
+        "matchers": 2,
+        "receiver": 3
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "base_url": "example-base-url",
+      "datetime": "2026-12-07T16:29:09Z",
+      "partial_failure": false
+    },
+    "results": {
+      "alerts": [
+        {
+          "alertname": "Packet socket created in container",
+          "inhibited": false,
+          "receivers": [
+            "fedramp-alerts-slack"
+          ],
+          "severity": "information",
+          "silenced": false,
+          "starts_at": "2026-12-07T16:34:08.740Z",
+          "state": "active"
+        }
+      ],
+      "notifications": {
+        "attempts": {
+          "discord": 0.0,
+          "email": 0.0,
+          "incidentio": 0.0,
+          "jira": 0.0,
+          "mattermost": 0.0,
+          "msteams": 0.0,
+          "msteamsv2": 0.0,
+          "opsgenie": 0.0,
+          "pagerduty": 0.0,
+          "pushover": 0.0,
+          "rocketchat": 0.0,
+          "slack": 0.0,
+          "sns": 0.0,
+          "telegram": 0.0,
+          "victorops": 0.0,
+          "webex": 0.0,
+          "webhook": 1.0,
+          "wechat": 0.0
+        },
+        "by": "integration",
+        "failures": {
+          "discord": 0.0,
+          "email": 0.0,
+          "incidentio": 0.0,
+          "jira": 0.0,
+          "mattermost": 0.0,
+          "msteams": 0.0,
+          "msteamsv2": 0.0,
+          "opsgenie": 0.0,
+          "pagerduty": 0.0,
+          "pushover": 0.0,
+          "rocketchat": 0.0,
+          "slack": 0.0,
+          "sns": 0.0,
+          "telegram": 0.0,
+          "victorops": 0.0,
+          "webex": 0.0,
+          "webhook": 0.0,
+          "wechat": 0.0
+        },
+        "last_reload": "2026-12-07T16:23:38Z"
+      },
+      "receivers": [
+        {
+          "integration_types": [
+            "webhook"
+          ],
+          "integrations": 1,
+          "name": "fedramp-alerts-slack"
+        }
+      ],
+      "routes": [
+        {
+          "continue": false,
+          "depth": 1,
+          "matchers": [
+            "alertname=\"Watchdog\""
+          ],
+          "receiver": "null"
+        }
+      ],
+      "silences": [],
+      "version": "v0.34.1"
+    },
+    "summary": {
+      "alerts_active": 5,
+      "alerts_active_to_receivers_without_integrations": 1,
+      "alerts_inhibited": 0,
+      "alerts_silenced": 0,
+      "alerts_suppressed": 0,
+      "cluster_peers": 0,
+      "cluster_status": "disabled",
+      "config_read": true,
+      "counters_since": "2026-12-07T16:22:28Z",
+      "default_receiver": "fedramp-alerts-slack",
+      "default_receiver_has_integrations": true,
+      "hours_since_counters_started": 0.1,
+      "inhibit_rules": 4,
+      "integration_types": [
+        "webhook"
+      ],
+      "notification_failures": [],
+      "notification_failures_by": "integration",
+      "notifications_attempted": 1,
+      "notifications_failed": 0,
+      "process_started": "2026-12-07T16:22:28Z",
+      "receivers_total": 2,
+      "receivers_without_integrations": 1,
+      "receivers_without_integrations_names": [
+        "null"
+      ],
+      "routes_to_receivers_without_integrations": 1,
+      "routes_total": 2,
+      "silences_active": 0
+    }
+  }
+}

@@ -41,7 +41,7 @@ evidence_set:
     Each scanned target's latest OpenSCAP benchmark evaluation: profile, rule results, failed rules by severity, waived
     rules and when it ran.
   instructions: |
-    Script: openscap/benchmark_results/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/openscap/benchmark_results/fetcher.py
 
     Access: Either Storage Blob Data Reader on the Azure Blob Storage container the scans write to, held by the run's Azure identity (a managed identity, a service principal in AZURE_CLIENT_ID, AZURE_TENANT_ID and AZURE_CLIENT_SECRET, or an Azure CLI login), or read access to a local directory holding the files. Every call is a GET.
 

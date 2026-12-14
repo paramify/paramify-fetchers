@@ -144,7 +144,7 @@ evidence_set:
   reference_id: EVD-AZURE-ENTRA-SIGN-IN-LOGS
   name: Azure Entra Sign-in Logs
   instructions: |
-    Script: azure/entra_sign_in_logs/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/entra_sign_in_logs/fetcher.py
 
     Access: Reader on the subscription, which includes querying its workspaces' logs; or, to read only these four tables, a custom role on the workspace with Microsoft.OperationalInsights/workspaces/read, workspaces/tables/read (whether each table exists, and its retention) and Microsoft.SecurityInsights/onboardingStates/read (whether Sentinel is on), plus workspaces/query/read granted on its SigninLogs, AuditLogs, AADNonInteractiveUserSignInLogs and AADServicePrincipalSignInLogs tables, and on its IdentityInfo table when groups is set; without the first three the run fails. No Microsoft Graph permission is used. Without query access the run fails as not_authorized.
 

@@ -94,7 +94,7 @@ evidence_set:
   reference_id: EVD-AZURE-KEYVAULT-CFG
   name: Azure Key Vault Configuration
   instructions: |
-    Script: azure/key_vault_configuration/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/key_vault_configuration/fetcher.py
 
     Access: Reader on the subscription.
 

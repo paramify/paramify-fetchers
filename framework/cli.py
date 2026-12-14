@@ -102,9 +102,10 @@ from framework.issue_reports import (
     ISSUE_REPORTS_DIR,
 )
 from framework.paramify.client import ApiError
-from framework.runner.executor import is_credential_env_name, sigterm_exits
+from framework.runner.executor import sigterm_exits
 from framework.secret_resolver import (
     env_var_name,
+    is_credential_env_name,
     is_env_ref_attempt,
     is_partial_env_ref,
 )
@@ -1640,7 +1641,7 @@ def _status_cells(row: dict, online: bool, errors: Optional[dict] = None) -> Lis
         script = "?" if row["script"] is None and "scripts" in errors else _SCRIPT_LABELS.get(row["script"] or "", "-")
         cap_cell = "?" if "capabilities" in errors or sets_unknown else (str(caps) if caps else "-")
         arts = "?" if evidence_set["artifact_count"] is None else str(evidence_set["artifact_count"])
-    return [row["name"], set_cell, script, val, cap_cell, arts, "READY" if row["ready"] else ""]
+    return [row["label"], set_cell, script, val, cap_cell, arts, "READY" if row["ready"] else ""]
 
 
 def status_totals(status: dict) -> str:

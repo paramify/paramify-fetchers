@@ -97,7 +97,7 @@ evidence_set:
   reference_id: EVD-AZURE-REDIS-CACHE-CONFIG
   name: Azure Cache for Redis Configuration
   instructions: |
-    Script: azure/redis_cache_configuration/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/redis_cache_configuration/fetcher.py
 
     Access: Reader on the subscription. A per-cache read that is refused leaves that cache's field null (unknown, never compliant), lists the cache under exceptions unknown_state, and fails the run. Azure Managed Redis (redisEnterprise) is not read here. Access keys and storage connection strings are never requested or recorded.
 

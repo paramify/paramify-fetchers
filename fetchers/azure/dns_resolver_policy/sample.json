@@ -1,0 +1,170 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "azure_dns_resolver_policy",
+  "fetcher_version": "0.1.0",
+  "source": "live",
+  "captured_on": "2026-12-06",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.dns_resolver_policies[]",
+      "records": 1,
+      "fields": {
+        "blocks": 1,
+        "blocks_threat_intel": 1,
+        "id": 1,
+        "linked_virtual_network_ids": 1,
+        "links_not_provisioned": 0,
+        "location": 1,
+        "log_destinations": 1,
+        "name": 1,
+        "query_logs_exported": 1,
+        "resource_group": 1,
+        "security_rules": 1
+      }
+    },
+    {
+      "path": "results.dns_resolver_policies[].security_rules[]",
+      "records": 1,
+      "fields": {
+        "action": 1,
+        "domain_list_ids": 0,
+        "enabled": 1,
+        "managed_domain_lists": 1,
+        "name": 1,
+        "possibly_overridden_by": 0,
+        "priority": 1,
+        "takes_effect": 1
+      }
+    },
+    {
+      "path": "results.excluded[]",
+      "records": 3,
+      "fields": {
+        "id": 3,
+        "kind": 3,
+        "location": 3,
+        "name": 3,
+        "pattern": 3,
+        "reason": 3,
+        "resource_group": 3
+      }
+    },
+    {
+      "path": "results.virtual_networks[]",
+      "records": 2,
+      "fields": {
+        "covered_by_blocking_policy": 2,
+        "covered_by_threat_intel_block": 2,
+        "id": 2,
+        "location": 2,
+        "name": 2,
+        "policy_ids": 2,
+        "resource_group": 2
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "datetime": "2026-12-06T00:21:31Z",
+      "environment": "staging",
+      "partial_failure": false,
+      "subscription_id": "00000000-0000-4000-8000-111111111111",
+      "subscription_source": "target"
+    },
+    "results": {
+      "dns_resolver_policies": [
+        {
+          "blocks": true,
+          "blocks_threat_intel": true,
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-tier3-rg/providers/Microsoft.Network/dnsResolverPolicies/staging-dns-resolver",
+          "linked_virtual_network_ids": [
+            "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-hub/providers/Microsoft.Network/virtualNetworks/hub-vnet",
+            "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-tier3-rg/providers/Microsoft.Network/virtualNetworks/tier3-vnet"
+          ],
+          "links_not_provisioned": [],
+          "location": "usgovarizona",
+          "log_destinations": [
+            "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-operations/providers/Microsoft.OperationalInsights/workspaces/example"
+          ],
+          "name": "staging-dns-resolver",
+          "query_logs_exported": true,
+          "resource_group": "staging-example-tier3-rg",
+          "security_rules": [
+            {
+              "action": "Block",
+              "domain_list_ids": [],
+              "enabled": true,
+              "managed_domain_lists": [
+                "AzureDnsThreatIntel"
+              ],
+              "name": "block-azure-threat-intel",
+              "possibly_overridden_by": [],
+              "priority": 400,
+              "takes_effect": true
+            }
+          ]
+        }
+      ],
+      "domain_lists": [],
+      "excluded": [
+        {
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-identity/providers/Microsoft.Network/virtualNetworks/identity-vnet",
+          "kind": "virtual_network",
+          "location": "usgovarizona",
+          "name": "identity-vnet",
+          "pattern": "id:/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-identity/providers/Microsoft.Network/virtualNetworks/identity-vnet",
+          "reason": "resource_matched",
+          "resource_group": "staging-example-identity"
+        }
+      ],
+      "provider_registration_status": "registered",
+      "virtual_networks": [
+        {
+          "covered_by_blocking_policy": true,
+          "covered_by_threat_intel_block": true,
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-hub/providers/Microsoft.Network/virtualNetworks/hub-vnet",
+          "location": "usgovarizona",
+          "name": "hub-vnet",
+          "policy_ids": [
+            "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-tier3-rg/providers/Microsoft.Network/dnsResolverPolicies/staging-dns-resolver"
+          ],
+          "resource_group": "staging-example-hub"
+        }
+      ]
+    },
+    "summary": {
+      "api_version": "2025-10-01-preview",
+      "domain_lists": 0,
+      "enabled_rules_by_action": {
+        "Alert": 0,
+        "Allow": 0,
+        "Block": 1
+      },
+      "excluded_dns_resolver_policies": 0,
+      "excluded_virtual_networks": 3,
+      "in_scope_dns_resolver_policies": 1,
+      "in_scope_virtual_networks": 2,
+      "links_not_provisioned": 0,
+      "policies_block_possibly_overridden": 0,
+      "policies_blocking": 1,
+      "policies_blocking_threat_intel": 1,
+      "policies_with_query_logs_exported": 1,
+      "policies_without_query_logs_exported": 0,
+      "provider_registration_status": "registered",
+      "resource_exclusion_patterns": [
+        "id:/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-identity/providers/Microsoft.Network/virtualNetworks/identity-vnet",
+        "id:/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-operations/providers/Microsoft.Network/virtualNetworks/operations-vnet",
+        "id:/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-sharedServices/providers/Microsoft.Network/virtualNetworks/sharedServices-vnet"
+      ],
+      "resource_exclusion_patterns_unmatched": [],
+      "security_rules": 1,
+      "security_rules_enabled": 1,
+      "threat_intel_visible": true,
+      "virtual_networks_linked_to_policy": 2,
+      "virtual_networks_without_blocking_policy": 0,
+      "virtual_networks_without_threat_intel_block": 0
+    }
+  }
+}

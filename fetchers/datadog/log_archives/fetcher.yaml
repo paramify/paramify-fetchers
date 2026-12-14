@@ -37,4 +37,4 @@ ksis:
 evidence_set:
   reference_id: EVD-DD-LOG-ARCHIVES
   name: Datadog Log Archives
-  instructions: 'Script: datadog/log_archives/fetcher.py. Calls GET /api/v2/logs/config/archives. Extracts archive name, destination type and location, state, include_tags, and filter query. summary.enabled_archives counts archives in state WORKING or WORKING_AUTH_LEGACY. Writes JSON archive config list.'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/log_archives/fetcher.py. Calls GET /api/v2/logs/config/archives. Extracts archive name, destination type and location, state, include_tags, and filter query. summary.enabled_archives counts archives in state WORKING or WORKING_AUTH_LEGACY. Writes JSON archive config list.'

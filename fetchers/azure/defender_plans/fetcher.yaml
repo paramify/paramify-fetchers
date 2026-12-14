@@ -42,7 +42,7 @@ evidence_set:
   reference_id: EVD-AZURE-DEFENDER
   name: Microsoft Defender for Cloud Plans
   instructions: |
-    Script: azure/defender_plans/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/defender_plans/fetcher.py
 
     Access: Reader or Security Reader on the subscription.
 

@@ -115,7 +115,7 @@ evidence_set:
   reference_id: EVD-AZURE-BACKUP-RECOVERY
   name: Azure Backup and Recovery Status
   instructions: |
-    Script: azure/backup_recovery_status/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/backup_recovery_status/fetcher.py
 
     Access: Reader on the subscription, or Backup Reader on the vaults. A refused vault list leaves every vault, policy, item and restore count null. A refused policy or protected-item list for one vault fails the run and counts that vault as having none.
 

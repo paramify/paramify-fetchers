@@ -42,7 +42,7 @@ evidence_set:
     Every Keycloak user in a realm with enabled state, authenticator types, groups, effective realm and admin roles,
     federation source and recent sign-ins, without email addresses, names, attributes or credential data.
   instructions: |
-    Script: keycloak/users_and_roles/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/keycloak/users_and_roles/fetcher.py
 
     Access: A Keycloak client with service accounts enabled whose service account holds the realm-management client roles view-users, view-clients and view-events, and nothing else, reached from a network that can call the Keycloak admin endpoint. On Keycloak 26.8.2 and later, the client also needs the built-in kc-admin-api client scope as a default scope, or every call is refused with 401. A call refused for a missing role records that role in api_failures. A per-user call refused once is not repeated for the other users, and every user's value for it reads null. Set KEYCLOAK_REALM to the application realm whose users are judged. The master realm is not supported and fails the run as bad_config: its administrators' roles live in per-realm clients rather than realm-management, and they can manage every realm, so they need their own review. The service-account client can still live in master through KEYCLOAK_AUTH_REALM.
 

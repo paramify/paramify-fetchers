@@ -1,0 +1,85 @@
+name: aws_eks_cluster_version_support
+version: 0.1.0
+status: beta
+description: Reports each EKS cluster's Kubernetes version against the AWS support calendar, with its support status and the days left before standard support ends.
+category: aws
+
+supports_targets: true
+
+runtime:
+  type: bash
+  entry: fetcher.sh
+
+output:
+  type: json
+  path: aws_eks_cluster_version_support.json
+  aggregation: per_target
+
+target_schema:
+  region:
+    type: string
+    required: false
+    env: AWS_DEFAULT_REGION
+    description: AWS region to collect from.
+  profile:
+    type: string
+    required: false
+    env: AWS_PROFILE
+    description: AWS named profile (credentials resolved from ~/.aws / SSO).
+
+secrets: []
+
+config_schema:
+  min_days_before_end_of_standard_support:
+    type: integer
+    default: 60
+    env: EKS_MIN_DAYS_BEFORE_EOS
+    description: >-
+      How many days of standard support must remain before a cluster's status
+      becomes past_threshold. The default of 60 leaves a planning cycle to
+      schedule the upgrade rather than discovering it at the deadline.
+  support_calendar:
+    type: string
+    required: false
+    env: EKS_SUPPORT_CALENDAR
+    description: >-
+      Fallback support calendar as a JSON object keyed by Kubernetes version,
+      each value holding status, end_of_standard_support and optionally
+      end_of_extended_support and release_date. Used only when
+      eks:DescribeClusterVersions is unavailable in the partition; the evidence
+      records which source was used. Leave unset to require the API.
+
+ksis:
+  - KSI-SVC-EIS
+
+evidence_set:
+  reference_id: EVD-EKS-VERSION-SUPPORT
+  name: EKS Cluster Version Support
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/eks_cluster_version_support/fetcher.sh
+
+    Access: sts:GetCallerIdentity, eks:ListClusters, eks:DescribeCluster and eks:DescribeClusterVersions. Read-only; the fetcher makes no write call.
+
+    Commands Executed:
+    - aws sts get-caller-identity — record the account the evidence was collected from
+    - aws eks list-clusters — discover every cluster in the region
+    - aws eks describe-cluster --name (cluster) — read the cluster's Kubernetes version, platform version and status
+    - aws eks describe-cluster-versions — the AWS support calendar: each Kubernetes version with its support status, release date and standard and extended support end dates
+
+    Output: aws_eks_cluster_version_support_<profile>_<region>.json — one row per cluster carrying the shared currency fields (resource, observed, latest_available, available_since, days_behind, reference_source, reference_retrieved_at, status) plus support_status, end_of_standard_support, end_of_extended_support, days_until_end_of_standard_support and platform_version. reference_source is api when the support calendar came from eks:DescribeClusterVersions and config when that call was unavailable and the support_calendar setting supplied it instead, so a reader always knows where the dates came from. A cluster whose running version is in neither source gets status unavailable, never current. metadata.partial_failure and metadata.api_failures list any call that failed.
+
+    Summary fields:
+
+    Is every cluster on a version inside standard support?
+    - clusters — Number of clusters found in the region
+    - min_days_before_end_of_standard_support — The margin required, from the min_days_before_end_of_standard_support setting
+    - current — Number of clusters in standard support, with the required margin left, running the newest version AWS offers
+    - behind — Number in standard support with the required margin left, but on an older version than the newest offered
+    - past_threshold — Number outside standard support, or with less than the required margin left
+    - unavailable — Number whose running version appears in no support calendar, so support could not be established
+    - clusters_past_threshold — Names of the clusters counted in past_threshold
+
+    Where did the support dates come from?
+    - reference_source — api when eks:DescribeClusterVersions supplied the calendar, config when the support_calendar setting did, none when neither was available
+    - latest_available_version — The newest Kubernetes version the calendar lists as being in standard support
+    - reference_retrieved_at — When the calendar was read, in UTC

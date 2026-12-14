@@ -208,6 +208,8 @@ Both `profile` and `region` are optional on every AWS target. Omit either to fal
 
 72 of the 81 AWS fetchers fan out per (region, profile). 8 are global-scope (the five IAM fetchers, S3 encryption, Route 53 high availability and Organizations SCPs) and fan out by profile only, as does `aws_discovery_beta` below. Run `paramify catalog` to browse the full list.
 
+`aws_iam_role_detail` is the one fetcher whose target names a resource rather than a scope: each target carries a `role`, given either as a bare name (`example-Role`) or as a full role ARN, which is reduced to its name before the lookup. One target per role, and the role is part of the output filename, so several roles in one account do not overwrite each other. `profile` and `region` behave as they do everywhere else; it is global-scope. A target that omits `role` is not caught by `paramify validate`, whose target schemas are free-form in v0.x, but the runner refuses the invocation before the script starts. The fetcher keeps its own check for the cases the runner cannot see — an empty value, or a direct run outside the runner — and fails with `bad_config` rather than collecting the wrong thing.
+
 `aws_discovery_beta` is different: it collects no evidence. It lists what the identity can see in the account (about 75 resource types covering every service these fetchers read, in every enabled region, each with its own read status, plus everything AWS Resource Explorer has indexed) so you can decide which fetchers to run. It fans out by profile only and lists every region itself. See [`docs/discovery.md`](../../docs/discovery.md).
 
 ## Notes

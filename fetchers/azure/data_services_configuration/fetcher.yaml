@@ -102,7 +102,7 @@ evidence_set:
   reference_id: EVD-AZURE-DATA-SERVICES-CONFIG
   name: Azure Data Services Configuration
   instructions: |
-    Script: azure/data_services_configuration/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/data_services_configuration/fetcher.py
 
     Access: Reader on the subscription.
 

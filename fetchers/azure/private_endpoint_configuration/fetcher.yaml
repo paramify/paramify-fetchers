@@ -98,7 +98,7 @@ evidence_set:
   reference_id: EVD-AZURE-PRIVATE-ENDPOINT-CONFIG
   name: Azure Private Endpoint Configuration
   instructions: |
-    Script: azure/private_endpoint_configuration/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/private_endpoint_configuration/fetcher.py
 
     Access: Reader on the subscription. Optional: Reader on the other subscriptions the endpoints connect to; without it, targets there read not_visible, and their public access state (target_public_network_access_state) reads not_visible too. With AZURE_TARGET_SUBSCRIPTION_ONLY=true, an explicit AZURE_SUBSCRIPTION_ID is required before authentication, related lookups query only that subscription, and wider visibility discovery is skipped. Unqueried or unreadable relationships remain unknown. Supply this shared setting through the native Azure auth passthrough environment when using a manifest; no extra access is requested.
 

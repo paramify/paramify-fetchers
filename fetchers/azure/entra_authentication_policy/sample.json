@@ -1,0 +1,216 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "azure_entra_authentication_policy",
+  "fetcher_version": "0.3.0",
+  "source": "live",
+  "captured_on": "2026-12-07",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.authentication_methods[]",
+      "records": 8,
+      "fields": {
+        "enabled": 8,
+        "exclude_targets": 0,
+        "id": 8,
+        "include_targets": 8,
+        "is_phishing_resistant_method": 8,
+        "is_weak_method": 8,
+        "odata_type": 8,
+        "settings": 6,
+        "state": 8
+      }
+    },
+    {
+      "path": "results.authentication_methods[].include_targets[]",
+      "records": 8,
+      "fields": {
+        "id": 8,
+        "is_registration_required": 8,
+        "target_type": 8
+      }
+    },
+    {
+      "path": "results.authentication_methods[].settings.certificate_user_bindings[]",
+      "records": 3,
+      "fields": {
+        "priority": 3,
+        "trust_affinity_level": 3,
+        "user_property": 3,
+        "x509_certificate_field": 3
+      }
+    },
+    {
+      "path": "results.authentication_methods_policy.registration_campaign.include_targets[]",
+      "records": 1,
+      "fields": {
+        "id": 1,
+        "target_type": 1,
+        "targeted_authentication_method": 1
+      }
+    },
+    {
+      "path": "results.subscribed_skus[]",
+      "records": 2,
+      "fields": {
+        "capability_status": 2,
+        "service_plans": 2,
+        "sku_part_number": 2
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "datetime": "2026-12-07T01:48:18Z",
+      "environment": "staging",
+      "partial_failure": false,
+      "subscription_id": "00000000-0000-4000-8000-111111111111",
+      "subscription_source": "target_correlation_only",
+      "tenant_domain": "example-2.com",
+      "tenant_id": "00000000-0000-4000-8000-222222222222",
+      "tenant_name": "example-tenant-name",
+      "tenant_source": "organization"
+    },
+    "results": {
+      "authentication_methods": [
+        {
+          "enabled": false,
+          "exclude_targets": [],
+          "id": "X509Certificate",
+          "include_targets": [
+            {
+              "id": "all_users",
+              "is_registration_required": false,
+              "target_type": "group"
+            }
+          ],
+          "is_phishing_resistant_method": false,
+          "is_weak_method": false,
+          "odata_type": "#microsoft.graph.x509CertificateAuthenticationMethodConfiguration",
+          "settings": {
+            "certificate_user_binding_count": 3,
+            "certificate_user_bindings": [
+              {
+                "priority": 1,
+                "trust_affinity_level": "low",
+                "user_property": "userPrincipalName",
+                "x509_certificate_field": "PrincipalName"
+              }
+            ],
+            "default_authentication_mode": "x509CertificateSingleFactor"
+          },
+          "state": "disabled"
+        }
+      ],
+      "authentication_methods_policy": {
+        "display_name": "Authentication Methods Policy",
+        "id": "authenticationMethodsPolicy",
+        "last_modified_date_time": "2024-10-07T14:15:33.229578Z",
+        "policy_migration_state": null,
+        "policy_version": "2.0",
+        "reconfirmation_in_days": null,
+        "registration_campaign": {
+          "exclude_targets": [],
+          "include_targets": [
+            {
+              "id": "all_users",
+              "target_type": "group",
+              "targeted_authentication_method": "microsoftAuthenticator"
+            }
+          ],
+          "snooze_duration_in_days": 1,
+          "state": "default"
+        }
+      },
+      "certificate_authority_stores": {
+        "certificate_based_auth_configuration": {
+          "authorities": [],
+          "certificate_authorities": 0,
+          "missing_permission": null,
+          "status": "read"
+        },
+        "public_key_infrastructure": {
+          "authorities": null,
+          "certificate_authorities": null,
+          "missing_permission": "PublicKeyInfrastructure.Read.All",
+          "status": "not_authorized"
+        }
+      },
+      "entra_id_tier": "p2",
+      "password_protection": {
+        "custom_banned_password_check_enabled": true,
+        "custom_banned_password_count": 0,
+        "custom_banned_password_list_enforced": false,
+        "custom_banned_password_list_licensed": true,
+        "directory_setting_id": null,
+        "lockout_duration_in_seconds": 60,
+        "lockout_threshold": 10,
+        "on_premises_banned_password_check_enabled": true,
+        "on_premises_banned_password_check_mode": "Audit",
+        "settings_source": "template_defaults"
+      },
+      "security_defaults_enabled": true,
+      "subscribed_skus": [
+        {
+          "capability_status": "Enabled",
+          "service_plans": [
+            "AAD_PREMIUM",
+            "AAD_PREMIUM_P2",
+            "ADALLOM_S_DISCOVERY"
+          ],
+          "sku_part_number": "AAD_PREMIUM_P2_USGOV_GCCHIGH"
+        }
+      ],
+      "trusted_certificate_authorities": null,
+      "x509_certificate_users": []
+    },
+    "summary": {
+      "authentication_methods_policy_readable": true,
+      "certificate_authorities_expiry_unknown": null,
+      "certificate_authorities_without_crl": null,
+      "classic_store_certificate_authorities": 0,
+      "classic_store_missing_permission": null,
+      "classic_store_status": "read",
+      "custom_banned_password_check_enabled": true,
+      "custom_banned_password_count": 0,
+      "custom_banned_password_list_enforced": false,
+      "enabled_method_count": 4,
+      "enabled_methods": [
+        "Email",
+        "MicrosoftAuthenticator",
+        "SoftwareOath"
+      ],
+      "entra_id_tier": "p2",
+      "expired_certificate_authorities": null,
+      "fido2_enabled": false,
+      "legacy_method_policies_apply": null,
+      "lockout_duration_in_seconds": 60,
+      "lockout_threshold": 10,
+      "password_settings_source": "template_defaults",
+      "phishing_resistant_method_enabled": false,
+      "phishing_resistant_methods_enabled": [],
+      "pki_store_certificate_authorities": null,
+      "pki_store_missing_permission": "PublicKeyInfrastructure.Read.All",
+      "pki_store_status": "not_authorized",
+      "policy_migration_state": null,
+      "registration_campaign_state": "default",
+      "security_defaults_enabled": true,
+      "sms_enabled": false,
+      "total_methods": 8,
+      "trusted_certificate_authorities": null,
+      "voice_enabled": false,
+      "weak_method_enabled": false,
+      "weak_methods_enabled": [],
+      "x509_certificate_enabled": false,
+      "x509_certificate_multi_factor": false,
+      "x509_certificate_users_truncated": false,
+      "x509_targeted_users": 0,
+      "x509_targeted_users_mapping_unverified": 0,
+      "x509_targeted_users_unmapped": 0,
+      "x509_targeted_users_with_weak_methods": 0,
+      "x509_targeted_users_with_weaker_methods": 0,
+      "x509_targeted_users_without_certificate_user_ids": 0
+    }
+  }
+}

@@ -118,7 +118,7 @@ evidence_set:
   reference_id: EVD-AZURE-SERVICE-LOG-RECORDS
   name: Azure Service Log Records
   instructions: |
-    Script: azure/service_log_records/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/service_log_records/fetcher.py
 
     Access: Reader on the subscription. Optional: Reader or Log Analytics Reader on destination workspaces in other subscriptions; without it, arrival reads unknown for the apps and instances that send logs there.
 

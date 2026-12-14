@@ -103,7 +103,7 @@ evidence_set:
   reference_id: EVD-AZURE-NSG
   name: Azure Network Security Groups
   instructions: |
-    Script: azure/network_security_groups/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/network_security_groups/fetcher.py
 
     Access: Reader on the subscription.
 

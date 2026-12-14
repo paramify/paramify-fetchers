@@ -122,7 +122,7 @@ evidence_set:
   reference_id: EVD-AZURE-CHANGE-WORK-ITEMS
   name: Azure Changes Outside a Pipeline and Their Work Items
   instructions: |
-    Script: azure/change_work_items/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/comparators/azure/change_work_items/fetcher.py
 
     Access: None of its own. It reads azure_change_provenance and azure_devops_work_items evidence from the same run, which need their own access.
 

@@ -47,7 +47,7 @@ evidence_set:
   reference_id: EVD-GCP-IAM-SA
   name: IAM Service Accounts and Keys
   instructions: >
-    Script: gcp/iam_service_accounts/fetcher.py. Google Cloud client library calls: iam
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gcp/iam_service_accounts/fetcher.py. Google Cloud client library calls: iam
     serviceAccounts.list(), then keys.list() and getIamPolicy() per account;
     cloudresourcemanager projects.getIamPolicy(). Key metadata only. One
     evidence file per project.

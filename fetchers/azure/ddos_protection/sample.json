@@ -1,0 +1,122 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "azure_ddos_protection",
+  "fetcher_version": "0.2.0",
+  "source": "live",
+  "captured_on": "2026-12-07",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.public_ip_addresses[]",
+      "records": 6,
+      "fields": {
+        "attached_resource_id": 6,
+        "attached_to_type": 6,
+        "effective_protection": 6,
+        "id": 6,
+        "internet_facing": 6,
+        "ip_address": 6,
+        "ip_ddos_protection_plan_id": 0,
+        "location": 6,
+        "name": 6,
+        "protection_mode": 6,
+        "resource_group": 6,
+        "sku_name": 6,
+        "sku_tier": 6,
+        "virtual_network_ddos_protection_plan_id": 0,
+        "virtual_network_id": 6
+      }
+    },
+    {
+      "path": "results.virtual_networks[]",
+      "records": 5,
+      "fields": {
+        "attached_public_ips": 5,
+        "ddos_protection_plan_id": 0,
+        "ddos_protection_plan_in_subscription": 0,
+        "enable_ddos_protection": 5,
+        "has_ddos_plan": 5,
+        "id": 5,
+        "location": 5,
+        "name": 5,
+        "resource_group": 5,
+        "unprotected_attached_public_ips": 5
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "datetime": "2026-12-07T00:39:55Z",
+      "environment": "staging",
+      "partial_failure": false,
+      "subscription_id": "00000000-0000-4000-8000-111111111111",
+      "subscription_source": "target"
+    },
+    "results": {
+      "ddos_protection_plans": [],
+      "excluded": [],
+      "provider_registration_status": "registered",
+      "public_ip_addresses": [
+        {
+          "attached_resource_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/MC_staging-example-tier3-rg_example_usgovarizona/providers/Microsoft.Network/loadBalancers/kubernetes",
+          "attached_to_type": "load_balancer",
+          "effective_protection": "none",
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/MC_staging-example-tier3-rg_example_usgovarizona/providers/Microsoft.Network/publicIPAddresses/00000000-0000-4000-8000-222222222222",
+          "internet_facing": true,
+          "ip_address": "203.0.113.1",
+          "ip_ddos_protection_plan_id": null,
+          "location": "usgovarizona",
+          "name": "00000000-0000-4000-8000-222222222222",
+          "protection_mode": "VirtualNetworkInherited",
+          "resource_group": "MC_staging-example-tier3-rg_example_usgovarizona",
+          "sku_name": "Standard",
+          "sku_tier": "Regional",
+          "virtual_network_ddos_protection_plan_id": null,
+          "virtual_network_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-tier3-rg/providers/Microsoft.Network/virtualNetworks/tier3-vnet"
+        }
+      ],
+      "virtual_networks": [
+        {
+          "attached_public_ips": 4,
+          "ddos_protection_plan_id": null,
+          "ddos_protection_plan_in_subscription": null,
+          "enable_ddos_protection": false,
+          "has_ddos_plan": false,
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-hub/providers/Microsoft.Network/virtualNetworks/hub-vnet",
+          "location": "usgovarizona",
+          "name": "hub-vnet",
+          "resource_group": "staging-example-hub",
+          "unprotected_attached_public_ips": 4
+        }
+      ]
+    },
+    "summary": {
+      "attached_public_ips": 6,
+      "attached_public_ips_by_effective_protection": {
+        "disabled": 0,
+        "ip_protection": 0,
+        "network_protection": 0,
+        "none": 6,
+        "not_supported": 0,
+        "unknown": 0
+      },
+      "attached_public_ips_unprotected": 6,
+      "excluded_ddos_protection_plans": 0,
+      "excluded_public_ips": 0,
+      "excluded_virtual_networks": 0,
+      "in_scope_ddos_protection_plans": 0,
+      "in_scope_public_ips": 6,
+      "in_scope_virtual_networks": 5,
+      "provider_registration_status": "registered",
+      "resource_exclusion_patterns": [],
+      "resource_exclusion_patterns_unmatched": [],
+      "total_ddos_protection_plans": 0,
+      "total_public_ips": 6,
+      "total_virtual_networks": 5,
+      "virtual_networks_with_attached_public_ips": 2,
+      "virtual_networks_with_attached_public_ips_without_plan": 2,
+      "virtual_networks_with_ddos_plan": 0
+    }
+  }
+}

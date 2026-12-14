@@ -148,7 +148,7 @@ def _setup_status() -> dict:
         validators = [{"key": f"{name}-{i}", "role": "completeness" if i == 0 else "configuration",
                        "name": label, "paired": ok}
                       for i, (label, ok) in enumerate(paired)]
-        return {"name": name, "kind": "evidence",
+        return {"name": name, "label": name, "kind": "evidence",
                 "evidence_set": {"reference_id": ref, "name": name, "id": set_id, "exists": set_id is not None,
                                  "artifact_count": arts},
                 "script": script, "validators": validators,
@@ -240,7 +240,7 @@ def test_paramify_upload_plan(shot, workspace, demo_workspace, stub_paramify_sta
     meta.write_text(json.dumps(run))
     # The page's status read does not go through the fake: it shows the set the fake holds.
     status = stub_paramify_status(fetchers=[{
-        "name": "demo_hello", "kind": "evidence",
+        "name": "demo_hello", "label": "demo_hello", "kind": "evidence",
         "evidence_set": {"reference_id": "EVD-DEMO-HELLO", "name": "Demo — Synthetic MFA Policy", "id": "ev-1",
                          "exists": True, "artifact_count": 0},
         "script": None, "validators": [], "pairs": [], "ready": False,

@@ -122,7 +122,7 @@ aws() {
 aws_classify_code() {
   local f="${1:-$_AWS_ERR_LOG}"
   [ -s "$f" ] || { printf 'partial_failure'; return 0; }
-  if grep -qiE 'ExpiredToken|InvalidClientTokenId|UnrecognizedClientException|SignatureDoesNotMatch|Unable to locate credentials|The security token included in the request is (expired|invalid)|NoCredentialProviders|sso session .* is expired|Your session has expired' "$f"; then
+  if grep -qiE 'ExpiredToken|InvalidClientTokenId|UnrecognizedClientException|SignatureDoesNotMatch|Unable to locate credentials|The security token included in the request is (expired|invalid)|NoCredentialProviders|sso session .* is expired|Your session has expired|Token has expired and refresh failed|Error when retrieving token from sso' "$f"; then
     printf 'auth_failed'
   elif grep -qiE 'AccessDenied|UnauthorizedOperation|not authorized to perform|AuthorizationError|explicit deny|\(403\)' "$f"; then
     printf 'not_authorized'
@@ -135,6 +135,31 @@ aws_classify_code() {
   else
     printf 'partial_failure'
   fi
+}
+
+# aws_report_target_misconfigured <reason> -- the run was pointed at something
+# that does not exist, or a required target field was left unset. Not a flaky
+# API and not a permissions problem: the operator fixes the manifest, so the
+# code is bad_config.
+#
+# It lives here, beside aws_classify_code, for the reason that function exists:
+# a fetcher states the fact and never types the code. aws_classify_code cannot
+# serve this case -- a missing target field produces no AWS error to read, and
+# NoSuchEntity must NOT become a classifier rule, because iam_password_policy,
+# iam_users_groups and iam_roles all treat it as meaningful absence and leave it
+# in $_AWS_ERR_LOG unlogged, where it would then outrank an unrelated failure's
+# real cause.
+aws_report_target_misconfigured() {
+    FETCHER="${FETCHER:-$(_fetcher_label "$0")}" report_failure "$1" bad_config
+}
+
+# aws_report_render_failed <reason> -- the AWS calls worked, but the evidence
+# could not be built from their responses (jq failed). That is a fault in the
+# fetcher, not in AWS or the target, so the code is internal_error. A fetcher
+# renders to a temp file and calls this when jq fails; without it the run
+# leaves a truncated file and aws_finish still logs success.
+aws_report_render_failed() {
+    FETCHER="${FETCHER:-$(_fetcher_label "$0")}" report_failure "$1" internal_error
 }
 
 # aws_report_failures <count> <label-reasons> -- report a partial collection to

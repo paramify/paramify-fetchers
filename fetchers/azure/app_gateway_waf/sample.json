@@ -1,0 +1,258 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "azure_app_gateway_waf",
+  "fetcher_version": "0.2.2",
+  "source": "live",
+  "captured_on": "2026-12-06",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.application_gateways[]",
+      "records": 1,
+      "fields": {
+        "firewall_policy": 1,
+        "firewall_policy_id": 1,
+        "force_firewall_policy_association": 0,
+        "id": 1,
+        "legacy_waf_configuration": 0,
+        "listener_count": 1,
+        "listeners_not_enforcing": 1,
+        "location": 1,
+        "name": 1,
+        "operational_state": 1,
+        "provisioning_state": 1,
+        "resource_group": 1,
+        "sku_name": 1,
+        "sku_tier": 1
+      }
+    },
+    {
+      "path": "results.listeners[]",
+      "records": 3,
+      "fields": {
+        "frontend_type": 3,
+        "gateway_id": 3,
+        "gateway_name": 3,
+        "gateway_sku_tier": 3,
+        "id": 3,
+        "name": 3,
+        "path_rule_policies": 3,
+        "port": 3,
+        "protocol": 3,
+        "waf_enforcing": 3,
+        "waf_mode": 3,
+        "waf_policy": 3,
+        "waf_policy_id": 3,
+        "waf_policy_resolved": 3,
+        "waf_source": 3,
+        "waf_state": 3
+      }
+    },
+    {
+      "path": "results.listeners[].path_rule_policies[]",
+      "records": 6,
+      "fields": {
+        "mode": 6,
+        "path_rule": 6,
+        "policy": 6,
+        "policy_id": 6,
+        "resolved": 6,
+        "state": 6
+      }
+    },
+    {
+      "path": "results.waf_policies[]",
+      "records": 7,
+      "fields": {
+        "attached_application_gateways": 7,
+        "attached_http_listeners": 7,
+        "attached_path_rules": 7,
+        "custom_rules": 0,
+        "disabled_rule_count": 7,
+        "exclusion_count": 7,
+        "id": 7,
+        "location": 7,
+        "managed_rule_sets": 7,
+        "mode": 7,
+        "name": 7,
+        "rate_limit_rules": 7,
+        "read_error": 0,
+        "read_status": 7,
+        "request_body_check": 7,
+        "resolved": 7,
+        "resource_group": 7,
+        "rule_overrides_without_state": 7,
+        "state": 7
+      }
+    },
+    {
+      "path": "results.waf_policies[].managed_rule_sets[]",
+      "records": 7,
+      "fields": {
+        "computed_disabled_rules": 7,
+        "disabled_rules": 0,
+        "rule_overrides": 1,
+        "rule_set_type": 7,
+        "rule_set_version": 7
+      }
+    },
+    {
+      "path": "results.waf_policies[].managed_rule_sets[].computed_disabled_rules[]",
+      "records": 7,
+      "fields": {
+        "rule_group": 7,
+        "rules": 7
+      }
+    },
+    {
+      "path": "results.waf_policies[].managed_rule_sets[].rule_overrides[]",
+      "records": 1,
+      "fields": {
+        "action": 1,
+        "rule_group": 1,
+        "rule_id": 1,
+        "state": 1
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "datetime": "2026-12-06T21:57:59Z",
+      "environment": "staging",
+      "partial_failure": false,
+      "subscription_id": "00000000-0000-4000-8000-111111111111",
+      "subscription_source": "target"
+    },
+    "results": {
+      "application_gateways": [
+        {
+          "firewall_policy": "staging-application-gateway-waf",
+          "firewall_policy_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-tier3-rg/providers/Microsoft.Network/ApplicationGatewayWebApplicationFirewallPolicies/staging-application-gateway-waf",
+          "force_firewall_policy_association": null,
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-tier3-rg/providers/Microsoft.Network/applicationGateways/staging-application-gateway",
+          "legacy_waf_configuration": null,
+          "listener_count": 3,
+          "listeners_not_enforcing": 0,
+          "location": "usgovarizona",
+          "name": "staging-application-gateway",
+          "operational_state": "Running",
+          "provisioning_state": "Succeeded",
+          "resource_group": "staging-example-tier3-rg",
+          "sku_name": "WAF_v2",
+          "sku_tier": "WAF_v2"
+        }
+      ],
+      "completeness": {
+        "listed": 1,
+        "match": true,
+        "recounted": false,
+        "resource_graph_count": 1
+      },
+      "excluded": [],
+      "listeners": [
+        {
+          "frontend_type": "public",
+          "gateway_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-tier3-rg/providers/Microsoft.Network/applicationGateways/staging-application-gateway",
+          "gateway_name": "staging-application-gateway",
+          "gateway_sku_tier": "WAF_v2",
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-tier3-rg/providers/Microsoft.Network/applicationGateways/staging-application-gateway/httpListeners/sso-listener",
+          "name": "sso-listener",
+          "path_rule_policies": [
+            {
+              "mode": "Prevention",
+              "path_rule": "sso-oidc-login",
+              "policy": "staging-application-gateway-sso-oidc-login-waf",
+              "policy_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-tier3-rg/providers/Microsoft.Network/ApplicationGatewayWebApplicationFirewallPolicies/staging-application-gateway-sso-oidc-login-waf",
+              "resolved": true,
+              "state": "Enabled"
+            }
+          ],
+          "port": 443,
+          "protocol": "Https",
+          "waf_enforcing": true,
+          "waf_mode": "Prevention",
+          "waf_policy": "staging-application-gateway-waf",
+          "waf_policy_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-tier3-rg/providers/Microsoft.Network/ApplicationGatewayWebApplicationFirewallPolicies/staging-application-gateway-waf",
+          "waf_policy_resolved": true,
+          "waf_source": "gateway",
+          "waf_state": "Enabled"
+        }
+      ],
+      "provider_registration_status": "registered",
+      "read_scope": "target_subscription",
+      "waf_policies": [
+        {
+          "attached_application_gateways": 0,
+          "attached_http_listeners": 0,
+          "attached_path_rules": 1,
+          "custom_rules": [],
+          "disabled_rule_count": 0,
+          "exclusion_count": 0,
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-tier3-rg/providers/Microsoft.Network/ApplicationGatewayWebApplicationFirewallPolicies/staging-application-gateway-registry-oci-waf",
+          "location": "usgovarizona",
+          "managed_rule_sets": [
+            {
+              "computed_disabled_rules": [
+                {
+                  "rule_group": "MS-ThreatIntel-CVEs",
+                  "rules": [
+                    99001019
+                  ]
+                }
+              ],
+              "disabled_rules": [],
+              "rule_overrides": [
+                {
+                  "action": "Log",
+                  "rule_group": "PROTOCOL-ENFORCEMENT",
+                  "rule_id": "920420",
+                  "state": "Enabled"
+                }
+              ],
+              "rule_set_type": "Microsoft_DefaultRuleSet",
+              "rule_set_version": "2.1"
+            }
+          ],
+          "mode": "Prevention",
+          "name": "staging-application-gateway-registry-oci-waf",
+          "rate_limit_rules": 0,
+          "read_error": null,
+          "read_status": "read",
+          "request_body_check": true,
+          "resolved": true,
+          "resource_group": "staging-example-tier3-rg",
+          "rule_overrides_without_state": 0,
+          "state": "Enabled"
+        }
+      ]
+    },
+    "summary": {
+      "completeness_match": true,
+      "disabled_managed_rules": 0,
+      "excluded_application_gateways": 0,
+      "excluded_waf_policies": 0,
+      "in_scope_application_gateways": 1,
+      "in_scope_listeners": 3,
+      "in_scope_waf_policies": 7,
+      "listeners_waf_detection_only": 0,
+      "listeners_waf_disabled": 0,
+      "listeners_waf_enforcing": 3,
+      "listeners_without_waf": 0,
+      "policies_detection": 0,
+      "policies_disabled": 0,
+      "policies_prevention": 7,
+      "provider_registration_status": "registered",
+      "public_listeners_not_enforcing": 0,
+      "rate_limit_rules": 0,
+      "resource_exclusion_patterns": [],
+      "resource_exclusion_patterns_unmatched": [],
+      "total_application_gateways": 1,
+      "total_http_listeners": 3,
+      "total_waf_policies": 7,
+      "unreadable_waf_policies": 0,
+      "unresolved_waf_policies": 0,
+      "waf_tier_gateways": 1
+    }
+  }
+}

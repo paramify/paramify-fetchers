@@ -1,0 +1,102 @@
+name: azure_security_spend
+version: 0.1.0
+status: beta
+description: >-
+  Lists the resources carrying the tag that marks security resources and the actual monthly cost Cost Management returns for them.
+category: azure
+
+supports_targets: true
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: azure_security_spend.json
+  aggregation: per_target
+
+config_schema:
+  security_tag:
+    type: string
+    required: false
+    env: SECURITY_SPEND_TAG
+    description: >
+      The tag that marks security resources, as name=value (for example
+      Purpose=Security; double-quote a name or value holding a space, = or :).
+      Names and values match resources without case, as tag: patterns do. The
+      value is one exact value: * ? and [ fail the run as bad_config, as does a
+      name with no value. Unset: nothing is read, resource_read and cost_query
+      read not_configured, every figure is null, and the run fails as bad_config.
+  lookback_months:
+    type: integer
+    required: false
+    default: 3
+    env: SECURITY_SPEND_LOOKBACK_MONTHS
+    description: >
+      Calendar months of cost to read, the current month included (1 to 12; above
+      12 reads 12). Cost Management counts one query unit per month read.
+
+target_schema:
+  subscription_id:
+    type: string
+    required: false
+    env: AZURE_SUBSCRIPTION_ID
+    description: >
+      Azure subscription id to collect from. Optional — omit to use the first
+      enabled subscription the ambient credential can see ("collect where
+      deployed"); set one target per subscription to fan out.
+  environment:
+    type: string
+    required: false
+    env: AZURE_ENVIRONMENT
+    description: Deployment environment label (e.g. prod) written into the evidence metadata.
+
+secrets: []          # DefaultAzureCredential only — see _categories/azure.yaml
+
+# Cost Management names Cost Management Reader (or Contributor) at subscription scope; its RBAC table also lists
+# Reader as read-only for the Query API, which a sandbox run is still to confirm. An Enterprise Agreement billing
+# account must have "AO view charges" on. Microsoft documents no error for a missing role: 403, or the 401
+# RBACAccessDenied Cost Management is known to send, reads not_authorized.
+
+ksis:
+  - KSI-PIY-RIS      # what the tagged security resources cost, month by month, as Cost Management reports it
+
+evidence_set:
+  reference_id: EVD-AZURE-SECURITY-SPEND
+  name: Azure Security Spend by Tag
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/security_spend/fetcher.py
+
+    Access: Reader on the subscription, for Resource Graph, and Cost Management Reader on the subscription, for the cost query (an Enterprise Agreement billing account must also have AO view charges on). Without the cost role, cost_query reads not_authorized, the cost figures read null and the run fails. The tag is set in SECURITY_SPEND_TAG; unset or malformed, nothing is read, resource_read and cost_query read not_configured, every figure reads null and the run fails as bad_config. The evidence shows the resources carrying the tag and the cost Cost Management records under it. It doesn't show that the tag marks every security resource, or why a tagged resource has no cost: Cost Management records a tag only on usage after the tag was applied (tag inheritance rewrites the current month only), so a newly tagged resource has no earlier cost under it, and free resources and some resource types have no cost rows at all.
+
+    Commands Executed:
+    - Resource Graph query Resources | union ResourceContainers, projecting id, tags and location — every resource, resource group and the subscription, with their own tags, to find those carrying the tag
+    - POST /subscriptions/{id}/providers/Microsoft.CostManagement/query (ActualCost, Custom timeframe, Monthly, filtered on the tag, grouped by ResourceId) — the actual cost recorded under the tag, by resource and month, following nextLink
+
+    Output: azure_security_spend_<subscription>.json — each resource carrying the tag with its cost by month, the resource groups carrying it, and the resources with cost under the tag that don't carry it now.
+
+    Summary fields:
+
+    What was read?
+    - security_tag — The tag set in SECURITY_SPEND_TAG, as name=value; null when unset or malformed
+    - resource_read — Whether the resources carrying the tag were read: read, not_configured (no valid tag set; nothing is read and the run fails as bad_config) or not_read (the Resource Graph read failed, or returned no row for the subscription itself, which is how an unreadable subscription answers; the run fails)
+    - cost_query — Whether the cost under the tag was read: read, not_configured (no valid tag set; the run fails as bad_config), not_authorized (Cost Management refused the query with 403, or 401 RBACAccessDenied: the credential lacks a cost role; the run fails) or not_read (the query failed otherwise, or a page was malformed; the run fails)
+    - lookback_months — Calendar months of cost read, the current month included (3 unless SECURITY_SPEND_LOOKBACK_MONTHS sets it, 1 to 12)
+    - window_start — Date the cost window starts: the first day of the earliest month read, in UTC
+    - window_end — Date the cost window ends: the day of the run, in UTC
+
+    Which resources carry the tag?
+    - tagged_resources — Number of resources whose own tags hold the tag (names and values compared without case). 0 is a real zero: the subscription was read and no resource carries it. null unless resource_read is read
+    - tagged_containers — Number of resource groups, and the subscription itself, whose own tags hold the tag. Their resources carry it in cost data only when tag inheritance is on in Cost Management, and they are not counted in tagged_resources; null unless resource_read is read
+
+    Is their cost retrievable?
+    - tagged_resources_with_cost — Number of tagged resources with at least one cost row under the tag in the window; null unless resource_read and cost_query are both read
+    - tagged_resources_without_cost — Number of tagged resources with no cost row under the tag in the window: newly tagged, free, or of a type whose usage doesn't carry tags. Not a failure by itself; each is listed with has_cost false. null unless resource_read and cost_query are both read
+    - tagged_resources_with_cost_percentage — Percentage of tagged resources with cost = tagged_resources_with_cost / tagged_resources × 100 (a whole number, 0–100); null when tagged_resources is 0 or null, or cost_query isn't read
+    - cost_resources_not_tagged_now — Number of resources with cost under the tag that don't carry the tag themselves now: tagged through inheritance, untagged since, or deleted; each is listed with its cost. null unless resource_read and cost_query are both read
+
+    How much was spent?
+    - tagged_cost_total — Actual cost recorded under the tag in the window, in cost_currency, rounded to 2 places; charges with no resource id are included. null unless cost_query is read, or when the rows carry more than one currency
+    - cost_currency — Currency code of the cost rows; null when there are no rows, when they carry more than one currency, or cost_query isn't read
+    - monthly_cost — List of each month in the window (yyyy-mm) with the actual cost recorded under the tag that month, 0 for a month with none. A month before window_start can also appear when a billing period starts before the window, so every cost in tagged_cost_total is listed under a month; each cost is null when the rows carry more than one currency; the list is null unless cost_query is read

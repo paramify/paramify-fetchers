@@ -102,7 +102,7 @@ evidence_set:
   reference_id: EVD-AZURE-RBAC-CUSTOM-ROLES
   name: Azure RBAC Custom Role Definitions
   instructions: |
-    Script: azure/rbac_custom_roles/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/rbac_custom_roles/fetcher.py
 
     Access: Reader on the subscription.
 

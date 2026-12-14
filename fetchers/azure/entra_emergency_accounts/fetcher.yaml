@@ -77,7 +77,7 @@ evidence_set:
   reference_id: EVD-AZURE-ENTRA-EMERGENCY-ACCOUNTS
   name: Microsoft Entra ID Emergency Accounts and MFA Exclusions
   instructions: |
-    Script: azure/entra_emergency_accounts/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/entra_emergency_accounts/fetcher.py
 
     Access: Microsoft Graph Policy.Read.All, Directory.Read.All (or Organization.Read.All, User.Read.All, GroupMember.Read.All and RoleManagement.Read.Directory) and AuditLog.Read.All, and Reader on the subscription, which must be the one that holds the Microsoft Sentinel workspace and log search alert rules for break-glass sign-ins (rules elsewhere aren't read, and the accounts then read as not monitored). Conditional Access, sign-in activity and the registration report need Entra ID P1 or P2. The credential must sign in to the subscription's own tenant; if Microsoft Graph answers for another tenant, the run fails without reading the directory. Emergency accounts are named in ENTRA_EMERGENCY_ACCOUNTS; without it, the enabled users excluded from every enforced MFA policy that includes all users are reported as candidates and none counts as approved. Strict scope: set target_subscription_only to true with an explicit subscription_id and AZURE_TENANT_ID. ARM reads and continuation links must stay in that subscription and redirects are refused. The subscription tenant must match AZURE_TENANT_ID before Graph is read; Graph's organization must also match before any other directory data is read. Missing or refused tenant reads fail closed and remain recorded as failures.
 

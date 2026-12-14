@@ -73,7 +73,7 @@ evidence_set:
   reference_id: EVD-AZURE-ENTRA-DORMANT-IDENTITIES
   name: Microsoft Entra ID Dormant, Guest and Deleted Identities Holding Roles
   instructions: |
-    Script: azure/entra_dormant_identities/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/entra_dormant_identities/fetcher.py
 
     Access: Microsoft Graph Directory.Read.All (or the Directory Readers role) and AuditLog.Read.All with an Entra ID P1 or P2 licence, and Reader on the subscription. Without AuditLog.Read.All or the licence, the users holding a role and the guests are still listed, with their roles, and the dormancy fields read null. The service principal sign-in report exists only in Microsoft's global cloud, so in US Government and China clouds service principal dormancy reads null. The credential must sign in to the subscription's own tenant; if Microsoft Graph answers for another tenant, the run fails without reading the directory. Strict scope: set target_subscription_only to true with an explicit subscription_id and AZURE_TENANT_ID. ARM reads and continuation links must stay in that subscription and redirects are refused. The subscription tenant must match AZURE_TENANT_ID before Graph is read; Graph's organization must also match before any other directory data is read. Missing or refused tenant reads fail closed and remain recorded as failures. The unsupported Government service principal sign-in report remains a recorded API failure with null dormancy fields; strict scope does not convert it into a successful or complete read.
 

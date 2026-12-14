@@ -1,0 +1,306 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "checkov_terraform",
+  "fetcher_version": "0.2.1",
+  "source": "live",
+  "captured_on": "2026-12-06",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.failed_checks[]",
+      "records": 3,
+      "fields": {
+        "check_id": 3,
+        "bc_check_id": 0,
+        "check_name": 3,
+        "check_result": 3,
+        "code_block": 0,
+        "file_path": 3,
+        "file_abs_path": 3,
+        "repo_file_path": 3,
+        "file_line_range": 3,
+        "resource": 3,
+        "evaluations": 0,
+        "check_class": 3,
+        "fixed_definition": 0,
+        "entity_tags": 3,
+        "caller_file_path": 2,
+        "caller_file_line_range": 2,
+        "resource_address": 0,
+        "severity": 0,
+        "bc_category": 0,
+        "benchmarks": 0,
+        "description": 0,
+        "short_description": 0,
+        "vulnerability_details": 0,
+        "connected_node": 0,
+        "guideline": 0,
+        "details": 0,
+        "check_len": 0,
+        "definition_context_file_path": 3,
+        "breadcrumbs": 3
+      }
+    },
+    {
+      "path": "results.failed_checks[].breadcrumbs.sku_name[]",
+      "records": 2,
+      "fields": {
+        "type": 2,
+        "name": 2,
+        "path": 2,
+        "module_connection": 2
+      }
+    },
+    {
+      "path": "results.failed_checks[].breadcrumbs.storage.size_gb[]",
+      "records": 2,
+      "fields": {
+        "type": 2,
+        "name": 2,
+        "path": 2,
+        "module_connection": 2
+      }
+    },
+    {
+      "path": "results.failed_checks[].breadcrumbs.name[]",
+      "records": 13,
+      "fields": {
+        "type": 13,
+        "name": 13,
+        "path": 13,
+        "module_connection": 13
+      }
+    },
+    {
+      "path": "results.failed_checks[].breadcrumbs.tags[]",
+      "records": 6,
+      "fields": {
+        "type": 6,
+        "name": 6,
+        "path": 6,
+        "module_connection": 6
+      }
+    },
+    {
+      "path": "results.failed_checks[].breadcrumbs.sku[]",
+      "records": 2,
+      "fields": {
+        "type": 2,
+        "name": 2,
+        "path": 2,
+        "module_connection": 2
+      }
+    },
+    {
+      "path": "results.failed_checks[].breadcrumbs.public_network_access_enabled[]",
+      "records": 2,
+      "fields": {
+        "type": 2,
+        "name": 2,
+        "path": 2,
+        "module_connection": 2
+      }
+    },
+    {
+      "path": "results.failed_checks[].breadcrumbs.location[]",
+      "records": 2,
+      "fields": {
+        "type": 2,
+        "name": 2,
+        "path": 2,
+        "module_connection": 2
+      }
+    },
+    {
+      "path": "results.failed_checks[].breadcrumbs.admin_enabled[]",
+      "records": 2,
+      "fields": {
+        "type": 2,
+        "name": 2,
+        "path": 2,
+        "module_connection": 2
+      }
+    },
+    {
+      "path": "results.failed_checks[].breadcrumbs.source_module_[]",
+      "records": 2,
+      "fields": {
+        "type": 2,
+        "name": 2,
+        "path": 2,
+        "idx": 2,
+        "source_module_object": 0
+      }
+    },
+    {
+      "path": "results.failed_checks[].breadcrumbs.administrator_login[]",
+      "records": 1,
+      "fields": {
+        "type": 1,
+        "name": 1,
+        "path": 1,
+        "module_connection": 1
+      }
+    },
+    {
+      "path": "results.failed_checks[].breadcrumbs.version[]",
+      "records": 1,
+      "fields": {
+        "type": 1,
+        "name": 1,
+        "path": 1,
+        "module_connection": 1
+      }
+    },
+    {
+      "path": "results.failed_checks[].breadcrumbs.resource_group_name[]",
+      "records": 2,
+      "fields": {
+        "type": 2,
+        "name": 2,
+        "path": 2,
+        "module_connection": 2
+      }
+    }
+  ],
+  "payload": {
+    "check_type": "terraform",
+    "results": {
+      "failed_checks": [
+        {
+          "check_id": "CKV_AZURE_139",
+          "bc_check_id": null,
+          "check_name": "Ensure ACR set to disable public networking",
+          "check_result": {
+            "result": "FAILED",
+            "evaluated_keys": [
+              "public_network_access_enabled"
+            ]
+          },
+          "code_block": null,
+          "file_path": "/modules/container_registry/main.tf",
+          "file_abs_path": "/tmp/checkov_clone.wHmtKv/modules/container_registry/main.tf",
+          "repo_file_path": "/tmp/checkov_clone.wHmtKv/modules/container_registry/main.tf",
+          "file_line_range": [
+            11,
+            23
+          ],
+          "resource": "module.acr_private.azurerm_container_registry.this",
+          "evaluations": null,
+          "check_class": "checkov.terraform.checks.resource.azure.ACRPublicNetworkAccessDisabled",
+          "fixed_definition": null,
+          "entity_tags": {
+            "DeploymentType": "MissionLandingZoneTF"
+          },
+          "caller_file_path": "/components/tofu/example-workload/main.tf",
+          "caller_file_line_range": [
+            178,
+            192
+          ],
+          "resource_address": null,
+          "severity": null,
+          "bc_category": null,
+          "benchmarks": {},
+          "description": null,
+          "short_description": null,
+          "vulnerability_details": null,
+          "connected_node": null,
+          "guideline": null,
+          "details": [],
+          "check_len": null,
+          "definition_context_file_path": "/tmp/checkov_clone.wHmtKv/modules/container_registry/main.tf",
+          "breadcrumbs": {
+            "sku": [
+              {
+                "type": "module",
+                "name": "acr_private",
+                "path": "/tmp/checkov_clone.wHmtKv/components/tofu/example-workload/main.tf",
+                "module_connection": false
+              }
+            ],
+            "public_network_access_enabled": [
+              {
+                "type": "module",
+                "name": "acr_private",
+                "path": "/tmp/checkov_clone.wHmtKv/components/tofu/example-workload/main.tf",
+                "module_connection": false
+              }
+            ],
+            "tags": [
+              {
+                "type": "module",
+                "name": "acr_private",
+                "path": "/tmp/checkov_clone.wHmtKv/components/tofu/example-workload/main.tf",
+                "module_connection": false
+              }
+            ],
+            "location": [
+              {
+                "type": "module",
+                "name": "acr_private",
+                "path": "/tmp/checkov_clone.wHmtKv/components/tofu/example-workload/main.tf",
+                "module_connection": false
+              }
+            ],
+            "name": [
+              {
+                "type": "module",
+                "name": "acr_private",
+                "path": "/tmp/checkov_clone.wHmtKv/components/tofu/example-workload/main.tf",
+                "module_connection": false
+              }
+            ],
+            "admin_enabled": [
+              {
+                "type": "module",
+                "name": "acr_private",
+                "path": "/tmp/checkov_clone.wHmtKv/components/tofu/example-workload/main.tf",
+                "module_connection": false
+              }
+            ],
+            "source_module_": [
+              {
+                "type": "module",
+                "name": "acr_private",
+                "path": "/tmp/checkov_clone.wHmtKv/components/tofu/example-workload/main.tf",
+                "idx": 767,
+                "source_module_object": null
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "summary": {
+      "passed": 252,
+      "failed": 3,
+      "skipped": 3,
+      "parsing_errors": 0,
+      "resource_count": 606,
+      "checkov_version": "3.4.3",
+      "passed_checks": 252,
+      "failed_checks": 3,
+      "skipped_checks": 3,
+      "total_checks": 258,
+      "aggregate_percentage": 97.67,
+      "skipped_by_resource_filter": 0
+    },
+    "metadata": {
+      "repo_url": "https://github.com/example-org/example-example.git",
+      "branch": "main",
+      "requested_branch": "main",
+      "branch_fallback": false,
+      "commit_sha": "0000000000000000000000000000000000000001",
+      "scan_timestamp": "2026-12-06T15:15:49Z",
+      "skip_checks": [],
+      "default_skip_checks_applied": true,
+      "skip_resources": []
+    },
+    "framework": "terraform",
+    "scan_timestamp": "2026-12-06T15:15:49Z",
+    "source_type": "git",
+    "source": "https://github.com/example-org/example-example.git",
+    "scan_mode": "directory",
+    "status": "success"
+  }
+}

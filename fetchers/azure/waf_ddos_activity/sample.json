@@ -1,0 +1,350 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "azure_waf_ddos_activity",
+  "fetcher_version": "0.2.0",
+  "source": "live",
+  "captured_on": "2026-12-07",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.alert_rules[]",
+      "records": 1,
+      "fields": {
+        "enabled": 1,
+        "id": 1,
+        "name": 1,
+        "reaches_human": 1,
+        "routes_to_enabled_receiver": 1,
+        "routes_to_person": 1,
+        "rule_type": 1,
+        "scopes": 1,
+        "signals": 1,
+        "suppressed": 1,
+        "unresolved_action_group_ids": 0,
+        "waf_resource_types": 1,
+        "watches_ddos_attack": 1,
+        "watches_waf": 1
+      }
+    },
+    {
+      "path": "results.public_ips[]",
+      "records": 6,
+      "fields": {
+        "attached": 6,
+        "attack_alert_can_fire": 0,
+        "attack_alert_reaches_person": 6,
+        "attack_alert_routes_to_receiver": 6,
+        "attack_alert_rules": 0,
+        "attack_hours": 0,
+        "ddos_log_categories_exported": 1,
+        "ddos_logs_exported": 6,
+        "ddos_protection_known_on": 0,
+        "diagnostic_settings_read": 6,
+        "effective_protection": 6,
+        "id": 6,
+        "ip_address_present": 6,
+        "last_ddos_event": 0,
+        "mitigation_reports": 0,
+        "mitigations_started": 0,
+        "name": 6,
+        "protection": 6,
+        "protection_mode": 6,
+        "virtual_network_ddos_protection_plan_id": 0,
+        "virtual_network_id": 6
+      }
+    },
+    {
+      "path": "results.queries{}",
+      "records": 7,
+      "fields": {}
+    },
+    {
+      "path": "results.waf_resources[]",
+      "records": 1,
+      "fields": {
+        "activity_by_policy": 1,
+        "detection_mode": 1,
+        "diagnostic_settings_read": 1,
+        "first_event": 1,
+        "id": 1,
+        "last_event": 1,
+        "name": 1,
+        "requests_allowed": 1,
+        "requests_blocked": 1,
+        "requests_challenged": 1,
+        "requests_logged_only": 1,
+        "requests_matched": 1,
+        "requests_would_block": 1,
+        "sku": 1,
+        "top_rules": 1,
+        "type": 1,
+        "waf_alert_reaches_person": 1,
+        "waf_alert_routes_to_receiver": 1,
+        "waf_alert_rules": 1,
+        "waf_events": 1,
+        "waf_log_exported": 1,
+        "waf_log_workspaces": 1,
+        "waf_logs_arriving": 1,
+        "waf_policies": 1,
+        "waf_policies_read": 1
+      }
+    },
+    {
+      "path": "results.waf_resources[].activity_by_policy[]",
+      "records": 1,
+      "fields": {
+        "events": 1,
+        "logged_modes": 1,
+        "policy": 1,
+        "requests_blocked": 1,
+        "requests_logged_only": 1,
+        "requests_matched": 1,
+        "requests_would_block": 1
+      }
+    },
+    {
+      "path": "results.waf_resources[].top_rules[]",
+      "records": 10,
+      "fields": {
+        "blocked_events": 10,
+        "events": 10,
+        "rule": 10
+      }
+    },
+    {
+      "path": "results.waf_resources[].waf_policies[]",
+      "records": 7,
+      "fields": {
+        "attached_to": 7,
+        "enabled": 7,
+        "mode": 7,
+        "name": 7
+      }
+    },
+    {
+      "path": "results.workspaces[]",
+      "records": 1,
+      "fields": {
+        "error": 0,
+        "failed_queries": 0,
+        "name": 1,
+        "read_tables": 1,
+        "skipped_tables": 0,
+        "status": 1,
+        "tables": 1,
+        "workspace_id": 1
+      }
+    },
+    {
+      "path": "results.workspaces[].tables[]",
+      "records": 2,
+      "fields": {
+        "exists": 2,
+        "name": 2,
+        "plan": 2,
+        "retention_in_days": 2
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "datetime": "2026-12-07T12:54:01Z",
+      "environment": "staging",
+      "partial_failure": false,
+      "subscription_id": "00000000-0000-4000-8000-111111111111",
+      "subscription_source": "target"
+    },
+    "results": {
+      "alert_rules": [
+        {
+          "enabled": true,
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-operations/providers/microsoft.insights/scheduledqueryrules/staging-security-application-gateway-waf",
+          "name": "staging-security-application-gateway-waf",
+          "reaches_human": true,
+          "routes_to_enabled_receiver": true,
+          "routes_to_person": true,
+          "rule_type": "log_search",
+          "scopes": 1,
+          "signals": [
+            "AGWFirewallLogs"
+          ],
+          "suppressed": false,
+          "unresolved_action_group_ids": [],
+          "waf_resource_types": [
+            "application_gateway"
+          ],
+          "watches_ddos_attack": false,
+          "watches_waf": true
+        }
+      ],
+      "lookback_days": 7,
+      "metric_timespan": "2026-11-30T12:00:00Z/2026-12-07T12:00:00Z",
+      "public_ips": [
+        {
+          "attached": true,
+          "attack_alert_can_fire": null,
+          "attack_alert_reaches_person": false,
+          "attack_alert_routes_to_receiver": false,
+          "attack_alert_rules": [],
+          "attack_hours": null,
+          "ddos_log_categories_exported": [
+            "DDoSMitigationFlowLogs",
+            "DDoSMitigationReports",
+            "DDoSProtectionNotifications"
+          ],
+          "ddos_logs_exported": true,
+          "ddos_protection_known_on": null,
+          "diagnostic_settings_read": true,
+          "effective_protection": "none",
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-hub/providers/Microsoft.Network/publicIPAddresses/firewall-client-public-ip",
+          "ip_address_present": true,
+          "last_ddos_event": null,
+          "mitigation_reports": null,
+          "mitigations_started": null,
+          "name": "firewall-client-public-ip",
+          "protection": "virtual_network_inherited",
+          "protection_mode": "VirtualNetworkInherited",
+          "virtual_network_ddos_protection_plan_id": null,
+          "virtual_network_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-hub/providers/Microsoft.Network/virtualNetworks/hub-vnet"
+        }
+      ],
+      "public_ips_not_attached": 0,
+      "queries": {
+        "agw:requests": "AzureDiagnostics | where TimeGenerated > ago(7d) | where Category == 'ApplicationGatewayFirewallLog' | where _ResourceId startswith '/subscriptions/00000000-0000-4000-8000-111111111111/' | extend ResourceId = tolower(_ResourceId), Action = tolower(tostring(column_ifexists('action_s', ''))), Policy = tostring(column_ifexists('policyId_s', '')), Rule = trim('-', strcat_delim('-', tostring(column_ifexists('ruleSetType_s', '')), tostring(column_ifexists('ruleSetVersion_s', '')), tostring(column_ifexists('ruleId_s', '')))), Ref = tostring(column_ifexists('transactionId_g', '')) | extend Mode = iff(Action == 'detected', 'detection', '') | extend Ref = iff(isempty(Ref), tostring(new_guid()), Ref) | summarize Events = count(), Blocked = countif(Action in ('block', 'blocked', 'jschallengeblock', 'redirect') and Mode != 'detection') > 0, WouldBlock = countif((Action in ('block', 'blocked', 'jschallengeblock', 'redirect') and Mode == 'detection') or Action == 'detected') > 0, Logged = countif(Action in ('log', 'anomalyscoring', 'logandscore', 'matched')) > 0, Allowed = countif(Action in ('allow', 'allowed')) > 0, Challenged = countif(Action has 'challenge' and not(Action in ('block', 'blocked', 'jschallengeblock', 'redirect'))) > 0, Mode = take_anyif(Mode, isnotempty(Mode)), First = min(TimeGenerated), Last = max(TimeGenerated) by ResourceId, Policy, Ref | summarize Events = sum(Events), Requests = count(), RequestsBlocked = countif(Blocked), RequestsWouldBlock = countif(WouldBlock and not(Blocked)), RequestsLoggedOnly = countif(Logged and not(Blocked) and not(WouldBlock) and not(Allowed)), RequestsAllowed = countif(Allowed and not(Blocked) and not(WouldBlock)), RequestsChallenged = countif(Challenged and not(Blocked)), FirstEvent = min(First), LastEvent = max(Last) by ResourceId, Policy, Mode",
+        "agw:rules": "AzureDiagnostics | where TimeGenerated > ago(7d) | where Category == 'ApplicationGatewayFirewallLog' | where _ResourceId startswith '/subscriptions/00000000-0000-4000-8000-111111111111/' | extend ResourceId = tolower(_ResourceId), Action = tolower(tostring(column_ifexists('action_s', ''))), Policy = tostring(column_ifexists('policyId_s', '')), Rule = trim('-', strcat_delim('-', tostring(column_ifexists('ruleSetType_s', '')), tostring(column_ifexists('ruleSetVersion_s', '')), tostring(column_ifexists('ruleId_s', '')))), Ref = tostring(column_ifexists('transactionId_g', '')) | extend Mode = iff(Action == 'detected', 'detection', '') | where isnotempty(Rule) | summarize Events = count(), Blocked = countif(Action in ('block', 'blocked', 'jschallengeblock', 'redirect') and Mode != 'detection') by ResourceId, Rule | order by ResourceId asc, Events desc | extend Rank = row_number(1, prev(ResourceId) != ResourceId) | where Rank <= 10",
+        "agw_dedicated:requests": "AGWFirewallLogs | where TimeGenerated > ago(7d) | where _ResourceId startswith '/subscriptions/00000000-0000-4000-8000-111111111111/' | extend ResourceId = tolower(_ResourceId), Action = tolower(tostring(column_ifexists('Action', ''))), Policy = tostring(column_ifexists('PolicyId', '')), Rule = trim('-', strcat_delim('-', tostring(column_ifexists('RuleSetType', '')), tostring(column_ifexists('RuleSetVersion', '')), tostring(column_ifexists('RuleId', '')))), Ref = tostring(column_ifexists('TransactionId', '')) | extend Mode = iff(Action == 'detected', 'detection', '') | extend Ref = iff(isempty(Ref), tostring(new_guid()), Ref) | summarize Events = count(), Blocked = countif(Action in ('block', 'blocked', 'jschallengeblock', 'redirect') and Mode != 'detection') > 0, WouldBlock = countif((Action in ('block', 'blocked', 'jschallengeblock', 'redirect') and Mode == 'detection') or Action == 'detected') > 0, Logged = countif(Action in ('log', 'anomalyscoring', 'logandscore', 'matched')) > 0, Allowed = countif(Action in ('allow', 'allowed')) > 0, Challenged = countif(Action has 'challenge' and not(Action in ('block', 'blocked', 'jschallengeblock', 'redirect'))) > 0, Mode = take_anyif(Mode, isnotempty(Mode)), First = min(TimeGenerated), Last = max(TimeGenerated) by ResourceId, Policy, Ref | summarize Events = sum(Events), Requests = count(), RequestsBlocked = countif(Blocked), RequestsWouldBlock = countif(WouldBlock and not(Blocked)), RequestsLoggedOnly = countif(Logged and not(Blocked) and not(WouldBlock) and not(Allowed)), RequestsAllowed = countif(Allowed and not(Blocked) and not(WouldBlock)), RequestsChallenged = countif(Challenged and not(Blocked)), FirstEvent = min(First), LastEvent = max(Last) by ResourceId, Policy, Mode"
+      },
+      "query_basic_tables": false,
+      "read_scope": "target_subscription",
+      "sample_size": 10,
+      "waf_resources": [
+        {
+          "activity_by_policy": [
+            {
+              "events": 1279,
+              "logged_modes": [
+                "detection"
+              ],
+              "policy": "unnamed",
+              "requests_blocked": 16,
+              "requests_logged_only": 1108,
+              "requests_matched": 1175,
+              "requests_would_block": 51
+            }
+          ],
+          "detection_mode": false,
+          "diagnostic_settings_read": true,
+          "first_event": "2026-12-05T01:22:25Z",
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-tier3-rg/providers/Microsoft.Network/applicationGateways/staging-application-gateway",
+          "last_event": "2026-12-07T12:52:00Z",
+          "name": "staging-application-gateway",
+          "requests_allowed": 0,
+          "requests_blocked": 16,
+          "requests_challenged": 0,
+          "requests_logged_only": 1108,
+          "requests_matched": 1175,
+          "requests_would_block": 51,
+          "sku": "WAF_v2",
+          "top_rules": [
+            {
+              "blocked_events": 0,
+              "events": 1106,
+              "rule": "Microsoft_DefaultRuleSet-2.1-920300"
+            }
+          ],
+          "type": "application_gateway",
+          "waf_alert_reaches_person": true,
+          "waf_alert_routes_to_receiver": true,
+          "waf_alert_rules": [
+            "staging-security-application-gateway-waf"
+          ],
+          "waf_events": 1279,
+          "waf_log_exported": true,
+          "waf_log_workspaces": [
+            "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-operations/providers/Microsoft.OperationalInsights/workspaces/example"
+          ],
+          "waf_logs_arriving": true,
+          "waf_policies": [
+            {
+              "attached_to": [
+                "path_rule"
+              ],
+              "enabled": true,
+              "mode": "Prevention",
+              "name": "staging-application-gateway-example-waf"
+            }
+          ],
+          "waf_policies_read": true
+        }
+      ],
+      "workspaces": [
+        {
+          "error": null,
+          "failed_queries": [],
+          "name": "example",
+          "read_tables": [
+            "AGWFirewallLogs",
+            "AzureDiagnostics"
+          ],
+          "skipped_tables": [],
+          "status": "queried",
+          "tables": [
+            {
+              "exists": true,
+              "name": "AGWFirewallLogs",
+              "plan": "Analytics",
+              "retention_in_days": 30
+            }
+          ],
+          "workspace_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-operations/providers/Microsoft.OperationalInsights/workspaces/example"
+        }
+      ]
+    },
+    "summary": {
+      "app_gateway_waf_resources": 1,
+      "ddos_attack_alert_rules": 0,
+      "ddos_mitigations_started": null,
+      "front_door_profiles_without_waf": 0,
+      "front_door_waf_resources": 0,
+      "internet_facing_public_ips": 6,
+      "last_waf_event": "2026-12-07T12:52:00Z",
+      "log_workspaces": 1,
+      "log_workspaces_not_authorized": 0,
+      "log_workspaces_not_found": 0,
+      "log_workspaces_queried": 1,
+      "lookback_days": 7,
+      "protected_ips_with_attack_alert_reaching_receiver": null,
+      "protected_ips_without_attack_alert": null,
+      "protected_public_ips": 0,
+      "public_ips": 6,
+      "public_ips_attacked": null,
+      "public_ips_exporting_ddos_logs": 1,
+      "public_ips_protection_disabled": 0,
+      "public_ips_protection_inherited": 6,
+      "public_ips_protection_unknown": 0,
+      "public_ips_with_attack_alert": 0,
+      "public_ips_with_attack_alert_reaching_person": 0,
+      "public_ips_with_ip_protection": 0,
+      "public_ips_with_network_protection": 0,
+      "waf_alert_rules": 1,
+      "waf_alert_rules_enabled": 1,
+      "waf_alert_rules_reaching_person": 1,
+      "waf_events": 1279,
+      "waf_requests_blocked": 16,
+      "waf_requests_logged_only": 1108,
+      "waf_requests_matched": 1175,
+      "waf_requests_would_block": 51,
+      "waf_resources": 1,
+      "waf_resources_exporting_waf_log": 1,
+      "waf_resources_in_detection_mode": 0,
+      "waf_resources_mode_unknown": 0,
+      "waf_resources_waf_log_unknown": 0,
+      "waf_resources_with_alert_reaching_person": 1,
+      "waf_resources_with_waf_events": 1,
+      "waf_resources_without_waf_alert": 0,
+      "waf_resources_without_waf_events": 0,
+      "waf_resources_without_waf_log_export": 0
+    }
+  }
+}
