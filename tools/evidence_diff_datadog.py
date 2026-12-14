@@ -87,7 +87,7 @@ def fake_datadog(scenario: str, calls: dict):
         path, empty = urlparse(url).path, scenario == "empty"
         if path == "/api/v1/hosts":
             start, count = int(params.get("start", 0)), int(params.get("count", 100))
-            rows = [] if empty else HOSTS
+            rows: list = [] if empty else HOSTS
             return failure(start // 1000) or Response(200, {"host_list": rows[start:start + count],
                                                             "total_matching": len(rows)})
         if path == "/api/v2/containers":
@@ -122,9 +122,9 @@ def main(fetcher: str, scenario: str) -> int:
                        "DATADOG_BASE_URL": "https://api.datadog.example.invalid"})
     if scenario == "missing_key":
         os.environ.pop("DATADOG_APP_KEY")
+    code: object = 0
     try:
         runpy.run_path(fetcher, run_name="__main__")
-        code = 0
     except SystemExit as exc:
         code = exc.code or 0
     except Exception as exc:  # noqa: BLE001 - a traceback is a result the golden check compares
