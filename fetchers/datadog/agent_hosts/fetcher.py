@@ -56,7 +56,6 @@ def fetch_all_hosts(base_url: str, headers: Dict[str, str]) -> PagedRecords:
         size_param="count",
         offset_param="start",
         records_key="host_list",
-        require_records_key=True,  # a page with no host_list is a failed page, never "no hosts"
         total_key="total_matching",  # a walk that ends short of this count is partial_failure
         timeout=60,
     )

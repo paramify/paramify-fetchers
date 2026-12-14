@@ -2,14 +2,19 @@
 
 Usage (evidence_diff.py does this): python -I tools/evidence_diff_datadog.py <fetcher.py> <scenario>
 No network and no credentials: requests.request and requests.get are replaced before the
-fetcher runs. Covers /api/v1/hosts (start/count), /api/v2/containers (cursor) and
-/api/v1/monitor (page/page_size); any other path raises AssertionError and is counted as
-UNMODELED in the run's last line. The golden check doesn't count a run with any, since a
+fetcher runs. Covers /api/v1/hosts (start/count), /api/v2/containers (cursor), /api/v1/monitor
+(page/page_size), the page[number] lists (service definitions, security rules, suppressions), the
+incidents offset walk and each incident's timeline cells, the signals search (POST, cursor), and
+the single reads of the SIEM fetchers (notification rules, content pack states, webhooks); any
+other path raises AssertionError and is counted as UNMODELED in the run's last line. The golden check doesn't count a run with any, since a
 fetcher's `except Exception` turns that AssertionError into an ordinary error. A 429 carries
 `X-RateLimit-Reset: 2`. time.sleep is replaced too, so a retry costs no time; the total wait
 is printed, not compared. `later_page_short` serves half of the hosts page at start=1000, with
 status 200 and the full `total_matching`, so the walk ends early with no error; the other
-endpoints serve that scenario as `happy`.
+endpoints serve that scenario as `happy`. `first_page_no_records` and `later_page_no_records`
+serve page 0 or page 1 of every list with status 200 and without its record list (the key
+removed, or a null body where the list is the body); a single read counts as page 0. Content pack
+states and webhooks are not lists and always answer.
 """
 
 from __future__ import annotations
@@ -17,6 +22,7 @@ from __future__ import annotations
 import os
 import runpy
 import sys
+from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 from urllib.parse import urlparse
 
@@ -24,7 +30,11 @@ SCENARIOS = [
     "happy", "empty", "later_page_500", "later_page_conn_error", "first_page_conn_error",
     "first_page_401", "first_page_403", "first_page_500", "first_page_bad_json", "missing_key",
     "first_page_429", "later_page_429", "later_page_429_then_ok", "later_page_short",
+    "first_page_no_records", "later_page_no_records",
 ]
+# The signals search sends its time window, which the evidence repeats.
+VOLATILE = {"date_range"}
+NO_RECORDS = {"first_page_no_records": 0, "later_page_no_records": 1}
 
 HOSTS = [{"id": i, "name": f"host-{i}", "aliases": [f"i-{i:010x}"] if i % 3 == 0 else [],
           "meta": {"platform": ["linux", "windows"][i % 2], "agent_version": ["7.50.0", "7.48.1"][i % 5 == 0]},
@@ -38,6 +48,25 @@ CONTAINERS = [{"attributes": {"container_id": f"ctr-{i}", "name": f"app-{i}", "h
               for i in range(2345)]
 MONITORS = [{"id": i, "name": f"m{i}", "type": "metric alert", "overall_state": ["OK", "Alert"][i % 9 == 0],
              "message": "@pagerduty-ops"} for i in range(250)]
+SERVICES = [{"attributes": {"schema": {"dd-service": f"svc-{i}", "team": [None, "payments"][i % 4 > 0],
+                                       "languages": ["python"], "contacts": [{"type": "email"}] if i % 3 else []}}}
+            for i in range(250)]
+RULES = [{"id": f"rule-{i}", "name": f"rule {i}", "type": ["log_detection", "workload_security"][i % 10 == 0],
+          "isEnabled": i % 6 > 0, "isDefault": i % 5 == 0, "createdAt": 1764547200000, "updatedAt": 1764547200000,
+          "cases": [{"status": "high", "notifications": ["@slack-secops"] + (["@webhook-soc"] if i == 1 else [])}],
+          "queries": [{"query": "source:cloudtrail"}], "options": {"detectionMethod": "threshold"}}
+         for i in range(250)]
+SUPPRESSIONS = [{"id": f"sup-{i}", "attributes": {"name": f"sup {i}", "enabled": i % 2 == 0}} for i in range(150)]
+NOTIFICATION_RULES = [{"id": "nr-1", "attributes": {"name": "to soc", "enabled": True, "targets": ["@pagerduty-soc"]}}]
+CONTENT_PACKS = {"data": [{"attributes": {"details": {"type": "logs"}}}], "meta": {"sku": "add_on_2024"}}
+# Inside every lookback window; the evidence doesn't repeat it.
+CREATED = (datetime.now(timezone.utc) - timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+INCIDENTS = [{"id": f"inc-{i}", "attributes": {"title": f"incident {i}", "created": CREATED, "severity": "SEV-3",
+                                               "state": ["active", "resolved"][i % 2],
+                                               "detected": "2026-12-01T00:00:00.000Z"}} for i in range(250)]
+SIGNALS = [{"id": f"sig-{i}", "attributes": {"timestamp": "2026-12-01T00:00:00Z", "attributes": {
+    "status": "high", "workflow": {"triage": {"state": "open"}, "rule": {"id": "r1", "name": "rule 1"}}}}}
+    for i in range(250)]
 
 
 class Response:
@@ -83,7 +112,17 @@ def fake_datadog(scenario: str, calls: dict):
             raise requests.exceptions.ConnectionError("connection reset")
         return None
 
-    def call(method: str, url: str, params: Any = None, **_: Any) -> Response:
+    def records(page: int, body: Any, key: Optional[str] = "data") -> Response:
+        """A 200 page; in the no-records scenarios, without its record list on that page."""
+        if NO_RECORDS.get(scenario) == page:
+            body = None if key is None else {k: v for k, v in body.items() if k != key}
+        return Response(200, body)
+
+    def numbered(params: Any, rows: list) -> Response:
+        page, size = int(params.get("page[number]", 0)), int(params.get("page[size]", 100))
+        return failure(page) or records(page, {"data": rows[page * size:(page + 1) * size], "meta": {}})
+
+    def call(method: str, url: str, params: Any = None, json: Any = None, **_: Any) -> Response:
         calls["n"] += 1
         params = params or {}
         path, empty = urlparse(url).path, scenario == "empty"
@@ -92,19 +131,47 @@ def fake_datadog(scenario: str, calls: dict):
             rows: list = [] if empty else HOSTS
             if scenario == "later_page_short" and start == 1000:
                 count //= 2  # a short page with no error: the walk stops here, short of total_matching
-            return failure(start // 1000) or Response(200, {"host_list": rows[start:start + count],
-                                                            "total_matching": len(rows)})
+            return failure(start // 1000) or records(start // 1000, {"host_list": rows[start:start + count],
+                                                                     "total_matching": len(rows)}, "host_list")
         if path == "/api/v2/containers":
             size, cursor = int(params.get("page[size]", 1000)), params.get("page[cursor]")
             page = int(cursor[1:]) if cursor else 0
             rows = [] if empty else CONTAINERS
             more = (page + 1) * size < len(rows)
-            return failure(page) or Response(200, {"data": rows[page * size:(page + 1) * size],
+            return failure(page) or records(page, {"data": rows[page * size:(page + 1) * size],
                                                    "meta": {"pagination": {"next_cursor": f"c{page + 1}" if more else None}}})
         if path == "/api/v1/monitor":
             page, size = int(params.get("page", 0)), int(params.get("page_size", 100))
             rows = [] if empty else MONITORS
-            return failure(page) or Response(200, rows[page * size:(page + 1) * size])
+            return failure(page) or records(page, rows[page * size:(page + 1) * size], None)
+        if path == "/api/v2/services/definitions":
+            return numbered(params, [] if empty else SERVICES)
+        if path == "/api/v2/security_monitoring/rules":
+            return numbered(params, [] if empty else RULES)
+        if path == "/api/v2/security_monitoring/configuration/suppressions":
+            return numbered(params, [] if empty else SUPPRESSIONS)
+        if path == "/api/v2/incidents":
+            offset, size = int(params.get("page[offset]", 0)), int(params.get("page[size]", 100))
+            rows = [] if empty else INCIDENTS
+            return failure(offset // size) or records(offset // size, {"data": rows[offset:offset + size],
+                                                                       "meta": {"pagination": {"offset": offset}}})
+        if path.startswith("/api/v2/incidents/") and path.endswith("/relationships/timeline_cells"):
+            cell = {"id": f"cell-{path.split('/')[4]}", "attributes": {
+                "cell_type": "markdown", "created": "2026-12-01T00:00:00Z", "content": {"content": "paged on-call"}}}
+            return failure(0) or records(0, {"data": [cell]})
+        if path == "/api/v2/security_monitoring/signals/search" and method == "POST":
+            cursor, size = (json or {}).get("page", {}).get("cursor"), (json or {}).get("page", {}).get("limit", 100)
+            page = int(cursor[1:]) if cursor else 0
+            rows = [] if empty else SIGNALS
+            more = (page + 1) * size < len(rows)
+            return failure(page) or records(page, {"data": rows[page * size:(page + 1) * size],
+                                                   "meta": {"page": {"after": f"c{page + 1}" if more else None}}})
+        if path == "/api/v2/security/signals/notification_rules":
+            return failure(0) or records(0, {"data": [] if empty else NOTIFICATION_RULES})
+        if path == "/api/v2/security_monitoring/content_packs/states":
+            return Response(200, CONTENT_PACKS)
+        if path.startswith("/api/v1/integration/webhooks/configuration/webhooks/"):
+            return Response(200, {"name": path.rsplit("/", 1)[1], "url": "https://hooks.example.invalid/soc"})
         calls["unmodeled"] += 1
         raise AssertionError(f"the fake doesn't serve {method} {url}")
 

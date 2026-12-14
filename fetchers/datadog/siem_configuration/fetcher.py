@@ -55,6 +55,7 @@ from datadog_paging import (  # noqa: E402
     PagingError,
     error_result,
     paginate_page_number,
+    records_at,
     request_failure,
     request_json,
 )
@@ -281,10 +282,7 @@ def get_siem_configuration() -> Dict[str, Any]:
     notification_rules: Optional[List[Dict[str, Any]]] = None
     try:
         payload = request_json("GET", f"{base_url}{NOTIFICATION_RULES_PATH}", headers)
-        items = payload.get("data") if isinstance(payload, dict) else None
-        if items is not None and not isinstance(items, list):
-            raise ValueError(f"expected a list at data, got {type(items).__name__}")
-        notification_rules = [extract_notification_rule(i) for i in items or []]
+        notification_rules = [extract_notification_rule(i) for i in records_at(payload, "data")]
     except (requests.exceptions.RequestException, ValueError) as e:
         fatal.append(request_failure("Datadog list signal notification rules", e))
 

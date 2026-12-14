@@ -164,6 +164,18 @@ schemas and the `paramify` CLI — not the internal code.
   phishing-resistant MFA, non-user accounts, just-in-time authorization and least privilege 0.1.0 → 0.2.0; passwordless
   authentication, suspicious activity and automated account management 0.1.1 → 0.2.0. `okta_authenticators` doesn't use
   `okta_iam_core` and is unchanged.
+- **Datadog APM services 0.2.0, incidents list 0.3.0, incident timelines 0.3.0, infrastructure agent checks 0.3.0,
+  monitors list 0.2.0, SIEM configuration 0.3.0, SIEM detection rules 0.3.0 and SIEM signals 0.3.0 no longer read a
+  response with no record list as "none found".** A 200 page whose list was missing or null (no `data` or
+  `host_list`, `"data": null`, or a null monitors body) read as an empty page, so the run reported none found with
+  counts of 0 and exited 0. An empty list still means none. A missing list is now a failed page: on the first page the
+  run fails (`error`, exit 1); on a later page it is `partial_failure` (exit 1), keeps the records read and nulls the
+  summary counts. The `api_failures` entry says `no list at data: the key is missing or null`. SIEM configuration's
+  notification rules read fails the same way, and an incident timeline read without its list leaves that incident's
+  timeline null and the run `partial_failure`. The shared `datadog_paging` checks the list on every walk: `records_at`
+  replaces `_records_at`, and `paginate_offset` drops `require_records_key`, which only agent hosts passed. Agent
+  hosts' and containers' evidence is unchanged. The Datadog fake for `tools/evidence_diff.py` now serves these eight
+  fetchers' endpoints and gains `first_page_no_records` and `later_page_no_records` scenarios.
 - **Datadog agent hosts 0.3.0 and infrastructure agent checks 0.2.0 check the host list against `total_matching`.**
   The hosts API reports on every page how many hosts match. A page that came back short with no error ended the walk,
   and the run read as complete (`success`, or `partial_or_empty`). Now a walk that ends with fewer hosts than the last
