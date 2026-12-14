@@ -226,6 +226,14 @@ schemas and the `paramify` CLI — not the internal code.
   phishing-resistant MFA, non-user accounts, just-in-time authorization and least privilege 0.1.0 → 0.2.0; passwordless
   authentication, suspicious activity and automated account management 0.1.1 → 0.2.0. `okta_authenticators` doesn't use
   `okta_iam_core` and is unchanged.
+- **Datadog agent hosts 0.3.0 and infrastructure agent checks 0.2.0 check the host list against `total_matching`.**
+  The hosts API reports on every page how many hosts match. A page that came back short with no error ended the walk,
+  and the run read as complete (`success`, or `partial_or_empty`). Now a walk that ends with fewer hosts than the last
+  page's `total_matching` is `partial_failure` (exit 1): the hosts read stay in `data`, the summary counts are null,
+  and `metadata.api_failures` has a `ShortWalk` entry with the page where the walk ended and both counts. A hosts page
+  without an integer `total_matching` is a failed page. A walk that ends with more hosts than the count is not
+  checked. The shared `datadog_paging.paginate_offset` gains `total_key`; no other fetcher passes it, so their
+  evidence is unchanged. The Datadog fake for `tools/evidence_diff.py` gains a `later_page_short` scenario.
 - **Datadog agent hosts 0.2.0 and containers 0.2.0** no longer report a failed request as a complete or empty
   inventory. A failed later page was read as the end of the list: the evidence said `success` with the hosts or
   containers read so far, and exited 0. It is now `partial_failure` (exit 1), keeps the records read, and nulls the
