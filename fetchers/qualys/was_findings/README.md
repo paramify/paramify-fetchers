@@ -49,6 +49,18 @@ The `pipeline:` block names `ServiceResponse.data.Finding.webApp.id` (scheme
 `paramify preset qualys_was_findings` shows it. Pick another `webApp` field in
 the preset only to match an inventory pipeline that keys web apps differently.
 
+## Payload content and size
+
+Verbose findings carry the scanner's own evidence: attack payloads such as
+`<script>` and `../` strings, and base64 request and response bodies. The
+report keeps them as text; Paramify's issue upload accepts them. Show them only
+where they are escaped.
+
+A finding runs to about 14 KB, and the run holds every finding in memory
+before it writes the file. At the default `max_records` of 500,000 that can
+reach several GB. Set a lower `max_records` on this fetcher's entry; the other
+Qualys fetchers keep the platform's.
+
 ## Lifecycle
 
 The default `statuses` is `NEW,ACTIVE,REOPENED,PROTECTED`: open findings only. A
