@@ -320,6 +320,18 @@ def test_example_manifest_sets_the_host_limits_to_empty_on_the_was_entry_only(mo
     was.refuse_host_limits()
 
 
+@pytest.mark.parametrize("http,code", [(401, "auth_failed"), (403, "not_authorized")])
+@pytest.mark.parametrize("at", ["count", "search"])
+def test_http_401_and_403_fail_the_run_and_write_no_report(tmp_path, monkeypatch, http, code, at):
+    """Not retried, and never an empty report: even after a zero count, with allow_empty on."""
+    responses = [Resp(http)] if at == "count" else [ok(count=0), Resp(http)]
+    session = Session(responses)
+    status = run_main(tmp_path, monkeypatch, session, QUALYS_ALLOW_EMPTY="true")
+    assert status["code"] == code
+    assert len(session.calls) == len(responses)
+    assert not list(tmp_path.iterdir())
+
+
 def test_platform_page_size_above_the_was_limit_is_capped(tmp_path, monkeypatch):
     session = Session([ok(count=1), ok(count=1, hasMoreRecords="false", data=[finding(1)])])
     assert run_main(tmp_path, monkeypatch, session, QUALYS_PAGE_SIZE="5000") is None
