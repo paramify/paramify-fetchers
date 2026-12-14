@@ -1,5 +1,5 @@
 name: okta_passwordless_authentication
-version: 0.1.1
+version: 0.2.0
 description: FedRAMP KSI-IAM-APM evidence. Collects passwordless authentication evidence from Okta.
 category: okta
 
@@ -8,6 +8,8 @@ supports_targets: false
 runtime:
   type: python
   entry: fetcher.py
+  # One factor read per active user, up to OKTA_MAX_PAGES pages of users; factor_read_budget_seconds stops them first.
+  timeout: 3600
 
 output:
   type: json
@@ -21,6 +23,18 @@ secrets:
 - name: org_url
   env: OKTA_ORG_URL
   description: Okta org base URL, no trailing slash (e.g. https://your-org.okta.com).
+
+config_schema:
+  factor_read_budget_seconds:
+    type: integer
+    required: false
+    default: 3000
+    env: OKTA_FACTOR_READ_BUDGET_SECONDS
+    description: >-
+      Seconds from the start of the run after which the fetcher stops reading active users' factors. It then writes
+      the users read so far, null for the counts that needed every user, and a TimeBudgetExceeded failure with how many
+      users were read and how many exist, and exits 1. Keep it below runtime.timeout (3600), which stops the run with no
+      evidence file.
 
 ksis:
   - KSI-IAM-APM
