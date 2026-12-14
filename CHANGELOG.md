@@ -27,8 +27,10 @@ schemas and the `paramify` CLI — not the internal code.
 - **Datadog agent hosts 0.2.1, containers 0.2.1 and monitors list 0.1.2 run through the shared
   `fetchers/_lib/fetcher_run.py`.** Their evidence, exit codes and status files are unchanged. Two things around them
   change: an unknown `LOG_LEVEL` falls back to INFO instead of stopping the run before it writes evidence, and a
-  `LOG_LEVEL` set in `.env` now applies. Each evidence set's instructions list the shared code the fetcher runs, under
-  `Shared code:`.
+  `LOG_LEVEL` set in `.env` now applies. A fault inside the fetcher, which used to stop it with a traceback and no
+  evidence, now writes error evidence with code `internal_error` and only the exception's type (for example
+  `KeyError (see the run log)`); the exception's text and the traceback go only to the run log. Each evidence set's
+  instructions list the shared code the fetcher runs, under `Shared code:`.
 
 - **`paramify issues upload` waits on every assessment's job at once.** Reports for every assessment are sent and their
   processing jobs queued first, then all the jobs are polled together. A run that sends to several assessments waits as
