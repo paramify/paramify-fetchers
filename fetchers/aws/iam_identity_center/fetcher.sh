@@ -40,7 +40,7 @@ DATETIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
 jq -n \
   --arg profile "$PROFILE" --arg region "$REGION" --arg datetime "$DATETIME" \
   --arg account_id "$ACCOUNT_ID" --arg arn "$ARN" \
-  '{"metadata": {"profile": $profile, "region": $region, "datetime": $datetime, "account_id": $account_id, "arn": $arn}, "results": {"iam_providers": {"saml": [], "oidc": []}, "identity_center": {"instances": [], "identity_providers": [], "permission_sets": []}}}' \
+  '{"metadata": {"profile": $profile, "region": $region, "datetime": $datetime, "account_id": $account_id, "arn": $arn}, "results": {"iam_providers": {"saml": [], "oidc": []}, "identity_center": {"instances": [], "permission_sets": []}}}' \
   > "$OUTPUT_JSON"
 
 # --- per-script data collection (ported from upstream) ---
@@ -111,24 +111,6 @@ else
 
         # Add instance to results
         jq --argjson instance "$instance" '.results.identity_center.instances += [$instance]' "$OUTPUT_JSON" > "$_FETCHER_TMP_JSON" && mv "$_FETCHER_TMP_JSON" "$OUTPUT_JSON"
-
-        # Get Identity Providers for this instance
-        identity_providers=$(aws sso-admin list-identity-providers --instance-arn "$instance_arn" --query 'IdentityProviders[*]' --output json 2>/dev/null)
-        if [ $? -ne 0 ]; then
-            echo "aws sso-admin list-identity-providers ($instance_id) failed" >> "$_FAILURE_LOG"
-            identity_providers='[]'
-        fi
-
-        echo "$identity_providers" | jq -c '.[]' | while read -r provider; do
-            provider_id=$(echo "$provider" | jq -r '.IdentityProviderId')
-
-            if [ "$provider_id" = "null" ] || [ -z "$provider_id" ]; then
-                log_info "Provider found without ID - checking next provider"
-                continue
-            fi
-
-            jq --argjson provider "$provider" '.results.identity_center.identity_providers += [$provider]' "$OUTPUT_JSON" > "$_FETCHER_TMP_JSON" && mv "$_FETCHER_TMP_JSON" "$OUTPUT_JSON"
-        done
 
         # Get Permission Sets for this instance
         permission_sets=$(aws sso-admin list-permission-sets --instance-arn "$instance_arn" --query 'PermissionSets[*]' --output json 2>/dev/null)
