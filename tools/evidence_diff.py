@@ -19,6 +19,7 @@ Usage: python tools/evidence_diff.py --base origin/main datadog/agent_hosts data
 Fakes: Datadog (tools/evidence_diff_datadog.py) and Azure Resource Manager (tools/evidence_diff_azure.py);
 each lists its scenarios. A fake may also name opt-in scenarios that run only with --scenario (Azure's
 `sandbox`, a read-only run against a real subscription), env vars passed through to it, and keys to mask.
+A sandbox run's output can name real resources: keep it out of PR descriptions and comments (the repo is public).
 
 What it can't see:
 - `.env`: every run sets PYTHON_DOTENV_DISABLED, so a change to how `.env` is found
