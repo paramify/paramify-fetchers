@@ -69,8 +69,8 @@ The smoke job compares `paramify run`, `validate`, `upload --dry-run`,
 `tests/goldens/cli/`. After an intended output
 change, run `python tools/cli_goldens.py --update`.
 
-When you refactor or fix a Datadog fetcher, show what the change does to its
-evidence with `tools/evidence_diff.py`. It runs the fetcher at a base ref and in
+When you refactor or fix a Datadog or Azure fetcher, show what the change does
+to its evidence with `tools/evidence_diff.py`. It runs the fetcher at a base ref and in
 your working tree against the same fake API, scenario by scenario, and prints
 each change to the evidence, the exit code and the status file:
 
@@ -82,7 +82,11 @@ A refactor should print `same evidence, same exit` for every run; a fix should
 print only the changes it means to make. `NOT COUNTED` means a run didn't really
 run (it crashed, made a request the fake doesn't serve, or the fetcher name is
 at neither ref), so it proves nothing. The tool exits 0 only when every run is
-counted and unchanged. Only Datadog has a fake so far.
+counted and unchanged. The Datadog and Azure fakes each list their scenarios;
+`--scenario <name>` runs only the ones you name. The Azure fake needs the
+`azure` extra (`pip install -e '.[azure]'`) and refuses to run without it.
+Azure's `sandbox` scenario reads a real subscription; never paste its output
+into a PR, since it can name real resources.
 
 ### Test shards on a pull request
 
