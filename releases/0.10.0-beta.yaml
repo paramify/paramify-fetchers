@@ -51,8 +51,7 @@ fetchers:
   note: New. SQL Server Always On replica sync health, from the per-node CSV files in S3 (AOAG_S3_PATHS)
 - name: aws_cloudtrail_configuration
   version: 0.1.1
-  note: reads trails whose home region is not the run's region
-  draft: true
+  note: Reads trails whose home region is not the run's region
 - name: aws_codecommit_repositories
   version: 0.1.0
   note: New (beta). Every CodeCommit repository in the region, with its default branch, clone URLs and KMS key
