@@ -175,6 +175,12 @@ class ResourceScope:
             self._index = TagIndex()
         return self._index
 
+    def seed_tag_index(self, subscription_id: str, rows: list) -> None:
+        """Hand the tag index a subscription's Resources rows already read, so it doesn't read them again; only when a
+        tag: pattern or an inclusion can ask it."""
+        if self._containers:
+            self._tag_index().seed(subscription_id, rows)
+
     def _tags(self, resource_id: Optional[str], record_tags: Any) -> Any:
         """The resource's own tags (a child the index doesn't hold takes its parent's), else the record's; NOT_FOUND
         when a readable index doesn't hold it, None when its subscription can't be read or parsed."""
