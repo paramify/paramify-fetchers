@@ -1,5 +1,5 @@
 name: istio_mesh_security
-version: 0.3.0
+version: 0.3.1
 description: >-
   Shows how an Istio mesh is secured: mTLS policy and weaker overrides, default-deny authorization, plaintext or weak-TLS ingress, TLS turned off by destination rules, egress policy and certificates.
 category: istio
@@ -21,7 +21,9 @@ config_schema:
     default: false
     env: ISTIO_EVALUATE_INGRESS_ISOLATION
     description: >-
-      Opt in to combined Kubernetes and Istio ingress isolation evidence. Requires cluster-wide list on pods and
+      Opt in to combined Kubernetes and Istio ingress isolation evidence. Waypoint detection additionally reads
+      Gateway API Gateways, Services, Deployments and ReplicaSets cluster-wide when waypoint evidence is present.
+      Requires cluster-wide list on pods and
       networkpolicies.networking.k8s.io in addition to the regular mesh reads.
   port_exceptions:
     type: string
@@ -49,11 +51,12 @@ evidence_set:
   instructions: |
     Script: istio/mesh_security/fetcher.py
 
-    Access: A Kubernetes identity, through a kubeconfig or the in-cluster service account, with a ClusterRole allowing list on namespaces, on peerauthentications and authorizationpolicies (security.istio.io), and on gateways, virtualservices and destinationrules (networking.istio.io); and a Role in the control-plane namespace allowing get on the mesh config ConfigMap (istio, or istio-<revision>) and istio-ca-root-cert and list on deployments. Set evaluate_ingress_isolation: true to collect combined ingress isolation; add only cluster-wide list on pods and networkpolicies.networking.k8s.io. This fetcher reads no secrets and writes nothing to the cluster. On AKS with Microsoft Entra ID, the kubeconfig can sign in through kubelogin.
+    Access: A Kubernetes identity, through a kubeconfig or the in-cluster service account, with a ClusterRole allowing list on namespaces, on peerauthentications and authorizationpolicies (security.istio.io), and on gateways, virtualservices and destinationrules (networking.istio.io); and a Role in the control-plane namespace allowing get on the mesh config ConfigMap (istio, or istio-<revision>) and istio-ca-root-cert and list on deployments. Set evaluate_ingress_isolation: true to collect combined ingress isolation; add cluster-wide list on pods and networkpolicies.networking.k8s.io. When a waypoint is detected, also grant cluster-wide list on services, deployments.apps, replicasets.apps, and gateways.gateway.networking.k8s.io. This fetcher reads no secrets and writes nothing to the cluster. On AKS with Microsoft Entra ID, the kubeconfig can sign in through kubelogin.
 
     Commands Executed:
     - GET /api/v1/pods — with combined isolation enabled; only the pod identity and coverage findings go into the evidence
     - GET /apis/networking.k8s.io/v1/networkpolicies — with combined isolation enabled; evidence includes broad policy names
+    - GET /apis/gateway.networking.k8s.io/v1/gateways, /api/v1/services, /apis/apps/v1/deployments, /apis/apps/v1/replicasets — with waypoint evidence present, verify Gateway and Service binding and deployment ownership
     - GET /api/v1/namespaces — every namespace and whether it is in the mesh (ambient mode, or sidecar injection on), page by page
     - GET /apis/security.istio.io/v1/peerauthentications — mTLS mode mesh-wide, per namespace, per workload and per port
     - GET /apis/security.istio.io/v1/authorizationpolicies — default-deny (allow nothing) policies, allow-all rules and deny policies

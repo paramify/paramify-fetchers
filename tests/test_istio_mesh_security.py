@@ -572,3 +572,131 @@ def test_combined_collection_qualifies_scoped_rules_without_a_legacy_allow_nothi
     assert evidence["summary"]["namespaces_in_mesh_without_default_deny"] == ["app"]
     assert evidence["summary"]["namespaces_in_mesh_without_combined_default_deny"] == []
     assert evidence["summary"]["combined_ingress_default_deny_verified"] is True
+
+
+def _wp_object(name, spec, *, uid=None, owner=None, labels=None, **extra):
+    item = _obj(name, spec, **extra)
+    if uid:
+        item["metadata"]["uid"] = uid
+    if owner:
+        group, kind, ref = owner
+        item["metadata"]["ownerReferences"] = [
+            {"apiVersion": f"{group}/v1", "kind": kind, "name": ref, "uid": ref,
+             "controller": kind != "Gateway"},
+        ]
+    if labels:
+        item["metadata"]["labels"] = labels
+    return item
+
+
+def _wp_fixture():
+    group = im.GATEWAY_GROUP
+    labels = {f"{group}/gateway-name": "waypoint", f"{group}/gateway-class-name": "istio-waypoint"}
+    def ready(*types):
+        return [{"type": name, "status": "True", "observedGeneration": 1} for name in types]
+
+    waypoint = _wp_object("waypoint", {"gatewayClassName": "istio-waypoint",
+                                       "listeners": [{"name": "mesh", "protocol": "HBONE", "port": 15008}]},
+                          uid="gateway", status={"conditions": ready("Accepted", "Programmed"),
+                                                "listeners": [{"name": "mesh", "conditions": ready("Programmed", "ResolvedRefs")}]})
+    waypoint["metadata"]["generation"] = 1
+    dep = _wp_object("waypoint", {"template": {"spec": {"serviceAccountName": "wp"}}}, uid="deployment",
+                     owner=(group, "Gateway", "gateway"), status={"observedGeneration": 1})
+    dep["metadata"]["generation"] = 1
+    work = _wp_object("wp", {"serviceAccountName": "wp", "containers": [{"name": "istio-proxy"}]},
+                      labels=labels, owner=("apps", "ReplicaSet", "replicaset"),
+                      status={"phase": "Running", "conditions": ready("Ready")})
+    replica = _wp_object("wp", {}, uid="replicaset", owner=("apps", "Deployment", "deployment"))
+    service = _wp_object("waypoint", {"selector": labels, "ports": [{"port": 15008}]}, labels=labels,
+                         owner=(group, "Gateway", "gateway"))
+    bound = _wp_object("app", {"selector": {"app": "app"}}, labels={"istio.io/use-waypoint": "waypoint"})
+    ref = {"group": group, "kind": "Gateway", "name": "waypoint"}
+    return work, ref, {"gateways": [waypoint], "services": [service, bound],
+                       "deployments": [dep], "replicasets": [replica]}
+
+
+@pytest.mark.parametrize("case", ["ready", "unbound", "stale", "unready", "spoofed", "wrong-service-owner",
+                                  "wrong-deployment-owner", "dry-run", "namespace-only", "broad", "legacy-broad"])
+def test_waypoint_requires_current_gateway_ownership_binding_and_exact_enforced_identity(case):
+    pod, ref, inputs = _wp_fixture()
+    rules = [{"from": [{"source": {"serviceAccounts": ["client/web"]}}]}]
+    allow = _mesh(rules, targetRefs=[ref])
+    policies = [allow]
+    if case == "unbound":
+        inputs["services"].pop()
+    elif case == "stale":
+        inputs["gateways"][0]["metadata"]["generation"] += 1
+    elif case == "unready":
+        pod["status"]["conditions"] = []
+    elif case == "spoofed":
+        pod["metadata"].pop("ownerReferences")
+    elif case == "wrong-service-owner":
+        inputs["services"][0]["metadata"]["ownerReferences"][0]["uid"] = "old"
+    elif case == "wrong-deployment-owner":
+        inputs["deployments"][0]["metadata"]["ownerReferences"][0]["uid"] = "old"
+    elif case == "dry-run":
+        allow["metadata"]["annotations"]["istio.io/dry-run"] = "true"
+    elif case == "namespace-only":
+        rules[0]["from"][0]["source"] = {"namespaces": ["client"]}
+    elif case == "broad":
+        rules[0].pop("from")
+    elif case == "legacy-broad":
+        policies.append(_mesh([{}], name="legacy", selector={"matchLabels": {f"{im.GATEWAY_GROUP}/gateway-name": "waypoint"}}))
+    rows, _, broad = im.assess_ingress(["app"], [pod], [_network()], policies, ROOT, waypoint_resources=inputs)
+    assert (not rows[0]["gaps"]) == (case == "ready")
+    if case in {"namespace-only", "broad", "legacy-broad"}:
+        assert "unrestricted_istio_source" in rows[0]["gaps"][0]["reasons"]
+        assert broad
+
+
+@pytest.mark.parametrize("case", ["scoped", "wrong-port", "no-deny", "dry-run", "wide-deny-exemption",
+                                  "broad-kube", "named-broad-kube", "broad-other-port", "matched-mesh-identity"])
+def test_no_principal_allow_is_evaluated_at_the_actual_webhook_port(case):
+    source = {"notPrincipals": ["*"]} if case != "matched-mesh-identity" else {"notPrincipals": ["cluster.local/ns/x/sa/y"]}
+    to = [{"operation": {"ports": ["10250"]}}]
+    allow = _mesh([{"from": [{"source": source}], "to": to}])
+    deny = _mesh([{"from": [{"source": {"principals": ["*"],
+                                       "notPrincipals": ["cluster.local/ns/monitoring/sa/metrics"]}}],
+                   "to": [{"operation": {"ports": ["9999" if case == "wrong-port" else "10250"]}}]}],
+                 action="DENY", name="deny")
+    if case == "dry-run":
+        deny["metadata"]["annotations"]["istio.io/dry-run"] = "true"
+    if case == "wide-deny-exemption":
+        deny["spec"]["rules"][0]["from"][0]["source"]["notPrincipals"] = ["*"]
+    webhook_peers = [{"namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "control-plane"}},
+                      "podSelector": {"matchLabels": {"app": "api-tunnel"}}}]
+    policies = [
+        _network([{"from": webhook_peers, "ports": [{"port": 10250}, {"port": 15008}]}], name="callback"),
+        _network([{"from": [{"ipBlock": {"cidr": "169.254.7.127/32"}}]}], name="health"),
+    ]
+    if case in ("broad-kube", "named-broad-kube", "broad-other-port"):
+        port = {"broad-kube": 10250, "named-broad-kube": "unknown", "broad-other-port": 443}[case]
+        policies.append(_network([{"ports": [{"port": port}]}], name="broad"))
+    rows, _, broad = im.assess_ingress(["app"], [_ambient_pod()], policies,
+                                      [allow] if case == "no-deny" else [allow, deny], ROOT)
+    qualified = case in ("scoped", "broad-other-port")
+    assert (not rows[0]["gaps"]) == qualified
+    assert broad == ([] if qualified else ["app/mesh"])
+    assert rows[0].get("identityless_istio_ingress") == (
+        [{"pod": "pod", "policy": "app/mesh", "ports": ["10250"]}] if qualified else None
+    )
+
+
+def test_failed_waypoint_resource_reads_leave_combined_assessment_unknown(monkeypatch):
+    pod, ref, _ = _wp_fixture()
+    reader, _ = _reader()
+    original = reader.custom_list
+    monkeypatch.setattr(reader, "pods", lambda: [pod])
+    monkeypatch.setattr(reader, "custom_list", lambda group, name: [_mesh(targetRefs=[ref])]
+                        if name == "authorizationpolicies" else original(group, name))
+
+    def forbidden():
+        def fail():
+            raise ApiError(403)
+
+        return reader._call("gateway-api gateways", fail)
+
+    monkeypatch.setattr(reader, "waypoint_resources", forbidden)
+    evidence = im.collect(reader, now=NOW, evaluate_ingress_isolation=True)
+    assert evidence["summary"]["combined_ingress_default_deny_verified"] is None
+    assert reader.api_failures[0]["message"] == "needs: list gateways.gateway.networking.k8s.io (cluster-wide)"

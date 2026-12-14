@@ -26,7 +26,7 @@ from dotenv import load_dotenv
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parents[1] / "_lib"))
 from fetcher_status import report_failure  # noqa: E402
-from istio_ingress_isolation import assess_ingress, dry_run  # noqa: E402
+from istio_ingress_isolation import GATEWAY_GROUP, assess_ingress, dry_run, needs_waypoint_reads  # noqa: E402
 from istio_port_exceptions import matches_port, parse_ports  # noqa: E402
 
 NAME = "istio_mesh_security"
@@ -50,6 +50,10 @@ CODES = {401: "auth_failed", 403: "not_authorized"}
 NEEDS = {
     "namespaces": "list namespaces (cluster-wide)",
     "pods": "list pods (cluster-wide)",
+    "services": "list services (cluster-wide)",
+    "gateway-api gateways": "list gateways.gateway.networking.k8s.io (cluster-wide)",
+    "waypoint deployments": "list deployments.apps (cluster-wide)",
+    "waypoint replicasets": "list replicasets.apps (cluster-wide)",
     "networkpolicies": "list networkpolicies.networking.k8s.io (cluster-wide)",
     "peerauthentications": "list peerauthentications.security.istio.io (cluster-wide)",
     "authorizationpolicies": "list authorizationpolicies.security.istio.io (cluster-wide)",
@@ -434,6 +438,17 @@ class MeshReader:
         return self._pages(plural, lambda t: self.custom.list_cluster_custom_object(
             group, "v1", plural, limit=PAGE, _continue=t, _request_timeout=REQUEST_TIMEOUT))
 
+    def waypoint_resources(self):
+        resources = {"gateways": self._pages("gateway-api gateways", lambda t: self.custom.list_cluster_custom_object(
+            GATEWAY_GROUP, "v1", "gateways", limit=PAGE, _continue=t, _request_timeout=REQUEST_TIMEOUT))}
+        for key, operation, method, client in (
+                ("services", "services", self.core.list_service_for_all_namespaces, self.core),
+                ("deployments", "waypoint deployments", self.apps.list_deployment_for_all_namespaces, self.apps),
+                ("replicasets", "waypoint replicasets", self.apps.list_replica_set_for_all_namespaces, self.apps)):
+            resources[key] = self._pages(operation, lambda t: client.api_client.sanitize_for_serialization(
+                method(limit=PAGE, _continue=t, _request_timeout=REQUEST_TIMEOUT)))
+        return resources if all(items is not None for items in resources.values()) else None
+
     def configmap(self, operation: str, name: str, namespace: str) -> Optional[Dict[str, Any]]:
         ser = self.core.api_client.sanitize_for_serialization
         return self._call(operation, lambda: ser(self.core.read_namespaced_config_map(name, namespace,
@@ -486,8 +501,12 @@ def collect(reader: MeshReader, control_plane: str = ISTIO_SYSTEM, mesh_configma
                 and (mesh is not None or root_setting):
             scoped_names = [n["metadata"]["name"] for n in data["namespaces"]
                             if n["metadata"]["name"] not in SYSTEM_NAMESPACES | {root, control_plane} and in_mesh(n)]
-            combined = reader.parse("combined ingress isolation", lambda: assess_ingress(
-                scoped_names, pods, network_policies, data["authorizationpolicies"], root))
+            policies = data["authorizationpolicies"]
+            waypoints = needs_waypoint_reads(pods, policies)
+            resources = reader.waypoint_resources() if waypoints else None
+            combined = None if waypoints and resources is None else reader.parse(
+                "combined ingress isolation", lambda: assess_ingress(
+                    scoped_names, pods, network_policies, policies, root, waypoint_resources=resources))
             if combined is not None:
                 rows, broad_kube, broad_istio = combined
                 gaps = [row["namespace"] for row in rows if row["gaps"]]
