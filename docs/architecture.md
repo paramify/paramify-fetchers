@@ -38,6 +38,7 @@ The `metadata` block holds:
 - the status and the exit code
 - the `evidence_set` identity
 - a `stderr_tail`, but only for a failed run
+- the code stamp: which code ran (`code_commit`, `code_local_commits`, `code_dirty`, and `code_tag` on a release)
 
 Here is a finished evidence file from an AWS VPC segmentation run, shortened:
 
@@ -53,6 +54,9 @@ Here is a finished evidence file from an AWS VPC segmentation run, shortened:
     "collected_at": "2026-06-16T16:00:14Z",
     "status": "success",
     "exit_code": 0,
+    "code_commit": "a453d92e6c870b2ad6e1488a7535ffe82adc83a4",
+    "code_local_commits": 0,
+    "code_dirty": false,
     "evidence_set": {
       "reference_id": "EVD-VPC-SEGMENTATION",
       "name": "VPC Network Segmentation",

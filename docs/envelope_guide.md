@@ -48,6 +48,7 @@ The keys worth checking:
 | `evidence_set` | The Paramify evidence set it uploads to |
 | `inputs` | On a [comparator](comparators_guide.md#6-read-the-verdicts) only: the files from this run it compared |
 | `config_patterns` | Only when the fetcher received a [pattern list](config_injection_guide.md#5-leave-resources-out-of-scope): each pattern, its reason, and whether the entry, the platform, the field's default or an `${env:VAR}` reference (`env`) set it |
+| `code_commit`, `code_local_commits`, `code_dirty` | Which code ran: the newest commit under it that is on [github.com/paramify/paramify-fetchers](https://github.com/paramify/paramify-fetchers), how many local commits on top touch `fetchers/`, `comparators/` or `framework/`, and whether those folders held uncommitted or untracked files. `code_tag` is added when the run was exactly a release. The artifact's note carries the same as `code=<commit>[+N][-dirty]`. Each is `unknown` when the runner can't tell |
 | `config_patterns_unread` | Only when a pattern list's [`${env:VAR}` reference](config_injection_guide.md#6-keep-identifying-values-out-of-the-manifest) held no patterns: per field, `unset`, `empty` or `none` (no patterns on purpose). The fetcher got an empty list |
 
 ## 3. Spot a failed collection
@@ -102,6 +103,7 @@ envelope from step 2, because that's what the uploader sends by default
 | Upload says `missing/incomplete evidence_set` | The fetcher's `fetcher.yaml` has no `evidence_set` block. Add one ([`fetcher.yaml` setup](authoring_fetcher_guide.md#2-fill-in-fetcheryaml)). |
 | Upload says `not envelope-wrapped`, or the file shows `enveloped: False` | The file predates the envelope or wasn't written by the runner. Collect it again. |
 | Runner logs `cannot read as JSON` or `cannot serialize as JSON` | Check the fetcher's output and manifest target values. `NaN`, `Infinity` and `-Infinity` are not JSON numbers. The runner preserves the original file and skips wrapping it; it does not replace the value with zero or null. Other files continue through the existing per-file handling. Fix the producer or target configuration and collect again. |
+| `paramify run` prints `code stamp unknown: …`, and the `code_*` keys say `unknown` | The runner couldn't tell which code ran; the note says why. No `.git`: a container built without `PARAMIFY_CODE_STAMP`, or a copy of the code. No remote points at `github.com/paramify/paramify-fetchers`: add one ([private copies](private_mirror_guide.md) call it `upstream`) and fetch. |
 | `Got unexpected extra argument(s)` on a `run-*` path | The glob matched more than one run. Name the run directory. |
 
 **More detail:** [the schema](../framework/schemas/envelope_schema.json) ·

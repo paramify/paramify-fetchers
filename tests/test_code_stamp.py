@@ -1,0 +1,350 @@
+"""The code stamp's values, from real temp git repos: framework/code_stamp.py.
+
+No fetch: a remote is its URL plus refs/remotes/<name>/* set by hand, which is all the stamp reads.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from framework import code_stamp
+from framework.code_stamp import ENV_VAR, UNKNOWN, CodeStamp, note_token, stamp
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+PUBLIC = "https://github.com/paramify/paramify-fetchers.git"
+PRIVATE = "git@github.com:someorg/fetchers-mirror.git"
+# Isolated from the developer's git config (signing, hooks, default branch).
+GIT_ENV = {
+    **{k: v for k, v in os.environ.items() if not k.startswith("GIT_")},
+    "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1",
+    "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
+    "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com",
+}
+
+
+def git(repo: Path, *args: str) -> str:
+    return subprocess.run(["git", "-C", str(repo), *args], env=GIT_ENV, check=True,
+                          capture_output=True, text=True).stdout.strip()
+
+
+def commit(repo: Path, path: str, text: str = "x") -> str:
+    f = repo / path
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(f.read_text() + text if f.exists() else text)
+    git(repo, "add", path)
+    git(repo, "commit", "-qm", f"change {path}")
+    return git(repo, "rev-parse", "HEAD")
+
+
+@pytest.fixture(scope="module")
+def _template(tmp_path_factory) -> Path:
+    r = tmp_path_factory.mktemp("template") / "repo"
+    r.mkdir()
+    git(r, "init", "-q", "-b", "main")
+    for path in ("fetchers/cat/f/fetcher.py", "framework/api.py", "comparators/c/fetcher.py", "manifest.yaml"):
+        commit(r, path)
+    git(r, "remote", "add", "origin", PUBLIC)
+    publish(r, "origin", "main")
+    git(r, "branch", "-q", "--set-upstream-to=origin/main")
+    return r
+
+
+@pytest.fixture
+def repo(_template, tmp_path) -> Path:
+    """A clone on main whose origin is the public repo, level with origin/main."""
+    r = tmp_path / "repo"
+    shutil.copytree(_template, r, symlinks=True)
+    return r
+
+
+def publish(repo: Path, remote: str, branch: str, rev: str = "HEAD") -> None:
+    git(repo, "update-ref", f"refs/remotes/{remote}/{branch}", rev)
+
+
+def fields(repo: Path) -> dict:
+    s = stamp(repo)
+    assert s.reason is None, s.reason
+    return s.fields()
+
+
+# --------------------------------------------------------------------------- #
+# From git
+# --------------------------------------------------------------------------- #
+
+def test_a_clean_clone_stamps_head(repo):
+    assert fields(repo) == {"code_commit": git(repo, "rev-parse", "HEAD"), "code_local_commits": 0, "code_dirty": False}
+
+
+def test_an_edited_tracked_file_is_dirty(repo):
+    (repo / "framework" / "api.py").write_text("edited")
+    assert fields(repo)["code_dirty"] is True
+
+
+def test_a_staged_change_is_dirty(repo):
+    (repo / "fetchers" / "cat" / "f" / "fetcher.py").write_text("staged")
+    git(repo, "add", "-A")
+    assert fields(repo)["code_dirty"] is True
+
+
+@pytest.mark.parametrize("path", ["fetchers/cat/new/fetcher.py", "fetchers/_shared/helper.py",
+                                  "comparators/new/fetcher.py", "framework/new.py"])
+def test_an_untracked_file_under_the_code_paths_is_dirty(repo, path):
+    (repo / path).parent.mkdir(parents=True, exist_ok=True)
+    (repo / path).write_text("new")
+    assert fields(repo)["code_dirty"] is True
+
+
+def test_an_edited_comparator_is_dirty(repo):
+    (repo / "comparators" / "c" / "fetcher.py").write_text("edited")
+    assert fields(repo)["code_dirty"] is True
+
+
+def test_an_ignored_file_is_not_dirty(repo):
+    commit(repo, ".gitignore", "fetchers/demo/*\n")
+    publish(repo, "origin", "main")
+    (repo / "fetchers" / "demo").mkdir()
+    (repo / "fetchers" / "demo" / "local.py").write_text("ignored")
+    assert fields(repo)["code_dirty"] is False
+
+
+def test_changes_outside_the_code_paths_are_not_dirty(repo):
+    (repo / "manifest.yaml").write_text("edited")
+    (repo / "docs").mkdir()
+    (repo / "docs" / "notes.md").write_text("new")
+    (repo / ".env").write_text("X=1")
+    assert fields(repo)["code_dirty"] is False
+
+
+def test_local_commits_count_only_the_code_paths(repo):
+    base = git(repo, "rev-parse", "HEAD")
+    commit(repo, "fetchers/cat/f/fetcher.py")
+    commit(repo, "manifest.yaml")
+    commit(repo, "comparators/c/fetcher.py")
+    commit(repo, "framework/api.py")
+    assert fields(repo) == {"code_commit": base, "code_local_commits": 3, "code_dirty": False}
+
+
+def test_local_commits_outside_the_code_paths_count_zero_but_keep_the_public_base(repo):
+    base = git(repo, "rev-parse", "HEAD")
+    commit(repo, "manifest.yaml")
+    assert fields(repo) == {"code_commit": base, "code_local_commits": 0, "code_dirty": False}
+
+
+def test_a_detached_head_with_no_upstream_uses_the_public_main(repo):
+    base = git(repo, "rev-parse", "HEAD")
+    commit(repo, "fetchers/cat/f/fetcher.py")
+    git(repo, "checkout", "-q", "--detach")
+    assert fields(repo) == {"code_commit": base, "code_local_commits": 1, "code_dirty": False}
+
+
+def test_a_branch_without_upstream_uses_the_public_main(repo):
+    base = git(repo, "rev-parse", "HEAD")
+    git(repo, "checkout", "-q", "-b", "local-work")
+    commit(repo, "framework/api.py")
+    assert fields(repo)["code_commit"] == base
+
+
+def test_a_tracked_branch_on_the_public_repo_is_the_base(repo):
+    git(repo, "checkout", "-q", "-b", "feature")
+    pushed = commit(repo, "fetchers/cat/f/fetcher.py")
+    publish(repo, "origin", "feature")
+    git(repo, "branch", "-q", "--set-upstream-to=origin/feature")
+    commit(repo, "fetchers/cat/f/fetcher.py")
+    assert fields(repo) == {"code_commit": pushed, "code_local_commits": 1, "code_dirty": False}
+
+
+def test_a_private_mirror_stamps_the_public_base_and_counts_its_own_commits(repo):
+    public_base = git(repo, "rev-parse", "HEAD")
+    git(repo, "remote", "rename", "origin", "upstream")
+    git(repo, "remote", "add", "origin", PRIVATE)
+    private = [commit(repo, "fetchers/cat/f/fetcher.py"), commit(repo, "fetchers/client/x/fetcher.py")]
+    publish(repo, "origin", "main")
+    git(repo, "branch", "-q", "--set-upstream-to=origin/main")
+
+    s = stamp(repo)
+    assert s.fields() == {"code_commit": public_base, "code_local_commits": 2, "code_dirty": False}
+    written = json.dumps(s.fields())
+    assert not any(sha in written for sha in private), "a private commit reached the stamp"
+    assert "someorg" not in written and "main" not in written
+
+
+def test_a_mirror_ahead_of_the_last_fetch_counts_unfetched_public_commits_as_local(repo):
+    """Local refs as of the last fetch: erring safe means a newer public commit still counts."""
+    base = git(repo, "rev-parse", "HEAD")
+    commit(repo, "framework/api.py")
+    assert fields(repo) == {"code_commit": base, "code_local_commits": 1, "code_dirty": False}
+
+
+@pytest.mark.parametrize("url", [PRIVATE, "https://github.com/paramify/paramify-fetchers-private.git",
+                                 "https://gitlab.com/paramify/paramify-fetchers.git"])
+def test_no_public_remote_is_unknown(repo, url):
+    git(repo, "remote", "set-url", "origin", url)
+    s = stamp(repo)
+    assert s.fields() == {"code_commit": UNKNOWN, "code_local_commits": UNKNOWN, "code_dirty": UNKNOWN}
+    assert s.note == "code stamp unknown: no remote is github.com/paramify/paramify-fetchers"
+
+
+@pytest.mark.parametrize("url", [PUBLIC, "https://github.com/paramify/paramify-fetchers",
+                                 "git@github.com:paramify/paramify-fetchers.git",
+                                 "ssh://git@github.com/Paramify/Paramify-Fetchers.git"])
+def test_public_remote_url_forms(repo, url):
+    git(repo, "remote", "set-url", "origin", url)
+    assert fields(repo)["code_commit"] == git(repo, "rev-parse", "HEAD")
+
+
+def test_a_public_remote_never_fetched_is_unknown(repo):
+    git(repo, "update-ref", "-d", "refs/remotes/origin/main")
+    git(repo, "branch", "-q", "--unset-upstream")
+    assert stamp(repo).note == "code stamp unknown: HEAD shares no fetched history with the public repo"
+
+
+def test_history_unrelated_to_the_public_main_is_unknown(repo):
+    """What a shallow clone cut above the public main looks like: no merge-base."""
+    git(repo, "checkout", "-q", "--orphan", "other")
+    commit(repo, "framework/api.py", "other")
+    assert not stamp(repo).known
+
+
+def test_a_release_tag_at_head_is_recorded(repo):
+    git(repo, "tag", "v0.9.0-beta")
+    assert fields(repo)["code_tag"] == "v0.9.0-beta"
+
+
+def test_a_mirror_tag_drops_its_prefix_and_other_tags_are_ignored(repo):
+    git(repo, "tag", "paramify/v0.10.0-beta")
+    git(repo, "tag", "client-build-7")
+    assert fields(repo)["code_tag"] == "v0.10.0-beta"
+
+
+def test_the_newest_of_two_release_tags_wins(repo):
+    git(repo, "tag", "v0.9.0")
+    git(repo, "tag", "v0.10.0-beta")
+    assert fields(repo)["code_tag"] == "v0.10.0-beta"
+
+
+def test_no_tag_once_there_are_local_commits(repo):
+    git(repo, "tag", "v0.9.0-beta")
+    commit(repo, "manifest.yaml")
+    git(repo, "tag", "v9.9.9")
+    assert "code_tag" not in fields(repo)
+
+
+def test_a_worktree_whose_git_is_a_file(repo, tmp_path):
+    wt = tmp_path / "wt"
+    git(repo, "worktree", "add", "-q", "--detach", str(wt))
+    assert (wt / ".git").is_file()
+    assert fields(wt)["code_commit"] == git(repo, "rev-parse", "HEAD")
+
+
+def test_a_git_dir_in_the_environment_is_ignored(repo, tmp_path, monkeypatch):
+    other = tmp_path / "other"
+    other.mkdir()
+    git(other, "init", "-q")
+    monkeypatch.setenv("GIT_DIR", str(other / ".git"))
+    assert fields(repo)["code_commit"] == git(repo, "rev-parse", "HEAD")
+
+
+def test_git_never_writes_the_index(repo):
+    index = repo / ".git" / "index"
+    before = index.stat().st_mtime_ns
+    (repo / "framework" / "api.py").touch()
+    stamp(repo)
+    assert index.stat().st_mtime_ns == before
+
+
+# --------------------------------------------------------------------------- #
+# Without git
+# --------------------------------------------------------------------------- #
+
+def test_no_git_and_no_stamp_variable_is_unknown(tmp_path, monkeypatch):
+    monkeypatch.delenv(ENV_VAR, raising=False)
+    s = stamp(tmp_path)
+    assert s.fields() == {"code_commit": UNKNOWN, "code_local_commits": UNKNOWN, "code_dirty": UNKNOWN}
+    assert s.note == f"code stamp unknown: no .git and no {ENV_VAR}"
+    assert s.record()["reason"] == f"no .git and no {ENV_VAR}"
+
+
+def test_no_git_binary_is_unknown(repo, monkeypatch):
+    monkeypatch.setattr(code_stamp.shutil, "which", lambda name: None)
+    monkeypatch.setenv(ENV_VAR, json.dumps(CodeStamp("a" * 40, 0, False).fields()))
+    assert stamp(repo).note == "code stamp unknown: git is not on PATH"
+
+
+def test_a_broken_git_dir_is_unknown_not_an_error(tmp_path):
+    (tmp_path / ".git").write_text("gitdir: /nowhere\n")
+    assert stamp(tmp_path).note == "code stamp unknown: git status failed"
+
+
+def test_a_slow_git_is_unknown(repo, monkeypatch):
+    def slow(*args, **kwargs):
+        raise subprocess.TimeoutExpired(args[0], 5)
+    monkeypatch.setattr(code_stamp.subprocess, "run", slow)
+    assert stamp(repo).note == "code stamp unknown: git took over 5s"
+
+
+def test_any_other_failure_is_unknown(repo, monkeypatch):
+    monkeypatch.setattr(code_stamp, "_from_git", lambda root, git: 1 / 0)
+    assert stamp(repo).note == "code stamp unknown: git could not be read (ZeroDivisionError)"
+
+
+def test_the_image_stamp_is_read_without_a_git_dir(tmp_path, monkeypatch):
+    baked = {"code_commit": "b" * 40, "code_local_commits": 2, "code_dirty": True, "code_tag": "v0.9.0"}
+    monkeypatch.setenv(ENV_VAR, json.dumps(baked))
+    assert stamp(tmp_path).fields() == baked
+
+
+def test_the_stamp_variable_never_overrides_git(repo, monkeypatch):
+    monkeypatch.setenv(ENV_VAR, json.dumps({"code_commit": "b" * 40, "code_local_commits": 0, "code_dirty": False}))
+    assert fields(repo)["code_commit"] == git(repo, "rev-parse", "HEAD")
+
+
+@pytest.mark.parametrize("raw, why", [
+    ("not json", "Expecting value"),
+    ("[]", "not a JSON object"),
+    ('{"code_commit": "abc"}', "code_commit is not a 40-hex commit"),
+    ('{"code_commit": "' + "a" * 40 + '", "code_local_commits": -1, "code_dirty": false}', "not a count"),
+    ('{"code_commit": "' + "a" * 40 + '", "code_local_commits": true, "code_dirty": false}', "not a count"),
+    ('{"code_commit": "' + "a" * 40 + '", "code_local_commits": 0, "code_dirty": "no"}', "not a boolean"),
+    ('{"code_commit": "' + "a" * 40 + '", "code_local_commits": 0, "code_dirty": false, "code_tag": "x"}',
+     "not a release tag"),
+])
+def test_a_malformed_stamp_variable_is_unknown(tmp_path, monkeypatch, raw, why):
+    monkeypatch.setenv(ENV_VAR, raw)
+    s = stamp(tmp_path)
+    assert not s.known and s.reason.startswith(f"{ENV_VAR} is not a code stamp") and why in s.reason
+
+
+def test_an_image_built_without_a_known_stamp_is_unknown(tmp_path, monkeypatch):
+    monkeypatch.setenv(ENV_VAR, json.dumps(CodeStamp().fields()))
+    assert stamp(tmp_path).note == f"code stamp unknown: the image was built with an unknown {ENV_VAR}"
+
+
+# --------------------------------------------------------------------------- #
+# The note token and the build command
+# --------------------------------------------------------------------------- #
+
+@pytest.mark.parametrize("meta, token", [
+    ({"code_commit": "a" * 40, "code_local_commits": 0, "code_dirty": False}, "code=" + "a" * 40),
+    ({"code_commit": "a" * 40, "code_local_commits": 3, "code_dirty": False}, "code=" + "a" * 40 + "+3"),
+    ({"code_commit": "a" * 40, "code_local_commits": 3, "code_dirty": True}, "code=" + "a" * 40 + "+3-dirty"),
+    ({"code_commit": "a" * 40, "code_local_commits": 0, "code_dirty": True}, "code=" + "a" * 40 + "-dirty"),
+    ({"code_commit": UNKNOWN, "code_local_commits": UNKNOWN, "code_dirty": UNKNOWN}, "code=unknown"),
+    ({"fetcher_name": "from a run before the stamp"}, None),
+])
+def test_note_token(meta, token):
+    assert note_token(meta) == token
+
+
+def test_the_build_command_prints_the_stamp_as_json():
+    out = subprocess.run([sys.executable, "-I", str(REPO_ROOT / "framework" / "code_stamp.py")],
+                         capture_output=True, text=True, check=True)
+    printed = json.loads(out.stdout)
+    assert set(printed) >= {"code_commit", "code_local_commits", "code_dirty"}
+    assert ("warning: code stamp unknown" in out.stderr) == (printed["code_commit"] == UNKNOWN)
