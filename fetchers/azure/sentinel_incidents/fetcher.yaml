@@ -1,5 +1,5 @@
 name: azure_sentinel_incidents
-version: 0.4.1
+version: 0.4.2
 description: >-
   Shows each Sentinel workspace's recent and open incidents with their response
   timeline, entities and owner, plus monthly detection, acknowledgement and

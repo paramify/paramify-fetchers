@@ -1,5 +1,5 @@
 name: azure_sentinel_data_sources
-version: 0.5.0
+version: 0.5.1
 description: >-
   Shows which log sources and data connectors sent data to each Sentinel
   workspace in the ingestion window (14 days by default), with each

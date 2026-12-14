@@ -187,6 +187,24 @@ schemas and the `paramify` CLI — not the internal code.
   fetchers) are reported as not read, and the run fails, instead of counting zero. A page with an empty `value`
   array still counts as zero.
 
+- **The 28 Azure fetchers on `azure_rest.run_subscription` write evidence when `AZURE_TARGET_SUBSCRIPTION_ONLY` is
+  bad.** A value other than `true` or `false` (`yes`, `1`, an empty value), or `true` without `AZURE_SUBSCRIPTION_ID`,
+  ended the run with a traceback and no evidence file. The run now reads nothing, not even the ambient subscription
+  list, and writes the evidence file with empty `results` and `summary` and one `api_failures` entry, operation
+  `config AZURE_TARGET_SUBSCRIPTION_ONLY`. It exits 1 with code `bad_config`. A value set only in a `.env` file is
+  now checked too, and `true` there adds `results.read_scope` as it does from the environment. Good values collect
+  as before. Each goes up a patch version: `azure_aks_workload_security` 0.2.1, `azure_backup_vault_protection`
+  0.2.1, `azure_bastion_configuration` 0.3.1, `azure_endpoint_availability` 0.3.1, `azure_entra_dormant_identities`
+  0.3.1, `azure_entra_emergency_accounts` 0.2.1, `azure_entra_sign_in_logs` 0.4.1, `azure_firewall_configuration`
+  0.2.1, `azure_flexible_server_backups` 0.2.1, `azure_log_analytics_deletion_rights` 0.3.1,
+  `azure_log_analytics_query_audit` 0.3.1, `azure_log_storage_immutability` 0.3.1, `azure_monitor_fired_alerts`
+  0.3.1, `azure_network_traffic_activity` 0.1.1, `azure_pim_activations` 0.1.1, `azure_resource_locks` 0.2.1,
+  `azure_security_spend` 0.1.1, `azure_sentinel_analytics_rules` 0.6.1, `azure_sentinel_automation_rules` 0.3.1,
+  `azure_sentinel_data_sources` 0.5.1, `azure_sentinel_incidents` 0.4.2, `azure_sentinel_playbooks` 0.3.1,
+  `azure_service_availability` 0.2.1, `azure_service_health_advisories` 0.2.1, `azure_service_log_records` 0.3.1,
+  `azure_velero_backups` 0.3.1, `azure_waf_ddos_activity` 0.2.1 and `azure_zone_redundancy` 0.2.1. The Azure fake
+  (`tools/evidence_diff_azure.py`) gains the scenario `read_scope_no_subscription`.
+
 ## [0.9.0-beta] - 2026-12-04
 ### Breaking
 
