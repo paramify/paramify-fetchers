@@ -1,5 +1,5 @@
 name: okta_suspicious_activity_management
-version: 0.1.1
+version: 0.2.0
 description: FedRAMP KSI-IAM-SUS evidence. Collects suspicious activity management evidence from Okta.
 category: okta
 
