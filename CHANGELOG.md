@@ -98,6 +98,8 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **`aws_cloudtrail_configuration` 0.1.1 reads trails whose home region is not the run's region.** `list-trails` returns the trails of every region, but the fetcher looked each one up by name, which finds a trail only in its home region. Such a trail failed with `TrailNotFoundException`, was left out of the evidence, and made the run a partial failure. The fetcher now looks up each trail by its ARN, which works from any region. The output does not change.
+
 - **`GET /stacks` unwraps `{"stacks": [...]}`.** Paramify now returns stacks inside an object. The client still treated the body as a bare list, so `paramify upload`, `paramify stacks`, and any TUI/CLI path that resolves a stack failed immediately with `string indices must be integers, not 'str'` before any file was sent. A bare list response still works.
 
 - **`gitlab_significant_change_notifications` 0.1.2 and `github_significant_change_notifications` 0.2.1 leave planned dates blank instead of failing the run.** `planAndTimeline.plannedStart` and `planAndTimeline.plannedCompletion` are still parsed when the merge request or pull request has them, and a template placeholder is still omitted. Their absence no longer makes the notification incomplete under SCN-CSO-INF and no longer fails the run. The other SCN-CSO-INF fields still do.
