@@ -8,7 +8,7 @@ intake preset reads `ServiceResponse.data.Finding.*`. Send it with
 
 Output: `qualys_was_findings.json`. This is an API-built report: the pages are
 merged into one response, sorted by finding id, with `count` set to the total and
-`hasMoreRecords` set to `false`. Each `Finding` is kept as Qualys returned it.
+`hasMoreRecords` set to `false`. Each `Finding` keeps the values Qualys returned.
 
 ## Calls
 
