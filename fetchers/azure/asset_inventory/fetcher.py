@@ -142,6 +142,7 @@ def main() -> int:
     if collected is None:
         exclusions.mark_unread()
     else:
+        assert subscription_id  # collect() ran, so the subscription is known
         # The rows hold every tag and region a tag: pattern or an inclusion asks about, so the scope reads none again.
         exclusions.seed_tag_index(subscription_id, collected["rows"])
         records, excluded = exclusions.split(collected["records"], "resource", resource_id=lambda r: r["resource_id"])

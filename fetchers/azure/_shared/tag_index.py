@@ -104,14 +104,14 @@ class TagIndex:
         """Hold a subscription's Resources rows (id, tags, location) already read, so their lookups make no read. They
         hold no container, so a container's lookup still reads the whole subscription."""
         sub = subscription_of(f"/subscriptions/{subscription_id}")
-        if sub in self._subscriptions:
-            return  # already read (or failed): that answer stands
+        if not sub or sub in self._subscriptions:
+            return  # no subscription to hold, or already read (or failed): that answer stands
         self._subscriptions[sub] = dict(map(entry, rows))
         self._seeded.add(sub)
 
     def _entries_of(self, resource_id: Optional[str]) -> Optional[Dict[str, Entry]]:
         sub = subscription_of(resource_id)
-        if sub in self._seeded and CONTAINER.match(key(resource_id)):
+        if sub and sub in self._seeded and CONTAINER.match(key(resource_id)):
             self._seeded.discard(sub)
             del self._subscriptions[sub]
         return self.entries(sub)

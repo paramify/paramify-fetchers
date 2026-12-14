@@ -122,6 +122,13 @@ def test_seeding_keeps_an_earlier_read(reads):
     assert index.tags_of(VAULT) == {"boundary": "FedRAMP", "cost center": "Shared"} and len(reads) == 1
 
 
+def test_seeding_without_a_subscription_id_holds_nothing(reads):
+    index = TagIndex()
+    index.seed("", [dict(r) for r in RESOURCES])
+    assert index._subscriptions == {} and not index._seeded
+    assert index.tags_of(VAULT) == {"boundary": "FedRAMP", "cost center": "Shared"} and reads == [SUB_ID.lower()]
+
+
 def test_seeding_one_subscription_leaves_another_to_its_read(reads):
     index = seeded_index()
     other = "/subscriptions/11111111-1111-1111-1111-111111111111/resourceGroups/rg/providers/Microsoft.Web/sites/app"
