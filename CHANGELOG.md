@@ -21,6 +21,16 @@ schemas and the `paramify` CLI — not the internal code.
   for Datadog (`tools/evidence_diff_datadog.py`) and for the paths `okta/passwordless_authentication` reads
   (`tools/evidence_diff_okta.py`), and each lists its scenarios; nothing in the checkout changes and no request leaves
   the machine.
+- **Two checks for contributors: a `Shared code:` section in the instructions, and a lint for request errors that
+  leave silently.** A fetcher whose entry reaches a file under `fetchers/_lib/` or a category's `_shared/` lists
+  each file in its evidence set's instructions, in a `Shared code:` section right after `Script:`: the files the
+  entry calls into first, then the ones it only imports (`python tools/shared_code.py fetchers/<category>/<name>`
+  prints the lines in that order). `tests/test_shared_code_lines.py` checks the list and its order against what the
+  entry reaches, and the text-format check accepts the section. The fetchers that
+  don't list it yet are in `tests/shared_code_baseline.txt`, which only shrinks. `tools/failure_lint.py` finds an
+  `except` around an API call that only logs and then breaks, continues or returns nothing, so a failed call reads
+  as done or empty; `tests/test_failure_lint.py` fails on a new one, and the handlers that predate it are in
+  `tests/failure_lint_baseline.txt`. The authoring guide and the contract guide describe both.
 - **`servicenow_rro` 0.1.0** fetches RRO recovery targets (`/targets`) and RTO/RPO review records (`/reviews`) from a ServiceNow scripted REST API in a single run and writes both responses as one combined JSON artifact (`EVD-SERVICENOW-RRO`). Maps to `KSI-RPL-RRO` and `KSI-RPL-TRC`.
 
 ### Changed
@@ -35,6 +45,14 @@ schemas and the `paramify` CLI — not the internal code.
   `TimeBudgetExceeded`, `null` counts for unread or failed reads, and a 403 failing the run are unchanged: a read
   starts only inside the budget, and reads already started finish, so the users read are always the first ones. A
   worker count outside 1 to 16 stops the run before any call. Other Okta reads are unchanged.
+- **Datadog agent hosts 0.2.1, containers 0.2.1 and monitors list 0.1.2 run through the shared
+  `fetchers/_lib/fetcher_run.py`.** Their evidence, exit codes and status files are unchanged. Two things around them
+  change: an unknown `LOG_LEVEL` falls back to INFO instead of stopping the run before it writes evidence, and a
+  `LOG_LEVEL` set in `.env` now applies. A fault inside the fetcher, which used to stop it with a traceback and no
+  evidence, now writes error evidence with code `internal_error` and only the exception's type (for example
+  `KeyError (see the run log)`); the exception's text and the traceback go only to the run log. Each evidence set's
+  instructions list the shared code the fetcher runs, under `Shared code:`.
+
 - **`paramify issues upload` waits on every assessment's job at once.** Reports for every assessment are sent and their
   processing jobs queued first, then all the jobs are polled together. A run that sends to several assessments waits as
   long as its slowest job instead of the sum of them, and the next assessment's reports no longer wait on the previous
@@ -153,6 +171,16 @@ schemas and the `paramify` CLI — not the internal code.
   phishing-resistant MFA, non-user accounts, just-in-time authorization and least privilege 0.1.0 → 0.2.0; passwordless
   authentication, suspicious activity and automated account management 0.1.1 → 0.2.0. `okta_authenticators` doesn't use
   `okta_iam_core` and is unchanged.
+- **Datadog agent hosts 0.2.0 and containers 0.2.0** no longer report a failed request as a complete or empty
+  inventory. A failed later page was read as the end of the list: the evidence said `success` with the hosts or
+  containers read so far, and exited 0. It is now `partial_failure` (exit 1), keeps the records read, and nulls the
+  summary counts. An unreachable API, a 401 or a 403 on the first page was read as "No hosts found" or "No
+  containers found" (exit 0, or exit 1 with no code); it is now a failure with its code (`target_unreachable`,
+  `auth_failed`, `not_authorized`). A missing key is `bad_config`. A page whose `host_list` or `data` is missing or
+  null (for example an error body sent with a 200) is a failed page, not "none found". Every result now carries
+  `metadata.partial_failure` and `metadata.api_failures`, like the other Datadog fetchers. Both page through the
+  shared `datadog_paging` module, which also retries a 429. A rate-limited request is retried up to 3 times, waiting
+  up to 60 seconds each time, so a run can now take a few minutes longer before it fails.
 
 - **`GET /stacks` unwraps `{"stacks": [...]}`.** Paramify now returns stacks inside an object. The client still treated the body as a bare list, so `paramify upload`, `paramify stacks`, and any TUI/CLI path that resolves a stack failed immediately with `string indices must be integers, not 'str'` before any file was sent. A bare list response still works.
 

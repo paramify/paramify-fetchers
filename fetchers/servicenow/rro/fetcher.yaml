@@ -41,6 +41,9 @@ evidence_set:
   instructions: |
     Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/servicenow/rro/fetcher.py
 
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
     Access: Network access to the ServiceNow instance and a user with read access to the RRO scripted REST API scope (<scope>). Credentials are sent as HTTP basic auth; Accept: application/json is sent on every request to prevent ServiceNow returning XML instead of JSON.
 
     Commands Executed:
