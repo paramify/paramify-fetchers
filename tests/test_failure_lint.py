@@ -53,6 +53,7 @@ def _found(body: str, exc: str = "requests.exceptions.RequestException") -> list
     "last_error = e\nbreak",  # a local nothing reads afterwards is not a record
     "records.extend(page)\nbreak",  # named for records, but not a failure ledger
     "self.records.append(row)\nreturn []",
+    "errors += 1\ncontinue",  # a count says that something failed, not what: not a record
 ])
 def test_flags_a_handler_that_leaves_silently(body: str) -> None:
     assert _found(body) == ["f.py::fetch::requests.exceptions.RequestException::1"]
@@ -78,7 +79,8 @@ def test_ignores_handlers_that_are_not_about_requests(exc: str) -> None:
     assert _found("return None", exc) == []
 
 
-@pytest.mark.parametrize("exc", ["Exception", "(ValueError, Exception)", "HttpResponseError", "ClientError", "OSError"])
+@pytest.mark.parametrize("exc", ["Exception", "(ValueError, Exception)", "HttpResponseError", "ClientError", "OSError",
+                                 "BotoCoreError", "NoCredentialsError", "subprocess.CalledProcessError", "ssl.SSLError"])
 def test_catch_all_and_vendor_errors_count_as_request_errors(exc: str) -> None:
     assert len(_found("return []", exc)) == 1
 

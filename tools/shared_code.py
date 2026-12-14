@@ -26,7 +26,7 @@ import ast
 import re
 import sys
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Set, Tuple
+from typing import AbstractSet, Dict, Iterable, List, Optional, Set, Tuple
 
 import yaml
 
@@ -72,7 +72,7 @@ def _python_reach(path: Path, modules: Dict[str, Path]) -> Set[Path]:
     return out
 
 
-def _sibling_load(call: ast.Call, bare: Set[str] = frozenset()) -> Set[Path]:
+def _sibling_load(call: ast.Call, bare: AbstractSet[str] = frozenset()) -> Set[Path]:
     """`sibling_fetchers.load("x")`, or `load("x")` where `bare` holds the name
     `from sibling_fetchers import load` bound. Only a literal name is followed."""
     func = call.func
@@ -161,7 +161,10 @@ def main(argv: list[str]) -> int:
         print("\n".join(unlisted(found, reach)))
         return 0
     fetcher_dir = Path(argv[1]).resolve()
-    entry = next(p for p in (fetcher_dir / "fetcher.py", fetcher_dir / "fetcher.sh") if p.is_file())
+    entry = next((p for p in (fetcher_dir / "fetcher.py", fetcher_dir / "fetcher.sh") if p.is_file()), None)
+    if entry is None:
+        print(f"shared_code: no fetcher.py or fetcher.sh in {argv[1]}", file=sys.stderr)
+        return 2
     print("Shared code:")
     for rel in sorted(relative(reached(entry))):
         print(f"- {GITHUB}{rel} — ")

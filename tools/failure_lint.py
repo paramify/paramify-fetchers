@@ -28,14 +28,14 @@ from __future__ import annotations
 import ast
 import sys
 from pathlib import Path
-from typing import Iterator, List, Optional
+from typing import Iterator, List, Optional, Union
 
 REPO = Path(__file__).resolve().parent.parent
 FETCHERS = REPO / "fetchers"
 
 # Exception names that mean "a request failed" (or catch everything).
 _REQUEST_WORDS = ("Request", "HTTP", "Http", "Client", "Azure", "Connection", "Timeout", "Api", "API", "URLError",
-                  "OSError", "IOError", "socket")
+                  "BotoCore", "Credentials", "CalledProcess", "SSL", "OSError", "IOError", "socket")
 _CATCH_ALL = {"bare", "Exception", "BaseException"}
 # A tuple with one of these is parsing a value, even when it also lists OSError
 # (datetime.fromtimestamp raises it); only a request word that isn't OSError counts then.
@@ -45,6 +45,7 @@ _RECORDING_WORDS = ("fail", "record", "report", "error_result")  # in the called
 _LEDGER_WORDS = ("fail", "error")  # in what it is called on: `records.extend(page)` is not a ledger
 _FLAG_WORDS = ("error", "fail", "partial")
 _LOGGERS = {"log", "logger", "logging", "LOG", "LOGGER", "_LOGGER", "_log"}
+_Scope = Union[ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef]
 
 
 def _is_request_handler(handler: ast.ExceptHandler) -> bool:
@@ -125,7 +126,7 @@ def findings_in(source: str, label: str) -> Iterator[str]:
 
     def visit(node: ast.AST, scope: str) -> Iterator[str]:
         seen: dict = {}
-        nested: List[ast.AST] = []
+        nested: List[_Scope] = []
         for child in ast.iter_child_nodes(node):
             for sub in _walk_same_scope(child, nested):
                 if isinstance(sub, ast.ExceptHandler) and _is_request_handler(sub) and sub.body \
@@ -139,7 +140,7 @@ def findings_in(source: str, label: str) -> Iterator[str]:
     yield from visit(tree, "")
 
 
-def _walk_same_scope(node: ast.AST, nested: List[ast.AST]) -> Iterator[ast.AST]:
+def _walk_same_scope(node: ast.AST, nested: List[_Scope]) -> Iterator[ast.AST]:
     """ast.walk that stops at functions and classes, and collects them in `nested`
     (at any depth: a def inside an `if` or `try` is collected too) for visit()."""
     if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):

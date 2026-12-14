@@ -142,3 +142,8 @@ def test_listed_reads_only_the_shared_code_section() -> None:
 ])
 def test_misheaded_finds_a_heading_listed_cannot_read(text: str, misheaded: bool) -> None:
     assert shared_code.misheaded(text) is misheaded
+
+
+def test_a_folder_with_no_entry_script_gets_a_message_not_a_traceback(tmp_path: Path, capsys) -> None:
+    assert shared_code.main(["shared_code.py", str(tmp_path / "okta" / "no_such_fetcher")]) == 2
+    assert "no fetcher.py or fetcher.sh in" in capsys.readouterr().err

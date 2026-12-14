@@ -83,6 +83,9 @@ evidence_set:
   instructions: |                         # plain text; layout below
     Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/okta/password_policy/fetcher.py
 
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
     Access: The Read-Only Administrator role in Okta.
 
     Commands Executed:
@@ -150,6 +153,14 @@ set.
     `https://github.com/paramify/paramify-fetchers/blob/main/<tree>/<category>/<short_name>/<entry>`,
     where `<tree>` is `fetchers` or `comparators` — alone on its line, so a
     reader of the evidence set in Paramify can open the code.
+  - **Shared code:** right after Script, when the entry reaches a file under
+    `fetchers/_lib/` or a category's `_shared/` (by an import or a `source`
+    line, directly or through another shared file). One `- ` line per file: its
+    URL on GitHub, ` — `, and a few words on what it does for this fetcher.
+    Almost every fetcher reaches `fetchers/_lib/fetcher_status.py` through
+    `report_failure`, so almost every fetcher has this section.
+    `python tools/shared_code.py fetchers/<category>/<short_name>` prints the
+    lines; write the words after each ` — `.
   - **Access:** the role or permission it needs, then any optional access and
     what reads as unknown without it ("Optional: …; without it, …"). Leave out
     how it signs in.
@@ -214,6 +225,12 @@ example. `tests/test_contracts.py` checks:
 
 A fetcher on `TEXT_FORMAT_PENDING` only needs instructions that open with the
 `Script:` URL, until its text is rewritten and it leaves the list.
+
+`tests/test_shared_code_lines.py` checks every fetcher's `Shared code:` lines
+against the files its entry really reaches, and fails on a missing, extra or
+misspelled one. Fetchers that reached shared code before the check wait in
+`tests/shared_code_baseline.txt`, which only shrinks; a new fetcher is never
+added to it.
 
 ## 3. Write `fetcher.py` and smoke-test it
 
