@@ -60,7 +60,9 @@ automatically search for or load `.env` files.
    API origin and numeric STIG policy IDs. Optionally restrict both reports
    with `host_ids`, `asset_group_ids`, `include_tags` and `exclude_tags`;
    a host must pass every limit that is set. They are Qualys platform
-   settings, so the evidence fetchers apply the same limits.
+   settings, so the evidence fetchers apply the same limits. The example sets
+   them to `""` on its `qualys_was_findings` entry, which reads web apps and
+   fails when a host limit is set.
 2. Export the credentials or configure your normal manifest secret provider.
 3. Collect locally:
 

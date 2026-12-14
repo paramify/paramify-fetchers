@@ -23,7 +23,23 @@ returned. Pages hold at most 1,000 findings, whatever the platform `page_size`.
 
 The platform's host limits (`host_ids`, `asset_group_ids`, `include_tags`,
 `exclude_tags`) select hosts, so they cannot narrow web applications. The run
-fails when one is set; use `webapp_tag_ids` instead.
+fails as `bad_config` when one is set; use `webapp_tag_ids` instead.
+
+In a manifest that sets host limits under `platforms.qualys.config` for the
+other Qualys fetchers, set each one to `""` on this fetcher's entry. An entry's
+value wins over the platform's, so the other fetchers keep their limits and this
+one runs without them.
+[`examples/qualys_reports.yaml`](../../../examples/qualys_reports.yaml) does
+this:
+
+```yaml
+    - use: qualys_was_findings
+      config:
+        host_ids: ""
+        asset_group_ids: ""
+        include_tags: ""
+        exclude_tags: ""
+```
 
 ## Asset ID
 

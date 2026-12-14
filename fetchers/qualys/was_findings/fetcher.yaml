@@ -59,6 +59,7 @@ config_schema:
       these tags are read. Unset reads every web application in the user's scope.
       The platform's host limits (host_ids, asset_group_ids, include_tags,
       exclude_tags) do not apply to web applications; the run fails if one is set.
+      To keep them for the other Qualys fetchers, set each to "" on this entry.
 
 issue_report:
   assessment_type: VULNERABILITY

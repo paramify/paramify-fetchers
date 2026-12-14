@@ -34,8 +34,9 @@ FAILURES = {
     "NOT_FOUND": "bad_config",
     "OBJECT_NOT_FOUND": "bad_config",
 }
-# Platform-wide host limits (fetchers/_categories/qualys.yaml). They select hosts, not web apps.
-HOST_LIMITS = ("QUALYS_HOST_IDS", "QUALYS_ASSET_GROUP_IDS", "QUALYS_INCLUDE_TAGS", "QUALYS_EXCLUDE_TAGS")
+# Platform-wide host limits (fetchers/_categories/qualys.yaml), env name to config key. They select hosts, not web apps.
+HOST_LIMITS = {"QUALYS_HOST_IDS": "host_ids", "QUALYS_ASSET_GROUP_IDS": "asset_group_ids",
+               "QUALYS_INCLUDE_TAGS": "include_tags", "QUALYS_EXCLUDE_TAGS": "exclude_tags"}
 
 
 def keyword_list(name: str, raw: str, allowed: set[str]) -> list[str]:
@@ -52,10 +53,11 @@ def tag_list(raw: str) -> list[str]:
 
 
 def refuse_host_limits() -> None:
-    limits = [name for name in HOST_LIMITS if os.environ.get(name, "").strip()]
+    limits = [f"{key} ({env})" for env, key in HOST_LIMITS.items() if os.environ.get(env, "").strip()]
     if limits:
-        raise QualysError(f"{', '.join(limits)} limit hosts, not web applications; run this fetcher "
-                          "without them and narrow it with webapp_tag_ids", "bad_config")
+        raise QualysError(f"Host limits select hosts, not web applications: {', '.join(limits)}. Set each to \"\" "
+                          "in this fetcher's manifest config, which keeps them for the other Qualys fetchers, and "
+                          "narrow web applications with webapp_tag_ids", "bad_config")
 
 
 def count_of(value, what: str) -> int:

@@ -34,8 +34,10 @@ The fetchers only list. Create one user for them in Qualys. An API-only user
    groups you want, or keep All and set a Qualys limit platform setting:
    `exclude_tags`, `include_tags`, `asset_group_ids` and/or `host_ids`. For a
    boundary, excluding the out-of-boundary tags is safest, since an untagged new
-   host stays in. Every Qualys fetcher applies the limits, and the evidence
-   fetchers record them under `metadata.collection_scope`.
+   host stays in. Every Qualys fetcher but `qualys_was_findings` applies the
+   limits, and the evidence fetchers record them under `metadata.collection_scope`.
+   The WAS fetcher reads web apps, not hosts, so it fails when a limit is set;
+   [its README](was_findings/README.md) shows how to set them to `""` on its entry.
 5. **Activate the user once.** Until registration is complete, the API fails (code
    2003 on the fetchers' calls). A user with GUI access logs in to the Qualys UI
    once and completes the First Login form. A user with API access only has no UI

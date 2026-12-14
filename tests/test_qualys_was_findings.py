@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 import requests
+import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 QUALYS = ROOT / "fetchers/qualys"
@@ -276,8 +277,34 @@ def test_empty_read_writes_an_empty_report_only_when_allowed(tmp_path, monkeypat
 def test_host_limits_are_refused_before_any_call(tmp_path, monkeypatch, name):
     session = Session([])
     status = run_main(tmp_path, monkeypatch, session, **{name: "101"})
-    assert status["code"] == "bad_config" and name in status["error"]
+    assert status["code"] == "bad_config"
+    assert f"{was.HOST_LIMITS[name]} ({name})" in status["error"] and 'Set each to ""' in status["error"]
     assert session.calls == []
+
+
+def test_example_manifest_sets_the_host_limits_to_empty_on_the_was_entry_only(monkeypatch):
+    """The README's way round the host-limit refusal: "" on the entry wins over the platform's limits."""
+    sys.path.insert(0, str(ROOT))
+    from framework import api
+    from framework.contract import platform_for
+    from framework.runner import manifest_loader
+    from framework.runner.executor import _apply_config
+
+    manifest = yaml.safe_load((ROOT / "examples/qualys_reports.yaml").read_text())
+    root = api.find_repo_root()
+    assert [p for p in api.validate(manifest, root) if "no assessment_id set" not in p] == []
+    fetchers, platforms = api.discover_fetchers(root), api.discover_platforms(root)
+    parsed = manifest_loader.parse_manifest(manifest)
+    envs = {}
+    for entry in parsed.entries:
+        fetcher = fetchers[entry.use]
+        envs[entry.use] = {}
+        _apply_config(envs[entry.use], fetcher, platform_for(fetcher, platforms), parsed.platforms.get("qualys"), entry)
+    assert {name: envs["qualys_was_findings"][name] for name in was.HOST_LIMITS} == dict.fromkeys(was.HOST_LIMITS, "")
+    assert all(envs["qualys_vmdr_vulnerability_findings"][name] for name in was.HOST_LIMITS)
+    for name in was.HOST_LIMITS:
+        monkeypatch.setenv(name, envs["qualys_was_findings"][name])
+    was.refuse_host_limits()
 
 
 def test_platform_page_size_above_the_was_limit_is_capped(tmp_path, monkeypatch):
@@ -291,7 +318,7 @@ def run_main(tmp_path, monkeypatch, session, **env):
     tmp_path.mkdir(parents=True, exist_ok=True)
     status_file = tmp_path.parent / f"{tmp_path.name}.status.json"
     monkeypatch.setattr(was.requests, "Session", lambda: session)
-    for name in was.HOST_LIMITS + ("QUALYS_ALLOW_EMPTY", "QUALYS_PAGE_SIZE"):
+    for name in (*was.HOST_LIMITS, "QUALYS_ALLOW_EMPTY", "QUALYS_PAGE_SIZE"):
         monkeypatch.delenv(name, raising=False)
     for key, val in {"QUALYS_API_URL": BASE, "QUALYS_USERNAME": "u", "QUALYS_PASSWORD": "p",
                      "EVIDENCE_DIR": str(tmp_path), "QUALYS_MIN_REQUEST_INTERVAL": "0", "QUALYS_RETRIES": "2",
