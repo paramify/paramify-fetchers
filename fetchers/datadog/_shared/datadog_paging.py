@@ -200,10 +200,17 @@ def walk(operation: str, fetch: PageFetch, start: Any, describe: Callable[[Any],
     return records
 
 
-def _records_at(payload: Any, key: Optional[str]) -> Records:
-    """The record list from a page body: `payload[key]`, or the body itself when key is None."""
+def _records_at(payload: Any, key: Optional[str], required: bool = False) -> Records:
+    """The record list from a page body: `payload[key]`, or the body itself when key is None.
+
+    A missing or null `key` reads as no records, unless `required`: then it raises ValueError, so
+    the walk treats the page as failed. An empty list is "no records"; a missing key means the
+    response didn't have the shape the fetcher reads (an error body sent with a 200, a proxy page, a
+    renamed field)."""
     found = payload if key is None else (payload.get(key) if isinstance(payload, dict) else None)
     if found is None:
+        if required:
+            raise ValueError(f"no list at {key or 'the response body'}: the key is missing or null")
         return []
     if not isinstance(found, list):
         raise ValueError(f"expected a list at {key or 'the response body'}, got {type(found).__name__}")
@@ -243,16 +250,21 @@ def paginate_offset(
     size_param: str = "page[size]",
     offset_param: str = "page[offset]",
     records_key: Optional[str] = "data",
+    require_records_key: bool = False,
     params: Optional[Dict[str, Any]] = None,
     timeout: int = DEFAULT_TIMEOUT,
 ) -> PagedRecords:
-    """Offsets from 0, moved by the records returned. Stops on an empty or short page."""
+    """Offsets from 0, moved by the records returned. Stops on an empty or short page.
+
+    With `require_records_key`, a page whose `records_key` is missing or null is a failed page
+    (see `_records_at`)."""
 
     def fetch(offset: int) -> Tuple[Records, Optional[int]]:
         query = dict(params or {})
         query[size_param] = page_size
         query[offset_param] = offset
-        data = _records_at(request_json("GET", url, headers, params=query, timeout=timeout), records_key)
+        payload = request_json("GET", url, headers, params=query, timeout=timeout)
+        data = _records_at(payload, records_key, require_records_key)
         return data, (offset + len(data) if len(data) >= page_size else None)
 
     return walk(operation, fetch, 0, lambda offset: f"{offset_param}={offset}")
@@ -328,7 +340,12 @@ def with_paging_status(
 
 
 def failure_result(error: PagingError, endpoint: str, timestamp: str) -> Dict[str, Any]:
-    """The result for a walk that failed on its first page: nothing was collected."""
+    """The result for a walk that failed on its first page: nothing was collected.
+
+    `partial_failure` is false on purpose: the run is a full failure, not a partial one. The
+    status is `error`, `api_failures` has the entry, and the run exits 1, so the shared
+    collection-succeeded validator fails it. A validator must not read `partial_failure: false`
+    alone as a good run."""
     return {
         "status": "error",
         "error_code": error.code,
