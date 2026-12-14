@@ -63,9 +63,12 @@ def test_flags_a_handler_that_leaves_silently(body: str) -> None:
     "detail = error.response.json().get('message')\nreturn []",
     "if 'timeout' in str(error).lower():\n    logger.info('timed out')\nreturn []",
     "error.errors.append(url)\nreturn []",
+    "cache[str(error)] = None\nreturn []",
+    "self.seen[error.response.status_code] = 1\nreturn []",
+    "error.failed = True\nreturn []",
 ])
 def test_flags_a_handler_that_only_reads_an_exception_named_error(body: str) -> None:
-    # The exception's own name is not a ledger, nor is a call or a key: only a name or attribute chain counts.
+    # The exception itself is not a ledger, nor is a call or what a key reads: only a name or attribute chain counts.
     assert _found(body, name="error") == ["f.py::fetch::requests.exceptions.RequestException::1"]
 
 
@@ -77,6 +80,10 @@ def test_flags_a_handler_that_only_reads_an_exception_named_error(body: str) -> 
     "self.record_failure(url, e)\nreturn []",
     "report_failure(str(e), 'target_unreachable')\nreturn 1",
     "records.error = e\nbreak",
+    "result['partial_failure'] = True\nreturn []",
+    "self.errors[url] = str(e)\nbreak",
+    "self.failures[url].append(str(e))\nreturn []",
+    "self.by_target[name].failures.append(url)\ncontinue",
     "raise",
     "return error_result(str(e), now())",
     "return {'status': 'error', 'message': str(e)}",
