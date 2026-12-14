@@ -142,6 +142,16 @@ schemas and the `paramify` CLI — not the internal code.
   phishing-resistant MFA, non-user accounts, just-in-time authorization and least privilege 0.1.0 → 0.2.0; passwordless
   authentication, suspicious activity and automated account management 0.1.1 → 0.2.0. `okta_authenticators` doesn't use
   `okta_iam_core` and is unchanged.
+- **Datadog agent hosts 0.2.0 and containers 0.2.0** no longer report a failed request as a complete or empty
+  inventory. A failed later page was read as the end of the list: the evidence said `success` with the hosts or
+  containers read so far, and exited 0. It is now `partial_failure` (exit 1), keeps the records read, and nulls the
+  summary counts. An unreachable API, a 401 or a 403 on the first page was read as "No hosts found" or "No
+  containers found" (exit 0, or exit 1 with no code); it is now a failure with its code (`target_unreachable`,
+  `auth_failed`, `not_authorized`). A missing key is `bad_config`. A page whose `host_list` or `data` is missing or
+  null (for example an error body sent with a 200) is a failed page, not "none found". Every result now carries
+  `metadata.partial_failure` and `metadata.api_failures`, like the other Datadog fetchers. Both page through the
+  shared `datadog_paging` module, which also retries a 429. A rate-limited request is retried up to 3 times, waiting
+  up to 60 seconds each time, so a run can now take a few minutes longer before it fails.
 
 - **`GET /stacks` unwraps `{"stacks": [...]}`.** Paramify now returns stacks inside an object. The client still treated the body as a bare list, so `paramify upload`, `paramify stacks`, and any TUI/CLI path that resolves a stack failed immediately with `string indices must be integers, not 'str'` before any file was sent. A bare list response still works.
 

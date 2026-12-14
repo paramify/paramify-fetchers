@@ -1,5 +1,5 @@
 name: datadog_agent_hosts
-version: 0.1.0
+version: 0.2.0
 description: Retrieves real-time inventory of all hosts reporting via the Datadog agent, including platform, cloud provider, agent version, and up/muted status.
 category: datadog
 
@@ -37,4 +37,4 @@ ksis:
 evidence_set:
   reference_id: EVD-DD-AGENT-HOSTS
   name: Datadog Agent Hosts
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/agent_hosts/fetcher.py. Calls GET /api/v1/hosts with pagination (start/count). Extracts host name, platform, agent version, cloud provider, aliases, and up/muted state. Writes JSON inventory.'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/agent_hosts/fetcher.py. Calls GET /api/v1/hosts with pagination (start/count). Extracts host name, platform, agent version, cloud provider, aliases, and up/muted state. Writes JSON inventory. A run with a failed page writes status partial_failure, keeps the records it read, and sets the summary counts to null.'
