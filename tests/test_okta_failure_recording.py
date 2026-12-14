@@ -588,7 +588,7 @@ def test_parallel_factor_reads_run_together_and_stop_at_the_budget(okta, monkeyp
 
     code, evidence, status, client = run("passwordless_authentication")
 
-    # Three reads started inside the budget; they finish, and no fourth starts.
+    # Three reads dispatched inside the budget; they finish, and no fourth is dispatched.
     assert code == 1 and status["code"] == "partial_failure"
     assert sum(fake.count(factors_path(i)) for i in range(7)) == 3
     assert [f["type"] for f in client.api_failures] == ["TimeBudgetExceeded"]
@@ -739,6 +739,11 @@ def gate(monkeypatch):
     return core.RateGate(workers=2), sleeps
 
 
+def limited(limit: str = "600") -> Stub:
+    return okta_error(429, "E0000047", "API call exceeded rate limit due to too many requests.",
+                      {"X-Rate-Limit-Limit": limit, "X-Rate-Limit-Remaining": "0", "Retry-After": "3"})
+
+
 def window(limit: int, remaining: int, reset_in: float) -> Stub:
     return Stub(200, [], {"X-Rate-Limit-Limit": str(limit), "X-Rate-Limit-Remaining": str(remaining),
                           "X-Rate-Limit-Reset": str(int(time.time() + reset_in))})
@@ -763,16 +768,46 @@ def test_the_gate_does_not_wait_while_the_window_has_room(gate):
 @pytest.mark.parametrize("limit, spacing", [("600", 0.1), ("0", 1.0)])  # "0": a concurrency 429
 def test_after_a_429_the_gate_holds_then_resumes_one_call_at_a_time(gate, limit, spacing):
     rate_gate, sleeps = gate
-    limited = okta_error(429, "E0000047", "API call exceeded rate limit due to too many requests.",
-                         {"X-Rate-Limit-Limit": limit, "X-Rate-Limit-Remaining": "0"})
-    rate_gate.send(lambda: limited)
-    rate_gate.back_off(3)
+    rate_gate.send(lambda: limited(limit))
+    rate_gate.back_off(3)  # as _send does after the 429
     rate_gate.back_off(1)  # a shorter hold doesn't cut the longer one short
     for _ in range(3):
         rate_gate.send(lambda: Stub(200, []))
     rate_gate.send(lambda: window(limit=600, remaining=500, reset_in=60))  # the window has room again
     rate_gate.send(lambda: Stub(200, []))
     assert sleeps == pytest.approx([3.0, spacing, spacing, spacing])
+
+
+@pytest.mark.parametrize("remaining", [1, 500], ids=["little left", "room"])
+def test_an_answer_from_the_run_out_window_does_not_end_the_spacing_after_a_429(gate, remaining):
+    rate_gate, sleeps = gate
+
+    def in_flight() -> Stub:
+        rate_gate.send(lambda: limited())  # while this read is out, another gets a 429 and holds the pool
+        rate_gate.back_off(3)
+        return window(limit=600, remaining=remaining, reset_in=2)  # then this read's answer, from that window
+
+    rate_gate.send(in_flight)
+    for _ in range(4):
+        rate_gate.send(lambda: Stub(200, []))
+    assert sleeps == pytest.approx([3.0, 0.1, 0.1, 0.1])
+
+
+def test_a_hold_set_while_a_read_waits_for_its_slot_holds_that_read(gate, monkeypatch):
+    rate_gate, sleeps = gate
+    rate_gate.send(lambda: window(limit=600, remaining=5, reset_in=10))  # little left: one call every 2 s
+    rate_gate.send(lambda: Stub(200, []))
+    fake_sleep, sent = time.sleep, []
+
+    def sleep(seconds: float) -> None:
+        if not sleeps:
+            rate_gate.back_off(30)  # another read gets a 429 while this one waits for its slot
+        fake_sleep(seconds)
+
+    monkeypatch.setattr(time, "sleep", sleep)
+    rate_gate.send(lambda: sent.append(time.monotonic()) or Stub(200, []))
+    assert sent == [30.0]
+    assert sleeps == [2.0, 28.0]
 
 
 def test_the_system_log_reads_past_the_old_5_page_cap(okta):

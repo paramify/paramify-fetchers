@@ -314,13 +314,19 @@ class RateGate:
         self._spacing_until = math.inf  # the window's reset, after which the spacing no longer applies
 
     def send(self, send: Callable[[], requests.Response]) -> requests.Response:
-        with self._lock:
-            now = time.monotonic()
-            start = max(now, self._held_until, self._next)
-            step = start + self._spacing
-            self._next = step if step < self._spacing_until else max(start, self._spacing_until)
-        if start > now:
-            time.sleep(start - now)
+        held: Optional[float] = None
+        while True:
+            with self._lock:
+                now = time.monotonic()
+                # Go, unless a hold set while this read waited for its slot is still on: then wait it out too.
+                if held is not None and (self._held_until <= held or self._held_until <= now):
+                    break
+                held = self._held_until
+                start = max(now, held, self._next)
+                step = start + self._spacing
+                self._next = step if step < self._spacing_until else max(start, self._spacing_until)
+            if start > now:
+                time.sleep(start - now)
         response = send()
         self._observe(response)
         return response
@@ -332,7 +338,8 @@ class RateGate:
 
     def _observe(self, response: requests.Response) -> None:
         limit, remaining, reset_in = rate_limit_headers(response)
-        if response.status_code == 429:
+        limited = response.status_code == 429
+        if limited:
             spacing, until = (RATE_LIMIT_WINDOW / limit if limit else RESUME_SPACING), math.inf
         elif remaining is None or reset_in is None:
             return
@@ -341,6 +348,11 @@ class RateGate:
         else:
             spacing, until = 0.0, math.inf
         with self._lock:
+            now = time.monotonic()
+            if limited:
+                self._held_until = max(self._held_until, now + rate_limit_wait(response))
+            elif now < self._held_until:
+                return  # an answer from the window that ran out
             self._spacing, self._spacing_until = min(spacing, MAX_RATE_LIMIT_WAIT), until
             if not spacing:
                 self._next = 0.0
@@ -565,8 +577,8 @@ class OktaAPIClient:
                           out_of_time: Callable[[], bool]) -> List[Tuple[List[Dict], List[Dict[str, Any]]]]:
         """Each user's factors and the failures that read recorded, in the order of user_ids.
 
-        Up to `workers` reads run at once behind one RateGate. A read starts only while out_of_time() is false, and
-        reads already started finish, so the users read are always the first ones, as in a one-at-a-time run.
+        Up to `workers` reads run at once behind one RateGate. A read is dispatched only while out_of_time() is false,
+        and reads already dispatched finish, so the users read are always the first ones, as in a one-at-a-time run.
         """
         def read(user_id: str) -> Tuple[List[Dict], List[Dict[str, Any]]]:
             with self.own_failures() as failures:

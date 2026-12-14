@@ -43,8 +43,8 @@ schemas and the `paramify` CLI — not the internal code.
   low, the calls left are spread until the window resets. The evidence lists the same users in the same order as a
   one-at-a-time run, and failed reads appear in `metadata.api_failures` in user order. The factor read budget,
   `TimeBudgetExceeded`, `null` counts for unread or failed reads, and a 403 failing the run are unchanged: a read
-  starts only inside the budget, and reads already started finish, so the users read are always the first ones. A
-  worker count outside 1 to 16 stops the run before any call. Other Okta reads are unchanged.
+  is dispatched only inside the budget, and reads already dispatched finish, so the users read are always the first
+  ones. A worker count outside 1 to 16 stops the run before any call. Other Okta reads are unchanged.
 - **Datadog agent hosts 0.2.1, containers 0.2.1 and monitors list 0.1.2 run through the shared
   `fetchers/_lib/fetcher_run.py`.** Their evidence, exit codes and status files are unchanged. Two things around them
   change: an unknown `LOG_LEVEL` falls back to INFO instead of stopping the run before it writes evidence, and a
