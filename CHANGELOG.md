@@ -18,6 +18,22 @@ schemas and the `paramify` CLI — not the internal code.
   API and each page its own count; a short, failed or stalled read writes no file, and an empty read fails as
   `bad_config` unless `allow_empty` is set. Its `pipeline:` block names `webApp.id` as the asset ID (scheme
   `qualys-webapp-id`). The platform host limits do not apply to web apps, so the run fails when one is set.
+- **`tools/evidence_diff.py` has a fake for Okta.** `tools/evidence_diff_okta.py` serves the paths
+  `okta/passwordless_authentication` reads and lists its scenarios, so a change to that fetcher can be checked with
+  `python tools/evidence_diff.py --base origin/main okta/passwordless_authentication`. No request leaves the machine.
+
+### Changed
+
+- **`okta_passwordless_authentication` 0.3.0 reads active users' factors with a small worker pool.** Up to
+  `factor_read_workers` reads run at once (default 4, 1 to 16; `OKTA_FACTOR_READ_WORKERS` when run directly), so a
+  large tenant can finish inside the factor read budget. The reads share one rate limiter. A 429 still gets one retry
+  after `Retry-After` or `X-Rate-Limit-Reset`, but every read waits out that pause, not only the one that got the 429,
+  and the reads resume one at a time at the window's pace rather than all at once. When `X-Rate-Limit-Remaining` runs
+  low, the calls left are spread until the window resets. The evidence lists the same users in the same order as a
+  one-at-a-time run, and failed reads appear in `metadata.api_failures` in user order. The factor read budget,
+  `TimeBudgetExceeded`, `null` counts for unread or failed reads, and a 403 failing the run are unchanged: a read
+  is dispatched only inside the budget, and reads already dispatched finish, so the users read are always the first
+  ones. A worker count outside 1 to 16 stops the run before any call. Other Okta reads are unchanged.
 
 ## [0.10.0-beta] - 2026-12-14
 ### Added

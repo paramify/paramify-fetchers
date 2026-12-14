@@ -16,8 +16,9 @@ at base and head, so any of them prints NOT COUNTED and fails the check.
 Usage: python tools/evidence_diff.py --base origin/main datadog/agent_hosts datadog/containers
        python tools/evidence_diff.py --base origin/main --scenario happy --scenario list_403 azure/disk_encryption_status
 
-Fakes: Datadog (tools/evidence_diff_datadog.py) and Azure Resource Manager (tools/evidence_diff_azure.py);
-each lists its scenarios. A fake may also name opt-in scenarios that run only with --scenario (Azure's
+Fakes: Datadog (tools/evidence_diff_datadog.py), Azure Resource Manager (tools/evidence_diff_azure.py)
+and the paths Okta's passwordless authentication reads (tools/evidence_diff_okta.py); each lists its
+scenarios. A fake may also name opt-in scenarios that run only with --scenario (Azure's
 `sandbox`, a read-only run against a real subscription), env vars passed through to it, and keys to mask.
 A sandbox run's output can name real resources: keep it out of PR descriptions and comments (the repo is public).
 
@@ -76,7 +77,7 @@ class Fake:
         self.volatile = frozenset(VOLATILE | set(getattr(module, "VOLATILE", ())))
 
 
-FAKES = {"datadog": Fake(TOOLS / "evidence_diff_datadog.py"), "azure": Fake(TOOLS / "evidence_diff_azure.py")}
+FAKES = {category: Fake(TOOLS / f"evidence_diff_{category}.py") for category in ("datadog", "azure", "okta")}
 ABSENT = "ABSENT (no fetcher.yaml)"
 SHOWN = 10  # changes printed per run; the count covers all of them
 
