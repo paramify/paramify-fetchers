@@ -368,13 +368,26 @@ def test_the_stamp_variable_never_overrides_git(repo, monkeypatch):
      "not a release tag"),
     ('{"code_commit": "' + "a" * 40 + '", "code_local_commits": 0, "code_dirty": false, '
      '"code_tag": "v0.10.0-acmecorp"}', "not a release tag"),
-    ("[" * 100_000 + "]" * 100_000, "nested too deeply"),
-    ('{"a":' * 100_000 + "1" + "}" * 100_000, "nested too deeply"),
 ])
 def test_a_malformed_stamp_variable_is_unknown(tmp_path, monkeypatch, raw, why):
     monkeypatch.setenv(ENV_VAR, raw)
     s = stamp(tmp_path)
     assert not s.known and s.reason.startswith(f"{ENV_VAR} is not a code stamp") and why in s.reason
+
+
+@pytest.mark.parametrize("raw", ["[" * 100_000 + "]" * 100_000, '{"a":' * 100_000 + "1" + "}" * 100_000])
+def test_a_deeply_nested_stamp_variable_is_unknown(tmp_path, monkeypatch, raw):
+    # Older Pythons raise RecursionError decoding this; newer ones decode it. Either way it's unknown.
+    monkeypatch.setenv(ENV_VAR, raw)
+    assert not stamp(tmp_path).known
+
+
+def test_a_recursion_error_reading_the_stamp_variable_is_unknown(tmp_path, monkeypatch):
+    def too_deep(*args, **kwargs):
+        raise RecursionError("maximum recursion depth exceeded")
+    monkeypatch.setenv(ENV_VAR, "[]")
+    monkeypatch.setattr(code_stamp.json, "loads", too_deep)
+    assert stamp(tmp_path).note == f"code stamp unknown: {ENV_VAR} is not a code stamp (nested too deeply)"
 
 
 def test_an_image_built_without_a_known_stamp_is_unknown(tmp_path, monkeypatch):
