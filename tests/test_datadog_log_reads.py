@@ -1,4 +1,4 @@
-"""datadog_log_archives and datadog_log_pipelines: a 200 body with no record list fails the run.
+"""datadog_log_archives, datadog_log_indexes and datadog_log_pipelines: a 200 body with no record list fails the run.
 
 Each fetcher makes one read. An empty list is "none found"; a missing or null list is a body
 without the shape the fetcher reads (an error body sent with a 200, a proxy page), so the run
@@ -21,6 +21,8 @@ BASE_URL = "https://api.example.invalid"
 ARCHIVE = {"type": "archives", "id": "a1", "attributes": {
     "name": "archive", "query": "*", "state": "WORKING", "include_tags": False,
     "destination": {"type": "s3", "bucket": "dd-archive", "path": "/logs"}}}
+INDEX = {"name": "main", "filter": {"query": "*"}, "num_retention_days": 15, "daily_limit": 300000000,
+         "is_rate_limited": False, "exclusion_filters": []}
 PIPELINE = {"id": "p1", "type": "pipeline", "name": "pipeline", "is_enabled": True, "is_read_only": False,
             "filter": {"query": "source:app"}, "processors": []}
 
@@ -28,6 +30,8 @@ PIPELINE = {"id": "p1", "type": "pipeline", "name": "pipeline", "is_enabled": Tr
 CASES = {
     "log_archives": ("Datadog list log archives", {"data": [ARCHIVE]}, {"data": []},
                      [{"errors": ["sent with a 200"]}, {"data": None}, {}]),
+    "log_indexes": ("Datadog list log indexes", {"indexes": [INDEX]}, {"indexes": []},
+                    [{"errors": ["sent with a 200"]}, {"indexes": None}, {}, None]),
     "log_pipelines": ("Datadog list log pipelines", [PIPELINE], [],
                       [{"errors": ["sent with a 200"]}, {"data": None}, {}, None]),
 }

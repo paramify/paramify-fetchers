@@ -332,7 +332,7 @@ INDEXES = {"indexes": [
 
 
 def _run_indexes(monkeypatch) -> Dict[str, Any]:
-    monkeypatch.setattr(log_indexes.requests, "get", lambda *a, **k: FakeResponse(INDEXES))
+    monkeypatch.setattr(log_indexes.requests, "request", lambda *a, **k: FakeResponse(INDEXES))
     return log_indexes.get_log_indexes()
 
 
