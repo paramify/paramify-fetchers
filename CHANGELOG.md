@@ -73,15 +73,15 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
-- **`okta_phishing_resistant_mfa` 0.3.0: a sampled user whose factor read failed reads as unknown, not as
-  having no phishing-resistant factor.** Such a user was listed in `data.users_mfa_status` with `factors: []`,
-  `factor_types: []` and `has_phishing_resistant: false`. It now has `factors_read: false`, and `factors`,
-  `factor_types` and `has_phishing_resistant` are `null`; users whose read worked are unchanged. The summary counts
-  were already `null` and the run already exits 1 in that case; the new `summary.users_read` gives how many sampled
-  users' factors were read. Each user's `factor_types` is now sorted: it was built from a set, so its order could
-  change from one run to the next with nothing changed. `has_phishing_resistant` now needs an `ACTIVE` `webauthn` or
-  `u2f` factor (or one from the FIDO provider): `token:hotp`, a one-time passcode, no longer counts, nor does a key
-  still pending activation.
+- **`okta_phishing_resistant_mfa` 0.3.0: a sampled user whose factor read failed reads as unknown, not as having no
+  phishing-resistant factor.** Such a user was listed in `data.users_mfa_status` with `factors: []`, `factor_types: []`
+  and `has_phishing_resistant: false`. It now has `factors_read: false`, and `factors`, `factor_types` and
+  `has_phishing_resistant` are `null`; users whose read worked are unchanged. The summary counts were already `null` and
+  the run already exits 1 in that case; the new `summary.users_read` gives how many sampled users' factors were read
+  (`null` when the user list itself couldn't be read). Each user's `factor_types` is now sorted: it was built from a
+  set, so its order could change from one run to the next with nothing changed. `has_phishing_resistant` now needs an
+  `ACTIVE` `webauthn` or `u2f` factor (or one from the FIDO provider): `token:hotp`, a one-time passcode, no longer
+  counts, nor does a key still pending activation.
 
 - **`okta_passwordless_authentication` 0.4.0 no longer reads security-key enforcement as off when a read failed.**
   `security_key_enforced_for_application_sign_on` was `false` whenever a user or factor read failed or the factor
