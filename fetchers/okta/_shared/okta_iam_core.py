@@ -559,6 +559,11 @@ class OktaAPIClient:
         """Whether a read in this thread recorded a failure after mark()."""
         return len(self._failures()) > mark
 
+    def record_unexpected(self, endpoint: str, error: Exception) -> None:
+        """Record an error that isn't a failed request, such as an answer of the wrong shape."""
+        self._failures().append({"endpoint": endpoint, "type": type(error).__name__, "message": str(error)})
+        print(f"    ⚠️ Unexpected error reading {endpoint}: {type(error).__name__}: {error}")
+
     def _send(self, endpoint: str, send) -> requests.Response:
         """Send a request, retrying after a 429 as long as RATE_LIMIT_RETRIES allows. In the factor-read pool the
         rate gate paces the send and holds every worker for the wait."""
@@ -889,11 +894,18 @@ class OktaAPIClient:
         """ThreatInsight configuration (GET /api/v1/threats/configuration)."""
         try:
             result = self._request("GET", "/threats/configuration")
-        except Exception:
-            return {}
+        except Exception as e:  # _request records failed requests itself, so this is something else
+            self.record_unexpected("/threats/configuration", e)
+            return PartialDict()
         if isinstance(result, dict):
             return result
-        return PartialDict() if unread(result) else {}
+        if unread(result):
+            return PartialDict()
+        if result == []:  # a 404, or a feature Okta says isn't enabled: absent
+            return {}
+        self.record_unexpected("/threats/configuration",
+                               TypeError(f"expected a JSON object, got {type(result).__name__}"))
+        return PartialDict()
     
     # --- Behavior Detection API ---
     # Reference: https://developer.okta.com/docs/api/openapi/okta-management/management/tag/Behavior/
@@ -902,8 +914,9 @@ class OktaAPIClient:
         """List behavior detection rules (Security > Behavior Detection)."""
         try:
             return self._paginated_get("/behaviors")
-        except Exception:
-            return []
+        except Exception as e:  # _paginated_get records failed requests itself, so this is something else
+            self.record_unexpected("/behaviors", e)
+            return PartialList()
 
 
 def _failure_ledger(failures: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -1246,7 +1259,17 @@ class OktaIAMEvidenceFetcher:
 
         for user, (factors, failures) in zip(active_users, reads):
             self.client.api_failures.extend(failures)
-            factors_failed = factors_failed or unread(factors)
+            if unread(factors):
+                # The read failed, so whether this user has a security key is unknown, not "no".
+                factors_failed = True
+                user_enrollment_summary.append({
+                    "user_id": user["id"],
+                    "login": user.get("profile", {}).get("login"),
+                    "has_security_key": None,
+                    "enrolled_factors": None,
+                    "factors_read": False,
+                })
+                continue
             user_factors = []
             has_security_key = False
             
@@ -2800,8 +2823,9 @@ class OktaIAMEvidenceFetcher:
                     threat_insight_exempt_zones = threat_insight_settings.get("exemptZones") or []
                 threat_insight_configured = threat_insight_action != "none" and threat_insight_action is not None
         except Exception as e:
-            print(f"    ⚠️ ThreatInsight API not available: {e}")
-            evidence["data"]["threat_insight_settings"] = {"note": "ThreatInsight API not available or feature not enabled"}
+            # Unknown, not "not configured": the summary's ThreatInsight fields read null.
+            self.client.record_unexpected("/threats/configuration", e)
+            threat_insight_settings, threat_insight_configured = PartialDict(), False
 
         # 6. Behavior Detection rules (Security > Behavior Detection)
         print("  → Fetching Behavior Detection rules...")
@@ -2818,8 +2842,9 @@ class OktaIAMEvidenceFetcher:
                     behavior_type = behavior.get("type", "unknown")
                     behavior_types[behavior_type] = behavior_types.get(behavior_type, 0) + 1
         except Exception as e:
-            print(f"    ⚠️ Behavior Detection API not available: {e}")
-            evidence["data"]["behavior_detection_rules"] = {"note": "Behavior Detection API not available or feature not enabled"}
+            # Unknown, not "none": the summary's Behavior Detection fields read null.
+            self.client.record_unexpected("/behaviors", e)
+            behaviors, active_behaviors, behavior_types = PartialList(), [], {}
 
         # 7. ThreatInsight events from system logs
         print("  → Fetching ThreatInsight events from system logs...")
@@ -2831,8 +2856,9 @@ class OktaIAMEvidenceFetcher:
             )
             evidence["data"]["threat_insight_events"] = threat_insight_events[:50]
         except Exception as e:
-            print(f"    ⚠️ Could not fetch ThreatInsight events: {e}")
-            evidence["data"]["threat_insight_events"] = []
+            self.client.record_unexpected("/logs", e)
+            threat_insight_events = PartialList()
+            evidence["data"]["threat_insight_events"] = threat_insight_events
 
         # 8. Behavior-based security events
         print("  → Fetching behavior-based security events...")
@@ -2844,8 +2870,9 @@ class OktaIAMEvidenceFetcher:
             )
             evidence["data"]["behavior_based_security_events"] = behavior_events[:50]
         except Exception as e:
-            print(f"    ⚠️ Could not fetch behavior-based events: {e}")
-            evidence["data"]["behavior_based_security_events"] = []
+            self.client.record_unexpected("/logs", e)
+            behavior_events = PartialList()
+            evidence["data"]["behavior_based_security_events"] = behavior_events
 
         # Summary - only show mechanisms that demonstrate suspicious activity detection
         evidence["summary"] = {

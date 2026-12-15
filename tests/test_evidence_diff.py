@@ -146,6 +146,34 @@ def test_fake_moved_hosts_repeat_the_last_host_of_the_page_before(scenario, coun
     assert (first["total_matching"], second["total_matching"]) == (len(fake.HOSTS), len(fake.HOSTS) + counted)
 
 
+@pytest.mark.parametrize("scenario, page", [("first_page_no_records", 0), ("later_page_no_records", 1)])
+def test_fake_no_records_drops_the_record_list_on_one_page(scenario, page):
+    call = fake.fake_datadog(scenario, {"n": 0})
+    base = "https://api.example.invalid"
+    hosts = [call("GET", f"{base}/api/v1/hosts", params={"start": i * 1000, "count": 1000}).json() for i in (0, 1)]
+    monitors = [call("GET", f"{base}/api/v1/monitor", params={"page": i, "page_size": 100}).json() for i in (0, 1)]
+    assert "host_list" not in hosts[page] and hosts[page]["total_matching"] == len(fake.HOSTS)
+    assert len(hosts[1 - page]["host_list"]) == 1000
+    assert monitors[page] is None and len(monitors[1 - page]) == 100
+
+
+# A log configuration read is one request: page 0 of the no-records scenarios.
+@pytest.mark.parametrize("path, key, rows", [
+    ("/api/v2/logs/config/archives", "data", "ARCHIVES"),
+    ("/api/v1/logs/config/indexes", "indexes", "LOG_INDEXES"),
+    ("/api/v1/logs/config/pipelines", None, "PIPELINES"),
+])
+def test_fake_serves_the_log_configuration_reads(path, key, rows):
+    def read(scenario):
+        return fake.fake_datadog(scenario, {"n": 0, "unmodeled": 0})("GET", f"https://api.example.invalid{path}")
+
+    happy, empty, no_list = (read(s).json() for s in ("happy", "empty", "first_page_no_records"))
+    assert (happy if key is None else happy[key]) == getattr(fake, rows)
+    assert (empty if key is None else empty[key]) == []
+    assert no_list is None if key is None else no_list == {}
+    assert read("later_page_no_records").json() == happy
+    assert read("first_page_403").status_code == 403
+
 azure = _load("evidence_diff_azure")
 SERVERS = f"/subscriptions/{azure.SUB}/providers/Microsoft.Sql/servers"
 
@@ -522,3 +550,13 @@ def test_okta_fake_counts_a_path_it_does_not_serve():
     with pytest.raises(AssertionError, match="doesn't serve GET"):
         okta_fake.fake_okta("happy", calls)("GET", f"{OKTA}/groups")
     assert calls["unmodeled"] == 1
+
+
+@pytest.mark.parametrize("scenario, path", [("threats_unexpected_error", "/threats/configuration"),
+                                            ("behaviors_unexpected_error", "/behaviors")])
+def test_okta_fake_unexpected_error_is_not_an_unmodeled_path(scenario, path):
+    calls: dict = {"n": 0, "unmodeled": 0}
+    with pytest.raises(RuntimeError, match="unexpected error"):
+        okta_fake.fake_okta(scenario, calls)("GET", f"{OKTA}{path}")
+    assert calls["unmodeled"] == 0
+    assert okta_fake.fake_okta("happy", calls)("GET", f"{OKTA}{path}").status_code == 200

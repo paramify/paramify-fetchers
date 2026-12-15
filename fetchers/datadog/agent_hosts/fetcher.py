@@ -63,7 +63,6 @@ def fetch_all_hosts(base_url: str, headers: Dict[str, str]) -> PagedRecords:
         size_param="count",
         offset_param="start",
         records_key="host_list",
-        require_records_key=True,  # a page with no host_list is a failed page, never "no hosts"
         total_key="total_matching",  # a walk that ends short of this count is partial_failure
         dedupe_keys=HOST_ID_KEYS,  # a host read twice counts once, so it can't hide a skipped one
         params=HOST_ORDER,

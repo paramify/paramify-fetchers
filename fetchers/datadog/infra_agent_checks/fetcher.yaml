@@ -1,5 +1,5 @@
 name: datadog_infra_agent_checks
-version: 0.3.0
+version: 0.4.0
 description: Retrieves per-host Datadog agent check results to prove configuration evaluation is actively running and passing across the fleet.
 category: datadog
 
@@ -37,4 +37,4 @@ ksis:
 evidence_set:
   reference_id: EVD-DD-INFRA-CHECKS
   name: Datadog Infrastructure Agent Checks
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/infra_agent_checks/fetcher.py. Calls GET /api/v1/hosts with pagination, sorted by name (sort_field=name, sort_dir=asc); a host read twice is kept once (by id, or aws_id for an EC2 host); extracts meta.agent_checks from each host. Reports check status (ok/warning/critical/unknown) per host. Writes JSON check results. A run with a failed page, or one that reads fewer unique hosts than the total_matching count Datadog reports, writes status partial_failure and sets the summary counts to null.'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/infra_agent_checks/fetcher.py. Calls GET /api/v1/hosts with pagination, sorted by name (sort_field=name, sort_dir=asc); a host read twice is kept once (by id, or aws_id for an EC2 host); extracts meta.agent_checks from each host. Reports check status (ok/warning/critical/unknown) per host. Writes JSON check results. A run with a failed page, or one that reads fewer unique hosts than the total_matching count Datadog reports, writes status partial_failure and sets the summary counts to null. So does a later page without its host_list; on the first page that fails the run, never "no hosts".'

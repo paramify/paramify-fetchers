@@ -19,7 +19,8 @@ schemas and the `paramify` CLI — not the internal code.
   `bad_config` unless `allow_empty` is set. Its `pipeline:` block names `webApp.id` as the asset ID (scheme
   `qualys-webapp-id`). The platform host limits do not apply to web apps, so the run fails when one is set.
 - **`tools/evidence_diff.py` has a fake for Okta.** `tools/evidence_diff_okta.py` serves the paths
-  `okta/passwordless_authentication` reads and lists its scenarios, so a change to that fetcher can be checked with
+  `okta/passwordless_authentication` and `okta/suspicious_activity_management` read and lists its scenarios, so a
+  change to either can be checked with
   `python tools/evidence_diff.py --base origin/main okta/passwordless_authentication`. No request leaves the machine.
 
 ### Changed
@@ -46,7 +47,6 @@ schemas and the `paramify` CLI — not the internal code.
   other fetcher passes it. The Datadog fake for `tools/evidence_diff.py` gains `later_page_repeats_a_host` and
   `later_page_repeats_and_skips_a_host`, and its hosts each carry one agent check. Offset paging still can't see a
   host that stops reporting during the walk: the next host is skipped while the count still matches.
-
 - **`azure_sql_server_configuration` 0.3.1, `azure_sql_encryption_status` 0.3.1 and `azure_disk_encryption_status`
   0.4.1 run on `azure_rest.run_subscription`,** like 28 other Azure fetchers. What they collect is unchanged. A run
   that finds no subscription, or can't build a credential, now writes empty `results` and `summary` instead of zeros
@@ -67,6 +67,12 @@ schemas and the `paramify` CLI — not the internal code.
   exception. A handler bound `as error` that only reads it (`error.response.json()`, `str(error).lower()`,
   `cache[str(error)] = None`) and then returns nothing is now flagged, as it already was when bound `as e`. The
   baseline is unchanged.
+- **`okta_passwordless_authentication` 0.3.1 no longer reads a failed factor read as "no security key".** A user
+  whose factor read failed (a 403, or a second 429) was listed in `data.user_authentication_enrollments` with
+  `has_security_key: false` and no factors, as if Okta had answered that the user has none. That user now has
+  `factors_read: false`, and `has_security_key` and `enrolled_factors` are `null`. Users whose read worked are
+  unchanged and carry no `factors_read` key. The run still fails with `partial_failure`, and the summary counts are
+  still `null`.
 
 - **The 3 Azure fetchers on `azure_rest.run_tenant` write evidence when `AZURE_TARGET_SUBSCRIPTION_ONLY` is bad.**
   A value other than `true` or `false` (`yes`, `1`, an empty value), or `true` without `AZURE_SUBSCRIPTION_ID`,
@@ -76,6 +82,44 @@ schemas and the `paramify` CLI — not the internal code.
   exits 1 with code `bad_config`. Good values collect as before. Each goes up a patch version:
   `azure_attack_simulation_training` 0.1.1, `azure_entra_diagnostic_settings` 0.1.1 and `azure_entra_risky_users`
   0.3.1.
+- **Datadog APM services 0.2.0, incidents list 0.3.0, incident timelines 0.3.0, monitors list 0.2.0, SIEM
+  configuration 0.3.0, SIEM detection rules 0.3.0 and SIEM signals 0.3.0 no longer read a response with no record list
+  as "none found".** A 200 page whose list was missing or null (no `data` or `host_list`, `"data": null`, or a null
+  monitors body) read as an empty page, so the run reported none found with counts of 0 and exited 0. An empty list
+  still means none. A missing list is now a failed page: on the first page the run fails (`error`, exit 1); on a later
+  page it is `partial_failure` (exit 1), keeps the records read and nulls the summary counts. The `api_failures` entry
+  says `no list at data: the key is missing or null`. SIEM configuration's notification rules read fails the same way,
+  and an incident timeline read without its list leaves that incident's timeline null and the run `partial_failure`.
+  The shared `datadog_paging` checks the list on every walk: `records_at` replaces `_records_at`, and
+  `paginate_offset` drops `require_records_key`, which only agent hosts passed: agent hosts 0.4.1 drops that argument
+  (patch: its evidence is unchanged). The walk's de-duplication and `total_matching` check are unchanged.
+  Infrastructure agent checks 0.4.0 now fails every hosts page without `host_list`. That check (`ShortWalk`) caught
+  one only while the walk was still short of `total_matching`: a list-less page after the walk had reached the count
+  (a host count that is a multiple of the page size, 1000) read as the end of the list, and the run was `success`,
+  exit 0. It is now `partial_failure`, exit 1. The `api_failures` entry names the missing list, and on the first page
+  the status is `error` instead of `partial_failure`. Containers is unchanged. The Datadog fake for
+  `tools/evidence_diff.py` now serves these fetchers' endpoints and gains `first_page_no_records` and
+  `later_page_no_records` scenarios.
+- **Datadog log archives 0.2.0, log indexes 0.3.0 and log pipelines 0.2.0 no longer read a response with no record
+  list as "none found".** Each makes one read. Log archives read a 200 body without `data` as no archives, log indexes
+  read a `{}` body as no indexes (another body without `indexes` failed with an unclear exception), and log pipelines
+  read a dict body with neither `data` nor `pipelines` as no pipelines: the run reported none found and exited 0. All
+  three now read the list with the shared `records_at`, so a missing or null list fails the run (`error`, exit 1) with
+  an `api_failures` entry that names the read; an empty list still means none. All three now read through the shared
+  `datadog_paging` request, so a failed read is coded as the paging fetchers' are (`auth_failed`, `not_authorized`,
+  `rate_limited`, `target_unreachable`), a 429 is retried up to 3 times, and every result carries
+  `metadata.partial_failure` and `metadata.api_failures`. A missing key is `bad_config`; it stopped the run with a
+  traceback and no evidence. All three also move onto `datadog_client` and the shared `fetchers/_lib/fetcher_run.py`,
+  and list their `Shared code:`. The Datadog fake for `tools/evidence_diff.py` now serves the log archives, indexes
+  and pipelines reads.
+- **`okta_suspicious_activity_management` 0.2.1 fails the run on an unexpected error instead of reading "not
+  configured".** An error that wasn't a failed request (an answer of the wrong shape, say) in the ThreatInsight,
+  Behavior Detection, or ThreatInsight and behavior-based System Log reads was caught and dropped: ThreatInsight and
+  Behavior Detection then read as not configured, or the event counts as 0, and the run exited 0. Each such error is
+  now an `api_failures[]` entry, the run fails with `partial_failure`, and the summary fields that depend on the
+  read are `null`. A ThreatInsight answer that isn't a JSON object counts as one. A 403 still fails the run, and a
+  feature Okta says isn't enabled is still absent. The failure lint baseline drops the two ThreatInsight and Behavior
+  Detection handlers.
 
 ## [0.10.0-beta] - 2026-12-14
 ### Added

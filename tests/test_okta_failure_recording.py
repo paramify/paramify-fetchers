@@ -261,6 +261,64 @@ def test_invalid_token_on_a_single_get_records_a_failure(okta):
     assert "/eventHooks: HTTP 401 E0000011 Invalid token provided" in status["error"]
 
 
+# --- an error that isn't a failed request ---------------------------------------------
+
+
+def not_a_request_error(_: dict) -> Stub:
+    raise RuntimeError("not a request error")
+
+
+def event_logs(query: dict) -> bool:
+    """The ThreatInsight and behavior-based System Log reads."""
+    return any(word in query.get("filter", [""])[0] for word in ("security.threat", "risk"))
+
+
+THREAT_INSIGHT_UNKNOWN = ["summary.threat_insight.configured", "summary.threat_insight.action",
+                          "summary.threat_insight.exempt_zones_count",
+                          "summary.suspicious_activity_detection.mechanisms_configured"]
+BEHAVIORS_UNKNOWN = ["summary.behavior_detection.total_rules", "summary.behavior_detection.active_rules",
+                     "summary.behavior_detection.behavior_types_configured",
+                     "summary.suspicious_activity_detection.mechanisms_configured"]
+
+
+@pytest.mark.parametrize("path, answer, when, failed, unknown", [
+    ("/threats/configuration", not_a_request_error, None, [("/threats/configuration", "RuntimeError")],
+     THREAT_INSIGHT_UNKNOWN),
+    ("/threats/configuration", [Stub(200, [{"action": "block"}])], None, [("/threats/configuration", "TypeError")],
+     THREAT_INSIGHT_UNKNOWN),
+    ("/threats/configuration", [ACCESS_DENIED()], None, [("/threats/configuration", "HTTP 403")],
+     THREAT_INSIGHT_UNKNOWN),
+    ("/behaviors", not_a_request_error, None, [("/behaviors", "RuntimeError")], BEHAVIORS_UNKNOWN),
+    ("/behaviors", [Stub(200, [{"type": "VELOCITY", "status": "ACTIVE"}, "not an object"])], None,
+     [("/behaviors", "AttributeError")], BEHAVIORS_UNKNOWN),
+    ("/logs", not_a_request_error, event_logs, [("/logs", "RuntimeError")] * 2,
+     ["summary.threat_insight.threat_events_detected", "summary.behavior_detection.behavior_based_events"]),
+], ids=["threat insight error", "threat insight not an object", "threat insight 403", "behaviors error",
+        "behaviors not objects", "event logs error"])
+def test_an_unexpected_error_fails_the_run_and_reads_unknown_not_off(okta, path, answer, when, failed, unknown):
+    fake, run, _ = okta
+    fake.route(path, answer, when=when)
+    fake.route("/threats/configuration", [Stub(200, {"action": "block", "excludeZones": []})])
+    fake.route("/behaviors", [Stub(200, [{"type": "VELOCITY", "status": "ACTIVE"}])])
+
+    code, evidence, status, _ = run("suspicious_activity_management")
+
+    assert code == 1 and status["code"] == "partial_failure"
+    assert [(f["operation"], f["type"]) for f in evidence["metadata"]["api_failures"]] == failed
+    assert {key: dig(evidence, key) for key in unknown} == dict.fromkeys(unknown)
+
+
+def test_threat_insight_not_enabled_is_absent_not_unknown(okta):
+    fake, run, _ = okta
+    fake.route("/threats/configuration", [FEATURE_NOT_ENABLED()])
+
+    code, evidence, status, client = run("suspicious_activity_management")
+
+    assert code == 0 and status is None and client.api_failures == []
+    assert [f["endpoint"] for f in evidence["features_absent"]] == ["/threats/configuration"]
+    assert "threat_insight" not in evidence["summary"]
+
+
 # --- 429 ---------------------------------------------------------------------------
 
 
@@ -667,6 +725,29 @@ def test_a_403_under_parallel_reads_fails_the_run_with_failures_in_user_order(ok
     assert [u["user_id"] for u in evidence["data"]["user_authentication_enrollments"]] == [user(i)["id"] for i in range(4)]
     assert evidence["summary"]["users_with_security_key_enrolled"] is None
     assert evidence["summary"]["security_key_enrollment_percentage"] is None
+
+
+def test_a_user_whose_factor_read_failed_is_unknown_not_without_a_key(okta, monkeypatch):
+    fake, run, _ = okta
+    monkeypatch.setenv("OKTA_FACTOR_READ_WORKERS", "1")
+    active_users(fake, 3)
+    fake.route(factors_path(0), [Stub(200, [SECURITY_KEY])])
+    fake.route(factors_path(1), [ACCESS_DENIED()])
+    fake.route(factors_path(2), [Stub(200, [{"factorType": "sms", "provider": "OKTA"}])])
+
+    code, evidence, status, _ = run("passwordless_authentication")
+
+    assert code == 1 and status["code"] == "partial_failure"
+    assert evidence["data"]["user_authentication_enrollments"] == [
+        {"user_id": user(0)["id"], "login": "user0@example.com", "has_security_key": True,
+         "enrolled_factors": [{"type": "security_key", "factorType": "webauthn", "provider": "FIDO",
+                               "status": "ACTIVE", "authenticatorName": "Security Key"}]},
+        {"user_id": user(1)["id"], "login": "user1@example.com", "has_security_key": None,
+         "enrolled_factors": None, "factors_read": False},
+        {"user_id": user(2)["id"], "login": "user2@example.com", "has_security_key": False,
+         "enrolled_factors": [{"type": "phone", "factorType": "sms"}]},
+    ]
+    assert evidence["summary"]["users_with_security_key_enrolled"] is None
 
 
 FACTOR_MIX = [
