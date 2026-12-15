@@ -344,7 +344,7 @@ python tools/gen_ksi_mapping.py
 
 *Controls:* `ac-5`, `ca-2`, `cp-2.1`, `cp-4.1`, `ir-3.2`, `pm-3`, `sa-2`, `sa-3`, `sr-2.1`
 
-*1 fetcher:* [`azure_security_spend`](../fetchers/azure/security_spend)
+*2 fetchers:* [`azure_security_spend`](../fetchers/azure/security_spend), [`paramify_validator_results`](../fetchers/paramify/validator_results)
 
 #### `KSI-PIY-RSD` — Reviewing Security in the SDLC
 
@@ -418,7 +418,7 @@ python tools/gen_ksi_mapping.py
 
 ## By fetcher
 
-371 of 404 fetchers carry a mapping.
+372 of 405 fetchers carry a mapping.
 
 ### alertmanager  (1)
 
@@ -854,12 +854,13 @@ python tools/gen_ksi_mapping.py
 | [`okta_phishing_resistant_mfa`](../fetchers/okta/phishing_resistant_mfa) | `KSI-IAM-APM` |
 | [`okta_suspicious_activity_management`](../fetchers/okta/suspicious_activity_management) | `KSI-IAM-SUS` |
 
-### paramify  (3)
+### paramify  (4)
 
 | Fetcher | Indicators |
 |---|---|
 | [`paramify_accepted_vulnerabilities`](../fetchers/paramify/accepted_vulnerabilities) | `KSI-SVC-EIS` |
 | [`paramify_historical_ver_activity`](../fetchers/paramify/historical_ver_activity) | `KSI-SVC-EIS` |
+| [`paramify_validator_results`](../fetchers/paramify/validator_results) | `KSI-PIY-RIS` |
 | [`paramify_vulnerability_detail_report`](../fetchers/paramify/vulnerability_detail_report) | `KSI-SVC-EIS` |
 
 ### qualys  (5)
