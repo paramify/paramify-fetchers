@@ -53,7 +53,7 @@ schemas and the `paramify` CLI — not the internal code.
   `config AZURE_TARGET_SUBSCRIPTION_ONLY`. The file is named for `AZURE_TENANT_ID`, or `unknown` without it. It
   exits 1 with code `bad_config`. Good values collect as before. Each goes up a patch version:
   `azure_attack_simulation_training` 0.1.1, `azure_entra_diagnostic_settings` 0.1.1 and `azure_entra_risky_users`
-  0.3.1. The Azure fake (`tools/evidence_diff_azure.py`) gains the scenario `read_scope_no_subscription`.
+  0.3.1.
 
 ## [0.10.0-beta] - 2026-12-14
 ### Added
