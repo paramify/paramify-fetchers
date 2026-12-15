@@ -77,9 +77,11 @@ schemas and the `paramify` CLI — not the internal code.
   The shared `datadog_paging` checks the list on every walk: `records_at` replaces `_records_at`, and
   `paginate_offset` drops `require_records_key`, which only agent hosts passed: agent hosts 0.4.1 drops that argument
   (patch: its evidence is unchanged). The walk's de-duplication and `total_matching` check are unchanged.
-  Infrastructure agent checks 0.3.1 already failed a hosts page without `host_list` through that check (`ShortWalk`);
-  the `api_failures` entry now names the missing list, and on the first page the status is `error` instead of
-  `partial_failure` (patch: the run fails either way). Containers is unchanged. The Datadog fake for
+  Infrastructure agent checks 0.4.0 now fails every hosts page without `host_list`. That check (`ShortWalk`) caught
+  one only while the walk was still short of `total_matching`: a list-less page after the walk had reached the count
+  (a host count that is a multiple of the page size, 1000) read as the end of the list, and the run was `success`,
+  exit 0. It is now `partial_failure`, exit 1. The `api_failures` entry names the missing list, and on the first page
+  the status is `error` instead of `partial_failure`. Containers is unchanged. The Datadog fake for
   `tools/evidence_diff.py` now serves these fetchers' endpoints and gains `first_page_no_records` and
   `later_page_no_records` scenarios.
 - **Datadog log archives 0.2.0, log indexes 0.3.0 and log pipelines 0.2.0 no longer read a response with no record
