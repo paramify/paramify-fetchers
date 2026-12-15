@@ -111,6 +111,14 @@ schemas and the `paramify` CLI — not the internal code.
   the status is `error` instead of `partial_failure`. Containers is unchanged. The Datadog fake for
   `tools/evidence_diff.py` now serves these fetchers' endpoints and gains `first_page_no_records` and
   `later_page_no_records` scenarios.
+- **Datadog agent hosts 0.4.2 and infrastructure agent checks 0.4.1 no longer merge hosts on a blank `aws_id`.** The
+  walk dropped a host as a repeat when its `id` or `aws_id` matched one already read, and an empty string (or a bool)
+  counted as a match. Hosts with no `id` that shared `aws_id: ""` collapsed into one: the others were dropped, and
+  the run then read short of `total_matching` (`ShortWalk`, `partial_failure`, exit 1). A blank or bool value now
+  names no host, so the next key is tried, and a host with neither is kept. A `ShortWalk` entry now names the offset
+  where the missing hosts begin, as a failed request names the page it didn't read: a walk whose second page came back
+  short at `start=1000` with 500 hosts reads `start=1500` (it read `start=1000`). `pages_completed` still counts the
+  pages read. The Datadog fake for `tools/evidence_diff.py` gains a `hosts_with_blank_aws_id` scenario.
 - **Datadog log archives 0.2.0, log indexes 0.3.0 and log pipelines 0.2.0 no longer read a response with no record
   list as "none found".** Each makes one read. Log archives read a 200 body without `data` as no archives, log indexes
   read a `{}` body as no indexes (another body without `indexes` failed with an unclear exception), and log pipelines

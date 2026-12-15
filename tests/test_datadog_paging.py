@@ -678,7 +678,8 @@ def test_a_walk_that_ends_short_of_total_matching_is_partial_failure(
     assert evidence["metadata"]["partial_failure"] is True
     [failure] = evidence["metadata"]["api_failures"]
     assert failure["type"] == "ShortWalk"
-    assert failure["page"] == f"start={short_page * 1000}"
+    # Like a failed request, it names the page not read (where the missing hosts begin) and counts the pages read.
+    assert failure["page"] == f"start={served}"
     assert failure["pages_completed"] == short_page + 1
     assert f"ended with {served} of the 2500 records total_matching reports" in failure["message"]
     assert evidence["summary"][TOTAL_KEY[short]] is None
@@ -711,7 +712,8 @@ def test_an_empty_first_page_with_hosts_counted_is_partial_failure_not_no_hosts(
 def test_the_walk_is_checked_against_the_last_pages_count(
     short: str, env: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Hosts that stop reporting during the walk lower the count; the newest count is the one compared."""
+    """Hosts that drop out of the 3-hour window during a walk lower the count; the newest count is the one
+    compared."""
     fake = fake_for(short)
 
     def count_falls(*args: Any, **kwargs: Any) -> FakeResponse:
@@ -819,9 +821,32 @@ def test_a_host_read_twice_cannot_hide_a_skipped_host(short: str, env: Path, mon
     assert failure["type"] == "ShortWalk"
     assert failure["message"] == ("the walk ended with 2500 of the 2501 records total_matching reports; "
                                   "1 record(s) read twice were dropped, so the list moved between pages")
+    assert (failure["page"], failure["pages_completed"]) == ("start=2501", 3)
     assert evidence["record_count"] == 2500
     assert evidence["summary"][TOTAL_KEY[short]] is None
     assert status is not None and status["code"] == "partial_failure"
+
+
+@pytest.mark.parametrize("short", HOST_FETCHERS)
+def test_hosts_with_a_blank_aws_id_are_never_merged(short: str, env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A blank `aws_id` (and no `id`) can't tell two hosts apart, so no host is dropped as a repeat."""
+    hosts = [{**{k: v for k, v in FETCHERS[short]["record"](i).items() if k != "id"}, "aws_id": ""}
+             for i in range(2500)]
+
+    def serve(method: str, url: str, headers: Any = None, params: Any = None, **_: Any) -> FakeResponse:
+        params = params or {}
+        if params == {"count": 1}:
+            return FakeResponse(200, {"total_matching": len(hosts), "host_list": hosts[:1]})
+        start = int(params["start"])
+        return FakeResponse(200, {"host_list": hosts[start:start + 1000], "total_matching": len(hosts)})
+
+    code, evidence, status = run(short, serve, monkeypatch, env)
+
+    assert code == 0
+    assert status is None
+    assert evidence["status"] == "success"
+    assert evidence["record_count"] == 2500
+    assert evidence["metadata"] == {"partial_failure": False, "api_failures": []}
 
 
 @pytest.mark.parametrize("short", HOST_FETCHERS)
@@ -853,6 +878,18 @@ def test_dedupe_keeps_the_first_read_and_every_record_without_an_id(monkeypatch:
 
     assert records == [{"id": 1, "n": "a"}, {"aws_id": "i-1", "n": "c"}, {"name": "x"}, {"name": "x"}, {"id": "1"}]
     assert records.error is None
+
+
+def test_dedupe_skips_a_blank_or_bool_id_for_the_next_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    page = [{"aws_id": "", "n": "a"}, {"aws_id": "", "n": "b"}, {"id": True, "n": "c"}, {"id": True, "n": "d"},
+            {"id": "", "aws_id": "i-2", "n": "e"}, {"aws_id": "i-2", "n": "f"}, {"id": False, "aws_id": 7, "n": "g"},
+            {"aws_id": 7, "n": "h"}]
+    monkeypatch.setattr(datadog_paging.requests, "request", lambda *a, **k: FakeResponse(200, {"data": page}))
+
+    records = datadog_paging.paginate_offset(BASE_URL + "/api/v1/hosts", {}, operation="Datadog list hosts",
+                                             page_size=1000, dedupe_keys=("id", "aws_id"))
+
+    assert [r["n"] for r in records] == ["a", "b", "c", "d", "e", "g"]
 
 
 def test_offset_walks_without_a_total_key_are_not_checked(monkeypatch: pytest.MonkeyPatch) -> None:
