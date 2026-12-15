@@ -30,7 +30,9 @@ A walk that ends with fewer records than the API says match is incomplete too.
 count from every page. If the walk ends short of the count the last page gave,
 with no request error, the list comes back with `.error` set (cause `ShortWalk`),
 exactly like a failed later page. A walk that ends with more records than the
-count is not checked.
+count is not checked. With `dedupe_keys`, a record read twice (offset paging on
+a list that shifts between pages) is dropped first, so the check counts unique
+records and a repeat can't hide a record the walk skipped.
 
 When a walk stops early, `with_paging_status` also sets the summary figures to
 null (all but the ones the fetcher names in `keep_summary`, such as the
@@ -273,14 +275,16 @@ def paginate_offset(
     offset_param: str = "page[offset]",
     records_key: Optional[str] = "data",
     total_key: Optional[str] = None,
+    dedupe_keys: Sequence[str] = (),
     params: Optional[Dict[str, Any]] = None,
     timeout: int = DEFAULT_TIMEOUT,
 ) -> PagedRecords:
     """Offsets from 0, moved by the records returned. Stops on an empty or short page.
 
-    With `total_key`, every page must carry an integer count there (a page
-    without one is a failed page), and a walk that ends with fewer records than the last page's
-    count, with no request error, returns with `.error` set to a `ShortWalk` `PagingError`."""
+    With `dedupe_keys`, a record whose identity (see `_drop_repeats`) was already read is dropped
+    once the walk ends. With `total_key`, every page must carry an integer count there (a page
+    without one is a failed page), and a walk that ends with fewer (unique) records than the last
+    page's count, with no request error, returns with `.error` set to a `ShortWalk` `PagingError`."""
     last: Dict[str, Any] = {"offset": 0, "pages": 0, "total": None}
 
     def describe(offset: int) -> str:
@@ -297,16 +301,41 @@ def paginate_offset(
         last["offset"], last["pages"] = offset, last["pages"] + 1
         return data, (offset + len(data) if len(data) >= page_size else None)
 
-    records = walk(operation, fetch, 0, describe)
+    records, repeats = _drop_repeats(walk(operation, fetch, 0, describe), dedupe_keys)
     total = last["total"]
     if records.error is None and total is not None and len(records) < total:
+        why = (f"{repeats} record(s) read twice were dropped, so the list moved between pages" if repeats
+               else "a page came back short with no error")
         records.error = PagingError(
             operation, describe(last["offset"]), last["pages"], list(records),
-            ShortWalk(f"the walk ended with {len(records)} of the {total} records {total_key} reports; "
-                      "a page came back short with no error"),
+            ShortWalk(f"the walk ended with {len(records)} of the {total} records {total_key} reports; {why}"),
         )
         logger.warning("%s", records.error)
     return records
+
+
+def _drop_repeats(records: PagedRecords, keys: Sequence[str]) -> Tuple[PagedRecords, int]:
+    """`records` without the later reads of a record already read, and how many were dropped.
+
+    A record's identity is its first of `keys` holding a string or an integer; a record with none is
+    always kept, since nothing shows it is a repeat. With no `keys`, nothing is dropped."""
+    if not keys:
+        return records, 0
+    unique = PagedRecords()
+    unique.error = records.error
+    seen: set[Tuple[str, Any]] = set()
+    for record in records:
+        identity = next(((k, record[k]) for k in keys
+                         if isinstance(record, dict) and isinstance(record.get(k), (str, int))), None)
+        if identity is not None:
+            if identity in seen:
+                continue
+            seen.add(identity)
+        unique.append(record)
+    repeats = len(records) - len(unique)
+    if repeats:
+        logger.warning("dropped %d record(s) read twice; the list moved between pages", repeats)
+    return unique, repeats
 
 
 def paginate_cursor(

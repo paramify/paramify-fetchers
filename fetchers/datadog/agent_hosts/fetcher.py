@@ -10,7 +10,8 @@ Inherited rules (shared code; see each module):
   connection error or timeout target_unreachable, anything else no code. A
   failure on a later page is partial_failure: the records read are kept and the
   summary counts are null. So is a walk that ends with fewer hosts than
-  total_matching reports, with no request error.
+  total_matching reports, with no request error, counted after a host read
+  twice is dropped.
 - fetcher_run / failure_rules: exit 0 only for success or partial_or_empty with
   nothing failed; otherwise exit 1, with that code (if any) in the status file.
 """
@@ -43,11 +44,17 @@ from fetcher_run import run_fetcher  # noqa: E402
 
 logger = logging.getLogger("datadog_agent_hosts")
 
+# The hosts API's documented order and identity: Datadog gives no default sort, and an EC2
+# host carries `aws_id` in place of `id`.
+HOST_ORDER = {"sort_field": "name", "sort_dir": "asc"}
+HOST_ID_KEYS = ("id", "aws_id")
+
 
 def fetch_all_hosts(base_url: str, headers: Dict[str, str]) -> PagedRecords:
-    """Every host. GET /api/v1/hosts pages with `start` and `count` (max 1000).
-    Raises PagingError if the first page fails; a later failure, or a walk that
-    ends short of `total_matching`, comes back on the returned list's `.error`."""
+    """Every host, once. GET /api/v1/hosts pages with `start` and `count` (max 1000),
+    sorted by name so the order holds between pages. Raises PagingError if the
+    first page fails; a later failure, or a walk whose unique hosts fall short of
+    `total_matching`, comes back on the returned list's `.error`."""
     return paginate_offset(
         f"{base_url}/api/v1/hosts",
         headers,
@@ -57,6 +64,8 @@ def fetch_all_hosts(base_url: str, headers: Dict[str, str]) -> PagedRecords:
         offset_param="start",
         records_key="host_list",
         total_key="total_matching",  # a walk that ends short of this count is partial_failure
+        dedupe_keys=HOST_ID_KEYS,  # a host read twice counts once, so it can't hide a skipped one
+        params=HOST_ORDER,
         timeout=60,
     )
 

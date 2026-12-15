@@ -731,8 +731,8 @@ def test_the_walk_is_checked_against_the_last_pages_count(
 def test_a_walk_longer_than_total_matching_is_not_checked(
     short: str, env: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """More hosts than the count (hosts that started reporting during the walk, or a host read twice
-    as the order shifted) reads as complete, as it did before the count was checked."""
+    """More unique hosts than the count (hosts that started reporting during the walk) reads as
+    complete. A host read twice counts once first (test_a_host_read_twice_counts_once)."""
     fake = fake_for(short)
 
     def count_low(*args: Any, **kwargs: Any) -> FakeResponse:
@@ -771,6 +771,88 @@ def test_a_hosts_page_without_an_integer_total_matching_is_a_failed_page(
     [failure] = evidence["metadata"]["api_failures"]
     assert failure["type"] == "ValueError"
     assert failure["message"].startswith("no integer count at total_matching")
+
+
+# --- a host read twice ---------------------------------------------------------
+# Offset paging on a list that moves between pages can read a host twice and skip another. The walk
+# asks for the hosts sorted by name, drops a host id it has already read, and then checks the unique
+# hosts against `total_matching`.
+
+
+def moved_hosts(short: str, joined: bool = False) -> Callable[..., FakeResponse]:
+    """2500 hosts; from the second page on, the list has moved one place, so each page starts with
+    the host the page before ended on. With `joined`, the move is a host that joined after page 0
+    and sorts first: the later pages count it, and the walk never reads it."""
+    hosts = [{**FETCHERS[short]["record"](i), "id": i} for i in range(2500)]
+
+    def serve(method: str, url: str, headers: Any = None, params: Any = None, **_: Any) -> FakeResponse:
+        params = params or {}
+        if params == {"count": 1}:
+            return FakeResponse(200, {"total_matching": len(hosts), "host_list": hosts[:1]})
+        start = int(params["start"])
+        low = max(start - 1, 0)
+        return FakeResponse(200, {"host_list": hosts[low:low + 1000],
+                                  "total_matching": len(hosts) + (1 if joined and start else 0)})
+
+    return serve
+
+
+@pytest.mark.parametrize("short", HOST_FETCHERS)
+def test_a_host_read_twice_counts_once(short: str, env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    code, evidence, status = run(short, moved_hosts(short), monkeypatch, env)
+
+    assert code == 0
+    assert status is None
+    assert evidence["status"] == "success"
+    assert evidence["record_count"] == 2500  # one record per host: the repeat is gone, not counted
+    assert evidence["summary"][TOTAL_KEY[short]] == 2500
+    assert evidence["metadata"] == {"partial_failure": False, "api_failures": []}
+
+
+@pytest.mark.parametrize("short", HOST_FETCHERS)
+def test_a_host_read_twice_cannot_hide_a_skipped_host(short: str, env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    code, evidence, status = run(short, moved_hosts(short, joined=True), monkeypatch, env)
+
+    assert code == 1
+    assert evidence["status"] == "partial_failure"
+    [failure] = evidence["metadata"]["api_failures"]
+    assert failure["type"] == "ShortWalk"
+    assert failure["message"] == ("the walk ended with 2500 of the 2501 records total_matching reports; "
+                                  "1 record(s) read twice were dropped, so the list moved between pages")
+    assert evidence["record_count"] == 2500
+    assert evidence["summary"][TOTAL_KEY[short]] is None
+    assert status is not None and status["code"] == "partial_failure"
+
+
+@pytest.mark.parametrize("short", HOST_FETCHERS)
+def test_hosts_are_read_sorted_by_name(short: str, env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = fake_for(short)
+    walked: List[Dict[str, Any]] = []
+
+    def recording(*args: Any, **kwargs: Any) -> FakeResponse:
+        params = kwargs.get("params") or {}
+        if _hosts_page(params) is not None:
+            walked.append(params)
+        return fake(*args, **kwargs)
+
+    code, _evidence, _status = run(short, recording, monkeypatch, env)
+
+    assert code == 0
+    assert [p["start"] for p in walked] == [0, 1000, 2000]
+    assert all((p["sort_field"], p["sort_dir"]) == ("name", "asc") for p in walked)
+
+
+def test_dedupe_keeps_the_first_read_and_every_record_without_an_id(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An EC2 host carries `aws_id` in place of `id`; a record with neither is never dropped."""
+    page = [{"id": 1, "n": "a"}, {"id": 1, "n": "b"}, {"aws_id": "i-1", "n": "c"}, {"id": None, "aws_id": "i-1"},
+            {"name": "x"}, {"name": "x"}, {"id": "1"}]
+    monkeypatch.setattr(datadog_paging.requests, "request", lambda *a, **k: FakeResponse(200, {"data": page}))
+
+    records = datadog_paging.paginate_offset(BASE_URL + "/api/v1/hosts", {}, operation="Datadog list hosts",
+                                             page_size=1000, dedupe_keys=("id", "aws_id"))
+
+    assert records == [{"id": 1, "n": "a"}, {"aws_id": "i-1", "n": "c"}, {"name": "x"}, {"name": "x"}, {"id": "1"}]
+    assert records.error is None
 
 
 def test_offset_walks_without_a_total_key_are_not_checked(monkeypatch: pytest.MonkeyPatch) -> None:
