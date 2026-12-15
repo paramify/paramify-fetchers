@@ -73,6 +73,15 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **`okta_suspicious_activity_management` 0.3.0 no longer reads an unread mechanism or a failed list as "none".**
+  When ThreatInsight or Behavior Detection couldn't be read, `summary.suspicious_activity_detection.mechanisms`
+  left it out and `description` said detection ran only through the rest. `mechanisms` is now `null`, and
+  `description` names the mechanisms read and says which couldn't be read. A list in `data` whose read failed
+  (`security_events`, `failed_authentications`, `account_lockouts`, `suspended_users`, `threat_insight_events`,
+  `behavior_based_security_events`, `behavior_detection_rules`) and unread `threat_insight_settings` are `null`, not
+  `[]` or missing. A behavior rule that isn't a JSON object is recorded as `TypeError: expected JSON objects, got
+  str` rather than an `AttributeError`. Counts and exit codes are unchanged.
+
 - **`okta_phishing_resistant_mfa` 0.3.0: a sampled user whose factor read failed reads as unknown, not as
   having no phishing-resistant factor.** Such a user was listed in `data.users_mfa_status` with `factors: []`,
   `factor_types: []` and `has_phishing_resistant: false`. It now has `factors_read: false`, and `factors`,

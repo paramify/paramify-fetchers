@@ -274,11 +274,13 @@ def event_logs(query: dict) -> bool:
 
 
 THREAT_INSIGHT_UNKNOWN = ["summary.threat_insight.configured", "summary.threat_insight.action",
-                          "summary.threat_insight.exempt_zones_count",
-                          "summary.suspicious_activity_detection.mechanisms_configured"]
+                          "summary.threat_insight.exempt_zones_count", "data.threat_insight_settings",
+                          "summary.suspicious_activity_detection.mechanisms_configured",
+                          "summary.suspicious_activity_detection.mechanisms"]
 BEHAVIORS_UNKNOWN = ["summary.behavior_detection.total_rules", "summary.behavior_detection.active_rules",
-                     "summary.behavior_detection.behavior_types_configured",
-                     "summary.suspicious_activity_detection.mechanisms_configured"]
+                     "summary.behavior_detection.behavior_types_configured", "data.behavior_detection_rules",
+                     "summary.suspicious_activity_detection.mechanisms_configured",
+                     "summary.suspicious_activity_detection.mechanisms"]
 
 
 @pytest.mark.parametrize("path, answer, when, failed, unknown", [
@@ -290,9 +292,10 @@ BEHAVIORS_UNKNOWN = ["summary.behavior_detection.total_rules", "summary.behavior
      THREAT_INSIGHT_UNKNOWN),
     ("/behaviors", not_a_request_error, None, [("/behaviors", "RuntimeError")], BEHAVIORS_UNKNOWN),
     ("/behaviors", [Stub(200, [{"type": "VELOCITY", "status": "ACTIVE"}, "not an object"])], None,
-     [("/behaviors", "AttributeError")], BEHAVIORS_UNKNOWN),
+     [("/behaviors", "TypeError")], BEHAVIORS_UNKNOWN),
     ("/logs", not_a_request_error, event_logs, [("/logs", "RuntimeError")] * 2,
-     ["summary.threat_insight.threat_events_detected", "summary.behavior_detection.behavior_based_events"]),
+     ["summary.threat_insight.threat_events_detected", "summary.behavior_detection.behavior_based_events",
+      "data.threat_insight_events", "data.behavior_based_security_events"]),
 ], ids=["threat insight error", "threat insight not an object", "threat insight 403", "behaviors error",
         "behaviors not objects", "event logs error"])
 def test_an_unexpected_error_fails_the_run_and_reads_unknown_not_off(okta, path, answer, when, failed, unknown):
@@ -306,6 +309,64 @@ def test_an_unexpected_error_fails_the_run_and_reads_unknown_not_off(okta, path,
     assert code == 1 and status["code"] == "partial_failure"
     assert [(f["operation"], f["type"]) for f in evidence["metadata"]["api_failures"]] == failed
     assert {key: dig(evidence, key) for key in unknown} == dict.fromkeys(unknown)
+
+
+@pytest.mark.parametrize("denied, says", [
+    (["/threats/configuration"], "security event monitoring, Behavior Detection. ThreatInsight couldn't be read, so "
+                                 "whether it is configured is unknown."),
+    (["/behaviors"], "security event monitoring, ThreatInsight. Behavior Detection couldn't be read, so whether it is "
+                     "configured is unknown."),
+    (["/threats/configuration", "/behaviors"], "security event monitoring. ThreatInsight and Behavior Detection "
+                                               "couldn't be read, so whether they are configured is unknown."),
+], ids=["threat insight", "behaviors", "both"])
+def test_an_unread_mechanism_is_unknown_in_the_detection_summary(okta, denied, says):
+    fake, run, _ = okta
+    fake.route("/threats/configuration", [Stub(200, {"action": "block", "excludeZones": []})])
+    fake.route("/behaviors", [Stub(200, [{"type": "VELOCITY", "status": "ACTIVE"}])])
+    for path in denied:
+        fake.routes[path].insert(0, (None, [ACCESS_DENIED()], None))
+
+    _, evidence, _, _ = run("suspicious_activity_management")
+
+    detection = evidence["summary"]["suspicious_activity_detection"]
+    assert (detection["mechanisms_configured"], detection["mechanisms"]) == (None, None)
+    assert detection["description"] == f"Suspicious activity detection is implemented through {says}"
+
+
+def test_every_mechanism_read_lists_them_all(okta):
+    fake, run, _ = okta
+    fake.route("/threats/configuration", [Stub(200, {"action": "block", "excludeZones": []})])
+    fake.route("/behaviors", [Stub(200, [{"type": "VELOCITY", "status": "ACTIVE"}])])
+
+    _, evidence, _, _ = run("suspicious_activity_management")
+
+    detection = evidence["summary"]["suspicious_activity_detection"]
+    assert detection["mechanisms"] == ["security event monitoring", "ThreatInsight", "Behavior Detection"]
+    assert detection["mechanisms_configured"] == 3
+    assert detection["description"].endswith("response to suspicious authentication patterns and behaviors.")
+
+
+def test_a_failed_list_read_writes_null_in_data_not_an_empty_list(okta):
+    fake, run, _ = okta
+    fake.route("/logs", [ACCESS_DENIED()])
+    fake.route("/users", [ACCESS_DENIED()])
+
+    code, evidence, _, _ = run("suspicious_activity_management")
+
+    keys = ["security_events", "failed_authentications", "account_lockouts", "suspended_users",
+            "threat_insight_events", "behavior_based_security_events"]
+    assert code == 1
+    assert {key: evidence["data"][key] for key in keys} == dict.fromkeys(keys)
+
+
+def test_a_behavior_rule_that_is_not_an_object_is_named_as_such(okta):
+    fake, run, _ = okta
+    fake.route("/behaviors", [Stub(200, [{"type": "VELOCITY", "status": "ACTIVE"}, "not an object"])])
+
+    _, evidence, _, _ = run("suspicious_activity_management")
+
+    assert [(f["operation"], f["type"], f["message"]) for f in evidence["metadata"]["api_failures"]] == [
+        ("/behaviors", "TypeError", "expected JSON objects, got str")]
 
 
 def test_threat_insight_not_enabled_is_absent_not_unknown(okta):
