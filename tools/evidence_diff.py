@@ -9,10 +9,11 @@ be scripted.
 
 A run counts only if it really ran: its output ends in the fake's `EXIT ...` line. A refused run, a run
 that ended without that line (it crashed, or the fake couldn't start, such as one without its SDK, even
-after printing something else), a run that took over 120 seconds (it's stopped), a request the fake doesn't
-serve (`UNMODELED n` in that line), a run that reached no request where it should have (`NOT_REACHED`), more
-than one evidence file, and a fetcher missing at both refs (a mistyped name) each read the same at base and
-head, so any of them prints NOT COUNTED and fails the check. The other runs still go ahead.
+after printing something else), a run that took over 120 seconds (it's stopped, with any process it started),
+a request the fake doesn't serve (`UNMODELED n` in that line), a run that reached no request where it should
+have (`NOT_REACHED`), more than one evidence file, and a fetcher missing at both refs (a mistyped name) each
+read the same at base and head, so any of them prints NOT COUNTED and fails the check. The other runs still go
+ahead.
 
 Usage: python tools/evidence_diff.py --base origin/main datadog/agent_hosts datadog/containers
        python tools/evidence_diff.py --base origin/main --scenario happy --scenario list_403 azure/disk_encryption_status
@@ -40,12 +41,14 @@ An evidence file that isn't JSON stops the tool with a traceback rather than a v
 from __future__ import annotations
 
 import argparse
+import contextlib
 import importlib.metadata
 import importlib.util
 import io
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import tarfile
@@ -201,13 +204,18 @@ def run(tree: Path, fetcher: str, scenario: str) -> Tuple[str, Optional[Any], Op
         env = {"PATH": os.environ.get("PATH", ""), "HOME": out, "EVIDENCE_DIR": out,
                "FETCHER_STATUS_FILE": f"{out}/status.json", "LOG_LEVEL": "CRITICAL", "PYTHON_DOTENV_DISABLED": "1",
                **{k: os.environ[k] for k in fake.pass_env if k in os.environ}}
-        try:
-            proc = subprocess.run([sys.executable, "-I", str(fake.path), str(folder / spec["runtime"]["entry"]),
-                                   scenario], env=env, cwd=out, capture_output=True, text=True, timeout=TIMEOUT)
-        except subprocess.TimeoutExpired:
-            return f"TIMED OUT (over {TIMEOUT:g}s)", None, None
-        crash = (proc.stderr.strip().splitlines() or ["?"])[-1]
-        tail = proc.stdout.strip().splitlines()[-1] if proc.stdout.strip() else f"CRASHED ({crash})"
+        argv = [sys.executable, "-I", str(fake.path), str(folder / spec["runtime"]["entry"]), scenario]
+        with subprocess.Popen(argv, env=env, cwd=out, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                              start_new_session=True) as proc:
+            try:
+                stdout, stderr = proc.communicate(timeout=TIMEOUT)
+            except subprocess.TimeoutExpired:
+                with contextlib.suppress(ProcessLookupError, PermissionError):  # the group may be gone already
+                    os.killpg(proc.pid, signal.SIGKILL)  # the whole session: a process the fetcher started too
+                proc.wait()
+                return f"TIMED OUT (over {TIMEOUT:g}s)", None, None
+        crash = (stderr.strip().splitlines() or ["?"])[-1]
+        tail = stdout.strip().splitlines()[-1] if stdout.strip() else f"CRASHED ({crash})"
         files = evidence_files(Path(out), spec["output"]["path"])
         if len(files) > 1:
             tail += f" FILES {len(files)}"

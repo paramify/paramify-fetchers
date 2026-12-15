@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import importlib.util
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
@@ -481,11 +482,16 @@ def test_a_fake_that_cannot_start_is_not_counted(monkeypatch, tmp_path, capsys, 
     assert "0 of 1 runs unchanged" in out and "1 not counted" in out
 
 
-def test_a_run_past_the_timeout_is_not_counted_and_the_others_still_run(monkeypatch, tmp_path, capsys):
-    folder = tmp_path / "fetchers" / "datadog" / "probe"
+def _probe(tmp_path, category="datadog", body=""):
+    """`<category>/probe` under tmp_path: a fetcher that runs `body`."""
+    folder = tmp_path / "fetchers" / category / "probe"
     folder.mkdir(parents=True)
-    (folder / "fetcher.yaml").write_text("runtime: {entry: fetcher.py}\noutput: {path: datadog_probe.json}\n")
-    (folder / "fetcher.py").write_text("")
+    (folder / "fetcher.yaml").write_text(f"runtime: {{entry: fetcher.py}}\noutput: {{path: {category}_probe.json}}\n")
+    (folder / "fetcher.py").write_text(body)
+
+
+def test_a_run_past_the_timeout_is_not_counted_and_the_others_still_run(monkeypatch, tmp_path, capsys):
+    _probe(tmp_path)
     hangs = tmp_path / "fake_that_hangs.py"
     hangs.write_text('SCENARIOS = ["hangs", "happy"]\n'
                      'if __name__ == "__main__":\n    import sys, time\n'
@@ -503,6 +509,25 @@ def test_a_run_past_the_timeout_is_not_counted_and_the_others_still_run(monkeypa
     assert "1 of 2 runs unchanged" in out and "1 not counted" in out
 
 
+def test_a_run_past_the_timeout_stops_the_processes_it_started(monkeypatch, tmp_path):
+    """The whole process group is killed, not only the fake: a process the fetcher started can't outlive the run."""
+    _probe(tmp_path)
+    started, alive, child = tmp_path / "started", tmp_path / "alive", tmp_path / "child.py"
+    child.write_text("import pathlib, sys, time\npathlib.Path(sys.argv[1]).touch()\ntime.sleep(1.5)\n"
+                     "pathlib.Path(sys.argv[2]).touch()\n")
+    parent = tmp_path / "fake_that_starts_a_process.py"
+    parent.write_text('SCENARIOS = ["hangs"]\nif __name__ == "__main__":\n    import subprocess, sys, time\n'
+                      f'    subprocess.Popen([sys.executable, "-I", {str(child)!r}, {str(started)!r}, {str(alive)!r}])\n'
+                      '    time.sleep(60)\n')
+    monkeypatch.setitem(evidence_diff.FAKES, "datadog", evidence_diff.Fake(parent))
+    monkeypatch.setattr(evidence_diff, "TIMEOUT", 1)
+    began = time.monotonic()
+    assert evidence_diff.run(tmp_path, "datadog/probe", "hangs") == ("TIMED OUT (over 1s)", None, None)
+    assert started.exists()
+    time.sleep(max(0.0, began + 3 - time.monotonic()))  # past the child's 1.5 s, had it lived
+    assert not alive.exists()
+
+
 @pytest.mark.parametrize("category, scenario", [("datadog", "happy"), ("okta", "happy"), ("azure", "token_fails")])
 @pytest.mark.parametrize("body, code", [
     ("import sys\nsys.stdout.write('progress')\n", "0"),
@@ -510,10 +535,7 @@ def test_a_run_past_the_timeout_is_not_counted_and_the_others_still_run(monkeypa
 ], ids=["no_trailing_newline", "multi_line_exit_message"])
 def test_every_fake_keeps_its_exit_line_whole(monkeypatch, tmp_path, category, scenario, body, code):
     """A fetcher's last output without a newline, or an exit message with one, must not break the EXIT line."""
-    folder = tmp_path / "fetchers" / category / "probe"
-    folder.mkdir(parents=True)
-    (folder / "fetcher.yaml").write_text(f"runtime: {{entry: fetcher.py}}\noutput: {{path: {category}_probe.json}}\n")
-    (folder / "fetcher.py").write_text(body)
+    _probe(tmp_path, category, body)
     if category == "azure":
         monkeypatch.setitem(evidence_diff.FAKES, "azure", _stubbed_azure_fake(tmp_path))
     tail, _, _ = evidence_diff.run(tmp_path, f"{category}/probe", scenario)
