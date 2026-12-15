@@ -184,6 +184,15 @@ def test_mask_hides_a_fakes_volatile_keys_too():
     assert evidence_diff.mask({"datetime": "t"}) == {"datetime": "t"}  # Datadog's mask is unchanged
 
 
+def test_azure_mask_hides_the_runner_fetchers_wall_clock_stamps():
+    volatile = evidence_diff.FAKES["azure"].volatile
+    evidence = {"results": {"evaluated_at": "t1", "settings": {"window_start": "t2", "window_end": "t3", "lookback_days": 7}},
+                "summary": {"collected_at": "t4", "n": 1}}
+    assert evidence_diff.mask(evidence, volatile) == {
+        "results": {"evaluated_at": "<time>", "settings": {"window_start": "<time>", "window_end": "<time>", "lookback_days": 7}},
+        "summary": {"collected_at": "<time>", "n": 1}}
+
+
 def test_evidence_files_finds_every_per_target_file(tmp_path):
     (tmp_path / "azure_x_sub-1.json").write_text("{}")
     assert [p.name for p in evidence_diff.evidence_files(tmp_path, "azure_x.json")] == ["azure_x_sub-1.json"]

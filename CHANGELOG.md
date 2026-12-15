@@ -78,6 +78,10 @@ schemas and the `paramify` CLI — not the internal code.
   exception. A handler bound `as error` that only reads it (`error.response.json()`, `str(error).lower()`,
   `cache[str(error)] = None`) and then returns nothing is now flagged, as it already was when bound `as e`. The
   baseline is unchanged.
+- **The golden check's Azure fake masks the runner fetchers' wall-clock stamps.** `evaluated_at`, `window_start`,
+  `window_end` and `collected_at` read `<time>`, as `datetime` already did, so a base run and a head run that fall on
+  different seconds no longer show a change. Each fetcher records its lookback setting beside them, so a changed
+  window still shows.
 - **`okta_passwordless_authentication` 0.3.1 no longer reads a failed factor read as "no security key".** A user
   whose factor read failed (a 403, or a second 429) was listed in `data.user_authentication_enrollments` with
   `has_security_key: false` and no factors, as if Okta had answered that the user has none. That user now has

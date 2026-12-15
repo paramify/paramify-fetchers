@@ -53,7 +53,8 @@ READ_POSTS = ("/providers/microsoft.resourcegraph/resources", "/providers/micros
 EXTRA_SCENARIOS = ["sandbox"]
 REQUIRED_ENV = ["AZURE_CONFIG_DIR", "AZURE_SUBSCRIPTION_ID"]
 PASS_ENV = REQUIRED_ENV + ["AZURE_RESOURCE_INCLUSIONS"]
-VOLATILE = {"datetime"}
+# Wall-clock stamps; each fetcher records its lookback setting beside them, so a changed window still shows.
+VOLATILE = {"datetime", "evaluated_at", "window_start", "window_end", "collected_at"}
 
 SUB = "00000000-0000-4000-8000-000000000001"
 TENANT = "00000000-0000-4000-8000-0000000000aa"
