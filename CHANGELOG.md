@@ -73,6 +73,18 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **`okta_passwordless_authentication` 0.4.0 no longer reads security-key enforcement as off when a read failed.**
+  `security_key_enforced_for_application_sign_on` was `false` whenever a user or factor read failed or the factor
+  read budget ran out, even if every user read had a security key. With no policy requiring a key, it is now `true`
+  only when every active user was read and has one, `false` when a user read has none, and otherwise `null`, with
+  `enforced_authentication_method_for_sign_on` `null` and a `note` saying enforcement couldn't be determined. A
+  policy that requires a key still makes it `true`. Three fixes to the factor-read pool come with it. A read already
+  dispatched whose turn at the rate limiter comes after the budget is skipped without being sent, so sustained 429s
+  at the end of the budget can no longer run the fetcher past `runtime.timeout`; the users read are still the first
+  ones, and the `TimeBudgetExceeded` entry is unchanged. `features_absent` from factor reads is in user order, not
+  the order the reads finished. The "retrying in Ns" log line gives the time until the retry can go out, which in the
+  pool can be another read's longer hold. The Okta fake for `tools/evidence_diff.py` gains `all_keys_factors_403`.
+
 - **`tools/failure_lint.py` no longer takes reading an exception named `error` for recording it.** A call records on a
   ledger only when it is made on a name or attribute chain, keys allowed, whose last part is named for failures or
   errors (`api_failures.append`, `self.failures[url].append`). An assignment records only when the attribute, the

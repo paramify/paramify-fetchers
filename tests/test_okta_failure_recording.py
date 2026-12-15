@@ -750,6 +750,136 @@ def test_a_user_whose_factor_read_failed_is_unknown_not_without_a_key(okta, monk
     assert evidence["summary"]["users_with_security_key_enrolled"] is None
 
 
+KEY_REQUIRED = {"id": "rulKey", "actions": {"signon": {"requireFactor": True, "primaryFactor": "FIDO_WEBAUTHN"}}}
+SMS = {"factorType": "sms", "provider": "OKTA"}
+
+
+def enforcement(evidence: dict) -> tuple:
+    summary = evidence["summary"]
+    return (summary["security_key_enforced_for_application_sign_on"],
+            summary["enforced_authentication_method_for_sign_on"], summary["note"].split(":")[0].split(".")[0])
+
+
+@pytest.mark.parametrize("answers, key_policy, expected", [
+    ([[SECURITY_KEY]] * 3, False, (True, ["security_key"], "Email and phone are default Okta 2FA methods available in "
+                                                            "the system")),
+    ([[SECURITY_KEY], ACCESS_DENIED(), [SECURITY_KEY]], False,
+     (None, None, "Security key enforcement couldn't be determined")),
+    ([[SECURITY_KEY], ACCESS_DENIED(), [SMS]], False, (False, [], "Multiple authentication methods available")),
+    ([[SECURITY_KEY], ACCESS_DENIED(), [SMS]], True, (True, ["security_key"], "Email and phone are default Okta 2FA "
+                                                                              "methods available in the system")),
+], ids=["every user read and has a key", "a read failed, every user read has a key", "a user read has no key",
+        "a policy requires a key"])
+def test_security_key_enforcement_is_unknown_not_off_when_a_factor_read_failed(okta, monkeypatch, answers, key_policy,
+                                                                               expected):
+    fake, run, _ = okta
+    monkeypatch.setenv("OKTA_FACTOR_READ_WORKERS", "1")
+    active_users(fake, len(answers))
+    for i, answer in enumerate(answers):
+        fake.route(factors_path(i), [answer if isinstance(answer, Stub) else Stub(200, answer)])
+    if key_policy:
+        fake.route("/policies", [Stub(200, [{"id": "polSignOn", "type": "OKTA_SIGN_ON"}])],
+                   when=lambda q: q.get("type") == ["OKTA_SIGN_ON"])
+        fake.route("/policies/polSignOn/rules", [Stub(200, [KEY_REQUIRED])])
+
+    _, evidence, _, _ = run("passwordless_authentication")
+
+    assert enforcement(evidence) == expected
+
+
+def test_security_key_enforcement_is_unknown_when_the_budget_runs_out(okta, monkeypatch):
+    fake, run, _ = okta
+    monkeypatch.setenv("OKTA_FACTOR_READ_BUDGET_SECONDS", "2")
+    monkeypatch.setenv("OKTA_FACTOR_READ_WORKERS", "1")
+    fake.route("/users", [Stub(200, [user(i) for i in range(5)])], when=ACTIVE)
+    factor_clock(monkeypatch, fake, seconds_per_read=1)  # every user has a key; two are read
+
+    _, evidence, _, _ = run("passwordless_authentication")
+
+    assert len(evidence["data"]["user_authentication_enrollments"]) == 2
+    assert enforcement(evidence) == (None, None, "Security key enforcement couldn't be determined")
+
+
+def test_security_key_enforcement_is_unknown_when_the_user_list_failed(okta):
+    fake, run, _ = okta
+    fake.route("/users", [ACCESS_DENIED()], when=ACTIVE)
+
+    _, evidence, _, _ = run("passwordless_authentication")
+
+    assert enforcement(evidence) == (None, None, "Security key enforcement couldn't be determined")
+
+
+def test_features_absent_from_factor_reads_is_in_user_order(okta, monkeypatch, tmp_path):
+    fake, run, _ = okta
+    runs = []
+    for workers in ("1", "2"):
+        monkeypatch.setenv("OKTA_FACTOR_READ_WORKERS", workers)
+        fake.routes.clear()
+        active_users(fake, 3)
+        second_answered = threading.Event()
+
+        def first(_: dict) -> Stub:
+            if workers == "2":
+                second_answered.wait(timeout=10)  # in the pool, user 0's answer comes after user 1's
+            return FEATURE_NOT_ENABLED()
+
+        def second(_: dict) -> Stub:
+            second_answered.set()
+            return FEATURE_NOT_ENABLED()
+
+        fake.route(factors_path(0), first)
+        fake.route(factors_path(1), second)
+        fake.route(factors_path(2), [Stub(200, [SECURITY_KEY])])
+        (tmp_path / "status.json").unlink(missing_ok=True)
+        runs.append(run("passwordless_authentication")[1]["features_absent"])
+
+    assert runs[1] == runs[0] == [{"endpoint": factors_path(i), "status_code": 401, "error_code": "E0000015"}
+                                  for i in (0, 1)]
+
+
+@pytest.mark.parametrize("workers", ["4", "16"])
+def test_a_read_whose_turn_comes_after_the_budget_is_skipped_unsent(okta, monkeypatch, workers):
+    fake, run, _ = okta
+    monkeypatch.setenv("OKTA_FACTOR_READ_WORKERS", workers)
+    monkeypatch.setenv("OKTA_FACTOR_READ_BUDGET_SECONDS", "100")
+    now, seen, lock, sent = [0.0], threading.local(), threading.Lock(), []
+
+    def monotonic() -> float:
+        with lock:
+            seen.at = now[0]
+            return now[0]
+
+    def sleep(seconds: float) -> None:  # waits in parallel overlap: the clock moves to the latest wake-up, not the sum
+        with lock:
+            now[0] = max(now[0], getattr(seen, "at", 0.0) + seconds)
+
+    def storm(_: dict) -> Stub:  # a read takes a second, and from 90 s on every read is told to wait a minute
+        with lock:
+            sent.append(now[0])
+            if now[0] < 90:
+                now[0] += 1
+                return Stub(200, [SECURITY_KEY])
+        return rate_limited(retry_after="60")
+
+    monkeypatch.setattr(time, "monotonic", monotonic)
+    monkeypatch.setattr(time, "time", lambda: 1_800_000_000 + now[0])
+    monkeypatch.setattr(time, "sleep", sleep)
+    active_users(fake, 200)
+    for i in range(200):
+        fake.route(factors_path(i), storm)
+
+    code, evidence, status, _ = run("passwordless_authentication")
+
+    assert code == 1 and status["code"] == "partial_failure"
+    assert sent and max(sent) <= 100  # nothing goes out after the budget
+    assert now[0] <= 100 + 60  # so the run ends within one hold of the budget
+    read = [u["user_id"] for u in evidence["data"]["user_authentication_enrollments"]]
+    assert 0 < len(read) < 200 and read == [user(i)["id"] for i in range(len(read))]
+    failure = evidence["metadata"]["api_failures"][-1]
+    assert (failure["type"], failure["users_read"], failure["users_total"]) == ("TimeBudgetExceeded", len(read), 200)
+    assert failure["message"].startswith(f"read factors for {len(read)} of 200 active users before the 100 s budget")
+
+
 FACTOR_MIX = [
     [SECURITY_KEY],
     [{"factorType": "u2f", "provider": "FIDO", "status": "ACTIVE", "profile": {}}],
@@ -802,8 +932,8 @@ def test_a_bad_factor_read_workers_value_stops_before_any_call(okta, monkeypatch
 
 
 @pytest.fixture
-def gate(monkeypatch):
-    """A RateGate on a clock that moves only when it sleeps. Returns (gate, sleeps)."""
+def clocked_core(monkeypatch):
+    """okta_iam_core on a clock that moves only when it sleeps. Returns (core, sleeps)."""
     monkeypatch.setattr(dotenv, "load_dotenv", lambda *a, **k: False)
     spec = importlib.util.spec_from_file_location("okta_iam_core_gate", OKTA / "_shared" / "okta_iam_core.py")
     core = importlib.util.module_from_spec(spec)
@@ -817,6 +947,13 @@ def gate(monkeypatch):
     monkeypatch.setattr(time, "monotonic", lambda: now[0])
     monkeypatch.setattr(time, "time", lambda: 1_800_000_000 + now[0])
     monkeypatch.setattr(time, "sleep", sleep)
+    return core, sleeps
+
+
+@pytest.fixture
+def gate(clocked_core):
+    """A RateGate on a clock that moves only when it sleeps. Returns (gate, sleeps)."""
+    core, sleeps = clocked_core
     return core.RateGate(workers=2), sleeps
 
 
@@ -902,6 +1039,25 @@ def test_a_hold_set_while_a_read_waits_for_its_slot_holds_that_read(gate, monkey
     rate_gate.send(lambda: sent.append(time.monotonic()) or Stub(200, []))
     assert sent == [30.0]
     assert sleeps == [2.0, 28.0]
+
+
+@pytest.mark.parametrize("pooled, logged", [(True, "30s"), (False, "3s")], ids=["in the pool", "outside it"])
+def test_the_retry_log_gives_the_time_until_the_retry_can_go_out(clocked_core, monkeypatch, capsys, pooled, logged):
+    core, sleeps = clocked_core
+    monkeypatch.setenv("OKTA_ORG_URL", ORG)
+    monkeypatch.setenv("OKTA_API_TOKEN", "test-token")
+    client = core.OktaAPIClient()
+    client.rate_gate = core.RateGate(workers=2) if pooled else None
+
+    def first() -> Stub:
+        if pooled:
+            client.rate_gate.back_off(30)  # another read's 429 holds the pool while this one is out
+        return limited()  # this read's own 429 asks for 3 s
+
+    answers = iter([first, lambda: Stub(200, [])])
+    assert client._send("/users/00u00001/factors", lambda: next(answers)()).status_code == 200
+    assert f"retrying in {logged}" in capsys.readouterr().out
+    assert sleeps == [float(logged[:-1])]
 
 
 def test_the_system_log_reads_past_the_old_5_page_cap(okta):
