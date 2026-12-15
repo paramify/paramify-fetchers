@@ -1,5 +1,5 @@
 name: datadog_log_pipelines
-version: 0.1.0
+version: 0.1.1
 description: Retrieves Datadog log processing pipeline configurations to prove defined event types are ingested and processed.
 category: datadog
 
@@ -37,4 +37,13 @@ ksis:
 evidence_set:
   reference_id: EVD-DD-LOG-PIPELINES
   name: Datadog Log Pipelines
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/log_pipelines/fetcher.py. Calls GET /api/v1/logs/config/pipelines. Extracts pipeline name, type, enabled state, filter query, and processor count. Writes JSON pipeline config list.'
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/log_pipelines/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/_shared/datadog_client.py — Datadog base URL and API keys
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_run.py — writes the evidence file, sets the exit code and the status file
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/failure_rules.py — when a result counts as failed
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Calls GET /api/v1/logs/config/pipelines. Extracts pipeline name, type, enabled state, filter query, and processor count. Writes JSON pipeline config list.
