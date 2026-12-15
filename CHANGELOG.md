@@ -12,6 +12,12 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`paramify run --only <entry>` runs selected manifest entries.** Repeatable. Names are entry keys
+  (`knowbe4_security_awareness_training`, or `wiz_stig_compliance_report#1` for a second entry of the same fetcher).
+  A bare fetcher name selects every entry of that fetcher. Comparator `depends_on` inputs already listed in the
+  manifest are pulled in; a missing dep fails before a run directory is created. The request is recorded as `only` in
+  `_run_metadata.json` and on `run_start`. Secrets, config, targets, and paramify settings still come from the
+  manifest — no mini-manifest needed for iteration.
 - **`qualys_was_findings`: Qualys WAS findings for a vulnerability assessment.** Reads every Web Application
   Scanning finding the API user can see with the Search Findings API (open statuses and `VULNERABILITY` by default)
   and writes one JSON in that API's own `ServiceResponse` shape, sorted by finding id. The total must match the count
