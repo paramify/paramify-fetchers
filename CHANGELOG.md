@@ -133,6 +133,14 @@ schemas and the `paramify` CLI — not the internal code.
   traceback and no evidence. All three also move onto `datadog_client` and the shared `fetchers/_lib/fetcher_run.py`,
   and list their `Shared code:`. The Datadog fake for `tools/evidence_diff.py` now serves the log archives, indexes
   and pipelines reads.
+- **Datadog log pipelines 0.3.0 reads each pipeline's enabled and read-only state.** It read `isEnabled` and
+  `isReadOnly`, but the API sends `is_enabled` and `is_read_only`, so both were `null` on every pipeline:
+  `enabled_pipelines` and `read_only_pipelines` were always 0, `disabled_pipelines` counted every pipeline, and
+  `disabled_pipelines_with_zero_processors` counted every pipeline without processors. It now reads the API's keys, and
+  a real `false` stays `false`. The evidence keeps its `isEnabled` and `isReadOnly` keys, and a body that sends them
+  is still read. Both flags are optional in the API: a pipeline that sends neither key has them `null`, and one
+  without `is_enabled` is no longer counted as disabled (in `disabled_pipelines` or
+  `disabled_pipelines_with_zero_processors`) but in the new `enabled_state_unknown_pipelines`.
 - **`okta_suspicious_activity_management` 0.2.1 fails the run on an unexpected error instead of reading "not
   configured".** An error that wasn't a failed request (an answer of the wrong shape, say) in the ThreatInsight,
   Behavior Detection, or ThreatInsight and behavior-based System Log reads was caught and dropped: ThreatInsight and
