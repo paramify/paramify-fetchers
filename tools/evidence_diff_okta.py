@@ -65,6 +65,8 @@ FACTOR_MIX = [
     [{"factorType": "sms", "provider": "OKTA"}, {"factorType": "email", "provider": "OKTA"}],
     [{"factorType": "token:software:totp", "provider": "GOOGLE"}],
     [],
+    [{"factorType": "webauthn", "provider": "FIDO", "status": "ACTIVE", "profile": {"authenticatorName": "Key"}},
+     {"factorType": "u2f", "provider": "FIDO", "status": "ACTIVE", "profile": {}}],
 ]
 ROLES = {"00u00000": [{"id": "ra1Super", "type": "SUPER_ADMIN", "label": "Super Administrator", "status": "ACTIVE"}],
          "00u00003": [{"id": "ra1ReadOnly", "type": "READ_ONLY_ADMIN", "label": "Read Only Administrator",

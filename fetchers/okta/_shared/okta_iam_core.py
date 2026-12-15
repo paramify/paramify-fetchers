@@ -1277,7 +1277,7 @@ class OktaIAMEvidenceFetcher:
         print("  → Checking user factor enrollments to determine enforced methods...")
         active_users = self.client.list_users(filter_query='status eq "ACTIVE"')
         enrolled_factor_types = set()
-        security_key_enrollments = 0
+        users_with_key = 0
         user_enrollment_summary = []
         factors_failed = False
         reads = self.client.read_user_factors(
@@ -1306,7 +1306,6 @@ class OktaIAMEvidenceFetcher:
                 
                 if factor_type in ["webauthn", "u2f"] or provider == "FIDO":
                     enrolled_factor_types.add("security_key")
-                    security_key_enrollments += 1
                     has_security_key = True
                     user_factors.append({
                         "type": "security_key",
@@ -1322,6 +1321,7 @@ class OktaIAMEvidenceFetcher:
                     enrolled_factor_types.add("email")
                     user_factors.append({"type": "email", "factorType": factor_type})
             
+            users_with_key += has_security_key
             user_enrollment_summary.append({
                 "user_id": user["id"],
                 "login": user.get("profile", {}).get("login"),
@@ -1650,7 +1650,7 @@ class OktaIAMEvidenceFetcher:
         
         # Summary
         users_checked = known(len(active_users), active_users, factors_failed)
-        users_with_security_key = known(security_key_enrollments, active_users, factors_failed)
+        users_with_security_key = known(users_with_key, active_users, factors_failed)
         evidence["summary"] = {
             "password_policies_count": known(len(password_policies), password_policies),
             "password_policy_requirements": password_policy_requirements,
