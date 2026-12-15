@@ -787,6 +787,23 @@ def test_security_key_enforcement_is_unknown_not_off_when_a_factor_read_failed(o
     assert enforcement(evidence) == expected
 
 
+def test_a_user_with_two_security_keys_counts_once(okta, monkeypatch):
+    fake, run, _ = okta
+    monkeypatch.setenv("OKTA_FACTOR_READ_WORKERS", "1")
+    active_users(fake, 2)
+    backup_key = {"factorType": "u2f", "provider": "FIDO", "status": "ACTIVE"}
+    fake.route(factors_path(0), [Stub(200, [SECURITY_KEY, backup_key])])
+    fake.route(factors_path(1), [Stub(200, [SMS])])
+
+    code, evidence, _, _ = run("passwordless_authentication")
+
+    summary = evidence["summary"]
+    assert code == 0
+    assert (summary["users_with_security_key_enrolled"], summary["total_active_users_checked"],
+            summary["security_key_enrollment_percentage"]) == (1, 2, 50.0)
+    assert len(evidence["data"]["user_authentication_enrollments"][0]["enrolled_factors"]) == 2
+
+
 def test_security_key_enforcement_is_unknown_when_the_budget_runs_out(okta, monkeypatch):
     fake, run, _ = okta
     monkeypatch.setenv("OKTA_FACTOR_READ_BUDGET_SECONDS", "2")
