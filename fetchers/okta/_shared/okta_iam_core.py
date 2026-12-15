@@ -1246,7 +1246,17 @@ class OktaIAMEvidenceFetcher:
 
         for user, (factors, failures) in zip(active_users, reads):
             self.client.api_failures.extend(failures)
-            factors_failed = factors_failed or unread(factors)
+            if unread(factors):
+                # The read failed, so whether this user has a security key is unknown, not "no".
+                factors_failed = True
+                user_enrollment_summary.append({
+                    "user_id": user["id"],
+                    "login": user.get("profile", {}).get("login"),
+                    "has_security_key": None,
+                    "enrolled_factors": None,
+                    "factors_read": False,
+                })
+                continue
             user_factors = []
             has_security_key = False
             

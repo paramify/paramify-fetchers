@@ -57,6 +57,12 @@ schemas and the `paramify` CLI — not the internal code.
   exception. A handler bound `as error` that only reads it (`error.response.json()`, `str(error).lower()`,
   `cache[str(error)] = None`) and then returns nothing is now flagged, as it already was when bound `as e`. The
   baseline is unchanged.
+- **`okta_passwordless_authentication` 0.3.1 no longer reads a failed factor read as "no security key".** A user
+  whose factor read failed (a 403, or a second 429) was listed in `data.user_authentication_enrollments` with
+  `has_security_key: false` and no factors, as if Okta had answered that the user has none. That user now has
+  `factors_read: false`, and `has_security_key` and `enrolled_factors` are `null`. Users whose read worked are
+  unchanged and carry no `factors_read` key. The run still fails with `partial_failure`, and the summary counts are
+  still `null`.
 
 - **The 3 Azure fetchers on `azure_rest.run_tenant` write evidence when `AZURE_TARGET_SUBSCRIPTION_ONLY` is bad.**
   A value other than `true` or `false` (`yes`, `1`, an empty value), or `true` without `AZURE_SUBSCRIPTION_ID`,
