@@ -826,6 +826,29 @@ def test_security_key_enforcement_is_unknown_when_the_user_list_failed(okta):
     assert enforcement(evidence) == (None, None, "Security key enforcement couldn't be determined")
 
 
+def test_a_phishing_sample_user_whose_factor_read_failed_is_unknown_and_types_are_sorted(okta):
+    fake, run, _ = okta
+    many = [{"factorType": t, "provider": "OKTA"} for t in ("sms", "push", "email", "call", "token:software:totp")]
+    fake.route("/users", [Stub(200, [user(i) for i in range(3)])], when=ACTIVE)
+    fake.route(factors_path(0), [Stub(200, [SECURITY_KEY])])
+    fake.route(factors_path(1), [ACCESS_DENIED()])
+    fake.route(factors_path(2), [Stub(200, many)])
+
+    code, evidence, status, _ = run("phishing_resistant_mfa")
+
+    assert code == 1 and status["code"] == "partial_failure"
+    assert evidence["data"]["users_mfa_status"] == [
+        {"id": user(0)["id"], "login": "user0@example.com", "status": "ACTIVE", "factors": [SECURITY_KEY],
+         "has_phishing_resistant": True, "factor_types": ["webauthn"]},
+        {"id": user(1)["id"], "login": "user1@example.com", "status": "ACTIVE", "factors": None,
+         "has_phishing_resistant": None, "factor_types": None, "factors_read": False},
+        {"id": user(2)["id"], "login": "user2@example.com", "status": "ACTIVE", "factors": many,
+         "has_phishing_resistant": False, "factor_types": ["call", "email", "push", "sms", "token:software:totp"]},
+    ]
+    assert evidence["summary"]["users_with_phishing_resistant_mfa"] is None
+    assert evidence["summary"]["total_users"] == 3
+
+
 def test_features_absent_from_factor_reads_is_in_user_order(okta, monkeypatch, tmp_path):
     fake, run, _ = okta
     runs = []

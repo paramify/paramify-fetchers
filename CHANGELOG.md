@@ -73,6 +73,13 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **`okta_phishing_resistant_mfa` 0.3.0: a sampled user whose factor read failed reads as unknown, not as
+  having no phishing-resistant factor.** Such a user was listed in `data.users_mfa_status` with `factors: []`,
+  `factor_types: []` and `has_phishing_resistant: false`. It now has `factors_read: false`, and `factors`,
+  `factor_types` and `has_phishing_resistant` are `null`; users whose read worked are unchanged. The summary counts
+  were already `null` and the run already exits 1 in that case. Each user's `factor_types` is now sorted: it was
+  built from a set, so its order could change from one run to the next with nothing changed.
+
 - **`okta_passwordless_authentication` 0.4.0 no longer reads security-key enforcement as off when a read failed.**
   `security_key_enforced_for_application_sign_on` was `false` whenever a user or factor read failed or the factor
   read budget ran out, even if every user read had a security key. With no policy requiring a key, it is now `true`
