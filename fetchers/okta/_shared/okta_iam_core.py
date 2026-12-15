@@ -1199,7 +1199,7 @@ class OktaIAMEvidenceFetcher:
             "phishing_resistant_types": [a.get("type") for a in phishing_resistant],
             "phishing_resistant_authenticator_details": phishing_resistant_details,
             "total_users": total_users,
-            "users_read": sum(1 for u in users_with_factors if u.get("factors_read", True)),
+            "users_read": known(sum(1 for u in users_with_factors if u.get("factors_read", True)), active_users),
             "users_with_phishing_resistant_mfa": users_with_phishing_resistant,
             "phishing_resistant_mfa_percentage": phishing_resistant_mfa_percentage,
             "mfa_events_last_7_days": known(len(mfa_logs), mfa_logs)
