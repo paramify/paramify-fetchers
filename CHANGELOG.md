@@ -37,6 +37,14 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **`tools/failure_lint.py` no longer takes reading an exception named `error` for recording it.** A call records on a
+  ledger only when it is made on a name or attribute chain, keys allowed, whose last part is named for failures or
+  errors (`api_failures.append`, `self.failures[url].append`). An assignment records only when the attribute, the
+  string key or the ledger it writes to is named for one (`records.error = e`, `result["partial_failure"] = True`,
+  `self.errors[url] = msg`); what a key reads no longer counts. Neither counts when it starts at the handler's own
+  exception. A handler bound `as error` that only reads it (`error.response.json()`, `str(error).lower()`,
+  `cache[str(error)] = None`) and then returns nothing is now flagged, as it already was when bound `as e`. The
+  baseline is unchanged.
 - **`okta_passwordless_authentication` 0.3.1 no longer reads a failed factor read as "no security key".** A user
   whose factor read failed (a 403, or a second 429) was listed in `data.user_authentication_enrollments` with
   `has_security_key: false` and no factors, as if Okta had answered that the user has none. That user now has
@@ -203,6 +211,10 @@ schemas and the `paramify` CLI — not the internal code.
   index now takes each resource's tags and region from the rows the inventory already read, instead of reading them
   again. A failed second read no longer fails the run and withholds the records. Scope results are unchanged. The
   shared tag index gains `TagIndex.seed` (and `ResourceScope.seed_tag_index`); no other fetcher uses it.
+- **`tools/evidence_diff.py` counts a run only when its output ends in the fake's `EXIT` line.** A fake that printed
+  a line and then died before `EXIT` (for example `installing fake`, then `ModuleNotFoundError`) read the same at base
+  and head, and counted as unchanged. It now prints `NOT COUNTED (... ended without an EXIT line)` and fails the check,
+  as a run with no output at all already did.
 - **Okta phishing-resistant MFA, passwordless authentication, non-user accounts, just-in-time authorization, least
   privilege, suspicious activity and automated account management 0.2.0: exit code may now be non-zero.** They share
   `okta_iam_core`, which read some of Okta's answers as "nothing found" and exited 0. A 403 now records a failed call,
@@ -261,6 +273,24 @@ schemas and the `paramify` CLI — not the internal code.
   rules then report unknown suppression; the alert rule lists (alert rules only) and the action group list (both
   fetchers) are reported as not read, and the run fails, instead of counting zero. A page with an empty `value`
   array still counts as zero.
+
+- **The 28 Azure fetchers on `azure_rest.run_subscription` write evidence when `AZURE_TARGET_SUBSCRIPTION_ONLY` is
+  bad.** A value other than `true` or `false` (`yes`, `1`, an empty value), or `true` without `AZURE_SUBSCRIPTION_ID`,
+  ended the run with a traceback and no evidence file. The run now reads nothing, not even the ambient subscription
+  list, and writes the evidence file with empty `results` and `summary` and one `api_failures` entry, operation
+  `config AZURE_TARGET_SUBSCRIPTION_ONLY`. It exits 1 with code `bad_config`. A value set only in a `.env` file is
+  now checked too, and `true` there adds `results.read_scope` as it does from the environment. Good values collect
+  as before. Each goes up a patch version: `azure_aks_workload_security` 0.2.1, `azure_backup_vault_protection`
+  0.2.1, `azure_bastion_configuration` 0.3.1, `azure_endpoint_availability` 0.3.1, `azure_entra_dormant_identities`
+  0.3.1, `azure_entra_emergency_accounts` 0.2.1, `azure_entra_sign_in_logs` 0.4.1, `azure_firewall_configuration`
+  0.2.1, `azure_flexible_server_backups` 0.2.1, `azure_log_analytics_deletion_rights` 0.3.1,
+  `azure_log_analytics_query_audit` 0.3.1, `azure_log_storage_immutability` 0.3.1, `azure_monitor_fired_alerts`
+  0.3.1, `azure_network_traffic_activity` 0.1.1, `azure_pim_activations` 0.1.1, `azure_resource_locks` 0.2.1,
+  `azure_security_spend` 0.1.1, `azure_sentinel_analytics_rules` 0.6.1, `azure_sentinel_automation_rules` 0.3.1,
+  `azure_sentinel_data_sources` 0.5.1, `azure_sentinel_incidents` 0.4.2, `azure_sentinel_playbooks` 0.3.1,
+  `azure_service_availability` 0.2.1, `azure_service_health_advisories` 0.2.1, `azure_service_log_records` 0.3.1,
+  `azure_velero_backups` 0.3.1, `azure_waf_ddos_activity` 0.2.1 and `azure_zone_redundancy` 0.2.1. The Azure fake
+  (`tools/evidence_diff_azure.py`) gains the scenario `read_scope_no_subscription`.
 
 ## [0.9.0-beta] - 2026-12-04
 ### Breaking
