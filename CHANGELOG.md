@@ -81,8 +81,8 @@ schemas and the `paramify` CLI — not the internal code.
   `failed_authentications`, `account_lockouts`, `suspended_users`, `threat_insight_events`,
   `behavior_based_security_events`, `behavior_detection_rules`) and unread `threat_insight_settings` are `null`, not
   `[]` or missing, and `behavior_detection_rules` and `threat_insight_settings` read fine but empty are `[]` and
-  `{}` rather than missing. A behavior rule that isn't a JSON object is recorded as `TypeError: expected JSON objects, got
-  str` rather than an `AttributeError`. Counts and exit codes are unchanged.
+  `{}` rather than missing. A behavior rule that isn't a JSON object is recorded as `TypeError: expected JSON
+  objects, got str` rather than an `AttributeError`. Counts and exit codes are unchanged.
 
 - **`okta_phishing_resistant_mfa` 0.3.0: a sampled user whose factor read failed reads as unknown, not as having no
   phishing-resistant factor.** Such a user was listed in `data.users_mfa_status` with `factors: []`, `factor_types: []`
