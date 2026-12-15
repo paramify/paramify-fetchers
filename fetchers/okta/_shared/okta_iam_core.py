@@ -182,6 +182,8 @@ DEFAULT_FACTOR_READ_WORKERS = 4
 MAX_FACTOR_READ_WORKERS = 16
 # Okta's rate-limit counters typically reset every 60 seconds: https://developer.okta.com/docs/reference/rate-limits/
 RATE_LIMIT_WINDOW = 60.0
+# Phishing-resistant factor types: Passkey (FIDO2 WebAuthn) and U2F keys. One-time codes (token:hotp too) are phishable.
+PHISHING_RESISTANT_FACTOR_TYPES = ("webauthn", "u2f")
 # Spacing after a 429 that names no limit (a concurrency 429 sends X-Rate-Limit-Limit: 0).
 RESUME_SPACING = 1.0
 
@@ -1092,8 +1094,8 @@ class OktaIAMEvidenceFetcher:
                 user_summary.update({
                     "factors": factors,
                     "has_phishing_resistant": any(
-                        f.get("factorType") in ["webauthn", "token:hotp", "u2f"] or
-                        f.get("provider") == "FIDO"
+                        (f.get("factorType") in PHISHING_RESISTANT_FACTOR_TYPES or f.get("provider") == "FIDO")
+                        and f.get("status") == "ACTIVE"  # a factor not yet activated can't be used to sign in
                         for f in factors
                     ),
                     "factor_types": sorted({f.get("factorType") for f in factors}, key=str),
@@ -1157,6 +1159,7 @@ class OktaIAMEvidenceFetcher:
             "phishing_resistant_types": [a.get("type") for a in phishing_resistant],
             "phishing_resistant_authenticator_details": phishing_resistant_details,
             "total_users": total_users,
+            "users_read": sum(1 for u in users_with_factors if u.get("factors_read", True)),
             "users_with_phishing_resistant_mfa": users_with_phishing_resistant,
             "phishing_resistant_mfa_percentage": phishing_resistant_mfa_percentage,
             "mfa_events_last_7_days": known(len(mfa_logs), mfa_logs)
