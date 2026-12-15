@@ -1,6 +1,6 @@
 #!/bin/bash
 # Collects federated identity providers (SAML/OIDC IAM providers) and IAM
-# Identity Center configuration (instances, identity providers, permission sets).
+# Identity Center configuration (instances and permission sets).
 # Output: $EVIDENCE_DIR/aws_iam_identity_center.json
 # Optional env (else the AWS CLI ambient identity/region): AWS_PROFILE, AWS_DEFAULT_REGION
 # Required tools: aws, jq
@@ -119,7 +119,7 @@ else
             permission_sets='[]'
         fi
 
-        echo "$permission_sets" | jq -c '.[]' | while read -r permission_set_arn; do
+        echo "$permission_sets" | jq -r '.[]' | while read -r permission_set_arn; do
             if [ "$permission_set_arn" = "null" ] || [ -z "$permission_set_arn" ]; then
                 log_info "Permission set found without ARN - checking next permission set"
                 continue
