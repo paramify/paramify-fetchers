@@ -3,12 +3,20 @@
 DataDog Log Pipelines Retrieval
 
 Purpose: Retrieve log processing pipeline configurations to prove defined event types are ingested and processed.
+
+Inherited rules (shared code; see each module):
+- datadog_paging: a failed read is a failure, coded 401 auth_failed, 403
+  not_authorized, 429 rate_limited (after 3 retries), connection error or
+  timeout target_unreachable, anything else no code. A 200 body with no
+  pipeline list is a failed read, never "no pipelines"; an empty list still is.
+- fetcher_run / failure_rules: exit 0 only for success or partial_or_empty with
+  nothing failed; otherwise exit 1, with that code (if any) in the status file.
 """
 
 import logging
 import sys
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Dict, List
 
 import requests
 
@@ -16,10 +24,18 @@ import requests
 # mechanism as a category `_shared` module, one directory up.
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parents[1] / "_lib"))
-# Connection settings shared by the Datadog fetchers live in the category's _shared/.
+# Connection settings and request handling shared by the Datadog fetchers live in the category's _shared/.
 sys.path.insert(0, str(SCRIPT_DIR.parent / "_shared"))
 
 from datadog_client import current_timestamp, get_base_url, get_dd_headers  # noqa: E402
+from datadog_paging import (  # noqa: E402
+    PagingError,
+    error_result,
+    failure_result,
+    records_at,
+    request_json,
+    with_paging_status,
+)
 from fetcher_run import run_fetcher  # noqa: E402
 
 logger = logging.getLogger("datadog_log_pipelines")
@@ -37,19 +53,28 @@ def extract_pipeline_fields(pipeline: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+def pipelines_in(payload: Any) -> List[Dict[str, Any]]:
+    """The API returns a bare list; a dict body is read at `data`, or `pipelines` when it has no `data`."""
+    if not isinstance(payload, dict):
+        return records_at(payload, None)
+    return records_at(payload, "pipelines" if "data" not in payload and "pipelines" in payload else "data")
+
+
 def get_log_pipelines() -> Dict[str, Any]:
-    base_url = get_base_url()
-    headers = get_dd_headers()
+    try:
+        base_url = get_base_url()
+        headers = get_dd_headers()
+    except RuntimeError as e:
+        return error_result(str(e), current_timestamp(), "bad_config")
     endpoint = f"{base_url}/api/v1/logs/config/pipelines"
 
     try:
-        response = requests.get(endpoint, headers=headers, timeout=30)
-        response.raise_for_status()
-        pipelines = response.json()
+        pipelines = pipelines_in(request_json("GET", endpoint, headers))
+    except (requests.exceptions.RequestException, ValueError) as e:
+        error = PagingError("Datadog list log pipelines", "single request", 0, [], e)
+        return failure_result(error, endpoint, current_timestamp())
 
-        if not isinstance(pipelines, list):
-            pipelines = pipelines.get("data", pipelines.get("pipelines", []))
-
+    try:
         extracted = [extract_pipeline_fields(p) for p in pipelines]
 
         enabled = [p for p in extracted if p.get("isEnabled")]
@@ -69,7 +94,7 @@ def get_log_pipelines() -> Dict[str, Any]:
             for p in extracted
         ]
 
-        return {
+        return with_paging_status({
             "status": "success" if extracted else "partial_or_empty",
             "api_endpoint": endpoint,
             "record_count": len(extracted),
@@ -83,12 +108,10 @@ def get_log_pipelines() -> Dict[str, Any]:
                 "pipelines_summary": pipelines_summary,
             },
             "retrieved_at": current_timestamp(),
-        }
+        })
 
-    except RuntimeError as e:
-        return {"status": "error", "message": str(e), "retrieved_at": current_timestamp()}
     except Exception as e:
-        return {"status": "error", "message": str(e), "retrieved_at": current_timestamp()}
+        return error_result(str(e), current_timestamp())
 
 
 def main() -> int:

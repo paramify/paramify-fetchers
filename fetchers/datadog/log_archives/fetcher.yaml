@@ -1,5 +1,5 @@
 name: datadog_log_archives
-version: 0.1.2
+version: 0.2.0
 description: Retrieves Datadog log archive configurations to prove logs are durably stored in long-term storage.
 category: datadog
 
@@ -42,8 +42,9 @@ evidence_set:
 
     Shared code:
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/_shared/datadog_client.py — Datadog base URL and API keys
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/_shared/datadog_paging.py — request errors, retries and the record list; a failed read is never reported as none found
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_run.py — writes the evidence file, sets the exit code and the status file
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/failure_rules.py — when a result counts as failed
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
 
-    Calls GET /api/v2/logs/config/archives. Extracts archive name, destination type and location, state, include_tags, and filter query. summary.enabled_archives counts archives in state WORKING or WORKING_AUTH_LEGACY. Writes JSON archive config list.
+    Calls GET /api/v2/logs/config/archives. Extracts archive name, destination type and location, state, include_tags, and filter query. summary.enabled_archives counts archives in state WORKING or WORKING_AUTH_LEGACY. Writes JSON archive config list. A response without its `data` list fails the run; it is never read as "no archives". An empty list still is.
