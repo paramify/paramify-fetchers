@@ -131,6 +131,12 @@ schemas and the `paramify` CLI — not the internal code.
   read are `null`. A ThreatInsight answer that isn't a JSON object counts as one. A 403 still fails the run, and a
   feature Okta says isn't enabled is still absent. The failure lint baseline drops the two ThreatInsight and Behavior
   Detection handlers.
+- **`tools/evidence_diff.py` goes on past a run that times out, and finds the `EXIT` line after any output.** A run
+  past 120 seconds stopped the whole check with a traceback, and every other run's result was lost. That run now
+  prints `NOT COUNTED (... timed out)` under its fetcher and scenario, the other runs go ahead, and the check fails.
+  A fetcher whose output ended without a newline, or that exited with a message containing one, read as `ended
+  without an EXIT line` at base and head alike. Each fake (Datadog, Azure, Okta) now starts its `EXIT` line on a new
+  line and writes an exit message that isn't a number with `repr()`, so it stays on that line (`EXIT 'bad\nconfig'`).
 
 ## [0.10.0-beta] - 2026-12-14
 ### Added

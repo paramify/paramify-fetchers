@@ -9,10 +9,10 @@ be scripted.
 
 A run counts only if it really ran: its output ends in the fake's `EXIT ...` line. A refused run, a run
 that ended without that line (it crashed, or the fake couldn't start, such as one without its SDK, even
-after printing something else), a request the fake doesn't serve (`UNMODELED n` in that line), a run that
-reached no request where it should have (`NOT_REACHED`), more than one evidence file, and a fetcher
-missing at both refs (a mistyped name) each read the same at base and head, so any of them prints NOT
-COUNTED and fails the check.
+after printing something else), a run that took over 120 seconds (it's stopped), a request the fake doesn't
+serve (`UNMODELED n` in that line), a run that reached no request where it should have (`NOT_REACHED`), more
+than one evidence file, and a fetcher missing at both refs (a mistyped name) each read the same at base and
+head, so any of them prints NOT COUNTED and fails the check. The other runs still go ahead.
 
 Usage: python tools/evidence_diff.py --base origin/main datadog/agent_hosts datadog/containers
        python tools/evidence_diff.py --base origin/main --scenario happy --scenario list_403 azure/disk_encryption_status
@@ -34,8 +34,7 @@ What it can't see:
 - Anything the fake doesn't model: other endpoints, other status codes, other
   headers, slow responses.
 
-A run that takes over 120 seconds, or an evidence file that isn't JSON, stops the tool with a
-traceback rather than a verdict.
+An evidence file that isn't JSON stops the tool with a traceback rather than a verdict.
 """
 
 from __future__ import annotations
@@ -81,6 +80,7 @@ class Fake:
 FAKES = {category: Fake(TOOLS / f"evidence_diff_{category}.py") for category in ("datadog", "azure", "okta")}
 ABSENT = "ABSENT (no fetcher.yaml)"
 SHOWN = 10  # changes printed per run; the count covers all of them
+TIMEOUT = 120  # seconds a run may take
 
 
 def mask(obj: Any, volatile: frozenset = frozenset(VOLATILE)) -> Any:
@@ -105,6 +105,8 @@ def not_run(tail: str) -> Optional[str]:
         return "refused"
     if tail.startswith("CRASHED"):
         return "crashed"
+    if tail.startswith("TIMED OUT"):
+        return "timed out"
     if tail != ABSENT and not tail.startswith("EXIT "):
         return "ended without an EXIT line"
     if re.search(r"\bNOT_REACHED\b", tail):
@@ -199,8 +201,11 @@ def run(tree: Path, fetcher: str, scenario: str) -> Tuple[str, Optional[Any], Op
         env = {"PATH": os.environ.get("PATH", ""), "HOME": out, "EVIDENCE_DIR": out,
                "FETCHER_STATUS_FILE": f"{out}/status.json", "LOG_LEVEL": "CRITICAL", "PYTHON_DOTENV_DISABLED": "1",
                **{k: os.environ[k] for k in fake.pass_env if k in os.environ}}
-        proc = subprocess.run([sys.executable, "-I", str(fake.path), str(folder / spec["runtime"]["entry"]), scenario],
-                              env=env, cwd=out, capture_output=True, text=True, timeout=120)
+        try:
+            proc = subprocess.run([sys.executable, "-I", str(fake.path), str(folder / spec["runtime"]["entry"]),
+                                   scenario], env=env, cwd=out, capture_output=True, text=True, timeout=TIMEOUT)
+        except subprocess.TimeoutExpired:
+            return f"TIMED OUT (over {TIMEOUT:g}s)", None, None
         crash = (proc.stderr.strip().splitlines() or ["?"])[-1]
         tail = proc.stdout.strip().splitlines()[-1] if proc.stdout.strip() else f"CRASHED ({crash})"
         files = evidence_files(Path(out), spec["output"]["path"])

@@ -200,6 +200,8 @@ def test_evidence_files_finds_every_per_target_file(tmp_path):
     ("EXIT 0 REQUESTS 3 WAITED 0s UNMODELED 2", "2 request(s) the fake doesn't serve"),
     ("EXIT 0 REQUESTS 3 WAITED 0s UNMODELED 0 FILES 2", "2 evidence files, and the check compares one"),
     ("CRASHED (ModuleNotFoundError: No module named 'azure')", "crashed"),
+    ("TIMED OUT (over 120s)", "timed out"),
+    ("EXIT 'bad\\nconfig' REQUESTS 0 WAITED 0s UNMODELED 0", None),
     ("installing fake", "ended without an EXIT line"),
     ("EXITED 0", "ended without an EXIT line"),
 ])
@@ -319,6 +321,10 @@ def _stub_azure_tree(tmp_path, files=("",)):
         f"import os, pathlib\nfor name in {names!r}:\n"
         "    pathlib.Path(os.environ['EVIDENCE_DIR'], name).write_text('{}')\n"
         "raise SystemExit(1)\n")
+    return _stubbed_azure_fake(tmp_path)
+
+
+def _stubbed_azure_fake(tmp_path):
     wrapper = tmp_path / "azure_fake_stubbed.py"
     wrapper.write_text(
         f"SCENARIOS = {azure.SCENARIOS!r}\n"
@@ -473,6 +479,45 @@ def test_a_fake_that_cannot_start_is_not_counted(monkeypatch, tmp_path, capsys, 
     out = capsys.readouterr().out
     assert f"NOT COUNTED ({verdict})" in out and shown in out
     assert "0 of 1 runs unchanged" in out and "1 not counted" in out
+
+
+def test_a_run_past_the_timeout_is_not_counted_and_the_others_still_run(monkeypatch, tmp_path, capsys):
+    folder = tmp_path / "fetchers" / "datadog" / "probe"
+    folder.mkdir(parents=True)
+    (folder / "fetcher.yaml").write_text("runtime: {entry: fetcher.py}\noutput: {path: datadog_probe.json}\n")
+    (folder / "fetcher.py").write_text("")
+    hangs = tmp_path / "fake_that_hangs.py"
+    hangs.write_text('SCENARIOS = ["hangs", "happy"]\n'
+                     'if __name__ == "__main__":\n    import sys, time\n'
+                     '    if sys.argv[2] == "hangs":\n        time.sleep(60)\n'
+                     '    print("EXIT 0 REQUESTS 1 WAITED 0s UNMODELED 0")\n')
+    monkeypatch.setitem(evidence_diff.FAKES, "datadog", evidence_diff.Fake(hangs))
+    monkeypatch.setattr(evidence_diff, "checkout", lambda ref, into: tmp_path)
+    monkeypatch.setattr(evidence_diff, "REPO", tmp_path)
+    monkeypatch.setattr(evidence_diff, "TIMEOUT", 1)
+    assert evidence_diff.main(["--base", "HEAD", "datadog/probe"]) == 1
+    out = capsys.readouterr().out
+    assert ("## datadog/probe / hangs: NOT COUNTED (base timed out; head timed out)"
+            "   [base TIMED OUT (over 1s); head TIMED OUT (over 1s)]") in out
+    assert "## datadog/probe / happy: same evidence, same exit" in out
+    assert "1 of 2 runs unchanged" in out and "1 not counted" in out
+
+
+@pytest.mark.parametrize("category, scenario", [("datadog", "happy"), ("okta", "happy"), ("azure", "token_fails")])
+@pytest.mark.parametrize("body, code", [
+    ("import sys\nsys.stdout.write('progress')\n", "0"),
+    ("import sys\nprint('progress')\nsys.exit('bad\\nconfig')\n", "'bad\\nconfig'"),
+], ids=["no_trailing_newline", "multi_line_exit_message"])
+def test_every_fake_keeps_its_exit_line_whole(monkeypatch, tmp_path, category, scenario, body, code):
+    """A fetcher's last output without a newline, or an exit message with one, must not break the EXIT line."""
+    folder = tmp_path / "fetchers" / category / "probe"
+    folder.mkdir(parents=True)
+    (folder / "fetcher.yaml").write_text(f"runtime: {{entry: fetcher.py}}\noutput: {{path: {category}_probe.json}}\n")
+    (folder / "fetcher.py").write_text(body)
+    if category == "azure":
+        monkeypatch.setitem(evidence_diff.FAKES, "azure", _stubbed_azure_fake(tmp_path))
+    tail, _, _ = evidence_diff.run(tmp_path, f"{category}/probe", scenario)
+    assert tail.startswith(f"EXIT {code} REQUESTS 0 ") and evidence_diff.not_run(tail) is None
 
 
 def test_a_fetcher_missing_at_both_refs_is_not_counted(monkeypatch, tmp_path, capsys):
