@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import importlib.util
 import subprocess
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -184,13 +185,71 @@ def test_mask_hides_a_fakes_volatile_keys_too():
     assert evidence_diff.mask({"datetime": "t"}) == {"datetime": "t"}  # Datadog's mask is unchanged
 
 
-def test_azure_mask_hides_the_runner_fetchers_wall_clock_stamps():
-    volatile = evidence_diff.FAKES["azure"].volatile
-    evidence = {"results": {"evaluated_at": "t1", "settings": {"window_start": "t2", "window_end": "t3", "lookback_days": 7}},
-                "summary": {"collected_at": "t4", "n": 1}}
-    assert evidence_diff.mask(evidence, volatile) == {
-        "results": {"evaluated_at": "<time>", "settings": {"window_start": "<time>", "window_end": "<time>", "lookback_days": 7}},
-        "summary": {"collected_at": "<time>", "n": 1}}
+def _windowed(clock, start_days, end="now", lag=0, took=0):
+    """Azure-shaped evidence whose window, set `lag` seconds after `clock`, started `start_days` before; the payload
+    is stamped `took` seconds later, as collection takes time."""
+    now = clock + timedelta(seconds=lag)
+    end = now if end == "now" else end
+    return {"metadata": {"datetime": f"{now + timedelta(seconds=took):%Y-%m-%dT%H:%M:%SZ}"},
+            "results": {"evaluated_at": now.isoformat(), "window_start": (now - timedelta(days=start_days)).isoformat(),
+                        "settings": {"window_end": end if isinstance(end, str) else end.isoformat(), "lookback_days": 7}},
+            "summary": {"collected_at": f"{now:%Y-%m-%dT%H:%M:%SZ}", "window_start": "2026-11-01", "n": 1}}
+
+
+CLOCK = datetime(2026, 12, 15, 23, 59, 58, 400000, tzinfo=timezone.utc)
+
+
+def test_azure_mask_reads_a_window_as_its_offset_from_the_run_clock():
+    masked = evidence_diff.mask_evidence(_windowed(CLOCK, 7), evidence_diff.FAKES["azure"])
+    assert masked["results"] == {"evaluated_at": "<time>", "window_start": "<clock -7d 00h>",
+                                 "settings": {"window_end": "<clock +0d 00h>", "lookback_days": 7}}
+    assert masked["summary"] == {"collected_at": "<time>", "window_start": "2026-11-01", "n": 1}  # a date is kept
+    assert masked["metadata"] == {"datetime": "<time>"}
+
+
+def test_azure_mask_reads_runs_seconds_apart_the_same():
+    fake = evidence_diff.FAKES["azure"]
+    base, head = (evidence_diff.mask_evidence(_windowed(CLOCK, 7, lag=lag, took=took), fake)
+                  for lag, took in ((0, 1), (5, 40)))
+    assert evidence_diff.diff(base, head) == []
+
+
+@pytest.mark.parametrize("start_days, end", [(10, "now"), (7, CLOCK - timedelta(days=1))],
+                         ids=["start-3-days-early", "end-a-day-early"])
+def test_azure_mask_still_shows_a_window_that_moved(start_days, end):
+    fake = evidence_diff.FAKES["azure"]
+    base = evidence_diff.mask_evidence(_windowed(CLOCK, 7), fake)
+    head = evidence_diff.mask_evidence(_windowed(CLOCK, start_days, end=end, lag=5), fake)
+    assert len(evidence_diff.diff(base, head)) == 1
+
+
+def test_azure_mask_keeps_a_window_it_cannot_place():
+    evidence = _windowed(CLOCK, 7)
+    del evidence["metadata"]["datetime"]
+    evidence["results"]["settings"]["window_end"] = "not a time"
+    masked = evidence_diff.mask_evidence(evidence, evidence_diff.FAKES["azure"])
+    assert masked["results"]["window_start"] == evidence["results"]["window_start"]
+    assert masked["results"]["settings"]["window_end"] == "not a time"
+
+
+def test_a_planted_window_three_days_early_shows_as_a_change(monkeypatch, tmp_path):
+    """A fetcher that computes its window 3 days early with the same lookback, run through the fake at both refs."""
+    real = evidence_diff.FAKES["azure"]
+    runs = []
+    for ref, extra in (("base", 0), ("head", 3)):
+        fake = _stub_azure_tree(tmp_path / ref, body=(
+            "import datetime, json, os, pathlib\n"
+            "now = datetime.datetime.now(datetime.timezone.utc)\n"
+            f"start = now - datetime.timedelta(days=7 + {extra})\n"
+            "pathlib.Path(os.environ['EVIDENCE_DIR'], 'azure_stub.json').write_text(json.dumps({\n"
+            "    'metadata': {'datetime': now.strftime('%Y-%m-%dT%H:%M:%SZ')},\n"
+            "    'results': {'window_start': start.isoformat(), 'lookback_days': 7}}))\n"
+            "raise SystemExit(1)\n"))
+        fake.volatile, fake.shifts, fake.clock = real.volatile, real.shifts, real.clock
+        monkeypatch.setitem(evidence_diff.FAKES, "azure", fake)
+        runs.append(evidence_diff.run(tmp_path / ref, "azure/stub", "token_fails"))
+    assert [c.split(":")[0] for c in evidence_diff.compare(*runs)] == ["/results/window_start"]
+    assert runs[0][1]["results"]["window_start"] == "<clock -7d 00h>"
 
 
 def test_evidence_files_finds_every_per_target_file(tmp_path):
@@ -317,17 +376,18 @@ def test_azure_runs_without_the_sdk_are_not_counted(monkeypatch, capsys, tmp_pat
     assert missing in out and "0 of 1 runs unchanged" in out and "1 not counted" in out
 
 
-def _stub_azure_tree(tmp_path, files=("",)):
-    """A fetcher that writes evidence and fails without a request (as one does when its own SDK import fails),
-    and a wrapper that runs the real fake's main() with the SDK check and install() stubbed out."""
+def _stub_azure_tree(tmp_path, files=("",), body=None):
+    """A fetcher that writes evidence (`body`, or `{}` to each of `files`) and fails without a request (as one does
+    when its own SDK import fails), and a wrapper that runs the real fake's main() with the SDK check and install()
+    stubbed out."""
     folder = tmp_path / "fetchers" / "azure" / "stub"
     folder.mkdir(parents=True)
     (folder / "fetcher.yaml").write_text("runtime: {entry: fetcher.py}\noutput: {path: azure_stub.json}\n")
     names = [f"azure_stub{'_' + f if f else ''}.json" for f in files]
-    (folder / "fetcher.py").write_text(
+    (folder / "fetcher.py").write_text(body or (
         f"import os, pathlib\nfor name in {names!r}:\n"
         "    pathlib.Path(os.environ['EVIDENCE_DIR'], name).write_text('{}')\n"
-        "raise SystemExit(1)\n")
+        "raise SystemExit(1)\n"))
     wrapper = tmp_path / "azure_fake_stubbed.py"
     wrapper.write_text(
         f"SCENARIOS = {azure.SCENARIOS!r}\n"
