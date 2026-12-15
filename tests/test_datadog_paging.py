@@ -781,11 +781,12 @@ def test_a_hosts_page_without_an_integer_total_matching_is_a_failed_page(
 # hosts against `total_matching`.
 
 
-def moved_hosts(short: str, joined: bool = False) -> Callable[..., FakeResponse]:
-    """2500 hosts; from the second page on, the list has moved one place, so each page starts with
-    the host the page before ended on. With `joined`, the move is a host that joined after page 0
-    and sorts first: the later pages count it, and the walk never reads it."""
-    hosts = [{**FETCHERS[short]["record"](i), "id": i} for i in range(2500)]
+def moved_hosts(short: str, joined: bool = False,
+                ids: Callable[[int], Dict[str, Any]] = lambda i: {"id": i}) -> Callable[..., FakeResponse]:
+    """2500 hosts, host i identified by `ids(i)`; from the second page on, the list has moved one place,
+    so each page starts with the host the page before ended on. With `joined`, the move is a host that
+    joined after page 0 and sorts first: the later pages count it, and the walk never reads it."""
+    hosts = [{**{k: v for k, v in FETCHERS[short]["record"](i).items() if k != "id"}, **ids(i)} for i in range(2500)]
 
     def serve(method: str, url: str, headers: Any = None, params: Any = None, **_: Any) -> FakeResponse:
         params = params or {}
@@ -824,6 +825,26 @@ def test_a_host_read_twice_cannot_hide_a_skipped_host(short: str, env: Path, mon
     assert (failure["page"], failure["pages_completed"]) == ("start=2501", 3)
     assert evidence["record_count"] == 2500
     assert evidence["summary"][TOTAL_KEY[short]] is None
+    assert status is not None and status["code"] == "partial_failure"
+
+
+@pytest.mark.parametrize("ids", [lambda i: {"id": i} if i % 2 == 0 else {"aws_id": ""}, lambda i: {}],
+                         ids=["odd_hosts_blank_aws_id", "no_id_or_aws_id"])
+@pytest.mark.parametrize("short", HOST_FETCHERS)
+def test_a_host_with_no_id_read_twice_cannot_hide_a_skipped_host(
+    short: str, ids: Callable[[int], Dict[str, Any]], env: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With no usable `id` or `aws_id`, the name is the host's identity, so the repeat (odd host 999) is still
+    dropped and can't stand in for the host that joined."""
+    code, evidence, status = run(short, moved_hosts(short, joined=True, ids=ids), monkeypatch, env)
+
+    assert code == 1
+    assert evidence["status"] == "partial_failure"
+    [failure] = evidence["metadata"]["api_failures"]
+    assert failure["type"] == "ShortWalk"
+    assert failure["message"] == ("the walk ended with 2500 of the 2501 records total_matching reports; "
+                                  "1 record(s) read twice were dropped, so the list moved between pages")
+    assert evidence["record_count"] == 2500
     assert status is not None and status["code"] == "partial_failure"
 
 
