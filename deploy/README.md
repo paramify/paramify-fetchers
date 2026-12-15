@@ -93,7 +93,8 @@ committed. Every envelope the image writes carries it (`code_commit` in the
 the project's virtualenv. Built without the stamp, the image still works, the build
 prints a warning, and each run says `code stamp unknown: the image was built
 with an unknown PARAMIFY_CODE_STAMP`. Rebuild after each pull or commit, so the
-stamp matches the code.
+stamp matches the code. Don't put `PARAMIFY_CODE_STAMP` in `deploy/.env`: compose
+would use it for every build and every run, and it would go stale.
 
 First build pulls `aws-cli`, `kubectl`, and (by default) `checkov`, so it takes a
 few minutes. For a faster local image without the checkov scanners:
