@@ -15,8 +15,11 @@ run:
 ```
 
 Set `subscription_id` explicitly on each Azure target. A missing subscription or
-an invalid strict-setting value fails before credential acquisition. This option
-restricts collection; it does not change the identity's Azure permissions.
+an invalid strict-setting value fails before credential acquisition. The fetchers
+on the shared `azure_rest` subscription runner still write their evidence file
+then, with one `config AZURE_TARGET_SUBSCRIPTION_ONLY` failure, and report
+`bad_config`. This option restricts collection; it does not change the
+identity's Azure permissions.
 
 VNet egress skips subscription enumeration and cross-subscription hub discovery.
 Private DNS constrains Resource Graph lookups to the selected subscription and

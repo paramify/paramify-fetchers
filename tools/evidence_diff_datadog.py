@@ -12,7 +12,11 @@ fetcher's `except Exception` turns that AssertionError into an ordinary error. A
 `X-RateLimit-Reset: 2`. time.sleep is replaced too, so a retry costs no time; the total wait
 is printed, not compared. `later_page_short` serves half of the hosts page at start=1000, with
 status 200 and the full `total_matching`, so the walk ends early with no error; the other
-endpoints serve that scenario as `happy`. `first_page_no_records` and `later_page_no_records`
+endpoints serve that scenario as `happy`. `later_page_repeats_a_host` moves the hosts list one
+place from start=1000 on, so each later page starts with the host the page before ended on; in
+`later_page_repeats_and_skips_a_host` the move is a host that joined and sorts first, so the later
+pages' `total_matching` counts one host the walk never reads. The other endpoints serve both as
+`happy`. `first_page_no_records` and `later_page_no_records`
 serve page 0 or page 1 of every list with status 200 and without its record list (the key
 removed, or a null body where the list is the body); a single read counts as page 0. Content pack
 states and webhooks are not lists and always answer.
@@ -32,13 +36,17 @@ SCENARIOS = [
     "first_page_401", "first_page_403", "first_page_500", "first_page_bad_json", "missing_key",
     "first_page_429", "later_page_429", "later_page_429_then_ok", "later_page_short",
     "first_page_no_records", "later_page_no_records",
+    "later_page_repeats_a_host", "later_page_repeats_and_skips_a_host",
 ]
 # The signals search sends its time window, which the evidence repeats.
 VOLATILE = {"date_range"}
 NO_RECORDS = {"first_page_no_records": 0, "later_page_no_records": 1}
+# Hosts the later pages count beyond the list: a joined host that sorts first is counted and never read.
+MOVED_HOSTS = {"later_page_repeats_a_host": 0, "later_page_repeats_and_skips_a_host": 1}
 
 HOSTS = [{"id": i, "name": f"host-{i}", "aliases": [f"i-{i:010x}"] if i % 3 == 0 else [],
-          "meta": {"platform": ["linux", "windows"][i % 2], "agent_version": ["7.50.0", "7.48.1"][i % 5 == 0]},
+          "meta": {"platform": ["linux", "windows"][i % 2], "agent_version": ["7.50.0", "7.48.1"][i % 5 == 0],
+                   "agent_checks": [["disk", "disk", "", ["OK", "WARNING", "ERROR"][i % 3], "", "", []]]},
           "last_reported_time": 1765000000 + i, "up": i % 7 != 0, "is_muted": i % 11 == 0,
           "tags_by_source": {}} for i in range(2345)]
 CONTAINERS = [{"attributes": {"container_id": f"ctr-{i}", "name": f"app-{i}", "host": f"host-{i % 40}",
@@ -147,8 +155,10 @@ def fake_datadog(scenario: str, calls: dict):
             rows: list = [] if empty else HOSTS
             if scenario == "later_page_short" and start == 1000:
                 count //= 2  # a short page with no error: the walk stops here, short of total_matching
-            return failure(start // 1000) or records(start // 1000, {"host_list": rows[start:start + count],
-                                                                     "total_matching": len(rows)}, "host_list")
+            moved = scenario in MOVED_HOSTS and start > 0  # the list moved one place after page 0
+            low, total = (start - 1, len(rows) + MOVED_HOSTS[scenario]) if moved else (start, len(rows))
+            return failure(start // 1000) or records(start // 1000, {"host_list": rows[low:low + count],
+                                                                     "total_matching": total}, "host_list")
         if path == "/api/v2/containers":
             size, cursor = int(params.get("page[size]", 1000)), params.get("page[cursor]")
             page = int(cursor[1:]) if cursor else 0

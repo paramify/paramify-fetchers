@@ -1,5 +1,5 @@
 name: azure_entra_diagnostic_settings
-version: 0.1.0
+version: 0.1.1
 description: >-
   Shows which Entra ID log categories the tenant exports, where each goes, and whether audit and sign-in logs reach a Sentinel workspace.
 category: azure

@@ -68,8 +68,9 @@ if [ "$(echo "$trails" | jq 'length')" -gt 0 ]; then
         trail_name=$(echo "$trail" | jq -r '.[0]')
         trail_arn=$(echo "$trail" | jq -r '.[1]')
 
-        # Get trail details
-        trail_details=$(aws cloudtrail get-trail --name "$trail_name" --output json 2>/dev/null)
+        # list-trails returns the trails of every region. By name, get-trail and
+        # get-trail-status find a trail only in its home region; by ARN, from any.
+        trail_details=$(aws cloudtrail get-trail --name "$trail_arn" --output json 2>/dev/null)
         ec=$?
         if [ $ec -ne 0 ] || [ -z "$trail_details" ] || ! echo "$trail_details" | jq . >/dev/null 2>&1; then
             echo "aws cloudtrail get-trail failed for $trail_name (exit=$ec)" >> "$_FAILURE_LOG"
@@ -77,7 +78,7 @@ if [ "$(echo "$trails" | jq 'length')" -gt 0 ]; then
         fi
 
         # Get trail status
-        trail_status=$(aws cloudtrail get-trail-status --name "$trail_name" --output json 2>/dev/null)
+        trail_status=$(aws cloudtrail get-trail-status --name "$trail_arn" --output json 2>/dev/null)
         ec=$?
         if [ $ec -ne 0 ] || [ -z "$trail_status" ] || ! echo "$trail_status" | jq . >/dev/null 2>&1; then
             echo "aws cloudtrail get-trail-status failed for $trail_name (exit=$ec)" >> "$_FAILURE_LOG"

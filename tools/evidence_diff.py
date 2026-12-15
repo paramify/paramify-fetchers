@@ -7,17 +7,19 @@ same exit" or what changed. A refactor should print no change; a fix should prin
 only the changes it means to make. Exits 1 if any run changed, so "no change" can
 be scripted.
 
-A run counts only if it really ran. A refused run, a request the fake doesn't serve (`UNMODELED n`
-in the fake's last line), a run that reached no request where it should have (`NOT_REACHED`), more than
-one evidence file, a run that crashed before the fake printed its last line (the fake couldn't start,
-such as one without its SDK), and a fetcher missing at both refs (a mistyped name) each read the same
-at base and head, so any of them prints NOT COUNTED and fails the check.
+A run counts only if it really ran: its output ends in the fake's `EXIT ...` line. A refused run, a run
+that ended without that line (it crashed, or the fake couldn't start, such as one without its SDK, even
+after printing something else), a request the fake doesn't serve (`UNMODELED n` in that line), a run that
+reached no request where it should have (`NOT_REACHED`), more than one evidence file, and a fetcher
+missing at both refs (a mistyped name) each read the same at base and head, so any of them prints NOT
+COUNTED and fails the check.
 
 Usage: python tools/evidence_diff.py --base origin/main datadog/agent_hosts datadog/containers
        python tools/evidence_diff.py --base origin/main --scenario happy --scenario list_403 azure/disk_encryption_status
 
-Fakes: Datadog (tools/evidence_diff_datadog.py) and Azure Resource Manager (tools/evidence_diff_azure.py);
-each lists its scenarios. A fake may also name opt-in scenarios that run only with --scenario (Azure's
+Fakes: Datadog (tools/evidence_diff_datadog.py), Azure Resource Manager (tools/evidence_diff_azure.py)
+and the paths Okta's passwordless authentication reads (tools/evidence_diff_okta.py); each lists its
+scenarios. A fake may also name opt-in scenarios that run only with --scenario (Azure's
 `sandbox`, a read-only run against a real subscription), env vars passed through to it, and keys to mask.
 A sandbox run's output can name real resources: keep it out of PR descriptions and comments (the repo is public).
 
@@ -76,7 +78,7 @@ class Fake:
         self.volatile = frozenset(VOLATILE | set(getattr(module, "VOLATILE", ())))
 
 
-FAKES = {"datadog": Fake(TOOLS / "evidence_diff_datadog.py"), "azure": Fake(TOOLS / "evidence_diff_azure.py")}
+FAKES = {category: Fake(TOOLS / f"evidence_diff_{category}.py") for category in ("datadog", "azure", "okta")}
 ABSENT = "ABSENT (no fetcher.yaml)"
 SHOWN = 10  # changes printed per run; the count covers all of them
 
@@ -103,6 +105,8 @@ def not_run(tail: str) -> Optional[str]:
         return "refused"
     if tail.startswith("CRASHED"):
         return "crashed"
+    if tail != ABSENT and not tail.startswith("EXIT "):
+        return "ended without an EXIT line"
     if re.search(r"\bNOT_REACHED\b", tail):
         return "no request reached the fake"
     unmodeled = re.search(r"\bUNMODELED (\d+)", tail)
