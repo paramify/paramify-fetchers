@@ -822,8 +822,12 @@ class OktaAPIClient:
         return self._request("GET", f"/users/{user_id}")
 
     def found_user(self, user_id: str) -> Optional[Dict]:
-        """A user's details; None when Okta has no such user (a 404) or the read failed (already recorded)."""
-        user = self.get_user(user_id)
+        """A user's details; None when Okta has no such user (a 404) or the read failed (recorded)."""
+        try:
+            user = self.get_user(user_id)
+        except Exception as e:  # _request records failed requests itself, so this is something else
+            self.record_unexpected(f"/users/{user_id}", e)
+            return None
         if isinstance(user, dict):
             return user
         if user and not unread(user):

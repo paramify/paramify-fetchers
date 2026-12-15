@@ -73,18 +73,18 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
-- **Okta passwordless authentication 0.5.0, non-user accounts 0.3.0, just-in-time authorization 0.3.0, least
-  privilege 0.3.0 and automated account management 0.3.0 fail the run on an unexpected error instead of reading
-  "none".** About 30 `except Exception` handlers in `okta_iam_core` printed the error and carried on. Since failed
-  requests are recorded where they are made, those handlers caught only other errors, such as an answer of the wrong
-  shape, and the data they would have read went missing or read as "none" while the run exited 0. Each now records the
-  error in `metadata.api_failures` (`partial_failure`, exit 1), and the counts that depend on the read are `null`:
-  the Password Authenticator methods and details and the password policy details; the service-account checks; users'
-  app links; every least-privilege admin check; API tokens; and the event, inline and flow hooks, which now also
-  fail on an answer that isn't a list. A 404 for a user listed moments earlier still leaves
-  the user out without failing the run. A configured Super Admin is added from the listed user's details when
-  Okta returns none, as before. The endpoint probe of the compatibility check and the parsing of dates that aren't
-  ISO 8601 stay best-effort.
+- **Okta passwordless authentication 0.5.0, non-user accounts 0.3.0, just-in-time authorization 0.3.0, least privilege
+  0.3.0 and automated account management 0.3.0 fail the run on an unexpected error instead of reading "none".** About 30
+  `except Exception` handlers in `okta_iam_core` printed the error and carried on. Since failed requests are recorded
+  where they are made, those handlers caught only other errors, such as an answer of the wrong shape, and the data they
+  would have read went missing or read as "none" while the run exited 0. Each now records the error in
+  `metadata.api_failures` (`partial_failure`, exit 1), and the counts that depend on the read are `null`: the Password
+  Authenticator methods and details and the password policy details; the service-account checks; users' app links; every
+  least-privilege admin check; API tokens; and the event, inline and flow hooks, which now also fail on an answer that
+  isn't a list. A 404 for a user listed moments earlier still leaves the user out without failing the run. A configured
+  Super Admin, or any admin whose details can't be read, is added from the listed user's details, as before; a failed
+  details read is recorded against `/users/{id}`. The endpoint probe of the compatibility check and the parsing of dates
+  that aren't ISO 8601 stay best-effort.
 - **The seven `okta_iam_core` fetchers report a setting they can't use as `bad_config`.** A bad `max_pages`
   (`OKTA_MAX_PAGES`), or for passwordless authentication a bad `factor_read_workers` or
   `factor_read_budget_seconds`, ended the run with a traceback and no status file. The run now stops before any call,

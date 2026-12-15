@@ -7,6 +7,7 @@ import json
 import sys
 import threading
 import time
+from datetime import datetime, timezone
 from http import HTTPStatus
 from pathlib import Path
 from typing import Any, Callable
@@ -433,6 +434,148 @@ def test_an_unexpected_error_in_a_read_fails_the_run_and_reads_unknown(okta, nam
     assert code == 1 and status["code"] == "partial_failure"
     assert failed in [(f["operation"], f["type"]) for f in evidence["metadata"]["api_failures"]]
     assert {key: dig(evidence, key) for key in unknown} == dict.fromkeys(unknown)
+
+
+class RaisesOnce:
+    """A non-request error on the first read, then an empty list for the later, unguarded reads of the same path."""
+
+    def __init__(self) -> None:
+        self.raised = False
+
+    def __call__(self, _: dict) -> Stub:
+        if self.raised:
+            return Stub(200, [])
+        self.raised = True
+        raise RuntimeError("not a request error")
+
+
+def log_read(event: str, days: int | None = None) -> Callable[[dict], bool]:
+    """The System Log read for one event type; with `days`, only the one reaching that far back."""
+
+    def when(query: dict) -> bool:
+        if query.get("filter") != [f'eventType eq "{event}"']:
+            return False
+        since = datetime.strptime(query["since"][0], "%Y-%m-%dT%H:%M:%S.000Z")
+        return days is None or abs((datetime.now(timezone.utc).replace(tzinfo=None) - since).days - days) <= 1
+
+    return when
+
+
+PASSWORD_POLICY = ("/policies", [Stub(200, [{"id": "polPASSWORD", "name": "Default", "status": "ACTIVE"}])],
+                   lambda q: q.get("type") == ["PASSWORD"])
+SERVICE_USER = {"id": "00uSvc", "status": "ACTIVE",
+                "profile": {"login": "svc@example.com", "email": "svc@example.com", "userType": "Service"}}
+SUPER_ADMIN = {"id": "00uAdmin", "status": "ACTIVE",
+               "profile": {"login": "admin@example.com", "email": "admin@example.com", "firstName": "Ada"}}
+TOKEN_OWNER = ("/api-tokens", [Stub(200, [{"id": "00Tone", "name": "automation", "userId": "00uOwner"}])], None)
+ADMINS_UNKNOWN = ["summary.admin_users_count", "summary.regular_users_count", "summary.super_admin_count"]
+FLOW = lambda q: q.get("category") == ["FLOW"]  # noqa: E731
+
+
+@pytest.mark.parametrize("name, env, setup, inject, failed, unknown", [
+    ("passwordless_authentication", {}, [("/authenticators", [Stub(200, [PASSWORD_AUTHENTICATOR])], None)],
+     ("/authenticators/autPassword", not_a_request_error, None), ("/authenticators/autPassword", "RuntimeError"), []),
+    ("passwordless_authentication", {}, [PASSWORD_POLICY], ("/policies/polPASSWORD", not_a_request_error, None),
+     ("/policies/polPASSWORD", "RuntimeError"), []),
+    ("passwordless_authentication", {},
+     [PASSWORD_POLICY, ("/policies/polPASSWORD/rules", [Stub(200, [{"id": "rulPASSWORD"}])], None)],
+     ("/policies/polPASSWORD/rules/rulPASSWORD", not_a_request_error, None),
+     ("/policies/polPASSWORD/rules/rulPASSWORD", "RuntimeError"), []),
+    ("non_user_accounts_authentication", {},
+     [("/groups", [Stub(200, [{"id": "00gService", "type": "OKTA_GROUP", "profile": {"name": "Service Accounts"}}])],
+       None)],
+     ("/groups/00gService/users", not_a_request_error, None), ("/groups/00gService/users", "RuntimeError"),
+     ["summary.service_accounts_count"]),
+    ("non_user_accounts_authentication", {}, [("/users", [Stub(200, [SERVICE_USER])], None)],
+     ("/users/00uSvc/factors", not_a_request_error, None), ("/users/00uSvc", "RuntimeError"),
+     ["summary.service_accounts_count"]),
+    ("non_user_accounts_authentication", {}, [("/users", [Stub(200, [SERVICE_USER])], None)],
+     ("/users/00uSvc", not_a_request_error, None), ("/users/00uSvc", "RuntimeError"), []),
+    ("least_privilege", {"OKTA_KNOWN_SUPER_ADMINS": "admin@example.com"}, [("/users", [Stub(200, [SUPER_ADMIN])], None)],
+     ("/users/00uAdmin", not_a_request_error, None), ("/users/00uAdmin", "RuntimeError"), ADMINS_UNKNOWN),
+    ("least_privilege", {},
+     [("/groups", [Stub(200, [{"id": "00gAdmins", "type": "OKTA_GROUP", "profile": {"name": "Okta Administrators"}}])],
+       None)],
+     ("/groups/00gAdmins/users", RaisesOnce(), None), ("/groups/00gAdmins/users", "RuntimeError"), ADMINS_UNKNOWN),
+    ("least_privilege", {},
+     [("/groups", [Stub(200, [{"id": "00gEveryone", "type": "BUILT_IN", "profile": {"name": "Everyone"}}])], None)],
+     ("/groups/00gEveryone/users", RaisesOnce(), None), ("/groups/00gEveryone/users", "RuntimeError"), ADMINS_UNKNOWN),
+    ("least_privilege", {}, [TOKEN_OWNER], ("/users/00uOwner", not_a_request_error, None),
+     ("/users/00uOwner", "RuntimeError"), ADMINS_UNKNOWN),
+    ("least_privilege", {}, [TOKEN_OWNER], ("/users/00uOwner", [Stub(200, ["not a user"])], None),
+     ("/users/00uOwner", "TypeError"), ADMINS_UNKNOWN),
+    ("least_privilege", {}, [], ("/logs", not_a_request_error, log_read("user.admin.privilege.grant", days=30)),
+     ("/logs", "RuntimeError"), ADMINS_UNKNOWN),
+    ("least_privilege", {}, [], ("/logs", not_a_request_error, log_read("user.admin.role.unassign")),
+     ("/logs", "RuntimeError"), ADMINS_UNKNOWN),
+    ("least_privilege", {}, [], ("/logs", not_a_request_error, log_read("group.lifecycle.create")),
+     ("/logs", "RuntimeError"), ADMINS_UNKNOWN),
+    ("least_privilege", {},
+     [("/apps", [Stub(200, [{"id": "0oaAdmin", "name": "saasure", "label": "Okta Admin Console"}])], None)],
+     ("/apps/0oaAdmin/users", not_a_request_error, None), ("/apps", "RuntimeError"), ADMINS_UNKNOWN),
+    ("automated_account_management", {}, [], ("/eventHooks", not_a_request_error, lambda q: "category" not in q),
+     ("/eventHooks", "RuntimeError"), ["data.workflow_automation.event_hooks_count"]),
+    ("automated_account_management", {}, [], ("/inlineHooks", not_a_request_error, None), ("/inlineHooks", "RuntimeError"),
+     ["data.workflow_automation.inline_hooks_count"]),
+    ("automated_account_management", {}, [], ("/eventHooks", [Stub(200, {"hooks": []})], FLOW),
+     ("/eventHooks", "TypeError"), ["data.workflow_automation.workflows_count"]),
+], ids=["passwordless: authenticator details", "passwordless: policy details", "passwordless: rule details",
+        "non-user: service account group", "non-user: service account reads", "non-user: service account details",
+        "least privilege: configured super admin", "least privilege: admin group", "least privilege: built-in group",
+        "least privilege: token owner", "least privilege: token owner not an object", "least privilege: admin actions",
+        "least privilege: strict admin actions", "least privilege: resource creators", "least privilege: admin console",
+        "automated: event hooks", "automated: inline hooks", "automated: flow hooks not a list"])
+def test_each_changed_handler_records_an_unexpected_error_and_fails_the_run(okta, monkeypatch, name, env, setup, inject,
+                                                                            failed, unknown):
+    fake, run, _ = okta
+    for key, value in env.items():
+        monkeypatch.setenv(key, value)
+    path, answer, when = inject
+    fake.route(path, answer, when=when)
+    for route, routed, routed_when in setup:
+        fake.route(route, routed, when=routed_when)
+
+    code, evidence, status, _ = run(name)
+
+    assert code == 1 and status["code"] == "partial_failure"
+    assert failed in [(f["operation"], f["type"]) for f in evidence["metadata"]["api_failures"]]
+    assert {key: dig(evidence, key) for key in unknown} == dict.fromkeys(unknown)
+
+
+def test_a_configured_super_admin_whose_details_fail_is_still_listed(okta, monkeypatch):
+    fake, run, _ = okta
+    monkeypatch.setenv("OKTA_KNOWN_SUPER_ADMINS", "admin@example.com")
+    fake.route("/users", [Stub(200, [SUPER_ADMIN])])
+    fake.route("/users/00uAdmin", not_a_request_error)
+
+    code, evidence, status, _ = run("least_privilege")
+
+    assert code == 1 and status["code"] == "partial_failure"
+    assert [(f["operation"], f["type"]) for f in evidence["metadata"]["api_failures"]] == [("/users/00uAdmin", "RuntimeError")]
+    admin = evidence["data"]["admin_users"][0]
+    assert (admin["login"], admin["name"], admin["is_super_admin"]) == ("admin@example.com", "Ada", True)
+
+
+def test_a_service_account_okta_no_longer_has_keeps_its_listed_details(okta):
+    fake, run, _ = okta
+    fake.route("/users", [Stub(200, [SERVICE_USER])])
+    fake.route("/users/00uSvc", [NOT_FOUND()])
+
+    code, evidence, status, _ = run("non_user_accounts_authentication")
+
+    assert (code, status) == (0, None)
+    assert evidence["summary"]["service_accounts_count"] == 1
+    assert evidence["data"]["service_accounts"][0]["login"] == "svc@example.com"
+
+
+def test_hooks_answered_as_data_are_counted(okta):
+    fake, run, _ = okta
+    fake.route("/eventHooks", [Stub(200, {"data": [{"id": "who1", "name": "provisioning", "status": "ACTIVE"}]})])
+
+    code, evidence, _, _ = run("automated_account_management")
+
+    assert code == 0
+    assert evidence["data"]["workflow_automation"]["event_hooks_count"] == 1
 
 
 def test_a_user_okta_no_longer_has_is_left_out_not_failed(okta):
