@@ -35,6 +35,17 @@ schemas and the `paramify` CLI — not the internal code.
   is dispatched only inside the budget, and reads already dispatched finish, so the users read are always the first
   ones. A worker count outside 1 to 16 stops the run before any call. Other Okta reads are unchanged.
 
+### Fixed
+
+- **`tools/failure_lint.py` no longer takes reading an exception named `error` for recording it.** A call records on a
+  ledger only when it is made on a name or attribute chain, keys allowed, whose last part is named for failures or
+  errors (`api_failures.append`, `self.failures[url].append`). An assignment records only when the attribute, the
+  string key or the ledger it writes to is named for one (`records.error = e`, `result["partial_failure"] = True`,
+  `self.errors[url] = msg`); what a key reads no longer counts. Neither counts when it starts at the handler's own
+  exception. A handler bound `as error` that only reads it (`error.response.json()`, `str(error).lower()`,
+  `cache[str(error)] = None`) and then returns nothing is now flagged, as it already was when bound `as e`. The
+  baseline is unchanged.
+
 ## [0.10.0-beta] - 2026-12-14
 ### Added
 
