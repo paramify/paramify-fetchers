@@ -174,6 +174,7 @@ def test_403_records_a_failure_and_exits_1(okta):
     }]}
     # Counts from the failed read are unknown, not zero; a count from a read that worked stays a number.
     assert evidence["summary"]["total_users"] is None
+    assert evidence["summary"]["users_read"] is None
     assert evidence["summary"]["users_with_phishing_resistant_mfa"] is None
     assert evidence["summary"]["phishing_resistant_mfa_percentage"] is None
     assert evidence["summary"]["phishing_resistant_authenticator_types_count"] == 0

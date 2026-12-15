@@ -84,15 +84,15 @@ schemas and the `paramify` CLI — not the internal code.
   `{}` rather than missing. A behavior rule that isn't a JSON object is recorded as `TypeError: expected JSON objects, got
   str` rather than an `AttributeError`. Counts and exit codes are unchanged.
 
-- **`okta_phishing_resistant_mfa` 0.3.0: a sampled user whose factor read failed reads as unknown, not as
-  having no phishing-resistant factor.** Such a user was listed in `data.users_mfa_status` with `factors: []`,
-  `factor_types: []` and `has_phishing_resistant: false`. It now has `factors_read: false`, and `factors`,
-  `factor_types` and `has_phishing_resistant` are `null`; users whose read worked are unchanged. The summary counts
-  were already `null` and the run already exits 1 in that case; the new `summary.users_read` gives how many sampled
-  users' factors were read. Each user's `factor_types` is now sorted: it was built from a set, so its order could
-  change from one run to the next with nothing changed. `has_phishing_resistant` now needs an `ACTIVE` `webauthn` or
-  `u2f` factor (or one from the FIDO provider): `token:hotp`, a one-time passcode, no longer counts, nor does a key
-  still pending activation.
+- **`okta_phishing_resistant_mfa` 0.3.0: a sampled user whose factor read failed reads as unknown, not as having no
+  phishing-resistant factor.** Such a user was listed in `data.users_mfa_status` with `factors: []`, `factor_types: []`
+  and `has_phishing_resistant: false`. It now has `factors_read: false`, and `factors`, `factor_types` and
+  `has_phishing_resistant` are `null`; users whose read worked are unchanged. The summary counts were already `null` and
+  the run already exits 1 in that case; the new `summary.users_read` gives how many sampled users' factors were read
+  (`null` when the user list itself couldn't be read). Each user's `factor_types` is now sorted: it was built from a
+  set, so its order could change from one run to the next with nothing changed. `has_phishing_resistant` now needs an
+  `ACTIVE` `webauthn` or `u2f` factor (or one from the FIDO provider): `token:hotp`, a one-time passcode, no longer
+  counts, nor does a key still pending activation.
 
 - **`okta_passwordless_authentication` 0.4.0 no longer reads security-key enforcement as off when a read failed.**
   `security_key_enforced_for_application_sign_on` was `false` whenever a user or factor read failed or the factor
@@ -108,9 +108,9 @@ schemas and the `paramify` CLI — not the internal code.
   the order the reads finished. The "retrying in Ns" log line gives the time until the retry can go out, which in the
   pool can be another read's longer hold or the slots of reads queued behind it. In the pool it reads "at least Ns",
   since a later 429 can still push the retry back, and it says when a retry would come after the budget and is
-  skipped. Outside the pool the line is unchanged. `users_with_security_key_enrolled` now counts users with a security key,
-  not key factors, so a user with two keys counts once and `security_key_enrollment_percentage` can no longer pass
-  100%. The Okta fake for `tools/evidence_diff.py` gains `all_keys_factors_403`, and a user with two keys.
+  skipped. Outside the pool the line is unchanged. `users_with_security_key_enrolled` now counts users with a
+  security key, not key factors, so a user with two keys counts once and `security_key_enrollment_percentage` can no
+  longer pass 100%. The Okta fake for `tools/evidence_diff.py` gains `all_keys_factors_403`, and a user with two keys.
 
 - **`tools/failure_lint.py` no longer takes reading an exception named `error` for recording it.** A call records on a
   ledger only when it is made on a name or attribute chain, keys allowed, whose last part is named for failures or
