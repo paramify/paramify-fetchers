@@ -144,6 +144,16 @@ This fetcher doesn't write the ledger. It records the failure as a top-level
 `status` and `message` instead. For the shape to copy, see `build_payload` in
 [`azure_common.py`](../fetchers/azure/_shared/azure_common.py).
 
+`tests/test_failure_lint.py` fails on the shape that loses a failure: an
+`except` around an API call whose body only logs and then breaks, continues or
+returns nothing (`[]`, `{}`, `0`, `None`), so a failed call reads as done or
+empty. Record the failure before you leave the handler (an `api_failures`
+entry, `report_failure`, or a flag such as `partial_failure`), or raise.
+`python tools/failure_lint.py` prints every such handler. The ones that predate
+the check are in `tests/failure_lint_baseline.txt`; when you fix one, regenerate
+it with `python tools/failure_lint.py > tests/failure_lint_baseline.txt` and
+update `BASELINE_SHA256` in the test.
+
 ## 6. Check the status file directly
 
 The runner deletes the status file after each invocation, so run the entry script

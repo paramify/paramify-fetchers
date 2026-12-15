@@ -220,6 +220,20 @@ appears in `summary.indexes_summary` with its retention. The audit figures
 Each index record has an `is_audit_index` flag, so the evidence shows which
 indexes the figures count.
 
+## Shared code
+
+Code more than one Datadog fetcher runs lives in `_shared/`; each module's docstring says what it does and how to import it.
+
+- `datadog_client.py`: the base URL and API keys (`get_base_url`, `get_dd_headers`). `agent_hosts`, `containers` and `monitors_list` use it; the other fetchers still carry their own copies, to move when they are next changed.
+- `datadog_paging.py`: paging, 429 retries, and what a failed page means (see the paging note below).
+- `datadog_incidents.py`, `datadog_siem_state.py`: helpers for the incident and SIEM fetchers.
+
+`agent_hosts`, `containers` and `monitors_list` also finish through `fetchers/_lib/fetcher_run.py`, which writes the evidence file and sets the exit code by `fetchers/_lib/failure_rules.py`. Each of those fetchers lists its shared code in its evidence set's instructions (`Shared code:`).
+
+When you change a Datadog fetcher or this shared code, show what the change does to the evidence with
+`python tools/evidence_diff.py --base origin/main datadog/<name>`. A refactor should print no change; see
+`CONTRIBUTING.md` for how to read the output.
+
 ## Notes
 
 - Datadog GovCloud (`ddog-gov.com`) and commercial (`datadoghq.com`) are separate tenants with separate credentials. The fetchers default to GovCloud. Set `DATADOG_BASE_URL=https://api.datadoghq.com` for commercial tenants.
@@ -227,5 +241,5 @@ indexes the figures count.
 - Datadog does not enforce API or application key expiration by default. Establish a rotation schedule (90 days is a common baseline) and track it outside the platform.
 - The SIEM fetchers (`datadog_siem_configuration`, `datadog_siem_detection_rules` and `datadog_siem_signals`) report Cloud SIEM as not active only when Datadog says so: the content pack states endpoint (in preview) returns `onboarding` content packs. A 403 or 404 alone is never read as "not active", because a missing permission answers the same way. In `datadog_siem_detection_rules` and `datadog_siem_signals`, a 403 or 404 on the first page triggers that check. If the check does not report `onboarding`, the run fails. `datadog_siem_configuration` always runs the check. If it fails, `siem_enabled` is `null` and the run continues, and a 403 or 404 on any other read fails the run. All three need `security_monitoring_filters_read` (or `logs_read_index_data`) for the check. `datadog_siem_configuration` also needs `security_monitoring_suppressions_read`, `security_monitoring_notification_profiles_read` and `integrations_read`.
 - The `incident_timelines` and `incidents_list` fetchers require Datadog Incident Management to be enabled on the tenant. A failed incidents read (for example a 403 or 404) fails the run. It is never read as "no incidents". The incidents date filter that the fetchers send is not documented, so they also drop each incident created before the lookback window.
-- Every fetcher that pages writes `metadata.partial_failure` and `metadata.api_failures`. If a later page or a per-item read fails, the status is `partial_failure` and the run exits 1. The records read stay in `data`, but the summary figures counted from them are `null`, because they are only a lower bound. A 429 is retried up to three times, after the wait in the `X-RateLimit-Reset` header (at most 60 seconds).
+- Every fetcher that pages writes `metadata.partial_failure` and `metadata.api_failures`. If a later page or a per-item read fails, the status is `partial_failure` and the run exits 1. So does a host list that ends with fewer hosts than the `total_matching` count the hosts API reports (`datadog_agent_hosts`, `datadog_infra_agent_checks`). The records read stay in `data`, but the summary figures counted from them are `null`, because they are only a lower bound. A 429 is retried up to three times, after the wait in the `X-RateLimit-Reset` header (at most 60 seconds).
 - Some evidence keeps text that users write in Datadog: monitor `query` and `message` (`datadog_monitors_list`), timeline cell `content` (`datadog_incident_timelines`), and rule queries (`datadog_siem_detection_rules`). The fetchers do not change this text. Some upload firewalls refuse a file that contains strings such as `<script`, `../` or `/bin/sh`, often with a bare 403. If an upload of this evidence fails with a 403, look for such strings in that text.

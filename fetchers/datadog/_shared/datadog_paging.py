@@ -20,6 +20,13 @@ A 429 (rate limited) is retried: the helper waits for the number of seconds in
 the `X-RateLimit-Reset` header (at most `MAX_RATE_LIMIT_WAIT`), up to
 `RATE_LIMIT_RETRIES` times, before it raises.
 
+A walk that ends with fewer records than the API says match is incomplete too.
+`paginate_offset` with `total_key` (the hosts API's `total_matching`) reads that
+count from every page. If the walk ends short of the count the last page gave,
+with no request error, the list comes back with `.error` set (cause `ShortWalk`),
+exactly like a failed later page. A walk that ends with more records than the
+count is not checked.
+
 When a walk stops early, `with_paging_status` also sets the summary figures to
 null (all but the ones the fetcher names in `keep_summary`, such as the
 lookback window). A count built from an incomplete list is a lower bound, not
@@ -37,7 +44,8 @@ Pagination schemes, as the Datadog API reference documents them:
   The walk stops on an empty page or a page shorter than the page size.
 - `paginate_offset`: `page[size]` + `page[offset]` (incidents) and
   `count` + `start` (hosts). The offset moves by the number of records
-  returned. The walk stops on an empty or short page.
+  returned. The walk stops on an empty or short page; with `total_key`, it
+  then checks the records read against the reported count.
 - `paginate_cursor`: a POST body with `page.limit` + `page.cursor`, with the
   next cursor read from `meta.page.after` (security signals search). The walk
   stops when the cursor is absent or a page is empty.
@@ -116,6 +124,10 @@ class PagingError(Exception):
             "page": self.page,
             "pages_completed": self.pages_completed,
         }
+
+
+class ShortWalk(Exception):
+    """A walk ended, with no request error, before it read every record the API counted."""
 
 
 class PagedRecords(List[Dict[str, Any]]):
@@ -200,13 +212,29 @@ def walk(operation: str, fetch: PageFetch, start: Any, describe: Callable[[Any],
     return records
 
 
-def _records_at(payload: Any, key: Optional[str]) -> Records:
-    """The record list from a page body: `payload[key]`, or the body itself when key is None."""
+def _records_at(payload: Any, key: Optional[str], required: bool = False) -> Records:
+    """The record list from a page body: `payload[key]`, or the body itself when key is None.
+
+    A missing or null `key` reads as no records, unless `required`: then it raises ValueError, so
+    the walk treats the page as failed. An empty list is "no records"; a missing key means the
+    response didn't have the shape the fetcher reads (an error body sent with a 200, a proxy page, a
+    renamed field)."""
     found = payload if key is None else (payload.get(key) if isinstance(payload, dict) else None)
     if found is None:
+        if required:
+            raise ValueError(f"no list at {key or 'the response body'}: the key is missing or null")
         return []
     if not isinstance(found, list):
         raise ValueError(f"expected a list at {key or 'the response body'}, got {type(found).__name__}")
+    return found
+
+
+def _count_at(payload: Any, key: str) -> int:
+    """The record count a page reports at `payload[key]`. Raises ValueError, a failed page, when
+    the count is missing or not an integer: the walk can't be checked against it."""
+    found = payload.get(key) if isinstance(payload, dict) else None
+    if not isinstance(found, int) or isinstance(found, bool):
+        raise ValueError(f"no integer count at {key}: got {found!r}")
     return found
 
 
@@ -243,19 +271,43 @@ def paginate_offset(
     size_param: str = "page[size]",
     offset_param: str = "page[offset]",
     records_key: Optional[str] = "data",
+    require_records_key: bool = False,
+    total_key: Optional[str] = None,
     params: Optional[Dict[str, Any]] = None,
     timeout: int = DEFAULT_TIMEOUT,
 ) -> PagedRecords:
-    """Offsets from 0, moved by the records returned. Stops on an empty or short page."""
+    """Offsets from 0, moved by the records returned. Stops on an empty or short page.
+
+    With `require_records_key`, a page whose `records_key` is missing or null is a failed page
+    (see `_records_at`). With `total_key`, every page must carry an integer count there (a page
+    without one is a failed page), and a walk that ends with fewer records than the last page's
+    count, with no request error, returns with `.error` set to a `ShortWalk` `PagingError`."""
+    last: Dict[str, Any] = {"offset": 0, "pages": 0, "total": None}
+
+    def describe(offset: int) -> str:
+        return f"{offset_param}={offset}"
 
     def fetch(offset: int) -> Tuple[Records, Optional[int]]:
         query = dict(params or {})
         query[size_param] = page_size
         query[offset_param] = offset
-        data = _records_at(request_json("GET", url, headers, params=query, timeout=timeout), records_key)
+        payload = request_json("GET", url, headers, params=query, timeout=timeout)
+        data = _records_at(payload, records_key, require_records_key)
+        if total_key is not None:
+            last["total"] = _count_at(payload, total_key)
+        last["offset"], last["pages"] = offset, last["pages"] + 1
         return data, (offset + len(data) if len(data) >= page_size else None)
 
-    return walk(operation, fetch, 0, lambda offset: f"{offset_param}={offset}")
+    records = walk(operation, fetch, 0, describe)
+    total = last["total"]
+    if records.error is None and total is not None and len(records) < total:
+        records.error = PagingError(
+            operation, describe(last["offset"]), last["pages"], list(records),
+            ShortWalk(f"the walk ended with {len(records)} of the {total} records {total_key} reports; "
+                      "a page came back short with no error"),
+        )
+        logger.warning("%s", records.error)
+    return records
 
 
 def paginate_cursor(
@@ -328,7 +380,12 @@ def with_paging_status(
 
 
 def failure_result(error: PagingError, endpoint: str, timestamp: str) -> Dict[str, Any]:
-    """The result for a walk that failed on its first page: nothing was collected."""
+    """The result for a walk that failed on its first page: nothing was collected.
+
+    `partial_failure` is false on purpose: the run is a full failure, not a partial one. The
+    status is `error`, `api_failures` has the entry, and the run exits 1, so the shared
+    collection-succeeded validator fails it. A validator must not read `partial_failure: false`
+    alone as a good run."""
     return {
         "status": "error",
         "error_code": error.code,
