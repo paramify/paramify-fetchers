@@ -712,11 +712,17 @@ def test_container_env_never_touches_git(repo, monkeypatch):
     monkeypatch.setattr(up, "git", lambda *a, **k: pytest.fail("git called in a container"))
     result, doc = _run("--json")
     assert result.exit_code == 1 and doc["container"]
-    assert doc["commands"] == ["paramify update", "docker compose -f deploy/docker-compose.yml build"]
+    assert doc["commands"] == [
+        "paramify update",
+        'PARAMIFY_CODE_STAMP="$(python3 -I framework/code_stamp.py)" docker compose -f deploy/docker-compose.yml build',
+    ]
     result, doc = _run("--check", "--json")
     assert result.exit_code == 2 and doc["update_available"] is None
     human = runner.invoke(app, ["update"])
-    assert "docker compose -f deploy/docker-compose.yml build" in human.stdout
+    rows = [ln.strip() for ln in human.stdout.splitlines()]
+    assert rows[-2:] == ['PARAMIFY_CODE_STAMP="$(python3 -I framework/code_stamp.py)" \\',
+                         "docker compose -f deploy/docker-compose.yml build"]
+    assert max(len(ln) for ln in human.stdout.splitlines()) <= 100
     assert up.check_for_update(repo) is None
 
 
@@ -1026,6 +1032,14 @@ def test_the_ending_lists_commands_without_repeating_their_titles():
     from framework import update_view as view
     out = [t.plain for t in view.done("main", ["paramify status <manifest>"], rollback=True, rebuild=None)]
     assert any(ln.split() == ["try", "paramify", "status", "<manifest>"] for ln in out)
+
+
+def test_the_ending_shows_the_stamped_rebuild_whole():
+    from framework import update_view as view
+    out = [t.plain for t in view.done("main", [], rollback=False, rebuild=up.COMPOSE_BUILD)]
+    assert [ln.strip() for ln in out[-2:]] == ['PARAMIFY_CODE_STAMP="$(python3 -I framework/code_stamp.py)" \\',
+                                               "docker compose -f deploy/docker-compose.yml build"]
+    assert max(len(ln) for ln in out) <= 100
 
 
 def test_the_docker_hint_needs_a_built_image(monkeypatch, tmp_path):
