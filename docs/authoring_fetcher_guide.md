@@ -153,7 +153,7 @@ set.
     `https://github.com/paramify/paramify-fetchers/blob/main/<tree>/<category>/<short_name>/<entry>`,
     where `<tree>` is `fetchers` or `comparators` — alone on its line, so a
     reader of the evidence set in Paramify can open the code.
-  - **Shared code:** right after Script, when the entry reaches a file under
+  - **Shared code:** (evidence fetchers only; an issue report has no evidence set) right after Script, when the entry reaches a file under
     `fetchers/_lib/` or a category's `_shared/` (by an import or a `source`
     line, directly or through another shared file). One `- ` line per file: its
     URL on GitHub, ` — `, and a few words on what it does for this fetcher.
@@ -232,7 +232,7 @@ A fetcher on `TEXT_FORMAT_PENDING` only needs instructions that open with the
 
 `tests/test_shared_code_lines.py` checks every fetcher's `Shared code:` lines
 against the files its entry really reaches, and fails on a missing, extra or
-misspelled one, or on lines out of the command's order. Fetchers that reached shared code before the check wait in
+misspelled one, or on lines out of the command's order. Issue reports are skipped, since they carry no evidence set. Fetchers that reached shared code before the check wait in
 `tests/shared_code_baseline.txt`, which only shrinks; a new fetcher is never
 added to it.
 

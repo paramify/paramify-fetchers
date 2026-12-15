@@ -7,7 +7,9 @@ fetcher runs. Covers /api/v1/hosts (start/count), /api/v2/containers (cursor) an
 UNMODELED in the run's last line. The golden check doesn't count a run with any, since a
 fetcher's `except Exception` turns that AssertionError into an ordinary error. A 429 carries
 `X-RateLimit-Reset: 2`. time.sleep is replaced too, so a retry costs no time; the total wait
-is printed, not compared.
+is printed, not compared. `later_page_short` serves half of the hosts page at start=1000, with
+status 200 and the full `total_matching`, so the walk ends early with no error; the other
+endpoints serve that scenario as `happy`.
 """
 
 from __future__ import annotations
@@ -21,7 +23,7 @@ from urllib.parse import urlparse
 SCENARIOS = [
     "happy", "empty", "later_page_500", "later_page_conn_error", "first_page_conn_error",
     "first_page_401", "first_page_403", "first_page_500", "first_page_bad_json", "missing_key",
-    "first_page_429", "later_page_429", "later_page_429_then_ok",
+    "first_page_429", "later_page_429", "later_page_429_then_ok", "later_page_short",
 ]
 
 HOSTS = [{"id": i, "name": f"host-{i}", "aliases": [f"i-{i:010x}"] if i % 3 == 0 else [],
@@ -88,6 +90,8 @@ def fake_datadog(scenario: str, calls: dict):
         if path == "/api/v1/hosts":
             start, count = int(params.get("start", 0)), int(params.get("count", 100))
             rows: list = [] if empty else HOSTS
+            if scenario == "later_page_short" and start == 1000:
+                count //= 2  # a short page with no error: the walk stops here, short of total_matching
             return failure(start // 1000) or Response(200, {"host_list": rows[start:start + count],
                                                             "total_matching": len(rows)})
         if path == "/api/v2/containers":

@@ -43,6 +43,14 @@ def _later_page_failed() -> Dict[str, Any]:
     return datadog_paging.with_paging_status({"status": "success", "summary": {"total": 1}}, records)
 
 
+def _walk_ended_short() -> Dict[str, Any]:
+    records = datadog_paging.PagedRecords([{"id": 1}])
+    records.error = datadog_paging.PagingError(
+        "Datadog list hosts", "start=0", 1, [{"id": 1}],
+        datadog_paging.ShortWalk("the walk ended with 1 of the 2 records total_matching reports"))
+    return datadog_paging.with_paging_status({"status": "success", "summary": {"total": 1}}, records)
+
+
 def _other_request_failed() -> Dict[str, Any]:
     failure = datadog_paging.request_failure("Datadog get settings", requests.exceptions.Timeout("timed out"))
     return datadog_paging.with_paging_status({"status": "success"}, datadog_paging.PagedRecords([{"id": 1}]),
@@ -62,6 +70,7 @@ PRODUCED = {
     "missing key": (datadog_paging.error_result("Missing required env var: X", "t", "bad_config"), 1, "bad_config"),
     "unexpected error": (datadog_paging.error_result("KeyError: 'x'", "t"), 1, None),
     "later page failed": (_later_page_failed(), 1, "partial_failure"),
+    "walk ended short of the count": (_walk_ended_short(), 1, "partial_failure"),
     "another request failed": (_other_request_failed(), 1, "partial_failure"),
     "success": (datadog_paging.with_paging_status({"status": "success"}, datadog_paging.PagedRecords([{"id": 1}])),
                 0, None),
