@@ -46,6 +46,15 @@ schemas and the `paramify` CLI — not the internal code.
   `cache[str(error)] = None`) and then returns nothing is now flagged, as it already was when bound `as e`. The
   baseline is unchanged.
 
+- **The 3 Azure fetchers on `azure_rest.run_tenant` write evidence when `AZURE_TARGET_SUBSCRIPTION_ONLY` is bad.**
+  A value other than `true` or `false` (`yes`, `1`, an empty value), or `true` without `AZURE_SUBSCRIPTION_ID`,
+  ended the run with a traceback and no evidence file. The run now gets no credential or token and reads nothing,
+  and writes the evidence file with empty `results` and `summary` and one `api_failures` entry, operation
+  `config AZURE_TARGET_SUBSCRIPTION_ONLY`. The file is named for `AZURE_TENANT_ID`, or `unknown` without it. It
+  exits 1 with code `bad_config`. Good values collect as before. Each goes up a patch version:
+  `azure_attack_simulation_training` 0.1.1, `azure_entra_diagnostic_settings` 0.1.1 and `azure_entra_risky_users`
+  0.3.1.
+
 ## [0.10.0-beta] - 2026-12-14
 ### Added
 
