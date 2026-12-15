@@ -3,95 +3,72 @@
 DataDog Agent Hosts Retrieval
 
 Purpose: Retrieve real-time inventory of all hosts reporting via DataDog agent.
+
+Inherited rules (shared code; see each module):
+- datadog_paging: a failure on the first page is a failure, coded 401
+  auth_failed, 403 not_authorized, 429 rate_limited (after 3 retries),
+  connection error or timeout target_unreachable, anything else no code. A
+  failure on a later page is partial_failure: the records read are kept and the
+  summary counts are null. So is a walk that ends with fewer hosts than
+  total_matching reports, with no request error, counted after a host read
+  twice is dropped.
+- fetcher_run / failure_rules: exit 0 only for success or partial_or_empty with
+  nothing failed; otherwise exit 1, with that code (if any) in the status file.
 """
 
 import json
 import logging
-import os
 import sys
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
-import requests
-from dotenv import load_dotenv
-
-# The shared failure-reporting helper lives in fetchers/_lib/ — the same import
+# The shared run step (fetcher_run) lives in fetchers/_lib/ — the same import
 # mechanism as a category `_shared` module, one directory up.
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parents[1] / "_lib"))
+# Paging shared by the Datadog fetchers lives in the category's _shared/.
+sys.path.insert(0, str(SCRIPT_DIR.parent / "_shared"))
 
-from fetcher_status import report_failure  # noqa: E402
+from datadog_client import current_timestamp, get_base_url, get_dd_headers  # noqa: E402
+from datadog_paging import (  # noqa: E402
+    PagedRecords,
+    PagingError,
+    error_result,
+    failure_result,
+    paginate_offset,
+    with_paging_status,
+)
+from fetcher_run import run_fetcher  # noqa: E402
 
 logger = logging.getLogger("datadog_agent_hosts")
 
-
-def current_timestamp() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
-def get_env(name: str, default: Optional[str] = None) -> str:
-    value = os.environ.get(name, default)
-    if value is None or value == "":
-        raise RuntimeError(f"Missing required env var: {name}")
-    return value
+# The hosts API's documented order and identity: Datadog gives no default sort, and an EC2
+# host carries `aws_id` in place of `id`.
+HOST_ORDER = {"sort_field": "name", "sort_dir": "asc"}
+HOST_ID_KEYS = ("id", "aws_id")
 
 
-def get_dd_headers() -> Dict[str, str]:
-    return {
-        "Content-Type": "application/json",
-        "DD-API-KEY": get_env("DATADOG_API_KEY"),
-        "DD-APPLICATION-KEY": get_env("DATADOG_APP_KEY"),
-    }
-
-
-def get_base_url() -> str:
-    return os.environ.get("DATADOG_BASE_URL", "https://api.ddog-gov.com").rstrip("/")
-
-
-def get_total_hosts(base_url: str, headers: Dict[str, str]) -> int:
-    try:
-        response = requests.get(
-            f"{base_url}/api/v1/hosts",
-            headers=headers,
-            params={"count": 1},
-            timeout=30,
-        )
-        response.raise_for_status()
-        return response.json().get("total_matching", 0)
-    except requests.exceptions.HTTPError:
-        raise
-    except Exception:
-        return 0
-
-
-def fetch_all_hosts(base_url: str, headers: Dict[str, str]) -> List[Dict[str, Any]]:
-    all_hosts: List[Dict[str, Any]] = []
-    count = 1000
-    start = 0
-    endpoint = f"{base_url}/api/v1/hosts"
-
-    total_matching = get_total_hosts(base_url, headers)
-    if total_matching == 0:
-        return []
-
-    while start < total_matching:
-        params = {"start": start, "count": count}
-        try:
-            response = requests.get(endpoint, headers=headers, params=params, timeout=60)
-            response.raise_for_status()
-            payload = response.json()
-            hosts = payload.get("host_list", [])
-            if not hosts:
-                break
-            all_hosts.extend(hosts)
-            start += count
-        except requests.exceptions.RequestException as e:
-            logger.warning("Pagination interrupted at start=%s: %s", start, e)
-            break
-
-    return all_hosts
+def fetch_all_hosts(base_url: str, headers: Dict[str, str]) -> PagedRecords:
+    """Every host, once. GET /api/v1/hosts pages with `start` and `count` (max 1000),
+    sorted by name so the order holds between pages. Raises PagingError if the
+    first page fails; a later failure, or a walk whose unique hosts fall short of
+    `total_matching`, comes back on the returned list's `.error`."""
+    return paginate_offset(
+        f"{base_url}/api/v1/hosts",
+        headers,
+        operation="Datadog list hosts",
+        page_size=1000,
+        size_param="count",
+        offset_param="start",
+        records_key="host_list",
+        require_records_key=True,  # a page with no host_list is a failed page, never "no hosts"
+        total_key="total_matching",  # a walk that ends short of this count is partial_failure
+        dedupe_keys=HOST_ID_KEYS,  # a host read twice counts once, so it can't hide a skipped one
+        params=HOST_ORDER,
+        timeout=60,
+    )
 
 
 def parse_gohai(gohai_str: Optional[str]) -> Dict[str, Any]:
@@ -147,15 +124,18 @@ def extract_host_fields(host: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def get_agent_hosts() -> Dict[str, Any]:
-    base_url = get_base_url()
-    headers = get_dd_headers()
+    try:
+        base_url = get_base_url()
+        headers = get_dd_headers()
+    except RuntimeError as e:
+        return error_result(str(e), current_timestamp(), "bad_config")
     endpoint = f"{base_url}/api/v1/hosts"
 
     try:
         hosts = fetch_all_hosts(base_url, headers)
 
         if not hosts:
-            return {
+            return with_paging_status({
                 "status": "partial_or_empty",
                 "message": "No hosts found",
                 "api_endpoint": endpoint,
@@ -170,7 +150,7 @@ def get_agent_hosts() -> Dict[str, Any]:
                     "agent_version_distribution": {},
                 },
                 "retrieved_at": current_timestamp(),
-            }
+            }, hosts)
 
         extracted = [extract_host_fields(h) for h in hosts]
 
@@ -194,7 +174,7 @@ def get_agent_hosts() -> Dict[str, Any]:
             if (h.get("agent_version") or "unknown") != current_version
         ) if current_version else 0
 
-        return {
+        return with_paging_status({
             "status": "success",
             "api_endpoint": endpoint,
             "record_count": len(extracted),
@@ -209,38 +189,16 @@ def get_agent_hosts() -> Dict[str, Any]:
                 "hosts_with_outdated_agent": hosts_outdated,
             },
             "retrieved_at": current_timestamp(),
-        }
+        }, hosts)
 
-    except RuntimeError as e:
-        return {"status": "error", "message": str(e), "retrieved_at": current_timestamp()}
+    except PagingError as e:
+        return failure_result(e, endpoint, current_timestamp())
     except Exception as e:
-        return {"status": "error", "message": str(e), "retrieved_at": current_timestamp()}
+        return error_result(str(e), current_timestamp())
 
 
 def main() -> int:
-    logging.basicConfig(
-        level=os.environ.get("LOG_LEVEL", "INFO"),
-        format="%(asctime)s %(levelname)s %(name)s %(message)s",
-    )
-    load_dotenv()
-
-    output_dir = Path(os.environ.get("EVIDENCE_DIR", "./evidence"))
-    output_dir.mkdir(parents=True, exist_ok=True)
-
-    result = get_agent_hosts()
-
-    output_json = output_dir / "datadog_agent_hosts.json"
-    with open(output_json, "w") as f:
-        json.dump(result, f, indent=2, default=str)
-
-    logger.info("Evidence saved to %s", output_json)
-
-    # Last line on stderr wins: the runner reads its tail into the envelope's metadata.error.
-    if result.get("status") not in {"success", "partial_or_empty"}:
-        reason = result.get("message", "unknown error")
-        report_failure(reason)
-        return 1
-    return 0
+    return run_fetcher("datadog_agent_hosts.json", get_agent_hosts, logger)
 
 
 if __name__ == "__main__":
