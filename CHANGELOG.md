@@ -75,6 +75,14 @@ schemas and the `paramify` CLI — not the internal code.
   (and the run's request count showed 0). The fake now answers every `httpx` request itself: each is counted as
   `UNMODELED`, so those runs read `NOT COUNTED`, except in `connection_refused`, which refuses it as it does an ARM
   read. Under both transports, any name lookup or connect raises and counts as `UNMODELED`.
+- **The 64 Azure fetchers off the shared runners fail a bad `AZURE_TARGET_SUBSCRIPTION_ONLY` as `bad_config`, as the
+  runners do.** A value other than `true` or `false`, or `true` without `AZURE_SUBSCRIPTION_ID`, crashed 11 of them
+  with a traceback and no evidence. The other 53 recorded each refused read and reported `partial_failure`. Each now
+  records one failure, `config AZURE_TARGET_SUBSCRIPTION_ONLY`, in the runners' "invalid setting" wording, and reads
+  nothing, not even the ambient subscription list. It writes its evidence with empty results and summary (the two
+  Defender issue reports write no file, as on any failure), and reports `bad_config`. The check is shared
+  (`azure_common.read_scope_ok`), and `arm_client_kwargs()` and the native ARM reads raise in the same words if a
+  run gets past it. A good value changes nothing. Each of the 64 goes up a patch version.
 - **`tools/failure_lint.py` no longer takes reading an exception named `error` for recording it.** A call records on a
   ledger only when it is made on a name or attribute chain, keys allowed, whose last part is named for failures or
   errors (`api_failures.append`, `self.failures[url].append`). An assignment records only when the attribute, the

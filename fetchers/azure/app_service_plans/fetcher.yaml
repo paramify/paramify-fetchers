@@ -1,5 +1,5 @@
 name: azure_app_service_plans
-version: 0.4.0
+version: 0.4.1
 description: >-
   Shows whether each App Service plan, and the web and function apps on it, would survive losing an instance or an availability zone.
 category: azure
