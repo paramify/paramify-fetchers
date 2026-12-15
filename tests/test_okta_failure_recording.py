@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import sys
+import threading
 import time
 from http import HTTPStatus
 from pathlib import Path
@@ -491,6 +492,7 @@ def factor_clock(monkeypatch: pytest.MonkeyPatch, fake: FakeOkta, seconds_per_re
 def test_passwordless_stops_reading_factors_when_the_budget_runs_out(okta, monkeypatch):
     fake, run, _ = okta
     monkeypatch.setenv("OKTA_FACTOR_READ_BUDGET_SECONDS", "2")
+    monkeypatch.setenv("OKTA_FACTOR_READ_WORKERS", "1")  # one at a time, so the clock says exactly when it stops
     fake.route("/users", [Stub(200, [user(i) for i in range(5)])], when=lambda q: q.get("filter") == ['status eq "ACTIVE"'])
     factor_clock(monkeypatch, fake, seconds_per_read=1)
 
@@ -521,6 +523,7 @@ def test_passwordless_within_the_budget_reads_every_user(okta, monkeypatch):
     code, evidence, status, client = run("passwordless_authentication")
 
     assert code == 0 and status is None and client.api_failures == []
+    assert [u["user_id"] for u in evidence["data"]["user_authentication_enrollments"]] == [user(i)["id"] for i in range(5)]
     assert evidence["summary"]["total_active_users_checked"] == 5
     assert evidence["summary"]["users_with_security_key_enrolled"] == 5
     assert evidence["summary"]["security_key_enrollment_percentage"] == 100.0
@@ -534,6 +537,290 @@ def test_a_bad_factor_read_budget_stops_before_any_call(okta, monkeypatch, value
     with pytest.raises(RuntimeError, match="OKTA_FACTOR_READ_BUDGET_SECONDS must be"):
         run("passwordless_authentication")
     assert fake.calls == []
+
+
+# --- the factor-read pool --------------------------------------------------------------
+
+
+ACTIVE = lambda q: q.get("filter") == ['status eq "ACTIVE"']  # noqa: E731
+SECURITY_KEY = {"factorType": "webauthn", "provider": "FIDO", "status": "ACTIVE",
+                "profile": {"authenticatorName": "Security Key"}}
+
+
+def factors_path(i: int) -> str:
+    return f"/users/{user(i)['id']}/factors"
+
+
+def active_users(fake: FakeOkta, total: int) -> None:
+    fake.route("/users", [Stub(200, [user(i) for i in range(total)])], when=ACTIVE)
+
+
+def at_once(barrier: threading.Barrier, answers: list, advance: Callable[[], None] = lambda: None):
+    """A factors handler whose first answer waits until `barrier.parties` reads are in flight together."""
+    first = [True]
+
+    def handler(_: dict) -> Stub:
+        if first[0]:
+            first[0] = False
+            barrier.wait(timeout=10)
+            advance()
+        return answers.pop(0) if len(answers) > 1 else answers[0]
+
+    return handler
+
+
+def test_parallel_factor_reads_run_together_and_stop_at_the_budget(okta, monkeypatch):
+    fake, run, _ = okta
+    monkeypatch.setenv("OKTA_FACTOR_READ_WORKERS", "3")
+    monkeypatch.setenv("OKTA_FACTOR_READ_BUDGET_SECONDS", "1")
+    now, lock = [0.0], threading.Lock()
+    monkeypatch.setattr(time, "monotonic", lambda: now[0])
+
+    def tick() -> None:
+        threading.Event().wait(0.05)  # time for an unbounded pool to start a fourth read before the clock moves
+        with lock:
+            now[0] += 1
+
+    active_users(fake, 7)
+    barrier = threading.Barrier(3)  # passes only when three reads are in flight at once
+    for i in range(7):
+        fake.route(factors_path(i), at_once(barrier, [Stub(200, [SECURITY_KEY])], advance=tick))
+
+    code, evidence, status, client = run("passwordless_authentication")
+
+    # Three reads dispatched inside the budget; they finish, and no fourth is dispatched.
+    assert code == 1 and status["code"] == "partial_failure"
+    assert sum(fake.count(factors_path(i)) for i in range(7)) == 3
+    assert [f["type"] for f in client.api_failures] == ["TimeBudgetExceeded"]
+    failure = evidence["metadata"]["api_failures"][0]
+    assert (failure["users_read"], failure["users_total"]) == (3, 7)
+    assert failure["message"].startswith("read factors for 3 of 7 active users before the 1 s budget ran out")
+    assert [u["user_id"] for u in evidence["data"]["user_authentication_enrollments"]] == [user(i)["id"] for i in range(3)]
+    summary = evidence["summary"]
+    assert (summary["users_with_security_key_enrolled"], summary["total_active_users_checked"],
+            summary["security_key_enrollment_percentage"]) == (None, None, None)
+
+
+def test_a_429_under_parallel_reads_holds_the_whole_pool(okta, monkeypatch):
+    fake, run, sleeps = okta
+    monkeypatch.setenv("OKTA_FACTOR_READ_WORKERS", "4")
+    monkeypatch.setattr(time, "monotonic", lambda: 0.0)  # a still clock: each wait is measured from the same instant
+    active_users(fake, 4)
+    barrier = threading.Barrier(4)
+    for i in range(4):
+        fake.route(factors_path(i), at_once(barrier, [rate_limited(retry_after="3"), Stub(200, [SECURITY_KEY])]))
+
+    code, evidence, status, client = run("passwordless_authentication")
+
+    assert code == 0 and status is None and client.api_failures == []
+    assert [fake.count(factors_path(i)) for i in range(4)] == [2, 2, 2, 2]  # one retry each
+    # One 3 s pause for the pool, then the four retries go out 60 s / 600 calls = 0.1 s apart, not together.
+    assert sorted(sleeps) == pytest.approx([3.0, 3.1, 3.2, 3.3])
+    assert evidence["summary"]["users_with_security_key_enrolled"] == 4
+    assert [u["user_id"] for u in evidence["data"]["user_authentication_enrollments"]] == [user(i)["id"] for i in range(4)]
+
+
+def test_429s_under_parallel_reads_retry_once_and_a_second_429_fails_the_run(okta, monkeypatch):
+    fake, run, _ = okta
+    monkeypatch.setenv("OKTA_FACTOR_READ_WORKERS", "4")
+    active_users(fake, 12)
+    for i in range(12):
+        answers = {5: [rate_limited(retry_after="2"), Stub(200, [SECURITY_KEY])],
+                   9: [rate_limited(retry_after="2"), rate_limited(retry_after="2")]}.get(i, [Stub(200, [SECURITY_KEY])])
+        fake.route(factors_path(i), answers)
+
+    code, evidence, status, client = run("passwordless_authentication")
+
+    assert code == 1 and status["code"] == "partial_failure"
+    assert fake.count(factors_path(5)) == fake.count(factors_path(9)) == 2
+    assert [(f["endpoint"], f["type"]) for f in client.api_failures] == [(factors_path(9), "HTTP 429")]
+    assert [u["user_id"] for u in evidence["data"]["user_authentication_enrollments"]] == [user(i)["id"] for i in range(12)]
+    assert evidence["summary"]["users_with_security_key_enrolled"] is None
+    assert evidence["summary"]["total_active_users_checked"] is None
+
+
+def test_a_403_under_parallel_reads_fails_the_run_with_failures_in_user_order(okta, monkeypatch):
+    fake, run, _ = okta
+    monkeypatch.setenv("OKTA_FACTOR_READ_WORKERS", "2")
+    active_users(fake, 4)
+    third_started = threading.Event()
+
+    def denied_late(_: dict) -> Stub:
+        third_started.wait(timeout=10)  # user 1's 403 is recorded first
+        return ACCESS_DENIED()
+
+    def third(_: dict) -> Stub:
+        third_started.set()
+        return Stub(200, [SECURITY_KEY])
+
+    fake.route(factors_path(0), denied_late)
+    fake.route(factors_path(1), [ACCESS_DENIED()])
+    fake.route(factors_path(2), third)
+    fake.route(factors_path(3), [Stub(200, [SECURITY_KEY])])
+
+    code, evidence, status, client = run("passwordless_authentication")
+
+    assert code == 1 and status["code"] == "partial_failure"
+    assert [(f["operation"], f["type"]) for f in evidence["metadata"]["api_failures"]] == [
+        (factors_path(0), "HTTP 403"), (factors_path(1), "HTTP 403")]
+    assert f"{factors_path(0)}: HTTP 403 E0000006" in status["error"]
+    assert [u["user_id"] for u in evidence["data"]["user_authentication_enrollments"]] == [user(i)["id"] for i in range(4)]
+    assert evidence["summary"]["users_with_security_key_enrolled"] is None
+    assert evidence["summary"]["security_key_enrollment_percentage"] is None
+
+
+FACTOR_MIX = [
+    [SECURITY_KEY],
+    [{"factorType": "u2f", "provider": "FIDO", "status": "ACTIVE", "profile": {}}],
+    [{"factorType": "sms", "provider": "OKTA"}, {"factorType": "email", "provider": "OKTA"}],
+    [{"factorType": "token:software:totp", "provider": "GOOGLE"}],
+    [],
+    [SECURITY_KEY, {"factorType": "sms", "provider": "OKTA"}],
+]
+
+
+def fake_tenant(fake: FakeOkta, total: int) -> None:
+    """A tenant with mixed factors, a 429 that clears on retry, and a 403."""
+    fake.routes.clear()
+    fake.calls.clear()
+    fake.route("/authenticators", [Stub(200, [webauthn()])])
+    fake.route("/users", pages(user, total=total, per_page=200, path="/users"))  # later pages follow the Link
+    for i in range(total):
+        answer = [Stub(200, FACTOR_MIX[i % len(FACTOR_MIX)])]
+        if i == 17:
+            answer = [rate_limited(retry_after="1"), answer[0]]
+        if i == 31:
+            answer = [ACCESS_DENIED()]
+        fake.route(factors_path(i), answer)
+
+
+def test_serial_and_parallel_runs_write_the_same_evidence(okta, monkeypatch, tmp_path):
+    fake, run, _ = okta
+    runs = {}
+    for workers in ("1", "4", "16"):
+        monkeypatch.setenv("OKTA_FACTOR_READ_WORKERS", workers)
+        fake_tenant(fake, total=450)  # three pages of users
+        (tmp_path / "status.json").unlink(missing_ok=True)
+        code, evidence, status, _ = run("passwordless_authentication")
+        runs[workers] = (code, evidence, status)
+
+    assert runs["1"][0] == 1 and runs["1"][2]["code"] == "partial_failure"  # the 403
+    assert len(runs["1"][1]["data"]["user_authentication_enrollments"]) == 450
+    assert runs["4"] == runs["1"]
+    assert runs["16"] == runs["1"]
+
+
+@pytest.mark.parametrize("value", ["0", "four", "17"])
+def test_a_bad_factor_read_workers_value_stops_before_any_call(okta, monkeypatch, value):
+    fake, run, _ = okta
+    monkeypatch.setenv("OKTA_FACTOR_READ_WORKERS", value)
+
+    with pytest.raises(RuntimeError, match="OKTA_FACTOR_READ_WORKERS must be"):
+        run("passwordless_authentication")
+    assert fake.calls == []
+
+
+@pytest.fixture
+def gate(monkeypatch):
+    """A RateGate on a clock that moves only when it sleeps. Returns (gate, sleeps)."""
+    monkeypatch.setattr(dotenv, "load_dotenv", lambda *a, **k: False)
+    spec = importlib.util.spec_from_file_location("okta_iam_core_gate", OKTA / "_shared" / "okta_iam_core.py")
+    core = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(core)
+    now, sleeps = [0.0], []
+
+    def sleep(seconds: float) -> None:
+        sleeps.append(round(seconds, 6))
+        now[0] += seconds
+
+    monkeypatch.setattr(time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(time, "time", lambda: 1_800_000_000 + now[0])
+    monkeypatch.setattr(time, "sleep", sleep)
+    return core.RateGate(workers=2), sleeps
+
+
+def limited(limit: str = "600") -> Stub:
+    return okta_error(429, "E0000047", "API call exceeded rate limit due to too many requests.",
+                      {"X-Rate-Limit-Limit": limit, "X-Rate-Limit-Remaining": "0", "Retry-After": "3"})
+
+
+def window(limit: int, remaining: int, reset_in: float) -> Stub:
+    return Stub(200, [], {"X-Rate-Limit-Limit": str(limit), "X-Rate-Limit-Remaining": str(remaining),
+                          "X-Rate-Limit-Reset": str(int(time.time() + reset_in))})
+
+
+def test_the_gate_spreads_the_last_calls_of_a_window_until_it_resets(gate):
+    rate_gate, sleeps = gate
+    rate_gate.send(lambda: window(limit=600, remaining=5, reset_in=10))
+    for _ in range(8):
+        rate_gate.send(lambda: Stub(200, []))
+    # Five calls left and ten seconds to go: one every 2 s until the reset, then no waits.
+    assert sleeps == [2.0, 2.0, 2.0, 2.0, 2.0]
+
+
+def test_the_gate_does_not_wait_while_the_window_has_room(gate):
+    rate_gate, sleeps = gate
+    for _ in range(5):
+        rate_gate.send(lambda: window(limit=600, remaining=400, reset_in=30))
+    assert sleeps == []
+
+
+@pytest.mark.parametrize("limit, spacing", [("600", 0.1), ("0", 1.0)])  # "0": a concurrency 429
+def test_after_a_429_the_gate_holds_then_resumes_one_call_at_a_time(gate, limit, spacing):
+    rate_gate, sleeps = gate
+    rate_gate.send(lambda: limited(limit))
+    rate_gate.back_off(3)  # as _send does after the 429
+    rate_gate.back_off(1)  # a shorter hold doesn't cut the longer one short
+    for _ in range(3):
+        rate_gate.send(lambda: Stub(200, []))
+    rate_gate.send(lambda: window(limit=600, remaining=500, reset_in=60))  # the window has room again
+    rate_gate.send(lambda: Stub(200, []))
+    assert sleeps == pytest.approx([3.0, spacing, spacing, spacing])
+
+
+@pytest.mark.parametrize("remaining", [1, 500], ids=["little left", "room"])
+def test_an_answer_from_the_run_out_window_does_not_end_the_spacing_after_a_429(gate, remaining):
+    rate_gate, sleeps = gate
+
+    def in_flight() -> Stub:
+        rate_gate.send(lambda: limited())  # while this read is out, another gets a 429 and holds the pool
+        rate_gate.back_off(3)
+        return window(limit=600, remaining=remaining, reset_in=2)  # then this read's answer, from that window
+
+    rate_gate.send(in_flight)
+    for _ in range(4):
+        rate_gate.send(lambda: Stub(200, []))
+    assert sleeps == pytest.approx([3.0, 0.1, 0.1, 0.1])
+
+
+def test_a_429_holds_the_pool_as_soon_as_it_is_seen(gate):
+    rate_gate, sleeps = gate
+
+    def in_flight() -> Stub:
+        rate_gate.send(lambda: limited())  # another read's 429, before its _send calls back_off
+        return window(limit=600, remaining=500, reset_in=2)  # then this read's answer, from the window that ran out
+
+    rate_gate.send(in_flight)
+    for _ in range(4):
+        rate_gate.send(lambda: Stub(200, []))
+    assert sleeps == pytest.approx([3.0, 0.1, 0.1, 0.1])
+
+
+def test_a_hold_set_while_a_read_waits_for_its_slot_holds_that_read(gate, monkeypatch):
+    rate_gate, sleeps = gate
+    rate_gate.send(lambda: window(limit=600, remaining=5, reset_in=10))  # little left: one call every 2 s
+    rate_gate.send(lambda: Stub(200, []))
+    fake_sleep, sent = time.sleep, []
+
+    def sleep(seconds: float) -> None:
+        if not sleeps:
+            rate_gate.back_off(30)  # another read gets a 429 while this one waits for its slot
+        fake_sleep(seconds)
+
+    monkeypatch.setattr(time, "sleep", sleep)
+    rate_gate.send(lambda: sent.append(time.monotonic()) or Stub(200, []))
+    assert sent == [30.0]
+    assert sleeps == [2.0, 28.0]
 
 
 def test_the_system_log_reads_past_the_old_5_page_cap(okta):

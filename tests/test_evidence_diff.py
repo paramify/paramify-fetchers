@@ -126,16 +126,236 @@ def test_fake_first_page_429_and_later_page_429():
     assert later("GET", url, params={"start": 1000, "count": 1000}).status_code == 429
 
 
+def test_fake_later_page_short_serves_half_a_hosts_page_with_the_full_count():
+    call = fake.fake_datadog("later_page_short", {"n": 0})
+    url = "https://api.example.invalid/api/v1/hosts"
+    first = call("GET", url, params={"start": 0, "count": 1000}).json()
+    short = call("GET", url, params={"start": 1000, "count": 1000})
+    assert len(first["host_list"]) == 1000
+    assert (short.status_code, len(short.json()["host_list"])) == (200, 500)
+    assert short.json()["total_matching"] == len(fake.HOSTS)
+
+
+azure = _load("evidence_diff_azure")
+SERVERS = f"/subscriptions/{azure.SUB}/providers/Microsoft.Sql/servers"
+
+
+def test_mask_hides_a_fakes_volatile_keys_too():
+    volatile = evidence_diff.FAKES["azure"].volatile
+    assert evidence_diff.mask({"metadata": {"datetime": "t", "n": 1}}, volatile) == {"metadata": {"datetime": "<time>", "n": 1}}
+    assert evidence_diff.mask({"datetime": "t"}) == {"datetime": "t"}  # Datadog's mask is unchanged
+
+
+def test_evidence_files_finds_every_per_target_file(tmp_path):
+    (tmp_path / "azure_x_sub-1.json").write_text("{}")
+    assert [p.name for p in evidence_diff.evidence_files(tmp_path, "azure_x.json")] == ["azure_x_sub-1.json"]
+    (tmp_path / "azure_x_sub-2.json").write_text("{}")
+    assert len(evidence_diff.evidence_files(tmp_path, "azure_x.json")) == 2
+
+
 @pytest.mark.parametrize("tail, reason", [
     ("EXIT 0 REQUESTS 3 WAITED 0s UNMODELED 0", None),
     ("EXIT 0 REQUESTS 3 WAITED 0s", None),
     ("EXIT 1 (traceback: ValueError) REQUESTS 1 WAITED 0s UNMODELED 0", None),
     (evidence_diff.ABSENT, None),
+    ("REFUSED sandbox needs AZURE_CONFIG_DIR", "refused"),
     ("EXIT 0 REQUESTS 3 WAITED 0s UNMODELED 2", "2 request(s) the fake doesn't serve"),
+    ("EXIT 0 REQUESTS 3 WAITED 0s UNMODELED 0 FILES 2", "2 evidence files, and the check compares one"),
     ("CRASHED (ModuleNotFoundError: No module named 'azure')", "crashed"),
+    ("installing fake", "ended without an EXIT line"),
+    ("EXITED 0", "ended without an EXIT line"),
 ])
 def test_not_run_names_why_a_run_does_not_count(tail, reason):
     assert evidence_diff.not_run(tail) == reason
+
+
+@pytest.mark.parametrize("tail", ["REFUSED sandbox needs AZURE_CONFIG_DIR",
+                                  "EXIT 0 REQUESTS 1 WAITED 0s UNMODELED 1",
+                                  "EXIT 0 REQUESTS 1 WAITED 0s UNMODELED 0 FILES 2"])
+def test_main_fails_identical_runs_that_did_not_really_run(monkeypatch, tmp_path, capsys, tail):
+    monkeypatch.setattr(evidence_diff, "checkout", lambda ref, into: tmp_path)
+    monkeypatch.setattr(evidence_diff, "run", lambda tree, fetcher, scenario: (tail, None, None))
+    assert evidence_diff.main(["--base", "HEAD", "--scenario", "happy", "azure/disk_encryption_status"]) == 1
+    out = capsys.readouterr().out
+    assert "NOT COUNTED (base " in out and "0 of 1 runs unchanged" in out and "1 not counted" in out
+
+
+def test_opt_in_scenario_without_its_env_is_refused_before_any_run(monkeypatch, tmp_path, capsys):
+    ran = []
+    monkeypatch.setattr(evidence_diff, "checkout", lambda ref, into: tmp_path)
+    monkeypatch.setattr(evidence_diff, "run", lambda tree, fetcher, scenario: ran.append(scenario))
+    monkeypatch.delenv("AZURE_CONFIG_DIR", raising=False)
+    monkeypatch.setenv("AZURE_SUBSCRIPTION_ID", azure.SUB)
+    with pytest.raises(SystemExit):
+        evidence_diff.main(["--base", "HEAD", "--scenario", "sandbox", "azure/disk_encryption_status"])
+    assert ran == [] and "['sandbox'] needs AZURE_CONFIG_DIR set" in capsys.readouterr().err
+
+
+def test_opt_in_scenario_runs_only_when_named(monkeypatch, tmp_path, capsys):
+    ran = []
+    monkeypatch.setenv("AZURE_CONFIG_DIR", str(tmp_path))
+    monkeypatch.setenv("AZURE_SUBSCRIPTION_ID", azure.SUB)
+    monkeypatch.setattr(evidence_diff, "checkout", lambda ref, into: tmp_path)
+    monkeypatch.setattr(evidence_diff, "run", lambda tree, fetcher, scenario: ran.append(scenario) or ("EXIT 0", {}, None))
+    evidence_diff.main(["--base", "HEAD", "azure/disk_encryption_status"])
+    assert "sandbox" not in ran and len(ran) == 2 * len(azure.SCENARIOS)
+    ran.clear()
+    evidence_diff.main(["--base", "HEAD", "--scenario", "sandbox", "azure/disk_encryption_status"])
+    assert ran == ["sandbox", "sandbox"]
+    with pytest.raises(SystemExit):
+        evidence_diff.main(["--base", "HEAD", "--scenario", "nosuch", "azure/disk_encryption_status"])
+    assert "no scenario ['nosuch']" in capsys.readouterr().err
+
+
+def test_azure_fake_pages_with_next_link_and_fails_only_the_later_page():
+    url = f"https://management.azure.com{SERVERS}?api-version=2023-08-01"
+    status, first = azure.route("happy", SERVERS, {}, url)
+    assert status == 200 and len(first["value"]) == azure.PAGE and first["nextLink"].endswith("$skiptoken=2")
+    assert azure.route("happy", SERVERS, {"$skiptoken": "2"}, first["nextLink"])[1].get("nextLink") is None
+    assert azure.route("later_page_500", SERVERS, {}, url)[0] == 200
+    assert azure.route("later_page_500", SERVERS, {"$skiptoken": "2"}, first["nextLink"])[0] == 500
+
+
+@pytest.mark.parametrize("scenario, child, status", [
+    ("happy", "sql-c/vulnerabilityAssessments/default", 200),  # never configured: a default object, as live ARM answers
+    ("optional_404", "sql-c/securityAlertPolicies/Default", 404),
+    ("optional_404", "sql-a/encryptionProtector/current", 404),
+    ("sub_read_403", "sql-a/firewallRules", 403),
+    ("sub_read_403", "sql-a/auditingSettings", 200),
+])
+def test_azure_fake_child_reads(scenario, child, status):
+    path = f"/subscriptions/{azure.SUB}/resourceGroups/rg-golden/providers/Microsoft.Sql/servers/{child}"
+    got, body = azure.route(scenario, path, {}, path)
+    assert got == status
+    assert ("error" in body) == (status >= 400)
+
+
+def test_azure_fake_does_not_model_other_paths():
+    assert azure.route("happy", f"/subscriptions/{azure.SUB}/providers/Microsoft.Web/sites", {}, "") == (None, None)
+
+
+def test_azure_sandbox_refuses_without_a_private_profile_and_subscription(monkeypatch, capsys):
+    monkeypatch.delenv("AZURE_CONFIG_DIR", raising=False)
+    monkeypatch.setenv("AZURE_SUBSCRIPTION_ID", azure.SUB)
+    assert azure.main("never-run.py", "sandbox") == 0
+    assert capsys.readouterr().out.startswith("REFUSED sandbox needs AZURE_CONFIG_DIR")
+
+
+def _blocking_fake(tmp_path, prefix):
+    """The real Azure fake, run with every import under `prefix` blocked in its process."""
+    wrapper = tmp_path / "azure_fake_blocked.py"
+    wrapper.write_text(
+        f"SCENARIOS = {azure.SCENARIOS!r}\n"
+        "if __name__ == '__main__':\n"
+        "    import importlib.abc, runpy, sys\n\n"
+        "    class Block(importlib.abc.MetaPathFinder):\n"
+        "        def find_spec(self, name, path, target=None):\n"
+        f"            if name == {prefix!r} or name.startswith({prefix + '.'!r}):\n"
+        "                raise ModuleNotFoundError(f'No module named {name!r}', name=name)\n\n"
+        "    sys.meta_path.insert(0, Block())\n"
+        f"    runpy.run_path({str(TOOLS / 'evidence_diff_azure.py')!r}, run_name='__main__')\n")
+    return evidence_diff.Fake(wrapper)
+
+
+@pytest.mark.parametrize("prefix, missing", [
+    ("azure", "azure.identity, azure.mgmt.resource"),  # no SDK at all, as in CI's `test` job
+    ("azure.mgmt", "azure.mgmt.sql"),  # azure-identity alone, which other extras pull in
+])
+def test_azure_runs_without_the_sdk_are_not_counted(monkeypatch, capsys, tmp_path, prefix, missing):
+    monkeypatch.setitem(evidence_diff.FAKES, "azure", _blocking_fake(tmp_path, prefix))
+    monkeypatch.setattr(evidence_diff, "checkout", lambda ref, into: evidence_diff.REPO)
+    assert evidence_diff.main(["--base", "HEAD", "--scenario", "happy", "azure/disk_encryption_status"]) == 1
+    out = capsys.readouterr().out
+    assert "NOT COUNTED (base refused; head refused)" in out and "[base REFUSED azure extra not installed " in out
+    assert missing in out and "0 of 1 runs unchanged" in out and "1 not counted" in out
+
+
+def _stub_azure_tree(tmp_path, files=("",)):
+    """A fetcher that writes evidence and fails without a request (as one does when its own SDK import fails),
+    and a wrapper that runs the real fake's main() with the SDK check and install() stubbed out."""
+    folder = tmp_path / "fetchers" / "azure" / "stub"
+    folder.mkdir(parents=True)
+    (folder / "fetcher.yaml").write_text("runtime: {entry: fetcher.py}\noutput: {path: azure_stub.json}\n")
+    names = [f"azure_stub{'_' + f if f else ''}.json" for f in files]
+    (folder / "fetcher.py").write_text(
+        f"import os, pathlib\nfor name in {names!r}:\n"
+        "    pathlib.Path(os.environ['EVIDENCE_DIR'], name).write_text('{}')\n"
+        "raise SystemExit(1)\n")
+    wrapper = tmp_path / "azure_fake_stubbed.py"
+    wrapper.write_text(
+        f"SCENARIOS = {azure.SCENARIOS!r}\n"
+        "if __name__ == '__main__':\n"
+        "    import importlib.util, sys\n"
+        f"    spec = importlib.util.spec_from_file_location('fake', {str(TOOLS / 'evidence_diff_azure.py')!r})\n"
+        "    fake = importlib.util.module_from_spec(spec)\n"
+        "    spec.loader.exec_module(fake)\n"
+        "    fake.missing_sdk = lambda: []\n"
+        "    fake.install = lambda scenario, calls, patch=None: None\n"
+        "    sys.exit(fake.main(sys.argv[1], sys.argv[2]))\n")
+    return evidence_diff.Fake(wrapper)
+
+
+def test_run_marks_several_evidence_files(monkeypatch, tmp_path):
+    monkeypatch.setitem(evidence_diff.FAKES, "azure", _stub_azure_tree(tmp_path, files=("a", "b")))
+    tail, evidence, _ = evidence_diff.run(tmp_path, "azure/stub", "token_fails")
+    assert tail.endswith("UNMODELED 0 FILES 2") and evidence is None
+
+
+@pytest.mark.parametrize("scenario, reason", [("happy", "no request reached the fake"), ("token_fails", None)])
+def test_a_run_that_reaches_no_request_is_not_counted(monkeypatch, tmp_path, scenario, reason):
+    monkeypatch.setitem(evidence_diff.FAKES, "azure", _stub_azure_tree(tmp_path))
+    tail, evidence, _ = evidence_diff.run(tmp_path, "azure/stub", scenario)
+    assert tail.startswith("EXIT 1 REQUESTS 0") and evidence == {}
+    assert evidence_diff.not_run(tail) == reason
+
+
+def _request(method, url):
+    import requests
+
+    return requests.Request(method, url, json={} if method != "GET" else None).prepare()
+
+
+def test_azure_fake_throttles_the_first_list_read_once():
+    send = azure.transport("throttled", {"n": 0, "unmodeled": 0})
+    url = f"https://management.azure.com{SERVERS}?api-version=2023-08-01"
+    first, again = send(None, _request("GET", url)), send(None, _request("GET", url))
+    assert (first.status_code, first.headers["Retry-After"]) == (429, "2")
+    assert again.status_code == 200 and again.json()["value"]
+
+
+@pytest.mark.parametrize("method, url, passed", [
+    ("GET", f"https://management.azure.com{SERVERS}", True),
+    ("POST", "https://management.azure.com/providers/Microsoft.ResourceGraph/resources?api-version=2022-10-01", True),
+    ("POST", f"https://management.azure.com/subscriptions/{azure.SUB}/providers/Microsoft.PolicyInsights/policyStates/"
+             "latest/queryResults", True),
+    ("PUT", f"https://management.azure.com{SERVERS}/sql-a", False),
+    ("DELETE", f"https://management.azure.com{SERVERS}/sql-a", False),
+    ("POST", f"https://management.azure.com/subscriptions/{azure.SUB}/resourceGroups/rg/providers/"
+             "Microsoft.Storage/storageAccounts/st/listKeys", False),
+    ("PUT", f"https://management.usgovcloudapi.net{SERVERS}/sql-a", False),
+    ("DELETE", f"https://management.usgovcloudapi.net{SERVERS}/sql-a", False),
+    ("POST", f"https://management.usgovcloudapi.net/subscriptions/{azure.SUB}/resourceGroups/rg/providers/"
+             "Microsoft.Storage/storageAccounts/st/listKeys", False),
+    ("PUT", f"https://MANAGEMENT.AZURE.COM.{SERVERS}/sql-a", False),
+    ("POST", "https://login.microsoftonline.com/tenant/oauth2/v2.0/token", True),  # not Resource Manager
+])
+def test_sandbox_refuses_anything_but_a_read_to_resource_manager(monkeypatch, method, url, passed):
+    import requests
+
+    sent = []
+    monkeypatch.setattr(requests.Session, "send", lambda session, request, **kw: sent.append(request) or "real")
+    calls = {"n": 0, "unmodeled": 0}
+    azure.guard_writes(calls, patch=monkeypatch.setattr)
+    got = requests.Session.send(requests.Session(), _request(method, url))
+    assert (got == "real") is passed and len(sent) == int(passed)
+    assert calls == {"n": 1, "unmodeled": 0 if passed else 1}
+    if not passed:
+        assert got.status_code == 403 and got.json()["error"]["code"] == "WriteRefusedBySandbox"
+
+
+def test_azure_fake_answers_an_unknown_server_as_unmodeled():
+    path = f"/subscriptions/{azure.SUB}/resourceGroups/rg-golden/providers/Microsoft.Sql/servers/sql-z/firewallRules"
+    assert azure.route("happy", path, {}, path) == (None, None)
 
 
 def test_main_fails_identical_datadog_runs_with_an_unmodeled_request(monkeypatch, tmp_path, capsys):
@@ -192,22 +412,28 @@ def test_main_prints_an_info_line_that_does_not_change_the_verdict(monkeypatch, 
     assert f"{runs} of {runs} runs unchanged" in out and "not counted" not in out
 
 
-def test_a_fake_that_cannot_start_is_not_counted(monkeypatch, tmp_path, capsys):
+@pytest.mark.parametrize("prints, verdict, shown", [
+    ("", "base crashed; head crashed", "[base CRASHED (ModuleNotFoundError"),
+    ('print("installing fake")\n    ', "base ended without an EXIT line; head ended without an EXIT line",
+     "[base installing fake; head installing fake]"),
+], ids=["silent", "prints_first"])
+def test_a_fake_that_cannot_start_is_not_counted(monkeypatch, tmp_path, capsys, prints, verdict, shown):
     """As a fake does without its SDK (the Azure fake without `azure.identity`): it dies before it
-    prints its last line, at base and head alike, and that must not read as unchanged."""
+    prints its EXIT line, at base and head alike, and that must not read as unchanged, even when it
+    printed something else first."""
     folder = tmp_path / "fetchers" / "datadog" / "probe"
     folder.mkdir(parents=True)
     (folder / "fetcher.yaml").write_text("runtime: {entry: fetcher.py}\noutput: {path: datadog_probe.json}\n")
     (folder / "fetcher.py").write_text("")
     broken = tmp_path / "fake_without_its_sdk.py"
     broken.write_text('SCENARIOS = ["happy"]\n'  # loads as a fake; dies only when it runs a fetcher
-                      'if __name__ == "__main__":\n    raise ModuleNotFoundError("No module named \'azure\'")\n')
-    monkeypatch.setitem(evidence_diff.FAKES, "datadog", (broken, ["happy"]))
+                      f'if __name__ == "__main__":\n    {prints}raise ModuleNotFoundError("No module named \'azure\'")\n')
+    monkeypatch.setitem(evidence_diff.FAKES, "datadog", evidence_diff.Fake(broken))
     monkeypatch.setattr(evidence_diff, "checkout", lambda ref, into: tmp_path)
     monkeypatch.setattr(evidence_diff, "REPO", tmp_path)
     assert evidence_diff.main(["--base", "HEAD", "datadog/probe"]) == 1
     out = capsys.readouterr().out
-    assert "NOT COUNTED (base crashed; head crashed)" in out and "[base CRASHED (ModuleNotFoundError" in out
+    assert f"NOT COUNTED ({verdict})" in out and shown in out
     assert "0 of 1 runs unchanged" in out and "1 not counted" in out
 
 
@@ -249,3 +475,40 @@ def test_a_real_run_of_an_unchanged_fetcher_is_unchanged(capsys):
     assert evidence_diff.main(["--base", "HEAD", "datadog/monitors_list"]) == 0
     runs = len(fake.SCENARIOS)
     assert f"{runs} of {runs} runs unchanged" in capsys.readouterr().out
+
+
+okta_fake = _load("evidence_diff_okta")
+OKTA = "https://fake-org.okta.example.invalid/api/v1"
+
+
+def test_okta_fake_pages_active_users_200_at_a_time():
+    call = okta_fake.fake_okta("happy", {"n": 0, "unmodeled": 0})
+    first = call("GET", f"{OKTA}/users", params={"filter": 'status eq "ACTIVE"', "limit": "200"})
+    nxt = first.headers["Link"].split(";")[0].strip("<> ")
+    second = call("GET", nxt)
+    assert (len(first.json()), len(second.json())) == (200, 200)
+    assert second.json()[0]["id"] == "00u00200"
+
+
+def test_okta_fake_429_then_ok_limits_a_factor_read_once_with_a_reset_header():
+    call = okta_fake.fake_okta("factors_429_then_ok", {"n": 0, "unmodeled": 0})
+    first, again = (call("GET", f"{OKTA}/users/00u00017/factors") for _ in range(2))
+    assert first.status_code == 429 and "Retry-After" not in first.headers
+    assert first.headers["X-Rate-Limit-Remaining"] == "0" and "X-Rate-Limit-Reset" in first.headers
+    assert again.status_code == 200
+
+
+def test_okta_fake_sleep_moves_the_clock_by_the_wait():
+    clock = okta_fake.Clock()
+    before = clock.monotonic()
+    clock.sleep(3)
+    clock.sleep(1)
+    assert clock.ahead == 4
+    assert clock.monotonic() - before == pytest.approx(4, abs=0.5)
+
+
+def test_okta_fake_counts_a_path_it_does_not_serve():
+    calls: dict = {"n": 0, "unmodeled": 0}
+    with pytest.raises(AssertionError, match="doesn't serve GET"):
+        okta_fake.fake_okta("happy", calls)("GET", f"{OKTA}/groups")
+    assert calls["unmodeled"] == 1

@@ -87,8 +87,9 @@ def get_total_hosts(base_url: str, headers: Dict[str, str]) -> int:
 
 def fetch_hosts_with_checks(base_url: str, headers: Dict[str, str]) -> List[Dict[str, Any]]:
     """Every host. GET /api/v1/hosts pages with `start` and `count` (max 1000).
-    Raises PagingError if the count or the first page fails; a later failure
-    comes back on the returned list's `.error`."""
+    Raises PagingError if the count or the first page fails; a later failure, or
+    a walk that ends short of `total_matching`, comes back on the returned
+    list's `.error`."""
     total_matching = get_total_hosts(base_url, headers)
     if total_matching == 0:
         return PagedRecords()
@@ -101,6 +102,7 @@ def fetch_hosts_with_checks(base_url: str, headers: Dict[str, str]) -> List[Dict
         size_param="count",
         offset_param="start",
         records_key="host_list",
+        total_key="total_matching",  # a walk that ends short of this count is partial_failure
         timeout=60,
     )
 
