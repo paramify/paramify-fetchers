@@ -1161,7 +1161,7 @@ def test_a_hold_set_while_a_read_waits_for_its_slot_holds_that_read(gate, monkey
     assert sleeps == [2.0, 28.0]
 
 
-@pytest.mark.parametrize("pooled, logged", [(True, "30s"), (False, "3s")], ids=["in the pool", "outside it"])
+@pytest.mark.parametrize("pooled, logged", [(True, "at least 30s"), (False, "3s")], ids=["in the pool", "outside it"])
 def test_the_retry_log_gives_the_time_until_the_retry_can_go_out(clocked_core, monkeypatch, capsys, pooled, logged):
     core, sleeps = clocked_core
     monkeypatch.setenv("OKTA_ORG_URL", ORG)
@@ -1177,7 +1177,7 @@ def test_the_retry_log_gives_the_time_until_the_retry_can_go_out(clocked_core, m
     answers = iter([first, lambda: Stub(200, [])])
     assert client._send("/users/00u00001/factors", lambda: next(answers)()).status_code == 200
     assert f"retrying in {logged}" in capsys.readouterr().out
-    assert sleeps == [float(logged[:-1])]
+    assert sleeps == [float(logged.split()[-1][:-1])]
 
 
 def test_the_retry_log_counts_the_reads_queued_behind_the_hold(clocked_core, monkeypatch, capsys):
@@ -1195,7 +1195,7 @@ def test_the_retry_log_counts_the_reads_queued_behind_the_hold(clocked_core, mon
     answers = iter([limited("0"), Stub(200, [])])
     client._send("/users/00u00001/factors", lambda: next(answers))
 
-    assert "retrying in 7s" in capsys.readouterr().out  # its own 3 s, but the next free slot is at 7 s
+    assert "retrying in at least 7s" in capsys.readouterr().out  # its own 3 s, but the next free slot is at 7 s
 
 
 def test_the_retry_log_says_a_retry_past_the_budget_is_skipped(clocked_core, monkeypatch, capsys):
