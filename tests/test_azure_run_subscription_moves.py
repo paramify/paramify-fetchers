@@ -111,7 +111,9 @@ def test_strict_read_scope_marks_the_evidence(name, monkeypatch, tmp_path):
 
 
 @pytest.mark.parametrize("name", FETCHERS)
-def test_a_bad_read_scope_setting_stops_the_run_before_any_read(name, monkeypatch, tmp_path):
-    with pytest.raises(ValueError, match="AZURE_TARGET_SUBSCRIPTION_ONLY must be true or false"):
-        _run(name, "happy", monkeypatch, tmp_path, {"AZURE_TARGET_SUBSCRIPTION_ONLY": "maybe"})
-    assert not list(tmp_path.glob("*.json"))  # no evidence, no status file
+def test_a_bad_read_scope_setting_reads_nothing_and_fails_as_bad_config(name, monkeypatch, tmp_path):
+    code, evidence, status, calls = _run(name, "happy", monkeypatch, tmp_path, {"AZURE_TARGET_SUBSCRIPTION_ONLY": "maybe"})
+    assert code == 1 and calls["n"] == 0
+    assert (evidence["results"], evidence["summary"]) == ({}, {})
+    assert [f["operation"] for f in evidence["metadata"]["api_failures"]] == ["config AZURE_TARGET_SUBSCRIPTION_ONLY"]
+    assert status["code"] == "bad_config"

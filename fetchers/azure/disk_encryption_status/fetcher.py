@@ -14,8 +14,8 @@ an unattached disk still holds the data of whatever VM it was detached from.
 
 Inherited rules (shared code; see each module):
 - azure_rest.run_subscription: no subscription or credential means nothing is read, empty results and summary, and
-  a recorded failure; an AZURE_TARGET_SUBSCRIPTION_ONLY other than true/false stops the run before any read, with no
-  evidence file.
+  a recorded failure; so does an AZURE_TARGET_SUBSCRIPTION_ONLY other than true/false, or true without
+  AZURE_SUBSCRIPTION_ID, with code bad_config.
 - azure_common.Collector: every failed read is listed in metadata.api_failures and sets partial_failure; the run then
   exits 1 with that reason and code (classify_failure_code) in the status file.
 - azure_common.provider_registration_status: a failed lookup is recorded and reads "unknown".

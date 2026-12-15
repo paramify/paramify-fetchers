@@ -39,10 +39,11 @@ schemas and the `paramify` CLI — not the internal code.
   0.4.1 run on `azure_rest.run_subscription`,** like 28 other Azure fetchers. What they collect is unchanged. A run
   that finds no subscription, or can't build a credential, now writes empty `results` and `summary` instead of zeros
   and `unknown`. With `AZURE_TARGET_SUBSCRIPTION_ONLY=true` the evidence gains `results.read_scope`. A value other
-  than `true` or `false` now stops the run before any read, with no evidence file (exit 1 as before). The credential
-  is the az CLI login that holds the target subscription, then the default chain. `.env` is read from the working
-  directory and the repo root. Each version moves because the fetcher's own files changed how it collects, and by a
-  patch because no verdict changed.
+  than `true` or `false`, or `true` without `AZURE_SUBSCRIPTION_ID`, now reads nothing and writes evidence with code
+  `bad_config` (exit 1 as before), as on the other `run_subscription` fetchers. The credential is the az CLI login
+  that holds the target subscription, then the default chain. `.env` is read from the working directory and the repo
+  root. Each version moves because the fetcher's own files changed how it collects, and by a patch because no verdict
+  changed.
 
 ### Fixed
 
