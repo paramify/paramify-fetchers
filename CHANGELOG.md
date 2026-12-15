@@ -35,6 +35,15 @@ schemas and the `paramify` CLI — not the internal code.
   is dispatched only inside the budget, and reads already dispatched finish, so the users read are always the first
   ones. A worker count outside 1 to 16 stops the run before any call. Other Okta reads are unchanged.
 
+### Fixed
+
+- **`okta_passwordless_authentication` 0.3.1 no longer reads a failed factor read as "no security key".** A user
+  whose factor read failed (a 403, or a second 429) was listed in `data.user_authentication_enrollments` with
+  `has_security_key: false` and no factors, as if Okta had answered that the user has none. That user now has
+  `factors_read: false`, and `has_security_key` and `enrolled_factors` are `null`. Users whose read worked are
+  unchanged and carry no `factors_read` key. The run still fails with `partial_failure`, and the summary counts are
+  still `null`.
+
 ## [0.10.0-beta] - 2026-12-14
 ### Added
 

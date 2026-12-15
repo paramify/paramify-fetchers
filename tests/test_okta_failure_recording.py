@@ -669,6 +669,29 @@ def test_a_403_under_parallel_reads_fails_the_run_with_failures_in_user_order(ok
     assert evidence["summary"]["security_key_enrollment_percentage"] is None
 
 
+def test_a_user_whose_factor_read_failed_is_unknown_not_without_a_key(okta, monkeypatch):
+    fake, run, _ = okta
+    monkeypatch.setenv("OKTA_FACTOR_READ_WORKERS", "1")
+    active_users(fake, 3)
+    fake.route(factors_path(0), [Stub(200, [SECURITY_KEY])])
+    fake.route(factors_path(1), [ACCESS_DENIED()])
+    fake.route(factors_path(2), [Stub(200, [{"factorType": "sms", "provider": "OKTA"}])])
+
+    code, evidence, status, _ = run("passwordless_authentication")
+
+    assert code == 1 and status["code"] == "partial_failure"
+    assert evidence["data"]["user_authentication_enrollments"] == [
+        {"user_id": user(0)["id"], "login": "user0@example.com", "has_security_key": True,
+         "enrolled_factors": [{"type": "security_key", "factorType": "webauthn", "provider": "FIDO",
+                               "status": "ACTIVE", "authenticatorName": "Security Key"}]},
+        {"user_id": user(1)["id"], "login": "user1@example.com", "has_security_key": None,
+         "enrolled_factors": None, "factors_read": False},
+        {"user_id": user(2)["id"], "login": "user2@example.com", "has_security_key": False,
+         "enrolled_factors": [{"type": "phone", "factorType": "sms"}]},
+    ]
+    assert evidence["summary"]["users_with_security_key_enrolled"] is None
+
+
 FACTOR_MIX = [
     [SECURITY_KEY],
     [{"factorType": "u2f", "provider": "FIDO", "status": "ACTIVE", "profile": {}}],
