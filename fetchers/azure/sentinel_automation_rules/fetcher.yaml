@@ -1,5 +1,5 @@
 name: azure_sentinel_automation_rules
-version: 0.3.0
+version: 0.3.1
 description: >-
   Shows each Microsoft Sentinel workspace's automation rules, what triggers them, whether they are active, and what actions they take, such as running a playbook.
 category: azure
