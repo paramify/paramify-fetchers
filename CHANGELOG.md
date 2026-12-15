@@ -94,32 +94,40 @@ schemas and the `paramify` CLI — not the internal code.
   denied and another's rate limited.
 
 - **`okta_suspicious_activity_management` 0.3.0 no longer reads an unread mechanism or a failed list as "none".**
-  When ThreatInsight or Behavior Detection couldn't be read, `summary.suspicious_activity_detection.mechanisms`
-  left it out and `description` said detection ran only through the rest. `mechanisms` is now `null`, and
-  `description` names the mechanisms read and says which couldn't be read. A list in `data` whose read failed
-  (`security_events`, `failed_authentications`, `account_lockouts`, `suspended_users`, `threat_insight_events`,
+  When ThreatInsight, Behavior Detection or the `security.` System Log couldn't be read,
+  `summary.suspicious_activity_detection.mechanisms` left it out (or still listed security event monitoring) and
+  `description` said detection ran only through the rest. `mechanisms` is now `null`, and `description` names the
+  mechanisms read and says which couldn't be read. A list in `data` whose read failed (`security_events`,
+  `failed_authentications`, `account_lockouts`, `suspended_users`, `threat_insight_events`,
   `behavior_based_security_events`, `behavior_detection_rules`) and unread `threat_insight_settings` are `null`, not
-  `[]` or missing. A behavior rule that isn't a JSON object is recorded as `TypeError: expected JSON objects, got
+  `[]` or missing, and `behavior_detection_rules` and `threat_insight_settings` read fine but empty are `[]` and
+  `{}` rather than missing. A behavior rule that isn't a JSON object is recorded as `TypeError: expected JSON objects, got
   str` rather than an `AttributeError`. Counts and exit codes are unchanged.
 
 - **`okta_phishing_resistant_mfa` 0.3.0: a sampled user whose factor read failed reads as unknown, not as
   having no phishing-resistant factor.** Such a user was listed in `data.users_mfa_status` with `factors: []`,
   `factor_types: []` and `has_phishing_resistant: false`. It now has `factors_read: false`, and `factors`,
   `factor_types` and `has_phishing_resistant` are `null`; users whose read worked are unchanged. The summary counts
-  were already `null` and the run already exits 1 in that case. Each user's `factor_types` is now sorted: it was
-  built from a set, so its order could change from one run to the next with nothing changed.
+  were already `null` and the run already exits 1 in that case; the new `summary.users_read` gives how many sampled
+  users' factors were read. Each user's `factor_types` is now sorted: it was built from a set, so its order could
+  change from one run to the next with nothing changed. `has_phishing_resistant` now needs an `ACTIVE` `webauthn` or
+  `u2f` factor (or one from the FIDO provider): `token:hotp`, a one-time passcode, no longer counts, nor does a key
+  still pending activation.
 
 - **`okta_passwordless_authentication` 0.4.0 no longer reads security-key enforcement as off when a read failed.**
   `security_key_enforced_for_application_sign_on` was `false` whenever a user or factor read failed or the factor
   read budget ran out, even if every user read had a security key. With no policy requiring a key, it is now `true`
-  only when every active user was read and has one, `false` when a user read has none, and otherwise `null`, with
-  `enforced_authentication_method_for_sign_on` `null` and a `note` saying enforcement couldn't be determined. A
-  policy that requires a key still makes it `true`. Three fixes to the factor-read pool come with it. A read already
+  only when every active user was read and has one, `false` when every policy was read and a user read has none,
+  and otherwise `null`, with `enforced_authentication_method_for_sign_on` `null` and a `note` saying enforcement
+  couldn't be determined. A policy that requires a key still makes it `true`. A key factor counts only when its
+  status is `ACTIVE`: one pending activation can't be used to sign in, so it no longer sets `has_security_key`,
+  though it is still listed. Three fixes to the factor-read pool come with it. A read already
   dispatched whose turn at the rate limiter comes after the budget is skipped without being sent, so sustained 429s
   at the end of the budget can no longer run the fetcher past `runtime.timeout`; the users read are still the first
   ones, and the `TimeBudgetExceeded` entry is unchanged. `features_absent` from factor reads is in user order, not
   the order the reads finished. The "retrying in Ns" log line gives the time until the retry can go out, which in the
-  pool can be another read's longer hold. `users_with_security_key_enrolled` now counts users with a security key,
+  pool can be another read's longer hold or the slots of reads queued behind it, and says when a retry would come
+  after the budget and is skipped. `users_with_security_key_enrolled` now counts users with a security key,
   not key factors, so a user with two keys counts once and `security_key_enrollment_percentage` can no longer pass
   100%. The Okta fake for `tools/evidence_diff.py` gains `all_keys_factors_403`, and a user with two keys.
 

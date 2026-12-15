@@ -339,6 +339,30 @@ def test_an_unread_mechanism_is_unknown_in_the_detection_summary(okta, denied, s
     assert detection["description"] == f"Suspicious activity detection is implemented through {says}"
 
 
+def test_an_unread_security_log_makes_the_mechanisms_unknown(okta):
+    fake, run, _ = okta
+    fake.route("/logs", [ACCESS_DENIED()], when=lambda q: q.get("filter") == ['eventType sw "security."'])
+    fake.route("/threats/configuration", [Stub(200, {"action": "none"})])
+
+    _, evidence, _, _ = run("suspicious_activity_management")
+
+    detection = evidence["summary"]["suspicious_activity_detection"]
+    assert (detection["mechanisms_configured"], detection["mechanisms"]) == (None, None)
+    assert detection["description"] == ("No suspicious activity detection mechanism could be confirmed. Security event "
+                                        "monitoring couldn't be read, so whether it is configured is unknown.")
+
+
+def test_an_empty_read_writes_an_empty_value_not_a_missing_key(okta):
+    fake, run, _ = okta
+    fake.route("/threats/configuration", [NOT_FOUND()])  # read, and absent
+
+    _, evidence, _, _ = run("suspicious_activity_management")
+
+    data = evidence["data"]
+    assert (data["threat_insight_settings"], data["behavior_detection_rules"]) == ({}, [])
+    assert data["threat_insight_events"] == [] and data["suspended_users"] == []
+
+
 def test_every_mechanism_read_lists_them_all(okta):
     fake, run, _ = okta
     fake.route("/threats/configuration", [Stub(200, {"action": "block", "excludeZones": []})])
@@ -922,6 +946,66 @@ def test_a_user_with_two_security_keys_counts_once(okta, monkeypatch):
     assert len(evidence["data"]["user_authentication_enrollments"][0]["enrolled_factors"]) == 2
 
 
+def test_security_key_enforcement_is_unknown_not_off_when_a_policy_read_failed(okta, monkeypatch):
+    fake, run, _ = okta
+    monkeypatch.setenv("OKTA_FACTOR_READ_WORKERS", "1")
+    active_users(fake, 2)
+    fake.route(factors_path(0), [Stub(200, [SECURITY_KEY])])
+    fake.route(factors_path(1), [Stub(200, [SMS])])  # without a key, but a policy that can't be read might require one
+    fake.route("/policies", [ACCESS_DENIED()], when=lambda q: q.get("type") == ["OKTA_SIGN_ON"])
+
+    code, evidence, _, _ = run("passwordless_authentication")
+
+    assert code == 1
+    assert enforcement(evidence) == (None, None, "Security key enforcement couldn't be determined")
+
+
+def test_a_security_key_that_is_not_active_does_not_count(okta, monkeypatch):
+    fake, run, _ = okta
+    monkeypatch.setenv("OKTA_FACTOR_READ_WORKERS", "1")
+    active_users(fake, 2)
+    pending = {**SECURITY_KEY, "status": "PENDING_ACTIVATION"}
+    fake.route(factors_path(0), [Stub(200, [SECURITY_KEY])])
+    fake.route(factors_path(1), [Stub(200, [pending])])
+
+    code, evidence, _, _ = run("passwordless_authentication")
+
+    enrollments = evidence["data"]["user_authentication_enrollments"]
+    assert code == 0
+    assert [u["has_security_key"] for u in enrollments] == [True, False]
+    assert enrollments[1]["enrolled_factors"][0]["status"] == "PENDING_ACTIVATION"  # still listed
+    assert evidence["summary"]["users_with_security_key_enrolled"] == 1
+    assert enforcement(evidence)[0] is False
+
+
+def test_a_skipped_read_ends_the_users_read_even_when_a_later_read_was_answered_first(okta, monkeypatch):
+    fake, run, _ = okta
+    monkeypatch.setenv("OKTA_FACTOR_READ_WORKERS", "3")
+    active_users(fake, 4)
+    later_answered = threading.Event()
+
+    def skipped(_: dict) -> Stub:
+        later_answered.wait(timeout=10)  # user 2's read gets its turn and its answer first
+        raise sys.modules["okta_iam_core"].PastBudget("its turn comes after the budget")
+
+    def later(_: dict) -> Stub:
+        later_answered.set()
+        return Stub(200, [SECURITY_KEY])
+
+    fake.route(factors_path(0), [Stub(200, [SECURITY_KEY])])
+    fake.route(factors_path(1), skipped)
+    fake.route(factors_path(2), later)
+    fake.route(factors_path(3), [Stub(200, [SMS])])
+
+    code, evidence, status, _ = run("passwordless_authentication")
+
+    assert code == 1 and status["code"] == "partial_failure"
+    assert fake.count(factors_path(2)) == 1  # read, and left out with everyone after the skipped user
+    assert [u["user_id"] for u in evidence["data"]["user_authentication_enrollments"]] == [user(0)["id"]]
+    failure = evidence["metadata"]["api_failures"][-1]
+    assert (failure["type"], failure["users_read"], failure["users_total"]) == ("TimeBudgetExceeded", 1, 4)
+
+
 def test_security_key_enforcement_is_unknown_when_the_budget_runs_out(okta, monkeypatch):
     fake, run, _ = okta
     monkeypatch.setenv("OKTA_FACTOR_READ_BUDGET_SECONDS", "2")
@@ -964,7 +1048,27 @@ def test_a_phishing_sample_user_whose_factor_read_failed_is_unknown_and_types_ar
          "has_phishing_resistant": False, "factor_types": ["call", "email", "push", "sms", "token:software:totp"]},
     ]
     assert evidence["summary"]["users_with_phishing_resistant_mfa"] is None
-    assert evidence["summary"]["total_users"] == 3
+    assert (evidence["summary"]["total_users"], evidence["summary"]["users_read"]) == (3, 2)
+
+
+@pytest.mark.parametrize("factor, resistant", [
+    (SECURITY_KEY, True),
+    ({"factorType": "u2f", "provider": "FIDO", "status": "ACTIVE"}, True),
+    ({**SECURITY_KEY, "status": "PENDING_ACTIVATION"}, False),
+    ({"factorType": "token:hotp", "provider": "CUSTOM", "status": "ACTIVE"}, False),
+    ({"factorType": "token:software:totp", "provider": "GOOGLE", "status": "ACTIVE"}, False),
+], ids=["webauthn", "u2f", "key pending activation", "hotp", "totp"])
+def test_only_an_active_webauthn_or_u2f_factor_is_phishing_resistant(okta, factor, resistant):
+    fake, run, _ = okta
+    fake.route("/users", [Stub(200, [user(0)])], when=ACTIVE)
+    fake.route(factors_path(0), [Stub(200, [factor])])
+
+    code, evidence, _, _ = run("phishing_resistant_mfa")
+
+    assert code == 0
+    assert evidence["data"]["users_mfa_status"][0]["has_phishing_resistant"] is resistant
+    summary = evidence["summary"]
+    assert (summary["users_read"], summary["users_with_phishing_resistant_mfa"]) == (1, int(resistant))
 
 
 def test_features_absent_from_factor_reads_is_in_user_order(okta, monkeypatch, tmp_path):
@@ -1218,6 +1322,38 @@ def test_the_retry_log_gives_the_time_until_the_retry_can_go_out(clocked_core, m
     assert client._send("/users/00u00001/factors", lambda: next(answers)()).status_code == 200
     assert f"retrying in {logged}" in capsys.readouterr().out
     assert sleeps == [float(logged[:-1])]
+
+
+def test_the_retry_log_counts_the_reads_queued_behind_the_hold(clocked_core, monkeypatch, capsys):
+    core, _ = clocked_core
+    monkeypatch.setenv("OKTA_ORG_URL", ORG)
+    monkeypatch.setenv("OKTA_API_TOKEN", "test-token")
+    monkeypatch.setattr(time, "sleep", lambda _: None)  # the clock stands still, so the slots stay reserved
+    client = core.OktaAPIClient()
+    client.rate_gate = gate = core.RateGate(workers=4)
+    gate.send(lambda: limited("0"))  # a concurrency 429: hold 3 s, then one request a second
+    gate.back_off(3)
+    for _ in range(3):
+        gate.send(lambda: Stub(200, []))  # three reads take the slots at 3, 4 and 5 s
+
+    answers = iter([limited("0"), Stub(200, [])])
+    client._send("/users/00u00001/factors", lambda: next(answers))
+
+    assert "retrying in 7s" in capsys.readouterr().out  # its own 3 s, but the next free slot is at 7 s
+
+
+def test_the_retry_log_says_a_retry_past_the_budget_is_skipped(clocked_core, monkeypatch, capsys):
+    core, _ = clocked_core
+    monkeypatch.setenv("OKTA_ORG_URL", ORG)
+    monkeypatch.setenv("OKTA_API_TOKEN", "test-token")
+    client = core.OktaAPIClient()
+    client.rate_gate = core.RateGate(workers=2, deadline=2.0)
+
+    with pytest.raises(core.PastBudget):
+        client._send("/users/00u00001/factors", limited)  # its 3 s wait ends after the 2 s budget
+
+    out = capsys.readouterr().out
+    assert "its retry would come after the factor read budget, so it's skipped" in out and "retrying in" not in out
 
 
 def test_the_system_log_reads_past_the_old_5_page_cap(okta):
