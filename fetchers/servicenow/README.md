@@ -112,6 +112,16 @@ If an endpoint uses a different service account, add a second
 |---|---|---|
 | `SERVICENOW_CMDB_SUMMARY_API_URL` | Yes | Full URL of the CMDB group summary endpoint, e.g. `https://<instance>.service-now.com/api/<scope>/cmdb_export/groups/default/summary` |
 
+### `servicenow_change_attachments`
+
+| Variable | Required | Description |
+|---|---|---|
+| `SERVICENOW_CHANGE_ATTACHMENTS_API_URL` | Yes | Full URL of the change attachments endpoint, e.g. `https://<instance>.example.com/api/<scope>/paramify_itsm/change_attachments` |
+
+| Config key | Required | Description |
+|---|---|---|
+| `last_run` | No | Watermark timestamp in `YYYY-MM-DD HH:MM:SS` format, sent as `sysparm_last_run` on the list call. Omit for a full pull. |
+
 `last_run` is manifest **config**, not a secret — a timestamp is not a
 credential, and declaring it as an optional secret made it impossible to omit
 (the runner honors `required: false` on a secret only when the manifest leaves
@@ -135,6 +145,7 @@ meaningfully assert against.
 | `servicenow_changes` | `$EVIDENCE_DIR/servicenow_changes.json` |
 | `servicenow_after_action_reports` | `$EVIDENCE_DIR/servicenow_after_action_reports.json` |
 | `servicenow_cmdb_summary` | `$EVIDENCE_DIR/servicenow_cmdb_summary.json` |
+| `servicenow_change_attachments` | `$EVIDENCE_DIR/servicenow_change_attachments.json` |
 
 `servicenow_scripted_rest`, `servicenow_cases`, `servicenow_changes` and `servicenow_cmdb_summary` write the
 JSON response from the API without changing its content. The runner wraps each file in an evidence envelope.
@@ -154,6 +165,18 @@ A run of one of these four fails, and writes no evidence file, when:
 | A 200 response with `result.status` other than `success` | none |
 | `servicenow_scripted_rest` only: no target `name`, or `page_size` and `records_path` not set together | `bad_config` |
 | The evidence file cannot be written | `internal_error` |
+
+`servicenow_change_attachments` lists the attachments, then reads each one's
+content from `<api_url>/<attachmentId>/content`. The list call fails the run as in the table above,
+and also when the reply holds no attachment list (`result` as a list, or
+`result.evidence`, `result.attachments` or `result.records`). For each
+attachment the evidence holds the file's SHA-256 hash, its size against the
+record's `sizeBytes`, and its text: from a Word `.docx`, or from a UTF-8 file,
+cut to 100,000 characters. Content sent as base64 is decoded first when the
+record's `contentType` is not a text type. A content call that fails is
+recorded on that attachment; the run still writes its evidence and exits 1
+with `partial_failure`, or `bad_config` when no record had an `attachmentId`. An HTTP 401
+on a content call fails the whole run.
 
 `servicenow_after_action_reports` writes the raw JSON response without any
 transformation. It does not use the shared engine, so the table above does not
@@ -190,6 +213,11 @@ run:
       username: ${env:SERVICENOW_USERNAME}
       password: ${env:SERVICENOW_PASSWORD}
       api_url: ${env:SERVICENOW_CMDB_SUMMARY_API_URL}
+  - use: servicenow_change_attachments
+    secrets:
+      username: ${env:SERVICENOW_USERNAME}
+      password: ${env:SERVICENOW_PASSWORD}
+      api_url: ${env:SERVICENOW_CHANGE_ATTACHMENTS_API_URL}
 ```
 
 The framework is secret-source-agnostic: populate the runner's environment by

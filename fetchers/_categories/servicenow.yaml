@@ -1,7 +1,8 @@
 display_name: ServiceNow
 description: >
   ServiceNow platform evidence. Customer service cases, ITSM change records,
-  incident after action reports, and CMDB group summaries pulled from
+  incident after action reports, CMDB group summaries, and the files
+  attached to change records pulled from
   scoped-application REST APIs using a shared service-account credential over
   basic auth. Each fetcher takes the full endpoint URL, because the scoped-app
   path differs per instance. servicenow_scripted_rest reads any number of
