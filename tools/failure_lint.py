@@ -4,14 +4,19 @@ The defect it targets: an `except` around an API call whose body only logs and
 then breaks, continues or returns nothing (`[]`, `{}`, `0`, `None`), so a
 failed call reads as "done" or "empty". A handler is fine when it raises, or
 records the failure first: a call whose name is for failing, recording or
-reporting (`report_failure`, `self.record(...)`), a call on a ledger, which is a
-name or attribute chain whose last part or string key is named for failures or
-errors (`api_failures.append`, `self.failures[url].append`,
-`metadata["api_failures"].append`), or an assignment to an attribute, string key
-or ledger named for it (`records.error = e`, `result["partial_failure"] = True`,
-`self.errors[url] = msg`). Neither counts when it starts at the handler's own
-exception (`error.response.json()` only reads it) or at what a call returns
-(`result.setdefault("errors", []).append`), and what a key reads never counts
+reporting (`report_failure`, `self.record(...)`), a call that adds to a ledger
+(`append`, `extend`, `add`, `update`, `setdefault` and the rest of `_ADDS`; a
+read such as `get` or `copy` doesn't count), or an assignment to an attribute,
+string key or ledger named for it (`records.error = e`,
+`result["partial_failure"] = True`, `self.errors[url] = msg`). A ledger is a
+chain of names, attributes, keys and method calls whose last part or string key
+is named for failures or errors (`api_failures.append`,
+`self.failures[url].append`, `metadata["api_failures"].append`,
+`self.state().failures.append`), or a `setdefault` whose string key is
+(`result.setdefault("errors", []).append`). Neither counts when it starts at
+the handler's own exception (`error.response.json()` only reads it,
+`error.setdefault(...)` writes to it) or at what a plain function returns
+(`str(error).lower`), and what a key reads never counts
 (`cache[str(error)] = None`). A plain local (`last_error = e`) is not recording
 unless the function reads it again after the handler, as a retry loop does when
 it raises with the last error once the attempts run out; a read that only logs
@@ -33,7 +38,7 @@ from __future__ import annotations
 import ast
 import sys
 from pathlib import Path
-from typing import Iterator, List, Optional, Tuple, Union
+from typing import Iterator, List, Optional, Union
 
 REPO = Path(__file__).resolve().parent.parent
 FETCHERS = REPO / "fetchers"
@@ -48,6 +53,7 @@ _PARSE_ERRORS = {"ValueError", "OverflowError", "TypeError", "KeyError"}
 _OS_WORDS = ("OSError", "IOError", "socket")
 _RECORDING_WORDS = ("fail", "record", "report", "error_result")  # in the called name
 _LEDGER_WORDS = ("fail", "error")  # in the last part of what it is called on: `records.extend(page)` is not a ledger
+_ADDS = {"append", "extend", "insert", "add", "update", "setdefault", "appendleft", "extendleft", "put", "put_nowait"}
 _FLAG_WORDS = ("error", "fail", "partial")
 _LOGGERS = {"log", "logger", "logging", "LOG", "LOGGER", "_LOGGER", "_log"}
 _Scope = Union[ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef]
@@ -79,27 +85,36 @@ def _silent_exit(stmt: ast.stmt) -> bool:
     return False
 
 
-def _chain(node: ast.expr) -> Tuple[Optional[str], str]:
-    """The root name and last part of a name or attribute chain, keys skipped: `self.failures[url]` is
-    ("self", "failures"). The root is None for anything else, such as a call (`str(error).lower`)."""
-    while isinstance(node, ast.Subscript):
+def _root(node: ast.expr) -> Optional[str]:
+    """The name a chain of attributes, keys and method calls starts at: `self.state().failures[url]` starts at
+    "self". None for anything else, such as what a plain function returns (`str(error).lower`)."""
+    while isinstance(node, (ast.Attribute, ast.Subscript, ast.Call)):
+        if isinstance(node, ast.Call):
+            if not isinstance(node.func, ast.Attribute):
+                return None
+            node = node.func
         node = node.value
-    root = node
-    while isinstance(root, (ast.Attribute, ast.Subscript)):
-        root = root.value
-    if not isinstance(root, ast.Name):
-        return None, ""
-    return root.id, node.attr if isinstance(node, ast.Attribute) else root.id
+    return node.id if isinstance(node, ast.Name) else None
+
+
+def _string_key(node: Optional[ast.expr]) -> List[str]:
+    return [node.value] if isinstance(node, ast.Constant) and isinstance(node.value, str) else []
 
 
 def _named_parts(node: ast.expr, bound: Optional[str]) -> List[str]:
-    """The parts of a chain that can name a ledger: its last part and its own string key (`metadata["api_failures"]`).
-    None when it starts at the handler's own exception or at what a call returns."""
-    root, last = _chain(node)
+    """The parts of a chain that can name a ledger: its last part, its own string key (`metadata["api_failures"]`),
+    or the string key of a `setdefault` it ends in. An empty list when it starts at the handler's own exception
+    or at what a plain function returns."""
+    root = _root(node)
     if root is None or root == bound:
         return []
-    key = node.slice if isinstance(node, ast.Subscript) else None
-    return [last] + ([key.value] if isinstance(key, ast.Constant) and isinstance(key.value, str) else [])
+    parts = _string_key(node.slice) if isinstance(node, ast.Subscript) else []
+    while isinstance(node, ast.Subscript):
+        node = node.value
+    if isinstance(node, ast.Call):
+        setdefault = isinstance(node.func, ast.Attribute) and node.func.attr == "setdefault" and node.args
+        return parts + (_string_key(node.args[0]) if setdefault else [])
+    return parts + [node.attr if isinstance(node, ast.Attribute) else root]
 
 
 def _is_ledger(owner: ast.expr, bound: Optional[str]) -> bool:
@@ -121,7 +136,8 @@ def _records(handler: ast.ExceptHandler, scope: ast.AST) -> bool:
                 owner = ast.unparse(func.value)
                 if owner in _LOGGERS:
                     continue
-                if any(w in func.attr.lower() for w in _RECORDING_WORDS) or _is_ledger(func.value, handler.name):
+                if any(w in func.attr.lower() for w in _RECORDING_WORDS) \
+                        or (func.attr in _ADDS and _is_ledger(func.value, handler.name)):
                     return True
             elif any(w in ast.unparse(func).lower() for w in _RECORDING_WORDS):
                 return True

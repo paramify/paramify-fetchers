@@ -71,13 +71,21 @@ schemas and the `paramify` CLI — not the internal code.
 ### Fixed
 
 - **`tools/failure_lint.py` no longer takes reading an exception named `error` for recording it.** A call records on a
-  ledger only when it is made on a name or attribute chain, keys allowed, whose last part is named for failures or
-  errors (`api_failures.append`, `self.failures[url].append`). An assignment records only when the attribute, the
-  string key or the ledger it writes to is named for one (`records.error = e`, `result["partial_failure"] = True`,
-  `self.errors[url] = msg`); what a key reads no longer counts. Neither counts when it starts at the handler's own
-  exception. A handler bound `as error` that only reads it (`error.response.json()`, `str(error).lower()`,
-  `cache[str(error)] = None`) and then returns nothing is now flagged, as it already was when bound `as e`. The
-  baseline is unchanged.
+  ledger only when it is made on a chain of names, attributes, keys and method calls whose last part is named for
+  failures or errors (`api_failures.append`, `self.failures[url].append`). An assignment records only when the
+  attribute, the string key or the ledger it writes to is named for one (`records.error = e`,
+  `result["partial_failure"] = True`, `self.errors[url] = msg`); what a key reads no longer counts. Neither counts
+  when it starts at the handler's own exception. A handler bound `as error` that only reads it
+  (`error.response.json()`, `str(error).lower()`, `cache[str(error)] = None`) and then returns nothing is now
+  flagged, as it already was when bound `as e`. The baseline is unchanged.
+- **`tools/failure_lint.py` counts only a call that adds to a failure ledger, and finds one reached through a method
+  call.** A read on a ledger (`self.errors.get(url)`, `failed_ids.copy()`) counted as recording the failure, so a
+  handler that only looked something up and then returned nothing passed. Only `append`, `extend`, `insert`, `add`,
+  `update`, `setdefault`, `appendleft`, `extendleft`, `put` and `put_nowait` count now. A ledger reached through a
+  method call counts: `self.state().failures.append(...)`, and a `setdefault` whose string key is named for failures
+  or errors (`result.setdefault("errors", []).append(...)`). Neither counts when it starts at the handler's own
+  exception (`error.setdefault(...)`) or at what a plain function returns (`vars(error)["errors"]`). The baseline is
+  unchanged.
 - **`okta_passwordless_authentication` 0.3.1 no longer reads a failed factor read as "no security key".** A user
   whose factor read failed (a 403, or a second 429) was listed in `data.user_authentication_enrollments` with
   `has_security_key: false` and no factors, as if Okta had answered that the user has none. That user now has
