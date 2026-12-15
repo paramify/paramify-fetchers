@@ -142,13 +142,15 @@ schemas and the `paramify` CLI — not the internal code.
 - **`tools/evidence_diff.py` goes on past a run that times out, and finds the `EXIT` line after any output.** A run
   past 120 seconds stopped the whole check with a traceback, and every other run's result was lost. That run is now
   stopped with every process it started, it prints `NOT COUNTED (... timed out)` under its fetcher and scenario, the
-  other runs go ahead, and the check fails. Stopping the check (Ctrl-C or SIGTERM) stops the current run the same way. A fetcher whose output ended without a newline, or that exited with a
-  message containing one, read as `ended without an EXIT line` at base and head alike. Each fake (Datadog, Azure,
-  Okta) now starts its `EXIT` line on a new line and writes an exit message that isn't a number with `repr()`, so it
-  stays on that line (`EXIT 'bad\nconfig'`). The counters after the exit are read from the end of that line, so an
-  exit message holding `UNMODELED 0` no longer hides a request the fake doesn't serve, and two exit messages that
-  differ only after a `REQUESTS` inside them now compare as different. An `EXIT` line that doesn't end in the fake's
-  counters is `NOT COUNTED (... ended without the fake's counters)`; it read as no request unserved.
+  other runs go ahead, and the check fails. Stopping the check (Ctrl-C, SIGTERM, or closing its terminal) stops the
+  current run the same way; a signal ignored when the check starts (SIGHUP under `nohup`) stays ignored. A fetcher
+  whose output ended without a newline, or that exited with a message containing one, read as `ended without an
+  EXIT line` at base and head alike. Each fake (Datadog, Azure, Okta) now starts its `EXIT` line on a new line and
+  writes an exit message that isn't a number with `repr()`, so it stays on that line (`EXIT 'bad\nconfig'`). The
+  counters after the exit are read from the end of that line, so an exit message holding `UNMODELED 0` no longer
+  hides a request the fake doesn't serve, and two exit messages that differ only after a `REQUESTS` inside them now
+  compare as different. An `EXIT` line that doesn't end in the fake's counters is `NOT COUNTED (... ended without the
+  fake's counters)`; it read as no request unserved.
 
 ## [0.10.0-beta] - 2026-12-14
 ### Added

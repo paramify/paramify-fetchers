@@ -586,7 +586,7 @@ def test_a_fetchers_own_exit_line_without_the_counters_is_not_counted(tmp_path):
     assert tail == "EXIT 0" and evidence_diff.not_run(tail) == "ended without the fake's counters"
 
 
-@pytest.mark.parametrize("sig", [signal.SIGINT, signal.SIGTERM], ids=["ctrl_c", "sigterm"])
+@pytest.mark.parametrize("sig", [signal.SIGINT, signal.SIGTERM, signal.SIGHUP], ids=["ctrl_c", "sigterm", "sighup"])
 def test_stopping_the_check_stops_the_run_and_what_it_started(tmp_path, sig):
     """The run's own session doesn't get the terminal's Ctrl-C, so run() kills it on the way out, as on a timeout."""
     _probe(tmp_path)
@@ -602,7 +602,11 @@ def test_stopping_the_check_stops_the_run_and_what_it_started(tmp_path, sig):
     check = tmp_path / "check.py"  # the golden check, as its __main__ sets it up, running one run
     check.write_text("import importlib.util, pathlib, sys\n"
                      f"spec = importlib.util.spec_from_file_location('evidence_diff', {str(TOOLS / 'evidence_diff.py')!r})\n"
-                     "ed = importlib.util.module_from_spec(spec)\nspec.loader.exec_module(ed)\ned.exit_on_sigterm()\n"
+                     "ed = importlib.util.module_from_spec(spec)\nspec.loader.exec_module(ed)\n"
+                     # as from a terminal, whatever this test inherited (a shell `&` job ignores SIGINT, nohup SIGHUP)
+                     "import signal\nsignal.signal(signal.SIGINT, signal.default_int_handler)\n"
+                     "signal.signal(signal.SIGTERM, signal.SIG_DFL)\nsignal.signal(signal.SIGHUP, signal.SIG_DFL)\n"
+                     "ed.exit_on_signals()\n"
                      f"ed.FAKES['datadog'] = ed.Fake(pathlib.Path({str(parent)!r}))\n"
                      f"ed.run(pathlib.Path({str(tmp_path)!r}), 'datadog/probe', 'hangs')\n")
     harness = subprocess.Popen([sys.executable, "-I", str(check)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -623,6 +627,20 @@ def test_stopping_the_check_stops_the_run_and_what_it_started(tmp_path, sig):
             if _alive(pid):
                 os.kill(pid, signal.SIGKILL)
         harness.wait()
+
+
+def test_a_signal_ignored_when_the_check_starts_stays_ignored():
+    """As under nohup: the check outlives its terminal, and SIGTERM still stops it cleanly."""
+    saved = {sig: signal.getsignal(sig) for sig in (signal.SIGHUP, signal.SIGTERM)}
+    try:
+        signal.signal(signal.SIGHUP, signal.SIG_IGN)
+        signal.signal(signal.SIGTERM, signal.SIG_DFL)
+        evidence_diff.exit_on_signals()
+        assert signal.getsignal(signal.SIGHUP) is signal.SIG_IGN
+        assert callable(signal.getsignal(signal.SIGTERM))
+    finally:
+        for sig, handler in saved.items():
+            signal.signal(sig, handler)
 
 
 @pytest.mark.parametrize("category, scenario", [("datadog", "happy"), ("okta", "happy"), ("azure", "token_fails")])

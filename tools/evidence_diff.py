@@ -16,8 +16,9 @@ read the same at base and head, so any of them prints NOT COUNTED and fails the 
 ahead. The counters are read from the end of the line, so an exit message that holds `UNMODELED 0` can't stand
 in for them, and an EXIT line that doesn't end in them doesn't count either.
 
-POSIX only: each run gets its own session, and a timeout, Ctrl-C or SIGTERM kills that session whole
-(`os.killpg`), with any process the fetcher started.
+POSIX only: each run gets its own session, and a timeout, Ctrl-C, SIGTERM or a closed terminal (SIGHUP) kills
+that session whole (`os.killpg`), with any process the fetcher started. A signal ignored when the check starts
+(SIGHUP under `nohup`) stays ignored.
 
 Usage: python tools/evidence_diff.py --base origin/main datadog/agent_hosts datadog/containers
        python tools/evidence_diff.py --base origin/main --scenario happy --scenario list_403 azure/disk_encryption_status
@@ -226,7 +227,7 @@ def run(tree: Path, fetcher: str, scenario: str) -> Tuple[str, Optional[Any], Op
                               start_new_session=True) as proc:
             try:
                 stdout, stderr = proc.communicate(timeout=TIMEOUT)
-            except BaseException as exc:  # a timeout, or Ctrl-C or SIGTERM on the check, which the session doesn't get
+            except BaseException as exc:  # a timeout, or a signal to the check (see exit_on_signals) the session doesn't get
                 with contextlib.suppress(ProcessLookupError, PermissionError):  # the group may be gone already
                     os.killpg(proc.pid, signal.SIGKILL)  # the whole session: a process the fetcher started too
                 proc.wait()
@@ -244,9 +245,13 @@ def run(tree: Path, fetcher: str, scenario: str) -> Tuple[str, Optional[Any], Op
         return tail, evidence, status
 
 
-def exit_on_sigterm() -> None:
-    """A SIGTERM raises SystemExit, as Ctrl-C raises KeyboardInterrupt, so run() stops the run's session on the way out."""
-    signal.signal(signal.SIGTERM, lambda signum, frame: sys.exit(128 + signum))
+def exit_on_signals() -> None:
+    """SIGTERM and SIGHUP (a closed terminal) raise SystemExit, as Ctrl-C raises KeyboardInterrupt, so run() stops the
+    run's session on the way out. One already ignored when the check starts (`nohup`) stays ignored, as Python leaves
+    an ignored SIGINT."""
+    for sig in (signal.SIGTERM, signal.SIGHUP):
+        if signal.getsignal(sig) is not signal.SIG_IGN:
+            signal.signal(sig, lambda signum, frame: sys.exit(128 + signum))
 
 
 def main(argv: List[str]) -> int:
@@ -313,5 +318,5 @@ def compare(base: Tuple[str, Any, Any], head: Tuple[str, Any, Any]) -> List[str]
 
 
 if __name__ == "__main__":
-    exit_on_sigterm()
+    exit_on_signals()
     sys.exit(main(sys.argv[1:]))
