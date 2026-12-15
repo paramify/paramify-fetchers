@@ -21,10 +21,11 @@ UNKNOWN = "unknown"
 # Dirty files and local commits count only under these.
 CODE_PATHS = ("fetchers", "comparators", "framework")
 
-_PUBLIC_URL = re.compile(r"(?:^|[@/])github\.com[:/]paramify/paramify-fetchers(?:\.git)?/?$", re.IGNORECASE)
+_PUBLIC_URL = re.compile(r"(?:^|[@/])github\.com[:/]paramify/paramify-fetchers(?:\.git)?/?\Z", re.IGNORECASE)
 # Paramify's own forms only, so a tag a user made (v1.0.0-ourbuild) never reaches the evidence.
-_RELEASE_TAG = re.compile(r"^(?:paramify/)?(v\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)(?:\.\d+)?)?)$")
-_SHA = re.compile(r"^[0-9a-f]{40}$")
+# \Z, not $: $ also matches before a final newline, which a hand-set PARAMIFY_CODE_STAMP can carry.
+_RELEASE_TAG = re.compile(r"^(?:paramify/)?(v\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)(?:\.\d+)?)?)\Z")
+_SHA = re.compile(r"^[0-9a-f]{40}\Z")
 _TIMEOUT_SEC = 5
 
 
