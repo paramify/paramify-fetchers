@@ -90,6 +90,18 @@ schemas and the `paramify` CLI — not the internal code.
   the status is `error` instead of `partial_failure`. Containers is unchanged. The Datadog fake for
   `tools/evidence_diff.py` now serves these fetchers' endpoints and gains `first_page_no_records` and
   `later_page_no_records` scenarios.
+- **Datadog log archives 0.2.0, log indexes 0.3.0 and log pipelines 0.2.0 no longer read a response with no record
+  list as "none found".** Each makes one read. Log archives read a 200 body without `data` as no archives, log indexes
+  read a `{}` body as no indexes (another body without `indexes` failed with an unclear exception), and log pipelines
+  read a dict body with neither `data` nor `pipelines` as no pipelines: the run reported none found and exited 0. All
+  three now read the list with the shared `records_at`, so a missing or null list fails the run (`error`, exit 1) with
+  an `api_failures` entry that names the read; an empty list still means none. All three now read through the shared
+  `datadog_paging` request, so a failed read is coded as the paging fetchers' are (`auth_failed`, `not_authorized`,
+  `rate_limited`, `target_unreachable`), a 429 is retried up to 3 times, and every result carries
+  `metadata.partial_failure` and `metadata.api_failures`. A missing key is `bad_config`; it stopped the run with a
+  traceback and no evidence. All three also move onto `datadog_client` and the shared `fetchers/_lib/fetcher_run.py`,
+  and list their `Shared code:`. The Datadog fake for `tools/evidence_diff.py` now serves the log archives, indexes
+  and pipelines reads.
 
 ## [0.10.0-beta] - 2026-12-14
 ### Added

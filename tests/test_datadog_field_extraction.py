@@ -299,7 +299,7 @@ def test_enabled_archives_counts_working_states(monkeypatch):
         archive("a3", "FAILING", AZURE_DEST),
         archive("a4", "UNKNOWN", AZURE_DEST),
     ]}
-    monkeypatch.setattr(log_archives.requests, "get", lambda *a, **k: FakeResponse(body))
+    monkeypatch.setattr(log_archives.requests, "request", lambda *a, **k: FakeResponse(body))
     result = log_archives.get_log_archives()
     assert result["summary"]["enabled_archives"] == 2
     assert result["summary"]["archives_by_state"] == {
@@ -332,7 +332,7 @@ INDEXES = {"indexes": [
 
 
 def _run_indexes(monkeypatch) -> Dict[str, Any]:
-    monkeypatch.setattr(log_indexes.requests, "get", lambda *a, **k: FakeResponse(INDEXES))
+    monkeypatch.setattr(log_indexes.requests, "request", lambda *a, **k: FakeResponse(INDEXES))
     return log_indexes.get_log_indexes()
 
 

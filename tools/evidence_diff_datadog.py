@@ -5,8 +5,9 @@ No network and no credentials: requests.request and requests.get are replaced be
 fetcher runs. Covers /api/v1/hosts (start/count), /api/v2/containers (cursor), /api/v1/monitor
 (page/page_size), the page[number] lists (service definitions, security rules, suppressions), the
 incidents offset walk and each incident's timeline cells, the signals search (POST, cursor), and
-the single reads of the SIEM fetchers (notification rules, content pack states, webhooks); any
-other path raises AssertionError and is counted as UNMODELED in the run's last line. The golden check doesn't count a run with any, since a
+the single reads of the SIEM fetchers (notification rules, content pack states, webhooks) and the
+log configuration reads (archives, indexes, pipelines); any other path raises AssertionError and
+is counted as UNMODELED in the run's last line. The golden check doesn't count a run with any, since a
 fetcher's `except Exception` turns that AssertionError into an ordinary error. A 429 carries
 `X-RateLimit-Reset: 2`. time.sleep is replaced too, so a retry costs no time; the total wait
 is printed, not compared. `later_page_short` serves half of the hosts page at start=1000, with
@@ -75,6 +76,21 @@ INCIDENTS = [{"id": f"inc-{i}", "attributes": {"title": f"incident {i}", "create
 SIGNALS = [{"id": f"sig-{i}", "attributes": {"timestamp": "2026-12-01T00:00:00Z", "attributes": {
     "status": "high", "workflow": {"triage": {"state": "open"}, "rule": {"id": "r1", "name": "rule 1"}}}}}
     for i in range(250)]
+ARCHIVE_DESTINATIONS = [{"type": "s3", "bucket": "dd-archive", "path": "/logs"},
+                        {"type": "azure", "container": "dd-archive", "storage_account": "ddarchive", "path": "/logs"},
+                        {"type": "gcs", "bucket": "dd-archive-gcs", "path": "/logs"}]
+ARCHIVES = [{"type": "archives", "id": f"arch-{i}", "attributes": {
+    "name": f"archive {i}", "query": ["*", "source:cloudtrail"][i % 2], "include_tags": i % 2 == 0,
+    "state": ["WORKING", "WORKING_AUTH_LEGACY", "FAILING", "UNKNOWN"][i % 4],
+    "destination": ARCHIVE_DESTINATIONS[i % 3]}} for i in range(5)]
+LOG_INDEXES = [{"name": name, "filter": {"query": query}, "num_retention_days": days, "daily_limit": 300000000,
+                "is_rate_limited": False, "exclusion_filters": []}
+               for name, query, days in [("main", "*", 15), ("audit", "source:cloudtrail", 365), ("debug", "env:dev", 3)]]
+# The API's own keys (is_enabled, is_read_only), as Datadog's reference names them.
+PIPELINES = [{"id": f"pl-{i}", "type": "pipeline", "name": f"pipeline {i}", "is_enabled": i % 4 > 0,
+              "is_read_only": i % 5 == 0, "filter": {"query": f"source:app{i}"},
+              "processors": [{"type": "grok-parser", "name": "parse", "is_enabled": True}] * (i % 3)}
+             for i in range(8)]
 
 
 class Response:
@@ -182,6 +198,12 @@ def fake_datadog(scenario: str, calls: dict):
             return Response(200, CONTENT_PACKS)
         if path.startswith("/api/v1/integration/webhooks/configuration/webhooks/"):
             return Response(200, {"name": path.rsplit("/", 1)[1], "url": "https://hooks.example.invalid/soc"})
+        if path == "/api/v2/logs/config/archives":
+            return failure(0) or records(0, {"data": [] if empty else ARCHIVES})
+        if path == "/api/v1/logs/config/indexes":
+            return failure(0) or records(0, {"indexes": [] if empty else LOG_INDEXES}, "indexes")
+        if path == "/api/v1/logs/config/pipelines":
+            return failure(0) or records(0, [] if empty else PIPELINES, None)
         calls["unmodeled"] += 1
         raise AssertionError(f"the fake doesn't serve {method} {url}")
 
