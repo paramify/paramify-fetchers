@@ -12,6 +12,56 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`qualys_was_findings`: Qualys WAS findings for a vulnerability assessment.** Reads every Web Application
+  Scanning finding the API user can see with the Search Findings API (open statuses and `VULNERABILITY` by default)
+  and writes one JSON in that API's own `ServiceResponse` shape, sorted by finding id. The total must match the count
+  API and each page its own count; a short, failed or stalled read writes no file, and an empty read fails as
+  `bad_config` unless `allow_empty` is set. Its `pipeline:` block names `webApp.id` as the asset ID (scheme
+  `qualys-webapp-id`). The platform host limits do not apply to web apps, so the run fails when one is set.
+- **`tools/evidence_diff.py` has a fake for Okta.** `tools/evidence_diff_okta.py` serves the paths
+  `okta/passwordless_authentication` reads and lists its scenarios, so a change to that fetcher can be checked with
+  `python tools/evidence_diff.py --base origin/main okta/passwordless_authentication`. No request leaves the machine.
+
+### Changed
+
+- **`okta_passwordless_authentication` 0.3.0 reads active users' factors with a small worker pool.** Up to
+  `factor_read_workers` reads run at once (default 4, 1 to 16; `OKTA_FACTOR_READ_WORKERS` when run directly), so a
+  large tenant can finish inside the factor read budget. The reads share one rate limiter. A 429 still gets one retry
+  after `Retry-After` or `X-Rate-Limit-Reset`, but every read waits out that pause, not only the one that got the 429,
+  and the reads resume one at a time at the window's pace rather than all at once. When `X-Rate-Limit-Remaining` runs
+  low, the calls left are spread until the window resets. The evidence lists the same users in the same order as a
+  one-at-a-time run, and failed reads appear in `metadata.api_failures` in user order. The factor read budget,
+  `TimeBudgetExceeded`, `null` counts for unread or failed reads, and a 403 failing the run are unchanged: a read
+  is dispatched only inside the budget, and reads already dispatched finish, so the users read are always the first
+  ones. A worker count outside 1 to 16 stops the run before any call. Other Okta reads are unchanged.
+
+### Fixed
+
+- **`tools/failure_lint.py` no longer takes reading an exception named `error` for recording it.** A call records on a
+  ledger only when it is made on a name or attribute chain, keys allowed, whose last part is named for failures or
+  errors (`api_failures.append`, `self.failures[url].append`). An assignment records only when the attribute, the
+  string key or the ledger it writes to is named for one (`records.error = e`, `result["partial_failure"] = True`,
+  `self.errors[url] = msg`); what a key reads no longer counts. Neither counts when it starts at the handler's own
+  exception. A handler bound `as error` that only reads it (`error.response.json()`, `str(error).lower()`,
+  `cache[str(error)] = None`) and then returns nothing is now flagged, as it already was when bound `as e`. The
+  baseline is unchanged.
+
+- **Datadog APM services 0.2.0, incidents list 0.3.0, incident timelines 0.3.0, infrastructure agent checks 0.3.0,
+  monitors list 0.2.0, SIEM configuration 0.3.0, SIEM detection rules 0.3.0 and SIEM signals 0.3.0 no longer read a
+  response with no record list as "none found".** A 200 page whose list was missing or null (no `data` or
+  `host_list`, `"data": null`, or a null monitors body) read as an empty page, so the run reported none found with
+  counts of 0 and exited 0. An empty list still means none. A missing list is now a failed page: on the first page the
+  run fails (`error`, exit 1); on a later page it is `partial_failure` (exit 1), keeps the records read and nulls the
+  summary counts. The `api_failures` entry says `no list at data: the key is missing or null`. SIEM configuration's
+  notification rules read fails the same way, and an incident timeline read without its list leaves that incident's
+  timeline null and the run `partial_failure`. The shared `datadog_paging` checks the list on every walk: `records_at`
+  replaces `_records_at`, and `paginate_offset` drops `require_records_key`, which only agent hosts passed: agent
+  hosts 0.3.1 drops that argument (patch: its evidence is unchanged). Containers is unchanged. The Datadog fake for `tools/evidence_diff.py` now serves these eight
+  fetchers' endpoints and gains `first_page_no_records` and `later_page_no_records` scenarios.
+
+## [0.10.0-beta] - 2026-12-14
+### Added
+
 - **`tools/evidence_diff.py` shows whether a change alters a fetcher's evidence.** It runs each fetcher twice, as it is
   at a base git ref and as it is in the working tree, against the same fake API in each scenario, and prints what
   changed in the evidence, the exit code and the status file. A refactor should print no change; a fix should print
@@ -35,27 +85,6 @@ schemas and the `paramify` CLI — not the internal code.
   as done or empty; `tests/test_failure_lint.py` fails on a new one, and the handlers that predate it are in
   `tests/failure_lint_baseline.txt`. The authoring guide and the contract guide describe both.
 - **`servicenow_rro` 0.1.0** fetches RRO recovery targets (`/targets`) and RTO/RPO review records (`/reviews`) from a ServiceNow scripted REST API in a single run and writes both responses as one combined JSON artifact (`EVD-SERVICENOW-RRO`). Maps to `KSI-RPL-RRO` and `KSI-RPL-TRC`.
-
-### Changed
-
-- **Datadog agent hosts 0.2.1, containers 0.2.1 and monitors list 0.1.2 run through the shared
-  `fetchers/_lib/fetcher_run.py`.** Their evidence, exit codes and status files are unchanged. Two things around them
-  change: an unknown `LOG_LEVEL` falls back to INFO instead of stopping the run before it writes evidence, and a
-  `LOG_LEVEL` set in `.env` now applies. A fault inside the fetcher, which used to stop it with a traceback and no
-  evidence, now writes error evidence with code `internal_error` and only the exception's type (for example
-  `KeyError (see the run log)`); the exception's text and the traceback go only to the run log. Each evidence set's
-  instructions list the shared code the fetcher runs, under `Shared code:`.
-
-- **`paramify issues upload` waits on every assessment's job at once.** Reports for every assessment are sent and their
-  processing jobs queued first, then all the jobs are polled together. A run that sends to several assessments waits as
-  long as its slowest job instead of the sum of them, and the next assessment's reports no longer wait on the previous
-  job. Each job's outcome is still written to `_intake_log.json` as soon as it settles, and `--wait-timeout` still
-  applies to each job: its clock starts once the job leaves the server's queue or every job before it has settled, so
-  a job is not timed out for waiting behind another of the run's jobs. A process reply with no job id is now recorded
-  as a failed job. Job status lines now follow all the upload lines instead of each assessment's own.
-
-### Added
-
 - **A fanout fetcher can give each target its own evidence set.** In `fetcher.yaml`, a `{field}` placeholder in
   `evidence_set.reference_id` (and in `name`) takes that target field's value: `EVD-SERVICENOW-{name}` is
   `EVD-SERVICENOW-PRIORITY-CASES` for the target named `priority cases`. `{a|b}` takes the first field with a
@@ -70,15 +99,11 @@ schemas and the `paramify` CLI — not the internal code.
   uses the same engine and failure codes as `servicenow_cases` and `servicenow_changes`. A target named `cases` or
   `changes` uses the same evidence set as those fetchers.
 - **`aws_s3_public_access_block` 0.1.0 (beta) reads account and bucket Block Public Access.** A bucket with no configuration is counted apart from one whose flags are set to false. A bucket with no policy is not public. A policy that could not be read is unknown, and a named public bucket can be recorded as an explicit exception.
-
 - **`aws_eks_addon_currency`, `aws_eks_cluster_version_support`, `aws_eks_node_ami_currency`, and `aws_eks_update_events` 0.1.0 (beta) read how current the clusters are.** Addon currency compares each add-on to the cluster's default version. Cluster version support reads the end of standard support. Node AMI currency reads how far each node group's AMI is behind the recommended release. Update events lists recent cluster update activity. A timestamp from the AWS CLI is read with its local offset, so a date is not treated as missing.
-
 - **`aws_rds_auto_minor_upgrade` 0.1.0 (beta), `aws_rds_engine_version_history`, and `aws_rds_pending_maintenance` read how current the databases are.** Auto minor upgrade reports whether each instance and cluster has it enabled. Engine version history reads the last upgrade from CloudTrail. Pending maintenance counts how many minor versions behind each database is. A timestamp from the AWS CLI is read with its local offset, so a date is not treated as missing.
-
 - **`aws_report_render_failed` in `fetchers/aws/_shared/aws.sh`.** An AWS fetcher that renders its evidence to a
   temp file calls it when jq fails. It reports `internal_error` against the fetcher, so a fetcher never types the
   code. The AWS fetcher count check is now a minimum (at least 88), so a new fetcher no longer edits it.
-
 - **`servicenow_cmdb_summary` 0.1.0 and two validators on it.** The fetcher pulls a CMDB group CI count summary
   from a ServiceNow Paramify Evidence Scripted REST endpoint and writes the JSON response as evidence: the group,
   its total CI count, whether the group membership read was partial, and the count per CI class. The full endpoint
@@ -112,9 +137,60 @@ schemas and the `paramify` CLI — not the internal code.
   the evidence with `metadata.partial_failure: true` and `metadata.api_failures[]`.
   S3 paths are supplied via `AOAG_S3_PATHS` (comma-separated `s3://` URIs). Maps to
   `KSI-CNA-OFA`.
+- **`aws_iam_role_detail` 0.1.0: one named IAM role in depth.** Reads a single role named by the manifest target
+  (bare role name or full role ARN) and records its creation date, last activity, ARN, maximum session duration,
+  trust policy, permissions boundary and tags, with every attached managed policy and inline policy resolved down to
+  its permission statements. It is the one AWS fetcher whose target names a resource rather than a scope: the role is
+  part of the output filename, so several roles in one account do not overwrite each other. A role the account does
+  not hold fails as `bad_config`, not as a flaky API, so the operator fixes the target rather than retrying. An empty
+  policy list means the role carries none; a null list means the call that would have filled it failed, and the run is
+  marked failed — least privilege is never inferred from a read that did not answer. Eight validators ship with it
+  (`validators/aws/iam_role_*`), covering wildcard trust principals, admin-equivalent grants, external-id confused
+  deputy protection, unresolved policy documents and 90-day role usage.
+- **`aws_lambda_scheduled_cleanup` 0.1.0 shows that a scheduled inactive-account cleanup exists.** It reads the
+  EventBridge rule named by `LAMBDA_CLEANUP_RULE_NAME` (its schedule, enabled state and Lambda targets) and the
+  configuration of the function named by `LAMBDA_CLEANUP_FUNCTION_NAME`. Set both names for your account. Maps to
+  `KSI-IAM-AAM` (`EVD-AWS-LAMBDA-SCHEDULED-CLEANUP`).
+- **`aws_securityhub_fsbp_findings` 0.1.0 counts Security Hub FSBP findings at CRITICAL and HIGH severity.** It
+  gives the PASSED and FAILED counts for each severity and the controls that fail most. Suppressed and resolved
+  findings are left out. When Security Hub is not enabled in the region, `hub_enabled` is false and every count is
+  zero. Maps to `KSI-MLA-OSM` and `KSI-CNA-IBP` (`EVD-SECURITYHUB-FSBP-FINDINGS`).
+- **`aws_transit_gateway_routes` 0.1.0 lists Transit Gateways and their route tables.** For each table it records
+  the route count, the static and propagated routes, and the blackhole routes. A table with more than 1000 routes
+  sets `routes_truncated` and marks the run `partial_failure`. Maps to `KSI-CNA-RNT` and `KSI-CNA-ULN`
+  (`EVD-AWS-TGW-ROUTES`).
+- **`aws_s3_ecr_integrity` 0.1.0 checks image and object integrity settings.** For ECR repositories it reads
+  SHA-256 image digests and tag immutability. For S3 buckets it reads versioning, Object Lock and event
+  notifications. Maps to `KSI-SVC-VRI` (`EVD-S3-ECR-INTEGRITY`).
+- **`fedramp_marketplace_service_filter` 0.1.0 gives the FedRAMP status of the services you name.**
+  `FEDRAMP_SERVICES` is a comma-separated list of name parts, such as `CrowdStrike, Tenable, Okta`. Each part is
+  matched, case ignored, against product, company and service offering names. Each match records its certification
+  state, class, impact level and latest status change; a part with no match has `match_count: 0`. It reads FedRAMP's
+  public marketplace data and needs no credentials. Maps to `KSI-SCR-MIT` and `KSI-SCR-MON`
+  (`EVD-FEDRAMP-SERVICE-FILTER`).
+- **`istio_encryption_coverage` 0.1.0 (beta) checks Istio encryption and workload enrollment.** It keeps the raw
+  workload enrollment and port policy findings, and applies exact exceptions from `ISTIO_COVERAGE_EXCEPTIONS`
+  (workload and port entries, each with an optional reason). A workload exception applies only when the mesh and
+  namespace defaults are STRICT and the Kubernetes controller UIDs are current. The summary follows the raw
+  assessment, so a text validator can tell it apart from fields of the same name in nested configuration. Maps to
+  `KSI-SVC-SIN` (`EVD-ISTIO-ENCRYPTION-COVERAGE`).
 
 ### Changed
 
+- **Datadog agent hosts 0.2.1, containers 0.2.1 and monitors list 0.1.2 run through the shared
+  `fetchers/_lib/fetcher_run.py`.** Their evidence, exit codes and status files are unchanged. Two things around them
+  change: an unknown `LOG_LEVEL` falls back to INFO instead of stopping the run before it writes evidence, and a
+  `LOG_LEVEL` set in `.env` now applies. A fault inside the fetcher, which used to stop it with a traceback and no
+  evidence, now writes error evidence with code `internal_error` and only the exception's type (for example
+  `KeyError (see the run log)`); the exception's text and the traceback go only to the run log. Each evidence set's
+  instructions list the shared code the fetcher runs, under `Shared code:`.
+- **`paramify issues upload` waits on every assessment's job at once.** Reports for every assessment are sent and their
+  processing jobs queued first, then all the jobs are polled together. A run that sends to several assessments waits as
+  long as its slowest job instead of the sum of them, and the next assessment's reports no longer wait on the previous
+  job. Each job's outcome is still written to `_intake_log.json` as soon as it settles, and `--wait-timeout` still
+  applies to each job: its clock starts once the job leaves the server's queue or every job before it has settled, so
+  a job is not timed out for waiting behind another of the run's jobs. A process reply with no job id is now recorded
+  as a failed job. Job status lines now follow all the upload lines instead of each assessment's own.
 - **`tenable_vuln_scan_csv` 0.2.0 keeps every field of the `.nessus` file.** The 25 columns keep their names, order
   and values. After them, the CSV has a column for each other `ReportItem` attribute and child element and each host
   property, for example `exploit_available`, `plugin_publication_date`, `cvss3_vector`, `xref`, `plugin_family`,
@@ -125,13 +201,27 @@ schemas and the `paramify` CLI — not the internal code.
   entries) can give a CSV several times its old size, and a scan that fit the 512 MB upload limit at 0.1.0 can exceed
   it. The fetcher now stops once the CSV passes that limit, writes no report and fails with `bad_config`; split such a
   scan in Tenable.
+- **Every evidence set's `Script:` line now links to the fetcher on GitHub.** `instructions` used to open with
+  the entry's path under `fetchers/` (`Script: wiz/inventory/fetcher.py`). It now opens with the entry's URL
+  (`Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/wiz/inventory/fetcher.py`), so a
+  reader of the evidence set in Paramify can open the code that produced the evidence. Comparators link under
+  `comparators/`. The uploader sends `instructions` only when it creates an evidence set, so sets that already
+  exist in Paramify keep the text they were created with.
 
 ### Fixed
 
+- **`aws_cloudtrail_configuration` 0.1.1 reads trails whose home region is not the run's region.** `list-trails` returns the trails of every region, but the fetcher looked each one up by name, which finds a trail only in its home region. Such a trail failed with `TrailNotFoundException`, was left out of the evidence, and made the run a partial failure. The fetcher now looks up each trail by its ARN, which works from any region. The output does not change.
+- **The `Shared code:` test skips issue reports.** An issue report has no evidence set, so it has nowhere to list
+  its shared code, and a new one could not pass the test. Evidence fetchers are checked as before. The frozen baseline
+  shrinks by the 15 issue reports it held.
 - **`azure_asset_inventory` 0.1.1 reads Resource Graph once, even with a `tag:` pattern.** The resource scope's tag
   index now takes each resource's tags and region from the rows the inventory already read, instead of reading them
   again. A failed second read no longer fails the run and withholds the records. Scope results are unchanged. The
   shared tag index gains `TagIndex.seed` (and `ResourceScope.seed_tag_index`); no other fetcher uses it.
+- **`tools/evidence_diff.py` counts a run only when its output ends in the fake's `EXIT` line.** A fake that printed
+  a line and then died before `EXIT` (for example `installing fake`, then `ModuleNotFoundError`) read the same at base
+  and head, and counted as unchanged. It now prints `NOT COUNTED (... ended without an EXIT line)` and fails the check,
+  as a run with no output at all already did.
 - **Okta phishing-resistant MFA, passwordless authentication, non-user accounts, just-in-time authorization, least
   privilege, suspicious activity and automated account management 0.2.0: exit code may now be non-zero.** They share
   `okta_iam_core`, which read some of Okta's answers as "nothing found" and exited 0. A 403 now records a failed call,
@@ -164,18 +254,6 @@ schemas and the `paramify` CLI — not the internal code.
   phishing-resistant MFA, non-user accounts, just-in-time authorization and least privilege 0.1.0 → 0.2.0; passwordless
   authentication, suspicious activity and automated account management 0.1.1 → 0.2.0. `okta_authenticators` doesn't use
   `okta_iam_core` and is unchanged.
-- **Datadog APM services 0.2.0, incidents list 0.3.0, incident timelines 0.3.0, infrastructure agent checks 0.3.0,
-  monitors list 0.2.0, SIEM configuration 0.3.0, SIEM detection rules 0.3.0 and SIEM signals 0.3.0 no longer read a
-  response with no record list as "none found".** A 200 page whose list was missing or null (no `data` or
-  `host_list`, `"data": null`, or a null monitors body) read as an empty page, so the run reported none found with
-  counts of 0 and exited 0. An empty list still means none. A missing list is now a failed page: on the first page the
-  run fails (`error`, exit 1); on a later page it is `partial_failure` (exit 1), keeps the records read and nulls the
-  summary counts. The `api_failures` entry says `no list at data: the key is missing or null`. SIEM configuration's
-  notification rules read fails the same way, and an incident timeline read without its list leaves that incident's
-  timeline null and the run `partial_failure`. The shared `datadog_paging` checks the list on every walk: `records_at`
-  replaces `_records_at`, and `paginate_offset` drops `require_records_key`, which only agent hosts passed: agent
-  hosts 0.3.1 drops that argument (patch: its evidence is unchanged). Containers is unchanged. The Datadog fake for `tools/evidence_diff.py` now serves these eight
-  fetchers' endpoints and gains `first_page_no_records` and `later_page_no_records` scenarios.
 - **Datadog agent hosts 0.3.0 and infrastructure agent checks 0.2.0 check the host list against `total_matching`.**
   The hosts API reports on every page how many hosts match. A page that came back short with no error ended the walk,
   and the run read as complete (`success`, or `partial_or_empty`). Now a walk that ends with fewer hosts than the last
@@ -194,18 +272,32 @@ schemas and the `paramify` CLI — not the internal code.
   `metadata.partial_failure` and `metadata.api_failures`, like the other Datadog fetchers. Both page through the
   shared `datadog_paging` module, which also retries a 429. A rate-limited request is retried up to 3 times, waiting
   up to 60 seconds each time, so a run can now take a few minutes longer before it fails.
-
 - **`GET /stacks` unwraps `{"stacks": [...]}`.** Paramify now returns stacks inside an object. The client still treated the body as a bare list, so `paramify upload`, `paramify stacks`, and any TUI/CLI path that resolves a stack failed immediately with `string indices must be integers, not 'str'` before any file was sent. A bare list response still works.
-
 - **`gitlab_significant_change_notifications` 0.1.2 and `github_significant_change_notifications` 0.2.1 leave planned dates blank instead of failing the run.** `planAndTimeline.plannedStart` and `planAndTimeline.plannedCompletion` are still parsed when the merge request or pull request has them, and a template placeholder is still omitted. Their absence no longer makes the notification incomplete under SCN-CSO-INF and no longer fails the run. The other SCN-CSO-INF fields still do.
-
 - **Okta authenticators 0.1.1, passwordless authentication 0.1.1, suspicious activity 0.1.1, and automated account management 0.1.1** call the management API paths Okta documents. App sign-in policies come from each application's `accessPolicy` link and `GET /api/v1/policies?type=ACCESS_POLICY`, not `GET /api/v1/apps/{id}/policies`. Authenticator enrollment is `MFA_ENROLL`. ThreatInsight is `GET /api/v1/threats/configuration`. Workflows registered as event hooks are `GET /api/v1/eventHooks?category=FLOW`. Policy simulation sends `appInstance` and `policyContext`. An app with no sign-in policy is no longer a failed run. Phishing-resistant enrollment is read from the policy's `settings.authenticators`, where Okta puts `webauthn` and `security_key`.
-
 - **Azure Monitor alert rules 0.5.2 and Activity Log Alerts 0.6.1** read a list page that omits its `value`
   array, or returns a null or non-array `value`, as a failed read, on the first page or a later one. Processing
   rules then report unknown suppression; the alert rule lists (alert rules only) and the action group list (both
   fetchers) are reported as not read, and the run fails, instead of counting zero. A page with an empty `value`
   array still counts as zero.
+
+- **The 28 Azure fetchers on `azure_rest.run_subscription` write evidence when `AZURE_TARGET_SUBSCRIPTION_ONLY` is
+  bad.** A value other than `true` or `false` (`yes`, `1`, an empty value), or `true` without `AZURE_SUBSCRIPTION_ID`,
+  ended the run with a traceback and no evidence file. The run now reads nothing, not even the ambient subscription
+  list, and writes the evidence file with empty `results` and `summary` and one `api_failures` entry, operation
+  `config AZURE_TARGET_SUBSCRIPTION_ONLY`. It exits 1 with code `bad_config`. A value set only in a `.env` file is
+  now checked too, and `true` there adds `results.read_scope` as it does from the environment. Good values collect
+  as before. Each goes up a patch version: `azure_aks_workload_security` 0.2.1, `azure_backup_vault_protection`
+  0.2.1, `azure_bastion_configuration` 0.3.1, `azure_endpoint_availability` 0.3.1, `azure_entra_dormant_identities`
+  0.3.1, `azure_entra_emergency_accounts` 0.2.1, `azure_entra_sign_in_logs` 0.4.1, `azure_firewall_configuration`
+  0.2.1, `azure_flexible_server_backups` 0.2.1, `azure_log_analytics_deletion_rights` 0.3.1,
+  `azure_log_analytics_query_audit` 0.3.1, `azure_log_storage_immutability` 0.3.1, `azure_monitor_fired_alerts`
+  0.3.1, `azure_network_traffic_activity` 0.1.1, `azure_pim_activations` 0.1.1, `azure_resource_locks` 0.2.1,
+  `azure_security_spend` 0.1.1, `azure_sentinel_analytics_rules` 0.6.1, `azure_sentinel_automation_rules` 0.3.1,
+  `azure_sentinel_data_sources` 0.5.1, `azure_sentinel_incidents` 0.4.2, `azure_sentinel_playbooks` 0.3.1,
+  `azure_service_availability` 0.2.1, `azure_service_health_advisories` 0.2.1, `azure_service_log_records` 0.3.1,
+  `azure_velero_backups` 0.3.1, `azure_waf_ddos_activity` 0.2.1 and `azure_zone_redundancy` 0.2.1. The Azure fake
+  (`tools/evidence_diff_azure.py`) gains the scenario `read_scope_no_subscription`.
 
 ## [0.9.0-beta] - 2026-12-04
 ### Breaking
@@ -216,13 +308,6 @@ schemas and the `paramify` CLI — not the internal code.
   error names `api_base_url`.
 
 ### Changed
-
-- **Every evidence set's `Script:` line now links to the fetcher on GitHub.** `instructions` used to open with
-  the entry's path under `fetchers/` (`Script: wiz/inventory/fetcher.py`). It now opens with the entry's URL
-  (`Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/wiz/inventory/fetcher.py`), so a
-  reader of the evidence set in Paramify can open the code that produced the evidence. Comparators link under
-  `comparators/`. The uploader sends `instructions` only when it creates an evidence set, so sets that already
-  exist in Paramify keep the text they were created with.
 
 - **`tenable_vuln_scan` 0.3.0: run selection by day, export polling and TLS settings.** `history_today_only`
   (`TENABLE_HISTORY_TODAY_ONLY`) fails the run when no completed run ended today in `time_zone`
@@ -247,19 +332,6 @@ schemas and the `paramify` CLI — not the internal code.
   every host.
 
 ### Added
-
-- **`aws_iam_role_detail` 0.1.0: one named IAM role in depth.** Reads a single role named by the manifest target
-  (bare role name or full role ARN) and records its creation date, last activity, ARN, maximum session duration,
-  trust policy, permissions boundary and tags, with every attached managed policy and inline policy resolved down to
-  its permission statements. It is the one AWS fetcher whose target names a resource rather than a scope: the role is
-  part of the output filename, so several roles in one account do not overwrite each other. A role the account does
-  not hold fails as `bad_config`, not as a flaky API, so the operator fixes the target rather than retrying. An empty
-  policy list means the role carries none; a null list means the call that would have filled it failed, and the run is
-  marked failed — least privilege is never inferred from a read that did not answer. Eight validators ship with it
-  (`validators/aws/iam_role_*`), covering wildcard trust principals, admin-equivalent grants, external-id confused
-  deputy protection, unresolved policy documents and 90-day role usage.
-- **Istio encryption coverage with deployment-supplied exceptions.** Preserve raw workload enrollment
-  and port policy observations and evaluate exact, optional exceptions supplied by the deployment owner.
 - **Pattern lists and target fields take `${env:VAR}`, so a manifest can name no resource.** Values that identify
   an environment, such as subscription ids, resource groups and tags, can live in `.env`, and the manifest is safe
   to publish.
@@ -458,9 +530,6 @@ schemas and the `paramify` CLI — not the internal code.
   0.8.0; `azure_front_door_origins` 0.8.3 → 0.9.0.
 
 ### Fixed
-- **Istio encryption coverage** requires a STRICT mesh default and current Kubernetes controller
-  UIDs before approving workload exceptions. The collection summary follows the raw assessment so
-  text Validators can distinguish it from similarly named fields in nested configuration.
 
 - **Azure Monitor alert rules 0.5.1.** Always attempt the processing-rule read. The artifact still reports provider registration. A refused list leaves suppression unknown instead of treating the list as empty.
 - **Sentinel incident completeness** (`azure_sentinel_incidents` 0.4.1) compares ARM and Log Analytics incident IDs
@@ -7279,7 +7348,8 @@ change before 1.0 (see [`docs/versioning.md`](https://github.com/paramify/parami
 - TUI restyled — border titles, status pills, denser controls, and hatched empty
   states.
 
-[Unreleased]: https://github.com/paramify/paramify-fetchers/compare/v0.9.0-beta...HEAD
+[Unreleased]: https://github.com/paramify/paramify-fetchers/compare/v0.10.0-beta...HEAD
+[0.10.0-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.9.0-beta...v0.10.0-beta
 [0.9.0-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.8.0-beta...v0.9.0-beta
 [0.8.0-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.7.0-beta...v0.8.0-beta
 [0.7.0-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.6.0-beta...v0.7.0-beta

@@ -1,5 +1,5 @@
 name: azure_backup_vault_protection
-version: 0.2.0
+version: 0.2.1
 description: >-
   Shows whether each Backup vault's backup instances have a recent recovery point, how long each policy keeps backups, and whether the vault has soft delete, immutability and geo-redundant storage.
 category: azure
