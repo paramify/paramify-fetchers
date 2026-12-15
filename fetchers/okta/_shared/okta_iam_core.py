@@ -294,6 +294,8 @@ class PastBudget(Exception):
 class _Unpaced:
     """The rate gate outside the factor-read pool: send at once, and wait out a 429 alone."""
 
+    deadline = math.inf
+
     @staticmethod
     def send(send: Callable[[], requests.Response]) -> requests.Response:
         return send()
@@ -344,9 +346,11 @@ class RateGate:
         return response
 
     def until_retry(self, wait: float) -> float:
-        """Seconds until a read that waits `wait` after its 429 may retry: longer while another read's hold runs."""
+        """Seconds until a read that waits `wait` after its 429 may retry: longer while another read's hold runs, or
+        while reads queued behind it hold the next slots."""
         with self._lock:
-            return max(wait, self._held_until - time.monotonic())
+            now = time.monotonic()
+            return max(wait, self._held_until - now, self._next - now)
 
     def back_off(self, wait: float) -> None:
         """Hold every worker's next request, this one's retry included, for `wait` seconds."""
@@ -594,7 +598,12 @@ class OktaAPIClient:
             if response.status_code != 429:
                 break
             wait = rate_limit_wait(response)
-            print(f"    ⚠️ Rate limited on {endpoint}, retrying in {gate.until_retry(wait):.0f}s")
+            retry_in = gate.until_retry(wait)
+            if time.monotonic() + retry_in > gate.deadline:
+                print(f"    ⚠️ Rate limited on {endpoint}; its retry would come after the factor read budget, "
+                      f"so it's skipped")
+            else:
+                print(f"    ⚠️ Rate limited on {endpoint}, retrying in {retry_in:.0f}s")
             gate.back_off(wait)
             response = gate.send(send)
         return response
@@ -1312,8 +1321,9 @@ class OktaIAMEvidenceFetcher:
                 provider = factor.get("provider", "")
                 
                 if factor_type in ["webauthn", "u2f"] or provider == "FIDO":
-                    enrolled_factor_types.add("security_key")
-                    has_security_key = True
+                    if factor.get("status") == "ACTIVE":  # a key not yet activated can't be used to sign in
+                        enrolled_factor_types.add("security_key")
+                        has_security_key = True
                     user_factors.append({
                         "type": "security_key",
                         "factorType": factor_type,
@@ -1353,12 +1363,15 @@ class OktaIAMEvidenceFetcher:
 
         evidence["data"]["user_authentication_enrollments"] = user_enrollment_summary
         
-        # Enforced when a policy requires a key or every active user was read and has one; unknown if some weren't read.
+        # Enforced if a policy requires a key or every active user has one; "not enforced" needs every policy read.
         users_without_key = sum(1 for enrollment in user_enrollment_summary if enrollment["has_security_key"] is False)
-        if "security_key" in required_factors:
+        all_users_read = not (factors_failed or unread(active_users))
+        policies_failed = unread(access_policies, signon_policies,
+                                 *(policy.get("rules") for policy in access_policies + signon_policies))
+        if "security_key" in required_factors or (all_users_read and not users_without_key and active_users):
             security_key_enforced: Optional[bool] = True
-        elif users_without_key or not (factors_failed or unread(active_users)):
-            security_key_enforced = not users_without_key and len(active_users) > 0
+        elif (users_without_key or all_users_read) and not policies_failed:
+            security_key_enforced = False
         else:
             security_key_enforced = None
         
@@ -1672,7 +1685,7 @@ class OktaIAMEvidenceFetcher:
             "note": {
                 True: "Email and phone are default Okta 2FA methods available in the system. Security key (YubiKey 5 FIPS) is enforced as the required authentication method for application sign-on, as evidenced by 100% user enrollment.",
                 False: "Multiple authentication methods available. Review access policies to determine enforcement.",
-                None: "Security key enforcement couldn't be determined: no policy requires a security key, and a user or factor read failed, or the factor read budget ran out, before every active user was read.",
+                None: "Security key enforcement couldn't be determined: a policy, user or factor read failed, or the factor read budget ran out, so neither a policy requiring a security key nor a key for every active user could be confirmed, and neither ruled out.",
             }[security_key_enforced],
         }
 
