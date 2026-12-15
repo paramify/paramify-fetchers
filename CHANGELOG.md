@@ -86,12 +86,12 @@ schemas and the `paramify` CLI — not the internal code.
   details read is recorded against `/users/{id}`. The endpoint probe of the compatibility check and the parsing of dates
   that aren't ISO 8601 stay best-effort.
 - **The seven `okta_iam_core` fetchers report a setting they can't use as `bad_config`.** A bad `max_pages`
-  (`OKTA_MAX_PAGES`), or for passwordless authentication a bad `factor_read_workers` or
-  `factor_read_budget_seconds`, ended the run with a traceback and no status file. The run now stops before any call,
-  writes the status file with code `bad_config` and a message naming the setting and its variable, and exits 1. The
-  bounds are unchanged. Phishing-resistant MFA 0.3.1 and suspicious activity 0.3.1 change only in this. The Okta fake
-  for `tools/evidence_diff.py` runs its factor scenarios for non-user accounts too, with one service account's read
-  denied and another's rate limited.
+  (`OKTA_MAX_PAGES`), or for passwordless authentication a bad `factor_read_workers` or `factor_read_budget_seconds`,
+  ended the run with a traceback and no status file. The run now stops before any call, the compatibility check's
+  included, writes the status file with code `bad_config` and a message naming the setting and its variable, and
+  exits 1. The bounds are unchanged. Phishing-resistant MFA 0.3.1 and suspicious activity 0.3.1 change only in this.
+  The Okta fake for `tools/evidence_diff.py` runs its factor scenarios for non-user accounts too, with one service
+  account's read denied and another's rate limited.
 
 - **`okta_suspicious_activity_management` 0.3.0 no longer reads an unread mechanism or a failed list as "none".**
   When ThreatInsight, Behavior Detection or the `security.` System Log couldn't be read,

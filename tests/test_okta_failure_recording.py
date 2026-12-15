@@ -122,9 +122,9 @@ def okta(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     sleeps: list[float] = []
     monkeypatch.setattr(time, "sleep", sleeps.append)
 
-    def run(name: str):
+    def run(name: str, check: bool = False):
         entry = OKTA / name / "fetcher.py"
-        monkeypatch.setattr(sys, "argv", [str(entry), "--skip-check"])
+        monkeypatch.setattr(sys, "argv", [str(entry)] if check else [str(entry), "--skip-check"])
         spec = importlib.util.spec_from_file_location(f"okta_{name}_under_test", entry)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
@@ -801,7 +801,7 @@ def test_a_bad_okta_max_pages_is_bad_config_before_any_call(okta, monkeypatch, v
     fake, run, _ = okta
     monkeypatch.setenv("OKTA_MAX_PAGES", value)
 
-    code, evidence, status, _ = run(name)
+    code, evidence, status, _ = run(name, check=True)
 
     assert (code, evidence, status["code"]) == (1, None, "bad_config")
     assert status["error"].startswith("max_pages (OKTA_MAX_PAGES) must be")
@@ -876,7 +876,7 @@ def test_a_bad_factor_read_budget_is_bad_config_before_any_call(okta, monkeypatc
     fake, run, _ = okta
     monkeypatch.setenv("OKTA_FACTOR_READ_BUDGET_SECONDS", value)
 
-    code, evidence, status, _ = run("passwordless_authentication")
+    code, evidence, status, _ = run("passwordless_authentication", check=True)
 
     assert (code, evidence, status["code"]) == (1, None, "bad_config")
     assert status["error"].startswith("factor_read_budget_seconds (OKTA_FACTOR_READ_BUDGET_SECONDS) must be")
@@ -1332,7 +1332,7 @@ def test_a_bad_factor_read_workers_value_is_bad_config_before_any_call(okta, mon
     fake, run, _ = okta
     monkeypatch.setenv("OKTA_FACTOR_READ_WORKERS", value)
 
-    code, evidence, status, _ = run("passwordless_authentication")
+    code, evidence, status, _ = run("passwordless_authentication", check=True)
 
     assert (code, evidence, status["code"]) == (1, None, "bad_config")
     assert status["error"].startswith("factor_read_workers (OKTA_FACTOR_READ_WORKERS) must be")

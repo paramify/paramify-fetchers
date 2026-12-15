@@ -40,7 +40,7 @@ def main() -> int:
     output_dir.mkdir(parents=True, exist_ok=True)
 
     try:
-        fetcher = OktaIAMEvidenceFetcher(skip_compatibility_check=skip_check)
+        fetcher = OktaIAMEvidenceFetcher(skip_compatibility_check=skip_check, factor_reads=True)
         evidence = fetcher.collect_passwordless_authentication()
     except BadConfig as error:  # a setting it can't use: stop before any call
         report_failure(str(error), "bad_config")

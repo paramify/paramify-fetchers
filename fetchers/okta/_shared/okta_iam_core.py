@@ -220,6 +220,13 @@ def factor_read_workers_from_env() -> int:
     return workers
 
 
+def factor_read_settings_from_env() -> Tuple[int, int]:
+    """Passwordless authentication's factor-read settings: (budget in seconds, workers)."""
+    budget = whole_number_from_env("OKTA_FACTOR_READ_BUDGET_SECONDS", DEFAULT_FACTOR_READ_BUDGET,
+                                   "factor_read_budget_seconds")
+    return budget, factor_read_workers_from_env()
+
+
 class _Unread:
     """Marks what a read that recorded a failure returned: not the whole answer, so a count from it is unknown."""
 
@@ -1028,8 +1035,10 @@ class OktaIAMEvidenceFetcher:
     Organized by evidence set.
     """
 
-    def __init__(self, skip_compatibility_check: bool = False):
+    def __init__(self, skip_compatibility_check: bool = False, factor_reads: bool = False):
         self.client = OktaAPIClient()
+        # Passwordless's own settings, checked before the compatibility check makes any call
+        self.factor_read_settings = factor_read_settings_from_env() if factor_reads else None
         self.compatibility_results = None
         
         # Run compatibility check unless skipped
@@ -1223,9 +1232,7 @@ class OktaIAMEvidenceFetcher:
         FedRAMP re-keys its indicators, and this code should not have to follow.
         """
         print("\n📌 Passwordless Authentication")
-        factor_read_budget = whole_number_from_env("OKTA_FACTOR_READ_BUDGET_SECONDS", DEFAULT_FACTOR_READ_BUDGET,
-                                                   "factor_read_budget_seconds")
-        factor_read_workers = factor_read_workers_from_env()
+        factor_read_budget, factor_read_workers = self.factor_read_settings or factor_read_settings_from_env()
         started = time.monotonic()
         evidence = {
             "name": "Passwordless Authentication",
