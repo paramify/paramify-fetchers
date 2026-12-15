@@ -1,5 +1,5 @@
 name: azure_log_storage_immutability
-version: 0.3.1
+version: 0.3.2
 description: >-
   Shows whether the storage containers holding Azure Monitor logs are protected from change or deletion by a locked retention policy or a legal hold.
 category: azure

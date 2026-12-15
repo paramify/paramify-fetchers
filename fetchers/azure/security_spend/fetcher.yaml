@@ -1,5 +1,5 @@
 name: azure_security_spend
-version: 0.1.1
+version: 0.1.2
 status: beta
 description: >-
   Lists the resources carrying the tag that marks security resources and the actual monthly cost Cost Management returns for them.
