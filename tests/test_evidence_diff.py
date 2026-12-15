@@ -10,6 +10,7 @@ import importlib.util
 import os
 import signal
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -75,14 +76,14 @@ def test_diff_of_equal_values_is_empty():
 
 
 def test_compare_ignores_request_counts_and_waits():
-    base = ("EXIT 0 REQUESTS 4 WAITED 0s", {"n": 1}, None)
-    head = ("EXIT 0 REQUESTS 3 WAITED 2s", {"n": 1}, None)
+    base = ("EXIT 0 REQUESTS 4 WAITED 0s UNMODELED 0", {"n": 1}, None)
+    head = ("EXIT 0 REQUESTS 3 WAITED 2s UNMODELED 0", {"n": 1}, None)
     assert evidence_diff.compare(base, head) == []
 
 
 def test_compare_reports_exit_code_and_status_file():
-    base = ("EXIT 0 REQUESTS 1 WAITED 0s", {"n": 1}, None)
-    head = ("EXIT 1 REQUESTS 1 WAITED 0s", {"n": 1}, {"error": "boom", "code": "target_unreachable"})
+    base = ("EXIT 0 REQUESTS 1 WAITED 0s UNMODELED 0", {"n": 1}, None)
+    head = ("EXIT 1 REQUESTS 1 WAITED 0s UNMODELED 0", {"n": 1}, {"error": "boom", "code": "target_unreachable"})
     changes = evidence_diff.compare(base, head)
     assert changes[0] == "run: EXIT 0  ->  EXIT 1"
     assert changes[1].startswith("status file: None  ->  ")
@@ -95,16 +96,16 @@ def test_compare_reads_the_exit_up_to_the_counters_at_the_end():
 
 
 def test_compare_reports_a_fetcher_new_at_head():
-    head = ("EXIT 0 REQUESTS 1 WAITED 0s", {"n": 1}, None)
+    head = ("EXIT 0 REQUESTS 1 WAITED 0s UNMODELED 0", {"n": 1}, None)
     assert evidence_diff.compare((evidence_diff.ABSENT, None, None), head) == [
-        f"fetcher: {evidence_diff.ABSENT}  ->  EXIT 0 REQUESTS 1 WAITED 0s"]
+        f"fetcher: {evidence_diff.ABSENT}  ->  EXIT 0 REQUESTS 1 WAITED 0s UNMODELED 0"]
 
 
 @pytest.mark.parametrize("head_evidence, exit_code", [({"n": 1}, 0), ({"n": 2}, 1)])
 def test_main_exits_1_when_any_run_changed(monkeypatch, tmp_path, capsys, head_evidence, exit_code):
     monkeypatch.setattr(evidence_diff, "checkout", lambda ref, into: tmp_path)
     monkeypatch.setattr(evidence_diff, "run", lambda tree, fetcher, scenario: (
-        "EXIT 0 REQUESTS 1 WAITED 0s", {"n": 1} if tree == tmp_path else head_evidence, None))
+        "EXIT 0 REQUESTS 1 WAITED 0s UNMODELED 0", {"n": 1} if tree == tmp_path else head_evidence, None))
     assert evidence_diff.main(["--base", "HEAD", "datadog/monitors_list"]) == exit_code
     runs = len(fake.SCENARIOS)
     unchanged = runs if exit_code == 0 else 0
@@ -202,7 +203,11 @@ def test_evidence_files_finds_every_per_target_file(tmp_path):
 
 @pytest.mark.parametrize("tail, reason", [
     ("EXIT 0 REQUESTS 3 WAITED 0s UNMODELED 0", None),
-    ("EXIT 0 REQUESTS 3 WAITED 0s", None),
+    ("EXIT 0 REQUESTS 3 WAITED 0s", "ended without the fake's counters"),  # never "0 unserved"
+    ("EXIT 0", "ended without the fake's counters"),
+    ("EXIT 0 REQUESTS 1 WAITED 0s UNMODELED 2 trailing", "ended without the fake's counters"),
+    ("EXIT 0 REQUESTS 1 WAITED 0s UNMODELED 2  ", "ended without the fake's counters"),
+    ("EXIT 0 REQUESTS 1 WAITED 0s UNMODELED 0\n", "ended without the fake's counters"),
     ("EXIT 1 (traceback: ValueError) REQUESTS 1 WAITED 0s UNMODELED 0", None),
     (evidence_diff.ABSENT, None),
     ("REFUSED sandbox needs AZURE_CONFIG_DIR", "refused"),
@@ -573,6 +578,51 @@ def test_an_exit_message_cannot_hide_a_request_the_fake_does_not_serve(tmp_path)
     tail, _, _ = evidence_diff.run(tmp_path, "datadog/probe", "happy")
     assert tail == "EXIT 'note UNMODELED 0' REQUESTS 1 WAITED 0s UNMODELED 1"
     assert evidence_diff.not_run(tail) == "1 request(s) the fake doesn't serve"
+
+
+def test_a_fetchers_own_exit_line_without_the_counters_is_not_counted(tmp_path):
+    _probe(tmp_path, body="import os\nprint('EXIT 0', flush=True)\nos._exit(0)\n")
+    tail, _, _ = evidence_diff.run(tmp_path, "datadog/probe", "happy")
+    assert tail == "EXIT 0" and evidence_diff.not_run(tail) == "ended without the fake's counters"
+
+
+@pytest.mark.parametrize("sig", [signal.SIGINT, signal.SIGTERM], ids=["ctrl_c", "sigterm"])
+def test_stopping_the_check_stops_the_run_and_what_it_started(tmp_path, sig):
+    """The run's own session doesn't get the terminal's Ctrl-C, so run() kills it on the way out, as on a timeout."""
+    _probe(tmp_path)
+    fake_pid, child_pid = tmp_path / "fake.pid", tmp_path / "child.pid"
+    child = tmp_path / "child.py"
+    child.write_text("import os, pathlib, sys, time\npathlib.Path(sys.argv[1]).write_text(str(os.getpid()))\n"
+                     "time.sleep(60)\n")
+    parent = tmp_path / "fake_that_starts_a_process.py"
+    parent.write_text('SCENARIOS = ["hangs"]\nif __name__ == "__main__":\n    import os, pathlib, subprocess, sys, time\n'
+                      f'    pathlib.Path({str(fake_pid)!r}).write_text(str(os.getpid()))\n'
+                      f'    subprocess.Popen([sys.executable, "-I", {str(child)!r}, {str(child_pid)!r}])\n'
+                      '    time.sleep(60)\n')
+    check = tmp_path / "check.py"  # the golden check, as its __main__ sets it up, running one run
+    check.write_text("import importlib.util, pathlib, sys\n"
+                     f"spec = importlib.util.spec_from_file_location('evidence_diff', {str(TOOLS / 'evidence_diff.py')!r})\n"
+                     "ed = importlib.util.module_from_spec(spec)\nspec.loader.exec_module(ed)\ned.exit_on_sigterm()\n"
+                     f"ed.FAKES['datadog'] = ed.Fake(pathlib.Path({str(parent)!r}))\n"
+                     f"ed.run(pathlib.Path({str(tmp_path)!r}), 'datadog/probe', 'hangs')\n")
+    harness = subprocess.Popen([sys.executable, "-I", str(check)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    pids: list = []
+    try:
+        deadline = time.monotonic() + 30
+        while not (fake_pid.exists() and child_pid.exists()) and time.monotonic() < deadline:
+            time.sleep(0.05)
+        pids = [int(fake_pid.read_text()), int(child_pid.read_text())]
+        harness.send_signal(sig)
+        assert harness.wait(timeout=30) != 0
+        deadline = time.monotonic() + 10
+        while any(_alive(pid) for pid in pids) and time.monotonic() < deadline:
+            time.sleep(0.05)
+        assert not [pid for pid in pids if _alive(pid)], "the run outlived the check"
+    finally:
+        for pid in [harness.pid] + pids:
+            if _alive(pid):
+                os.kill(pid, signal.SIGKILL)
+        harness.wait()
 
 
 @pytest.mark.parametrize("category, scenario", [("datadog", "happy"), ("okta", "happy"), ("azure", "token_fails")])

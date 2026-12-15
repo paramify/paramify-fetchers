@@ -14,7 +14,10 @@ a request the fake doesn't serve (`UNMODELED n` in that line), a run that reache
 have (`NOT_REACHED`), more than one evidence file, and a fetcher missing at both refs (a mistyped name) each
 read the same at base and head, so any of them prints NOT COUNTED and fails the check. The other runs still go
 ahead. The counters are read from the end of the line, so an exit message that holds `UNMODELED 0` can't stand
-in for them.
+in for them, and an EXIT line that doesn't end in them doesn't count either.
+
+POSIX only: each run gets its own session, and a timeout, Ctrl-C or SIGTERM kills that session whole
+(`os.killpg`), with any process the fetcher started.
 
 Usage: python tools/evidence_diff.py --base origin/main datadog/agent_hosts datadog/containers
        python tools/evidence_diff.py --base origin/main --scenario happy --scenario list_403 azure/disk_encryption_status
@@ -83,9 +86,9 @@ class Fake:
 
 FAKES = {category: Fake(TOOLS / f"evidence_diff_{category}.py") for category in ("datadog", "azure", "okta")}
 ABSENT = "ABSENT (no fetcher.yaml)"
-# What a fake prints after the exit code, plus run()'s FILES. Every part is optional, so it always matches at the end.
-COUNTERS = re.compile(r"(?: REQUESTS (?P<REQUESTS>\d+) WAITED (?P<WAITED>\S+))?(?: UNMODELED (?P<UNMODELED>\d+))?"
-                      r"(?P<NOT_REACHED> NOT_REACHED)?(?: FILES (?P<FILES>\d+))?$")
+# What a fake prints after the exit code, then run()'s FILES, at the very end of the line.
+COUNTERS = re.compile(r" REQUESTS (?P<REQUESTS>\d+) WAITED (?P<WAITED>\S+) UNMODELED (?P<UNMODELED>\d+)"
+                      r"(?P<NOT_REACHED> NOT_REACHED)?(?: FILES (?P<FILES>\d+))?\Z")
 SHOWN = 10  # changes printed per run; the count covers all of them
 TIMEOUT = 120  # seconds a run may take
 
@@ -107,9 +110,11 @@ def evidence_files(out: Path, declared: str) -> List[Path]:
 
 
 def counters(tail: str) -> Tuple[str, Dict[str, str]]:
-    """A run's exit (`EXIT 0`) and the counters after it, read from the end of its last line."""
+    """A run's exit (`EXIT 0`) and the counters after it, read from the end of its last line; none when it doesn't
+    end in them."""
     found = COUNTERS.search(tail)
-    assert found is not None
+    if found is None:
+        return tail, {}
     return tail[:found.start()], {k: v for k, v in found.groupdict().items() if v is not None}
 
 
@@ -121,9 +126,13 @@ def not_run(tail: str) -> Optional[str]:
         return "crashed"
     if tail.startswith("TIMED OUT"):
         return "timed out"
-    if tail != ABSENT and not tail.startswith("EXIT "):
+    if tail == ABSENT:
+        return None
+    if not tail.startswith("EXIT "):
         return "ended without an EXIT line"
     found = counters(tail)[1]
+    if not found:
+        return "ended without the fake's counters"
     if "NOT_REACHED" in found:
         return "no request reached the fake"
     if int(found.get("UNMODELED", 0)):
@@ -217,10 +226,12 @@ def run(tree: Path, fetcher: str, scenario: str) -> Tuple[str, Optional[Any], Op
                               start_new_session=True) as proc:
             try:
                 stdout, stderr = proc.communicate(timeout=TIMEOUT)
-            except subprocess.TimeoutExpired:
+            except BaseException as exc:  # a timeout, or Ctrl-C or SIGTERM on the check, which the session doesn't get
                 with contextlib.suppress(ProcessLookupError, PermissionError):  # the group may be gone already
                     os.killpg(proc.pid, signal.SIGKILL)  # the whole session: a process the fetcher started too
                 proc.wait()
+                if not isinstance(exc, subprocess.TimeoutExpired):
+                    raise
                 return f"TIMED OUT (over {TIMEOUT:g}s)", None, None
         crash = (stderr.strip().splitlines() or ["?"])[-1]
         tail = stdout.strip().splitlines()[-1] if stdout.strip() else f"CRASHED ({crash})"
@@ -231,6 +242,11 @@ def run(tree: Path, fetcher: str, scenario: str) -> Tuple[str, Optional[Any], Op
         status_path = Path(out) / "status.json"
         status = json.loads(status_path.read_text()) if status_path.exists() else None
         return tail, evidence, status
+
+
+def exit_on_sigterm() -> None:
+    """A SIGTERM raises SystemExit, as Ctrl-C raises KeyboardInterrupt, so run() stops the run's session on the way out."""
+    signal.signal(signal.SIGTERM, lambda signum, frame: sys.exit(128 + signum))
 
 
 def main(argv: List[str]) -> int:
@@ -297,4 +313,5 @@ def compare(base: Tuple[str, Any, Any], head: Tuple[str, Any, Any]) -> List[str]
 
 
 if __name__ == "__main__":
+    exit_on_sigterm()
     sys.exit(main(sys.argv[1:]))
