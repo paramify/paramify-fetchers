@@ -7,6 +7,8 @@ the fake's scenarios and the NOT COUNTED rule, most of them with a stand-in for 
 from __future__ import annotations
 
 import importlib.util
+import os
+import signal
 import subprocess
 import time
 from pathlib import Path
@@ -513,7 +515,14 @@ def test_a_run_past_the_timeout_is_not_counted_and_the_others_still_run(monkeypa
     monkeypatch.setitem(evidence_diff.FAKES, "datadog", evidence_diff.Fake(hangs))
     monkeypatch.setattr(evidence_diff, "checkout", lambda ref, into: tmp_path)
     monkeypatch.setattr(evidence_diff, "REPO", tmp_path)
-    monkeypatch.setattr(evidence_diff, "TIMEOUT", 1)
+    monkeypatch.setattr(evidence_diff, "TIMEOUT", 60)
+    real_run = evidence_diff.run
+
+    def run(tree, fetcher, scenario):  # a short limit only where the run hangs anyway, so a slow machine can't flake it
+        monkeypatch.setattr(evidence_diff, "TIMEOUT", 1 if scenario == "hangs" else 60)
+        return real_run(tree, fetcher, scenario)
+
+    monkeypatch.setattr(evidence_diff, "run", run)
     assert evidence_diff.main(["--base", "HEAD", "datadog/probe"]) == 1
     out = capsys.readouterr().out
     assert ("## datadog/probe / hangs: NOT COUNTED (base timed out; head timed out)"
@@ -522,23 +531,40 @@ def test_a_run_past_the_timeout_is_not_counted_and_the_others_still_run(monkeypa
     assert "1 of 2 runs unchanged" in out and "1 not counted" in out
 
 
+def _alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    stat = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
+    return bool(stat) and not stat.startswith("Z")  # a zombie waiting to be reaped is dead
+
+
 def test_a_run_past_the_timeout_stops_the_processes_it_started(monkeypatch, tmp_path):
     """The whole process group is killed, not only the fake: a process the fetcher started can't outlive the run."""
     _probe(tmp_path)
-    started, alive, child = tmp_path / "started", tmp_path / "alive", tmp_path / "child.py"
-    child.write_text("import pathlib, sys, time\npathlib.Path(sys.argv[1]).touch()\ntime.sleep(1.5)\n"
-                     "pathlib.Path(sys.argv[2]).touch()\n")
+    pid_file = tmp_path / "child.pid"
+    child = tmp_path / "child.py"
+    child.write_text("import os, pathlib, sys, time\npathlib.Path(sys.argv[1]).write_text(str(os.getpid()))\n"
+                     "time.sleep(60)\n")
     parent = tmp_path / "fake_that_starts_a_process.py"
-    parent.write_text('SCENARIOS = ["hangs"]\nif __name__ == "__main__":\n    import subprocess, sys, time\n'
-                      f'    subprocess.Popen([sys.executable, "-I", {str(child)!r}, {str(started)!r}, {str(alive)!r}])\n'
+    parent.write_text('SCENARIOS = ["hangs"]\nif __name__ == "__main__":\n    import os, subprocess, sys, time\n'
+                      f'    subprocess.Popen([sys.executable, "-I", {str(child)!r}, {str(pid_file)!r}])\n'
+                      f'    while not os.path.exists({str(pid_file)!r}):\n        time.sleep(0.05)\n'
                       '    time.sleep(60)\n')
     monkeypatch.setitem(evidence_diff.FAKES, "datadog", evidence_diff.Fake(parent))
-    monkeypatch.setattr(evidence_diff, "TIMEOUT", 1)
-    began = time.monotonic()
-    assert evidence_diff.run(tmp_path, "datadog/probe", "hangs") == ("TIMED OUT (over 1s)", None, None)
-    assert started.exists()
-    time.sleep(max(0.0, began + 3 - time.monotonic()))  # past the child's 1.5 s, had it lived
-    assert not alive.exists()
+    monkeypatch.setattr(evidence_diff, "TIMEOUT", 5)  # room for two Python starts on a busy machine
+    assert evidence_diff.run(tmp_path, "datadog/probe", "hangs") == ("TIMED OUT (over 5s)", None, None)
+    assert pid_file.exists(), "the child never started inside the limit"
+    pid = int(pid_file.read_text())
+    try:
+        deadline = time.monotonic() + 10
+        while _alive(pid) and time.monotonic() < deadline:
+            time.sleep(0.05)
+        assert not _alive(pid)
+    finally:
+        if _alive(pid):
+            os.kill(pid, signal.SIGKILL)
 
 
 def test_an_exit_message_cannot_hide_a_request_the_fake_does_not_serve(tmp_path):
