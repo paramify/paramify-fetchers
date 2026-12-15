@@ -1167,6 +1167,13 @@ REQUIRED_SURFACE: list[tuple[str, str, str | None, list[Method], str]] = [
         ["list_properties_of_certificates", "get_certificate_policy"],
         "azure/key_vault_key_rotation — certificates and their auto-renew policy are data-plane only",
     ),
+    (
+        "azure.keyvault.secrets",
+        "SecretClient",
+        None,
+        ["list_properties_of_secrets"],
+        "azure/key_vault_key_rotation — secret names and dates when ARM answers ForbiddenByConnection",
+    ),
     # --- Log Analytics ---------------------------------------------------------
     (
         "azure.mgmt.loganalytics",

@@ -104,7 +104,7 @@ evidence_set:
   instructions: |
     Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/key_vault_key_rotation/fetcher.py
 
-    Access: Reader on the subscription. Optional: Key Vault Reader on each vault (RBAC vaults) or an access policy with key and certificate list and get (access-policy vaults); without it, that vault's certificates read not_authorized and key rotation comes from the management plane only. An access policy with certificate list but not get lists the certificates with their auto-renew unknown. A vault firewall or private endpoint that blocks the collector also answers 403, so that vault reads not_authorized and inaccessible even with the role in place.
+    Access: Reader on the subscription. Optional: Key Vault Reader on each vault (RBAC vaults) or an access policy with key and certificate list and get (access-policy vaults); without it, that vault's certificates read not_authorized and key rotation comes from the management plane only. An access policy with certificate list but not get lists the certificates with their auto-renew unknown. A vault firewall or private endpoint that blocks the collector also answers 403, so that vault reads not_authorized and inaccessible even with the role in place. When a vault's network rules refuse ARM's own key or secret list (ForbiddenByConnection), that vault's keys and secrets are listed on its data plane instead, which needs the data-plane role or access policy above (key and secret list and get) and a collector inside the vault's network.
 
     Commands Executed:
     - subscriptions.list() — picks a subscription when none is set
@@ -112,11 +112,12 @@ evidence_set:
     - vaults.list_by_subscription() — every key vault
     - keys.list() and keys.get() (per key) — keys, their dates and rotation policy
     - secrets.list() (per vault) — secret names and expiry dates, never values
+    - On ForbiddenByConnection from keys.list() or secrets.list() (the vault's network rules refusing ARM): that vault's keys come from KeyClient.list_properties_of_keys() below, and its secrets from SecretClient.list_properties_of_secrets() — names and dates, never a secret's value; if the data plane can't list them either, the run fails, so they read unknown rather than 0
     - KeyClient.list_properties_of_keys() and get_key_rotation_policy() (per vault, per key) — rotation policies on the data plane
     - CertificateClient.list_properties_of_certificates() and get_certificate_policy() (per vault, per certificate) — certificate expiry and renewal policy; certificates not yet issued (still pending) are not listed; on the list, a 401 or 403 is that vault's not_authorized answer and any other error fails the run; on a policy read, a 401, 403 or 404 leaves that one certificate with policy_readable false and auto_renew_enabled null, and any other error fails the run
     - certificates.list() (App Service) — App Service certificates, their expiry and source; a failure fails the run
 
-    Output: azure_key_vault_key_rotation_<subscription>.json — every key vault's keys with their rotation policies, secrets with their expiry, and certificates with their expiry and renewal policy, plus every App Service certificate with its expiry and where it comes from; no key material, secret value, certificate body or PFX password is read. Resources the resource_exclusions patterns take out are listed under excluded instead.
+    Output: azure_key_vault_key_rotation_<subscription>.json — every key vault's keys with their rotation policies, secrets with their expiry, and certificates with their expiry and renewal policy, plus every App Service certificate with its expiry and where it comes from. Each vault says whether ARM could list it (management_plane_status) and where its keys and secrets were listed from (keys_source, secrets_source: management_plane or data_plane); no key material, secret value, certificate body or PFX password is read. Resources the resource_exclusions patterns take out are listed under excluded instead.
 
     Summary fields:
 
@@ -125,6 +126,7 @@ evidence_set:
     - data_plane_accessible_vaults — Number of key vaults whose keys this credential could list on the data plane
     - data_plane_inaccessible_vaults — Number of key vaults whose data-plane key list answered this credential with an HTTP error (most often no role or access policy, or a vault firewall); a permission or network gap, not a failed run
     - rbac_authorization_vaults — Number of key vaults that use Azure RBAC rather than access policies for data-plane permissions
+    - management_plane_forbidden_by_connection_vaults — Number of key vaults whose network rules (a private endpoint or firewall) refused ARM's key or secret list (ForbiddenByConnection); each such vault's keys_source and secrets_source say which plane listed them instead
     - certificate_accessible_vaults — Number of key vaults whose certificates this credential could list
     - certificate_not_authorized_vaults — Number of key vaults that refused to list their certificates (HTTP 401 or 403, read as not_authorized); their certificates are unknown, not zero. Vaults whose certificate list failed, or that had no data-plane address, are in neither this count nor certificate_accessible_vaults
     - provider_registration_status — Whether Key Vault (Microsoft.KeyVault) is registered on the subscription: registered, not_registered or unknown
