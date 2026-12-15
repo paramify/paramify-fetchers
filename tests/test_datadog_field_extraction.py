@@ -3,7 +3,8 @@
 Each response below follows the example bodies and schemas in Datadog's API
 reference (docs.datadoghq.com/api/latest/...): incidents (Get a list of
 incidents, Create an incident for timeline cells), logs archives (Get all
-archives), logs indexes (Get all indexes), monitors (Get all monitor details),
+archives), logs indexes (Get all indexes), logs pipelines (Get all
+pipelines), monitors (Get all monitor details),
 security monitoring (List rules, Get a list of security signals). Values are
 synthetic.
 
@@ -41,6 +42,7 @@ incidents_list = _load("incidents_list")
 incident_timelines = _load("incident_timelines")
 log_archives = _load("log_archives")
 log_indexes = _load("log_indexes")
+log_pipelines = _load("log_pipelines")
 monitors_list = _load("monitors_list")
 siem_detection_rules = _load("siem_detection_rules")
 siem_signals = _load("siem_signals")
@@ -371,6 +373,50 @@ def test_audit_indexes_configured_but_none_found(monkeypatch):
     # Null, not 0: no index was checked.
     assert summary["audit_indexes_below_90_days"] is None
     assert summary["audit_indexes_not_found"] == ["nope"]
+
+
+# --- log_pipelines ---------------------------------------------------------
+
+
+def pipeline(pipeline_id: str, enabled: bool, read_only: bool, processors: int = 0) -> Dict[str, Any]:
+    """Shape of one item of the bare list from GET /api/v1/logs/config/pipelines."""
+    return {
+        "id": pipeline_id,
+        "type": "pipeline",
+        "name": f"pipeline-{pipeline_id}",
+        "is_enabled": enabled,
+        "is_read_only": read_only,
+        "filter": {"query": "source:nginx"},
+        "processors": [{"type": "grok-parser", "name": "parse", "is_enabled": True}] * processors,
+    }
+
+
+def test_pipeline_reads_is_enabled_and_is_read_only_snake_case():
+    record = log_pipelines.extract_pipeline_fields(pipeline("p1", enabled=True, read_only=True))
+    assert (record["isEnabled"], record["isReadOnly"]) == (True, True)
+    # A real False stays False, not null.
+    record = log_pipelines.extract_pipeline_fields(pipeline("p1", enabled=False, read_only=False))
+    assert (record["isEnabled"], record["isReadOnly"]) == (False, False)
+
+
+def test_pipeline_still_reads_camel_case_keys():
+    record = log_pipelines.extract_pipeline_fields({"id": "p1", "isEnabled": True, "isReadOnly": False})
+    assert (record["isEnabled"], record["isReadOnly"]) == (True, False)
+
+
+def test_pipelines_summary_counts_enabled_read_only_and_empty_disabled(monkeypatch):
+    body = [
+        pipeline("p1", enabled=True, read_only=False, processors=2),
+        pipeline("p2", enabled=True, read_only=True),
+        pipeline("p3", enabled=False, read_only=False),
+        pipeline("p4", enabled=False, read_only=False, processors=1),
+    ]
+    monkeypatch.setattr(log_pipelines.requests, "request", lambda *a, **k: FakeResponse(body))
+    summary = log_pipelines.get_log_pipelines()["summary"]
+    assert (summary["enabled_pipelines"], summary["disabled_pipelines"]) == (2, 2)
+    assert summary["read_only_pipelines"] == 1
+    assert summary["disabled_pipelines_with_zero_processors"] == 1
+    assert [p["isEnabled"] for p in summary["pipelines_summary"]] == [True, True, False, False]
 
 
 # --- monitors_list ---------------------------------------------------------

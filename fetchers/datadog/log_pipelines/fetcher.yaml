@@ -1,5 +1,5 @@
 name: datadog_log_pipelines
-version: 0.2.0
+version: 0.3.0
 description: Retrieves Datadog log processing pipeline configurations to prove defined event types are ingested and processed.
 category: datadog
 
