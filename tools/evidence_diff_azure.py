@@ -57,9 +57,6 @@ EXTRA_SCENARIOS = ["sandbox"]
 REQUIRED_ENV = ["AZURE_CONFIG_DIR", "AZURE_SUBSCRIPTION_ID"]
 PASS_ENV = REQUIRED_ENV + ["AZURE_RESOURCE_INCLUSIONS"]
 VOLATILE = {"datetime"}
-# The same calls tests/conftest.py's no_network refuses.
-REFUSED_LOOKUPS = ("getaddrinfo", "gethostbyname", "gethostbyname_ex")
-REFUSED_SOCKET_METHODS = ("connect", "connect_ex", "sendto", "sendmsg")
 
 SUB = "00000000-0000-4000-8000-000000000001"
 TENANT = "00000000-0000-4000-8000-0000000000aa"
@@ -296,6 +293,11 @@ def graph_transport(scenario: str, calls: Dict[str, int], patch: Any = setattr) 
 
     patch(httpx.AsyncHTTPTransport, "handle_async_request", handle_async)
     patch(httpx.HTTPTransport, "handle_request", lambda transport, request: answer(request))
+
+
+# The same calls tests/conftest.py's no_network refuses.
+REFUSED_LOOKUPS = ("getaddrinfo", "gethostbyname", "gethostbyname_ex")
+REFUSED_SOCKET_METHODS = ("connect", "connect_ex", "sendto", "sendmsg")
 
 
 def refuse_network(calls: Dict[str, int], patch: Any = setattr) -> None:
