@@ -86,6 +86,12 @@ def test_compare_reports_exit_code_and_status_file():
     assert changes[1].startswith("status file: None  ->  ")
 
 
+def test_compare_reads_the_exit_up_to_the_counters_at_the_end():
+    base = ("EXIT 'a REQUESTS b' REQUESTS 1 WAITED 0s UNMODELED 0", {"n": 1}, None)
+    head = ("EXIT 'a REQUESTS c' REQUESTS 2 WAITED 0s UNMODELED 0", {"n": 1}, None)
+    assert evidence_diff.compare(base, head) == ["run: EXIT 'a REQUESTS b'  ->  EXIT 'a REQUESTS c'"]
+
+
 def test_compare_reports_a_fetcher_new_at_head():
     head = ("EXIT 0 REQUESTS 1 WAITED 0s", {"n": 1}, None)
     assert evidence_diff.compare((evidence_diff.ABSENT, None, None), head) == [
@@ -203,6 +209,11 @@ def test_evidence_files_finds_every_per_target_file(tmp_path):
     ("CRASHED (ModuleNotFoundError: No module named 'azure')", "crashed"),
     ("TIMED OUT (over 120s)", "timed out"),
     ("EXIT 'bad\\nconfig' REQUESTS 0 WAITED 0s UNMODELED 0", None),
+    ("EXIT 'note UNMODELED 0' REQUESTS 1 WAITED 0s UNMODELED 1", "1 request(s) the fake doesn't serve"),
+    ("EXIT 'EXIT 0 REQUESTS 1 WAITED 0s UNMODELED 0' REQUESTS 1 WAITED 0s UNMODELED 1",
+     "1 request(s) the fake doesn't serve"),
+    ("EXIT 'no NOT_REACHED, FILES 2' REQUESTS 1 WAITED 0s UNMODELED 0", None),
+    ("EXIT 0 REQUESTS 0 WAITED 0s UNMODELED 0 NOT_REACHED FILES 2", "no request reached the fake"),
     ("installing fake", "ended without an EXIT line"),
     ("EXITED 0", "ended without an EXIT line"),
 ])
@@ -440,6 +451,8 @@ def test_run_reports_unmodeled_whether_or_not_the_fetcher_catches_it(tmp_path, b
     ("EXIT 0 REQUESTS 4 WAITED 0s UNMODELED 0", "EXIT 1 REQUESTS 4 WAITED 6s UNMODELED 0", "waited 0s -> 6s"),
     ("EXIT 0 REQUESTS 4 WAITED 0s UNMODELED 0", "EXIT 0 REQUESTS 4 WAITED 0s UNMODELED 0", None),
     (evidence_diff.ABSENT, "EXIT 0 REQUESTS 4 WAITED 0s UNMODELED 0", None),
+    ("EXIT 'REQUESTS 9' REQUESTS 4 WAITED 0s UNMODELED 0", "EXIT 'REQUESTS 9' REQUESTS 3 WAITED 0s UNMODELED 0",
+     "requests 4 -> 3"),
 ])
 def test_cost_names_the_requests_and_waits_that_moved(base, head, moved):
     assert evidence_diff.cost(base, head) == moved
@@ -526,6 +539,14 @@ def test_a_run_past_the_timeout_stops_the_processes_it_started(monkeypatch, tmp_
     assert started.exists()
     time.sleep(max(0.0, began + 3 - time.monotonic()))  # past the child's 1.5 s, had it lived
     assert not alive.exists()
+
+
+def test_an_exit_message_cannot_hide_a_request_the_fake_does_not_serve(tmp_path):
+    _probe(tmp_path, body="import requests, sys\ntry:\n    requests.get('https://api.example.invalid/api/v1/nosuch')\n"
+                          "except Exception:\n    pass\nsys.exit('note UNMODELED 0')\n")
+    tail, _, _ = evidence_diff.run(tmp_path, "datadog/probe", "happy")
+    assert tail == "EXIT 'note UNMODELED 0' REQUESTS 1 WAITED 0s UNMODELED 1"
+    assert evidence_diff.not_run(tail) == "1 request(s) the fake doesn't serve"
 
 
 @pytest.mark.parametrize("category, scenario", [("datadog", "happy"), ("okta", "happy"), ("azure", "token_fails")])

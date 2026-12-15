@@ -13,7 +13,8 @@ after printing something else), a run that took over 120 seconds (it's stopped, 
 a request the fake doesn't serve (`UNMODELED n` in that line), a run that reached no request where it should
 have (`NOT_REACHED`), more than one evidence file, and a fetcher missing at both refs (a mistyped name) each
 read the same at base and head, so any of them prints NOT COUNTED and fails the check. The other runs still go
-ahead.
+ahead. The counters are read from the end of the line, so an exit message that holds `UNMODELED 0` can't stand
+in for them.
 
 Usage: python tools/evidence_diff.py --base origin/main datadog/agent_hosts datadog/containers
        python tools/evidence_diff.py --base origin/main --scenario happy --scenario list_403 azure/disk_encryption_status
@@ -54,7 +55,7 @@ import sys
 import tarfile
 import tempfile
 from pathlib import Path
-from typing import Any, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import yaml
 
@@ -82,6 +83,9 @@ class Fake:
 
 FAKES = {category: Fake(TOOLS / f"evidence_diff_{category}.py") for category in ("datadog", "azure", "okta")}
 ABSENT = "ABSENT (no fetcher.yaml)"
+# What a fake prints after the exit code, plus run()'s FILES. Every part is optional, so it always matches at the end.
+COUNTERS = re.compile(r"(?: REQUESTS (?P<REQUESTS>\d+) WAITED (?P<WAITED>\S+))?(?: UNMODELED (?P<UNMODELED>\d+))?"
+                      r"(?P<NOT_REACHED> NOT_REACHED)?(?: FILES (?P<FILES>\d+))?$")
 SHOWN = 10  # changes printed per run; the count covers all of them
 TIMEOUT = 120  # seconds a run may take
 
@@ -102,6 +106,13 @@ def evidence_files(out: Path, declared: str) -> List[Path]:
     return sorted(out.glob(f"{Path(declared).stem}_*{Path(declared).suffix}"))
 
 
+def counters(tail: str) -> Tuple[str, Dict[str, str]]:
+    """A run's exit (`EXIT 0`) and the counters after it, read from the end of its last line."""
+    found = COUNTERS.search(tail)
+    assert found is not None
+    return tail[:found.start()], {k: v for k, v in found.groupdict().items() if v is not None}
+
+
 def not_run(tail: str) -> Optional[str]:
     """Why a run doesn't count, or None."""
     if tail.startswith("REFUSED"):
@@ -112,22 +123,19 @@ def not_run(tail: str) -> Optional[str]:
         return "timed out"
     if tail != ABSENT and not tail.startswith("EXIT "):
         return "ended without an EXIT line"
-    if re.search(r"\bNOT_REACHED\b", tail):
+    found = counters(tail)[1]
+    if "NOT_REACHED" in found:
         return "no request reached the fake"
-    unmodeled = re.search(r"\bUNMODELED (\d+)", tail)
-    if unmodeled and int(unmodeled.group(1)):
-        return f"{unmodeled.group(1)} request(s) the fake doesn't serve"
-    files = re.search(r"\bFILES (\d+)", tail)
-    return f"{files.group(1)} evidence files, and the check compares one" if files else None
+    if int(found.get("UNMODELED", 0)):
+        return f"{found['UNMODELED']} request(s) the fake doesn't serve"
+    return f"{found['FILES']} evidence files, and the check compares one" if "FILES" in found else None
 
 
 def cost(base_tail: str, head_tail: str) -> Optional[str]:
     """The requests and waits that differ between two runs (`requests 4 -> 3, waited 0s -> 2s`), or None."""
-    moved = []
-    for word in ("REQUESTS", "WAITED"):
-        base, head = (re.search(rf"\b{word} (\S+)", tail) for tail in (base_tail, head_tail))
-        if base and head and base.group(1) != head.group(1):
-            moved.append(f"{word.lower()} {base.group(1)} -> {head.group(1)}")
+    base, head = counters(base_tail)[1], counters(head_tail)[1]
+    moved = [f"{word.lower()} {base[word]} -> {head[word]}" for word in ("REQUESTS", "WAITED")
+             if word in base and word in head and base[word] != head[word]]
     return ", ".join(moved) or None
 
 
@@ -283,7 +291,7 @@ def compare(base: Tuple[str, Any, Any], head: Tuple[str, Any, Any]) -> List[str]
     (t1, e1, s1), (t2, e2, s2) = base, head
     if ABSENT in (t1, t2):
         return [] if t1 == t2 else [f"fetcher: {t1}  ->  {t2}"]
-    exit1, exit2 = t1.split(" REQUESTS")[0], t2.split(" REQUESTS")[0]
+    exit1, exit2 = counters(t1)[0], counters(t2)[0]
     return diff(e1, e2) + ([f"run: {exit1}  ->  {exit2}"] if exit1 != exit2 else []) \
         + ([f"status file: {s1}  ->  {s2}"] if s1 != s2 else [])
 
