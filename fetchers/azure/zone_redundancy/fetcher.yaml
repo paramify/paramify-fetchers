@@ -1,5 +1,5 @@
 name: azure_zone_redundancy
-version: 0.2.0
+version: 0.2.1
 description: >-
   Shows whether each compute, network, storage, database and backup resource is spread across availability zones, which regions it runs in, and whether those regions support zones.
 category: azure

@@ -136,6 +136,16 @@ def test_fake_later_page_short_serves_half_a_hosts_page_with_the_full_count():
     assert short.json()["total_matching"] == len(fake.HOSTS)
 
 
+@pytest.mark.parametrize("scenario, counted", [("later_page_repeats_a_host", 0),
+                                               ("later_page_repeats_and_skips_a_host", 1)])
+def test_fake_moved_hosts_repeat_the_last_host_of_the_page_before(scenario, counted):
+    call = fake.fake_datadog(scenario, {"n": 0})
+    url = "https://api.example.invalid/api/v1/hosts"
+    first, second = (call("GET", url, params={"start": s, "count": 1000}).json() for s in (0, 1000))
+    assert second["host_list"][0] == first["host_list"][-1]
+    assert (first["total_matching"], second["total_matching"]) == (len(fake.HOSTS), len(fake.HOSTS) + counted)
+
+
 azure = _load("evidence_diff_azure")
 SERVERS = f"/subscriptions/{azure.SUB}/providers/Microsoft.Sql/servers"
 
@@ -162,6 +172,8 @@ def test_evidence_files_finds_every_per_target_file(tmp_path):
     ("EXIT 0 REQUESTS 3 WAITED 0s UNMODELED 2", "2 request(s) the fake doesn't serve"),
     ("EXIT 0 REQUESTS 3 WAITED 0s UNMODELED 0 FILES 2", "2 evidence files, and the check compares one"),
     ("CRASHED (ModuleNotFoundError: No module named 'azure')", "crashed"),
+    ("installing fake", "ended without an EXIT line"),
+    ("EXITED 0", "ended without an EXIT line"),
 ])
 def test_not_run_names_why_a_run_does_not_count(tail, reason):
     assert evidence_diff.not_run(tail) == reason
@@ -410,22 +422,28 @@ def test_main_prints_an_info_line_that_does_not_change_the_verdict(monkeypatch, 
     assert f"{runs} of {runs} runs unchanged" in out and "not counted" not in out
 
 
-def test_a_fake_that_cannot_start_is_not_counted(monkeypatch, tmp_path, capsys):
+@pytest.mark.parametrize("prints, verdict, shown", [
+    ("", "base crashed; head crashed", "[base CRASHED (ModuleNotFoundError"),
+    ('print("installing fake")\n    ', "base ended without an EXIT line; head ended without an EXIT line",
+     "[base installing fake; head installing fake]"),
+], ids=["silent", "prints_first"])
+def test_a_fake_that_cannot_start_is_not_counted(monkeypatch, tmp_path, capsys, prints, verdict, shown):
     """As a fake does without its SDK (the Azure fake without `azure.identity`): it dies before it
-    prints its last line, at base and head alike, and that must not read as unchanged."""
+    prints its EXIT line, at base and head alike, and that must not read as unchanged, even when it
+    printed something else first."""
     folder = tmp_path / "fetchers" / "datadog" / "probe"
     folder.mkdir(parents=True)
     (folder / "fetcher.yaml").write_text("runtime: {entry: fetcher.py}\noutput: {path: datadog_probe.json}\n")
     (folder / "fetcher.py").write_text("")
     broken = tmp_path / "fake_without_its_sdk.py"
     broken.write_text('SCENARIOS = ["happy"]\n'  # loads as a fake; dies only when it runs a fetcher
-                      'if __name__ == "__main__":\n    raise ModuleNotFoundError("No module named \'azure\'")\n')
+                      f'if __name__ == "__main__":\n    {prints}raise ModuleNotFoundError("No module named \'azure\'")\n')
     monkeypatch.setitem(evidence_diff.FAKES, "datadog", evidence_diff.Fake(broken))
     monkeypatch.setattr(evidence_diff, "checkout", lambda ref, into: tmp_path)
     monkeypatch.setattr(evidence_diff, "REPO", tmp_path)
     assert evidence_diff.main(["--base", "HEAD", "datadog/probe"]) == 1
     out = capsys.readouterr().out
-    assert "NOT COUNTED (base crashed; head crashed)" in out and "[base CRASHED (ModuleNotFoundError" in out
+    assert f"NOT COUNTED ({verdict})" in out and shown in out
     assert "0 of 1 runs unchanged" in out and "1 not counted" in out
 
 
