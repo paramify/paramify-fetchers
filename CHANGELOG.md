@@ -97,9 +97,9 @@ schemas and the `paramify` CLI — not the internal code.
   the order the reads finished. The "retrying in Ns" log line gives the time until the retry can go out, which in the
   pool can be another read's longer hold or the slots of reads queued behind it. In the pool it reads "at least Ns",
   since a later 429 can still push the retry back, and it says when a retry would come after the budget and is
-  skipped. Outside the pool the line is unchanged. `users_with_security_key_enrolled` now counts users with a security key,
-  not key factors, so a user with two keys counts once and `security_key_enrollment_percentage` can no longer pass
-  100%. The Okta fake for `tools/evidence_diff.py` gains `all_keys_factors_403`, and a user with two keys.
+  skipped. Outside the pool the line is unchanged. `users_with_security_key_enrolled` now counts users with a
+  security key, not key factors, so a user with two keys counts once and `security_key_enrollment_percentage` can no
+  longer pass 100%. The Okta fake for `tools/evidence_diff.py` gains `all_keys_factors_403`, and a user with two keys.
 
 - **`tools/failure_lint.py` no longer takes reading an exception named `error` for recording it.** A call records on a
   ledger only when it is made on a name or attribute chain, keys allowed, whose last part is named for failures or
