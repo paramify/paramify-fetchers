@@ -1069,19 +1069,26 @@ class OktaIAMEvidenceFetcher:
                 print(f"      Processing user {i + 1}/50...")
             
             factors = self.client.list_user_factors(user["id"])
-            factors_failed = factors_failed or unread(factors)
             user_summary = {
                 "id": user["id"],
                 "login": user.get("profile", {}).get("login"),
                 "status": user.get("status"),
-                "factors": factors,
-                "has_phishing_resistant": any(
-                    f.get("factorType") in ["webauthn", "token:hotp", "u2f"] or 
-                    f.get("provider") == "FIDO"
-                    for f in factors
-                ),
-                "factor_types": list(set(f.get("factorType") for f in factors))
             }
+            if unread(factors):
+                # The read failed, so whether this user has a phishing-resistant factor is unknown, not "no".
+                factors_failed = True
+                user_summary.update({"factors": None, "has_phishing_resistant": None, "factor_types": None,
+                                     "factors_read": False})
+            else:
+                user_summary.update({
+                    "factors": factors,
+                    "has_phishing_resistant": any(
+                        f.get("factorType") in ["webauthn", "token:hotp", "u2f"] or
+                        f.get("provider") == "FIDO"
+                        for f in factors
+                    ),
+                    "factor_types": sorted({f.get("factorType") for f in factors}, key=str),
+                })
             users_with_factors.append(user_summary)
         
         evidence["data"]["users_mfa_status"] = users_with_factors
