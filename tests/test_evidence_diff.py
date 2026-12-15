@@ -590,6 +590,11 @@ def test_okta_scenarios_run_only_for_the_fetchers_they_change():
     assert okta.runs("okta/least_privilege", ["happy", "factors_403"]) == ["happy"]
 
 
+def test_every_fetcher_a_scenario_applies_to_exists():
+    named = set().union(*okta_fake.APPLIES.values())
+    assert named and all((evidence_diff.REPO / "fetchers" / "okta" / name / "fetcher.yaml").exists() for name in named)
+
+
 def test_a_named_scenario_that_applies_to_none_of_a_fetcher_is_refused(monkeypatch, tmp_path, capsys):
     ran = []
     monkeypatch.setattr(evidence_diff, "checkout", lambda ref, into: tmp_path)

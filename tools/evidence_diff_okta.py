@@ -34,7 +34,7 @@ from urllib.parse import parse_qs, urlencode, urlparse
 SCENARIOS = ["happy", "empty", "factors_403", "factors_429_then_ok", "factors_429_twice", "all_keys_factors_403",
              "users_403", "threats_unexpected_error", "threats_not_an_object", "behaviors_unexpected_error",
              "behaviors_not_objects", "event_logs_unexpected_error"]
-FACTOR_READERS = {"passwordless_authentication", "phishing_resistant_mfa"}
+FACTOR_READERS = {"passwordless_authentication", "phishing_resistant_mfa", "non_user_accounts_authentication"}
 SUSPICIOUS = {"suspicious_activity_management"}
 # The fetchers a scenario changes; any other scenario runs for every fetcher.
 APPLIES = {"factors_403": FACTOR_READERS, "factors_429_then_ok": FACTOR_READERS, "factors_429_twice": FACTOR_READERS,
@@ -150,8 +150,9 @@ EVENTS = [
 ]
 # The two System Log reads the event_logs_unexpected_error scenario breaks: ThreatInsight and behavior-based events.
 EVENT_FILTERS = ("security.threat", "risk")
-# Users whose factor read the scenario changes; in all_keys_factors_403 every other user has a security key.
-DENIED, LIMITED = {"00u00031", "00u00207"}, {"00u00017", "00u00018", "00u00350"}
+# Users whose factor read the scenario changes (service accounts 00u00003 and 00u00004 among them); in
+# all_keys_factors_403 every other user has a security key.
+DENIED, LIMITED = {"00u00003", "00u00031", "00u00207"}, {"00u00004", "00u00017", "00u00018", "00u00350"}
 
 
 class Response:
