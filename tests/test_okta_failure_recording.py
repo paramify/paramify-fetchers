@@ -333,6 +333,30 @@ def test_an_unread_mechanism_is_unknown_in_the_detection_summary(okta, denied, s
     assert detection["description"] == f"Suspicious activity detection is implemented through {says}"
 
 
+def test_an_unread_security_log_makes_the_mechanisms_unknown(okta):
+    fake, run, _ = okta
+    fake.route("/logs", [ACCESS_DENIED()], when=lambda q: q.get("filter") == ['eventType sw "security."'])
+    fake.route("/threats/configuration", [Stub(200, {"action": "none"})])
+
+    _, evidence, _, _ = run("suspicious_activity_management")
+
+    detection = evidence["summary"]["suspicious_activity_detection"]
+    assert (detection["mechanisms_configured"], detection["mechanisms"]) == (None, None)
+    assert detection["description"] == ("No suspicious activity detection mechanism could be confirmed. Security event "
+                                        "monitoring couldn't be read, so whether it is configured is unknown.")
+
+
+def test_an_empty_read_writes_an_empty_value_not_a_missing_key(okta):
+    fake, run, _ = okta
+    fake.route("/threats/configuration", [NOT_FOUND()])  # read, and absent
+
+    _, evidence, _, _ = run("suspicious_activity_management")
+
+    data = evidence["data"]
+    assert (data["threat_insight_settings"], data["behavior_detection_rules"]) == ({}, [])
+    assert data["threat_insight_events"] == [] and data["suspended_users"] == []
+
+
 def test_every_mechanism_read_lists_them_all(okta):
     fake, run, _ = okta
     fake.route("/threats/configuration", [Stub(200, {"action": "block", "excludeZones": []})])

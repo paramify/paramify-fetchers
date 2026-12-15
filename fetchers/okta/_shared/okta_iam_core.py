@@ -2877,10 +2877,9 @@ class OktaIAMEvidenceFetcher:
         threat_insight_configured = False
         # A failed or unexpected read comes back as a PartialDict, so the summary's ThreatInsight fields read null.
         threat_insight_settings = self.client.get_threat_insight_settings()
-        if unread(threat_insight_settings):
-            evidence["data"]["threat_insight_settings"] = None
-        elif threat_insight_settings:
-            evidence["data"]["threat_insight_settings"] = threat_insight_settings
+        # null when unread; {} when read and absent (a 404, or the feature not enabled)
+        evidence["data"]["threat_insight_settings"] = None if unread(threat_insight_settings) else threat_insight_settings
+        if threat_insight_settings:
             threat_insight_action = threat_insight_settings.get("action", "none")
             threat_insight_exempt_zones = threat_insight_settings.get("excludeZones")
             if threat_insight_exempt_zones is None:
@@ -2895,8 +2894,8 @@ class OktaIAMEvidenceFetcher:
         
         try:
             behaviors = self.client.list_behaviors()
-            if behaviors or unread(behaviors):
-                evidence["data"]["behavior_detection_rules"] = kept(behaviors)
+            evidence["data"]["behavior_detection_rules"] = kept(behaviors)
+            if behaviors:
                 active_behaviors = [b for b in behaviors if b.get("status") == "ACTIVE"]
                 for behavior in active_behaviors:
                     behavior_type = behavior.get("type", "unknown")
@@ -2965,24 +2964,27 @@ class OktaIAMEvidenceFetcher:
             }
         
         # Overall note
-        detection_mechanisms = ["security event monitoring"]
+        detection_mechanisms = [] if unread(security_events) else ["security event monitoring"]
         if threat_insight_configured:
             detection_mechanisms.append("ThreatInsight")
         if len(active_behaviors) > 0:
             detection_mechanisms.append("Behavior Detection")
         
-        mechanism_reads = (("ThreatInsight", threat_insight_settings), ("Behavior Detection", behaviors))
+        mechanism_reads = (("Security event monitoring", security_events), ("ThreatInsight", threat_insight_settings),
+                           ("Behavior Detection", behaviors))
         unknown = [name for name, source in mechanism_reads if unread(source)]
-        description = f"Suspicious activity detection is implemented through {', '.join(detection_mechanisms)}."
+        description = (f"Suspicious activity detection is implemented through {', '.join(detection_mechanisms)}."
+                       if detection_mechanisms else "No suspicious activity detection mechanism could be confirmed.")
         if unknown:
             it = "it is" if len(unknown) == 1 else "they are"
-            description += f" {' and '.join(unknown)} couldn't be read, so whether {it} configured is unknown."
+            names = " and ".join([", ".join(unknown[:-1]), unknown[-1]] if len(unknown) > 2 else unknown)
+            description += f" {names} couldn't be read, so whether {it} configured is unknown."
         else:
             description += (" These mechanisms enable automated detection, logging, and response to suspicious "
                             "authentication patterns and behaviors.")
         evidence["summary"]["suspicious_activity_detection"] = {
-            "mechanisms_configured": known(len(detection_mechanisms), threat_insight_settings, behaviors),
-            "mechanisms": known(detection_mechanisms, threat_insight_settings, behaviors),
+            "mechanisms_configured": known(len(detection_mechanisms), *(source for _, source in mechanism_reads)),
+            "mechanisms": known(detection_mechanisms, *(source for _, source in mechanism_reads)),
             "description": description,
         }
 
