@@ -136,12 +136,18 @@ def okta(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
 
         monkeypatch.setattr(module, "OktaIAMEvidenceFetcher", Keep)
         code = module.main()
-        evidence = json.loads((tmp_path / f"okta_{name}.json").read_text())
+        evidence_file = tmp_path / f"okta_{name}.json"
+        evidence = json.loads(evidence_file.read_text()) if evidence_file.exists() else None
         status_file = tmp_path / "status.json"
         status = json.loads(status_file.read_text()) if status_file.exists() else None
-        return code, evidence, status, fetchers[0].client
+        return code, evidence, status, fetchers[0].client if fetchers else None
 
     return fake, run, sleeps
+
+
+OKTA_IAM_FETCHERS = ["passwordless_authentication", "phishing_resistant_mfa", "non_user_accounts_authentication",
+                     "just_in_time_authorization", "least_privilege", "suspicious_activity_management",
+                     "automated_account_management"]
 
 
 def webauthn(_: int = 0) -> dict:
@@ -369,6 +375,52 @@ def test_a_behavior_rule_that_is_not_an_object_is_named_as_such(okta):
         ("/behaviors", "TypeError", "expected JSON objects, got str")]
 
 
+PASSWORD_AUTHENTICATOR = {"id": "autPassword", "type": "password", "key": "okta_password", "status": "ACTIVE"}
+
+
+@pytest.mark.parametrize("name, setup, path, answer, failed, unknown", [
+    ("passwordless_authentication", {"/authenticators": [Stub(200, [PASSWORD_AUTHENTICATOR])]},
+     "/authenticators/autPassword/methods", not_a_request_error, ("/authenticators/autPassword/methods", "RuntimeError"),
+     []),
+    ("non_user_accounts_authentication", {"/apps": [Stub(200, [{"id": "0oaPortal", "signOnMode": "OPENID_CONNECT"}])]},
+     "/apps/0oaPortal/users", not_a_request_error, ("/apps/0oaPortal/users", "RuntimeError"),
+     ["summary.service_accounts_count"]),
+    ("just_in_time_authorization", {"/users": [Stub(200, [user(0)])]}, "/users/00u00000/appLinks",
+     not_a_request_error, ("/users/00u00000/appLinks", "RuntimeError"),
+     ["data.user_app_assignments_analysis.users_with_app_assignments",
+      "data.user_app_assignments_analysis.average_apps_per_user"]),
+    ("least_privilege", {}, "/api-tokens", not_a_request_error, ("/api-tokens", "RuntimeError"),
+     ["summary.admin_users_count", "summary.regular_users_count", "summary.super_admin_count"]),
+    ("automated_account_management", {}, "/api-tokens", not_a_request_error, ("/api-tokens", "RuntimeError"),
+     ["data.account_health_metrics.service_accounts_count", "data.account_health_metrics.total_active_user_accounts"]),
+    ("automated_account_management", {}, "/eventHooks", [Stub(200, {"hooks": []})], ("/eventHooks", "TypeError"),
+     ["data.workflow_automation.event_hooks_count", "data.workflow_automation.workflows_count"]),
+], ids=["passwordless", "non-user accounts", "just-in-time", "least privilege", "automated: api tokens",
+        "automated: hooks not a list"])
+def test_an_unexpected_error_in_a_read_fails_the_run_and_reads_unknown(okta, name, setup, path, answer, failed, unknown):
+    fake, run, _ = okta
+    for route, routed in setup.items():
+        fake.route(route, routed)
+    fake.route(path, answer)
+
+    code, evidence, status, _ = run(name)
+
+    assert code == 1 and status["code"] == "partial_failure"
+    assert failed in [(f["operation"], f["type"]) for f in evidence["metadata"]["api_failures"]]
+    assert {key: dig(evidence, key) for key in unknown} == dict.fromkeys(unknown)
+
+
+def test_a_user_okta_no_longer_has_is_left_out_not_failed(okta):
+    fake, run, _ = okta
+    fake.route("/api-tokens", [Stub(200, [{"id": "00Tgone", "name": "old token", "userId": "00ugone"}])])
+    fake.route("/users/00ugone", [NOT_FOUND()])
+
+    code, evidence, status, _ = run("least_privilege")
+
+    assert (code, status) == (0, None)
+    assert evidence["summary"]["admin_users_count"] == 0
+
+
 def test_threat_insight_not_enabled_is_absent_not_unknown(okta):
     fake, run, _ = okta
     fake.route("/threats/configuration", [FEATURE_NOT_ENABLED()])
@@ -576,12 +628,15 @@ def test_okta_max_pages_overrides_the_cap(okta, monkeypatch, total, failed):
 
 
 @pytest.mark.parametrize("value", ["0", "lots"])
-def test_a_bad_okta_max_pages_stops_before_any_call(okta, monkeypatch, value):
+@pytest.mark.parametrize("name", OKTA_IAM_FETCHERS)
+def test_a_bad_okta_max_pages_is_bad_config_before_any_call(okta, monkeypatch, value, name):
     fake, run, _ = okta
     monkeypatch.setenv("OKTA_MAX_PAGES", value)
 
-    with pytest.raises(RuntimeError, match="OKTA_MAX_PAGES must be"):
-        run("automated_account_management")
+    code, evidence, status, _ = run(name)
+
+    assert (code, evidence, status["code"]) == (1, None, "bad_config")
+    assert status["error"].startswith("max_pages (OKTA_MAX_PAGES) must be")
     assert fake.calls == []
 
 
@@ -649,12 +704,14 @@ def test_passwordless_within_the_budget_reads_every_user(okta, monkeypatch):
 
 
 @pytest.mark.parametrize("value", ["0", "an hour"])
-def test_a_bad_factor_read_budget_stops_before_any_call(okta, monkeypatch, value):
+def test_a_bad_factor_read_budget_is_bad_config_before_any_call(okta, monkeypatch, value):
     fake, run, _ = okta
     monkeypatch.setenv("OKTA_FACTOR_READ_BUDGET_SECONDS", value)
 
-    with pytest.raises(RuntimeError, match="OKTA_FACTOR_READ_BUDGET_SECONDS must be"):
-        run("passwordless_authentication")
+    code, evidence, status, _ = run("passwordless_authentication")
+
+    assert (code, evidence, status["code"]) == (1, None, "bad_config")
+    assert status["error"].startswith("factor_read_budget_seconds (OKTA_FACTOR_READ_BUDGET_SECONDS) must be")
     assert fake.calls == []
 
 
@@ -1023,12 +1080,14 @@ def test_serial_and_parallel_runs_write_the_same_evidence(okta, monkeypatch, tmp
 
 
 @pytest.mark.parametrize("value", ["0", "four", "17"])
-def test_a_bad_factor_read_workers_value_stops_before_any_call(okta, monkeypatch, value):
+def test_a_bad_factor_read_workers_value_is_bad_config_before_any_call(okta, monkeypatch, value):
     fake, run, _ = okta
     monkeypatch.setenv("OKTA_FACTOR_READ_WORKERS", value)
 
-    with pytest.raises(RuntimeError, match="OKTA_FACTOR_READ_WORKERS must be"):
-        run("passwordless_authentication")
+    code, evidence, status, _ = run("passwordless_authentication")
+
+    assert (code, evidence, status["code"]) == (1, None, "bad_config")
+    assert status["error"].startswith("factor_read_workers (OKTA_FACTOR_READ_WORKERS) must be")
     assert fake.calls == []
 
 

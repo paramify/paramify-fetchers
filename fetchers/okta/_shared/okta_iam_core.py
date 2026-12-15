@@ -186,31 +186,35 @@ RATE_LIMIT_WINDOW = 60.0
 RESUME_SPACING = 1.0
 
 
-def whole_number_from_env(name: str, default: int) -> int:
-    """A whole number of at least 1 from the environment; `default` when unset."""
+class BadConfig(RuntimeError):
+    """A setting the fetcher can't use. The wrappers report it as bad_config before any call."""
+
+
+def whole_number_from_env(name: str, default: int, setting: str) -> int:
+    """A whole number of at least 1 from the environment variable `name` (config key `setting`); `default` when unset."""
     raw = os.getenv(name, "").strip()
     if not raw:
         return default
     try:
         value = int(raw)
     except ValueError:
-        raise RuntimeError(f"{name} must be a whole number (got {raw!r})") from None
+        raise BadConfig(f"{setting} ({name}) must be a whole number (got {raw!r})") from None
     if value < 1:
-        raise RuntimeError(f"{name} must be at least 1 (got {value})")
+        raise BadConfig(f"{setting} ({name}) must be at least 1 (got {value})")
     return value
 
 
 def max_pages_from_env() -> int:
     """OKTA_MAX_PAGES, the page cap for every list: a whole number of at least 1, 100 when unset."""
-    return whole_number_from_env("OKTA_MAX_PAGES", DEFAULT_MAX_PAGES)
+    return whole_number_from_env("OKTA_MAX_PAGES", DEFAULT_MAX_PAGES, "max_pages")
 
 
 def factor_read_workers_from_env() -> int:
     """OKTA_FACTOR_READ_WORKERS, the factor reads in flight at once: 1 to 16, 4 when unset."""
-    workers = whole_number_from_env("OKTA_FACTOR_READ_WORKERS", DEFAULT_FACTOR_READ_WORKERS)
+    workers = whole_number_from_env("OKTA_FACTOR_READ_WORKERS", DEFAULT_FACTOR_READ_WORKERS, "factor_read_workers")
     if workers > MAX_FACTOR_READ_WORKERS:
-        raise RuntimeError(f"OKTA_FACTOR_READ_WORKERS must be at most {MAX_FACTOR_READ_WORKERS} (got {workers}): "
-                           f"Okta's concurrency limit is shared by the whole org")
+        raise BadConfig(f"factor_read_workers (OKTA_FACTOR_READ_WORKERS) must be at most {MAX_FACTOR_READ_WORKERS} "
+                        f"(got {workers}): Okta's concurrency limit is shared by the whole org")
     return workers
 
 
@@ -424,7 +428,7 @@ class OktaAPIClient:
         self.features_absent: List[Dict[str, Any]] = []
 
     def check_endpoint_availability(self, endpoint: str, feature_name: str) -> bool:
-        """Check if an endpoint is available and track the result."""
+        """Check if an endpoint is available and track the result. A probe: any error means "unavailable"."""
         url = f"{self.api_base}{endpoint}"
         try:
             response = requests.get(url, headers=self.headers, timeout=10)
@@ -802,6 +806,29 @@ class OktaAPIClient:
     def get_user(self, user_id: str) -> Dict:
         """Get a specific user."""
         return self._request("GET", f"/users/{user_id}")
+
+    def found_user(self, user_id: str) -> Optional[Dict]:
+        """A user's details; None when Okta has no such user (a 404) or the read failed (already recorded)."""
+        user = self.get_user(user_id)
+        if isinstance(user, dict):
+            return user
+        if user and not unread(user):
+            self.record_unexpected(f"/users/{user_id}", TypeError(f"expected a JSON object, got {type(user).__name__}"))
+        return None
+
+    def get_list(self, endpoint: str, params: Optional[Dict] = None) -> List[Dict]:
+        """One GET whose answer is a list (or {"data": [...]}); unread, with the reason recorded, otherwise."""
+        try:
+            answer = self._request("GET", endpoint, params=params)
+        except Exception as e:  # _request records failed requests itself, so this is something else
+            self.record_unexpected(endpoint, e)
+            return PartialList()
+        if isinstance(answer, dict) and isinstance(answer.get("data"), list):
+            return answer["data"]
+        if isinstance(answer, list):
+            return answer
+        self.record_unexpected(endpoint, TypeError(f"expected a JSON list, got {type(answer).__name__}"))
+        return PartialList()
     
     def list_user_factors(self, user_id: str) -> List[Dict]:
         """List enrolled factors for a user (MFA)."""
@@ -1177,7 +1204,8 @@ class OktaIAMEvidenceFetcher:
         FedRAMP re-keys its indicators, and this code should not have to follow.
         """
         print("\n📌 Passwordless Authentication")
-        factor_read_budget = whole_number_from_env("OKTA_FACTOR_READ_BUDGET_SECONDS", DEFAULT_FACTOR_READ_BUDGET)
+        factor_read_budget = whole_number_from_env("OKTA_FACTOR_READ_BUDGET_SECONDS", DEFAULT_FACTOR_READ_BUDGET,
+                                                   "factor_read_budget_seconds")
         factor_read_workers = factor_read_workers_from_env()
         started = time.monotonic()
         evidence = {
@@ -1205,11 +1233,11 @@ class OktaIAMEvidenceFetcher:
                 if auth_id:
                     try:
                         methods = self.client.get_authenticator_methods(auth_id)
-                        password_authenticator_methods = methods if methods else []
-                        # Add methods to the authenticator object
-                        password_authenticator["methods"] = methods
-                    except Exception as e:
-                        print(f"    ⚠️ Could not fetch Password Authenticator methods: {e}")
+                    except Exception as e:  # _paginated_get records failed requests itself, so this is something else
+                        self.client.record_unexpected(f"/authenticators/{auth_id}/methods", e)
+                        methods = PartialList()
+                    password_authenticator_methods = methods if methods else []
+                    password_authenticator["methods"] = methods
                 break
         
         evidence["data"]["password_authenticator"] = password_authenticator
@@ -1479,8 +1507,8 @@ class OktaIAMEvidenceFetcher:
                                         }
                                     password_authenticator_settings.update({k: v for k, v in extracted.items() if v is not None})
                                     password_authenticator_settings["all_settings"] = current
-                except Exception as e:
-                    print(f"    ⚠️ Could not fetch full authenticator details: {e}")
+                except Exception as e:  # _request records failed requests itself, so this is something else
+                    self.client.record_unexpected(f"/authenticators/{auth_id}", e)
         
         # Also extract from password policies (for completeness)
         # Comprehensive extraction trying multiple methods and paths
@@ -1608,9 +1636,8 @@ class OktaIAMEvidenceFetcher:
                                 }
                                 if any(v is not None for v in extracted.values()):
                                     policy_requirements["settings"].update({k: v for k, v in extracted.items() if v is not None})
-                except Exception as e:
-                    #print(f"    ⚠️ Could not fetch full policy details for {policy.get('name')}: {e}")
-                    pass
+                except Exception as e:  # _request records failed requests itself, so this is something else
+                    self.client.record_unexpected(f"/policies/{policy_id}", e)
             
             # Method 3: Try fetching individual rules to get more detail
             if not policy_requirements["settings"] or all(v is None for v in policy_requirements["settings"].values()):
@@ -1643,10 +1670,10 @@ class OktaIAMEvidenceFetcher:
                                         }
                                         if any(v is not None for v in extracted.values()):
                                             policy_requirements["settings"].update({k: v for k, v in extracted.items() if v is not None})
-                            except Exception:
-                                pass
-                except Exception:
-                    pass
+                            except Exception as e:  # _request records failed requests itself
+                                self.client.record_unexpected(f"/policies/{policy_id}/rules/{rule_id}", e)
+                except Exception as e:  # a rule that isn't an object
+                    self.client.record_unexpected(f"/policies/{policy_id}/rules", e)
             
             # Method 4: Include raw policy data for debugging if still no settings found
             if not policy_requirements["settings"] or all(v is None for v in policy_requirements["settings"].values()):
@@ -1757,8 +1784,9 @@ class OktaIAMEvidenceFetcher:
                                 "app_label": app.get("label"),
                                 "sign_on_mode": app.get("signOnMode")
                             })
-                except Exception:
-                    pass
+                except Exception as e:  # _paginated_get records failed requests itself, so this is something else
+                    self.client.record_unexpected(f"/apps/{app_id}/users", e)
+                    detection_failed = True
         
         # Build service account group memberships map
         # Check for groups that might indicate service accounts (configurable)
@@ -1785,8 +1813,9 @@ class OktaIAMEvidenceFetcher:
                                 "group_id": group_id,
                                 "group_name": group.get("profile", {}).get("name")
                             })
-                except Exception:
-                    pass
+                except Exception as e:  # _paginated_get records failed requests itself, so this is something else
+                    self.client.record_unexpected(f"/groups/{group_id}/users", e)
+                    detection_failed = True
         
         # Service accounts the tenant declares explicitly (OKTA_KNOWN_SERVICE_ACCOUNTS).
         # NOTE: This method is name-dependent and should be phased out in favor of
@@ -1841,7 +1870,7 @@ class OktaIAMEvidenceFetcher:
                 if not any(sa["id"] == user_id for sa in service_accounts):
                     # Get full user details for evidence
                     try:
-                        user_detail = self.client.get_user(user_id)
+                        user_detail = self.client.found_user(user_id) or user
                         factors = self.client.list_user_factors(user_id)
                         roles = self.client.list_user_roles(user_id)
                         
@@ -1868,26 +1897,14 @@ class OktaIAMEvidenceFetcher:
                             "service_account_groups": service_account_group_details.get(user_id, []),
                             "detection_method": " | ".join(indicators)
                         })
-                    except Exception:
-                        # Fallback to basic user data - try to get roles
-                        role_info = []
-                        try:
-                            roles = self.client.list_user_roles(user_id)
-                            if roles:
-                                for role in roles:
-                                    role_info.append({
-                                        "type": role.get("type"),
-                                        "label": role.get("label"),
-                                        "status": role.get("status")
-                                    })
-                        except Exception:
-                            pass
-                        
+                    except Exception as e:  # the reads record failed requests themselves, so this is something else
+                        self.client.record_unexpected(f"/users/{user_id}", e)
+                        detection_failed = True
                         service_accounts.append({
                             "id": user_id,
                             "login": login,
                             "email": email,
-                            "role": role_info,
+                            "role": [],
                             "status": user.get("status"),
                             "userType": user_type,
                             "api_tokens_owned": api_token_details.get(user_id, []),
@@ -2147,8 +2164,9 @@ class OktaIAMEvidenceFetcher:
                 if user_apps:
                     users_with_app_assignments += 1
                     total_app_assignments += len(user_apps)
-            except Exception:
-                pass
+            except Exception as e:  # _paginated_get records failed requests itself, so this is something else
+                self.client.record_unexpected(f"/users/{user['id']}/appLinks", e)
+                app_links_failed = True
         
         evidence["data"]["user_app_assignments_analysis"] = {
             "users_sampled": known(len(all_users[:50]), all_users),
@@ -2296,42 +2314,26 @@ class OktaIAMEvidenceFetcher:
             
             if email in known_super_admin_emails or login in known_super_admin_emails:
                 print(f"        ✓ Found configured Super Admin: {email or login}")
-                try:
-                    # Get full user details
-                    user_detail = self.client.get_user(user["id"])
-                    
-                    if user["id"] not in admin_user_ids:
-                        admin_user_ids.add(user["id"])
-                        admins.append({
-                            "id": user["id"],
-                            "login": user_detail.get("profile", {}).get("login"),
-                            "email": user_detail.get("profile", {}).get("email"),
-                            "name": f"{user_detail.get('profile', {}).get('firstName', '')} {user_detail.get('profile', {}).get('lastName', '')}".strip(),
-                            "detection_method": "known_super_admin_email",
-                            "is_super_admin": True,
-                            "admin_type": "SUPER_ADMIN"
-                        })
-                    else:
-                        # Update existing admin entry to mark as Super Admin
-                        for admin in admins:
-                            if admin["id"] == user["id"]:
-                                admin["is_super_admin"] = True
-                                admin["admin_type"] = "SUPER_ADMIN"
-                                break
-                except Exception as e:
-                    print(f"        ⚠️ Error checking {email}: {e}")
-                    # Still add them as Super Admin even if user fetch fails
-                    if user["id"] not in admin_user_ids:
-                        admin_user_ids.add(user["id"])
-                        admins.append({
-                            "id": user["id"],
-                            "login": user.get("profile", {}).get("login"),
-                            "email": user.get("profile", {}).get("email"),
-                            "name": f"{user.get('profile', {}).get('firstName', '')} {user.get('profile', {}).get('lastName', '')}".strip(),
-                            "detection_method": "known_super_admin_email",
-                            "is_super_admin": True,
-                            "admin_type": "SUPER_ADMIN"
-                        })
+                # Full user details, or the listed ones when Okta has none: a configured Super Admin is added either way.
+                user_detail = self.client.found_user(user["id"]) or user
+                if user["id"] not in admin_user_ids:
+                    admin_user_ids.add(user["id"])
+                    admins.append({
+                        "id": user["id"],
+                        "login": user_detail.get("profile", {}).get("login"),
+                        "email": user_detail.get("profile", {}).get("email"),
+                        "name": f"{user_detail.get('profile', {}).get('firstName', '')} {user_detail.get('profile', {}).get('lastName', '')}".strip(),
+                        "detection_method": "known_super_admin_email",
+                        "is_super_admin": True,
+                        "admin_type": "SUPER_ADMIN"
+                    })
+                else:
+                    # Update existing admin entry to mark as Super Admin
+                    for admin in admins:
+                        if admin["id"] == user["id"]:
+                            admin["is_super_admin"] = True
+                            admin["admin_type"] = "SUPER_ADMIN"
+                            break
         
         # Method 1: Check admin groups (Okta Administrators, etc.)
         print("      Method 2: Checking admin groups...")
@@ -2364,28 +2366,17 @@ class OktaIAMEvidenceFetcher:
                     for member in members:
                         if member["id"] not in admin_user_ids:
                             admin_user_ids.add(member["id"])
-                            # Get full user details
-                            try:
-                                user = self.client.get_user(member["id"])
-                                admins.append({
-                                    "id": member["id"],
-                                    "login": user.get("profile", {}).get("login") if user else member.get("profile", {}).get("login"),
-                                    "email": user.get("profile", {}).get("email") if user else member.get("profile", {}).get("email"),
-                                    "name": f"{user.get('profile', {}).get('firstName', '')} {user.get('profile', {}).get('lastName', '')}".strip() if user else "",
-                                    "detection_method": f"admin_group={group_name}"
-                                })
-                            except Exception as e:
-                                # Fallback to member data if user fetch fails
-                                print(f"          ⚠️ Could not fetch full details for {member.get('profile', {}).get('login', member.get('id'))}: {e}")
-                                admins.append({
-                                    "id": member["id"],
-                                    "login": member.get("profile", {}).get("login"),
-                                    "email": member.get("profile", {}).get("email"),
-                                    "name": "",
-                                    "detection_method": f"admin_group={group_name}"
-                                })
-                except Exception as e:
-                    print(f"        ⚠️ Could not fetch members from {group_name}: {e}")
+                            # Full user details, or the member's own when Okta has none
+                            user = self.client.found_user(member["id"])
+                            admins.append({
+                                "id": member["id"],
+                                "login": user.get("profile", {}).get("login") if user else member.get("profile", {}).get("login"),
+                                "email": user.get("profile", {}).get("email") if user else member.get("profile", {}).get("email"),
+                                "name": f"{user.get('profile', {}).get('firstName', '')} {user.get('profile', {}).get('lastName', '')}".strip() if user else "",
+                                "detection_method": f"admin_group={group_name}"
+                            })
+                except Exception as e:  # _paginated_get records failed requests itself, so this is something else
+                    self.client.record_unexpected(f"/groups/{group['id']}/users", e)
         
         if not admin_groups_found:
             print("        ⚠️ No admin groups found with standard names. Checking all BUILT_IN groups...")
@@ -2399,20 +2390,17 @@ class OktaIAMEvidenceFetcher:
                             print(f"        Checking BUILT_IN group: {group_name} ({len(members)} members)")
                             for member in members:
                                 if member["id"] not in admin_user_ids:
-                                    try:
-                                        admin_user_ids.add(member["id"])
-                                        user = self.client.get_user(member["id"])
-                                        admins.append({
-                                            "id": member["id"],
-                                            "login": user.get("profile", {}).get("login") if user else member.get("profile", {}).get("login"),
-                                            "email": user.get("profile", {}).get("email") if user else member.get("profile", {}).get("email"),
-                                            "name": f"{user.get('profile', {}).get('firstName', '')} {user.get('profile', {}).get('lastName', '')}".strip() if user else "",
-                                            "detection_method": f"builtin_group={group_name}"
-                                        })
-                                    except Exception:
-                                        pass
-                    except Exception:
-                        pass
+                                    admin_user_ids.add(member["id"])
+                                    user = self.client.found_user(member["id"])
+                                    admins.append({
+                                        "id": member["id"],
+                                        "login": user.get("profile", {}).get("login") if user else member.get("profile", {}).get("login"),
+                                        "email": user.get("profile", {}).get("email") if user else member.get("profile", {}).get("email"),
+                                        "name": f"{user.get('profile', {}).get('firstName', '')} {user.get('profile', {}).get('lastName', '')}".strip() if user else "",
+                                        "detection_method": f"builtin_group={group_name}"
+                                    })
+                    except Exception as e:  # _paginated_get records failed requests itself, so this is something else
+                        self.client.record_unexpected(f"/groups/{group['id']}/users", e)
         
         # Method 3: Check API token owners (read-only admins often have API tokens)
         print("      Method 3: Checking API token owners...")
@@ -2420,22 +2408,19 @@ class OktaIAMEvidenceFetcher:
             api_tokens = self.client.list_api_tokens()
             for token in api_tokens:
                 user_id = token.get("userId")
-                if user_id and user_id not in admin_user_ids:
-                    try:
-                        user = self.client.get_user(user_id)
-                        admin_user_ids.add(user_id)
-                        admins.append({
-                            "id": user_id,
-                            "login": user.get("profile", {}).get("login"),
-                            "email": user.get("profile", {}).get("email"),
-                            "name": f"{user.get('profile', {}).get('firstName', '')} {user.get('profile', {}).get('lastName', '')}".strip(),
-                            "detection_method": "api_token_owner",
-                            "api_token_name": token.get("name")
-                        })
-                    except Exception:
-                        pass
-        except Exception:
-            pass
+                user = self.client.found_user(user_id) if user_id and user_id not in admin_user_ids else None
+                if user:
+                    admin_user_ids.add(user_id)
+                    admins.append({
+                        "id": user_id,
+                        "login": user.get("profile", {}).get("login"),
+                        "email": user.get("profile", {}).get("email"),
+                        "name": f"{user.get('profile', {}).get('firstName', '')} {user.get('profile', {}).get('lastName', '')}".strip(),
+                        "detection_method": "api_token_owner",
+                        "api_token_name": token.get("name")
+                    })
+        except Exception as e:  # _paginated_get records failed requests itself, so this is something else
+            self.client.record_unexpected("/api-tokens", e)
         
         # Method 4: Check system logs for admin actions (users who performed admin tasks)
         print("      Method 4: Checking system logs for admin actions...")
@@ -2467,13 +2452,13 @@ class OktaIAMEvidenceFetcher:
                             user_id = actor.get("id")
                             if user_id and user_id not in admin_user_ids:
                                 admin_action_users.add(user_id)
-                except Exception:
-                    pass
+                except Exception as e:  # _paginated_get records failed requests itself, so this is something else
+                    self.client.record_unexpected("/logs", e)
             
             # Get details for users who performed admin actions
             for user_id in admin_action_users:
-                try:
-                    user = self.client.get_user(user_id)
+                user = self.client.found_user(user_id)
+                if user:
                     admin_user_ids.add(user_id)
                     admins.append({
                         "id": user_id,
@@ -2482,11 +2467,9 @@ class OktaIAMEvidenceFetcher:
                         "name": f"{user.get('profile', {}).get('firstName', '')} {user.get('profile', {}).get('lastName', '')}".strip(),
                         "detection_method": "admin_actions_in_logs"
                     })
-                except Exception:
-                    pass
             print(f"        Found {len(admin_action_users)} users with admin actions in logs")
-        except Exception as e:
-            print(f"        ⚠️ Could not check system logs: {e}")
+        except Exception as e:  # the reads record failed requests themselves, so this is something else
+            self.client.record_unexpected("/logs", e)
         
         # Method 5: Check users assigned to Okta Admin Console app
         print("      Method 5: Checking users assigned to Okta Admin Console...")
@@ -2507,8 +2490,8 @@ class OktaIAMEvidenceFetcher:
                 for app_user in app_users:
                     user_id = app_user.get("id")
                     if user_id and user_id not in admin_user_ids:
-                        try:
-                            user = self.client.get_user(user_id)
+                        user = self.client.found_user(user_id)
+                        if user:
                             admin_user_ids.add(user_id)
                             admins.append({
                                 "id": user_id,
@@ -2517,10 +2500,8 @@ class OktaIAMEvidenceFetcher:
                                 "name": f"{user.get('profile', {}).get('firstName', '')} {user.get('profile', {}).get('lastName', '')}".strip(),
                                 "detection_method": "admin_console_app_assignment"
                             })
-                        except Exception:
-                            pass
-        except Exception as e:
-            print(f"        ⚠️ Could not check admin console app: {e}")
+        except Exception as e:  # the reads record failed requests themselves, so this is something else
+            self.client.record_unexpected("/apps", e)
         
         # Method 6: Comprehensive system log search for admin users (STRICT - only actual admin actions)
         print("      Method 6: Checking system logs for STRICT admin actions only...")
@@ -2569,14 +2550,14 @@ class OktaIAMEvidenceFetcher:
                                 # Only add if they don't already have admin roles (to avoid duplicates)
                                 # We'll verify they have admin roles before adding
                                 admin_log_users.add((user_id, event_type))
-                except Exception:
-                    pass
+                except Exception as e:  # _paginated_get records failed requests itself, so this is something else
+                    self.client.record_unexpected("/logs", e)
             
             # Get details for users found in logs
             for user_id, event_type in admin_log_users:
                 if user_id not in admin_user_ids:
-                    try:
-                        user = self.client.get_user(user_id)
+                    user = self.client.found_user(user_id)
+                    if user:
                         admin_user_ids.add(user_id)
                         admins.append({
                             "id": user_id,
@@ -2585,11 +2566,9 @@ class OktaIAMEvidenceFetcher:
                             "name": f"{user.get('profile', {}).get('firstName', '')} {user.get('profile', {}).get('lastName', '')}".strip(),
                             "detection_method": f"admin_activity_in_logs ({event_type})"
                         })
-                    except Exception:
-                        pass
             print(f"        Found {len([u for u in admin_log_users if u[0] in admin_user_ids])} users with admin activities")
-        except Exception as e:
-            print(f"        ⚠️ Could not check system logs comprehensively: {e}")
+        except Exception as e:  # the reads record failed requests themselves, so this is something else
+            self.client.record_unexpected("/logs", e)
         
         # Method 7: Check for users who created/modified critical resources
         print("      Method 7: Checking users who created/modified users, groups, or policies...")
@@ -2612,13 +2591,13 @@ class OktaIAMEvidenceFetcher:
                             user_id = actor.get("id")
                             if user_id:
                                 resource_creators.add(user_id)
-                except Exception:
-                    pass
+                except Exception as e:  # _paginated_get records failed requests itself, so this is something else
+                    self.client.record_unexpected("/logs", e)
             
             for user_id in resource_creators:
                 if user_id not in admin_user_ids:
-                    try:
-                        user = self.client.get_user(user_id)
+                    user = self.client.found_user(user_id)
+                    if user:
                         admin_user_ids.add(user_id)
                         admins.append({
                             "id": user_id,
@@ -2627,12 +2606,10 @@ class OktaIAMEvidenceFetcher:
                             "name": f"{user.get('profile', {}).get('firstName', '')} {user.get('profile', {}).get('lastName', '')}".strip(),
                             "detection_method": "resource_creator"
                         })
-                    except Exception:
-                        pass
             verified_resource_creators = len([u for u in resource_creators if u in admin_user_ids])
             print(f"        Found {len(resource_creators)} users who created resources, {verified_resource_creators} identified as admins")
-        except Exception as e:
-            print(f"        ⚠️ Could not check resource creators: {e}")
+        except Exception as e:  # the reads record failed requests themselves, so this is something else
+            self.client.record_unexpected("/logs", e)
         
         evidence["data"]["admin_users"] = admins
         detection_failed = self.client.failed_since(detection_mark)
@@ -3133,9 +3110,9 @@ class OktaIAMEvidenceFetcher:
                 user_id = token.get("userId")
                 if user_id:
                     service_account_ids.add(user_id)
-        except Exception as e:
-            # If API tokens endpoint isn't available (requires Super Admin), log but continue
-            print(f"    ⚠️  Could not fetch API tokens (may require Super Admin): {e}")
+        except Exception as e:  # a 403 is recorded by _paginated_get; this is something else
+            self.client.record_unexpected("/api-tokens", e)
+            api_tokens = PartialList()
         
         # Separate user accounts from service accounts
         user_accounts = [u for u in active_users if u["id"] not in service_account_ids]
@@ -3183,8 +3160,7 @@ class OktaIAMEvidenceFetcher:
                         inactive_users_60.append({**user_info, "days_inactive": days_inactive})
                     elif days_inactive >= 30:
                         inactive_users_30.append({**user_info, "days_inactive": days_inactive})
-                except Exception as e:
-                    # If parsing fails, assume never logged in
+                except Exception:  # a lastLogin that isn't ISO 8601 is parsed data, not a failed read
                     never_logged_in.append(user_info)
         
         # Calculate average inactive time for users who have logged in
@@ -3233,7 +3209,7 @@ class OktaIAMEvidenceFetcher:
                         account_ages["mature_accounts_1_2_years"] += 1
                     else:
                         account_ages["veteran_accounts_2_plus_years"] += 1
-                except Exception:
+                except Exception:  # a date that isn't ISO 8601 is parsed data, not a failed read
                     pass
         
         # Calculate time-to-deprovision metrics (time between deactivation and deprovisioning)
@@ -3273,7 +3249,7 @@ class OktaIAMEvidenceFetcher:
                         
                         hours_to_deprov = (deprov_dt - deact_dt).total_seconds() / 3600
                         time_to_deprovision.append(hours_to_deprov)
-                    except Exception:
+                    except Exception:  # a date that isn't ISO 8601 is parsed data, not a failed read
                         pass
         
         avg_time_to_deprovision_hours = known(round(sum(time_to_deprovision) / len(time_to_deprovision), 1) if time_to_deprovision else None, deprovision_failed)
@@ -3317,7 +3293,7 @@ class OktaIAMEvidenceFetcher:
                         last_activity_distribution["active_last_90_days"] += 1
                     else:
                         last_activity_distribution["inactive_90_plus_days"] += 1
-                except Exception:
+                except Exception:  # a date that isn't ISO 8601 is parsed data, not a failed read
                     pass
         
         # Calculate account health metrics (excluding service accounts)
@@ -3418,41 +3394,12 @@ class OktaIAMEvidenceFetcher:
         # 9. Workflow/hook evidence (if available)
         print("  → Checking for workflow automation and hooks...")
         
-        # Check for Event Hooks (automation triggers)
-        event_hooks = []
-        try:
-            event_hooks_response = self.client._request("GET", "/eventHooks")
-            if isinstance(event_hooks_response, list):
-                event_hooks = event_hooks_response
-            elif isinstance(event_hooks_response, dict) and "data" in event_hooks_response:
-                event_hooks = event_hooks_response["data"]
-        except Exception as e:
-            print(f"    ⚠️ Event Hooks API not available: {e}")
-        
-        # Check for Inline Hooks (real-time automation)
-        inline_hooks = []
-        try:
-            inline_hooks_response = self.client._request("GET", "/inlineHooks")
-            if isinstance(inline_hooks_response, list):
-                inline_hooks = inline_hooks_response
-            elif isinstance(inline_hooks_response, dict) and "data" in inline_hooks_response:
-                inline_hooks = inline_hooks_response["data"]
-        except Exception as e:
-            print(f"    ⚠️ Inline Hooks API not available: {e}")
-        
+        # Event Hooks (automation triggers) and Inline Hooks (real-time automation)
+        event_hooks = self.client.get_list("/eventHooks")
+        inline_hooks = self.client.get_list("/inlineHooks")
         # Workflows are not GET /api/v1/workflows (that path 405s). A flow
         # registered as an event hook is listed with category=FLOW.
-        workflows = []
-        try:
-            workflows_response = self.client._request(
-                "GET", "/eventHooks", params={"category": "FLOW"}
-            )
-            if isinstance(workflows_response, list):
-                workflows = workflows_response
-            elif isinstance(workflows_response, dict) and "data" in workflows_response:
-                workflows = workflows_response["data"]
-        except Exception as e:
-            print(f"    ⚠️ Workflow event hooks not available: {e}")
+        workflows = self.client.get_list("/eventHooks", params={"category": "FLOW"})
         
         evidence["data"]["workflow_automation"] = {
             "event_hooks": [{
