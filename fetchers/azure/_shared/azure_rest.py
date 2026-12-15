@@ -656,6 +656,18 @@ def run_workspaces(
     return run_subscription(fetcher=fetcher, logger=logger, collect=per_workspace, session=session)
 
 
+def _read_scope_valid(collector: Collector) -> bool:
+    """Record a bad AZURE_TARGET_SUBSCRIPTION_ONLY as bad_config; the caller then reads nothing."""
+    try:
+        target_subscription_scope()
+    except ValueError as exc:
+        raw = os.environ.get("AZURE_TARGET_SUBSCRIPTION_ONLY")
+        collector.record("config AZURE_TARGET_SUBSCRIPTION_ONLY",
+                         ValueError(f"invalid setting AZURE_TARGET_SUBSCRIPTION_ONLY={raw!r}: {exc}"))
+        return False
+    return True
+
+
 def run_tenant(
     *,
     fetcher: str,
@@ -667,7 +679,9 @@ def run_tenant(
     output_dir = _start(logger)
     collector = Collector(logger)
     subscription_id = (os.environ.get("AZURE_SUBSCRIPTION_ID") or "").strip() or None
-    cred = collector.guard("azure.identity.DefaultAzureCredential", lambda: pinned_credential(subscription_id))
+    cred: Any = None
+    if _read_scope_valid(collector):
+        cred = collector.guard("azure.identity.DefaultAzureCredential", lambda: pinned_credential(subscription_id))
 
     results: Dict[str, Any] = {}
     summary: Dict[str, Any] = {}
