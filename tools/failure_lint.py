@@ -16,8 +16,10 @@ is named for failures or errors (`api_failures.append`,
 (`result.setdefault("errors", []).append`). Neither counts when it starts at
 the handler's own exception (`error.response.json()` only reads it,
 `error.setdefault(...)` writes to it) or at what a plain function returns
-(`str(error).lower`), and what a key reads never counts
-(`cache[str(error)] = None`). A plain local (`last_error = e`) is not recording
+(`str(error).lower`), or when it goes through a method that returns a copy, a
+default or a removed value (`copy`, `get`, `items`, `keys`, `values`, `pop`:
+`result.get("meta", {}).setdefault("errors", [])` may write to a throwaway).
+What a key reads never counts (`cache[str(error)] = None`). A plain local (`last_error = e`) is not recording
 unless the function reads it again after the handler, as a retry loop does when
 it raises with the last error once the attempts run out; a read that only logs
 or prints it doesn't count.
@@ -25,6 +27,8 @@ or prints it doesn't count.
 Every function is checked, including one defined inside an `if`, `try` or `with`.
 
 It reads syntax only, so it can't see:
+- what another method returns: `self.snapshot().failures.append` counts as
+  `self.state().failures.append` does;
 - a status-code branch (`if r.status_code == 403: return []`);
 - a handler that returns what it has so far (`return out`), which may be partial;
 - a handler that logs and falls through to the code after the try.
@@ -54,6 +58,7 @@ _OS_WORDS = ("OSError", "IOError", "socket")
 _RECORDING_WORDS = ("fail", "record", "report", "error_result")  # in the called name
 _LEDGER_WORDS = ("fail", "error")  # in the last part of what it is called on: `records.extend(page)` is not a ledger
 _ADDS = {"append", "extend", "insert", "add", "update", "setdefault", "appendleft", "extendleft", "put", "put_nowait"}
+_FRESH = {"copy", "deepcopy", "__copy__", "get", "items", "keys", "values", "pop", "popitem"}  # no live ledger after these
 _FLAG_WORDS = ("error", "fail", "partial")
 _LOGGERS = {"log", "logger", "logging", "LOG", "LOGGER", "_LOGGER", "_log"}
 _Scope = Union[ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef]
@@ -87,10 +92,11 @@ def _silent_exit(stmt: ast.stmt) -> bool:
 
 def _root(node: ast.expr) -> Optional[str]:
     """The name a chain of attributes, keys and method calls starts at: `self.state().failures[url]` starts at
-    "self". None for anything else, such as what a plain function returns (`str(error).lower`)."""
+    "self". None for anything else, such as what a plain function returns (`str(error).lower`), or a chain
+    through a copy or a default (`self.state.copy().failures`, `result.get("meta", {}).setdefault(...)`)."""
     while isinstance(node, (ast.Attribute, ast.Subscript, ast.Call)):
         if isinstance(node, ast.Call):
-            if not isinstance(node.func, ast.Attribute):
+            if not isinstance(node.func, ast.Attribute) or node.func.attr in _FRESH:
                 return None
             node = node.func
         node = node.value

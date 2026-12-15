@@ -63,6 +63,10 @@ def _found(body: str, exc: str = "requests.exceptions.RequestException", name: s
     "result.get('errors', []).append(str(e))\nreturn []",  # a missing key appends to a throwaway list
     "self.errors_for(url).append(str(e))\nreturn []",  # what a method returns is no ledger unless setdefault names it
     "get_state().failures.append(url)\nreturn []",  # nor what a plain function returns
+    "self.state.copy().failures.append(str(e))\nreturn []",  # nor a chain through a copy or a default
+    "self.errors.copy().setdefault('errors', []).append(str(e))\nreturn []",
+    "result.get('meta', {}).setdefault('errors', []).append(str(e))\nreturn []",
+    "self.by_url.pop(url).failures.append(str(e))\nreturn []",
 ])
 def test_flags_a_handler_that_leaves_silently(body: str) -> None:
     assert _found(body) == ["f.py::fetch::requests.exceptions.RequestException::1"]
