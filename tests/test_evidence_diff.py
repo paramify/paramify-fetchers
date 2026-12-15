@@ -147,6 +147,24 @@ def test_fake_no_records_drops_the_record_list_on_one_page(scenario, page):
     assert len(hosts[1 - page]["host_list"]) == 1000
     assert monitors[page] is None and len(monitors[1 - page]) == 100
 
+
+# A log configuration read is one request: page 0 of the no-records scenarios.
+@pytest.mark.parametrize("path, key, rows", [
+    ("/api/v2/logs/config/archives", "data", "ARCHIVES"),
+    ("/api/v1/logs/config/indexes", "indexes", "LOG_INDEXES"),
+    ("/api/v1/logs/config/pipelines", None, "PIPELINES"),
+])
+def test_fake_serves_the_log_configuration_reads(path, key, rows):
+    def read(scenario):
+        return fake.fake_datadog(scenario, {"n": 0, "unmodeled": 0})("GET", f"https://api.example.invalid{path}")
+
+    happy, empty, no_list = (read(s).json() for s in ("happy", "empty", "first_page_no_records"))
+    assert (happy if key is None else happy[key]) == getattr(fake, rows)
+    assert (empty if key is None else empty[key]) == []
+    assert no_list is None if key is None else no_list == {}
+    assert read("later_page_no_records").json() == happy
+    assert read("first_page_403").status_code == 403
+
 azure = _load("evidence_diff_azure")
 SERVERS = f"/subscriptions/{azure.SUB}/providers/Microsoft.Sql/servers"
 
