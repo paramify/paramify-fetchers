@@ -136,6 +136,16 @@ def test_fake_later_page_short_serves_half_a_hosts_page_with_the_full_count():
     assert short.json()["total_matching"] == len(fake.HOSTS)
 
 
+@pytest.mark.parametrize("scenario, counted", [("later_page_repeats_a_host", 0),
+                                               ("later_page_repeats_and_skips_a_host", 1)])
+def test_fake_moved_hosts_repeat_the_last_host_of_the_page_before(scenario, counted):
+    call = fake.fake_datadog(scenario, {"n": 0})
+    url = "https://api.example.invalid/api/v1/hosts"
+    first, second = (call("GET", url, params={"start": s, "count": 1000}).json() for s in (0, 1000))
+    assert second["host_list"][0] == first["host_list"][-1]
+    assert (first["total_matching"], second["total_matching"]) == (len(fake.HOSTS), len(fake.HOSTS) + counted)
+
+
 azure = _load("evidence_diff_azure")
 SERVERS = f"/subscriptions/{azure.SUB}/providers/Microsoft.Sql/servers"
 
