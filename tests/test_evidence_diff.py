@@ -550,3 +550,13 @@ def test_okta_fake_counts_a_path_it_does_not_serve():
     with pytest.raises(AssertionError, match="doesn't serve GET"):
         okta_fake.fake_okta("happy", calls)("GET", f"{OKTA}/groups")
     assert calls["unmodeled"] == 1
+
+
+@pytest.mark.parametrize("scenario, path", [("threats_unexpected_error", "/threats/configuration"),
+                                            ("behaviors_unexpected_error", "/behaviors")])
+def test_okta_fake_unexpected_error_is_not_an_unmodeled_path(scenario, path):
+    calls: dict = {"n": 0, "unmodeled": 0}
+    with pytest.raises(RuntimeError, match="unexpected error"):
+        okta_fake.fake_okta(scenario, calls)("GET", f"{OKTA}{path}")
+    assert calls["unmodeled"] == 0
+    assert okta_fake.fake_okta("happy", calls)("GET", f"{OKTA}{path}").status_code == 200

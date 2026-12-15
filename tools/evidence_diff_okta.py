@@ -4,8 +4,11 @@ Usage (evidence_diff.py does this): python -I tools/evidence_diff_okta.py <fetch
 No network and no credentials: requests.request and requests.get are replaced before the
 fetcher runs, and the fetcher gets --skip-check. Covers the paths okta_passwordless_authentication
 reads: /policies (by type), a policy and its rules, /authenticators and an authenticator's methods,
-active /users (Link-paged, 200 a page) and /users/{id}/factors. Any other path raises AssertionError
-and is counted as UNMODELED in the run's last line. Answers are thread-safe, since factor reads may
+active /users (Link-paged, 200 a page) and /users/{id}/factors; and the ones
+okta_suspicious_activity_management reads: suspended /users, /logs (one page per filter),
+/threats/configuration and /behaviors. Any other path raises AssertionError and is counted as
+UNMODELED in the run's last line. The *_unexpected_error scenarios raise an error that isn't a
+request error (RuntimeError) on the path they name, for the fetcher's own handling to show. Answers are thread-safe, since factor reads may
 run in parallel. A 429 carries X-Rate-Limit-Reset 2 seconds ahead and no Retry-After, as Okta documents;
 every other answer carries room in the window. time.sleep, time.monotonic and time.time are replaced
 too: a sleep costs no time and moves the run's clock forward by as much, so a later read sees the wait
@@ -24,7 +27,9 @@ import time
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
-SCENARIOS = ["happy", "empty", "factors_403", "factors_429_then_ok", "factors_429_twice", "users_403"]
+SCENARIOS = ["happy", "empty", "factors_403", "factors_429_then_ok", "factors_429_twice", "users_403",
+             "threats_unexpected_error", "threats_not_an_object", "behaviors_unexpected_error", "behaviors_not_objects",
+             "event_logs_unexpected_error"]
 
 ORG = "https://fake-org.okta.example.invalid"
 USERS = [{"id": f"00u{i:05d}", "status": "ACTIVE", "profile": {"login": f"user{i}@example.invalid"}} for i in range(450)]
@@ -50,6 +55,14 @@ RULES: dict[str, dict[str, Any]] = {
 POLICIES = {t: {"id": f"pol{t}", "type": t, "name": f"{t} policy", "status": "ACTIVE",
                 "settings": {"password": {"complexity": {"minLength": 12}}} if t == "PASSWORD" else {}}
             for t in ("PASSWORD", "MFA_ENROLL", "ACCESS_POLICY", "OKTA_SIGN_ON")}
+SUSPENDED = [{"id": f"00u9{i:04d}", "status": "SUSPENDED", "profile": {"login": f"suspended{i}@example.invalid"},
+              "statusChanged": "2026-12-01T00:00:00.000Z"} for i in range(3)]
+THREATS = {"action": "block", "excludeZones": ["nzoTrusted"]}
+BEHAVIORS = [{"id": "abcNewDevice", "type": "ANOMALOUS_DEVICE", "status": "ACTIVE"},
+             {"id": "abcNewCity", "type": "ANOMALOUS_LOCATION", "status": "ACTIVE"},
+             {"id": "abcVelocity", "type": "VELOCITY", "status": "INACTIVE"}]
+# The two System Log reads the event_logs_unexpected_error scenario breaks: ThreatInsight and behavior-based events.
+EVENT_FILTERS = ("security.threat", "risk")
 # Users whose factor read the scenario changes.
 DENIED, LIMITED = {"00u00031", "00u00207"}, {"00u00017", "00u00018", "00u00350"}
 
@@ -107,6 +120,8 @@ def fake_okta(scenario: str, calls: dict):
     def users(query: dict) -> Response:
         if scenario == "users_403":
             return denied()
+        if query.get("filter") == ['status eq "SUSPENDED"']:
+            return Response(200, [] if scenario == "empty" else SUSPENDED)
         rows = [] if scenario == "empty" else USERS
         start = int(query.get("after", ["0"])[0])
         end = min(start + int(query.get("limit", ["200"])[0]), len(rows))
@@ -131,8 +146,24 @@ def fake_okta(scenario: str, calls: dict):
         path = parsed.path.removeprefix("/api/v1")
         with lock:
             calls["n"] += 1
-        if path == "/users" and query.get("filter") in (['status eq "ACTIVE"'], None):
+        if path == "/users" and query.get("filter") in (['status eq "ACTIVE"'], ['status eq "SUSPENDED"'], None):
             return users(query)
+        if path == "/logs":
+            event_filter = query.get("filter", [""])[0]
+            if scenario == "event_logs_unexpected_error" and any(f in event_filter for f in EVENT_FILTERS):
+                raise RuntimeError(f"unexpected error reading /logs ({event_filter})")
+            event = {"uuid": "evt00001", "eventType": event_filter, "published": "2026-12-01T00:00:00.000Z"}
+            return Response(200, [] if scenario == "empty" else [event])
+        if path == "/threats/configuration":
+            if scenario == "threats_unexpected_error":
+                raise RuntimeError("unexpected error reading /threats/configuration")
+            return Response(200, [THREATS] if scenario == "threats_not_an_object" else THREATS)
+        if path == "/behaviors":
+            if scenario == "behaviors_unexpected_error":
+                raise RuntimeError("unexpected error reading /behaviors")
+            if scenario == "behaviors_not_objects":
+                return Response(200, [BEHAVIORS[0], "not an object"])
+            return Response(200, [] if scenario == "empty" else BEHAVIORS)
         if match := re.fullmatch(r"/users/(00u\d{5})/factors", path):
             return factors(match.group(1))
         if path == "/policies":
