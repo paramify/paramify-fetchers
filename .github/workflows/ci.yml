@@ -266,6 +266,7 @@ jobs:
           tests/test_azure_sdk_arm_read_boundary.py tests/test_entra_graph_source_boundary.py
           tests/test_azure_rest_read_boundary.py tests/test_azure_entra_mixed_strict_boundary.py
           tests/test_azure_network_source_boundary.py
+          tests/test_azure_run_subscription_moves.py
       # The OCI steps run even if an Azure step failed (!cancelled()), so one
       # side's failure does not hide the other's.
       - name: assert the oci extra actually installed

@@ -47,6 +47,15 @@ schemas and the `paramify` CLI — not the internal code.
   other fetcher passes it. The Datadog fake for `tools/evidence_diff.py` gains `later_page_repeats_a_host` and
   `later_page_repeats_and_skips_a_host`, and its hosts each carry one agent check. Offset paging still can't see a
   host that stops reporting during the walk: the next host is skipped while the count still matches.
+- **`azure_sql_server_configuration` 0.3.1, `azure_sql_encryption_status` 0.3.1 and `azure_disk_encryption_status`
+  0.4.1 run on `azure_rest.run_subscription`,** like 28 other Azure fetchers. What they collect is unchanged. A run
+  that finds no subscription, or can't build a credential, now writes empty `results` and `summary` instead of zeros
+  and `unknown`. With `AZURE_TARGET_SUBSCRIPTION_ONLY=true` the evidence gains `results.read_scope`. A value other
+  than `true` or `false`, or `true` without `AZURE_SUBSCRIPTION_ID`, now reads nothing and writes evidence with code
+  `bad_config` (exit 1 as before), as on the other `run_subscription` fetchers. The credential is the az CLI login
+  that holds the target subscription, then the default chain. `.env` is read from the working directory and the repo
+  root. Each version moves because the fetcher's own files changed how it collects, and by a patch because no verdict
+  changed.
 
 ### Fixed
 
