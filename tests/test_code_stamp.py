@@ -370,6 +370,11 @@ def test_the_stamp_variable_never_overrides_git(repo, monkeypatch):
      "not a release tag"),
     ('{"code_commit": "' + "a" * 40 + '", "code_local_commits": 0, "code_dirty": false, '
      '"code_tag": "v0.10.0-acmecorp"}', "not a release tag"),
+    # A trailing newline passes a `$` anchor; the stamp must refuse it.
+    (json.dumps({"code_commit": "a" * 40 + "\n", "code_local_commits": 0, "code_dirty": False}),
+     "code_commit is not a 40-hex commit"),
+    (json.dumps({"code_commit": "a" * 40, "code_local_commits": 0, "code_dirty": False, "code_tag": "v1.2.3\n"}),
+     "not a release tag"),
 ])
 def test_a_malformed_stamp_variable_is_unknown(tmp_path, monkeypatch, raw, why):
     monkeypatch.setenv(ENV_VAR, raw)
