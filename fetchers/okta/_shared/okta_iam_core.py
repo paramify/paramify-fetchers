@@ -302,6 +302,7 @@ class _Unpaced:
     """The rate gate outside the factor-read pool: send at once, and wait out a 429 alone."""
 
     deadline = math.inf
+    at_least = ""  # a read waits alone, so its wait is exact
 
     @staticmethod
     def send(send: Callable[[], requests.Response]) -> requests.Response:
@@ -322,6 +323,8 @@ class RateGate:
     window resets. A request whose turn comes after `deadline` (monotonic) raises PastBudget instead of waiting.
     https://developer.okta.com/docs/reference/rl-best-practices/
     """
+
+    at_least = "at least "  # another read's 429 can still push a retry later than its logged wait
 
     def __init__(self, workers: int, deadline: float = math.inf) -> None:
         self.workers = workers
@@ -610,7 +613,7 @@ class OktaAPIClient:
                 print(f"    ⚠️ Rate limited on {endpoint}; its retry would come after the factor read budget, "
                       f"so it's skipped")
             else:
-                print(f"    ⚠️ Rate limited on {endpoint}, retrying in {retry_in:.0f}s")
+                print(f"    ⚠️ Rate limited on {endpoint}, retrying in {gate.at_least}{retry_in:.0f}s")
             gate.back_off(wait)
             response = gate.send(send)
         return response
