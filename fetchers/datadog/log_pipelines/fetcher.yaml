@@ -47,4 +47,4 @@ evidence_set:
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/failure_rules.py — when a result counts as failed
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
 
-    Calls GET /api/v1/logs/config/pipelines. Extracts pipeline name, type, enabled state, filter query, and processor count. Writes JSON pipeline config list. A response without its pipeline list (the body is a bare list) fails the run; it is never read as "no pipelines". An empty list still is.
+    Calls GET /api/v1/logs/config/pipelines. Extracts pipeline id, name, enabled and read-only state, filter query, and processor count. Writes JSON pipeline config list. A pipeline that doesn't say whether it is enabled is counted as unknown, never as disabled. A response without its pipeline list (the body is a bare list) fails the run; it is never read as "no pipelines". An empty list still is.

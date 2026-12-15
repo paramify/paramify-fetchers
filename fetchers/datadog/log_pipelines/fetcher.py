@@ -87,7 +87,9 @@ def get_log_pipelines() -> Dict[str, Any]:
         extracted = [extract_pipeline_fields(p) for p in pipelines]
 
         enabled = [p for p in extracted if p.get("isEnabled")]
-        disabled = [p for p in extracted if not p.get("isEnabled")]
+        # is_enabled is optional in the API: a pipeline that doesn't send it is unknown, not disabled.
+        disabled = [p for p in extracted if p.get("isEnabled") is False]
+        unknown = [p for p in extracted if p.get("isEnabled") is None]
         read_only = [p for p in extracted if p.get("isReadOnly")]
         disabled_zero_processors = sum(
             1 for p in disabled if p.get("processor_count", 0) == 0
@@ -112,6 +114,7 @@ def get_log_pipelines() -> Dict[str, Any]:
                 "total_pipelines": len(extracted),
                 "enabled_pipelines": len(enabled),
                 "disabled_pipelines": len(disabled),
+                "enabled_state_unknown_pipelines": len(unknown),
                 "read_only_pipelines": len(read_only),
                 "disabled_pipelines_with_zero_processors": disabled_zero_processors,
                 "pipelines_summary": pipelines_summary,

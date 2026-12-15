@@ -399,6 +399,11 @@ def test_pipeline_reads_is_enabled_and_is_read_only_snake_case():
     assert (record["isEnabled"], record["isReadOnly"]) == (False, False)
 
 
+def test_pipeline_without_the_flags_reads_null_not_false():
+    record = log_pipelines.extract_pipeline_fields({"id": "p1", "name": "pipeline-p1"})
+    assert (record["isEnabled"], record["isReadOnly"]) == (None, None)
+
+
 def test_pipeline_still_reads_camel_case_keys():
     record = log_pipelines.extract_pipeline_fields({"id": "p1", "isEnabled": True, "isReadOnly": False})
     assert (record["isEnabled"], record["isReadOnly"]) == (True, False)
@@ -414,9 +419,25 @@ def test_pipelines_summary_counts_enabled_read_only_and_empty_disabled(monkeypat
     monkeypatch.setattr(log_pipelines.requests, "request", lambda *a, **k: FakeResponse(body))
     summary = log_pipelines.get_log_pipelines()["summary"]
     assert (summary["enabled_pipelines"], summary["disabled_pipelines"]) == (2, 2)
+    assert summary["enabled_state_unknown_pipelines"] == 0
     assert summary["read_only_pipelines"] == 1
     assert summary["disabled_pipelines_with_zero_processors"] == 1
     assert [p["isEnabled"] for p in summary["pipelines_summary"]] == [True, True, False, False]
+
+
+def test_a_pipeline_without_is_enabled_is_unknown_not_disabled(monkeypatch):
+    flagless = {k: v for k, v in pipeline("p2", enabled=False, read_only=False).items()
+                if k not in ("is_enabled", "is_read_only")}
+    body = [pipeline("p1", enabled=False, read_only=False), flagless]
+    monkeypatch.setattr(log_pipelines.requests, "request", lambda *a, **k: FakeResponse(body))
+    result = log_pipelines.get_log_pipelines()
+    summary = result["summary"]
+    assert [(p["isEnabled"], p["isReadOnly"]) for p in result["data"]] == [(False, False), (None, None)]
+    assert (summary["enabled_pipelines"], summary["disabled_pipelines"]) == (0, 1)
+    assert summary["enabled_state_unknown_pipelines"] == 1
+    assert summary["read_only_pipelines"] == 0
+    # Both have no processors; only the one that says it's disabled counts.
+    assert summary["disabled_pipelines_with_zero_processors"] == 1
 
 
 # --- monitors_list ---------------------------------------------------------
