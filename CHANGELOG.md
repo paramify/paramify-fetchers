@@ -12,6 +12,52 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`qualys_was_findings`: Qualys WAS findings for a vulnerability assessment.** Reads every Web Application
+  Scanning finding the API user can see with the Search Findings API (open statuses and `VULNERABILITY` by default)
+  and writes one JSON in that API's own `ServiceResponse` shape, sorted by finding id. The total must match the count
+  API and each page its own count; a short, failed or stalled read writes no file, and an empty read fails as
+  `bad_config` unless `allow_empty` is set. Its `pipeline:` block names `webApp.id` as the asset ID (scheme
+  `qualys-webapp-id`). The platform host limits do not apply to web apps, so the run fails when one is set.
+- **`tools/evidence_diff.py` has a fake for Okta.** `tools/evidence_diff_okta.py` serves the paths
+  `okta/passwordless_authentication` reads and lists its scenarios, so a change to that fetcher can be checked with
+  `python tools/evidence_diff.py --base origin/main okta/passwordless_authentication`. No request leaves the machine.
+
+### Changed
+
+- **`okta_passwordless_authentication` 0.3.0 reads active users' factors with a small worker pool.** Up to
+  `factor_read_workers` reads run at once (default 4, 1 to 16; `OKTA_FACTOR_READ_WORKERS` when run directly), so a
+  large tenant can finish inside the factor read budget. The reads share one rate limiter. A 429 still gets one retry
+  after `Retry-After` or `X-Rate-Limit-Reset`, but every read waits out that pause, not only the one that got the 429,
+  and the reads resume one at a time at the window's pace rather than all at once. When `X-Rate-Limit-Remaining` runs
+  low, the calls left are spread until the window resets. The evidence lists the same users in the same order as a
+  one-at-a-time run, and failed reads appear in `metadata.api_failures` in user order. The factor read budget,
+  `TimeBudgetExceeded`, `null` counts for unread or failed reads, and a 403 failing the run are unchanged: a read
+  is dispatched only inside the budget, and reads already dispatched finish, so the users read are always the first
+  ones. A worker count outside 1 to 16 stops the run before any call. Other Okta reads are unchanged.
+
+- **`azure_sql_server_configuration` 0.3.1, `azure_sql_encryption_status` 0.3.1 and `azure_disk_encryption_status`
+  0.4.1 run on `azure_rest.run_subscription`,** like 28 other Azure fetchers. What they collect is unchanged. A run
+  that finds no subscription, or can't build a credential, now writes empty `results` and `summary` instead of zeros
+  and `unknown`. With `AZURE_TARGET_SUBSCRIPTION_ONLY=true` the evidence gains `results.read_scope`. A value other
+  than `true` or `false` now stops the run before any read, with no evidence file (exit 1 as before). The credential
+  is the az CLI login that holds the target subscription, then the default chain. `.env` is read from the working
+  directory and the repo root. Each version moves because the fetcher's own files changed how it collects, and by a
+  patch because no verdict changed.
+
+### Fixed
+
+- **`tools/failure_lint.py` no longer takes reading an exception named `error` for recording it.** A call records on a
+  ledger only when it is made on a name or attribute chain, keys allowed, whose last part is named for failures or
+  errors (`api_failures.append`, `self.failures[url].append`). An assignment records only when the attribute, the
+  string key or the ledger it writes to is named for one (`records.error = e`, `result["partial_failure"] = True`,
+  `self.errors[url] = msg`); what a key reads no longer counts. Neither counts when it starts at the handler's own
+  exception. A handler bound `as error` that only reads it (`error.response.json()`, `str(error).lower()`,
+  `cache[str(error)] = None`) and then returns nothing is now flagged, as it already was when bound `as e`. The
+  baseline is unchanged.
+
+## [0.10.0-beta] - 2026-12-14
+### Added
+
 - **`tools/evidence_diff.py` shows whether a change alters a fetcher's evidence.** It runs each fetcher twice, as it is
   at a base git ref and as it is in the working tree, against the same fake API in each scenario, and prints what
   changed in the evidence, the exit code and the status file. A refactor should print no change; a fix should print
@@ -127,14 +173,6 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Changed
 
-- **`azure_sql_server_configuration` 0.3.1, `azure_sql_encryption_status` 0.3.1 and `azure_disk_encryption_status`
-  0.4.1 run on `azure_rest.run_subscription`,** like 28 other Azure fetchers. What they collect is unchanged. A run
-  that finds no subscription, or can't build a credential, now writes empty `results` and `summary` instead of zeros
-  and `unknown`. With `AZURE_TARGET_SUBSCRIPTION_ONLY=true` the evidence gains `results.read_scope`. A value other
-  than `true` or `false` now stops the run before any read, with no evidence file (exit 1 as before). The credential
-  is the az CLI login that holds the target subscription, then the default chain. `.env` is read from the working
-  directory and the repo root. Each version moves because the fetcher's own files changed how it collects, and by a
-  patch because no verdict changed.
 - **Datadog agent hosts 0.2.1, containers 0.2.1 and monitors list 0.1.2 run through the shared
   `fetchers/_lib/fetcher_run.py`.** Their evidence, exit codes and status files are unchanged. Two things around them
   change: an unknown `LOG_LEVEL` falls back to INFO instead of stopping the run before it writes evidence, and a
@@ -168,10 +206,18 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **`aws_cloudtrail_configuration` 0.1.1 reads trails whose home region is not the run's region.** `list-trails` returns the trails of every region, but the fetcher looked each one up by name, which finds a trail only in its home region. Such a trail failed with `TrailNotFoundException`, was left out of the evidence, and made the run a partial failure. The fetcher now looks up each trail by its ARN, which works from any region. The output does not change.
+- **The `Shared code:` test skips issue reports.** An issue report has no evidence set, so it has nowhere to list
+  its shared code, and a new one could not pass the test. Evidence fetchers are checked as before. The frozen baseline
+  shrinks by the 15 issue reports it held.
 - **`azure_asset_inventory` 0.1.1 reads Resource Graph once, even with a `tag:` pattern.** The resource scope's tag
   index now takes each resource's tags and region from the rows the inventory already read, instead of reading them
   again. A failed second read no longer fails the run and withholds the records. Scope results are unchanged. The
   shared tag index gains `TagIndex.seed` (and `ResourceScope.seed_tag_index`); no other fetcher uses it.
+- **`tools/evidence_diff.py` counts a run only when its output ends in the fake's `EXIT` line.** A fake that printed
+  a line and then died before `EXIT` (for example `installing fake`, then `ModuleNotFoundError`) read the same at base
+  and head, and counted as unchanged. It now prints `NOT COUNTED (... ended without an EXIT line)` and fails the check,
+  as a run with no output at all already did.
 - **Okta phishing-resistant MFA, passwordless authentication, non-user accounts, just-in-time authorization, least
   privilege, suspicious activity and automated account management 0.2.0: exit code may now be non-zero.** They share
   `okta_iam_core`, which read some of Okta's answers as "nothing found" and exited 0. A 403 now records a failed call,
@@ -204,6 +250,14 @@ schemas and the `paramify` CLI — not the internal code.
   phishing-resistant MFA, non-user accounts, just-in-time authorization and least privilege 0.1.0 → 0.2.0; passwordless
   authentication, suspicious activity and automated account management 0.1.1 → 0.2.0. `okta_authenticators` doesn't use
   `okta_iam_core` and is unchanged.
+- **Datadog agent hosts 0.3.0 and infrastructure agent checks 0.2.0 check the host list against `total_matching`.**
+  The hosts API reports on every page how many hosts match. A page that came back short with no error ended the walk,
+  and the run read as complete (`success`, or `partial_or_empty`). Now a walk that ends with fewer hosts than the last
+  page's `total_matching` is `partial_failure` (exit 1): the hosts read stay in `data`, the summary counts are null,
+  and `metadata.api_failures` has a `ShortWalk` entry with the page where the walk ended and both counts. A hosts page
+  without an integer `total_matching` is a failed page. A walk that ends with more hosts than the count is not
+  checked. The shared `datadog_paging.paginate_offset` gains `total_key`; no other fetcher passes it, so their
+  evidence is unchanged. The Datadog fake for `tools/evidence_diff.py` gains a `later_page_short` scenario.
 - **Datadog agent hosts 0.2.0 and containers 0.2.0** no longer report a failed request as a complete or empty
   inventory. A failed later page was read as the end of the list: the evidence said `success` with the hosts or
   containers read so far, and exited 0. It is now `partial_failure` (exit 1), keeps the records read, and nulls the
@@ -222,6 +276,24 @@ schemas and the `paramify` CLI — not the internal code.
   rules then report unknown suppression; the alert rule lists (alert rules only) and the action group list (both
   fetchers) are reported as not read, and the run fails, instead of counting zero. A page with an empty `value`
   array still counts as zero.
+
+- **The 28 Azure fetchers on `azure_rest.run_subscription` write evidence when `AZURE_TARGET_SUBSCRIPTION_ONLY` is
+  bad.** A value other than `true` or `false` (`yes`, `1`, an empty value), or `true` without `AZURE_SUBSCRIPTION_ID`,
+  ended the run with a traceback and no evidence file. The run now reads nothing, not even the ambient subscription
+  list, and writes the evidence file with empty `results` and `summary` and one `api_failures` entry, operation
+  `config AZURE_TARGET_SUBSCRIPTION_ONLY`. It exits 1 with code `bad_config`. A value set only in a `.env` file is
+  now checked too, and `true` there adds `results.read_scope` as it does from the environment. Good values collect
+  as before. Each goes up a patch version: `azure_aks_workload_security` 0.2.1, `azure_backup_vault_protection`
+  0.2.1, `azure_bastion_configuration` 0.3.1, `azure_endpoint_availability` 0.3.1, `azure_entra_dormant_identities`
+  0.3.1, `azure_entra_emergency_accounts` 0.2.1, `azure_entra_sign_in_logs` 0.4.1, `azure_firewall_configuration`
+  0.2.1, `azure_flexible_server_backups` 0.2.1, `azure_log_analytics_deletion_rights` 0.3.1,
+  `azure_log_analytics_query_audit` 0.3.1, `azure_log_storage_immutability` 0.3.1, `azure_monitor_fired_alerts`
+  0.3.1, `azure_network_traffic_activity` 0.1.1, `azure_pim_activations` 0.1.1, `azure_resource_locks` 0.2.1,
+  `azure_security_spend` 0.1.1, `azure_sentinel_analytics_rules` 0.6.1, `azure_sentinel_automation_rules` 0.3.1,
+  `azure_sentinel_data_sources` 0.5.1, `azure_sentinel_incidents` 0.4.2, `azure_sentinel_playbooks` 0.3.1,
+  `azure_service_availability` 0.2.1, `azure_service_health_advisories` 0.2.1, `azure_service_log_records` 0.3.1,
+  `azure_velero_backups` 0.3.1, `azure_waf_ddos_activity` 0.2.1 and `azure_zone_redundancy` 0.2.1. The Azure fake
+  (`tools/evidence_diff_azure.py`) gains the scenario `read_scope_no_subscription`.
 
 ## [0.9.0-beta] - 2026-12-04
 ### Breaking
@@ -7272,7 +7344,8 @@ change before 1.0 (see [`docs/versioning.md`](https://github.com/paramify/parami
 - TUI restyled — border titles, status pills, denser controls, and hatched empty
   states.
 
-[Unreleased]: https://github.com/paramify/paramify-fetchers/compare/v0.9.0-beta...HEAD
+[Unreleased]: https://github.com/paramify/paramify-fetchers/compare/v0.10.0-beta...HEAD
+[0.10.0-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.9.0-beta...v0.10.0-beta
 [0.9.0-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.8.0-beta...v0.9.0-beta
 [0.8.0-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.7.0-beta...v0.8.0-beta
 [0.7.0-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.6.0-beta...v0.7.0-beta

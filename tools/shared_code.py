@@ -209,6 +209,8 @@ def fetchers() -> List[Tuple[str, Path, str]]:
         if any(part.startswith("_") for part in spec_path.relative_to(FETCHERS).parts[:-1]):
             continue
         spec = yaml.safe_load(spec_path.read_text())
+        if spec.get("kind") == "issue_report":  # no evidence set, so no instructions to list shared code in
+            continue
         entry = spec_path.parent / ((spec.get("runtime") or {}).get("entry") or "fetcher.py")
         instructions = (spec.get("evidence_set") or {}).get("instructions") or ""
         out.append((str(spec_path.parent.relative_to(FETCHERS)), entry, instructions))

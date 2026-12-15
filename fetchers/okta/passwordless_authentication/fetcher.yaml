@@ -1,5 +1,5 @@
 name: okta_passwordless_authentication
-version: 0.2.0
+version: 0.3.0
 description: FedRAMP KSI-IAM-APM evidence. Collects passwordless authentication evidence from Okta.
 category: okta
 
@@ -8,7 +8,8 @@ supports_targets: false
 runtime:
   type: python
   entry: fetcher.py
-  # One factor read per active user, up to OKTA_MAX_PAGES pages of users; factor_read_budget_seconds stops them first.
+  # One factor read per active user, factor_read_workers at a time, up to OKTA_MAX_PAGES pages of users;
+  # factor_read_budget_seconds stops them first.
   timeout: 3600
 
 output:
@@ -35,6 +36,17 @@ config_schema:
       the users read so far, null for the counts that needed every user, and a TimeBudgetExceeded failure with how many
       users were read and how many exist, and exits 1. Keep it below runtime.timeout (3600), which stops the run with no
       evidence file.
+  factor_read_workers:
+    type: integer
+    required: false
+    default: 4
+    env: OKTA_FACTOR_READ_WORKERS
+    description: >-
+      Active users' factors read at once, 1 to 16. The reads share one rate limiter: after a 429 all reads wait out that
+      answer's Retry-After or X-Rate-Limit-Reset, then the reads resume one at a time, and when X-Rate-Limit-Remaining runs
+      low the calls left are spread until the window resets. The evidence lists the same users in the same order
+      whatever the value. Okta lets one API token use half of a rate-limit bucket by default, and that share, not this
+      value, sets the fastest rate.
 
 ksis:
   - KSI-IAM-APM

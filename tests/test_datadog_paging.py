@@ -147,7 +147,10 @@ class FakeDatadog:
         self.pages_served.append(idx)
         chunk = self.records[idx * size:(idx + 1) * size]
         more = (idx + 1) * size < len(self.records)
-        return FakeResponse(200, self.scheme.body(chunk, idx, more))
+        body = self.scheme.body(chunk, idx, more)
+        if self.scheme.path == "/api/v1/hosts":  # the hosts API reports the match count on every page
+            body["total_matching"] = len(self.records)
+        return FakeResponse(200, body)
 
 
 # --- the fetchers under test ---------------------------------------------------
@@ -626,6 +629,144 @@ def test_a_page_without_its_record_key_is_a_failed_page(
     if outcome == "partial_failure":
         assert evidence["summary"][TOTAL_KEY[short]] is None
         assert status is not None and status["code"] == "partial_failure"
+
+
+# --- a walk that ends short of total_matching --------------------------------
+# The hosts API reports `total_matching` on every page. A page that comes back short with no error
+# ends the walk; the records read are then fewer than that count, which is a partial failure, never
+# a complete list.
+
+HOST_FETCHERS = ["agent_hosts", "infra_agent_checks"]
+
+
+def _hosts_page(params: Dict[str, Any]) -> Optional[int]:
+    """The walk's page index for a hosts request, or None for infra_agent_checks' count request."""
+    return None if params == {"count": 1} else int(params["start"]) // 1000
+
+
+@pytest.mark.parametrize("short", HOST_FETCHERS)
+@pytest.mark.parametrize("short_page, served", [(0, 400), (1, 1500), (2, 2100)])
+def test_a_walk_that_ends_short_of_total_matching_is_partial_failure(
+    short: str, short_page: int, served: int, env: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake = fake_for(short)
+
+    def short_at(*args: Any, **kwargs: Any) -> FakeResponse:
+        response = fake(*args, **kwargs)
+        if _hosts_page(kwargs.get("params") or {}) == short_page:
+            response._body["host_list"] = response._body["host_list"][:served - short_page * 1000]
+        return response
+
+    code, evidence, status = run(short, short_at, monkeypatch, env)
+
+    assert code == 1
+    assert evidence["status"] == "partial_failure"
+    assert evidence["metadata"]["partial_failure"] is True
+    [failure] = evidence["metadata"]["api_failures"]
+    assert failure["type"] == "ShortWalk"
+    assert failure["page"] == f"start={short_page * 1000}"
+    assert failure["pages_completed"] == short_page + 1
+    assert f"ended with {served} of the 2500 records total_matching reports" in failure["message"]
+    assert evidence["summary"][TOTAL_KEY[short]] is None
+    assert status is not None and status["code"] == "partial_failure"
+    assert evidence["record_count"] == served  # one record per host read: kept, not dropped or padded
+
+
+@pytest.mark.parametrize("short", HOST_FETCHERS)
+def test_an_empty_first_page_with_hosts_counted_is_partial_failure_not_no_hosts(
+    short: str, env: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake = fake_for(short)
+
+    def empty_walk(*args: Any, **kwargs: Any) -> FakeResponse:
+        response = fake(*args, **kwargs)
+        if _hosts_page(kwargs.get("params") or {}) == 0:
+            response._body["host_list"] = []
+        return response
+
+    code, evidence, status = run(short, empty_walk, monkeypatch, env)
+
+    assert code == 1
+    assert evidence["status"] == "partial_failure"
+    assert evidence["message"] != "No hosts found"
+    assert evidence["metadata"]["api_failures"][0]["type"] == "ShortWalk"
+    assert status is not None and status["code"] == "partial_failure"
+
+
+@pytest.mark.parametrize("short", HOST_FETCHERS)
+def test_the_walk_is_checked_against_the_last_pages_count(
+    short: str, env: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Hosts that stop reporting during the walk lower the count; the newest count is the one compared."""
+    fake = fake_for(short)
+
+    def count_falls(*args: Any, **kwargs: Any) -> FakeResponse:
+        response = fake(*args, **kwargs)
+        if _hosts_page(kwargs.get("params") or {}) == 0:
+            response._body["total_matching"] = 2600
+        return response
+
+    code, evidence, _status = run(short, count_falls, monkeypatch, env)
+
+    assert code == 0
+    assert evidence["status"] == "success"
+    assert evidence["metadata"] == {"partial_failure": False, "api_failures": []}
+
+
+@pytest.mark.parametrize("short", HOST_FETCHERS)
+def test_a_walk_longer_than_total_matching_is_not_checked(
+    short: str, env: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """More hosts than the count (hosts that started reporting during the walk, or a host read twice
+    as the order shifted) reads as complete, as it did before the count was checked."""
+    fake = fake_for(short)
+
+    def count_low(*args: Any, **kwargs: Any) -> FakeResponse:
+        response = fake(*args, **kwargs)
+        if _hosts_page(kwargs.get("params") or {}) is not None:
+            response._body["total_matching"] = 2400
+        return response
+
+    code, evidence, _status = run(short, count_low, monkeypatch, env)
+
+    assert code == 0
+    assert evidence["status"] == "success"
+
+
+@pytest.mark.parametrize("short", HOST_FETCHERS)
+@pytest.mark.parametrize("count", ["missing", None, "2500", True])
+@pytest.mark.parametrize("bad_page, outcome", [(0, "error"), (1, "partial_failure")])
+def test_a_hosts_page_without_an_integer_total_matching_is_a_failed_page(
+    short: str, count: Any, bad_page: int, outcome: str, env: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake = fake_for(short)
+
+    def without_count(*args: Any, **kwargs: Any) -> FakeResponse:
+        response = fake(*args, **kwargs)
+        if _hosts_page(kwargs.get("params") or {}) == bad_page:
+            if count == "missing":
+                del response._body["total_matching"]
+            else:
+                response._body["total_matching"] = count
+        return response
+
+    code, evidence, _status = run(short, without_count, monkeypatch, env)
+
+    assert code == 1
+    assert evidence["status"] == outcome
+    [failure] = evidence["metadata"]["api_failures"]
+    assert failure["type"] == "ValueError"
+    assert failure["message"].startswith("no integer count at total_matching")
+
+
+def test_offset_walks_without_a_total_key_are_not_checked(monkeypatch: pytest.MonkeyPatch) -> None:
+    """incidents pages by offset with no count in its body; a short page still just ends the walk."""
+    pages = [{"data": [{"id": i} for i in range(100)], "total_matching": 900}, {"data": [{"id": 100}]}]
+    monkeypatch.setattr(datadog_paging.requests, "request", lambda *a, **k: FakeResponse(200, pages.pop(0)))
+    records = datadog_paging.paginate_offset(BASE_URL + "/api/v2/incidents", {}, operation="Datadog list incidents",
+                                             page_size=100)
+    assert len(records) == 101
+    assert records.error is None
 
 
 # --- rate limits ---------------------------------------------------------------
