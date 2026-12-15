@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 import failure_lint  # noqa: E402
 
 BASELINE = Path(__file__).parent / "failure_lint_baseline.txt"
-BASELINE_SHA256 = "2a8e54fc2e0f39e8aceb596a6db965afe3536b27540ffbf7b57ce3afbcb35af7"
+BASELINE_SHA256 = "e800da90826376b8b17aed26507342f9a497a89259fdc603f3c68b4f1bff4359"
 
 
 def test_no_new_silent_request_handlers() -> None:

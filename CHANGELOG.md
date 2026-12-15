@@ -19,7 +19,8 @@ schemas and the `paramify` CLI — not the internal code.
   `bad_config` unless `allow_empty` is set. Its `pipeline:` block names `webApp.id` as the asset ID (scheme
   `qualys-webapp-id`). The platform host limits do not apply to web apps, so the run fails when one is set.
 - **`tools/evidence_diff.py` has a fake for Okta.** `tools/evidence_diff_okta.py` serves the paths
-  `okta/passwordless_authentication` reads and lists its scenarios, so a change to that fetcher can be checked with
+  `okta/passwordless_authentication` and `okta/suspicious_activity_management` read and lists its scenarios, so a
+  change to either can be checked with
   `python tools/evidence_diff.py --base origin/main okta/passwordless_authentication`. No request leaves the machine.
 
 ### Changed
@@ -34,6 +35,17 @@ schemas and the `paramify` CLI — not the internal code.
   `TimeBudgetExceeded`, `null` counts for unread or failed reads, and a 403 failing the run are unchanged: a read
   is dispatched only inside the budget, and reads already dispatched finish, so the users read are always the first
   ones. A worker count outside 1 to 16 stops the run before any call. Other Okta reads are unchanged.
+
+### Fixed
+
+- **`okta_suspicious_activity_management` 0.2.1 fails the run on an unexpected error instead of reading "not
+  configured".** An error that wasn't a failed request (an answer of the wrong shape, say) in the ThreatInsight,
+  Behavior Detection, or ThreatInsight and behavior-based System Log reads was caught and dropped: ThreatInsight and
+  Behavior Detection then read as not configured, or the event counts as 0, and the run exited 0. Each such error is
+  now an `api_failures[]` entry, the run fails with `partial_failure`, and the summary fields that depend on the
+  read are `null`. A ThreatInsight answer that isn't a JSON object counts as one. A 403 still fails the run, and a
+  feature Okta says isn't enabled is still absent. The failure lint baseline drops the two ThreatInsight and Behavior
+  Detection handlers.
 
 ## [0.10.0-beta] - 2026-12-14
 ### Added
