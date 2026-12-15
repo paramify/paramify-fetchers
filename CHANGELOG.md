@@ -72,6 +72,24 @@ schemas and the `paramify` CLI — not the internal code.
   exits 1 with code `bad_config`. Good values collect as before. Each goes up a patch version:
   `azure_attack_simulation_training` 0.1.1, `azure_entra_diagnostic_settings` 0.1.1 and `azure_entra_risky_users`
   0.3.1.
+- **Datadog APM services 0.2.0, incidents list 0.3.0, incident timelines 0.3.0, monitors list 0.2.0, SIEM
+  configuration 0.3.0, SIEM detection rules 0.3.0 and SIEM signals 0.3.0 no longer read a response with no record list
+  as "none found".** A 200 page whose list was missing or null (no `data` or `host_list`, `"data": null`, or a null
+  monitors body) read as an empty page, so the run reported none found with counts of 0 and exited 0. An empty list
+  still means none. A missing list is now a failed page: on the first page the run fails (`error`, exit 1); on a later
+  page it is `partial_failure` (exit 1), keeps the records read and nulls the summary counts. The `api_failures` entry
+  says `no list at data: the key is missing or null`. SIEM configuration's notification rules read fails the same way,
+  and an incident timeline read without its list leaves that incident's timeline null and the run `partial_failure`.
+  The shared `datadog_paging` checks the list on every walk: `records_at` replaces `_records_at`, and
+  `paginate_offset` drops `require_records_key`, which only agent hosts passed: agent hosts 0.4.1 drops that argument
+  (patch: its evidence is unchanged). The walk's de-duplication and `total_matching` check are unchanged.
+  Infrastructure agent checks 0.4.0 now fails every hosts page without `host_list`. That check (`ShortWalk`) caught
+  one only while the walk was still short of `total_matching`: a list-less page after the walk had reached the count
+  (a host count that is a multiple of the page size, 1000) read as the end of the list, and the run was `success`,
+  exit 0. It is now `partial_failure`, exit 1. The `api_failures` entry names the missing list, and on the first page
+  the status is `error` instead of `partial_failure`. Containers is unchanged. The Datadog fake for
+  `tools/evidence_diff.py` now serves these fetchers' endpoints and gains `first_page_no_records` and
+  `later_page_no_records` scenarios.
 
 ## [0.10.0-beta] - 2026-12-14
 ### Added

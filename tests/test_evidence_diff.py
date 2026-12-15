@@ -146,6 +146,16 @@ def test_fake_moved_hosts_repeat_the_last_host_of_the_page_before(scenario, coun
     assert (first["total_matching"], second["total_matching"]) == (len(fake.HOSTS), len(fake.HOSTS) + counted)
 
 
+@pytest.mark.parametrize("scenario, page", [("first_page_no_records", 0), ("later_page_no_records", 1)])
+def test_fake_no_records_drops_the_record_list_on_one_page(scenario, page):
+    call = fake.fake_datadog(scenario, {"n": 0})
+    base = "https://api.example.invalid"
+    hosts = [call("GET", f"{base}/api/v1/hosts", params={"start": i * 1000, "count": 1000}).json() for i in (0, 1)]
+    monitors = [call("GET", f"{base}/api/v1/monitor", params={"page": i, "page_size": 100}).json() for i in (0, 1)]
+    assert "host_list" not in hosts[page] and hosts[page]["total_matching"] == len(fake.HOSTS)
+    assert len(hosts[1 - page]["host_list"]) == 1000
+    assert monitors[page] is None and len(monitors[1 - page]) == 100
+
 azure = _load("evidence_diff_azure")
 SERVERS = f"/subscriptions/{azure.SUB}/providers/Microsoft.Sql/servers"
 

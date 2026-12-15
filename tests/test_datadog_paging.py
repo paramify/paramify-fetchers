@@ -12,6 +12,8 @@ What this proves, for every fetcher that pages:
     evidence partial_failure with the page reached, and exits 1 with the
     partial_failure code;
   - a 401 on the first page is a failure (auth_failed, exit 1), never "empty";
+  - a 200 page whose record list is missing or null is a failed page (an error
+    on the first page, partial_failure later), never "none found";
   - a Cloud SIEM 403 or 404 on the first page reads as "not enabled" only when
     the content pack states report onboarding; otherwise it is a failure, and
     the same status on a later page is a partial failure;
@@ -602,30 +604,42 @@ def test_containers_page_whose_data_is_not_a_list_is_a_failed_page(
     assert (failure["type"], failure["message"]) == ("ValueError", "expected a list at data, got dict")
 
 
-# A 200 page whose record key is missing or null didn't have the shape the fetcher reads (an error
-# body sent with a 200, a proxy page, a renamed field). It is a failed page, never "no hosts" or
-# "no containers"; test_genuinely_empty_is_still_partial_or_empty covers an empty list.
-@pytest.mark.parametrize("short, key", [("agent_hosts", "host_list"), ("containers", "data")])
-@pytest.mark.parametrize("page_body", ["key missing", "key null"])
+# A 200 page whose record list is missing or null didn't have the shape the fetcher reads (an error
+# body sent with a 200, a proxy page, a renamed field). It is a failed page, never "none found";
+# test_genuinely_empty_is_still_partial_or_empty covers an empty list. GET /api/v1/monitor answers
+# with a bare list, so its only absent-list body is a null one.
+RECORD_KEY: Dict[str, Optional[str]] = {
+    short: None if short == "monitors_list" else "host_list" if spec["scheme"].path == "/api/v1/hosts" else "data"
+    for short, spec in FETCHERS.items()
+}
+WITHOUT_RECORDS = {"key missing": {"errors": ["sent with a 200"]}, "body null": None}
+
+
+@pytest.mark.parametrize("short, page_body", [
+    (short, body) for short in ALL for body in (["key missing", "key null"] if RECORD_KEY[short] else ["body null"])
+])
 @pytest.mark.parametrize("bad_page, outcome", [(0, "error"), (1, "partial_failure")])
-def test_a_page_without_its_record_key_is_a_failed_page(
-    short: str, key: str, page_body: str, bad_page: int, outcome: str, env: Path, monkeypatch: pytest.MonkeyPatch
+def test_a_page_without_its_record_list_is_a_failed_page(
+    short: str, page_body: str, bad_page: int, outcome: str, env: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     fake = fake_for(short)
-    scheme = FETCHERS[short]["scheme"]
+    scheme, key = FETCHERS[short]["scheme"], RECORD_KEY[short]
+    body = {key: None} if page_body == "key null" else WITHOUT_RECORDS[page_body]
 
     def without_records(*args: Any, **kwargs: Any) -> FakeResponse:
-        if scheme.index(kwargs.get("params") or {}, kwargs.get("json") or {}, scheme.page_size) == bad_page:
-            return FakeResponse(200, {"errors": ["sent with a 200"]} if page_body == "key missing" else {key: None})
+        params = kwargs.get("params") or {}
+        if params != {"count": 1} and scheme.index(params, kwargs.get("json") or {}, scheme.page_size) == bad_page:
+            return FakeResponse(200, body)
         return fake(*args, **kwargs)
 
     code, evidence, status = run(short, without_records, monkeypatch, env)
 
     assert code == 1
     assert evidence["status"] == outcome
-    assert evidence.get("record_count", 0) == bad_page * 1000
+    assert evidence.get("record_count", 0) == bad_page * scheme.page_size
     [failure] = evidence["metadata"]["api_failures"]
-    assert (failure["type"], failure["message"]) == ("ValueError", f"no list at {key}: the key is missing or null")
+    message = f"no list at {key}: the key is missing or null" if key else "no list: the response body is null"
+    assert (failure["type"], failure["message"]) == ("ValueError", message)
     if outcome == "partial_failure":
         assert evidence["summary"][TOTAL_KEY[short]] is None
         assert status is not None and status["code"] == "partial_failure"
@@ -994,6 +1008,29 @@ def test_timelines_later_incidents_page_error_is_partial_failure(env: Path, monk
     assert evidence["status"] == "partial_failure"
     assert len(evidence["data"]) == 100
     assert evidence["summary"]["total_timeline_cells"] is None
+    assert status is not None and status["code"] == "partial_failure"
+
+
+@pytest.mark.parametrize("body", [{"errors": ["sent with a 200"]}, {"data": None}])
+def test_timelines_timeline_without_its_data_list_is_a_failed_read(
+    body: Dict[str, Any], env: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake = timelines_fake(fake_for("incidents_list", total=3))
+
+    def call(method: str, url: str, **kwargs: Any) -> FakeResponse:
+        if url == f"{BASE_URL}{TIMELINE_PREFIX}inc-1{TIMELINE_SUFFIX}":
+            return FakeResponse(200, body)
+        return fake(method, url, **kwargs)
+
+    code, evidence, status = run_timelines(call, monkeypatch, env)
+
+    assert code == 1
+    assert evidence["status"] == "partial_failure"
+    by_id = {t["incident_id"]: t for t in evidence["data"]}
+    assert (by_id["inc-1"]["cell_count"], by_id["inc-1"]["timeline_cells"]) == (None, None)
+    assert by_id["inc-0"]["cell_count"] == 1
+    [failure] = evidence["metadata"]["api_failures"]
+    assert (failure["incident_id"], failure["message"]) == ("inc-1", "no list at data: the key is missing or null")
     assert status is not None and status["code"] == "partial_failure"
 
 
