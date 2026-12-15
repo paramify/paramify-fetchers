@@ -22,6 +22,12 @@ schemas and the `paramify` CLI — not the internal code.
   uploads too. The stamp is read from git once per run; with no `.git` it comes from `PARAMIFY_CODE_STAMP`, else
   every field is `unknown` and the run prints why. A run never fails over it. Validators are unaffected: every
   registry validator gives the same result on its cases with and without the stamp.
+- **Container images carry the code stamp.** `deploy/Dockerfile` and `deploy/Dockerfile.wolfi` take a
+  `PARAMIFY_CODE_STAMP` build argument and keep it in the image, and `deploy/docker-compose.yml` passes it from the
+  shell. Build with `PARAMIFY_CODE_STAMP="$(python3 -I framework/code_stamp.py)" docker compose -f
+  deploy/docker-compose.yml build`; the host needs `python3`, not the virtualenv. `paramify update` prints that
+  command when it says to rebuild the image. An image built without it still builds and works: the build prints a
+  warning, and each run says the stamp is unknown.
 - **`qualys_was_findings`: Qualys WAS findings for a vulnerability assessment.** Reads every Web Application
   Scanning finding the API user can see with the Search Findings API (open statuses and `VULNERABILITY` by default)
   and writes one JSON in that API's own `ServiceResponse` shape, sorted by finding id. The total must match the count
