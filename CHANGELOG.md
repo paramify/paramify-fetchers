@@ -34,6 +34,18 @@ schemas and the `paramify` CLI — not the internal code.
   `TimeBudgetExceeded`, `null` counts for unread or failed reads, and a 403 failing the run are unchanged: a read
   is dispatched only inside the budget, and reads already dispatched finish, so the users read are always the first
   ones. A worker count outside 1 to 16 stops the run before any call. Other Okta reads are unchanged.
+- **Datadog agent hosts 0.4.0 and infrastructure agent checks 0.3.0 read each host once.** Both page the hosts API by
+  offset, which gave no order, so a list that moved between pages could return a host twice and skip another. A host
+  read twice was kept twice (two records, every count one too high), and a repeat could make up for a skipped host,
+  so the walk matched `total_matching` and read as complete. Both now ask for the hosts sorted by name
+  (`sort_field=name`, `sort_dir=asc`), drop a host whose `id` (or `aws_id`, which an EC2 host carries instead) was
+  already read, and then check the unique hosts against `total_matching`: short is `partial_failure` (exit 1), and the
+  `ShortWalk` entry says how many repeats were dropped. A list still longer than the count means hosts joined during
+  the walk and reads as complete. A host with neither id is never dropped. Infrastructure agent checks drops the
+  repeat before it expands the host's checks. The shared `datadog_paging.paginate_offset` gains `dedupe_keys`; no
+  other fetcher passes it. The Datadog fake for `tools/evidence_diff.py` gains `later_page_repeats_a_host` and
+  `later_page_repeats_and_skips_a_host`, and its hosts each carry one agent check. Offset paging still can't see a
+  host that stops reporting during the walk: the next host is skipped while the count still matches.
 
 ### Fixed
 
