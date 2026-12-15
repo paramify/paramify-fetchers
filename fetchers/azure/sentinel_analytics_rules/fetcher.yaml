@@ -1,5 +1,5 @@
 name: azure_sentinel_analytics_rules
-version: 0.6.0
+version: 0.6.1
 description: >-
   Lists each Sentinel workspace's detection rules with their queries,
   suppression and log tables, flagging arriving logs no enabled rule reads,
