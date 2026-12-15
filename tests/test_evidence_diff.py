@@ -136,6 +136,44 @@ def test_fake_later_page_short_serves_half_a_hosts_page_with_the_full_count():
     assert short.json()["total_matching"] == len(fake.HOSTS)
 
 
+@pytest.mark.parametrize("scenario, counted", [("later_page_repeats_a_host", 0),
+                                               ("later_page_repeats_and_skips_a_host", 1)])
+def test_fake_moved_hosts_repeat_the_last_host_of_the_page_before(scenario, counted):
+    call = fake.fake_datadog(scenario, {"n": 0})
+    url = "https://api.example.invalid/api/v1/hosts"
+    first, second = (call("GET", url, params={"start": s, "count": 1000}).json() for s in (0, 1000))
+    assert second["host_list"][0] == first["host_list"][-1]
+    assert (first["total_matching"], second["total_matching"]) == (len(fake.HOSTS), len(fake.HOSTS) + counted)
+
+
+@pytest.mark.parametrize("scenario, page", [("first_page_no_records", 0), ("later_page_no_records", 1)])
+def test_fake_no_records_drops_the_record_list_on_one_page(scenario, page):
+    call = fake.fake_datadog(scenario, {"n": 0})
+    base = "https://api.example.invalid"
+    hosts = [call("GET", f"{base}/api/v1/hosts", params={"start": i * 1000, "count": 1000}).json() for i in (0, 1)]
+    monitors = [call("GET", f"{base}/api/v1/monitor", params={"page": i, "page_size": 100}).json() for i in (0, 1)]
+    assert "host_list" not in hosts[page] and hosts[page]["total_matching"] == len(fake.HOSTS)
+    assert len(hosts[1 - page]["host_list"]) == 1000
+    assert monitors[page] is None and len(monitors[1 - page]) == 100
+
+
+# A log configuration read is one request: page 0 of the no-records scenarios.
+@pytest.mark.parametrize("path, key, rows", [
+    ("/api/v2/logs/config/archives", "data", "ARCHIVES"),
+    ("/api/v1/logs/config/indexes", "indexes", "LOG_INDEXES"),
+    ("/api/v1/logs/config/pipelines", None, "PIPELINES"),
+])
+def test_fake_serves_the_log_configuration_reads(path, key, rows):
+    def read(scenario):
+        return fake.fake_datadog(scenario, {"n": 0, "unmodeled": 0})("GET", f"https://api.example.invalid{path}")
+
+    happy, empty, no_list = (read(s).json() for s in ("happy", "empty", "first_page_no_records"))
+    assert (happy if key is None else happy[key]) == getattr(fake, rows)
+    assert (empty if key is None else empty[key]) == []
+    assert no_list is None if key is None else no_list == {}
+    assert read("later_page_no_records").json() == happy
+    assert read("first_page_403").status_code == 403
+
 azure = _load("evidence_diff_azure")
 SERVERS = f"/subscriptions/{azure.SUB}/providers/Microsoft.Sql/servers"
 

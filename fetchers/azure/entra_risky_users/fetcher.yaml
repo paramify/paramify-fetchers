@@ -1,5 +1,5 @@
 name: azure_entra_risky_users
-version: 0.3.0
+version: 0.3.1
 description: >-
   Shows which users Entra ID Protection flags as risky, which privileged ones still have open risk and can sign in, and each open or high risk's history and alerts.
 category: azure
