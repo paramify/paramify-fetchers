@@ -205,6 +205,10 @@ schemas and the `paramify` CLI — not the internal code.
   index now takes each resource's tags and region from the rows the inventory already read, instead of reading them
   again. A failed second read no longer fails the run and withholds the records. Scope results are unchanged. The
   shared tag index gains `TagIndex.seed` (and `ResourceScope.seed_tag_index`); no other fetcher uses it.
+- **`tools/evidence_diff.py` counts a run only when its output ends in the fake's `EXIT` line.** A fake that printed
+  a line and then died before `EXIT` (for example `installing fake`, then `ModuleNotFoundError`) read the same at base
+  and head, and counted as unchanged. It now prints `NOT COUNTED (... ended without an EXIT line)` and fails the check,
+  as a run with no output at all already did.
 - **Okta phishing-resistant MFA, passwordless authentication, non-user accounts, just-in-time authorization, least
   privilege, suspicious activity and automated account management 0.2.0: exit code may now be non-zero.** They share
   `okta_iam_core`, which read some of Okta's answers as "nothing found" and exited 0. A 403 now records a failed call,
