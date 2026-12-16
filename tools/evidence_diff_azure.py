@@ -425,10 +425,13 @@ def main(fetcher: str, scenario: str) -> int:
         code = 0
     except SystemExit as exc:
         code = exc.code or 0
+        if not isinstance(code, int):
+            code = repr(code)  # a message with a newline stays on the EXIT line
     except Exception as exc:  # noqa: BLE001 - a traceback is a result the golden check compares
         code = f"1 (traceback: {type(exc).__name__})"
     reached = "" if calls["n"] or scenario in NO_REQUEST_SCENARIOS else " NOT_REACHED"
-    print(f"EXIT {code} REQUESTS {calls['n']} WAITED {sum(slept):g}s UNMODELED {calls['unmodeled']}{reached}")
+    # on a line of its own, even after output with no trailing newline
+    print(f"\nEXIT {code} REQUESTS {calls['n']} WAITED {sum(slept):g}s UNMODELED {calls['unmodeled']}{reached}")
     return 0
 
 
