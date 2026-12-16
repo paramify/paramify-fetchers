@@ -27,7 +27,7 @@ Fakes: Datadog (tools/evidence_diff_datadog.py), Azure Resource Manager (tools/e
 and the paths the okta_iam_core fetchers read (tools/evidence_diff_okta.py); each lists its scenarios.
 A fake may also name opt-in scenarios that run only with --scenario (Azure's `sandbox`, a read-only run
 against a real subscription), scenarios that run only for the fetchers they change (APPLIES), env vars
-passed through to it, and keys to mask.
+passed through to it, keys to mask, and keys to read as their offset from the run's own clock stamp.
 A sandbox run's output can name real resources: keep it out of PR descriptions and comments (the repo is public).
 
 What it can't see:
@@ -38,6 +38,8 @@ What it can't see:
 - Request counts and retry waits: printed after each run, never compared. When base
   and head differ, an `(info)` line under the run says so. The fake answers sleeps at
   once, so a change to how long a 429 waits prints no change.
+- A clock stamp: `retrieved_at` and a fake's volatile keys read `<time>`. A window's ends read as their offset
+  from the run's own stamp, to the hour, so a window off by days shows and one off by minutes doesn't.
 - Anything the fake doesn't model: other endpoints, other status codes, other
   headers, slow responses.
 
@@ -59,6 +61,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -69,6 +72,7 @@ REPO = TOOLS.parent
 
 
 VOLATILE = {"retrieved_at"}
+DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
 class Fake:
@@ -84,6 +88,8 @@ class Fake:
         self.pass_env = getattr(module, "PASS_ENV", [])
         self.required_env = getattr(module, "REQUIRED_ENV", [])  # for its opt-in scenarios
         self.volatile = frozenset(VOLATILE | set(getattr(module, "VOLATILE", ())))
+        self.shifts = frozenset(getattr(module, "SHIFTS", ()))  # read as offsets from the run's CLOCK stamp
+        self.clock = tuple(getattr(module, "CLOCK", ()))
         self.applies = getattr(module, "APPLIES", {})  # scenario -> the fetchers it changes; others run for all
 
     def runs(self, fetcher: str, asked: Optional[List[str]]) -> List[str]:
@@ -101,12 +107,49 @@ SHOWN = 10  # changes printed per run; the count covers all of them
 TIMEOUT = 120  # seconds a run may take
 
 
-def mask(obj: Any, volatile: frozenset = frozenset(VOLATILE)) -> Any:
+def instant(value: Any) -> Optional[datetime]:
+    """An ISO 8601 timestamp as an aware datetime (UTC if it names no zone); None for anything else, a date included."""
+    if not isinstance(value, str) or DATE.fullmatch(value):
+        return None
+    try:
+        when = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    return when if when.tzinfo else when.replace(tzinfo=timezone.utc)
+
+
+def mask(obj: Any, volatile: frozenset = frozenset(VOLATILE), shifts: frozenset = frozenset(),
+         clock: Optional[datetime] = None) -> Any:
+    """`volatile` keys read `<time>`; `shifts` keys read as their offset from `clock` to the hour (`<clock -7d 00h>`),
+    so a run a second later reads the same and a window that moved doesn't. A date with no time is kept as it is."""
     if isinstance(obj, dict):
-        return {k: ("<time>" if k in volatile else mask(v, volatile)) for k, v in obj.items()}
+        return {k: _masked(k, v, volatile, shifts, clock) for k, v in obj.items()}
     if isinstance(obj, list):
-        return [mask(v, volatile) for v in obj]
+        return [mask(v, volatile, shifts, clock) for v in obj]
     return obj
+
+
+def _masked(key: str, value: Any, volatile: frozenset, shifts: frozenset, clock: Optional[datetime]) -> Any:
+    if key in volatile | shifts and isinstance(value, str) and DATE.fullmatch(value):
+        return value
+    if key in shifts:
+        when = instant(value)
+        if when is None or clock is None:
+            return value
+        hours = round((when - clock).total_seconds() / 3600)
+        days, rest = divmod(abs(hours), 24)
+        return f"<clock {'-' if hours < 0 else '+'}{days}d {rest:02d}h>"
+    if key in volatile:
+        return "<time>"
+    return mask(value, volatile, shifts, clock)
+
+
+def mask_evidence(evidence: Any, fake: Fake) -> Any:
+    """`mask` with a fake's keys, offsets measured from the evidence's own clock stamp (the fake's CLOCK path)."""
+    clock = evidence
+    for key in fake.clock:
+        clock = clock.get(key) if isinstance(clock, dict) else None
+    return mask(evidence, fake.volatile, fake.shifts, instant(clock))
 
 
 def evidence_files(out: Path, declared: str) -> List[Path]:
@@ -246,7 +289,7 @@ def run(tree: Path, fetcher: str, scenario: str) -> Tuple[str, Optional[Any], Op
         files = evidence_files(Path(out), spec["output"]["path"])
         if len(files) > 1:
             tail += f" FILES {len(files)}"
-        evidence = mask(json.loads(files[0].read_text()), fake.volatile) if len(files) == 1 else None
+        evidence = mask_evidence(json.loads(files[0].read_text()), fake) if len(files) == 1 else None
         status_path = Path(out) / "status.json"
         status = json.loads(status_path.read_text()) if status_path.exists() else None
         return tail, evidence, status

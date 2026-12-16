@@ -57,7 +57,10 @@ READ_POSTS = ("/providers/microsoft.resourcegraph/resources", "/providers/micros
 EXTRA_SCENARIOS = ["sandbox"]
 REQUIRED_ENV = ["AZURE_CONFIG_DIR", "AZURE_SUBSCRIPTION_ID"]
 PASS_ENV = REQUIRED_ENV + ["AZURE_RESOURCE_INCLUSIONS"]
-VOLATILE = {"datetime"}
+VOLATILE = {"datetime", "evaluated_at", "collected_at"}  # "now" stamps
+# A window's ends, read as offsets from the run's metadata.datetime: a window that moved still shows.
+SHIFTS = {"window_start", "window_end"}
+CLOCK = ("metadata", "datetime")
 
 SUB = "00000000-0000-4000-8000-000000000001"
 TENANT = "00000000-0000-4000-8000-0000000000aa"

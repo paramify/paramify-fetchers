@@ -154,6 +154,11 @@ schemas and the `paramify` CLI — not the internal code.
   exception (`error.setdefault(...)`) or at what a plain function returns (`vars(error)["errors"]`), or when it goes
   through a method that returns a copy, a default or a removed value (`copy`, `get`, `items`, `keys`, `values`,
   `pop`), as in `result.get("meta", {}).setdefault("errors", []).append(...)`. The baseline is unchanged.
+- **The golden check's Azure fake no longer reads the clock as a change.** `evaluated_at` and `collected_at` read
+  `<time>`, as `datetime` already did. A window's ends, `window_start` and `window_end`, read as their offset from the
+  run's own stamp (`metadata.datetime`) to the hour, such as `<clock -7d 00h>`. So a base run and a head run that fall
+  on different seconds read the same, and a window that moved by an hour or more still shows. A date with no time is
+  kept as it is. A fake names these keys with `SHIFTS` and its stamp with `CLOCK`.
 - **`okta_passwordless_authentication` 0.3.1 no longer reads a failed factor read as "no security key".** A user
   whose factor read failed (a 403, or a second 429) was listed in `data.user_authentication_enrollments` with
   `has_security_key: false` and no factors, as if Okta had answered that the user has none. That user now has
