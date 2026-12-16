@@ -1,6 +1,6 @@
 # SentinelOne
 
-SentinelOne fetchers pull endpoint agent inventory, activity logs, cloud detection rules, XDR assets, and user configuration from the SentinelOne management console API.
+SentinelOne fetchers pull endpoint agent inventory, sites and groups, activity logs, cloud detection rules, XDR assets, and user configuration from the SentinelOne management console API.
 
 ## Environment variables
 

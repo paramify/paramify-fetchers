@@ -2,6 +2,6 @@
 # API. One API token and management URL per tenant; no ambient identity.
 display_name: SentinelOne
 description: >-
-  SentinelOne endpoint protection. Agent inventory and health, XDR asset
-  inventory, cloud detection rules, console user configuration, and the activity
-  log. One API token and management URL per tenant.
+  SentinelOne endpoint protection. Agent inventory and health, sites and
+  groups, XDR asset inventory, cloud detection rules, console user configuration,
+  and the activity log. One API token and management URL per tenant.
