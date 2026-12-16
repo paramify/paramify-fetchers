@@ -149,7 +149,6 @@ else
                             "RuleGroupName": .RuleGroupResponse.RuleGroupName,
                             "Type": .RuleGroupResponse.Type,
                             "Capacity": .RuleGroupResponse.Capacity,
-                            "Managed": false,
                             "StatefulRuleCount": (
                                 if $kind == "StatefulRules" then ($src.StatefulRules | length)
                                 elif $kind == "RulesString" then
