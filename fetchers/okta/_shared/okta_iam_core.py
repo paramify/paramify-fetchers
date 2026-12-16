@@ -238,6 +238,11 @@ def known(value: Any, *sources: Any) -> Any:
     return None if unread(*sources) else value
 
 
+def kept(rows: Any, limit: Optional[int] = None) -> Any:
+    """The first `limit` rows (all when None), or None when they come from a read that recorded a failure."""
+    return None if unread(rows) else list(rows[:limit])
+
+
 def percentage(part: Any, whole: Any, digits: int = 1) -> Any:
     """part / whole as a percentage; None when either is unknown, 0 when whole is 0."""
     if part is None or whole is None:
@@ -954,10 +959,15 @@ class OktaAPIClient:
     def list_behaviors(self) -> List[Dict]:
         """List behavior detection rules (Security > Behavior Detection)."""
         try:
-            return self._paginated_get("/behaviors")
+            behaviors = self._paginated_get("/behaviors")
         except Exception as e:  # _paginated_get records failed requests itself, so this is something else
             self.record_unexpected("/behaviors", e)
             return PartialList()
+        odd = next((rule for rule in behaviors if not isinstance(rule, dict)), None)
+        if odd is not None:
+            self.record_unexpected("/behaviors", TypeError(f"expected JSON objects, got {type(odd).__name__}"))
+            return PartialList()
+        return behaviors
 
 
 def _failure_ledger(failures: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -2836,7 +2846,7 @@ class OktaIAMEvidenceFetcher:
             since=since,
             filter_query='eventType sw "security."'
         )
-        evidence["data"]["security_events"] = security_events[:50]
+        evidence["data"]["security_events"] = kept(security_events, 50)
 
         # 2. Failed authentication attempts
         print("  → Fetching failed authentication logs...")
@@ -2844,7 +2854,7 @@ class OktaIAMEvidenceFetcher:
             since=since,
             filter_query='outcome.result eq "FAILURE"'
         )
-        evidence["data"]["failed_authentications"] = failed_auths[:50]
+        evidence["data"]["failed_authentications"] = kept(failed_auths, 50)
 
         # 3. Account lockout events
         print("  → Fetching account lockout events...")
@@ -2852,12 +2862,12 @@ class OktaIAMEvidenceFetcher:
             since=since,
             filter_query='eventType eq "user.account.lock"'
         )
-        evidence["data"]["account_lockouts"] = lockouts
+        evidence["data"]["account_lockouts"] = kept(lockouts)
 
         # 4. Suspended users (result of suspicious activity response)
         print("  → Fetching suspended users...")
         suspended = self.client.list_users(filter_query='status eq "SUSPENDED"')
-        evidence["data"]["suspended_users"] = [{
+        evidence["data"]["suspended_users"] = None if unread(suspended) else [{
             "id": u["id"],
             "login": u.get("profile", {}).get("login"),
             "statusChanged": u.get("statusChanged")
@@ -2865,24 +2875,19 @@ class OktaIAMEvidenceFetcher:
 
         # 5. ThreatInsight settings (Security > Identity Threat Protection > ThreatInsight)
         print("  → Fetching ThreatInsight settings...")
-        threat_insight_settings = {}
         threat_insight_action = "none"
         threat_insight_exempt_zones = []
         threat_insight_configured = False
-        
-        try:
-            threat_insight_settings = self.client.get_threat_insight_settings()
-            if threat_insight_settings:
-                evidence["data"]["threat_insight_settings"] = threat_insight_settings
-                threat_insight_action = threat_insight_settings.get("action", "none")
-                threat_insight_exempt_zones = threat_insight_settings.get("excludeZones")
-                if threat_insight_exempt_zones is None:
-                    threat_insight_exempt_zones = threat_insight_settings.get("exemptZones") or []
-                threat_insight_configured = threat_insight_action != "none" and threat_insight_action is not None
-        except Exception as e:
-            # Unknown, not "not configured": the summary's ThreatInsight fields read null.
-            self.client.record_unexpected("/threats/configuration", e)
-            threat_insight_settings, threat_insight_configured = PartialDict(), False
+        # A failed or unexpected read comes back as a PartialDict, so the summary's ThreatInsight fields read null.
+        threat_insight_settings = self.client.get_threat_insight_settings()
+        # null when unread; {} when read and absent (a 404, or the feature not enabled)
+        evidence["data"]["threat_insight_settings"] = None if unread(threat_insight_settings) else threat_insight_settings
+        if threat_insight_settings:
+            threat_insight_action = threat_insight_settings.get("action", "none")
+            threat_insight_exempt_zones = threat_insight_settings.get("excludeZones")
+            if threat_insight_exempt_zones is None:
+                threat_insight_exempt_zones = threat_insight_settings.get("exemptZones") or []
+            threat_insight_configured = threat_insight_action != "none" and threat_insight_action is not None
 
         # 6. Behavior Detection rules (Security > Behavior Detection)
         print("  → Fetching Behavior Detection rules...")
@@ -2892,8 +2897,8 @@ class OktaIAMEvidenceFetcher:
         
         try:
             behaviors = self.client.list_behaviors()
+            evidence["data"]["behavior_detection_rules"] = kept(behaviors)
             if behaviors:
-                evidence["data"]["behavior_detection_rules"] = behaviors
                 active_behaviors = [b for b in behaviors if b.get("status") == "ACTIVE"]
                 for behavior in active_behaviors:
                     behavior_type = behavior.get("type", "unknown")
@@ -2902,6 +2907,7 @@ class OktaIAMEvidenceFetcher:
             # Unknown, not "none": the summary's Behavior Detection fields read null.
             self.client.record_unexpected("/behaviors", e)
             behaviors, active_behaviors, behavior_types = PartialList(), [], {}
+            evidence["data"]["behavior_detection_rules"] = None
 
         # 7. ThreatInsight events from system logs
         print("  → Fetching ThreatInsight events from system logs...")
@@ -2911,11 +2917,10 @@ class OktaIAMEvidenceFetcher:
                 since=since,
                 filter_query='eventType sw "security.threat.detected" or eventType sw "security.threat.blocked"'
             )
-            evidence["data"]["threat_insight_events"] = threat_insight_events[:50]
         except Exception as e:
             self.client.record_unexpected("/logs", e)
             threat_insight_events = PartialList()
-            evidence["data"]["threat_insight_events"] = threat_insight_events
+        evidence["data"]["threat_insight_events"] = kept(threat_insight_events, 50)
 
         # 8. Behavior-based security events
         print("  → Fetching behavior-based security events...")
@@ -2925,11 +2930,10 @@ class OktaIAMEvidenceFetcher:
                 since=since,
                 filter_query='eventType sw "user.session.risk" or eventType sw "user.authentication.risk"'
             )
-            evidence["data"]["behavior_based_security_events"] = behavior_events[:50]
         except Exception as e:
             self.client.record_unexpected("/logs", e)
             behavior_events = PartialList()
-            evidence["data"]["behavior_based_security_events"] = behavior_events
+        evidence["data"]["behavior_based_security_events"] = kept(behavior_events, 50)
 
         # Summary - only show mechanisms that demonstrate suspicious activity detection
         evidence["summary"] = {
@@ -2963,16 +2967,28 @@ class OktaIAMEvidenceFetcher:
             }
         
         # Overall note
-        detection_mechanisms = ["security event monitoring"]
+        detection_mechanisms = [] if unread(security_events) else ["security event monitoring"]
         if threat_insight_configured:
             detection_mechanisms.append("ThreatInsight")
         if len(active_behaviors) > 0:
             detection_mechanisms.append("Behavior Detection")
         
+        mechanism_reads = (("Security event monitoring", security_events), ("ThreatInsight", threat_insight_settings),
+                           ("Behavior Detection", behaviors))
+        unknown = [name for name, source in mechanism_reads if unread(source)]
+        description = (f"Suspicious activity detection is implemented through {', '.join(detection_mechanisms)}."
+                       if detection_mechanisms else "No suspicious activity detection mechanism could be confirmed.")
+        if unknown:
+            it = "it is" if len(unknown) == 1 else "they are"
+            names = " and ".join([", ".join(unknown[:-1]), unknown[-1]] if len(unknown) > 2 else unknown)
+            description += f" {names} couldn't be read, so whether {it} configured is unknown."
+        else:
+            description += (" These mechanisms enable automated detection, logging, and response to suspicious "
+                            "authentication patterns and behaviors.")
         evidence["summary"]["suspicious_activity_detection"] = {
-            "mechanisms_configured": known(len(detection_mechanisms), threat_insight_settings, behaviors),
-            "mechanisms": detection_mechanisms,
-            "description": f"Suspicious activity detection is implemented through {', '.join(detection_mechanisms)}. These mechanisms enable automated detection, logging, and response to suspicious authentication patterns and behaviors."
+            "mechanisms_configured": known(len(detection_mechanisms), *(source for _, source in mechanism_reads)),
+            "mechanisms": known(detection_mechanisms, *(source for _, source in mechanism_reads)),
+            "description": description,
         }
 
         print(f"  ✓ Summary: {evidence['summary']}")
