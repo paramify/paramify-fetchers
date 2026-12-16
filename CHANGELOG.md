@@ -67,9 +67,9 @@ schemas and the `paramify` CLI — not the internal code.
   and `unknown`. With `AZURE_TARGET_SUBSCRIPTION_ONLY=true` the evidence gains `results.read_scope`. A value other
   than `true` or `false`, or `true` without `AZURE_SUBSCRIPTION_ID`, now reads nothing and writes evidence with code
   `bad_config` (exit 1 as before), as on the other `run_subscription` fetchers. The credential is the az CLI login
-  that holds the target subscription, then the default chain. `.env` is read from the working directory and the repo
-  root. Each version moves because the fetcher's own files changed how it collects, and by a patch because no verdict
-  changed.
+  that holds the target subscription, then the default chain. `.env` is the nearest one at or above the script, else
+  the working directory's. Each version moves because the fetcher's own files changed how it collects, and by a
+  patch because no verdict changed.
 
 ### Fixed
 
@@ -147,6 +147,11 @@ schemas and the `paramify` CLI — not the internal code.
   read are `null`. A ThreatInsight answer that isn't a JSON object counts as one. A 403 still fails the run, and a
   feature Okta says isn't enabled is still absent. The failure lint baseline drops the two ThreatInsight and Behavior
   Detection handlers.
+- **The Azure and Azure DevOps runners find `.env` and read `LOG_LEVEL` as `fetcher_run` does.** `azure_rest` and
+  `devops_rest` read the `.env` in the working directory and at the repo root, after logging had started, so a
+  `LOG_LEVEL` set in `.env` didn't apply, and an unknown `LOG_LEVEL` stopped the run with a traceback before it wrote
+  evidence. They now load the nearest `.env` at or above the fetcher's script before logging starts, and the working
+  directory's only when there is none there. An unknown `LOG_LEVEL` falls back to INFO. Evidence is unchanged.
 
 ## [0.10.0-beta] - 2026-12-14
 ### Added

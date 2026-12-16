@@ -246,7 +246,6 @@ class FakeCred:
 def azure(monkeypatch, tmp_path):
     fake = FakeAzure()
     monkeypatch.setattr(azure_rest, "pinned_credential", lambda sub: FakeCred())
-    monkeypatch.setattr(azure_rest, "REPO_ROOT", tmp_path / "repo")
     fake.sleeps = []
     monkeypatch.setattr(azure_rest.time, "sleep", fake.sleeps.append)
     monkeypatch.setattr("requests.Session", lambda: fake)

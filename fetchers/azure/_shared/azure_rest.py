@@ -50,7 +50,6 @@ RETRY_AFTER_SECONDS_HEADERS = (
 # Sent as x-ms-app so LAQueryLogs can tell this collector's queries from people's.
 CLIENT_APP = "paramify-fetchers"
 WORKSPACES_ENV = "SENTINEL_WORKSPACES"
-REPO_ROOT = Path(__file__).resolve().parents[3]
 
 _LOGGER = logging.getLogger("azure_rest")
 
@@ -544,16 +543,13 @@ def target_tenant_matches(tenant_id: Optional[str], collector: Collector, operat
 
 def _start(logger: logging.Logger) -> Path:
     from dotenv import load_dotenv  # lazy
+    from fetcher_run import dotenv_path, log_level
 
-    logging.basicConfig(
-        level=os.environ.get("LOG_LEVEL", "INFO"),
-        format="%(asctime)s %(levelname)s %(name)s %(message)s",
-    )
+    # .env before logging, so its LOG_LEVEL applies: the nearest at or above the script, else the working directory's.
+    load_dotenv(dotenv_path() or Path.cwd() / ".env")
+    logging.basicConfig(level=log_level(), format="%(asctime)s %(levelname)s %(name)s %(message)s")
     for noisy in ("azure", "urllib3"):
         logging.getLogger(noisy).setLevel(logging.WARNING)
-    # The working directory's .env, then the repo's; neither overrides the real env. Parent folders are not searched.
-    load_dotenv(Path.cwd() / ".env")
-    load_dotenv(REPO_ROOT / ".env")
     return Path(os.environ.get("EVIDENCE_DIR", "./evidence"))
 
 

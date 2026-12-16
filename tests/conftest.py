@@ -105,6 +105,13 @@ def _no_dotenv_from_the_working_tree(monkeypatch):
     monkeypatch.setattr(api, "refresh_env", refresh_env)
 
 
+@pytest.fixture(autouse=True)
+def _no_dotenv_above_the_test_runner(monkeypatch, tmp_path_factory):
+    """A fetcher's .env search starts at the entry script, here pytest's own, whose parents can hold a real .env."""
+    entry = tmp_path_factory.getbasetemp() / "entry.py"
+    monkeypatch.setattr(sys.modules["__main__"], "__file__", str(entry), raising=False)
+
+
 # --------------------------------------------------------------------------- #
 # --fail-on-skip: the tui job's guard against a missing textual passing as skips.
 # --------------------------------------------------------------------------- #

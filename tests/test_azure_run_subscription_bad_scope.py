@@ -120,7 +120,6 @@ def test_the_setting_is_read_after_the_dotenv_files(run, monkeypatch, tmp_path, 
     monkeypatch.setenv("AZURE_TARGET_SUBSCRIPTION_ONLY", "placeholder")
     monkeypatch.delenv("AZURE_TARGET_SUBSCRIPTION_ONLY")  # restored to unset after the test, as load_dotenv sets it
     monkeypatch.delenv("PYTHON_DOTENV_DISABLED")
-    monkeypatch.setattr(azure_rest, "REPO_ROOT", tmp_path / "no-repo")
     (tmp_path / ".env").write_text(f"AZURE_TARGET_SUBSCRIPTION_ONLY={value}\n")
     out = run(AZURE_SUBSCRIPTION_ID=SUB)
     if bad:
@@ -134,7 +133,6 @@ def test_true_with_the_subscription_only_in_dotenv_collects_scoped(run, monkeypa
     monkeypatch.setenv("AZURE_SUBSCRIPTION_ID", "placeholder")
     monkeypatch.delenv("AZURE_SUBSCRIPTION_ID")  # restored to unset after the test, as load_dotenv sets it
     monkeypatch.delenv("PYTHON_DOTENV_DISABLED")
-    monkeypatch.setattr(azure_rest, "REPO_ROOT", tmp_path / "no-repo")
     (tmp_path / ".env").write_text(f"AZURE_SUBSCRIPTION_ID={SUB}\n")
     out = run(AZURE_TARGET_SUBSCRIPTION_ONLY="true")
     assert out.code == 0 and out.status is None and out.files == [f"{NAME}_{SUB}.json"]
