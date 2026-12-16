@@ -393,7 +393,7 @@ def resolve_subscription(collector: Collector) -> Dict[str, Optional[str]]:
     Explicit AZURE_SUBSCRIPTION_ID (set by the runner from a target) wins; else the
     first *enabled* subscription the ambient credential can see.
     """
-    explicit = os.environ.get("AZURE_SUBSCRIPTION_ID")
+    explicit = (os.environ.get("AZURE_SUBSCRIPTION_ID") or "").strip()
     if explicit:
         return {"subscription_id": explicit, "subscription_source": "target"}
 

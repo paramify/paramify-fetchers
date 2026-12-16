@@ -148,12 +148,15 @@ schemas and the `paramify` CLI — not the internal code.
   feature Okta says isn't enabled is still absent. The failure lint baseline drops the two ThreatInsight and Behavior
   Detection handlers.
 - **The 31 Azure fetchers on `azure_rest.run_subscription` check the subscription id in strict mode.** With
-  `AZURE_TARGET_SUBSCRIPTION_ONLY=true`, an `AZURE_SUBSCRIPTION_ID` that isn't a GUID (a display name, a path, a
-  padded value) now fails the run as `bad_config` before anything is read, with one failure, `config
-  AZURE_SUBSCRIPTION_ID`, in the "invalid setting" wording. It used to try each read, have each refused by the read
-  boundary, and report `partial_failure`. The evidence file is still written. Subscription ids are GUIDs, so no id
-  that worked changes, and nothing changes outside strict mode. Each of the 31 goes up a patch version. The Azure
-  fake gains the scenario `read_scope_bad_subscription`.
+  `AZURE_TARGET_SUBSCRIPTION_ONLY=true`, an `AZURE_SUBSCRIPTION_ID` that isn't a GUID (a display name, a path) now
+  fails the run as `bad_config` before anything is read, with one failure, `config AZURE_SUBSCRIPTION_ID`, in the
+  "invalid setting" wording. It used to try each read, have each refused by the read boundary, and report
+  `partial_failure`. The evidence file is still written. Subscription ids are GUIDs, so no id that worked changes,
+  and nothing changes outside strict mode. Each of the 31 goes up a patch version. The Azure fake gains the scenario
+  `read_scope_bad_subscription`.
+- **Every Azure fetcher reads `AZURE_SUBSCRIPTION_ID` without surrounding whitespace.** A padded id went into each
+  request path with the whitespace, and in strict mode the read boundary refused every read. It's stripped once,
+  where the subscription is resolved, so a padded GUID now works in both modes.
 
 ## [0.10.0-beta] - 2026-12-14
 ### Added

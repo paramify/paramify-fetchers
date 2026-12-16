@@ -100,7 +100,6 @@ def test_true_without_a_subscription_writes_bad_config_evidence_and_lists_nothin
 @pytest.mark.parametrize("subscription", [
     "Golden Subscription", "golden", f"{SUB}/resourceGroups/rg", "../" + SUB, SUB + "0", SUB[:-1],
     SUB.replace("-", ""), "{" + SUB + "}", "urn:uuid:" + SUB, SUB.replace("0", "g", 1),
-    f" {SUB} ",  # resolve_subscription doesn't strip it, so every strict read was refused
 ])
 def test_true_with_a_subscription_that_is_not_a_guid_writes_bad_config_evidence(run, subscription):
     out = run(AZURE_TARGET_SUBSCRIPTION_ONLY="true", AZURE_SUBSCRIPTION_ID=subscription)
@@ -113,6 +112,15 @@ def test_true_with_a_subscription_that_is_not_a_guid_writes_bad_config_evidence(
 def test_true_with_an_upper_case_guid_collects_scoped(run):
     out = run(AZURE_TARGET_SUBSCRIPTION_ONLY="true", AZURE_SUBSCRIPTION_ID=SUB.upper())
     assert out.code == 0 and out.status is None and out.collected == [(SUB.upper(), SUB.upper())]
+
+
+@pytest.mark.parametrize("value, scoped", [("true", True), ("false", False)])
+def test_a_padded_guid_is_read_as_the_guid_in_both_modes(run, value, scoped):
+    out = run(AZURE_TARGET_SUBSCRIPTION_ONLY=value, AZURE_SUBSCRIPTION_ID=f" {SUB}\n")
+    assert out.code == 0 and out.status is None and out.files == [f"{NAME}_{SUB}.json"]
+    assert out.built == [SUB] and out.collected == [(SUB, SUB if scoped else None)]
+    assert out.requests == [f"https://management.azure.com/subscriptions/{SUB}/resourceGroups"]
+    assert out.evidence["metadata"]["subscription_id"] == SUB
 
 
 def test_a_subscription_that_is_not_a_guid_is_not_checked_outside_strict_mode(run):

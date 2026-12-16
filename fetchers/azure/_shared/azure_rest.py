@@ -581,7 +581,7 @@ def run_subscription(*, fetcher: str, logger: logging.Logger, collect: Collect, 
         scope = target_subscription_scope()
     except ValueError as exc:
         return _bad_read_scope(fetcher, logger, collector, output_dir, "AZURE_TARGET_SUBSCRIPTION_ONLY", exc)
-    if scope is not None and not _SUBSCRIPTION_GUID.fullmatch(os.environ.get("AZURE_SUBSCRIPTION_ID", "")):
+    if scope is not None and not _SUBSCRIPTION_GUID.fullmatch(scope):
         return _bad_read_scope(fetcher, logger, collector, output_dir, "AZURE_SUBSCRIPTION_ID", ValueError(
             "expected a subscription id (a GUID, 8-4-4-4-12 hex digits) with AZURE_TARGET_SUBSCRIPTION_ONLY=true"))
     sub = resolve_subscription(collector)
