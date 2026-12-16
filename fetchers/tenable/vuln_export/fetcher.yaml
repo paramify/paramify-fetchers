@@ -1,6 +1,6 @@
 name: tenable_vuln_export
 version: 0.1.0
-description: Bulk-exports all vulnerabilities from Tenable VM via the Vuln Export API (POST /vulns/export), downloading all chunks and writing them as a flat CSV — one row per finding, no nested objects.
+description: Bulk-exports all vulnerabilities from Tenable VM via the Vuln Export API (POST /vulns/export), downloading all chunks and writing them as a flat CSV, one row per finding, no nested objects.
 category: tenable
 
 supports_targets: false
@@ -59,7 +59,18 @@ config_schema:
 evidence_set:
   reference_id: EVD-TENABLE-VULN-EXPORT
   name: Tenable Vulnerability Export
-  instructions: >-
-    Script: fetchers/tenable/vuln_export/fetcher.py. Initiates a bulk
-    vulnerability export via POST /vulns/export, polls until FINISHED, downloads
-    all chunks, and writes the combined results as JSON evidence.
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/tenable/vuln_export/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/tenable/_shared/tenable_export.py — base URL, SSL verify, HTTP send helper, run_main entry point, TenableError, and SIGTERM handler
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and exit code for the runner
+
+    Access: Tenable VM API access key and secret key with the vulnerability export permission; set TENABLE_ACCESS_KEY and TENABLE_SECRET_KEY. Defaults to the FedRAMP endpoint (fedcloud.tenable.com); set TENABLE_API_BASE_URL for the commercial endpoint.
+
+    Commands Executed:
+    - POST /vulns/export — initiates a bulk vulnerability export; returns export_uuid
+    - GET /vulns/export/{uuid}/status — polls until status is FINISHED and chunks_available is populated
+    - GET /vulns/export/{uuid}/chunks/{chunk_id} — downloads each chunk as a JSON array of vulnerability records
+
+    Output: tenable_vuln_export.csv — flat CSV with one row per vulnerability finding; nested fields are flattened with underscore-joined keys.
