@@ -18,10 +18,13 @@ schemas and the `paramify` CLI — not the internal code.
   API and each page its own count; a short, failed or stalled read writes no file, and an empty read fails as
   `bad_config` unless `allow_empty` is set. Its `pipeline:` block names `webApp.id` as the asset ID (scheme
   `qualys-webapp-id`). The platform host limits do not apply to web apps, so the run fails when one is set.
-- **`tools/evidence_diff.py` has a fake for Okta.** `tools/evidence_diff_okta.py` serves the paths
-  `okta/passwordless_authentication` and `okta/suspicious_activity_management` read and lists its scenarios, so a
-  change to either can be checked with
-  `python tools/evidence_diff.py --base origin/main okta/passwordless_authentication`. No request leaves the machine.
+- **`tools/evidence_diff.py` has a fake for Okta.** `tools/evidence_diff_okta.py` serves the paths the seven
+  `okta_iam_core` fetchers read and lists its scenarios, so a change to any of them can be checked with
+  `python tools/evidence_diff.py --base origin/main okta/<name>`, for example
+  `okta/passwordless_authentication okta/suspicious_activity_management`. Its System Log answers each filter from a
+  fixed set of events with real event types, and pages as Okta's polling does, ending with an empty page. A
+  scenario runs only for the fetchers it changes (a fake's `APPLIES`). A request it doesn't model, including a
+  policy type or id, reads `NOT COUNTED`. No request leaves the machine.
 - **`paramify_validator_results` 0.1.0 and the validator `paramify_tagged_validators_none_failing`.** For every
   validator carrying a custom tag named in `validator_tag` (`PARAMIFY_VALIDATOR_TAG`), the fetcher reads the
   workspace's own Paramify API and records the result on each paired evidence set's latest upload. The upload is
@@ -70,6 +73,11 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **The golden check's Azure fake keeps Microsoft Graph SDK fetchers offline.** `msgraph` sends through `httpx`,
+  which the fake didn't replace, so the Entra fetchers on the Graph SDK reached the real Graph with the fake's token
+  (and the run's request count showed 0). The fake now answers every `httpx` request itself: each is counted as
+  `UNMODELED`, so those runs read `NOT COUNTED`, except in `connection_refused`, which refuses it as it does an ARM
+  read. Under both transports, any name lookup or connect raises and counts as `UNMODELED`.
 - **`tools/failure_lint.py` no longer takes reading an exception named `error` for recording it.** A call records on a
   ledger only when it is made on a chain of names, attributes, keys and method calls whose last part is named for
   failures or errors (`api_failures.append`, `self.failures[url].append`). An assignment records only when the
