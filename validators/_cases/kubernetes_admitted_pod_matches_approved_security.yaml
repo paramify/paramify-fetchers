@@ -23,3 +23,34 @@ cases:
   - name: duplicated_comparison
     expect: FAIL
     artifact: '{"a":{"pod_security_comparison":{"format":"admitted_pod_security_v1","approved_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","admitted_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}},"b":{"pod_security_comparison":{"format":"admitted_pod_security_v1","approved_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","admitted_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}}'
+  - name: valid_comparison_followed_by_malformed_duplicate
+    expect: FAIL
+    artifact: |
+      {"payload":{"summary":{
+        "pod_security_comparison":{
+          "format":"admitted_pod_security_v1",
+          "approved_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "admitted_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "pod_security_comparison":null
+      }}}
+  - name: malformed_duplicate_followed_by_valid_comparison
+    expect: FAIL
+    artifact: |
+      {"payload":{"summary":{
+        "pod_security_comparison":{},
+        "pod_security_comparison":{
+          "format":"admitted_pod_security_v1",
+          "approved_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "admitted_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      }}}
+  - name: null_admitted_fingerprint
+    expect: FAIL
+    artifact: '{"pod_security_comparison":{"format":"admitted_pod_security_v1","approved_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","admitted_sha256":null}}'
+  - name: sorted_keys_are_outside_the_v1_layout
+    expect: FAIL
+    artifact: '{"pod_security_comparison":{"admitted_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","approved_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","format":"admitted_pod_security_v1"}}'
+  - name: different_decimal_only_fingerprints
+    expect: FAIL
+    artifact: '{"pod_security_comparison":{"format":"admitted_pod_security_v1","approved_sha256":"1111111111111111111111111111111111111111111111111111111111111111","admitted_sha256":"1111111111111111111111111111111111111111111111111111111111111112"}}'

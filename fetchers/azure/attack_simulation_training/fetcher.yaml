@@ -1,5 +1,5 @@
 name: azure_attack_simulation_training
-version: 0.1.0
+version: 0.1.1
 description: >-
   Shows whether Defender for Office 365 phishing simulations ran recently, what share of users they reached, and whether the training they assigned was completed.
 category: azure
