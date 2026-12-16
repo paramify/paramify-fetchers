@@ -47,10 +47,11 @@ SCENARIOS = [
     "happy", "empty", "not_registered", "provider_read_500", "list_403", "later_page_500", "sub_read_403",
     "optional_404", "connection_refused", "token_fails", "ambient_subscription", "no_subscription",
     "excluded_rg", "bad_exclusion", "read_scope_strict", "read_scope_bad_value", "read_scope_no_subscription",
-    "throttled",
+    "read_scope_bad_subscription", "throttled",
 ]
 # Meant to stop before any request.
-NO_REQUEST_SCENARIOS = {"token_fails", "bad_exclusion", "read_scope_bad_value", "read_scope_no_subscription"}
+NO_REQUEST_SCENARIOS = {"token_fails", "bad_exclusion", "read_scope_bad_value", "read_scope_no_subscription",
+                        "read_scope_bad_subscription"}
 SDK_MODULES = ["azure.identity", "azure.mgmt.resource", "azure.mgmt.subscription", "azure.mgmt.sql", "azure.mgmt.compute"]
 READ_POSTS = ("/providers/microsoft.resourcegraph/resources", "/providers/microsoft.policyinsights/")
 EXTRA_SCENARIOS = ["sandbox"]
@@ -412,9 +413,12 @@ def main(fetcher: str, scenario: str) -> int:
                "bad_exclusion": ("AZURE_RESOURCE_EXCLUSIONS", "golden-b"),
                "read_scope_strict": ("AZURE_TARGET_SUBSCRIPTION_ONLY", "true"),
                "read_scope_bad_value": ("AZURE_TARGET_SUBSCRIPTION_ONLY", "maybe"),
-               "read_scope_no_subscription": ("AZURE_TARGET_SUBSCRIPTION_ONLY", "true")}.get(scenario)
+               "read_scope_no_subscription": ("AZURE_TARGET_SUBSCRIPTION_ONLY", "true"),
+               "read_scope_bad_subscription": ("AZURE_TARGET_SUBSCRIPTION_ONLY", "true")}.get(scenario)
         if env:
             os.environ[env[0]] = env[1]
+        if scenario == "read_scope_bad_subscription":
+            os.environ["AZURE_SUBSCRIPTION_ID"] = "Golden Subscription"  # a display name where the id belongs
     code: Union[int, str, None]
     try:
         runpy.run_path(fetcher, run_name="__main__")

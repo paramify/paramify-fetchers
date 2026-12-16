@@ -1,5 +1,5 @@
 name: datadog_agent_hosts
-version: 0.4.1
+version: 0.4.2
 description: Retrieves real-time inventory of all hosts reporting via the Datadog agent, including platform, cloud provider, agent version, and up/muted status.
 category: datadog
 
@@ -42,9 +42,9 @@ evidence_set:
 
     Shared code:
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/_shared/datadog_client.py — Datadog base URL and API keys
-    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/_shared/datadog_paging.py — paging and retries; a failed page is never reported as complete
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/_shared/datadog_paging.py — paging and retries; a failed page is never reported as complete, nor a host walk short of total_matching
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_run.py — writes the evidence file, sets the exit code and the status file
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/failure_rules.py — when a result counts as failed
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
 
-    Calls GET /api/v1/hosts with pagination (start/count), sorted by name (sort_field=name, sort_dir=asc). A host read twice is kept once (by id, or aws_id for an EC2 host). Extracts host name, platform, agent version, cloud provider, aliases, and up/muted state. Writes JSON inventory. A run with a failed page, or one that reads fewer unique hosts than the total_matching count Datadog reports, writes status partial_failure, keeps the records it read, and sets the summary counts to null.
+    Calls GET /api/v1/hosts with pagination (start/count), sorted by name (sort_field=name, sort_dir=asc). A host read twice is kept once (by id, or aws_id for an EC2 host, or else its name). Extracts host name, platform, agent version, cloud provider, aliases, and up/muted state. Writes JSON inventory. A run with a failed page, or one that reads fewer unique hosts than the total_matching count Datadog reports, writes status partial_failure, keeps the records it read, and sets the summary counts to null.

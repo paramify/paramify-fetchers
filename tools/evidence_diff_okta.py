@@ -31,13 +31,14 @@ import time
 from typing import Any, NoReturn
 from urllib.parse import parse_qs, urlencode, urlparse
 
-SCENARIOS = ["happy", "empty", "factors_403", "factors_429_then_ok", "factors_429_twice", "users_403",
-             "threats_unexpected_error", "threats_not_an_object", "behaviors_unexpected_error", "behaviors_not_objects",
-             "event_logs_unexpected_error"]
-FACTOR_READERS = {"passwordless_authentication", "phishing_resistant_mfa"}
+SCENARIOS = ["happy", "empty", "factors_403", "factors_429_then_ok", "factors_429_twice", "all_keys_factors_403",
+             "users_403", "threats_unexpected_error", "threats_not_an_object", "behaviors_unexpected_error",
+             "behaviors_not_objects", "event_logs_unexpected_error"]
+FACTOR_READERS = {"passwordless_authentication", "phishing_resistant_mfa", "non_user_accounts_authentication"}
 SUSPICIOUS = {"suspicious_activity_management"}
 # The fetchers a scenario changes; any other scenario runs for every fetcher.
 APPLIES = {"factors_403": FACTOR_READERS, "factors_429_then_ok": FACTOR_READERS, "factors_429_twice": FACTOR_READERS,
+           "all_keys_factors_403": FACTOR_READERS,
            "threats_unexpected_error": SUSPICIOUS, "threats_not_an_object": SUSPICIOUS,
            "behaviors_unexpected_error": SUSPICIOUS, "behaviors_not_objects": SUSPICIOUS,
            "event_logs_unexpected_error": SUSPICIOUS}
@@ -64,6 +65,8 @@ FACTOR_MIX = [
     [{"factorType": "sms", "provider": "OKTA"}, {"factorType": "email", "provider": "OKTA"}],
     [{"factorType": "token:software:totp", "provider": "GOOGLE"}],
     [],
+    [{"factorType": "webauthn", "provider": "FIDO", "status": "ACTIVE", "profile": {"authenticatorName": "Key"}},
+     {"factorType": "u2f", "provider": "FIDO", "status": "ACTIVE", "profile": {}}],
 ]
 ROLES = {"00u00000": [{"id": "ra1Super", "type": "SUPER_ADMIN", "label": "Super Administrator", "status": "ACTIVE"}],
          "00u00003": [{"id": "ra1ReadOnly", "type": "READ_ONLY_ADMIN", "label": "Read Only Administrator",
@@ -147,8 +150,9 @@ EVENTS = [
 ]
 # The two System Log reads the event_logs_unexpected_error scenario breaks: ThreatInsight and behavior-based events.
 EVENT_FILTERS = ("security.threat", "risk")
-# Users whose factor read the scenario changes.
-DENIED, LIMITED = {"00u00031", "00u00207"}, {"00u00017", "00u00018", "00u00350"}
+# Users whose factor read the scenario changes (service accounts 00u00003 and 00u00004 among them); in
+# all_keys_factors_403 every other user has a security key.
+DENIED, LIMITED = {"00u00003", "00u00031", "00u00207"}, {"00u00004", "00u00017", "00u00018", "00u00350"}
 
 
 class Response:
@@ -242,12 +246,13 @@ def fake_okta(scenario: str, calls: dict):
         with lock:
             attempts[user_id] = attempts.get(user_id, 0) + 1
             attempt = attempts[user_id]
-        if scenario == "factors_403" and user_id in DENIED:
+        if scenario in ("factors_403", "all_keys_factors_403") and user_id in DENIED:
             return denied()
         if user_id in LIMITED and (scenario == "factors_429_twice" or
                                    (scenario == "factors_429_then_ok" and attempt == 1)):
             return limited()
-        return Response(200, FACTOR_MIX[int(user_id[3:]) % len(FACTOR_MIX)])
+        mix = 0 if scenario == "all_keys_factors_403" else int(user_id[3:]) % len(FACTOR_MIX)
+        return Response(200, FACTOR_MIX[mix])
 
     def logs(query: dict) -> Response:
         event_filter = query.get("filter", [""])[0]

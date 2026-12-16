@@ -73,19 +73,87 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **Okta passwordless authentication 0.5.0, non-user accounts 0.3.0, just-in-time authorization 0.3.0, least privilege
+  0.3.0 and automated account management 0.3.0 fail the run on an unexpected error instead of reading "none".** About 30
+  `except Exception` handlers in `okta_iam_core` printed the error and carried on. Since failed requests are recorded
+  where they are made, those handlers caught only other errors, such as an answer of the wrong shape, and the data they
+  would have read went missing or read as "none" while the run exited 0. Each now records the error in
+  `metadata.api_failures` (`partial_failure`, exit 1), and the counts that depend on the read are `null`: the Password
+  Authenticator methods and details and the password policy details; the service-account checks; users' app links; every
+  least-privilege admin check; API tokens; and the event, inline and flow hooks, which now also fail on an answer that
+  isn't a list. A 404 for a user listed moments earlier still leaves the user out without failing the run. A configured
+  Super Admin, or an admin group member whose details can't be read, is added from the listed user's details, as before;
+  a failed details read is recorded against `/users/{id}`. The endpoint probe of the compatibility check and the parsing
+  of dates that aren't ISO 8601 stay best-effort.
+- **The seven `okta_iam_core` fetchers report a setting they can't use as `bad_config`.** A bad `max_pages`
+  (`OKTA_MAX_PAGES`), or for passwordless authentication a bad `factor_read_workers` or `factor_read_budget_seconds`,
+  ended the run with a traceback and no status file. The run now stops before any call, the compatibility check's
+  included, writes the status file with code `bad_config` and a message naming the setting and its variable, and
+  exits 1. The bounds are unchanged. Phishing-resistant MFA 0.3.1 and suspicious activity 0.3.1 change only in this.
+  The Okta fake for `tools/evidence_diff.py` runs its factor scenarios for non-user accounts too, with one service
+  account's read denied and another's rate limited.
+
+- **`okta_suspicious_activity_management` 0.3.0 no longer reads an unread mechanism or a failed list as "none".**
+  When ThreatInsight, Behavior Detection or the `security.` System Log couldn't be read,
+  `summary.suspicious_activity_detection.mechanisms` left it out (or still listed security event monitoring) and
+  `description` said detection ran only through the rest. `mechanisms` is now `null`, and `description` names the
+  mechanisms read and says which couldn't be read. A list in `data` whose read failed (`security_events`,
+  `failed_authentications`, `account_lockouts`, `suspended_users`, `threat_insight_events`,
+  `behavior_based_security_events`, `behavior_detection_rules`) and unread `threat_insight_settings` are `null`, not
+  `[]` or missing, and `behavior_detection_rules` and `threat_insight_settings` read fine but empty are `[]` and
+  `{}` rather than missing. A behavior rule that isn't a JSON object is recorded as `TypeError: expected JSON
+  objects, got str` rather than an `AttributeError`. Counts and exit codes are unchanged.
+
+- **`okta_phishing_resistant_mfa` 0.3.0: a sampled user whose factor read failed reads as unknown, not as having no
+  phishing-resistant factor.** Such a user was listed in `data.users_mfa_status` with `factors: []`, `factor_types: []`
+  and `has_phishing_resistant: false`. It now has `factors_read: false`, and `factors`, `factor_types` and
+  `has_phishing_resistant` are `null`; users whose read worked are unchanged. The summary counts were already `null` and
+  the run already exits 1 in that case; the new `summary.users_read` gives how many sampled users' factors were read
+  (`null` when the user list itself couldn't be read). Each user's `factor_types` is now sorted: it was built from a
+  set, so its order could change from one run to the next with nothing changed. `has_phishing_resistant` now needs an
+  `ACTIVE` `webauthn` or `u2f` factor (or one from the FIDO provider): `token:hotp`, a one-time passcode, no longer
+  counts, nor does a key still pending activation.
+
+- **`okta_passwordless_authentication` 0.4.0 no longer reads security-key enforcement as off when a read failed.**
+  `security_key_enforced_for_application_sign_on` was `false` whenever a user or factor read failed or the factor
+  read budget ran out, even if every user read had a security key. With no policy requiring a key, it is now `true`
+  only when every active user was read and has one, `false` when every policy was read and a user read has none,
+  and otherwise `null`, with `enforced_authentication_method_for_sign_on` `null` and a `note` saying enforcement
+  couldn't be determined. A policy that requires a key still makes it `true`. A key factor counts only when its
+  status is `ACTIVE`: one pending activation can't be used to sign in, so it no longer sets `has_security_key`,
+  though it is still listed. Three fixes to the factor-read pool come with it. A read already
+  dispatched whose turn at the rate limiter comes after the budget is skipped without being sent, so sustained 429s
+  at the end of the budget can no longer run the fetcher past `runtime.timeout`; the users read are still the first
+  ones, and the `TimeBudgetExceeded` entry is unchanged. `features_absent` from factor reads is in user order, not
+  the order the reads finished. The "retrying in Ns" log line gives the time until the retry can go out, which in the
+  pool can be another read's longer hold or the slots of reads queued behind it. In the pool it reads "at least Ns",
+  since a later 429 can still push the retry back, and it says when a retry would come after the budget and is
+  skipped. Outside the pool the line is unchanged. `users_with_security_key_enrolled` now counts users with a
+  security key, not key factors, so a user with two keys counts once and `security_key_enrollment_percentage` can no
+  longer pass 100%. The Okta fake for `tools/evidence_diff.py` gains `all_keys_factors_403`, and a user with two keys.
+
 - **The golden check's Azure fake keeps Microsoft Graph SDK fetchers offline.** `msgraph` sends through `httpx`,
   which the fake didn't replace, so the Entra fetchers on the Graph SDK reached the real Graph with the fake's token
   (and the run's request count showed 0). The fake now answers every `httpx` request itself: each is counted as
   `UNMODELED`, so those runs read `NOT COUNTED`, except in `connection_refused`, which refuses it as it does an ARM
   read. Under both transports, any name lookup or connect raises and counts as `UNMODELED`.
 - **`tools/failure_lint.py` no longer takes reading an exception named `error` for recording it.** A call records on a
-  ledger only when it is made on a name or attribute chain, keys allowed, whose last part is named for failures or
-  errors (`api_failures.append`, `self.failures[url].append`). An assignment records only when the attribute, the
-  string key or the ledger it writes to is named for one (`records.error = e`, `result["partial_failure"] = True`,
-  `self.errors[url] = msg`); what a key reads no longer counts. Neither counts when it starts at the handler's own
-  exception. A handler bound `as error` that only reads it (`error.response.json()`, `str(error).lower()`,
-  `cache[str(error)] = None`) and then returns nothing is now flagged, as it already was when bound `as e`. The
-  baseline is unchanged.
+  ledger only when it is made on a chain of names, attributes, keys and method calls whose last part is named for
+  failures or errors (`api_failures.append`, `self.failures[url].append`). An assignment records only when the
+  attribute, the string key or the ledger it writes to is named for one (`records.error = e`,
+  `result["partial_failure"] = True`, `self.errors[url] = msg`); what a key reads no longer counts. Neither counts
+  when it starts at the handler's own exception. A handler bound `as error` that only reads it
+  (`error.response.json()`, `str(error).lower()`, `cache[str(error)] = None`) and then returns nothing is now
+  flagged, as it already was when bound `as e`. The baseline is unchanged.
+- **`tools/failure_lint.py` counts only a call that adds to a failure ledger, and finds one reached through a method
+  call.** A read on a ledger (`self.errors.get(url)`, `failed_ids.copy()`) counted as recording the failure, so a
+  handler that only looked something up and then returned nothing passed. Only `append`, `extend`, `insert`, `add`,
+  `update`, `setdefault`, `appendleft`, `extendleft`, `put` and `put_nowait` count now. A ledger reached through a
+  method call counts: `self.state().failures.append(...)`, and a `setdefault` whose string key is named for failures
+  or errors (`result.setdefault("errors", []).append(...)`). Neither counts when it starts at the handler's own
+  exception (`error.setdefault(...)`) or at what a plain function returns (`vars(error)["errors"]`), or when it goes
+  through a method that returns a copy, a default or a removed value (`copy`, `get`, `items`, `keys`, `values`,
+  `pop`), as in `result.get("meta", {}).setdefault("errors", []).append(...)`. The baseline is unchanged.
 - **`okta_passwordless_authentication` 0.3.1 no longer reads a failed factor read as "no security key".** A user
   whose factor read failed (a 403, or a second 429) was listed in `data.user_authentication_enrollments` with
   `has_security_key: false` and no factors, as if Okta had answered that the user has none. That user now has
@@ -119,6 +187,16 @@ schemas and the `paramify` CLI — not the internal code.
   the status is `error` instead of `partial_failure`. Containers is unchanged. The Datadog fake for
   `tools/evidence_diff.py` now serves these fetchers' endpoints and gains `first_page_no_records` and
   `later_page_no_records` scenarios.
+- **Datadog agent hosts 0.4.2 and infrastructure agent checks 0.4.1 no longer merge hosts on a blank `aws_id`.** The
+  walk dropped a host as a repeat when its `id` or `aws_id` matched one already read, and an empty string (or a bool)
+  counted as a match. Hosts with no `id` that shared `aws_id: ""` collapsed into one: the others were dropped, and the
+  run then read short of `total_matching` (`ShortWalk`, `partial_failure`, exit 1). A blank or bool value now names no
+  host, so the next key is tried, and a host with neither `id` nor `aws_id` is known by its `name`. Before, such a host
+  was always kept, so on a list that moved during the walk a host read twice could stand in for one the walk skipped and
+  the run read as complete; now the repeat is dropped and the run is a `ShortWalk`. A `ShortWalk` entry now names the
+  offset where the missing hosts begin, as a failed request names the page it didn't read: a walk whose second page came
+  back short at `start=1000` with 500 hosts reads `start=1500` (it read `start=1000`). `pages_completed` still counts
+  the pages read. The Datadog fake for `tools/evidence_diff.py` gains a `hosts_with_blank_aws_id` scenario.
 - **Datadog log archives 0.2.0, log indexes 0.3.0 and log pipelines 0.2.0 no longer read a response with no record
   list as "none found".** Each makes one read. Log archives read a 200 body without `data` as no archives, log indexes
   read a `{}` body as no indexes (another body without `indexes` failed with an unclear exception), and log pipelines
@@ -147,6 +225,16 @@ schemas and the `paramify` CLI — not the internal code.
   read are `null`. A ThreatInsight answer that isn't a JSON object counts as one. A 403 still fails the run, and a
   feature Okta says isn't enabled is still absent. The failure lint baseline drops the two ThreatInsight and Behavior
   Detection handlers.
+- **The 31 Azure fetchers on `azure_rest.run_subscription` check the subscription id in strict mode.** With
+  `AZURE_TARGET_SUBSCRIPTION_ONLY=true`, an `AZURE_SUBSCRIPTION_ID` that isn't a GUID (a display name, a path) now
+  fails the run as `bad_config` before anything is read, with one failure, `config AZURE_SUBSCRIPTION_ID`, in the
+  "invalid setting" wording. It used to try each read, have each refused by the read boundary, and report
+  `partial_failure`. The evidence file is still written. Subscription ids are GUIDs, so no id that worked changes,
+  and nothing changes outside strict mode. Each of the 31 goes up a patch version. The Azure fake gains the scenario
+  `read_scope_bad_subscription`.
+- **Every Azure fetcher reads `AZURE_SUBSCRIPTION_ID` without surrounding whitespace.** A padded id went into each
+  request path with the whitespace, and in strict mode the read boundary refused every read. It's stripped once,
+  where the subscription is resolved, so a padded GUID now works in both modes.
 - **`tools/evidence_diff.py` goes on past a run that times out, and finds the `EXIT` line after any output.** A run
   past 120 seconds stopped the whole check with a traceback, and every other run's result was lost. That run is now
   stopped with every process it started, it prints `NOT COUNTED (... timed out)` under its fetcher and scenario, the

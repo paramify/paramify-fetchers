@@ -1,5 +1,5 @@
 name: azure_flexible_server_backups
-version: 0.2.1
+version: 0.2.2
 description: >-
   Shows whether each PostgreSQL and MySQL flexible server completed a recent automatic backup, how long backups are kept, whether they are geo-redundant, and recent point-in-time restores.
 category: azure
