@@ -122,6 +122,7 @@ def user_record(user: Dict[str, Any], credentials: Optional[List[Dict[str, Any]]
     held_realm = sorted(set(privileged_realm_roles).intersection(realm_names)) if realm_names is not None else None
     privileged = None if held_admin is None or held_realm is None else bool(held_admin or held_realm)
     created = user.get("createdTimestamp")
+    # Unknown when creation time is missing or an older account lacks full sign-in history.
     inactive = None
     if user.get("enabled") and created:
         older = datetime.fromtimestamp(created / 1000, tz=timezone.utc) < window_start
@@ -195,7 +196,7 @@ def summarize(records: Optional[List[Dict[str, Any]]], privileged_realm_roles: L
         "inactive_days": inactive_days,
         "sign_in_history_covers_window": history,
         "enabled_users_age_unknown": c(lambda r: not r["created"], pool=enabled),
-        "enabled_users_inactive": c(lambda r: r["inactive"], ("inactive",), enabled) if history or enabled else None,
+        "enabled_users_inactive": c(lambda r: r["inactive"], ("inactive",), enabled),
     }
 
 

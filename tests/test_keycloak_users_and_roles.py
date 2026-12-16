@@ -286,17 +286,40 @@ def test_the_realm_read_is_named_in_the_summary(keycloak, tmp_path):
     assert _evidence(tmp_path)["summary"]["realm"] == "example-realm"
 
 
-
 @pytest.mark.parametrize("add_older, expected", [(False, 0), (True, None)])
-def test_account_creation_can_resolve_only_accounts_younger_than_the_window(keycloak, tmp_path, add_older, expected):
+@pytest.mark.parametrize("history", [None, False])
+def test_account_creation_can_resolve_only_accounts_younger_than_the_window(
+    keycloak, tmp_path, add_older, expected, history,
+):
     users = [dict(u) for u in FIXTURE["/users"]]
     for user in users:
         if user.get("enabled"):
             user["createdTimestamp"] = int(NOW.timestamp() * 1000 - 86400 * 1000)
     if add_older:
         users[0]["createdTimestamp"] = int(NOW.timestamp() * 1000 - 100 * 86400 * 1000)
-    keycloak(overrides={"/users": users, "/events": []})
+    overrides = {"/users": users, "/events": []}
+    if history is False:
+        overrides["/events/config"] = {"eventsEnabled": False, "enabledEventTypes": ["LOGIN"]}
+    keycloak(overrides=overrides)
     assert ur.main() == 0
-    summary = _evidence(tmp_path)["summary"]
-    assert summary["sign_in_history_covers_window"] is None
+    evidence = _evidence(tmp_path)
+    summary = evidence["summary"]
+    assert summary["sign_in_history_covers_window"] is history
     assert summary["enabled_users_inactive"] == expected
+    records = {user["username"]: user for user in evidence["results"]["users"]}
+    assert (records["erin"]["inactive"], records["erin"]["last_sign_in"]) == (False, None)
+    if add_older:
+        assert records[users[0]["username"]]["inactive"] is None
+
+
+@pytest.mark.parametrize("users_read", [True, False])
+def test_empty_enabled_population_is_zero_only_after_a_successful_user_read(keycloak, tmp_path, users_read):
+    users = [dict(user, enabled=False) for user in FIXTURE["/users"]]
+    keycloak(
+        refused=() if users_read else ("/users",),
+        overrides={"/users": users, "/events/config": {"eventsEnabled": False}},
+    )
+    assert ur.main() == (0 if users_read else 1)
+    summary = _evidence(tmp_path)["summary"]
+    assert summary["users_read"] is users_read
+    assert summary["enabled_users_inactive"] == (0 if users_read else None)

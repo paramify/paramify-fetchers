@@ -1,19 +1,20 @@
 # Category-level metadata for the Paramify FedRAMP report fetchers.
 #
 # Unlike most categories (which pull evidence FROM a third-party system INTO
-# Paramify), these fetchers read FROM Paramify's own REST API and produce the
-# FedRAMP Consolidated Rules 2026 vulnerability-reporting artifacts
-# (VER-RPT-AVI, VER-RPT-VDT, VER-TFR-MRH).
+# Paramify), these fetchers read FROM Paramify's own REST API: the FedRAMP
+# Consolidated Rules 2026 vulnerability-reporting artifacts (VER-RPT-AVI,
+# VER-RPT-VDT, VER-TFR-MRH) and the latest results of tagged validators.
 #
-# Access: Paramify REST API v0 with a Bearer token that has read scope on the
-# target project's issues and deviations.
+# Access: Paramify REST API v0 with a Bearer token that has read scope on what
+# each fetcher reads (see its secret's description).
 
 name: paramify
 display_name: Paramify
 description: >-
   FedRAMP 20x vulnerability-reporting artifacts generated from Paramify issue
   data (accepted vulnerabilities, vulnerability detail report, and the
-  historical VER-activity snapshot).
+  historical VER-activity snapshot), and the latest results of the validators
+  carrying a chosen custom tag.
 
 # Config shared by every paramify fetcher. The runner injects these env vars for
 # any fetcher with category: paramify. Set values once per run under manifest
@@ -46,5 +47,7 @@ auth:
   # PARAMIFY_UPLOAD_API_TOKEN). Base URL defaults to app.paramify.com and can
   # be overridden per environment.
   description: >-
-    Paramify REST API Bearer token with read scope on the project's issues and
-    deviations. See fetchers/paramify/README.md.
+    Paramify REST API Bearer token with read scope on what each fetcher reads:
+    the project's issues and deviations for the VER reports; evidence,
+    artifacts, validators and custom tags for paramify_validator_results. See
+    fetchers/paramify/README.md.

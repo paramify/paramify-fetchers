@@ -2,8 +2,8 @@ display_name: Qualys
 description: >-
   Qualys VMDR vulnerability management. Scan coverage per host, scan schedules
   and runs, open findings against remediation timeframes, and fixed findings.
-  Also supports enriched VMDR and STIG assessment reports, and a host
-  inventory that the VMDR report links to.
+  Also supports enriched VMDR and STIG assessment reports, a WAS findings
+  report, and a host inventory that the VMDR report links to.
   One read-only API user per subscription.
 
 # Python (requests) against the Qualys VM/PC XML API, parsed with defusedxml.
@@ -104,7 +104,7 @@ config_schema:
     type: integer
     default: 1000
     env: QUALYS_PAGE_SIZE
-    description: Hosts per VMDR page or postures per STIG page (1–10000).
+    description: Hosts per VMDR page or postures per STIG page (1–10000). WAS findings pages hold at most 1000.
   max_pages:
     type: integer
     default: 10000

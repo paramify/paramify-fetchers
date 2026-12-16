@@ -1,5 +1,5 @@
 name: azure_log_analytics_query_audit
-version: 0.3.0
+version: 0.3.1
 description: >-
   Shows whether query auditing is on for each Log Analytics workspace, where the audit logs go, and in which weeks people queried the logs.
 category: azure

@@ -571,9 +571,12 @@ Collect = Callable[[AzureRestClient, str, Collector], tuple]
 
 def run_subscription(*, fetcher: str, logger: logging.Logger, collect: Collect, session: Any = None) -> int:
     """Resolve the subscription, run `collect(client, subscription_id, collector) -> (results, summary)`, write evidence."""
-    scope = target_subscription_scope()
     output_dir = _start(logger)
     collector = Collector(logger)
+    try:
+        scope = target_subscription_scope()
+    except ValueError as exc:
+        return _bad_read_scope(fetcher, logger, collector, output_dir, exc)
     sub = resolve_subscription(collector)
     subscription_id = sub["subscription_id"]
     cred = collector.guard("azure.identity.DefaultAzureCredential", lambda: pinned_credential(subscription_id))
@@ -601,6 +604,23 @@ def run_subscription(*, fetcher: str, logger: logging.Logger, collect: Collect, 
         collector=collector,
         results=results,
         summary=summary,
+    )
+    return _finish(logger, collector, output_dir, f"{fetcher}_{sanitize_for_filename(subscription_id or 'unknown')}.json", evidence)
+
+
+def _bad_read_scope(fetcher: str, logger: logging.Logger, collector: Collector, output_dir: Path, exc: ValueError) -> int:
+    """A bad AZURE_TARGET_SUBSCRIPTION_ONLY fails the run as bad_config. Strict reads may have been meant, so nothing
+    is read, not even the ambient subscription list."""
+    raw = os.environ.get("AZURE_TARGET_SUBSCRIPTION_ONLY")
+    collector.record("config AZURE_TARGET_SUBSCRIPTION_ONLY",
+                     ValueError(f"invalid setting AZURE_TARGET_SUBSCRIPTION_ONLY={raw!r}: {exc}"))
+    subscription_id = (os.environ.get("AZURE_SUBSCRIPTION_ID") or "").strip() or None
+    evidence = build_payload(
+        subscription_id=subscription_id,
+        subscription_source="target" if subscription_id else "unresolved",
+        collector=collector,
+        results={},
+        summary={},
     )
     return _finish(logger, collector, output_dir, f"{fetcher}_{sanitize_for_filename(subscription_id or 'unknown')}.json", evidence)
 
@@ -656,6 +676,18 @@ def run_workspaces(
     return run_subscription(fetcher=fetcher, logger=logger, collect=per_workspace, session=session)
 
 
+def _read_scope_valid(collector: Collector) -> bool:
+    """Record a bad AZURE_TARGET_SUBSCRIPTION_ONLY as bad_config; the caller then reads nothing."""
+    try:
+        target_subscription_scope()
+    except ValueError as exc:
+        raw = os.environ.get("AZURE_TARGET_SUBSCRIPTION_ONLY")
+        collector.record("config AZURE_TARGET_SUBSCRIPTION_ONLY",
+                         ValueError(f"invalid setting AZURE_TARGET_SUBSCRIPTION_ONLY={raw!r}: {exc}"))
+        return False
+    return True
+
+
 def run_tenant(
     *,
     fetcher: str,
@@ -667,7 +699,9 @@ def run_tenant(
     output_dir = _start(logger)
     collector = Collector(logger)
     subscription_id = (os.environ.get("AZURE_SUBSCRIPTION_ID") or "").strip() or None
-    cred = collector.guard("azure.identity.DefaultAzureCredential", lambda: pinned_credential(subscription_id))
+    cred: Any = None
+    if _read_scope_valid(collector):
+        cred = collector.guard("azure.identity.DefaultAzureCredential", lambda: pinned_credential(subscription_id))
 
     results: Dict[str, Any] = {}
     summary: Dict[str, Any] = {}
