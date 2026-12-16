@@ -82,9 +82,9 @@ schemas and the `paramify` CLI — not the internal code.
   Authenticator methods and details and the password policy details; the service-account checks; users' app links; every
   least-privilege admin check; API tokens; and the event, inline and flow hooks, which now also fail on an answer that
   isn't a list. A 404 for a user listed moments earlier still leaves the user out without failing the run. A configured
-  Super Admin, or any admin whose details can't be read, is added from the listed user's details, as before; a failed
-  details read is recorded against `/users/{id}`. The endpoint probe of the compatibility check and the parsing of dates
-  that aren't ISO 8601 stay best-effort.
+  Super Admin, or an admin group member whose details can't be read, is added from the listed user's details, as before;
+  a failed details read is recorded against `/users/{id}`. The endpoint probe of the compatibility check and the parsing
+  of dates that aren't ISO 8601 stay best-effort.
 - **The seven `okta_iam_core` fetchers report a setting they can't use as `bad_config`.** A bad `max_pages`
   (`OKTA_MAX_PAGES`), or for passwordless authentication a bad `factor_read_workers` or `factor_read_budget_seconds`,
   ended the run with a traceback and no status file. The run now stops before any call, the compatibility check's
