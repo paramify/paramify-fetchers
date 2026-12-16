@@ -1,5 +1,5 @@
 name: azure_entra_sign_in_logs
-version: 0.4.1
+version: 0.4.2
 description: Shows from Entra sign-in and audit logs whether successful sign-ins required MFA and phishing-resistant methods, changes to authentication and Conditional Access policies, and counts of non-interactive, service-principal and 50053-rejected sign-ins.
 category: azure
 
