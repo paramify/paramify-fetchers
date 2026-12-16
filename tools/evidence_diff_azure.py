@@ -4,6 +4,9 @@ Usage (evidence_diff.py does this): python -I tools/evidence_diff_azure.py <fetc
 
 Offline scenarios: no network and no credentials. requests.Session.send is replaced, so the azure-mgmt SDK
 clients and azure_rest's client both reach the fake, and the azure.identity credentials return a fake token.
+httpx's transports (the Microsoft Graph SDK's) are replaced too: the fake serves no Graph path, so each Graph
+request is UNMODELED, except in `connection_refused`. Under both, any name lookup or connect raises and counts
+as UNMODELED, so a client the fake doesn't patch still can't reach the network.
 time.sleep is replaced too, so retries cost no time; the wait is printed, not compared. Bodies follow ARM's
 JSON (camelCase under `properties`, `nextLink` paging, `{"error": {"code", "message"}}`). It serves
 subscriptions, provider registration, Microsoft.Sql servers and their sub-resources, and Microsoft.Compute
@@ -243,7 +246,8 @@ def response(request: Any, status: int, body: Any, headers: Optional[Dict[str, s
 
 
 def install(scenario: str, calls: Dict[str, int], patch: Any = setattr) -> None:
-    """Replace requests.Session.send and the azure.identity credentials; a test passes monkeypatch.setattr as `patch`."""
+    """Replace requests.Session.send, httpx's transports, the network calls and the azure.identity credentials;
+    a test passes monkeypatch.setattr as `patch`."""
     import azure.identity
     import requests
     from azure.core.credentials import AccessToken, AccessTokenInfo
@@ -270,6 +274,49 @@ def install(scenario: str, calls: Dict[str, int], patch: Any = setattr) -> None:
     for name in ("DefaultAzureCredential", "AzureCliCredential", "ChainedTokenCredential", "ClientSecretCredential"):
         patch(azure.identity, name, FakeCredential)
     patch(requests.Session, "send", transport(scenario, calls))
+    if importlib.util.find_spec("httpx") is not None:
+        graph_transport(scenario, calls, patch)
+    refuse_network(calls, patch)
+
+
+def graph_transport(scenario: str, calls: Dict[str, int], patch: Any = setattr) -> None:
+    """Answer every httpx request (the Graph SDK's) here, so none leaves the machine."""
+    import httpx
+
+    def answer(request: Any) -> Any:
+        calls["n"] += 1
+        if scenario == "connection_refused":
+            raise httpx.ConnectError("[Errno 61] Connection refused", request=request)
+        calls["unmodeled"] += 1
+        status, body = error(404, "UnmodeledByFake", f"the fake doesn't serve {request.method} {request.url.path}")
+        return httpx.Response(status, json=body, request=request)
+
+    async def handle_async(transport: Any, request: Any) -> Any:
+        return answer(request)
+
+    patch(httpx.AsyncHTTPTransport, "handle_async_request", handle_async)
+    patch(httpx.HTTPTransport, "handle_request", lambda transport, request: answer(request))
+
+
+# The same calls tests/conftest.py's no_network refuses.
+REFUSED_LOOKUPS = ("getaddrinfo", "gethostbyname", "gethostbyname_ex")
+REFUSED_SOCKET_METHODS = ("connect", "connect_ex", "sendto", "sendmsg")
+
+
+def refuse_network(calls: Dict[str, int], patch: Any = setattr) -> None:
+    """The backstop under both transports: a name lookup or connect raises OSError and counts as UNMODELED."""
+    import socket
+
+    def refuse(*args: Any, **kwargs: Any) -> Any:
+        calls["n"] += 1
+        calls["unmodeled"] += 1
+        where = [a for a in args if not isinstance(a, socket.socket)]
+        raise OSError(f"the fake refuses network access: {where!r}")
+
+    for name in REFUSED_LOOKUPS:
+        patch(socket, name, refuse)
+    for name in REFUSED_SOCKET_METHODS:
+        patch(socket.socket, name, refuse)
 
 
 def transport(scenario: str, calls: Dict[str, int]) -> Any:

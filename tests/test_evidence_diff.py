@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import datetime as dt
 import importlib.util
+import re
 import subprocess
 from pathlib import Path
 
@@ -617,8 +618,54 @@ def test_okta_fake_sleep_moves_the_clock_by_the_wait():
 def test_okta_fake_counts_a_path_it_does_not_serve():
     calls: dict = {"n": 0, "unmodeled": 0}
     with pytest.raises(AssertionError, match="doesn't serve GET"):
-        okta_fake.fake_okta("happy", calls)("GET", f"{OKTA}/groups")
+        okta_fake.fake_okta("happy", calls)("GET", f"{OKTA}/zones")
     assert calls["unmodeled"] == 1
+
+
+@pytest.mark.parametrize("path, params, named", [
+    ("/policies", {"type": "PROFILE_ENROLLMENT"}, "policy type 'PROFILE_ENROLLMENT'"),
+    ("/policies/polPROFILE_ENROLLMENT", None, "policy id 'PROFILE_ENROLLMENT'"),
+    ("/policies/polPASSWORD/rules/rulOTHER", None, "rule 'rulOTHER' of policy 'polPASSWORD'"),
+    ("/users/00u99999", None, "user '00u99999'"),
+    ("/groups/00gNoSuch/users", None, "group '00gNoSuch'"),
+    ("/apps/0oaNoSuch/users", None, "app '0oaNoSuch'"),
+    ("/logs", {"filter": 'actor.id co "00u"'}, "System Log filter"),
+])
+def test_okta_fake_counts_what_it_does_not_model_as_unmodeled(path, params, named):
+    calls: dict = {"n": 0, "unmodeled": 0}
+    with pytest.raises(AssertionError, match=f"doesn't serve {re.escape(named)}"):
+        okta_fake.fake_okta("happy", calls)("GET", f"{OKTA}{path}", params=params)
+    assert calls["unmodeled"] == 1
+
+
+def test_okta_fake_system_log_answers_a_filter_with_real_event_types_and_pages_like_polling():
+    call = okta_fake.fake_okta("happy", {"n": 0, "unmodeled": 0})
+    first = call("GET", f"{OKTA}/logs", params={"filter": 'eventType sw "user.lifecycle"', "limit": "500"})
+    assert [e["eventType"] for e in first.json()] == ["user.lifecycle.create"] * 2 + ["user.lifecycle.deactivate"]
+    last = call("GET", first.headers["Link"].split(";")[0].strip("<> "))
+    assert last.json() == [] and 'rel="next"' in last.headers["Link"]
+    failed = call("GET", f"{OKTA}/logs", params={"filter": 'outcome.result eq "FAILURE"'}).json()
+    assert [e["eventType"] for e in failed] == ["user.session.start"]
+    by_target = 'eventType eq "user.lifecycle.create" and target.id eq "00u00449"'
+    assert [e["uuid"] for e in call("GET", f"{OKTA}/logs", params={"filter": by_target}).json()] == ["evt00005"]
+
+
+def test_okta_scenarios_run_only_for_the_fetchers_they_change():
+    okta = evidence_diff.FAKES["okta"]
+    assert "factors_403" in okta.runs("okta/passwordless_authentication", None)
+    assert "factors_403" not in okta.runs("okta/suspicious_activity_management", None)
+    assert "threats_unexpected_error" not in okta.runs("okta/passwordless_authentication", None)
+    assert okta.runs("okta/least_privilege", None) == ["happy", "empty", "users_403"]
+    assert okta.runs("okta/least_privilege", ["happy", "factors_403"]) == ["happy"]
+
+
+def test_a_named_scenario_that_applies_to_none_of_a_fetcher_is_refused(monkeypatch, tmp_path, capsys):
+    ran = []
+    monkeypatch.setattr(evidence_diff, "checkout", lambda ref, into: tmp_path)
+    monkeypatch.setattr(evidence_diff, "run", lambda tree, fetcher, scenario: ran.append(scenario))
+    with pytest.raises(SystemExit):
+        evidence_diff.main(["--base", "HEAD", "--scenario", "factors_403", "okta/least_privilege"])
+    assert ran == [] and "none of ['factors_403'] applies to it" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("scenario, path", [("threats_unexpected_error", "/threats/configuration"),
