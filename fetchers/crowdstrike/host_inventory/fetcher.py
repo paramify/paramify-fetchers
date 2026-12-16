@@ -34,7 +34,9 @@ from falcon_client import (  # type: ignore  # noqa: E402
     cloud_provenance,
     failure_code,
     failure_summary,
+    host_filter,
     host_id,
+    no_host_matched,
     report_failure,
 )
 
@@ -93,14 +95,16 @@ def record(device: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def collect(client: FalconClient) -> Tuple[List[Dict[str, Any]], int]:
-    """Every host record, sorted by ID, and the query's ID count. Raises Incomplete on any gap."""
-    device_ids = client.paginate_scroll(QUERY_PATH)
+def collect(client: FalconClient, fql: Optional[str]) -> Tuple[List[Dict[str, Any]], int]:
+    """Every host record the filter matches, sorted by ID, and the query's ID count. Raises Incomplete on any gap."""
+    device_ids = client.paginate_scroll(QUERY_PATH, params={"filter": fql} if fql else None)
     devices = client.get_entities(ENTITY_PATH, device_ids) if device_ids else []
     # The client records a failed page or batch and carries on; for an
     # inventory any one of them means the file cannot stand for the estate.
     if client.api_failures:
         raise Incomplete(failure_summary(client.api_failures), failure_code(client.api_failures))
+    if fql and not device_ids:
+        raise Incomplete(no_host_matched(fql), "bad_config")
 
     by_id: Dict[str, Dict[str, Any]] = {}
     for device in devices:
@@ -129,9 +133,10 @@ def main() -> int:
     failure: Optional[Incomplete] = None
     records: List[Dict[str, Any]] = []
     queried = 0
+    fql = host_filter()
     try:
         client = build_client()
-        records, queried = collect(client)
+        records, queried = collect(client, fql)
     except Incomplete as e:
         failure = e
     except FalconAuthError as e:
@@ -144,6 +149,7 @@ def main() -> int:
     payload: Dict[str, Any] = {
         "collected_at": datetime.now(timezone.utc).isoformat(),
         "cloud": cloud_provenance(client) if client else None,
+        "filter": fql,
         "queried_id_count": queried,
         "record_count": len(records),
         # Withhold every record on failure; `error` and `api_failures` say why.

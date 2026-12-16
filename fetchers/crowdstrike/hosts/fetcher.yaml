@@ -1,5 +1,5 @@
 name: crowdstrike_hosts
-version: 0.1.0
+version: 0.2.0
 description: >-
   Pulls the CrowdStrike Falcon managed host inventory (one record per endpoint
   with the sensor installed) and summarizes platform, OS, sensor version,
@@ -48,6 +48,14 @@ config_schema:
     env: CROWDSTRIKE_STALE_HOST_DAYS
     default: 30
     description: Days without check-in before a host counts as stale in the summary.
+  host_filter:
+    type: string
+    required: false
+    env: CROWDSTRIKE_HOST_FILTER
+    description: >-
+      FQL filter that limits which hosts are collected, for a tenant where only some systems are in scope, such as
+      machine_domain:'PROD.example.com'. Values are case-sensitive, and a filter that matches no host fails the run.
+      Empty collects every host.
 
 evidence_set:
   reference_id: EVD-CS-HOSTS
@@ -57,7 +65,9 @@ evidence_set:
     via GET /devices/queries/devices-scroll/v1 (offset-token pagination), and
     resolves them in batches of 100 via POST /devices/entities/devices/v2.
     Summarizes platform, product type, OS build, sensor version, reduced
-    functionality mode, and hosts not seen within the staleness window.
+    functionality mode, and hosts not seen within the staleness window. When
+    host_filter is set, only matching hosts are collected and the output's
+    filter field names the filter.
   description: >-
     Managed endpoint inventory from CrowdStrike Falcon, evidencing that assets
     are tracked and carry a current, fully-functional endpoint security agent.

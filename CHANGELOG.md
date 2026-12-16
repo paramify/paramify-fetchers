@@ -39,6 +39,11 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Changed
 
+- **`crowdstrike_hosts` 0.2.0 and `crowdstrike_host_inventory` 0.2.0 can collect only the hosts in scope.** The optional
+  `host_filter` setting (`CROWDSTRIKE_HOST_FILTER`) takes an FQL filter, such as `machine_domain:'PROD.example.com'`, for
+  a tenant where only some systems are in scope. The evidence records it in a new `filter` field. A filter that matches
+  no host fails the run, because Falcon compares values case-sensitively and a spelling mistake would otherwise read as
+  an empty estate. With no filter set, every host is collected as before and `filter` is `null`.
 - **`okta_passwordless_authentication` 0.3.0 reads active users' factors with a small worker pool.** Up to
   `factor_read_workers` reads run at once (default 4, 1 to 16; `OKTA_FACTOR_READ_WORKERS` when run directly), so a
   large tenant can finish inside the factor read budget. The reads share one rate limiter. A 429 still gets one retry

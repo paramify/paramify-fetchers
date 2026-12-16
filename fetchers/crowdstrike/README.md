@@ -144,6 +144,23 @@ runner passes only declared secrets and config to a fetcher and strips
 everything else, so an exported `CROWDSTRIKE_API_BASE_URL` is silently dropped
 and the fetcher falls back to the commercial `us-1` cloud.
 
+### Collecting only some hosts
+
+`crowdstrike_hosts` and `crowdstrike_host_inventory` read every host the API client can see. A Falcon API client
+cannot be limited to one domain, so when only some systems are in scope, set `host_filter` (an FQL filter) on both:
+
+```yaml
+config:
+  host_filter: "machine_domain:'PROD.example.com'"
+```
+
+- Values are case-sensitive. Copy them from a host record; to accept two spellings, use a list:
+  `machine_domain:['PROD.example.com','prod.example.com']`.
+- A filter that matches no host fails the run. Otherwise a spelling mistake would read as an empty estate, and an
+  empty inventory would archive every host in Paramify.
+- The evidence records the filter in its `filter` field, which is `null` when every host was collected.
+- The other fetchers do not use this setting.
+
 ## Smoke test
 
 ```bash

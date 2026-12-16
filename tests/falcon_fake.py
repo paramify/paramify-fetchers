@@ -109,7 +109,8 @@ def install(monkeypatch: Any, tmp_path: Path) -> FakeFalcon:
     monkeypatch.setattr(falcon_client.requests, "post", fake.post)
     monkeypatch.setattr(falcon_client.requests, "request", fake.request)
     monkeypatch.setattr(falcon_client.time, "sleep", lambda _s: None)
-    for name in ("CROWDSTRIKE_CLOUD_REGION", "CROWDSTRIKE_SPOTLIGHT_ALLOW_EMPTY", "CROWDSTRIKE_HTTP_TIMEOUT"):
+    for name in ("CROWDSTRIKE_CLOUD_REGION", "CROWDSTRIKE_SPOTLIGHT_ALLOW_EMPTY", "CROWDSTRIKE_HTTP_TIMEOUT",
+                 "CROWDSTRIKE_HOST_FILTER"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("CROWDSTRIKE_API_BASE_URL", BASE_URL)
     monkeypatch.setenv("CROWDSTRIKE_CLIENT_ID", "synthetic-id")

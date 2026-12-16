@@ -1,5 +1,5 @@
 name: crowdstrike_host_inventory
-version: 0.1.0
+version: 0.2.0
 description: >-
   Lists every host that runs the CrowdStrike Falcon sensor, one record each, keyed by its Falcon host ID for a Paramify inventory pipeline.
 category: crowdstrike
@@ -43,6 +43,14 @@ config_schema:
     description: >-
       Falcon cloud the tenant lives in — us-1, us-2, us-3, eu-1, us-gov-1,
       us-gov-2. Defaults to us-1 (commercial). FedRAMP tenants are typically us-gov-1.
+  host_filter:
+    type: string
+    required: false
+    env: CROWDSTRIKE_HOST_FILTER
+    description: >-
+      FQL filter that limits which hosts are collected, for a tenant where only some systems are in scope, such as
+      machine_domain:'PROD.example.com'. Values are case-sensitive, and a filter that matches no host fails the run.
+      Empty collects every host.
 
 ksis:
   - KSI-PIY-GIV
@@ -60,7 +68,7 @@ evidence_set:
     - GET /devices/queries/devices-scroll/v1 (every page) — lists the ID of every host that runs the Falcon sensor
     - POST /devices/entities/devices/v2 (batches of 100) — reads each host's details
 
-    Output: crowdstrike_host_inventory.json — one record per host, keyed by its Falcon host ID (device_id, lowercase), with hostname, primary and external IP address, MAC address, operating system, product type, serial number, sensor version, reduced functionality mode, containment status, first and last seen times, cloud provider, account and instance, and tags; a run that could not collect every host writes no records, and the uploader does not send it.
+    Output: crowdstrike_host_inventory.json — one record per host, keyed by its Falcon host ID (device_id, lowercase), with hostname, primary and external IP address, MAC address, operating system, product type, serial number, sensor version, reduced functionality mode, containment status, first and last seen times, cloud provider, account and instance, and tags; a run that could not collect every host writes no records, and the uploader does not send it. When host_filter is set, only matching hosts are listed and the filter field names the filter.
   description: >-
     Lists every host that runs the CrowdStrike Falcon sensor, one record each,
     with the attributes Falcon records for it.

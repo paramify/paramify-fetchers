@@ -26,6 +26,8 @@ from falcon_client import (  # type: ignore  # noqa: E402
     build_client,
     evidence,
     evidence_error,
+    host_filter,
+    no_host_matched,
     run_fetcher,
 )
 
@@ -108,7 +110,10 @@ def collect() -> Dict[str, Any]:
         logger.warning("CROWDSTRIKE_STALE_HOST_DAYS is not an integer; using %s", DEFAULT_STALE_DAYS)
         stale_days = DEFAULT_STALE_DAYS
 
-    device_ids = client.paginate_scroll(QUERY_PATH)
+    fql = host_filter()
+    device_ids = client.paginate_scroll(QUERY_PATH, params={"filter": fql} if fql else None)
+    if fql and not device_ids and not client.api_failures:
+        return {**evidence_error(no_host_matched(fql)), "filter": fql}
     records = client.get_entities(ENTITY_PATH, device_ids) if device_ids else []
 
     return evidence(
@@ -120,6 +125,7 @@ def collect() -> Dict[str, Any]:
         analysis=summarize(records, stale_days),
         empty_message="No managed hosts returned",
         queried_id_count=len(device_ids),
+        filter=fql,
     )
 
 

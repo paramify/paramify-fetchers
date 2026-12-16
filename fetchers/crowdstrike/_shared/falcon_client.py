@@ -721,6 +721,26 @@ def host_id(value: Any) -> Optional[str]:
     return value.strip().lower() or None
 
 
+# --- the optional host filter, shared by the two host fetchers ---------------
+
+
+def host_filter() -> Optional[str]:
+    """The FQL filter that limits which hosts are collected; None when it is not set."""
+    return os.environ.get("CROWDSTRIKE_HOST_FILTER", "").strip() or None
+
+
+def no_host_matched(fql: str) -> str:
+    """
+    Why a run whose filter matched nothing fails instead of reporting zero hosts.
+    Falcon compares values case-sensitively, so a filter in the wrong case is
+    valid, answers 200 and matches no host: an empty estate that is not real.
+    """
+    return (
+        f"host_filter {fql!r} matched no host. Falcon filter values are case-sensitive: "
+        "write them exactly as Falcon records them, or clear host_filter to collect every host"
+    )
+
+
 def failure_code(failures: List[Dict[str, Any]]) -> str:
     """The fetcher contract's failure category for a list of `api_failures`."""
     statuses = {f.get("status_code") for f in failures}
