@@ -24,9 +24,10 @@ Usage: python tools/evidence_diff.py --base origin/main datadog/agent_hosts data
        python tools/evidence_diff.py --base origin/main --scenario happy --scenario list_403 azure/disk_encryption_status
 
 Fakes: Datadog (tools/evidence_diff_datadog.py), Azure Resource Manager (tools/evidence_diff_azure.py)
-and the paths Okta's passwordless authentication and suspicious activity read (tools/evidence_diff_okta.py);
-each lists its scenarios. A fake may also name opt-in scenarios that run only with --scenario (Azure's
-`sandbox`, a read-only run against a real subscription), env vars passed through to it, and keys to mask.
+and the paths the okta_iam_core fetchers read (tools/evidence_diff_okta.py); each lists its scenarios.
+A fake may also name opt-in scenarios that run only with --scenario (Azure's `sandbox`, a read-only run
+against a real subscription), scenarios that run only for the fetchers they change (APPLIES), env vars
+passed through to it, and keys to mask.
 A sandbox run's output can name real resources: keep it out of PR descriptions and comments (the repo is public).
 
 What it can't see:
@@ -83,6 +84,12 @@ class Fake:
         self.pass_env = getattr(module, "PASS_ENV", [])
         self.required_env = getattr(module, "REQUIRED_ENV", [])  # for its opt-in scenarios
         self.volatile = frozenset(VOLATILE | set(getattr(module, "VOLATILE", ())))
+        self.applies = getattr(module, "APPLIES", {})  # scenario -> the fetchers it changes; others run for all
+
+    def runs(self, fetcher: str, asked: Optional[List[str]]) -> List[str]:
+        """The scenarios to run for `category/name`: those asked for, or the default ones, that apply to it."""
+        name = fetcher.split("/", 1)[-1]
+        return [s for s in asked or self.scenarios if s not in self.applies or name in self.applies[s]]
 
 
 FAKES = {category: Fake(TOOLS / f"evidence_diff_{category}.py") for category in ("datadog", "azure", "okta")}
@@ -276,12 +283,14 @@ def main(argv: List[str]) -> int:
         missing = [v for v in fake.required_env if not os.environ.get(v)]
         if opt_in and missing:
             parser.error(f"{fetcher}: {opt_in} needs {' and '.join(missing)} set")
+        if args.scenario and not fake.runs(fetcher, args.scenario):
+            parser.error(f"{fetcher}: none of {args.scenario} applies to it")
 
     same = total = skipped = 0
     with tempfile.TemporaryDirectory() as tmp:
         base = checkout(args.base, Path(tmp))
         for fetcher in args.fetchers:
-            for scenario in args.scenario or FAKES[fetcher.split("/")[0]].scenarios:
+            for scenario in FAKES[fetcher.split("/")[0]].runs(fetcher, args.scenario):
                 base_run, head_run = run(base, fetcher, scenario), run(REPO, fetcher, scenario)
                 changes = compare(base_run, head_run)
                 why = [f"{side} {reason}" for side, (tail, _, _) in (("base", base_run), ("head", head_run))
