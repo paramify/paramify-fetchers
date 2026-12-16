@@ -1,5 +1,5 @@
 name: azure_virtual_wan_configuration
-version: 0.3.0
+version: 0.3.1
 description: >-
   Shows whether Virtual WAN hubs are secured by a firewall and whether each site-to-site VPN link uses encryption, IKEv2 and strong IPsec algorithms.
 category: azure

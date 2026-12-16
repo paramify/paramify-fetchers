@@ -1,5 +1,5 @@
 name: azure_resource_diagnostic_settings
-version: 0.7.0
+version: 0.7.1
 description: >-
   Shows which resources export their logs through a diagnostic setting, where those logs go, whether they actually arrive in Log Analytics, and which log categories nothing captures.
 category: azure

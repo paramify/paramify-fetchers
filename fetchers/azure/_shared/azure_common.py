@@ -364,11 +364,11 @@ def arm_client_kwargs() -> Dict[str, Any]:
     commercial audience to the sovereign endpoint, which rejects it — so setting
     only the endpoint trades SubscriptionNotFound for an auth error.
     """
-    from read_boundaries import sdk_arm_boundary_options, target_subscription_scope
+    from read_boundaries import sdk_arm_boundary_options
 
     endpoint = arm_endpoint()
     options = {"base_url": endpoint, "credential_scopes": [f"{endpoint}/.default"]}
-    scope = target_subscription_scope()
+    scope = read_scope()
     if scope is not None:
         options.update(sdk_arm_boundary_options(endpoint, scope))
     return options
@@ -404,6 +404,37 @@ def resolve_subscription(collector: Collector) -> Dict[str, Optional[str]]:
         "subscription_id": subscription_id,
         "subscription_source": "ambient_default" if subscription_id else "unresolved",
     }
+
+
+def read_scope() -> Optional[str]:
+    """The strict-mode subscription, or None; a bad AZURE_TARGET_SUBSCRIPTION_ONLY raises in the runners' words."""
+    from read_boundaries import target_subscription_scope
+
+    try:
+        return target_subscription_scope()
+    except ValueError as exc:
+        raw = os.environ.get("AZURE_TARGET_SUBSCRIPTION_ONLY")
+        raise ValueError(f"invalid setting AZURE_TARGET_SUBSCRIPTION_ONLY={raw!r}: {exc}") from exc
+
+
+def read_scope_ok(collector: Collector) -> bool:
+    """Record a bad AZURE_TARGET_SUBSCRIPTION_ONLY as the runners do (bad_config); the caller then reads nothing."""
+    try:
+        read_scope()
+    except ValueError as exc:
+        collector.record("config AZURE_TARGET_SUBSCRIPTION_ONLY", exc)
+        return False
+    return True
+
+
+def bad_read_scope_exit(collector: Collector, output_dir: Path, stem: str) -> int:
+    """Write the runners' evidence for a bad read scope (no results, the target subscription if set) and fail."""
+    subscription_id = (os.environ.get("AZURE_SUBSCRIPTION_ID") or "").strip() or None
+    evidence = build_payload(subscription_id=subscription_id, subscription_source="target" if subscription_id else "unresolved",
+                             collector=collector, results={}, summary={})
+    write_evidence(output_dir, f"{stem}_{sanitize_for_filename(subscription_id or 'unknown')}.json", evidence)
+    report_failure(failure_reason(collector.failures), classify_failure_code(collector.failures))
+    return 1
 
 
 # --------------------------------------------------------------------------- #

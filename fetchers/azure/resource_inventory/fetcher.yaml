@@ -1,5 +1,5 @@
 name: azure_resource_inventory
-version: 0.6.0
+version: 0.6.1
 description: >-
   Lists every resource in the subscription with its details, and how many Defender for Cloud assessments and Azure Policy evaluations cover it and how many fail.
 category: azure
