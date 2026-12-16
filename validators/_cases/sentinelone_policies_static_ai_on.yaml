@@ -1,0 +1,23 @@
+validator: sentinelone_policies_static_ai_on
+cases:
+  - name: all_groups_static_ai_on
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"total_groups":2,"groups_static_ai_on":2}}}'
+  - name: one_group_static_ai_off
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"total_groups":2,"groups_static_ai_on":1}}}'
+  - name: zero_groups_empty_population
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"total_groups":0,"groups_static_ai_on":0}}}'
+  - name: key_renamed_upstream
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"total_groups":2,"groups_static_engines_on":2}}}'
+  - name: null_counts_failed_read
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"total_groups":null,"groups_static_ai_on":null}}}'
+  - name: scaled_10x_compliant
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"total_groups":20,"groups_static_ai_on":20}}}'
+  - name: scaled_10x_one_noncompliant
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"total_groups":20,"groups_static_ai_on":19}}}'
