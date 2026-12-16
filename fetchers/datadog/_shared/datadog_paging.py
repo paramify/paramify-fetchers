@@ -29,7 +29,8 @@ A walk that ends with fewer records than the API says match is incomplete too.
 `paginate_offset` with `total_key` (the hosts API's `total_matching`) reads that
 count from every page. If the walk ends short of the count the last page gave,
 with no request error, the list comes back with `.error` set (cause `ShortWalk`),
-exactly like a failed later page. A walk that ends with more records than the
+exactly like a failed later page: it names the offset where the missing records
+begin, and counts the pages read. A walk that ends with more records than the
 count is not checked. With `dedupe_keys`, a record read twice (offset paging on
 a list that shifts between pages) is dropped first, so the check counts unique
 records and a repeat can't hide a record the walk skipped.
@@ -284,8 +285,9 @@ def paginate_offset(
     With `dedupe_keys`, a record whose identity (see `_drop_repeats`) was already read is dropped
     once the walk ends. With `total_key`, every page must carry an integer count there (a page
     without one is a failed page), and a walk that ends with fewer (unique) records than the last
-    page's count, with no request error, returns with `.error` set to a `ShortWalk` `PagingError`."""
-    last: Dict[str, Any] = {"offset": 0, "pages": 0, "total": None}
+    page's count, with no request error, returns with `.error` set to a `ShortWalk` `PagingError`
+    naming the next offset, as a failed request names the page it didn't read."""
+    last: Dict[str, Any] = {"next": 0, "pages": 0, "total": None}
 
     def describe(offset: int) -> str:
         return f"{offset_param}={offset}"
@@ -298,7 +300,7 @@ def paginate_offset(
         data = records_at(payload, records_key)
         if total_key is not None:
             last["total"] = _count_at(payload, total_key)
-        last["offset"], last["pages"] = offset, last["pages"] + 1
+        last["next"], last["pages"] = offset + len(data), last["pages"] + 1
         return data, (offset + len(data) if len(data) >= page_size else None)
 
     records, repeats = _drop_repeats(walk(operation, fetch, 0, describe), dedupe_keys)
@@ -307,26 +309,31 @@ def paginate_offset(
         why = (f"{repeats} record(s) read twice were dropped, so the list moved between pages" if repeats
                else "a page came back short with no error")
         records.error = PagingError(
-            operation, describe(last["offset"]), last["pages"], list(records),
+            operation, describe(last["next"]), last["pages"], list(records),
             ShortWalk(f"the walk ended with {len(records)} of the {total} records {total_key} reports; {why}"),
         )
         logger.warning("%s", records.error)
     return records
 
 
+def _is_id(value: Any) -> bool:
+    """An integer or a non-empty string: a blank or a bool can't tell two records apart."""
+    return (isinstance(value, int) and not isinstance(value, bool)) or (isinstance(value, str) and value != "")
+
+
 def _drop_repeats(records: PagedRecords, keys: Sequence[str]) -> Tuple[PagedRecords, int]:
     """`records` without the later reads of a record already read, and how many were dropped.
 
-    A record's identity is its first of `keys` holding a string or an integer; a record with none is
-    always kept, since nothing shows it is a repeat. With no `keys`, nothing is dropped."""
+    A record's identity is its first of `keys` holding a non-empty string or an integer (not a bool);
+    a record with none is always kept, since nothing shows it is a repeat. With no `keys`, nothing is
+    dropped."""
     if not keys:
         return records, 0
     unique = PagedRecords()
     unique.error = records.error
     seen: set[Tuple[str, Any]] = set()
     for record in records:
-        identity = next(((k, record[k]) for k in keys
-                         if isinstance(record, dict) and isinstance(record.get(k), (str, int))), None)
+        identity = next(((k, record[k]) for k in keys if isinstance(record, dict) and _is_id(record.get(k))), None)
         if identity is not None:
             if identity in seen:
                 continue
