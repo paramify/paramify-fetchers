@@ -287,12 +287,23 @@ def rate_limit_headers(response: requests.Response) -> Tuple[Optional[int], Opti
             None if reset is None else max(reset - time.time(), 0.0))
 
 
+class PastBudget(Exception):
+    """A factor read whose turn at the rate gate comes after the budget: skipped, never sent."""
+
+
 class _Unpaced:
     """The rate gate outside the factor-read pool: send at once, and wait out a 429 alone."""
+
+    deadline = math.inf
+    at_least = ""  # a read waits alone, so its wait is exact
 
     @staticmethod
     def send(send: Callable[[], requests.Response]) -> requests.Response:
         return send()
+
+    @staticmethod
+    def until_retry(wait: float) -> float:
+        return wait
 
     @staticmethod
     def back_off(wait: float) -> None:
@@ -302,11 +313,15 @@ class _Unpaced:
 class RateGate:
     """Paces the factor-read workers as one. After a 429 every worker waits, and requests resume one at a time at the
     window's pace rather than in a burst. When X-Rate-Limit-Remaining runs low, the calls left are spread until the
-    window resets. https://developer.okta.com/docs/reference/rl-best-practices/
+    window resets. A request whose turn comes after `deadline` (monotonic) raises PastBudget instead of waiting.
+    https://developer.okta.com/docs/reference/rl-best-practices/
     """
 
-    def __init__(self, workers: int) -> None:
+    at_least = "at least "  # another read's 429 can still push a retry later than its logged wait
+
+    def __init__(self, workers: int, deadline: float = math.inf) -> None:
         self.workers = workers
+        self.deadline = deadline
         self._lock = threading.Lock()
         self._held_until = 0.0  # monotonic time a 429's hold ends
         self._next = 0.0  # monotonic time the next spaced request may start
@@ -323,6 +338,8 @@ class RateGate:
                     break
                 held = self._held_until
                 start = max(now, held, self._next)
+                if start > self.deadline:
+                    raise PastBudget(f"its turn comes {start - self.deadline:.0f} s after the budget")
                 step = start + self._spacing
                 self._next = step if step < self._spacing_until else max(start, self._spacing_until)
             if start > now:
@@ -330,6 +347,13 @@ class RateGate:
         response = send()
         self._observe(response)
         return response
+
+    def until_retry(self, wait: float) -> float:
+        """Seconds until a read that waits `wait` after its 429 may retry: longer while another read's hold runs, or
+        while reads queued behind it hold the next slots."""
+        with self._lock:
+            now = time.monotonic()
+            return max(wait, self._held_until - now, self._next - now)
 
     def back_off(self, wait: float) -> None:
         """Hold every worker's next request, this one's retry included, for `wait` seconds."""
@@ -394,7 +418,7 @@ class OktaAPIClient:
 
         # Failed calls and cut-short lists; wrappers exit non-zero when it isn't empty. A 404 isn't recorded yet.
         self.api_failures: List[Dict[str, Any]] = []
-        # A pool worker records its read's failures here instead (own_failures), so they can be kept in user order.
+        # A pool worker records its read's failures and absent features here instead (own_ledgers), in user order.
         self._local = threading.local()
         # Set while the factor-read pool runs; every other read is unpaced.
         self.rate_gate: Optional[RateGate] = None
@@ -537,19 +561,23 @@ class OktaAPIClient:
         }
 
     def _failures(self) -> List[Dict[str, Any]]:
-        """Where this thread records failures: its own_failures() list in a pool worker, else api_failures."""
+        """Where this thread records failures: its own_ledgers() list in a pool worker, else api_failures."""
         mine = getattr(self._local, "failures", None)
         return self.api_failures if mine is None else mine
 
+    def _absent(self) -> List[Dict[str, Any]]:
+        """Where this thread records absent features: its own_ledgers() list in a pool worker, else features_absent."""
+        mine = getattr(self._local, "absent", None)
+        return self.features_absent if mine is None else mine
+
     @contextmanager
-    def own_failures(self) -> Iterator[List[Dict[str, Any]]]:
-        """Record this thread's failures in a list of their own until the block ends."""
-        mine: List[Dict[str, Any]] = []
-        self._local.failures = mine
+    def own_ledgers(self) -> Iterator[Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]]:
+        """Record this thread's failures and absent features in lists of their own until the block ends."""
+        self._local.failures, self._local.absent = [], []
         try:
-            yield mine
+            yield self._local.failures, self._local.absent
         finally:
-            del self._local.failures
+            del self._local.failures, self._local.absent
 
     def mark(self) -> int:
         """A point to check failed_since() against."""
@@ -573,23 +601,32 @@ class OktaAPIClient:
             if response.status_code != 429:
                 break
             wait = rate_limit_wait(response)
-            print(f"    ⚠️ Rate limited on {endpoint}, retrying in {wait:.0f}s")
+            retry_in = gate.until_retry(wait)
+            if time.monotonic() + retry_in > gate.deadline:
+                print(f"    ⚠️ Rate limited on {endpoint}; its retry would come after the factor read budget, "
+                      f"so it's skipped")
+            else:
+                print(f"    ⚠️ Rate limited on {endpoint}, retrying in {gate.at_least}{retry_in:.0f}s")
             gate.back_off(wait)
             response = gate.send(send)
         return response
 
     def read_user_factors(self, user_ids: Iterable[str], workers: int,
-                          out_of_time: Callable[[], bool]) -> List[Tuple[List[Dict], List[Dict[str, Any]]]]:
-        """Each user's factors and the failures that read recorded, in the order of user_ids.
+                          deadline: float) -> List[Tuple[List[Dict], List[Dict[str, Any]], List[Dict[str, Any]]]]:
+        """Each user's factors, and the failures and absent features that read recorded, in the order of user_ids.
 
-        Up to `workers` reads run at once behind one RateGate. A read is dispatched only while out_of_time() is false,
-        and reads already dispatched finish, so the users read are always the first ones, as in a one-at-a-time run.
+        Up to `workers` reads run at once behind one RateGate. A read is dispatched only before `deadline` (monotonic),
+        and one whose turn at the gate comes after it is skipped unsent, so the users read are always the first ones,
+        as in a one-at-a-time run.
         """
-        def read(user_id: str) -> Tuple[List[Dict], List[Dict[str, Any]]]:
-            with self.own_failures() as failures:
-                return self.list_user_factors(user_id), failures
+        def read(user_id: str) -> Optional[Tuple[List[Dict], List[Dict[str, Any]], List[Dict[str, Any]]]]:
+            with self.own_ledgers() as (failures, absent):
+                try:
+                    return self.list_user_factors(user_id), failures, absent
+                except PastBudget:
+                    return None
 
-        self.rate_gate = RateGate(workers)
+        self.rate_gate = RateGate(workers, deadline)
         try:
             with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="okta-factors") as pool:
                 started: List[Any] = []
@@ -597,13 +634,15 @@ class OktaAPIClient:
                 for user_id in user_ids:
                     if len(running) >= workers:
                         done, running = wait(running, return_when=FIRST_COMPLETED)
-                        for future in done:
-                            future.result()  # an unexpected error stops the run, as it would one at a time
-                    if out_of_time():
+                        # An unexpected error stops the run, as it would one at a time; a skipped read ends the reads.
+                        if any([future.result() is None for future in done]):
+                            break
+                    if time.monotonic() >= deadline:
                         break
                     started.append(pool.submit(read, user_id))
                     running.add(started[-1])
-            return [future.result() for future in started]
+            reads = [future.result() for future in started]
+            return reads[:reads.index(None)] if None in reads else reads
         finally:
             self.rate_gate = None
 
@@ -615,7 +654,7 @@ class OktaAPIClient:
         error = okta_error(response)
         code = error.get("errorCode", "")
         if code == FEATURE_NOT_ENABLED:
-            self.features_absent.append({"endpoint": endpoint, "status_code": status, "error_code": code})
+            self._absent().append({"endpoint": endpoint, "status_code": status, "error_code": code})
             print(f"    ℹ️ Feature not enabled for {endpoint} ({code}), recorded as absent")
         elif status != 404:
             message = " ".join(filter(None, (code, error.get("errorSummary")))) or str(response.reason or "")
@@ -1250,15 +1289,15 @@ class OktaIAMEvidenceFetcher:
         print("  → Checking user factor enrollments to determine enforced methods...")
         active_users = self.client.list_users(filter_query='status eq "ACTIVE"')
         enrolled_factor_types = set()
-        security_key_enrollments = 0
+        users_with_key = 0
         user_enrollment_summary = []
         factors_failed = False
         reads = self.client.read_user_factors(
-            (user["id"] for user in active_users), factor_read_workers,
-            out_of_time=lambda: time.monotonic() - started >= factor_read_budget)
+            (user["id"] for user in active_users), factor_read_workers, deadline=started + factor_read_budget)
 
-        for user, (factors, failures) in zip(active_users, reads):
+        for user, (factors, failures, absent) in zip(active_users, reads):
             self.client.api_failures.extend(failures)
+            self.client.features_absent.extend(absent)
             if unread(factors):
                 # The read failed, so whether this user has a security key is unknown, not "no".
                 factors_failed = True
@@ -1278,9 +1317,9 @@ class OktaIAMEvidenceFetcher:
                 provider = factor.get("provider", "")
                 
                 if factor_type in ["webauthn", "u2f"] or provider == "FIDO":
-                    enrolled_factor_types.add("security_key")
-                    security_key_enrollments += 1
-                    has_security_key = True
+                    if factor.get("status") == "ACTIVE":  # a key not yet activated can't be used to sign in
+                        enrolled_factor_types.add("security_key")
+                        has_security_key = True
                     user_factors.append({
                         "type": "security_key",
                         "factorType": factor_type,
@@ -1295,6 +1334,7 @@ class OktaIAMEvidenceFetcher:
                     enrolled_factor_types.add("email")
                     user_factors.append({"type": "email", "factorType": factor_type})
             
+            users_with_key += has_security_key
             user_enrollment_summary.append({
                 "user_id": user["id"],
                 "login": user.get("profile", {}).get("login"),
@@ -1319,21 +1359,24 @@ class OktaIAMEvidenceFetcher:
 
         evidence["data"]["user_authentication_enrollments"] = user_enrollment_summary
         
-        # Determine if security key is enforced based on:
-        # 1. All users have security key enrolled (strongest evidence)
-        # 2. Access policies explicitly require it
-        security_key_enforced = (
-            security_key_enrollments == len(active_users) and len(active_users) > 0
-        ) or "security_key" in required_factors
+        # Enforced if a policy requires a key or every active user has one; "not enforced" needs every policy read.
+        users_without_key = sum(1 for enrollment in user_enrollment_summary if enrollment["has_security_key"] is False)
+        all_users_read = not (factors_failed or unread(active_users))
+        policies_failed = unread(access_policies, signon_policies,
+                                 *(policy.get("rules") for policy in access_policies + signon_policies))
+        if "security_key" in required_factors or (all_users_read and not users_without_key and active_users):
+            security_key_enforced: Optional[bool] = True
+        elif (users_without_key or all_users_read) and not policies_failed:
+            security_key_enforced = False
+        else:
+            security_key_enforced = None
         
         # Categorize authenticators
         available_authenticators = [a.get("type") for a in passwordless]
         
         # Separate default 2FA methods from enforced methods
         default_2fa_methods = [t for t in available_authenticators if t in ["email", "phone"]]
-        enforced_methods = []
-        if security_key_enforced:
-            enforced_methods = ["security_key"]
+        enforced_methods = None if security_key_enforced is None else ["security_key"] if security_key_enforced else []
         
         # Extract password policy requirements
         # First, get Password Authenticator settings (Security > Authenticators > Password)
@@ -1623,7 +1666,7 @@ class OktaIAMEvidenceFetcher:
         
         # Summary
         users_checked = known(len(active_users), active_users, factors_failed)
-        users_with_security_key = known(security_key_enrollments, active_users, factors_failed)
+        users_with_security_key = known(users_with_key, active_users, factors_failed)
         evidence["summary"] = {
             "password_policies_count": known(len(password_policies), password_policies),
             "password_policy_requirements": password_policy_requirements,
@@ -1635,7 +1678,11 @@ class OktaIAMEvidenceFetcher:
             "users_with_security_key_enrolled": users_with_security_key,
             "total_active_users_checked": users_checked,
             "security_key_enrollment_percentage": percentage(users_with_security_key, users_checked),
-            "note": "Email and phone are default Okta 2FA methods available in the system. Security key (YubiKey 5 FIPS) is enforced as the required authentication method for application sign-on, as evidenced by 100% user enrollment." if security_key_enforced else "Multiple authentication methods available. Review access policies to determine enforcement."
+            "note": {
+                True: "Email and phone are default Okta 2FA methods available in the system. Security key (YubiKey 5 FIPS) is enforced as the required authentication method for application sign-on, as evidenced by 100% user enrollment.",
+                False: "Multiple authentication methods available. Review access policies to determine enforcement.",
+                None: "Security key enforcement couldn't be determined: a policy, user or factor read failed, or the factor read budget ran out, so neither a policy requiring a security key nor a key for every active user could be confirmed, and neither ruled out.",
+            }[security_key_enforced],
         }
 
     #    print(f"  ✓ Summary: {evidence['summary']}")
