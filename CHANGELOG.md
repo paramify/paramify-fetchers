@@ -23,6 +23,11 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`wiz_vulnerability_findings` 0.5.0 can read only the findings on tagged assets.** New `resource_inclusions` and
+  `resource_exclusions` settings, with the same names and `tag:<name>=<value>` syntax as `wiz_inventory`. Wiz applies
+  the filter, so only matching findings are downloaded. Unlike the inventory, a pattern needs a value, takes no `*` or
+  `?`, and must match the tag's case in Wiz. A malformed pattern fails the run. With neither setting, every finding is
+  read, as before. Also fixes `project_id`, which failed every run because it used a field that isn't in the Wiz schema.
 - **`aws_securityhub_standards_findings` 0.1.0 (beta): Security Hub findings for one standard at a time.** One target per
   standard (`fsbp`, `nist-800-53`, `cis-5.0.0`, `cis-3.0.0`, `cis-1.4.0` or `cis-1.2.0`), each with its own evidence set,
   such as `EVD-AWS-SECURITYHUB-FSBP`. Run from the Security Hub administrator account in the aggregation Region, it

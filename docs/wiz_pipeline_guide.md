@@ -48,7 +48,8 @@ run:
       client_id: ${env:WIZ_CLIENT_ID}
       client_secret: ${env:WIZ_CLIENT_SECRET}
     # config:
-    #   project_id: <Wiz project id>  # unset = all projects; the filter is unverified against real Wiz
+    #   project_id: <Wiz project id>  # unset = all projects
+    #   resource_inclusions: [tag:Environment=PRD]  # only findings on assets with one of these tags
   - use: wiz_stig_compliance_report
     secrets:
       client_id: ${env:WIZ_CLIENT_ID}
@@ -76,7 +77,7 @@ Press `A` on each entry in the TUI
 ([pipelines guide, step 2](pipelines_guide.md#2-point-it-at-an-assessment)) or run
 the commands below, and start with `never`. **Closing a cycle auto-closes every
 open issue it didn't see, and it sees only what the files hold: the Wiz report's
-own scope, or one project if you set `project_id`.** Switch to `after_run` once
+own scope, or the scope you set with `project_id` or `resource_inclusions`.** Switch to `after_run` once
 a cycle looks right in Paramify.
 
 <details><summary>Copy the commands</summary>
