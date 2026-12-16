@@ -3,5 +3,5 @@
 display_name: SentinelOne
 description: >-
   SentinelOne endpoint protection. Agent inventory and health, XDR asset
-  inventory, cloud detection rules, console user configuration, and the activity
-  log. One API token and management URL per tenant.
+  inventory, protection and upgrade policies, cloud detection rules, console user
+  configuration, and the activity log. One API token and management URL per tenant.
