@@ -2567,6 +2567,7 @@ def test_week_starts_are_sundays():
 
 
 def test_dotenv_in_the_working_folder_is_read(azure, tmp_path, monkeypatch):
+    monkeypatch.delenv("PYTHON_DOTENV_DISABLED")
     run_dir = tmp_path / "client"
     run_dir.mkdir()
     (run_dir / ".env").write_text("SENTINEL_WORKSPACES=law-typo\n")
