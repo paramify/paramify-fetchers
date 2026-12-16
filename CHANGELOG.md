@@ -73,6 +73,11 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **`keycloak_users_and_roles` 0.1.1: resolve inactivity for newly created accounts.** An enabled account
+  created within the configured window cannot have been inactive for the full window. A successful read
+  of a realm with no enabled accounts reports zero inactive accounts. Older accounts still require
+  sufficient sign-in history, and unknown creation times stay unknown.
+
 - **The golden check's Azure fake keeps Microsoft Graph SDK fetchers offline.** `msgraph` sends through `httpx`,
   which the fake didn't replace, so the Entra fetchers on the Graph SDK reached the real Graph with the fake's token
   (and the run's request count showed 0). The fake now answers every `httpx` request itself: each is counted as
