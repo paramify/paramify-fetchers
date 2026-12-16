@@ -470,6 +470,12 @@ SUPER_ADMIN = {"id": "00uAdmin", "status": "ACTIVE",
 TOKEN_OWNER = ("/api-tokens", [Stub(200, [{"id": "00Tone", "name": "automation", "userId": "00uOwner"}])], None)
 ADMINS_UNKNOWN = ["summary.admin_users_count", "summary.regular_users_count", "summary.super_admin_count"]
 FLOW = lambda q: q.get("category") == ["FLOW"]  # noqa: E731
+NO_PROFILE = ("/users/00uX", [Stub(200, {"id": "00uX", "status": "ACTIVE", "profile": None})], None)
+
+
+def logged_by_00ux(event: str, days: int | None = None) -> tuple:
+    """One System Log event of this type, performed by user 00uX."""
+    return "/logs", [Stub(200, [{"eventType": event, "actor": {"type": "User", "id": "00uX"}}])], log_read(event, days)
 
 
 @pytest.mark.parametrize("name, env, setup, inject, failed, unknown", [
@@ -510,6 +516,12 @@ FLOW = lambda q: q.get("category") == ["FLOW"]  # noqa: E731
      ("/logs", "RuntimeError"), ADMINS_UNKNOWN),
     ("least_privilege", {}, [], ("/logs", not_a_request_error, log_read("group.lifecycle.create")),
      ("/logs", "RuntimeError"), ADMINS_UNKNOWN),
+    ("least_privilege", {}, [logged_by_00ux("user.admin.privilege.grant", days=30)], NO_PROFILE,
+     ("/logs", "AttributeError"), ADMINS_UNKNOWN),
+    ("least_privilege", {}, [logged_by_00ux("user.admin.role.unassign")], NO_PROFILE, ("/logs", "AttributeError"),
+     ADMINS_UNKNOWN),
+    ("least_privilege", {}, [logged_by_00ux("group.lifecycle.create")], NO_PROFILE, ("/logs", "AttributeError"),
+     ADMINS_UNKNOWN),
     ("least_privilege", {},
      [("/apps", [Stub(200, [{"id": "0oaAdmin", "name": "saasure", "label": "Okta Admin Console"}])], None)],
      ("/apps/0oaAdmin/users", not_a_request_error, None), ("/apps", "RuntimeError"), ADMINS_UNKNOWN),
@@ -523,7 +535,9 @@ FLOW = lambda q: q.get("category") == ["FLOW"]  # noqa: E731
         "non-user: service account group", "non-user: service account reads", "non-user: service account details",
         "least privilege: configured super admin", "least privilege: admin group", "least privilege: built-in group",
         "least privilege: token owner", "least privilege: token owner not an object", "least privilege: admin actions",
-        "least privilege: strict admin actions", "least privilege: resource creators", "least privilege: admin console",
+        "least privilege: strict admin actions", "least privilege: resource creators",
+        "least privilege: admin actor with no profile", "least privilege: strict admin actor with no profile",
+        "least privilege: resource creator with no profile", "least privilege: admin console",
         "automated: event hooks", "automated: inline hooks", "automated: flow hooks not a list"])
 def test_each_changed_handler_records_an_unexpected_error_and_fails_the_run(okta, monkeypatch, name, env, setup, inject,
                                                                             failed, unknown):
