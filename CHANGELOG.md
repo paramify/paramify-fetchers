@@ -132,6 +132,11 @@ schemas and the `paramify` CLI — not the internal code.
   security key, not key factors, so a user with two keys counts once and `security_key_enrollment_percentage` can no
   longer pass 100%. The Okta fake for `tools/evidence_diff.py` gains `all_keys_factors_403`, and a user with two keys.
 
+- **The golden check's Azure fake keeps Microsoft Graph SDK fetchers offline.** `msgraph` sends through `httpx`,
+  which the fake didn't replace, so the Entra fetchers on the Graph SDK reached the real Graph with the fake's token
+  (and the run's request count showed 0). The fake now answers every `httpx` request itself: each is counted as
+  `UNMODELED`, so those runs read `NOT COUNTED`, except in `connection_refused`, which refuses it as it does an ARM
+  read. Under both transports, any name lookup or connect raises and counts as `UNMODELED`.
 - **`tools/failure_lint.py` no longer takes reading an exception named `error` for recording it.** A call records on a
   ledger only when it is made on a name or attribute chain, keys allowed, whose last part is named for failures or
   errors (`api_failures.append`, `self.failures[url].append`). An assignment records only when the attribute, the
