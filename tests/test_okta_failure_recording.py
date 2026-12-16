@@ -174,6 +174,7 @@ def test_403_records_a_failure_and_exits_1(okta):
     }]}
     # Counts from the failed read are unknown, not zero; a count from a read that worked stays a number.
     assert evidence["summary"]["total_users"] is None
+    assert evidence["summary"]["users_read"] is None
     assert evidence["summary"]["users_with_phishing_resistant_mfa"] is None
     assert evidence["summary"]["phishing_resistant_mfa_percentage"] is None
     assert evidence["summary"]["phishing_resistant_authenticator_types_count"] == 0
@@ -884,6 +885,49 @@ def test_security_key_enforcement_is_unknown_when_the_user_list_failed(okta):
     _, evidence, _, _ = run("passwordless_authentication")
 
     assert enforcement(evidence) == (None, None, "Security key enforcement couldn't be determined")
+
+
+def test_a_phishing_sample_user_whose_factor_read_failed_is_unknown_and_types_are_sorted(okta):
+    fake, run, _ = okta
+    many = [{"factorType": t, "provider": "OKTA"} for t in ("sms", "push", "email", "call", "token:software:totp")]
+    fake.route("/users", [Stub(200, [user(i) for i in range(3)])], when=ACTIVE)
+    fake.route(factors_path(0), [Stub(200, [SECURITY_KEY])])
+    fake.route(factors_path(1), [ACCESS_DENIED()])
+    fake.route(factors_path(2), [Stub(200, many)])
+
+    code, evidence, status, _ = run("phishing_resistant_mfa")
+
+    assert code == 1 and status["code"] == "partial_failure"
+    assert evidence["data"]["users_mfa_status"] == [
+        {"id": user(0)["id"], "login": "user0@example.com", "status": "ACTIVE", "factors": [SECURITY_KEY],
+         "has_phishing_resistant": True, "factor_types": ["webauthn"]},
+        {"id": user(1)["id"], "login": "user1@example.com", "status": "ACTIVE", "factors": None,
+         "has_phishing_resistant": None, "factor_types": None, "factors_read": False},
+        {"id": user(2)["id"], "login": "user2@example.com", "status": "ACTIVE", "factors": many,
+         "has_phishing_resistant": False, "factor_types": ["call", "email", "push", "sms", "token:software:totp"]},
+    ]
+    assert evidence["summary"]["users_with_phishing_resistant_mfa"] is None
+    assert (evidence["summary"]["total_users"], evidence["summary"]["users_read"]) == (3, 2)
+
+
+@pytest.mark.parametrize("factor, resistant", [
+    (SECURITY_KEY, True),
+    ({"factorType": "u2f", "provider": "FIDO", "status": "ACTIVE"}, True),
+    ({**SECURITY_KEY, "status": "PENDING_ACTIVATION"}, False),
+    ({"factorType": "token:hotp", "provider": "CUSTOM", "status": "ACTIVE"}, False),
+    ({"factorType": "token:software:totp", "provider": "GOOGLE", "status": "ACTIVE"}, False),
+], ids=["webauthn", "u2f", "key pending activation", "hotp", "totp"])
+def test_only_an_active_webauthn_or_u2f_factor_is_phishing_resistant(okta, factor, resistant):
+    fake, run, _ = okta
+    fake.route("/users", [Stub(200, [user(0)])], when=ACTIVE)
+    fake.route(factors_path(0), [Stub(200, [factor])])
+
+    code, evidence, _, _ = run("phishing_resistant_mfa")
+
+    assert code == 0
+    assert evidence["data"]["users_mfa_status"][0]["has_phishing_resistant"] is resistant
+    summary = evidence["summary"]
+    assert (summary["users_read"], summary["users_with_phishing_resistant_mfa"]) == (1, int(resistant))
 
 
 def test_features_absent_from_factor_reads_is_in_user_order(okta, monkeypatch, tmp_path):

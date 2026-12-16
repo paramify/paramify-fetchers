@@ -182,6 +182,8 @@ DEFAULT_FACTOR_READ_WORKERS = 4
 MAX_FACTOR_READ_WORKERS = 16
 # Okta's rate-limit counters typically reset every 60 seconds: https://developer.okta.com/docs/reference/rate-limits/
 RATE_LIMIT_WINDOW = 60.0
+# Phishing-resistant factor types: Passkey (FIDO2 WebAuthn) and U2F keys. One-time codes (token:hotp too) are phishable.
+PHISHING_RESISTANT_FACTOR_TYPES = ("webauthn", "u2f")
 # Spacing after a 429 that names no limit (a concurrency 429 sends X-Rate-Limit-Limit: 0).
 RESUME_SPACING = 1.0
 
@@ -1081,19 +1083,26 @@ class OktaIAMEvidenceFetcher:
                 print(f"      Processing user {i + 1}/50...")
             
             factors = self.client.list_user_factors(user["id"])
-            factors_failed = factors_failed or unread(factors)
             user_summary = {
                 "id": user["id"],
                 "login": user.get("profile", {}).get("login"),
                 "status": user.get("status"),
-                "factors": factors,
-                "has_phishing_resistant": any(
-                    f.get("factorType") in ["webauthn", "token:hotp", "u2f"] or 
-                    f.get("provider") == "FIDO"
-                    for f in factors
-                ),
-                "factor_types": list(set(f.get("factorType") for f in factors))
             }
+            if unread(factors):
+                # The read failed, so whether this user has a phishing-resistant factor is unknown, not "no".
+                factors_failed = True
+                user_summary.update({"factors": None, "has_phishing_resistant": None, "factor_types": None,
+                                     "factors_read": False})
+            else:
+                user_summary.update({
+                    "factors": factors,
+                    "has_phishing_resistant": any(
+                        (f.get("factorType") in PHISHING_RESISTANT_FACTOR_TYPES or f.get("provider") == "FIDO")
+                        and f.get("status") == "ACTIVE"  # a factor not yet activated can't be used to sign in
+                        for f in factors
+                    ),
+                    "factor_types": sorted({f.get("factorType") for f in factors}, key=str),
+                })
             users_with_factors.append(user_summary)
         
         evidence["data"]["users_mfa_status"] = users_with_factors
@@ -1153,6 +1162,7 @@ class OktaIAMEvidenceFetcher:
             "phishing_resistant_types": [a.get("type") for a in phishing_resistant],
             "phishing_resistant_authenticator_details": phishing_resistant_details,
             "total_users": total_users,
+            "users_read": known(sum(1 for u in users_with_factors if u.get("factors_read", True)), active_users),
             "users_with_phishing_resistant_mfa": users_with_phishing_resistant,
             "phishing_resistant_mfa_percentage": phishing_resistant_mfa_percentage,
             "mfa_events_last_7_days": known(len(mfa_logs), mfa_logs)
