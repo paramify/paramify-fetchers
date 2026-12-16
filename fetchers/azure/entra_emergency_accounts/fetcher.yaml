@@ -1,5 +1,5 @@
 name: azure_entra_emergency_accounts
-version: 0.2.1
+version: 0.2.2
 description: >-
   Shows which users Conditional Access leaves without MFA through an exclusion, and for each emergency account its sign-in methods, last use and the alert rules that name it.
 category: azure

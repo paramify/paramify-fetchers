@@ -40,7 +40,8 @@ NO_LIST = [(short, body) for short, case in CASES.items() for body in case[3]]
 
 class FakeResponse:
     def __init__(self, status: int, body: Any) -> None:
-        self.status_code, self._body, self.headers = status, body, {}
+        self.status_code, self._body = status, body
+        self.headers: Dict[str, str] = {}
 
     def raise_for_status(self) -> None:
         import requests
