@@ -113,6 +113,15 @@ schemas and the `paramify` CLI — not the internal code.
   `EVD-S1-POLICY`. The summary counts the groups that block and quarantine threats, have the Static and Behavioral AI
   engines and tamper protection on, and record file changes; the agents that only detect; and the agents with no
   automatic upgrade. Any failed or short read exits non-zero and leaves every summary field null.
+- **`aws_network_firewall_rules` 0.3.0 records the rules, their actions and the overrides.** Each rule group that a
+  policy uses now has its rules: stateless rules, 5-tuple rules, domain lists or Suricata rules, with the rule order and
+  the rule variables. `StatefulRuleActionCounts` gives the number of rules for each action. `OverrideAction` shows
+  `DROP_TO_ALERT`, which makes the drop rules of a managed group only send alerts. `StatelessRuleGroupReferences` and
+  `StatefulRuleGroupReferences` list every group in the policy, with its priority and whether the fetcher could read it.
+  For a managed group the evidence has the counts but not the rules. For other groups it keeps at most 200,000
+  characters of Suricata text, pass rules first. `RulesCollected` and `SuricataRulesOmitted` show what was left out.
+  `FirewallEndpoints` gives the endpoint ID, subnet and status in each Availability Zone, which ties a `vpce-` route to a
+  named firewall. The existing fields and the AWS calls do not change.
 
 ### Changed
 

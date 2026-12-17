@@ -288,7 +288,6 @@ TEXT_FORMAT_PENDING = (
     "aws/memorydb_encryption_status",
     "aws/neptune_encryption_status",
     "aws/network_acls",
-    "aws/network_firewall_rules",
     "aws/network_resilience_high_availability",
     "aws/opensearch_encryption_status",
     "aws/organizations_scp",
