@@ -299,7 +299,6 @@ TEXT_FORMAT_PENDING = (
     "aws/opensearch_encryption_status",
     "aws/organizations_scp",
     "aws/rds_encryption_status",
-    "aws/rds_tls_configuration",
     "aws/redshift_encryption_status",
     "aws/resource_inventory",
     "aws/route53_high_availability",
