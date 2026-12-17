@@ -597,6 +597,15 @@ def _text_format_problems(yaml_path: Path, spec: dict) -> list[str]:
 BASELINE_SHA256 = "92d09c675c741fc09b56bb09fc95c4838103d2e74c3aa46417aebbbea02442b1"
 
 
+def test_text_format_takes_an_optional_shared_code_block_after_script() -> None:
+    path = REPO_ROOT / "fetchers/azure/disk_encryption_status/fetcher.yaml"
+    spec = load_yaml(path)
+    text = spec["evidence_set"]["instructions"]
+    assert "\n\nShared code:\n" in text and not _text_format_problems(path, spec)
+    spec["evidence_set"]["instructions"] = text.replace(" — run_subscription", " run_subscription", 1)
+    assert any("Shared code line" in p for p in _text_format_problems(path, spec))
+
+
 def test_text_format_pending_names_real_fetchers_within_the_baseline() -> None:
     """Pending entries are real fetchers and only ever shrink from the frozen baseline."""
     baseline_file = Path(__file__).parent / "text_format_baseline.txt"

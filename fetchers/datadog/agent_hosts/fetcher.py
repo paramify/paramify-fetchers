@@ -44,10 +44,10 @@ from fetcher_run import run_fetcher  # noqa: E402
 
 logger = logging.getLogger("datadog_agent_hosts")
 
-# The hosts API's documented order and identity: Datadog gives no default sort, and an EC2
-# host carries `aws_id` in place of `id`.
+# The hosts API's documented order and identity: Datadog gives no default sort, an EC2 host
+# carries `aws_id` in place of `id`, and a host with neither is known by its name.
 HOST_ORDER = {"sort_field": "name", "sort_dir": "asc"}
-HOST_ID_KEYS = ("id", "aws_id")
+HOST_ID_KEYS = ("id", "aws_id", "name")
 
 
 def fetch_all_hosts(base_url: str, headers: Dict[str, str]) -> PagedRecords:
@@ -63,7 +63,6 @@ def fetch_all_hosts(base_url: str, headers: Dict[str, str]) -> PagedRecords:
         size_param="count",
         offset_param="start",
         records_key="host_list",
-        require_records_key=True,  # a page with no host_list is a failed page, never "no hosts"
         total_key="total_matching",  # a walk that ends short of this count is partial_failure
         dedupe_keys=HOST_ID_KEYS,  # a host read twice counts once, so it can't hide a skipped one
         params=HOST_ORDER,

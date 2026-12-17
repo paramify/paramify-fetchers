@@ -18,9 +18,24 @@ schemas and the `paramify` CLI — not the internal code.
   API and each page its own count; a short, failed or stalled read writes no file, and an empty read fails as
   `bad_config` unless `allow_empty` is set. Its `pipeline:` block names `webApp.id` as the asset ID (scheme
   `qualys-webapp-id`). The platform host limits do not apply to web apps, so the run fails when one is set.
-- **`tools/evidence_diff.py` has a fake for Okta.** `tools/evidence_diff_okta.py` serves the paths
-  `okta/passwordless_authentication` reads and lists its scenarios, so a change to that fetcher can be checked with
-  `python tools/evidence_diff.py --base origin/main okta/passwordless_authentication`. No request leaves the machine.
+- **`tools/evidence_diff.py` has a fake for Okta.** `tools/evidence_diff_okta.py` serves the paths the seven
+  `okta_iam_core` fetchers read and lists its scenarios, so a change to any of them can be checked with
+  `python tools/evidence_diff.py --base origin/main okta/<name>`, for example
+  `okta/passwordless_authentication okta/suspicious_activity_management`. Its System Log answers each filter from a
+  fixed set of events with real event types, and pages as Okta's polling does, ending with an empty page. A
+  scenario runs only for the fetchers it changes (a fake's `APPLIES`). A request it doesn't model, including a
+  policy type or id, reads `NOT COUNTED`. No request leaves the machine.
+- **`paramify_validator_results` 0.1.0 and the validator `paramify_tagged_validators_none_failing`.** For every
+  validator carrying a custom tag named in `validator_tag` (`PARAMIFY_VALIDATOR_TAG`), the fetcher reads the
+  workspace's own Paramify API and records the result on each paired evidence set's latest upload. The upload is
+  every artifact of the newest batch, plus the newest artifact of each other file still within the set's collection
+  frequency, and a pair takes the worst result among them. NOT_SET, pending, not-run, artifact-less and stale results
+  are counted apart from failures; a stale PASS counts as passing. The validator requires `failing_results` (FAIL or ERROR) to be 0. That count is
+  null, and the validator fails, when the tag is unset or not in the workspace, no tagged validator has a decided
+  result, or any read failed. An unset tag writes evidence saying so and fails the run with `bad_config`. The fetcher
+  declares the category's `cert_package_uri` optional for itself, since only the VER reports read it.
+- **`collection_succeeded` now covers `EVD-PARAMIFY-TAGGED-VALIDATOR-RESULTS`**, so a failed run of
+  `paramify_validator_results` fails its evidence set. Its regex, statement and rules are unchanged.
 
 ### Changed
 
@@ -46,18 +61,155 @@ schemas and the `paramify` CLI — not the internal code.
   other fetcher passes it. The Datadog fake for `tools/evidence_diff.py` gains `later_page_repeats_a_host` and
   `later_page_repeats_and_skips_a_host`, and its hosts each carry one agent check. Offset paging still can't see a
   host that stops reporting during the walk: the next host is skipped while the count still matches.
+- **`azure_sql_server_configuration` 0.3.1, `azure_sql_encryption_status` 0.3.1 and `azure_disk_encryption_status`
+  0.4.1 run on `azure_rest.run_subscription`,** like 28 other Azure fetchers. What they collect is unchanged. A run
+  that finds no subscription, or can't build a credential, now writes empty `results` and `summary` instead of zeros
+  and `unknown`. With `AZURE_TARGET_SUBSCRIPTION_ONLY=true` the evidence gains `results.read_scope`. A value other
+  than `true` or `false`, or `true` without `AZURE_SUBSCRIPTION_ID`, now reads nothing and writes evidence with code
+  `bad_config` (exit 1 as before), as on the other `run_subscription` fetchers. The credential is the az CLI login
+  that holds the target subscription, then the default chain. `.env` is read from the working directory and the repo
+  root. Each version moves because the fetcher's own files changed how it collects, and by a patch because no verdict
+  changed.
 
 ### Fixed
 
 - **`aws_iam_identity_center` 0.2.0 no longer calls `aws sso-admin list-identity-providers`.** The AWS CLI has no such command, and the SSO Admin API has no call that lists an instance's identity source. On every account with an Identity Center instance, the call failed and made the run a partial failure. The call and the `results.identity_center.identity_providers` field, which was always empty, are removed. The instances from `list-instances` still carry each instance's status and identity store ID. No permissions change. The permission sets are now read: each ARN was sent to `describe-permission-set` with its JSON quotes, so AWS rejected every one, `permission_sets` was always empty, and the run was a partial failure. The evidence set's instructions now list every command the fetcher runs.
+- **Okta passwordless authentication 0.5.0, non-user accounts 0.3.0, just-in-time authorization 0.3.0, least privilege
+  0.3.0 and automated account management 0.3.0 fail the run on an unexpected error instead of reading "none".** About 30
+  `except Exception` handlers in `okta_iam_core` printed the error and carried on. Since failed requests are recorded
+  where they are made, those handlers caught only other errors, such as an answer of the wrong shape, and the data they
+  would have read went missing or read as "none" while the run exited 0. Each now records the error in
+  `metadata.api_failures` (`partial_failure`, exit 1), and the counts that depend on the read are `null`: the Password
+  Authenticator methods and details and the password policy details; the service-account checks; users' app links; every
+  least-privilege admin check; API tokens; and the event, inline and flow hooks, which now also fail on an answer that
+  isn't a list. A 404 for a user listed moments earlier still leaves the user out without failing the run. A configured
+  Super Admin, or an admin group member whose details can't be read, is added from the listed user's details, as before;
+  a failed details read is recorded against `/users/{id}`. The endpoint probe of the compatibility check and the parsing
+  of dates that aren't ISO 8601 stay best-effort.
+- **The seven `okta_iam_core` fetchers report a setting they can't use as `bad_config`.** A bad `max_pages`
+  (`OKTA_MAX_PAGES`), or for passwordless authentication a bad `factor_read_workers` or `factor_read_budget_seconds`,
+  ended the run with a traceback and no status file. The run now stops before any call, the compatibility check's
+  included, writes the status file with code `bad_config` and a message naming the setting and its variable, and
+  exits 1. The bounds are unchanged. Phishing-resistant MFA 0.3.1 and suspicious activity 0.3.1 change only in this.
+  The Okta fake for `tools/evidence_diff.py` runs its factor scenarios for non-user accounts too, with one service
+  account's read denied and another's rate limited.
+
+- **`okta_suspicious_activity_management` 0.3.0 no longer reads an unread mechanism or a failed list as "none".**
+  When ThreatInsight, Behavior Detection or the `security.` System Log couldn't be read,
+  `summary.suspicious_activity_detection.mechanisms` left it out (or still listed security event monitoring) and
+  `description` said detection ran only through the rest. `mechanisms` is now `null`, and `description` names the
+  mechanisms read and says which couldn't be read. A list in `data` whose read failed (`security_events`,
+  `failed_authentications`, `account_lockouts`, `suspended_users`, `threat_insight_events`,
+  `behavior_based_security_events`, `behavior_detection_rules`) and unread `threat_insight_settings` are `null`, not
+  `[]` or missing, and `behavior_detection_rules` and `threat_insight_settings` read fine but empty are `[]` and
+  `{}` rather than missing. A behavior rule that isn't a JSON object is recorded as `TypeError: expected JSON
+  objects, got str` rather than an `AttributeError`. Counts and exit codes are unchanged.
+
+- **`okta_phishing_resistant_mfa` 0.3.0: a sampled user whose factor read failed reads as unknown, not as having no
+  phishing-resistant factor.** Such a user was listed in `data.users_mfa_status` with `factors: []`, `factor_types: []`
+  and `has_phishing_resistant: false`. It now has `factors_read: false`, and `factors`, `factor_types` and
+  `has_phishing_resistant` are `null`; users whose read worked are unchanged. The summary counts were already `null` and
+  the run already exits 1 in that case; the new `summary.users_read` gives how many sampled users' factors were read
+  (`null` when the user list itself couldn't be read). Each user's `factor_types` is now sorted: it was built from a
+  set, so its order could change from one run to the next with nothing changed. `has_phishing_resistant` now needs an
+  `ACTIVE` `webauthn` or `u2f` factor (or one from the FIDO provider): `token:hotp`, a one-time passcode, no longer
+  counts, nor does a key still pending activation.
+
+- **`okta_passwordless_authentication` 0.4.0 no longer reads security-key enforcement as off when a read failed.**
+  `security_key_enforced_for_application_sign_on` was `false` whenever a user or factor read failed or the factor
+  read budget ran out, even if every user read had a security key. With no policy requiring a key, it is now `true`
+  only when every active user was read and has one, `false` when every policy was read and a user read has none,
+  and otherwise `null`, with `enforced_authentication_method_for_sign_on` `null` and a `note` saying enforcement
+  couldn't be determined. A policy that requires a key still makes it `true`. A key factor counts only when its
+  status is `ACTIVE`: one pending activation can't be used to sign in, so it no longer sets `has_security_key`,
+  though it is still listed. Three fixes to the factor-read pool come with it. A read already
+  dispatched whose turn at the rate limiter comes after the budget is skipped without being sent, so sustained 429s
+  at the end of the budget can no longer run the fetcher past `runtime.timeout`; the users read are still the first
+  ones, and the `TimeBudgetExceeded` entry is unchanged. `features_absent` from factor reads is in user order, not
+  the order the reads finished. The "retrying in Ns" log line gives the time until the retry can go out, which in the
+  pool can be another read's longer hold or the slots of reads queued behind it. In the pool it reads "at least Ns",
+  since a later 429 can still push the retry back, and it says when a retry would come after the budget and is
+  skipped. Outside the pool the line is unchanged. `users_with_security_key_enrolled` now counts users with a
+  security key, not key factors, so a user with two keys counts once and `security_key_enrollment_percentage` can no
+  longer pass 100%. The Okta fake for `tools/evidence_diff.py` gains `all_keys_factors_403`, and a user with two keys.
+
+- **The golden check's Azure fake keeps Microsoft Graph SDK fetchers offline.** `msgraph` sends through `httpx`,
+  which the fake didn't replace, so the Entra fetchers on the Graph SDK reached the real Graph with the fake's token
+  (and the run's request count showed 0). The fake now answers every `httpx` request itself: each is counted as
+  `UNMODELED`, so those runs read `NOT COUNTED`, except in `connection_refused`, which refuses it as it does an ARM
+  read. Under both transports, any name lookup or connect raises and counts as `UNMODELED`.
+- **The 64 Azure fetchers off the shared runners fail a bad `AZURE_TARGET_SUBSCRIPTION_ONLY` as `bad_config`, as the
+  runners do.** A value other than `true` or `false`, or `true` without `AZURE_SUBSCRIPTION_ID`, crashed 11 of them
+  with a traceback and no evidence. The other 53 recorded each refused read and reported `partial_failure`. Each now
+  records one failure, `config AZURE_TARGET_SUBSCRIPTION_ONLY`, in the runners' "invalid setting" wording, and reads
+  nothing, not even the ambient subscription list. It writes its evidence with empty results and summary (the two
+  Defender issue reports write no file, as on any failure), and reports `bad_config`. The check is shared
+  (`azure_common.read_scope_ok`), and `arm_client_kwargs()` and the native ARM reads raise in the same words if a
+  run gets past it. A good value changes nothing. Each of the 64 goes up a patch version.
 - **`tools/failure_lint.py` no longer takes reading an exception named `error` for recording it.** A call records on a
-  ledger only when it is made on a name or attribute chain, keys allowed, whose last part is named for failures or
-  errors (`api_failures.append`, `self.failures[url].append`). An assignment records only when the attribute, the
-  string key or the ledger it writes to is named for one (`records.error = e`, `result["partial_failure"] = True`,
-  `self.errors[url] = msg`); what a key reads no longer counts. Neither counts when it starts at the handler's own
-  exception. A handler bound `as error` that only reads it (`error.response.json()`, `str(error).lower()`,
-  `cache[str(error)] = None`) and then returns nothing is now flagged, as it already was when bound `as e`. The
-  baseline is unchanged.
+  ledger only when it is made on a chain of names, attributes, keys and method calls whose last part is named for
+  failures or errors (`api_failures.append`, `self.failures[url].append`). An assignment records only when the
+  attribute, the string key or the ledger it writes to is named for one (`records.error = e`,
+  `result["partial_failure"] = True`, `self.errors[url] = msg`); what a key reads no longer counts. Neither counts
+  when it starts at the handler's own exception. A handler bound `as error` that only reads it
+  (`error.response.json()`, `str(error).lower()`, `cache[str(error)] = None`) and then returns nothing is now
+  flagged, as it already was when bound `as e`. The baseline is unchanged.
+- **`tools/failure_lint.py` counts only a call that adds to a failure ledger, and finds one reached through a method
+  call.** A read on a ledger (`self.errors.get(url)`, `failed_ids.copy()`) counted as recording the failure, so a
+  handler that only looked something up and then returned nothing passed. Only `append`, `extend`, `insert`, `add`,
+  `update`, `setdefault`, `appendleft`, `extendleft`, `put` and `put_nowait` count now. A ledger reached through a
+  method call counts: `self.state().failures.append(...)`, and a `setdefault` whose string key is named for failures
+  or errors (`result.setdefault("errors", []).append(...)`). Neither counts when it starts at the handler's own
+  exception (`error.setdefault(...)`) or at what a plain function returns (`vars(error)["errors"]`), or when it goes
+  through a method that returns a copy, a default or a removed value (`copy`, `get`, `items`, `keys`, `values`,
+  `pop`), as in `result.get("meta", {}).setdefault("errors", []).append(...)`. The baseline is unchanged.
+- **The golden check's Azure fake no longer reads the clock as a change.** `evaluated_at` and `collected_at` read
+  `<time>`, as `datetime` already did. A window's ends, `window_start` and `window_end`, read as their offset from the
+  run's own stamp (`metadata.datetime`) to the hour, such as `<clock -7d 00h>`. So a base run and a head run that fall
+  on different seconds read the same, and a window that moved by an hour or more still shows. A date with no time is
+  kept as it is. A fake names these keys with `SHIFTS` and its stamp with `CLOCK`.
+- **`okta_passwordless_authentication` 0.3.1 no longer reads a failed factor read as "no security key".** A user
+  whose factor read failed (a 403, or a second 429) was listed in `data.user_authentication_enrollments` with
+  `has_security_key: false` and no factors, as if Okta had answered that the user has none. That user now has
+  `factors_read: false`, and `has_security_key` and `enrolled_factors` are `null`. Users whose read worked are
+  unchanged and carry no `factors_read` key. The run still fails with `partial_failure`, and the summary counts are
+  still `null`.
+
+- **The `Shared code:` test skips issue reports.** An issue report has no evidence set, so it has nowhere to list
+  its shared code, and a new one could not pass the test. Evidence fetchers are checked as before. The frozen baseline
+  shrinks by the 15 issue reports it held.
+
+- **`tools/evidence_diff.py` counts a run only when its output ends in the fake's `EXIT` line.** A fake that printed
+  a line and then died before `EXIT` (for example `installing fake`, then `ModuleNotFoundError`) read the same at base
+  and head, and counted as unchanged. It now prints `NOT COUNTED (... ended without an EXIT line)` and fails the check,
+  as a run with no output at all already did.
+
+- **Datadog agent hosts 0.3.0 and infrastructure agent checks 0.2.0 check the host list against `total_matching`.**
+  The hosts API reports on every page how many hosts match. A page that came back short with no error ended the walk,
+  and the run read as complete (`success`, or `partial_or_empty`). Now a walk that ends with fewer hosts than the last
+  page's `total_matching` is `partial_failure` (exit 1): the hosts read stay in `data`, the summary counts are null,
+  and `metadata.api_failures` has a `ShortWalk` entry with the page where the walk ended and both counts. A hosts page
+  without an integer `total_matching` is a failed page. A walk that ends with more hosts than the count is not
+  checked. The shared `datadog_paging.paginate_offset` gains `total_key`; no other fetcher passes it, so their
+  evidence is unchanged. The Datadog fake for `tools/evidence_diff.py` gains a `later_page_short` scenario.
+
+- **The 28 Azure fetchers on `azure_rest.run_subscription` write evidence when `AZURE_TARGET_SUBSCRIPTION_ONLY` is
+  bad.** A value other than `true` or `false` (`yes`, `1`, an empty value), or `true` without `AZURE_SUBSCRIPTION_ID`,
+  ended the run with a traceback and no evidence file. The run now reads nothing, not even the ambient subscription
+  list, and writes the evidence file with empty `results` and `summary` and one `api_failures` entry, operation
+  `config AZURE_TARGET_SUBSCRIPTION_ONLY`. It exits 1 with code `bad_config`. A value set only in a `.env` file is
+  now checked too, and `true` there adds `results.read_scope` as it does from the environment. Good values collect
+  as before. Each goes up a patch version: `azure_aks_workload_security` 0.2.1, `azure_backup_vault_protection`
+  0.2.1, `azure_bastion_configuration` 0.3.1, `azure_endpoint_availability` 0.3.1, `azure_entra_dormant_identities`
+  0.3.1, `azure_entra_emergency_accounts` 0.2.1, `azure_entra_sign_in_logs` 0.4.1, `azure_firewall_configuration`
+  0.2.1, `azure_flexible_server_backups` 0.2.1, `azure_log_analytics_deletion_rights` 0.3.1,
+  `azure_log_analytics_query_audit` 0.3.1, `azure_log_storage_immutability` 0.3.1, `azure_monitor_fired_alerts`
+  0.3.1, `azure_network_traffic_activity` 0.1.1, `azure_pim_activations` 0.1.1, `azure_resource_locks` 0.2.1,
+  `azure_security_spend` 0.1.1, `azure_sentinel_analytics_rules` 0.6.1, `azure_sentinel_automation_rules` 0.3.1,
+  `azure_sentinel_data_sources` 0.5.1, `azure_sentinel_incidents` 0.4.2, `azure_sentinel_playbooks` 0.3.1,
+  `azure_service_availability` 0.2.1, `azure_service_health_advisories` 0.2.1, `azure_service_log_records` 0.3.1,
+  `azure_velero_backups` 0.3.1, `azure_waf_ddos_activity` 0.2.1 and `azure_zone_redundancy` 0.2.1. The Azure fake
+  (`tools/evidence_diff_azure.py`) gains the scenario `read_scope_no_subscription`.
 
 - **The 3 Azure fetchers on `azure_rest.run_tenant` write evidence when `AZURE_TARGET_SUBSCRIPTION_ONLY` is bad.**
   A value other than `true` or `false` (`yes`, `1`, an empty value), or `true` without `AZURE_SUBSCRIPTION_ID`,
@@ -67,6 +219,84 @@ schemas and the `paramify` CLI — not the internal code.
   exits 1 with code `bad_config`. Good values collect as before. Each goes up a patch version:
   `azure_attack_simulation_training` 0.1.1, `azure_entra_diagnostic_settings` 0.1.1 and `azure_entra_risky_users`
   0.3.1.
+- **Datadog APM services 0.2.0, incidents list 0.3.0, incident timelines 0.3.0, monitors list 0.2.0, SIEM
+  configuration 0.3.0, SIEM detection rules 0.3.0 and SIEM signals 0.3.0 no longer read a response with no record list
+  as "none found".** A 200 page whose list was missing or null (no `data` or `host_list`, `"data": null`, or a null
+  monitors body) read as an empty page, so the run reported none found with counts of 0 and exited 0. An empty list
+  still means none. A missing list is now a failed page: on the first page the run fails (`error`, exit 1); on a later
+  page it is `partial_failure` (exit 1), keeps the records read and nulls the summary counts. The `api_failures` entry
+  says `no list at data: the key is missing or null`. SIEM configuration's notification rules read fails the same way,
+  and an incident timeline read without its list leaves that incident's timeline null and the run `partial_failure`.
+  The shared `datadog_paging` checks the list on every walk: `records_at` replaces `_records_at`, and
+  `paginate_offset` drops `require_records_key`, which only agent hosts passed: agent hosts 0.4.1 drops that argument
+  (patch: its evidence is unchanged). The walk's de-duplication and `total_matching` check are unchanged.
+  Infrastructure agent checks 0.4.0 now fails every hosts page without `host_list`. That check (`ShortWalk`) caught
+  one only while the walk was still short of `total_matching`: a list-less page after the walk had reached the count
+  (a host count that is a multiple of the page size, 1000) read as the end of the list, and the run was `success`,
+  exit 0. It is now `partial_failure`, exit 1. The `api_failures` entry names the missing list, and on the first page
+  the status is `error` instead of `partial_failure`. Containers is unchanged. The Datadog fake for
+  `tools/evidence_diff.py` now serves these fetchers' endpoints and gains `first_page_no_records` and
+  `later_page_no_records` scenarios.
+- **Datadog agent hosts 0.4.2 and infrastructure agent checks 0.4.1 no longer merge hosts on a blank `aws_id`.** The
+  walk dropped a host as a repeat when its `id` or `aws_id` matched one already read, and an empty string (or a bool)
+  counted as a match. Hosts with no `id` that shared `aws_id: ""` collapsed into one: the others were dropped, and the
+  run then read short of `total_matching` (`ShortWalk`, `partial_failure`, exit 1). A blank or bool value now names no
+  host, so the next key is tried, and a host with neither `id` nor `aws_id` is known by its `name`. Before, such a host
+  was always kept, so on a list that moved during the walk a host read twice could stand in for one the walk skipped and
+  the run read as complete; now the repeat is dropped and the run is a `ShortWalk`. A `ShortWalk` entry now names the
+  offset where the missing hosts begin, as a failed request names the page it didn't read: a walk whose second page came
+  back short at `start=1000` with 500 hosts reads `start=1500` (it read `start=1000`). `pages_completed` still counts
+  the pages read. The Datadog fake for `tools/evidence_diff.py` gains a `hosts_with_blank_aws_id` scenario.
+- **Datadog log archives 0.2.0, log indexes 0.3.0 and log pipelines 0.2.0 no longer read a response with no record
+  list as "none found".** Each makes one read. Log archives read a 200 body without `data` as no archives, log indexes
+  read a `{}` body as no indexes (another body without `indexes` failed with an unclear exception), and log pipelines
+  read a dict body with neither `data` nor `pipelines` as no pipelines: the run reported none found and exited 0. All
+  three now read the list with the shared `records_at`, so a missing or null list fails the run (`error`, exit 1) with
+  an `api_failures` entry that names the read; an empty list still means none. All three now read through the shared
+  `datadog_paging` request, so a failed read is coded as the paging fetchers' are (`auth_failed`, `not_authorized`,
+  `rate_limited`, `target_unreachable`), a 429 is retried up to 3 times, and every result carries
+  `metadata.partial_failure` and `metadata.api_failures`. A missing key is `bad_config`; it stopped the run with a
+  traceback and no evidence. All three also move onto `datadog_client` and the shared `fetchers/_lib/fetcher_run.py`,
+  and list their `Shared code:`. The Datadog fake for `tools/evidence_diff.py` now serves the log archives, indexes
+  and pipelines reads.
+- **Datadog log pipelines 0.3.0 reads each pipeline's enabled and read-only state.** It read `isEnabled` and
+  `isReadOnly`, but the API sends `is_enabled` and `is_read_only`, so both were `null` on every pipeline:
+  `enabled_pipelines` and `read_only_pipelines` were always 0, `disabled_pipelines` counted every pipeline, and
+  `disabled_pipelines_with_zero_processors` counted every pipeline without processors. It now reads the API's keys, and
+  a real `false` stays `false`. The evidence keeps its `isEnabled` and `isReadOnly` keys, and a body that sends them
+  is still read. Both flags are optional in the API: a pipeline that sends neither key has them `null`, and one
+  without `is_enabled` is no longer counted as disabled (in `disabled_pipelines` or
+  `disabled_pipelines_with_zero_processors`) but in the new `enabled_state_unknown_pipelines`.
+- **`okta_suspicious_activity_management` 0.2.1 fails the run on an unexpected error instead of reading "not
+  configured".** An error that wasn't a failed request (an answer of the wrong shape, say) in the ThreatInsight,
+  Behavior Detection, or ThreatInsight and behavior-based System Log reads was caught and dropped: ThreatInsight and
+  Behavior Detection then read as not configured, or the event counts as 0, and the run exited 0. Each such error is
+  now an `api_failures[]` entry, the run fails with `partial_failure`, and the summary fields that depend on the
+  read are `null`. A ThreatInsight answer that isn't a JSON object counts as one. A 403 still fails the run, and a
+  feature Okta says isn't enabled is still absent. The failure lint baseline drops the two ThreatInsight and Behavior
+  Detection handlers.
+- **The 31 Azure fetchers on `azure_rest.run_subscription` check the subscription id in strict mode.** With
+  `AZURE_TARGET_SUBSCRIPTION_ONLY=true`, an `AZURE_SUBSCRIPTION_ID` that isn't a GUID (a display name, a path) now
+  fails the run as `bad_config` before anything is read, with one failure, `config AZURE_SUBSCRIPTION_ID`, in the
+  "invalid setting" wording. It used to try each read, have each refused by the read boundary, and report
+  `partial_failure`. The evidence file is still written. Subscription ids are GUIDs, so no id that worked changes,
+  and nothing changes outside strict mode. Each of the 31 goes up a patch version. The Azure fake gains the scenario
+  `read_scope_bad_subscription`.
+- **Every Azure fetcher reads `AZURE_SUBSCRIPTION_ID` without surrounding whitespace.** A padded id went into each
+  request path with the whitespace, and in strict mode the read boundary refused every read. It's stripped once,
+  where the subscription is resolved, so a padded GUID now works in both modes.
+- **`tools/evidence_diff.py` goes on past a run that times out, and finds the `EXIT` line after any output.** A run
+  past 120 seconds stopped the whole check with a traceback, and every other run's result was lost. That run is now
+  stopped with every process it started, it prints `NOT COUNTED (... timed out)` under its fetcher and scenario, the
+  other runs go ahead, and the check fails. Stopping the check (Ctrl-C, SIGTERM, or closing its terminal) stops the
+  current run the same way; a signal ignored when the check starts (SIGHUP under `nohup`) stays ignored. A fetcher
+  whose output ended without a newline, or that exited with a message containing one, read as `ended without an
+  EXIT line` at base and head alike. Each fake (Datadog, Azure, Okta) now starts its `EXIT` line on a new line and
+  writes an exit message that isn't a number with `repr()`, so it stays on that line (`EXIT 'bad\nconfig'`). The
+  counters after the exit are read from the end of that line, so an exit message holding `UNMODELED 0` no longer
+  hides a request the fake doesn't serve, and two exit messages that differ only after a `REQUESTS` inside them now
+  compare as different. An `EXIT` line that doesn't end in the fake's counters is `NOT COUNTED (... ended without the
+  fake's counters)`; it read as no request unserved.
 
 ## [0.10.0-beta] - 2026-12-14
 ### Added
@@ -220,17 +450,10 @@ schemas and the `paramify` CLI — not the internal code.
 ### Fixed
 
 - **`aws_cloudtrail_configuration` 0.1.1 reads trails whose home region is not the run's region.** `list-trails` returns the trails of every region, but the fetcher looked each one up by name, which finds a trail only in its home region. Such a trail failed with `TrailNotFoundException`, was left out of the evidence, and made the run a partial failure. The fetcher now looks up each trail by its ARN, which works from any region. The output does not change.
-- **The `Shared code:` test skips issue reports.** An issue report has no evidence set, so it has nowhere to list
-  its shared code, and a new one could not pass the test. Evidence fetchers are checked as before. The frozen baseline
-  shrinks by the 15 issue reports it held.
 - **`azure_asset_inventory` 0.1.1 reads Resource Graph once, even with a `tag:` pattern.** The resource scope's tag
   index now takes each resource's tags and region from the rows the inventory already read, instead of reading them
   again. A failed second read no longer fails the run and withholds the records. Scope results are unchanged. The
   shared tag index gains `TagIndex.seed` (and `ResourceScope.seed_tag_index`); no other fetcher uses it.
-- **`tools/evidence_diff.py` counts a run only when its output ends in the fake's `EXIT` line.** A fake that printed
-  a line and then died before `EXIT` (for example `installing fake`, then `ModuleNotFoundError`) read the same at base
-  and head, and counted as unchanged. It now prints `NOT COUNTED (... ended without an EXIT line)` and fails the check,
-  as a run with no output at all already did.
 - **Okta phishing-resistant MFA, passwordless authentication, non-user accounts, just-in-time authorization, least
   privilege, suspicious activity and automated account management 0.2.0: exit code may now be non-zero.** They share
   `okta_iam_core`, which read some of Okta's answers as "nothing found" and exited 0. A 403 now records a failed call,
@@ -263,14 +486,6 @@ schemas and the `paramify` CLI — not the internal code.
   phishing-resistant MFA, non-user accounts, just-in-time authorization and least privilege 0.1.0 → 0.2.0; passwordless
   authentication, suspicious activity and automated account management 0.1.1 → 0.2.0. `okta_authenticators` doesn't use
   `okta_iam_core` and is unchanged.
-- **Datadog agent hosts 0.3.0 and infrastructure agent checks 0.2.0 check the host list against `total_matching`.**
-  The hosts API reports on every page how many hosts match. A page that came back short with no error ended the walk,
-  and the run read as complete (`success`, or `partial_or_empty`). Now a walk that ends with fewer hosts than the last
-  page's `total_matching` is `partial_failure` (exit 1): the hosts read stay in `data`, the summary counts are null,
-  and `metadata.api_failures` has a `ShortWalk` entry with the page where the walk ended and both counts. A hosts page
-  without an integer `total_matching` is a failed page. A walk that ends with more hosts than the count is not
-  checked. The shared `datadog_paging.paginate_offset` gains `total_key`; no other fetcher passes it, so their
-  evidence is unchanged. The Datadog fake for `tools/evidence_diff.py` gains a `later_page_short` scenario.
 - **Datadog agent hosts 0.2.0 and containers 0.2.0** no longer report a failed request as a complete or empty
   inventory. A failed later page was read as the end of the list: the evidence said `success` with the hosts or
   containers read so far, and exited 0. It is now `partial_failure` (exit 1), keeps the records read, and nulls the
@@ -289,24 +504,6 @@ schemas and the `paramify` CLI — not the internal code.
   rules then report unknown suppression; the alert rule lists (alert rules only) and the action group list (both
   fetchers) are reported as not read, and the run fails, instead of counting zero. A page with an empty `value`
   array still counts as zero.
-
-- **The 28 Azure fetchers on `azure_rest.run_subscription` write evidence when `AZURE_TARGET_SUBSCRIPTION_ONLY` is
-  bad.** A value other than `true` or `false` (`yes`, `1`, an empty value), or `true` without `AZURE_SUBSCRIPTION_ID`,
-  ended the run with a traceback and no evidence file. The run now reads nothing, not even the ambient subscription
-  list, and writes the evidence file with empty `results` and `summary` and one `api_failures` entry, operation
-  `config AZURE_TARGET_SUBSCRIPTION_ONLY`. It exits 1 with code `bad_config`. A value set only in a `.env` file is
-  now checked too, and `true` there adds `results.read_scope` as it does from the environment. Good values collect
-  as before. Each goes up a patch version: `azure_aks_workload_security` 0.2.1, `azure_backup_vault_protection`
-  0.2.1, `azure_bastion_configuration` 0.3.1, `azure_endpoint_availability` 0.3.1, `azure_entra_dormant_identities`
-  0.3.1, `azure_entra_emergency_accounts` 0.2.1, `azure_entra_sign_in_logs` 0.4.1, `azure_firewall_configuration`
-  0.2.1, `azure_flexible_server_backups` 0.2.1, `azure_log_analytics_deletion_rights` 0.3.1,
-  `azure_log_analytics_query_audit` 0.3.1, `azure_log_storage_immutability` 0.3.1, `azure_monitor_fired_alerts`
-  0.3.1, `azure_network_traffic_activity` 0.1.1, `azure_pim_activations` 0.1.1, `azure_resource_locks` 0.2.1,
-  `azure_security_spend` 0.1.1, `azure_sentinel_analytics_rules` 0.6.1, `azure_sentinel_automation_rules` 0.3.1,
-  `azure_sentinel_data_sources` 0.5.1, `azure_sentinel_incidents` 0.4.2, `azure_sentinel_playbooks` 0.3.1,
-  `azure_service_availability` 0.2.1, `azure_service_health_advisories` 0.2.1, `azure_service_log_records` 0.3.1,
-  `azure_velero_backups` 0.3.1, `azure_waf_ddos_activity` 0.2.1 and `azure_zone_redundancy` 0.2.1. The Azure fake
-  (`tools/evidence_diff_azure.py`) gains the scenario `read_scope_no_subscription`.
 
 ## [0.9.0-beta] - 2026-12-04
 ### Breaking
