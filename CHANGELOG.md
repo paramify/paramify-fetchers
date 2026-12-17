@@ -39,6 +39,13 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Changed
 
+- **`aws_iam_users_groups` 0.3.0 keeps the policies set on the user itself and each group's inline policies.** Each user gains `AttachedPolicies` (the
+  name and ARN of each managed policy attached to the user), `InlinePolicies` (`PolicyName` and the full
+  `PolicyDocument`), `HasPermissionsBoundary`, and `PermissionsBoundary` (the `PolicyArn` of the boundary, or `null`).
+  A privilege that reaches a user without a group or a role is now in the evidence. `[]` and `false` mean the user has
+  none. If the read fails, all four fields are `null`. Each group gains `InlinePolicies`, with the same shape and the
+  same meaning of `[]` and `null`. The data comes from the `get-account-authorization-details` call that the fetcher
+  already made, so it needs no new permission. The other fields do not change.
 - **`okta_passwordless_authentication` 0.3.0 reads active users' factors with a small worker pool.** Up to
   `factor_read_workers` reads run at once (default 4, 1 to 16; `OKTA_FACTOR_READ_WORKERS` when run directly), so a
   large tenant can finish inside the factor read budget. The reads share one rate limiter. A 429 still gets one retry

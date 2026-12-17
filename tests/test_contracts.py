@@ -282,7 +282,6 @@ TEXT_FORMAT_PENDING = (
     "aws/iam_password_policy",
     "aws/iam_policies",
     "aws/iam_roles",
-    "aws/iam_users_groups",
     "aws/inspector_ecr_findings",
     "aws/inspector_vulnerability_scanning",
     "aws/kafka_encryption_status",
