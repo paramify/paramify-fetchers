@@ -12,6 +12,10 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **Admitted Kubernetes Pod security validators.** For `EVD-KUBERNETES-ADMITTED-POD-SECURITY`, the
+  configuration validator requires one versioned comparison with equal security-setting fingerprints.
+  The existing collection-health validator checks the report's exit code. See the
+  [evidence format and synthetic sample](docs/admitted_pod_security_evidence.md).
 - **`qualys_was_findings`: Qualys WAS findings for a vulnerability assessment.** Reads every Web Application
   Scanning finding the API user can see with the Search Findings API (open statuses and `VULNERABILITY` by default)
   and writes one JSON in that API's own `ServiceResponse` shape, sorted by finding id. The total must match the count
