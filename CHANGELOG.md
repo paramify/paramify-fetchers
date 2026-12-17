@@ -73,6 +73,10 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **`okta_least_privilege` 0.3.1 writes the same evidence on every run.** The admins found in the System Log (admin
+  actions, strict admin activity and resource creators) were added in set order. Python seeds string hashing
+  differently in each process, so that order changed from run to run on the same tenant, and so did the event type in
+  `detection_method` for a user seen for two. They are now added sorted by user id, then event type.
 - **Okta passwordless authentication 0.5.0, non-user accounts 0.3.0, just-in-time authorization 0.3.0, least privilege
   0.3.0 and automated account management 0.3.0 fail the run on an unexpected error instead of reading "none".** About 30
   `except Exception` handlers in `okta_iam_core` printed the error and carried on. Since failed requests are recorded
