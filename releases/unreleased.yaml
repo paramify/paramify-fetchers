@@ -21,3 +21,7 @@ highlights:
     title: gitlab_ci_cd_pipeline_config fails if the token can't read an include
     detail: Give the token access to the included project, or set GITLAB_CI_COLLECT_MERGED_CONFIG=false
     fetchers: [gitlab_ci_cd_pipeline_config]
+  - tag: improved
+    title: aws_shield_dos_protection reads the Shield Advanced attack history
+    detail: Needs shield:ListAttacks on a subscribed account, or the run fails. ReadOnlyAccess has it
+    fetchers: [aws_shield_dos_protection]

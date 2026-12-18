@@ -21,7 +21,8 @@ pytestmark = pytest.mark.skipif(
 )
 
 # state: subscription ("ACTIVE", "INACTIVE", "none" for SubscriptionRequiredException,
-# "denied"), protections, attack_pages (a list of pages), attacks_denied.
+# "denied"), protections, attack_pages (a list of pages), attacks_denied, and
+# attacks_denied_from_page (refuse list-attacks from that page index on).
 # Each call is appended to the file in FAKE_AWS_CALLS.
 FAKE_AWS = r"""#!/usr/bin/env python3
 import json, os, sys
@@ -57,6 +58,8 @@ if op == "shield list-attacks":
     i = 0
     if "--starting-token" in args:
         i = int(args[args.index("--starting-token") + 1].split("-")[1])
+    if "attacks_denied_from_page" in state and i >= state["attacks_denied_from_page"]:
+        deny("ListAttacks")
     out = {"AttackSummaries": pages[i]}
     if i + 1 < len(pages):
         out["NextToken"] = "page-%d" % (i + 1)
@@ -228,10 +231,56 @@ def test_lookback_setting_sets_the_window(tmp_path):
     assert hi - lo == 30 * 86400
 
 
-@pytest.mark.parametrize("value", ["0", "3651", "abc", "-5"])
+@pytest.mark.parametrize("value", ["0", "3651", "abc", "-5", "00000", "12345678901234567890"])
 def test_bad_lookback_is_bad_config(tmp_path, value):
     r, doc, calls = run(tmp_path, {"subscription": "ACTIVE"}, {"SHIELD_ATTACK_LOOKBACK_DAYS": value})
     assert r.returncode == 1
     assert r.status["code"] == "bad_config"
     assert "SHIELD_ATTACK_LOOKBACK_DAYS" in r.status["error"]
     assert not [c for c in calls if c[0] == "shield"]
+
+
+@pytest.mark.parametrize("value,days", [("08", 8), ("0365", 365), ("030", 30)])
+def test_leading_zero_lookback_is_read_as_decimal(tmp_path, value, days):
+    # Bash reads a leading zero as octal: "08" used to stop the run with an empty
+    # evidence file, and "0365" gave a 245-day window labelled 365.
+    r, doc, calls = run(tmp_path, {"subscription": "ACTIVE"}, {"SHIELD_ATTACK_LOOKBACK_DAYS": value})
+    assert r.returncode == 0, r.stderr
+    assert doc["results"]["attack_history"]["lookback_days"] == days
+    (la,) = [c for c in calls if c[:2] == ["shield", "list-attacks"]]
+    lo, hi = (int(p.split("=")[1]) for p in la[la.index("--start-time") + 1].split(","))
+    assert hi - lo == days * 86400
+
+
+def test_refused_later_page_fails_the_whole_history(tmp_path):
+    r, doc, calls = run(tmp_path, {
+        "subscription": "ACTIVE",
+        "protections": [PROTECTION],
+        "attack_pages": [[_attack(1)], [_attack(2)], [_attack(3)]],
+        "attacks_denied_from_page": 1,
+    })
+    assert r.returncode == 1
+    assert r.status["code"] == "not_authorized"
+    assert len([c for c in calls if c[:2] == ["shield", "list-attacks"]]) == 2
+    hist = doc["results"]["attack_history"]
+    assert hist["status"] == "failed"
+    assert hist["attacks"] is None
+    assert hist["attack_count"] is None
+    assert len(doc["results"]["protections"]) == 1
+
+
+def test_answer_that_cannot_be_rendered_fails_the_history(tmp_path):
+    r, doc, _ = run(tmp_path, {
+        "subscription": "ACTIVE",
+        "protections": [PROTECTION],
+        "attack_pages": [[_attack(1), "not-an-object"]],
+    })
+    assert r.returncode == 1
+    assert "could not be rendered" in r.status["error"]
+    res = doc["results"]
+    assert res["subscription_active"] is True
+    assert len(res["protections"]) == 1
+    hist = res["attack_history"]
+    assert hist["status"] == "failed"
+    assert hist["attacks"] is None
+    assert hist["attack_count"] is None

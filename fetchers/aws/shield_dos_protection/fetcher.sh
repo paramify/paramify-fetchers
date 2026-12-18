@@ -33,7 +33,8 @@ _FETCHER_TMP_JSON="$(mktemp -t aws_shield_dos_protection.XXXXXX.json)"
 _FAILURE_LOG="$(mktemp -t aws_shield_dos_protection_fail.XXXXXX)"
 _ERR="$(mktemp -t aws_shield_dos_protection_err.XXXXXX)"
 _ATTACK_PAGES="$(mktemp -t aws_shield_dos_protection_attacks.XXXXXX)"
-trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_ERR" "$_ATTACK_PAGES" "$_AWS_ERR_LOG"' EXIT
+_ATTACKS_JSON="$(mktemp -t aws_shield_dos_protection_attacklist.XXXXXX.json)"
+trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_ERR" "$_ATTACK_PAGES" "$_ATTACKS_JSON" "$_AWS_ERR_LOG"' EXIT
 
 log_info() { printf '%s INFO aws_shield_dos_protection %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
 log_error() { printf '%s ERROR aws_shield_dos_protection %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
@@ -53,6 +54,13 @@ LOOKBACK_DAYS="${SHIELD_ATTACK_LOOKBACK_DAYS:-365}"
 case "$LOOKBACK_DAYS" in
     ''|*[!0-9]*) aws_report_target_misconfigured "SHIELD_ATTACK_LOOKBACK_DAYS must be a whole number, got '$LOOKBACK_DAYS'"; exit 1 ;;
 esac
+# More than 4 digits cannot be in range, and a very long value overflows bash arithmetic.
+if [ "${#LOOKBACK_DAYS}" -gt 4 ]; then
+    aws_report_target_misconfigured "SHIELD_ATTACK_LOOKBACK_DAYS must be 1 to 3650, got '$LOOKBACK_DAYS'"
+    exit 1
+fi
+# Read the value as base 10: bash reads a leading zero as octal ("08" fails, "0365" is 245).
+LOOKBACK_DAYS=$((10#$LOOKBACK_DAYS))
 if [ "$LOOKBACK_DAYS" -lt 1 ] || [ "$LOOKBACK_DAYS" -gt 3650 ]; then
     aws_report_target_misconfigured "SHIELD_ATTACK_LOOKBACK_DAYS must be 1 to 3650, got '$LOOKBACK_DAYS'"
     exit 1
@@ -167,19 +175,28 @@ if [ "$subscription_active" = true ]; then
     done
 
     if [ "$attacks_ok" = true ]; then
-        # An attack with no end time is still ongoing.
-        jq -s '[.[].AttackSummaries[]? | {
-                attack_id: .AttackId,
-                resource_arn: .ResourceArn,
-                start_time: .StartTime,
-                end_time: .EndTime,
-                attack_vectors: [.AttackVectors[]?.VectorType]
-            }]' "$_ATTACK_PAGES" | jq --slurpfile a /dev/stdin '
-            .results.attack_history.status = "ok"
-            | .results.attack_history.attacks = $a[0]
-            | .results.attack_history.attack_count = ($a[0] | length)
-            | .results.attack_history.ongoing_attack_count = ([$a[0][] | select(.end_time == null)] | length)' \
-            "$OUTPUT_JSON" > "$_FETCHER_TMP_JSON" && mv "$_FETCHER_TMP_JSON" "$OUTPUT_JSON"
+        # An attack with no end time is still ongoing. Each step is checked: if the
+        # answer cannot be rendered (for example an entry that is not an object), the
+        # history is failed and the run fails, rather than reading as "not_read".
+        if jq -s '[.[].AttackSummaries[]? | {
+                    attack_id: .AttackId,
+                    resource_arn: .ResourceArn,
+                    start_time: .StartTime,
+                    end_time: .EndTime,
+                    attack_vectors: [.AttackVectors[]?.VectorType]
+                }]' "$_ATTACK_PAGES" > "$_ATTACKS_JSON" 2>/dev/null \
+            && jq --slurpfile a "$_ATTACKS_JSON" '
+                .results.attack_history.status = "ok"
+                | .results.attack_history.attacks = $a[0]
+                | .results.attack_history.attack_count = ($a[0] | length)
+                | .results.attack_history.ongoing_attack_count = ([$a[0][] | select(.end_time == null)] | length)' \
+                "$OUTPUT_JSON" > "$_FETCHER_TMP_JSON" 2>/dev/null \
+            && mv "$_FETCHER_TMP_JSON" "$OUTPUT_JSON"; then
+            :
+        else
+            echo "aws shield list-attacks answer could not be rendered" >> "$_FAILURE_LOG"
+            set_attack_status failed
+        fi
     else
         set_attack_status failed
     fi

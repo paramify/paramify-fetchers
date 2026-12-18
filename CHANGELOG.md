@@ -66,9 +66,9 @@ schemas and the `paramify` CLI — not the internal code.
   `results.attack_history` lists the attacks that started in a look-back window, each with its `attack_id`,
   `resource_arn`, `start_time`, `end_time` (`null` while the attack continues) and `attack_vectors`, and counts them in
   `attack_count` and `ongoing_attack_count`. The window is set with `attack_lookback_days`
-  (`SHIELD_ATTACK_LOOKBACK_DAYS`, 1 to 3650, default 365). `attack_history.status` is `ok`, `not_subscribed` (Shield
+  (`SHIELD_ATTACK_LOOKBACK_DAYS`, 1 to 3650, default 365, read in base 10). `attack_history.status` is `ok`, `not_subscribed` (Shield
   Advanced is not active, which is not a failure), `not_read` (the subscription state could not be read) or `failed`;
-  `attacks` and the counts are `null` unless it is `ok`. Existing fields are unchanged. The fetcher now needs
+  `attacks` and the counts are `null` unless it is `ok`. An answer that cannot be read also gives `failed`, and the run fails. Existing fields are unchanged. The fetcher now needs
   `shield:ListAttacks`. Without it, `attack_history` is `failed`, the other evidence is still written, and the run
   fails (exit 1).
 - **`sentinelone_sites`: SentinelOne sites and their groups.** Reads `/web/api/v2.1/sites` and `/web/api/v2.1/groups`

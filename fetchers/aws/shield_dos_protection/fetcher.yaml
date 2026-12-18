@@ -33,8 +33,8 @@ config_schema:
     default: 365
     env: SHIELD_ATTACK_LOOKBACK_DAYS
     description: >-
-      How many days of attack history to read, from 1 to 3650. The fetcher lists the attacks that started in this
-      window. Another value stops the run with bad_config before any call to Shield.
+      How many days of attack history to read, from 1 to 3650, as a base-10 whole number (08 is 8). The fetcher lists
+      the attacks that started in this window. Another value stops the run with bad_config before any call to Shield.
 
 ksis:
   - KSI-CNA-RVP
@@ -54,7 +54,7 @@ evidence_set:
     - aws shield list-attacks --start-time FromInclusive=(window start),ToExclusive=(window end) --max-items 100 — the attacks that started in the window, page by page, only when the subscription is active
 
     Output: aws_shield_dos_protection_<profile>.json — the subscription state, the protected resources, and attack_history. attack_history has:
-    - status — ok (the history was read), not_subscribed (Shield Advanced is not active, so there is no history; not a failure), not_read (the subscription state could not be read) or failed (list-attacks failed)
+    - status — ok (the history was read), not_subscribed (Shield Advanced is not active, so there is no history; not a failure), not_read (the subscription state could not be read) or failed (list-attacks failed, or its answer could not be read)
     - lookback_days, window_start, window_end — the window read, in UTC
     - attacks — each attack with its attack_id, resource_arn, start_time, end_time (null while the attack continues) and attack_vectors; null unless status is ok
     - attack_count — Number of attacks in the window; null unless status is ok
