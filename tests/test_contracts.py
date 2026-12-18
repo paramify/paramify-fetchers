@@ -306,7 +306,6 @@ TEXT_FORMAT_PENDING = (
     "aws/ssm_patch_compliance",
     "aws/transfer_tls_enforcement",
     "aws/vpc_flow_logs",
-    "aws/vpc_network_segmentation",
     "aws/waf_all_rules",
     "aws/waf_dos_rules",
     # betterstack

@@ -113,6 +113,13 @@ schemas and the `paramify` CLI — not the internal code.
   `EVD-S1-POLICY`. The summary counts the groups that block and quarantine threats, have the Static and Behavioral AI
   engines and tamper protection on, and record file changes; the agents that only detect; and the agents with no
   automatic upgrade. Any failed or short read exits non-zero and leaves every summary field null.
+- **`aws_vpc_network_segmentation` 0.3.0 records the routes and the gateways.** There are four new resource types:
+  `RouteTables`, `InternetGateways`, `NatGateways` and `SubnetRouteTables`. Each route has the type and ID of its target,
+  and `TargetEndpointType` separates a firewall endpoint from an S3 gateway endpoint. `SubnetRouteTables` names the route
+  table that each subnet uses, and whether that is its own (`explicit`) or the main one of its VPC (`main`), and whether
+  it has an active route to an internet gateway. `Items` is null when a call failed. The existing entries do not change.
+  The fetcher now also needs `ec2:DescribeRouteTables`, `ec2:DescribeInternetGateways` and `ec2:DescribeNatGateways`;
+  without them, the run fails and keeps the other evidence.
 
 ### Changed
 
