@@ -116,6 +116,13 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Changed
 
+- **`aws_client_vpn_endpoints` 0.2.0 summarizes the destinations each endpoint opens, and maps to KSI-CNA-RNT.**
+  The endpoints move from `results` to `results.client_vpn_endpoints`, next to a new `results.summary`: endpoints and
+  split-tunnel endpoints, authorization rules and routes, rules and routes to any destination (`0.0.0.0/0` or `::/0`),
+  rules that authorize every group, endpoints with no authorization rules, and endpoints with a list that could not be
+  read. A count over an unread list is null, not 0; rules and routes count in every status. This replaces the
+  separate `aws_client_vpn_destination_cidr_segmentation` fetcher proposed in #691, which made the same calls.
+
 - **`aws_iam_users_groups` 0.3.0 keeps the policies set on the user itself and each group's inline policies.** Each user gains `AttachedPolicies` (the
   name and ARN of each managed policy attached to the user), `InlinePolicies` (`PolicyName` and the full
   `PolicyDocument`), `HasPermissionsBoundary`, and `PermissionsBoundary` (the `PolicyArn` of the boundary, or `null`).
