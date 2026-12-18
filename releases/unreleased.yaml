@@ -12,3 +12,8 @@ highlights:
     title: kubernetes_workload_resilience needs list on persistentvolumeclaims
     fix: Add list on persistentvolumeclaims to the fetcher's ClusterRole
     fetchers: [kubernetes_workload_resilience]
+  - tag: fetcher
+    title: Inspector findings and coverage for EC2 and ECR as evidence
+    detail: Every finding and vulnerable package keeps its account and resource ID
+    try: paramify describe aws_inspector_findings_coverage
+    fetchers: [aws_inspector_findings_coverage]
