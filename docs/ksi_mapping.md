@@ -48,7 +48,7 @@ python tools/gen_ksi_mapping.py
 
 *Controls:* `ca-2.1`, `ca-7.1`
 
-*14 fetchers:* [`azure_defender_assessments`](../fetchers/azure/defender_assessments), [`azure_defender_plans`](../fetchers/azure/defender_plans), [`azure_policy_assignments`](../fetchers/azure/policy_assignments), [`azure_policy_compliance`](../fetchers/azure/policy_compliance), [`azure_resource_inventory`](../fetchers/azure/resource_inventory), [`crowdstrike_prevention_policies`](../fetchers/crowdstrike/prevention_policies), [`github_org_security_settings`](../fetchers/github/org_security_settings), [`oci_cloud_guard_posture`](../fetchers/oci/cloud_guard_posture), [`qualys_scan_coverage`](../fetchers/qualys/scan_coverage), [`qualys_scan_schedules`](../fetchers/qualys/scan_schedules), [`sentinelone_agents`](../fetchers/sentinelone/agents), [`wiz_cloud_configuration_posture`](../fetchers/wiz/cloud_configuration_posture), [`wiz_posture_issues`](../fetchers/wiz/posture_issues), [`wiz_scan_coverage`](../fetchers/wiz/scan_coverage)
+*15 fetchers:* [`azure_defender_assessments`](../fetchers/azure/defender_assessments), [`azure_defender_plans`](../fetchers/azure/defender_plans), [`azure_policy_assignments`](../fetchers/azure/policy_assignments), [`azure_policy_compliance`](../fetchers/azure/policy_compliance), [`azure_resource_inventory`](../fetchers/azure/resource_inventory), [`crowdstrike_prevention_policies`](../fetchers/crowdstrike/prevention_policies), [`github_org_security_settings`](../fetchers/github/org_security_settings), [`oci_cloud_guard_posture`](../fetchers/oci/cloud_guard_posture), [`qualys_scan_coverage`](../fetchers/qualys/scan_coverage), [`qualys_scan_schedules`](../fetchers/qualys/scan_schedules), [`sentinelone_agents`](../fetchers/sentinelone/agents), [`sentinelone_policies`](../fetchers/sentinelone/policies), [`wiz_cloud_configuration_posture`](../fetchers/wiz/cloud_configuration_posture), [`wiz_posture_issues`](../fetchers/wiz/posture_issues), [`wiz_scan_coverage`](../fetchers/wiz/scan_coverage)
 
 #### `KSI-CNA-IBP` — Implementing Best Practices
 
@@ -418,7 +418,7 @@ python tools/gen_ksi_mapping.py
 
 ## By fetcher
 
-372 of 406 fetchers carry a mapping.
+373 of 407 fetchers carry a mapping.
 
 ### alertmanager  (1)
 
@@ -881,13 +881,14 @@ python tools/gen_ksi_mapping.py
 | [`rippling_current_employees`](../fetchers/rippling/current_employees) | `KSI-IAM-AAM` |
 | [`rippling_devices`](../fetchers/rippling/devices) | `KSI-PIY-GIV` |
 
-### sentinelone  (5)
+### sentinelone  (6)
 
 | Fetcher | Indicators |
 |---|---|
 | [`sentinelone_activities`](../fetchers/sentinelone/activities) | `KSI-MLA-RVL` |
 | [`sentinelone_agents`](../fetchers/sentinelone/agents) | `KSI-CNA-EIS`, `KSI-PIY-GIV` |
 | [`sentinelone_cloud_detection_rules`](../fetchers/sentinelone/cloud_detection_rules) | `KSI-MLA-RVL` |
+| [`sentinelone_policies`](../fetchers/sentinelone/policies) | `KSI-CNA-EIS` |
 | [`sentinelone_user_config`](../fetchers/sentinelone/user_config) | `KSI-IAM-APM`, `KSI-IAM-ELP` |
 | [`sentinelone_xdr_assets`](../fetchers/sentinelone/xdr_assets) | `KSI-PIY-GIV` |
 

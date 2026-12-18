@@ -41,6 +41,11 @@ schemas and the `paramify` CLI — not the internal code.
   declares the category's `cert_package_uri` optional for itself, since only the VER reports read it.
 - **`collection_succeeded` now covers `EVD-PARAMIFY-TAGGED-VALIDATOR-RESULTS`**, so a failed run of
   `paramify_validator_results` fails its evidence set. Its regex, statement and rules are unchanged.
+- **`sentinelone_policies`: what the SentinelOne policies enforce.** Reads the protection policy and the automatic
+  agent upgrade policies of every account, site and group, and the agents in each group, to the evidence set
+  `EVD-S1-POLICY`. The summary counts the groups that block and quarantine threats, have the Static and Behavioral AI
+  engines and tamper protection on, and record file changes; the agents that only detect; and the agents with no
+  automatic upgrade. Any failed or short read exits non-zero and leaves every summary field null.
 
 ### Changed
 
