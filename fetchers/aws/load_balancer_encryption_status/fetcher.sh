@@ -72,12 +72,17 @@ fi
 #                 also terminates TLS.
 #   listeners, all_tls_policies, plaintext_listeners_not_redirecting are
 #                 appended after ssl_policy. null when the call failed.
+#   Each listener also has certificate_arn (the listener's default
+#                 certificate; describe-listeners returns only the default one,
+#                 null when the listener has none) and default_actions (the
+#                 types of its default actions in the order they run, for
+#                 example ["authenticate-oidc", "forward"]).
 _LISTENERS_JSON="$(mktemp -t aws_load_balancer_encryption_status_listeners.XXXXXX.json)"
 trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_LISTENERS_JSON"' EXIT
 while IFS=$'\t' read -r arn type; do
     [[ "$type" == "application" || "$type" == "network" ]] || continue
     listeners=$(aws elbv2 describe-listeners --load-balancer-arn "$arn" \
-        --query "Listeners[*].{Port:Port,Protocol:Protocol,SslPolicy:SslPolicy,Action:DefaultActions[0].Type,RedirectProto:DefaultActions[0].RedirectConfig.Protocol}" \
+        --query "Listeners[*].{Port:Port,Protocol:Protocol,SslPolicy:SslPolicy,Action:DefaultActions[0].Type,RedirectProto:DefaultActions[0].RedirectConfig.Protocol,CertificateArn:Certificates[0].CertificateArn,Actions:DefaultActions[*].{Type:Type,Order:Order}}" \
         --output json 2>/dev/null)
     ec=$?
     if [ $ec -ne 0 ] || [ -z "$listeners" ]; then
@@ -100,7 +105,10 @@ jq --slurpfile stream "$_LISTENERS_JSON" '
         ssl_policy: (if .listeners == null then "" else (chosen_tls.SslPolicy // "none") end),
         listeners: (if .listeners == null then null else
             [.listeners[] | {port: .Port, protocol: .Protocol, ssl_policy: (.SslPolicy // "none"),
-              redirects_to_https: ((.Action == "redirect") and (.RedirectProto == "HTTPS"))}] end),
+              redirects_to_https: ((.Action == "redirect") and (.RedirectProto == "HTTPS")),
+              certificate_arn: (.CertificateArn // null),
+              default_actions: (if .Actions == null then null else
+                  [.Actions | sort_by(.Order // 0)[] | .Type] end)}] end),
         all_tls_policies: (if .listeners == null then null else
             [tls_listeners[].SslPolicy | select(. != null)] | unique end),
         plaintext_listeners_not_redirecting: (if .listeners == null then null else
