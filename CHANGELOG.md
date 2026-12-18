@@ -12,6 +12,12 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`paramify run --only <entry>` runs selected manifest entries.** Repeatable. Names are entry keys
+  (`knowbe4_security_awareness_training`, or `wiz_stig_compliance_report#1` for a second entry of the same fetcher).
+  A bare fetcher name selects every entry of that fetcher. Comparator `depends_on` inputs already listed in the
+  manifest are pulled in; a missing dep fails before a run directory is created. The request is recorded as `only` in
+  `_run_metadata.json` and on `run_start`. Secrets, config, targets, and paramify settings still come from the
+  manifest — no mini-manifest needed for iteration.
 - **`aws_client_vpn_endpoints` 0.1.0: Client VPN associations, authorization rules and routes.** One record per
   Client VPN endpoint in the region (`EVD-AWS-CLIENT-VPN`) with its split-tunnel setting, client CIDR, authentication
   options and connection logging, the VPC and subnets it is associated with, the authorization rules that grant
