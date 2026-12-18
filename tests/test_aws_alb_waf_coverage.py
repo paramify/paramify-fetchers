@@ -153,10 +153,13 @@ def test_a_shared_web_acl_is_read_once_with_its_rules(tmp_path):
     managed, rate = acl["Rules"]
     assert managed == {
         "Name": "AWS-Common", "Priority": 0, "Action": None, "OverrideAction": "None",
-        "ManagedRuleGroup": {"VendorName": "AWS", "Name": "AWSManagedRulesCommonRuleSet", "Version": None},
-        "RuleGroupArn": None, "RateLimit": None,
+        "ManagedRuleGroup": {"VendorName": "AWS", "Name": "AWSManagedRulesCommonRuleSet", "Version": None,
+                             "ExcludedRules": [], "RuleActionOverrides": []},
+        "RuleGroup": None, "RateLimit": None,
     }
     assert rate["Action"] == "Block" and rate["RateLimit"] == 2000 and rate["ManagedRuleGroup"] is None
+    assert rate["RuleGroup"] is None
+    assert acl["PreProcessFirewallManagerRuleGroups"] == [] and acl["PostProcessFirewallManagerRuleGroups"] == []
 
 
 def test_summary_counts_coverage(tmp_path):
@@ -205,6 +208,7 @@ def test_an_unread_web_acl_is_kept_with_null_details(tmp_path):
     assert r.returncode == 1
     (acl,) = doc["results"]["web_acls"]
     assert acl["ARN"] == ACL_ARN and acl["Rules"] is None and acl["DefaultAction"] is None
+    assert acl["PreProcessFirewallManagerRuleGroups"] is None and acl["PostProcessFirewallManagerRuleGroups"] is None
     assert doc["results"]["summary"]["albs_with_web_acl"] == 2
 
 
@@ -215,3 +219,92 @@ def test_a_failed_load_balancer_list_does_not_look_like_no_albs(tmp_path):
     assert doc["results"]["load_balancers"] is None and doc["results"]["web_acls"] is None
     assert doc["results"]["summary"]["total_albs"] is None
     assert "describe-load-balancers failed" in r.stderr
+
+
+def _with_acl(acl: dict) -> dict:
+    return RESPONSES | {
+        f"wafv2 get-web-acl-for-resource {_alb_arn('public-web')}": {"WebACL": acl},
+        f"wafv2 get-web-acl-for-resource {_alb_arn('public-api')}": {"WebACL": acl},
+        "wafv2 get-web-acl edge-acl": {"WebACL": acl, "LockToken": "t"},
+    }
+
+
+GROUP_ARN = f"arn:aws:wafv2:us-east-1:{ACCOUNT}:regional/rulegroup/custom/rg-1"
+
+
+def test_managed_group_overrides_and_exclusions_are_recorded(tmp_path):
+    acl = json.loads(json.dumps(WEB_ACL))
+    acl["Rules"][0]["Statement"]["ManagedRuleGroupStatement"] |= {
+        "Version": "Version_1.10",
+        "ExcludedRules": [{"Name": "SizeRestrictions_BODY"}],
+        "RuleActionOverrides": [{"Name": "CrossSiteScripting_BODY", "ActionToUse": {"Count": {}}},
+                                {"Name": "NoUserAgent_HEADER", "ActionToUse": {"Block": {}}}],
+    }
+    r, doc = _run(tmp_path, _with_acl(acl))
+    assert r.returncode == 0, r.stderr
+    managed = doc["results"]["web_acls"][0]["Rules"][0]["ManagedRuleGroup"]
+    assert managed == {
+        "VendorName": "AWS", "Name": "AWSManagedRulesCommonRuleSet", "Version": "Version_1.10",
+        "ExcludedRules": ["SizeRestrictions_BODY"],
+        "RuleActionOverrides": [{"Name": "CrossSiteScripting_BODY", "Action": "Count"},
+                                {"Name": "NoUserAgent_HEADER", "Action": "Block"}],
+    }
+
+
+def test_rule_group_reference_overrides_and_exclusions_are_recorded(tmp_path):
+    acl = json.loads(json.dumps(WEB_ACL))
+    acl["Rules"].append({
+        "Name": "custom", "Priority": 2, "OverrideAction": {"Count": {}},
+        "Statement": {"RuleGroupReferenceStatement": {
+            "ARN": GROUP_ARN,
+            "ExcludedRules": [{"Name": "allow-health"}],
+            "RuleActionOverrides": [{"Name": "block-bad-ips", "ActionToUse": {"Allow": {}}}],
+        }},
+        "VisibilityConfig": {"SampledRequestsEnabled": True, "CloudWatchMetricsEnabled": True, "MetricName": "g"},
+    })
+    r, doc = _run(tmp_path, _with_acl(acl))
+    assert r.returncode == 0, r.stderr
+    rule = doc["results"]["web_acls"][0]["Rules"][2]
+    assert rule["OverrideAction"] == "Count" and rule["ManagedRuleGroup"] is None
+    assert rule["RuleGroup"] == {
+        "ARN": GROUP_ARN, "ExcludedRules": ["allow-health"],
+        "RuleActionOverrides": [{"Name": "block-bad-ips", "Action": "Allow"}],
+    }
+
+
+def test_firewall_manager_rule_groups_are_recorded(tmp_path):
+    acl = json.loads(json.dumps(WEB_ACL)) | {
+        "ManagedByFirewallManager": True,
+        "PreProcessFirewallManagerRuleGroups": [{
+            "Name": "PREFMManagedWebACLV2-policy-AWSManagedRulesKnownBadInputsRuleSet", "Priority": 1,
+            "FirewallManagerStatement": {"ManagedRuleGroupStatement": {
+                "VendorName": "AWS", "Name": "AWSManagedRulesKnownBadInputsRuleSet",
+                "RuleActionOverrides": [{"Name": "Log4JRCE_HEADER", "ActionToUse": {"Count": {}}}],
+            }},
+            "OverrideAction": {"None": {}},
+            "VisibilityConfig": {"SampledRequestsEnabled": True, "CloudWatchMetricsEnabled": True, "MetricName": "p"},
+        }],
+        "PostProcessFirewallManagerRuleGroups": [{
+            "Name": "POSTFMManagedWebACLV2-policy-custom", "Priority": 9,
+            "FirewallManagerStatement": {"RuleGroupReferenceStatement": {"ARN": GROUP_ARN}},
+            "OverrideAction": {"Count": {}},
+            "VisibilityConfig": {"SampledRequestsEnabled": True, "CloudWatchMetricsEnabled": True, "MetricName": "q"},
+        }],
+    }
+    r, doc = _run(tmp_path, _with_acl(acl))
+    assert r.returncode == 0, r.stderr
+    web_acl = doc["results"]["web_acls"][0]
+    assert web_acl["ManagedByFirewallManager"] is True
+    assert web_acl["PreProcessFirewallManagerRuleGroups"] == [{
+        "Name": "PREFMManagedWebACLV2-policy-AWSManagedRulesKnownBadInputsRuleSet", "Priority": 1,
+        "OverrideAction": "None",
+        "ManagedRuleGroup": {"VendorName": "AWS", "Name": "AWSManagedRulesKnownBadInputsRuleSet", "Version": None,
+                             "ExcludedRules": [],
+                             "RuleActionOverrides": [{"Name": "Log4JRCE_HEADER", "Action": "Count"}]},
+        "RuleGroup": None,
+    }]
+    assert web_acl["PostProcessFirewallManagerRuleGroups"] == [{
+        "Name": "POSTFMManagedWebACLV2-policy-custom", "Priority": 9, "OverrideAction": "Count",
+        "ManagedRuleGroup": None,
+        "RuleGroup": {"ARN": GROUP_ARN, "ExcludedRules": [], "RuleActionOverrides": []},
+    }]

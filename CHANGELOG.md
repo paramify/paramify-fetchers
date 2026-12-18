@@ -14,8 +14,9 @@ schemas and the `paramify` CLI — not the internal code.
 
 - **`aws_alb_waf_coverage`** (`EVD-AWS-ALB-WAF-COVERAGE`) — whether each Application Load Balancer in the region has a
   WAFv2 Web ACL attached (`get-web-acl-for-resource`), and for each attached Web ACL its default action, rules
-  (managed rule groups, rule group references, rate limits, actions and overrides) and CloudWatch metrics settings
-  (`get-web-acl`). The summary counts ALBs, internet-facing ALBs, and ALBs with and without a Web ACL, including
+  (managed rule groups, rule group references, rate limits, actions and overrides), the rules each group reference
+  excludes or overrides (`ExcludedRules`, `RuleActionOverrides`), the Firewall Manager rule groups that run before and
+  after them, and CloudWatch metrics settings (`get-web-acl`). The summary counts ALBs, internet-facing ALBs, and ALBs with and without a Web ACL, including
   internet-facing ALBs without one. An ALB whose Web ACL could not be read reads null, not unprotected, and the run
   exits 1. An account with no ALBs succeeds with empty lists. Supports profile/region targets. Maps to KSI-CNA-RVP.
 - **`qualys_was_findings`: Qualys WAS findings for a vulnerability assessment.** Reads every Web Application

@@ -61,31 +61,49 @@ for alb in $(jq -r '.[].LoadBalancerArn' "$_TMP/albs.json"); do
     fi
 done
 
+# What a rule group reference changes about the group: the rules it excludes (they only
+# count) and the rules whose action it overrides (RuleActionOverrides; Count turns a block off).
+_GROUP_CHANGES='ExcludedRules:(ExcludedRules || `[]`)[*].Name,
+  RuleActionOverrides:(RuleActionOverrides || `[]`)[*].{Name:Name,Action:keys(ActionToUse)[0]}'
+_MANAGED_GROUP='{VendorName:VendorName,Name:Name,Version:Version,'"$_GROUP_CHANGES"'}'
+_RULE_GROUP='{ARN:ARN,'"$_GROUP_CHANGES"'}'
+# Firewall Manager rule groups run before (pre) and after (post) the Web ACL's own rules.
+_FMS_GROUPS='[*].{
+  Name:Name,
+  Priority:Priority,
+  OverrideAction:keys(OverrideAction || `{}`)[0],
+  ManagedRuleGroup:FirewallManagerStatement.ManagedRuleGroupStatement.'"$_MANAGED_GROUP"',
+  RuleGroup:FirewallManagerStatement.RuleGroupReferenceStatement.'"$_RULE_GROUP"'
+}'
+_WEB_ACL_QUERY='WebACL.{
+  Name:Name,
+  Id:Id,
+  ARN:ARN,
+  Description:Description,
+  DefaultAction:keys(DefaultAction)[0],
+  ManagedByFirewallManager:ManagedByFirewallManager,
+  Capacity:Capacity,
+  CloudWatchMetricsEnabled:VisibilityConfig.CloudWatchMetricsEnabled,
+  SampledRequestsEnabled:VisibilityConfig.SampledRequestsEnabled,
+  PreProcessFirewallManagerRuleGroups:(PreProcessFirewallManagerRuleGroups || `[]`)'"$_FMS_GROUPS"',
+  Rules:Rules[*].{
+    Name:Name,
+    Priority:Priority,
+    Action:keys(Action || `{}`)[0],
+    OverrideAction:keys(OverrideAction || `{}`)[0],
+    ManagedRuleGroup:Statement.ManagedRuleGroupStatement.'"$_MANAGED_GROUP"',
+    RuleGroup:Statement.RuleGroupReferenceStatement.'"$_RULE_GROUP"',
+    RateLimit:Statement.RateBasedStatement.Limit
+  },
+  PostProcessFirewallManagerRuleGroups:(PostProcessFirewallManagerRuleGroups || `[]`)'"$_FMS_GROUPS"'
+}'
+
 # One get-web-acl per distinct Web ACL; a failed read keeps the ACL with null details.
 echo '[]' > "$_TMP/acls.json"
 while IFS=$'\t' read -r acl_name acl_id acl_arn; do
     [ -n "$acl_arn" ] || continue
     if aws wafv2 get-web-acl --name "$acl_name" --scope REGIONAL --id "$acl_id" \
-         --query 'WebACL.{
-           Name:Name,
-           Id:Id,
-           ARN:ARN,
-           Description:Description,
-           DefaultAction:keys(DefaultAction)[0],
-           ManagedByFirewallManager:ManagedByFirewallManager,
-           Capacity:Capacity,
-           CloudWatchMetricsEnabled:VisibilityConfig.CloudWatchMetricsEnabled,
-           SampledRequestsEnabled:VisibilityConfig.SampledRequestsEnabled,
-           Rules:Rules[*].{
-             Name:Name,
-             Priority:Priority,
-             Action:keys(Action || `{}`)[0],
-             OverrideAction:keys(OverrideAction || `{}`)[0],
-             ManagedRuleGroup:Statement.ManagedRuleGroupStatement.{VendorName:VendorName,Name:Name,Version:Version},
-             RuleGroupArn:Statement.RuleGroupReferenceStatement.ARN,
-             RateLimit:Statement.RateBasedStatement.Limit
-           }
-         }' --output json > "$_TMP/one.json" 2>/dev/null \
+         --query "$_WEB_ACL_QUERY" --output json > "$_TMP/one.json" 2>/dev/null \
        && jq --slurpfile r "$_TMP/one.json" '. + [$r[0]]' "$_TMP/acls.json" > "$_TMP/new"; then
         mv "$_TMP/new" "$_TMP/acls.json"
     else
@@ -93,7 +111,8 @@ while IFS=$'\t' read -r acl_name acl_id acl_arn; do
         jq --arg n "$acl_name" --arg i "$acl_id" --arg a "$acl_arn" \
             '. + [{Name: $n, Id: $i, ARN: $a, Description: null, DefaultAction: null,
                    ManagedByFirewallManager: null, Capacity: null, CloudWatchMetricsEnabled: null,
-                   SampledRequestsEnabled: null, Rules: null}]' "$_TMP/acls.json" > "$_TMP/new" \
+                   SampledRequestsEnabled: null, PreProcessFirewallManagerRuleGroups: null, Rules: null,
+                   PostProcessFirewallManagerRuleGroups: null}]' "$_TMP/acls.json" > "$_TMP/new" \
             && mv "$_TMP/new" "$_TMP/acls.json"
     fi
 done < <(jq -r '[.[] | select(. != null)] | unique_by(.ARN) | .[] | [.Name, .Id, .ARN] | @tsv' "$_TMP/assoc.json")
