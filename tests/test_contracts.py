@@ -241,7 +241,6 @@ TEXT_FORMAT_PENDING = (
     "aws/athena_encryption_status",
     "aws/auto_scaling_high_availability",
     "aws/backup_recovery_high_availability",
-    "aws/backup_validation",
     "aws/block_storage_encryption_status",
     "aws/cloudformation_drift",
     "aws/cloudfront_distribution_security",

@@ -136,6 +136,21 @@ schemas and the `paramify` CLI — not the internal code.
   makes one `get-resource-policy` call for each secret, so its timeout is now 1800 seconds. It needs
   `secretsmanager:GetResourcePolicy`, which `SecurityAudit` and `ReadOnlyAccess` have. It never reads a secret value.
   Secrets scheduled for deletion stay out, as before. Existing fields are unchanged.
+- **`aws_backup_validation` 0.3.0 adds backup plans, restore tests and job history.** `backup_plans` shows each rule's
+  schedule, target vault, retention, copies and continuous backup flag, and the resources and tag conditions each plan
+  selects. `restore_testing_plans` shows each plan's schedule, recovery point selection, resource types and validation
+  windows. `restore_jobs` shows each restore's status, validation status, duration in seconds and the restore testing
+  plan that started it. `unsuccessful_backup_jobs` shows failed, aborted, expired and partial jobs with their status
+  message. The new `lookback_days` setting (`BACKUP_JOB_LOOKBACK_DAYS`, default 30, 1 to 365) sets the job window, and
+  `metadata` records it. AWS Backup lists backup jobs of the last 30 days only, so a larger value applies to restore
+  jobs alone. A section that can't be read is `null` and fails the run; `metadata.partial_failure` and
+  `metadata.api_failures` name the call. Existing fields are unchanged. **The fetcher needs new permissions:**
+  `ReadOnlyAccess` has them, but `SecurityAudit` lacks `backup:ListRestoreJobs`, `backup:ListRestoreTestingPlans`,
+  `backup:GetRestoreTestingPlan` and `backup:ListRestoreTestingSelections`. `restore_testing_status` is `read`,
+  `not_available` or `read_failed`, and `restore_testing_error` keeps the AWS error text. AWS doesn't offer restore
+  testing in GovCloud, so there an error from `list-restore-testing-plans`, access denied included, reads as
+  `not_available` and doesn't fail the run. Throttling, bad credentials, network errors and temporary AWS faults still do. Restore jobs are
+  a separate feature and stay a required read in every partition.
 - **`okta_passwordless_authentication` 0.3.0 reads active users' factors with a small worker pool.** Up to
   `factor_read_workers` reads run at once (default 4, 1 to 16; `OKTA_FACTOR_READ_WORKERS` when run directly), so a
   large tenant can finish inside the factor read budget. The reads share one rate limiter. A 429 still gets one retry
