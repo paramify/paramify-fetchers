@@ -641,6 +641,28 @@ def list_repos(client: GitHubClient, org: dict, allowlist: List[str], include_ar
 
 # --- reads shared by several fetchers -----------------------------------------
 
+def explicit_repos(client: GitHubClient, login: str, allowlist: List[str],
+                   include_archived: bool) -> Optional[List[dict]]:
+    """Read the exact named repositories without discovering the organization."""
+    repos = []
+    for name in dict.fromkeys(name.lower() for name in allowlist):
+        path = f"repos/{login}/{name}"
+        repo = client.get(path)
+        if repo is None:
+            return None
+        if (not isinstance(repo, dict) or str(repo.get("full_name", "")).lower() != f"{login}/{name}".lower()
+                or str(repo.get("name", "")).lower() != name):
+            client.fail(f"GET {path}", "RepositoryIdentityMismatch",
+                        "response did not identify the requested repository", "bad_config")
+            return None
+        if include_archived or not repo.get("archived"):
+            repos.append(repo)
+    if not repos:
+        client.fail("repositories", "NoActiveRepositories",
+                    "all listed repositories are archived; set include_archived to read them", "bad_config")
+        return None
+    return sorted(repos, key=lambda repo: repo["name"].lower())
+
 WORKFLOW_FILES = ('object(expression: "HEAD:.github/workflows") { ... on Tree { entries { name type '
                   'object { ... on Blob { text isBinary isTruncated } } } } }')
 
@@ -738,7 +760,17 @@ def run(name: str, collect: Callable[[GitHubClient, dict, List[dict], Dict[str, 
                                                     ("include_archived", archived_set and not target["include_archived"]))
                            if narrows]
         target = {**target, "repositories": [], "exclude_repositories": [], "include_archived": True}
+    repository_only = settings.get("repository_only") is True
+    if repository_only and (not target["repositories"] or not re.fullmatch(r"[A-Za-z0-9-]+", target["org"])
+                            or any(not re.fullmatch(r"[A-Za-z0-9_.-]+", name) or name in {".", ".."}
+                                   for name in target["repositories"])):
+        report_failure("repository_only needs explicit repository names (without owner prefixes) and an org login",
+                       "bad_config")
+        return 1
     client = GitHubClient(target["api_url"], target["token"])
+    if repository_only:
+        # GitHub redirects renamed and transferred repositories. Keep the explicit list authoritative.
+        client.session.max_redirects = 0
     client.repositories_filter = [name.lower() for name in target["repositories"]]
     client.exclude_repositories = [name.lower() for name in target["exclude_repositories"]]
     result: Dict[str, Any] = {}
@@ -746,9 +778,13 @@ def run(name: str, collect: Callable[[GitHubClient, dict, List[dict], Dict[str, 
     # Filled by list_repos; null until the repository list is read, so an unread list never looks like "none excluded".
     excluded: Dict[str, Any] = {"repositories_excluded": None, "exclude_repositories_unmatched": None}
     try:
-        org = client.get(f"orgs/{target['org']}") or {}
-        repos = list_repos(client, org, target["repositories"], target["include_archived"],
-                           target["exclude_repositories"], excluded) if org else None
+        if repository_only:
+            org = {"login": target["org"]}
+            repos = explicit_repos(client, org["login"], target["repositories"], target["include_archived"])
+        else:
+            org = client.get(f"orgs/{target['org']}") or {}
+            repos = list_repos(client, org, target["repositories"], target["include_archived"],
+                               target["exclude_repositories"], excluded) if org else None
         if repos is not None:
             result = collect(client, org, repos, settings) or {}
     except Exception as exc:  # noqa: BLE001 - an unexpected response must still leave evidence and a reason
