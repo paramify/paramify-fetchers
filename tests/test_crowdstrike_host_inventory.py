@@ -182,6 +182,47 @@ def test_an_empty_estate_is_not_sent(falcon_fake) -> None:
     assert inventory.check(payload, code)["complete"] is False
 
 
+# Any FQL expression must reach Falcon unchanged: each operator, and / or, groups, dates.
+HOST_FILTERS = [
+    "platform_name:!'Windows'",
+    "machine_domain:['CORP.example.com','corp.example.com']",
+    "hostname:*'*sql*'",
+    "last_seen:>='2026-12-01T00:00:00Z'",
+    "(platform_name:'Windows'+product_type_desc:'Server'),(platform_name:'Linux')",
+]
+
+
+@pytest.mark.parametrize("configured, sent", [*((f, f) for f in HOST_FILTERS), (None, None), ("  ", None)])
+@pytest.mark.parametrize("fetcher", ["host_inventory", "hosts"])
+def test_host_filter_is_sent_on_every_page(falcon_fake, devices, monkeypatch, fetcher, configured, sent) -> None:
+    """A filter missing from one page would let hosts outside it into the evidence."""
+    monkeypatch.delenv("CROWDSTRIKE_HOST_FILTER", raising=False)
+    if configured is not None:
+        monkeypatch.setenv("CROWDSTRIKE_HOST_FILTER", configured)
+    _serve(falcon_fake, devices)
+    mod = falcon_fake.load_fetcher(fetcher)
+    if fetcher == "hosts":
+        payload = mod.collect()
+    else:
+        assert mod.main() == 0
+        payload = json.loads((falcon_fake.output_dir / mod.OUTPUT_FILE).read_text())
+        assert inventory.check(payload, 0)["complete"] is True
+
+    scroll_calls = [c for c in falcon_fake.calls if c[1] == SCROLL]
+    assert [c[2].get("filter") for c in scroll_calls] == [sent, sent]
+    assert payload["filter"] == sent
+
+
+def test_a_rejected_filter_withholds_every_record(falcon_fake, devices, monkeypatch) -> None:
+    monkeypatch.setenv("CROWDSTRIKE_HOST_FILTER", "not_a_field:'x'")
+    _serve(falcon_fake, devices)
+    falcon_fake.route(SCROLL, lambda _p, _b: (400, falcon_fake.envelope(
+        [], errors=[{"code": 400, "message": "Invalid filter expression supplied"}])))
+    code, payload = _run(falcon_fake)
+    _assert_withheld(code, payload)
+    assert payload["filter"] == "not_a_field:'x'"
+
+
 def test_the_id_is_written_in_lowercase(falcon_fake, devices) -> None:
     """The Spotlight report writes aid through the same host_id(), so the two always match."""
     mod = falcon_fake.load_fetcher("host_inventory")

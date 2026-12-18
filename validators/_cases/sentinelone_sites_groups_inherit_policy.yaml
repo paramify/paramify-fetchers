@@ -1,0 +1,23 @@
+validator: sentinelone_sites_groups_inherit_policy
+cases:
+  - name: all_groups_inherit_policy
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"total_groups":2,"groups_inheriting_policy":2,"groups_overriding_policy":0}}}'
+  - name: one_group_overrides_policy
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"total_groups":2,"groups_inheriting_policy":1,"groups_overriding_policy":1}}}'
+  - name: zero_groups_empty_population
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"total_groups":0,"groups_inheriting_policy":0}}}'
+  - name: key_renamed_upstream
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"total_groups":2,"groups_inherited":2}}}'
+  - name: null_counts_failed_read
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"total_groups":null,"groups_inheriting_policy":null}}}'
+  - name: scaled_10x_compliant
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"total_groups":20,"groups_inheriting_policy":20}}}'
+  - name: scaled_10x_one_override
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"total_groups":20,"groups_inheriting_policy":19}}}'
