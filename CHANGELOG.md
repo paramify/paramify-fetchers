@@ -142,6 +142,15 @@ schemas and the `paramify` CLI — not the internal code.
   heading. This adds 2 to 4 calls for each merge request, and `collect_change_records: false`
   turns them off. A failed read gives `null`, an entry in `metadata.api_failures` and exit 1, and the other evidence is
   still written. All calls now wait for `Retry-After` on a 429.
+- **`gitlab_project_summary` 0.2.0 records which build inputs are pinned.** The new `pinned_inputs` has the image, tag
+  and digest of each image in a FROM line, `COPY --from` or `RUN --mount=...,from=`, the dependency lock files by
+  ecosystem with the manifests that have none beside them, and for each Terraform directory its `required_version`,
+  `required_providers` and whether `.terraform.lock.hcl` exists. A reference to a build stage is not counted as an
+  image. `resolved_from_arg_default` marks an image that comes from an ARG default, which `--build-arg` can replace. Only
+  a full `sha256`, `sha384` or `sha512` digest pins an image. `Dockerfile-dev` and `Dockerfile_prod` are read too, and
+  files in `vendor` are ignored like `node_modules`. A 429 answer on the file list now waits and tries again. No other file content is kept. The fetcher reads at most 200 files (`max_content_files`; `0` turns this off) of
+  at most 512 KiB, and records when a limit was reached. A failed read gives `null`, an entry in `metadata.api_failures`
+  and exit 1, and the other evidence is still written. Existing fields are unchanged.
 
 ### Changed
 
