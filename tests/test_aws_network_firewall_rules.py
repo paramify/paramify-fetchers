@@ -147,6 +147,8 @@ GOV = "arn:aws-us-gov:network-firewall:us-gov-west-1"
 FW2, POLICY2 = f"{GOV}:111111111111:firewall/example", f"{GOV}:111111111111:firewall-policy/example"
 MANAGED = f"{GOV}:aws-managed:stateful-rulegroup/ThreatSignaturesExampleStrictOrder"
 DENIED = "An error occurred (AccessDeniedException) when calling the DescribeRuleGroup operation: not authorized"
+INVALID = ("An error occurred (InvalidRequestException) when calling the DescribeRuleGroup operation: "
+           "AWS managed rule groups are not supported")
 
 
 def _own(name: str, kind: str = "stateful") -> str:
@@ -167,11 +169,16 @@ def _rules(groups: dict[str, dict], policy: dict | None = None, override: dict[s
     for n, (arn, group) in enumerate(groups.items(), 1):
         kind = "Stateless" if ":stateless-rulegroup/" in arn else "Stateful"
         refs[kind].append({"ResourceArn": arn, "Priority": n, **(override or {}).get(arn, {})})
+        if "metadata" in group:
+            # AWS rejects describe-rule-group for an AWS-managed group.
+            rules.append({"match": ["describe-rule-group-metadata", arn], **group["metadata"]})
+            rules.append({"match": ["describe-rule-group ", arn], "error": INVALID})
+            continue
         if "error" in group:
-            rules.append({"match": ["describe-rule-group", arn], "error": group["error"]})
+            rules.append({"match": ["describe-rule-group ", arn], "error": group["error"]})
             continue
         extra = {k: v for k, v in group.items() if k not in ("source", "response")}
-        rules.append({"match": ["describe-rule-group", arn], "body": {
+        rules.append({"match": ["describe-rule-group ", arn], "body": {
             "RuleGroupResponse": {"RuleGroupArn": arn, "RuleGroupName": arn.rsplit("/", 1)[1],
                                   "Type": kind.upper(), "Capacity": 100, **group.get("response", {})},
             "RuleGroup": {"RulesSource": group["source"], **extra}}})
@@ -226,7 +233,7 @@ def test_customer_rules_are_kept_with_their_actions(tmp_path):
     assert policy["PolicyVariables"] == policy_variables
     edge, inbound, egress, suricata = policy["RuleGroups"]
     assert {g["RulesCollected"] for g in policy["RuleGroups"]} == {"all"}
-    assert not any(g["ManagedRuleGroup"] for g in policy["RuleGroups"])
+    assert [g["Managed"] for g in policy["RuleGroups"]] == [False] * 4
 
     assert (edge["StatelessRules"], edge["StatelessCustomActions"]) == (stateless, custom)
     assert edge["StatefulRuleActionCounts"] is None
@@ -246,30 +253,78 @@ def test_customer_rules_are_kept_with_their_actions(tmp_path):
     assert suricata["SourceRuleGroupArn"] == MANAGED
 
 
-def test_managed_group_keeps_counts_and_its_override(tmp_path):
-    text = "\n".join(f'{a} tcp any any -> any any (msg:"example"; sid:{i};)'
-                     for i, a in enumerate(["drop"] * 3 + ["alert", "reject"], 1))
-    hidden = MANAGED.replace("ThreatSignaturesExample", "Hidden")
-    seller = f"{GOV}:111111111111:stateful-domain-rulegroup/seller"
+def _metadata(arn: str) -> dict:
+    return {"body": {"RuleGroupArn": arn, "RuleGroupName": arn.rsplit("/", 1)[1], "Type": "STATEFUL",
+                     "Capacity": 15000, "StatefulRuleOptions": {"RuleOrder": "STRICT_ORDER"},
+                     "VendorName": "AWS"}}
+
+
+def test_aws_managed_group_is_read_from_its_metadata(tmp_path):
+    hidden = _own("hidden")
+    domain = f"{GOV}:111111111111:stateful-domain-rulegroup/example"
     run = run_fetcher("network_firewall_rules", tmp_path, _rules(
-        {MANAGED: {"source": {"RulesString": text}}, hidden: {"source": {}},
-         seller: {"source": {"RulesSourceList": {"Targets": ["a.example"], "TargetTypes": ["TLS_SNI"],
+        {MANAGED: {"metadata": _metadata(MANAGED)}, hidden: {"source": {}},
+         domain: {"source": {"RulesSourceList": {"Targets": ["a.example"], "TargetTypes": ["TLS_SNI"],
                                                  "GeneratedRulesType": "DENYLIST"}}}},
         override={MANAGED: {"Override": {"Action": "DROP_TO_ALERT"}}}))
     assert run.proc.returncode == 0, run.proc.stderr
 
     policy = _policy(run)
     threat, not_exposed, domains = policy["RuleGroups"]
-    assert all(g["ManagedRuleGroup"] for g in policy["RuleGroups"])
-    assert threat["StatefulRuleActionCounts"] == _counts(DROP=3, ALERT=1, REJECT=1)
-    assert threat["RulesCollected"] == "counts-only" and threat["SuricataRules"] is None
-    # The override sits beside the counts it changes, and on the policy's reference.
+    assert [g["Managed"] for g in policy["RuleGroups"]] == [True, False, False]
+    # The metadata has no rules, so the counts are not known.
+    assert threat["RulesCollected"] == "metadata-only"
+    assert (threat["StatefulRuleCount"], threat["StatelessRuleCount"], threat["StatefulRuleActionCounts"]) == (None, None, None)
+    assert threat["SuricataRules"] is None and threat["Capacity"] == 15000 and threat["RuleOrder"] == "STRICT_ORDER"
+    # The override sits beside the group it changes, and on the policy's reference.
     assert threat["OverrideAction"] == "DROP_TO_ALERT"
     assert [r["OverrideAction"] for r in policy["StatefulRuleGroupReferences"]] == ["DROP_TO_ALERT", None, None]
-    # No rules in the answer is not a group with no rules.
+    assert all(r["RuleGroupRead"] for r in policy["StatefulRuleGroupReferences"])
+    # No rules source in the answer is not a group with no rules.
     assert not_exposed["RulesCollected"] == "not-exposed"
+    assert (not_exposed["StatefulRuleCount"], not_exposed["StatelessRuleCount"]) == (None, None)
     assert not_exposed["StatefulRuleActionCounts"] is None
-    assert domains["StatefulRuleActionCounts"] == _counts(DROP=1) and domains["DomainList"] is None
+    # A domain-list group in a customer account is a customer group: its rules are kept.
+    assert domains["RulesCollected"] == "all"
+    assert domains["StatefulRuleActionCounts"] == _counts(DROP=1) and domains["DomainList"]["Targets"] == ["a.example"]
+
+
+def test_an_aws_managed_group_that_aws_answers_keeps_its_counts(tmp_path):
+    text = "\n".join(f'{a} tcp any any -> any any (msg:"example"; sid:{i};)'
+                     for i, a in enumerate(["drop"] * 3 + ["alert", "reject"], 1))
+    run = run_fetcher("network_firewall_rules", tmp_path, _rules({MANAGED: {"source": {"RulesString": text}}}))
+    assert run.proc.returncode == 0, run.proc.stderr
+    assert not run.called("describe-rule-group-metadata")
+    (threat,) = _policy(run)["RuleGroups"]
+    assert threat["Managed"] is True and threat["RulesCollected"] == "counts-only"
+    assert threat["StatefulRuleCount"] == 5 and threat["SuricataRules"] is None
+    assert threat["StatefulRuleActionCounts"] == _counts(DROP=3, ALERT=1, REJECT=1)
+
+
+def test_a_denied_aws_managed_group_is_not_read_from_its_metadata(tmp_path):
+    run = run_fetcher("network_firewall_rules", tmp_path, _rules({MANAGED: {"error": DENIED}}))
+    assert run.proc.returncode == 1
+    assert not run.called("describe-rule-group-metadata")
+    assert [r["RuleGroupRead"] for r in _policy(run)["StatefulRuleGroupReferences"]] == [False]
+
+
+def test_a_stateless_group_has_no_stateful_rules(tmp_path):
+    run = run_fetcher("network_firewall_rules", tmp_path, _rules({
+        _own("edge", "stateless"): {"source": {"StatelessRulesAndCustomActions": {"StatelessRules": []}}}}))
+    assert run.proc.returncode == 0, run.proc.stderr
+    (group,) = _policy(run)["RuleGroups"]
+    assert (group["StatefulRuleCount"], group["StatelessRuleCount"], group["RulesCollected"]) == (0, 0, "all")
+
+
+def test_an_unread_managed_group_is_named_and_fails_the_run(tmp_path):
+    run = run_fetcher("network_firewall_rules", tmp_path, _rules(
+        {MANAGED: {"metadata": {"error": DENIED.replace("DescribeRuleGroup", "DescribeRuleGroupMetadata")}},
+         _own("ok"): {"source": {"StatefulRules": []}}}))
+    assert run.proc.returncode == 1
+    assert "describe-rule-group-metadata" in run.status["error"]
+    policy = _policy(run)
+    assert [r["RuleGroupRead"] for r in policy["StatefulRuleGroupReferences"]] == [False, True]
+    assert [g["RuleGroupName"] for g in policy["RuleGroups"]] == ["ok"]
 
 
 def test_a_large_rule_group_is_cut_and_says_so(tmp_path):
@@ -356,7 +411,24 @@ def test_firewall_endpoints_tie_a_route_to_the_firewall(tmp_path, answer, expect
     assert run.proc.returncode == 0, run.proc.stderr
     (firewall,) = run.evidence["results"]
     assert firewall["FirewallEndpoints"] == expected
+    assert firewall["FirewallEndpointsReason"] == (None if expected is not None else "no-firewall-status")
+    assert (firewall["TransitGatewayId"], firewall["TransitGatewayAttachment"]) == (None, None)
     assert firewall["VpcId"] == "vpc-1"
+
+
+def test_a_transit_gateway_firewall_records_its_attachment(tmp_path):
+    rules = _rules({})
+    rules[2]["body"]["Firewall"] |= {"TransitGatewayId": "tgw-0example", "VpcId": None, "SubnetMappings": []}
+    rules[2]["body"]["FirewallStatus"] = {"Status": "READY", "TransitGatewayAttachmentSyncState": {
+        "AttachmentId": "tgw-attach-0example", "TransitGatewayAttachmentStatus": "READY", "StatusMessage": ""}}
+    run = run_fetcher("network_firewall_rules", tmp_path, rules)
+    assert run.proc.returncode == 0, run.proc.stderr
+    (firewall,) = run.evidence["results"]
+    # No SyncStates is not "no endpoints yet": the traffic goes through the attachment.
+    assert firewall["FirewallEndpoints"] is None
+    assert firewall["FirewallEndpointsReason"] == "transit-gateway-attachment"
+    assert firewall["TransitGatewayId"] == "tgw-0example"
+    assert firewall["TransitGatewayAttachment"] == {"AttachmentId": "tgw-attach-0example", "Status": "READY"}
 
 
 def test_an_unread_firewall_fails_the_run_and_keeps_the_others(tmp_path):

@@ -80,9 +80,17 @@ else
         fi
 
         # FirewallEndpoints ties a route to this firewall: the route's target is
-        # one of these endpoint IDs. [] means no endpoints yet, null that the
-        # answer had no FirewallStatus to read them from.
-        fw_data=$(echo "$firewall" | jq '{
+        # one of these endpoint IDs. [] means no endpoints yet. null means the
+        # endpoints are not in the answer, and FirewallEndpointsReason says why:
+        #   no-firewall-status         -- the answer had no FirewallStatus;
+        #   transit-gateway-attachment -- the firewall is attached to a transit
+        #                                 gateway, so it has no SyncStates. Its
+        #                                 attachment is in TransitGatewayAttachment.
+        fw_data=$(echo "$firewall" | jq '
+            (if .FirewallStatus == null then "no-firewall-status"
+             elif .FirewallStatus.SyncStates == null and .Firewall.TransitGatewayId != null then "transit-gateway-attachment"
+             else null end) as $endpoints_reason
+            | {
             "FirewallArn": .Firewall.FirewallArn,
             "FirewallName": .Firewall.FirewallName,
             "VpcId": .Firewall.VpcId,
@@ -90,12 +98,18 @@ else
             "DeleteProtection": (.Firewall.DeleteProtection // false),
             "SubnetMappings": [.Firewall.SubnetMappings[]? | {"SubnetId": .SubnetId, "IPAddressType": (.IPAddressType // "IPV4")}],
             "FirewallPolicy": {},
-            "FirewallEndpoints": (if .FirewallStatus == null then null else
+            "FirewallEndpoints": (if $endpoints_reason != null then null else
                 [.FirewallStatus.SyncStates // {} | to_entries[] | select(.value.Attachment != null) | {
                     "AvailabilityZone": .key,
                     "EndpointId": .value.Attachment.EndpointId,
                     "SubnetId": .value.Attachment.SubnetId,
-                    "Status": .value.Attachment.Status}] end)
+                    "Status": .value.Attachment.Status}] end),
+            "FirewallEndpointsReason": $endpoints_reason,
+            "TransitGatewayId": .Firewall.TransitGatewayId,
+            "TransitGatewayAttachment": (.FirewallStatus.TransitGatewayAttachmentSyncState
+                | if . == null then null else {
+                    "AttachmentId": .AttachmentId,
+                    "Status": .TransitGatewayAttachmentStatus} end)
         }')
 
         policy_arn=$(echo "$firewall" | jq -r '.Firewall.FirewallPolicyArn // empty')
@@ -111,8 +125,54 @@ else
 
                 rg_arns=$(jq -r '[.FirewallPolicy.StatelessRuleGroupReferences[]?.ResourceArn, .FirewallPolicy.StatefulRuleGroupReferences[]?.ResourceArn] | .[]' "$_WORK/policy.json")
                 for rg_arn in $rg_arns; do
-                    aws network-firewall describe-rule-group --rule-group-arn "$rg_arn" --output json > "$_WORK/rule_group.json" 2>/dev/null
+                    # A group is AWS-managed when its ARN has "aws-managed" in place
+                    # of an account ID. AWS answers describe-rule-group for some of
+                    # these groups and rejects it for others with
+                    # InvalidRequestException. For a rejected group the metadata is
+                    # read instead. The metadata has no rules, so the counts are not
+                    # known (RulesCollected metadata-only).
+                    managed=false
+                    [[ "$rg_arn" == *:aws-managed:* ]] && managed=true
+                    aws network-firewall describe-rule-group --rule-group-arn "$rg_arn" --output json > "$_WORK/rule_group.json" 2>"$_WORK/rule_group.err"
                     rg_exit=$?
+                    if [ $rg_exit -ne 0 ] && [ "$managed" = true ] && grep -q 'InvalidRequestException' "$_WORK/rule_group.err"; then
+                        aws network-firewall describe-rule-group-metadata --rule-group-arn "$rg_arn" --output json > "$_WORK/rule_group.json" 2>/dev/null
+                        if [ $? -ne 0 ]; then
+                            echo "aws network-firewall describe-rule-group-metadata ($rg_arn) failed" >> "$_FAILURE_LOG"
+                            continue
+                        fi
+                        jq -c --arg arn "$rg_arn" --slurpfile policy "$_WORK/policy.json" '{
+                            "RuleGroupArn": .RuleGroupArn,
+                            "RuleGroupName": .RuleGroupName,
+                            "Type": .Type,
+                            "Capacity": .Capacity,
+                            "StatefulRuleCount": null,
+                            "StatelessRuleCount": null,
+                            "StatefulRuleSource": null,
+                            "Managed": true,
+                            "SourceRuleGroupArn": null,
+                            "OverrideAction": ([$policy[0].FirewallPolicy.StatefulRuleGroupReferences[]?
+                                                | select(.ResourceArn == $arn) | .Override.Action][0]),
+                            "RuleOrder": .StatefulRuleOptions.RuleOrder,
+                            "RulesCollected": "metadata-only",
+                            "StatefulRuleActionCounts": null,
+                            "StatelessRules": null,
+                            "StatelessCustomActions": null,
+                            "StatefulRules": null,
+                            "DomainList": null,
+                            "SuricataRules": null,
+                            "SuricataRulesOmitted": null,
+                            "RuleVariables": null,
+                            "ReferenceSets": null
+                        }' "$_WORK/rule_group.json" > "$_WORK/rule_group_out.json"
+                        if [ $? -ne 0 ]; then
+                            echo "could not read the describe-rule-group-metadata answer for $rg_arn" >> "$_FAILURE_LOG"
+                            continue
+                        fi
+                        cat "$_WORK/rule_group_out.json" >> "$_WORK/rule_groups.jsonl"
+                        printf '%s\n' "$rg_arn" >> "$_WORK/rule_groups_read"
+                        continue
+                    fi
                     if [ $rg_exit -ne 0 ]; then
                         echo "aws network-firewall describe-rule-group ($rg_arn) failed" >> "$_FAILURE_LOG"
                         continue
@@ -136,14 +196,16 @@ else
                     #   truncated   -- Suricata text over SURICATA_TEXT_LIMIT.
                     #                  Pass rules are kept first, because they
                     #                  are the allowed paths;
-                    #   counts-only -- a managed group. Its rules belong to AWS
-                    #                  or a seller, change without notice and
-                    #                  can number thousands, so only the count
-                    #                  for each action is kept;
-                    #   not-exposed -- AWS returned no rules for the group, so
-                    #                  its StatefulRuleCount of 0 is not a fact
-                    #                  about the group.
-                    jq -c --arg arn "$rg_arn" --argjson limit "$SURICATA_TEXT_LIMIT" --slurpfile policy "$_WORK/policy.json" '
+                    #   counts-only -- an AWS-managed group that AWS answered. Its
+                    #                  rules belong to AWS, change without notice
+                    #                  and can number thousands, so only the
+                    #                  count for each action is kept;
+                    #   metadata-only -- an AWS-managed group that AWS rejected
+                    #                  (above): no rules and no counts;
+                    #   not-exposed -- AWS returned no rules source for the
+                    #                  group, so both counts are null (not
+                    #                  known), not 0.
+                    jq -c --arg arn "$rg_arn" --argjson managed "$managed" --argjson limit "$SURICATA_TEXT_LIMIT" --slurpfile policy "$_WORK/policy.json" '
                         (.RuleGroup.RulesSource // {}) as $src
                         | (if $src.StatefulRules != null then "StatefulRules"
                            elif $src.RulesString != null then "RulesString"
@@ -159,10 +221,6 @@ else
                         | [foreach (map(select(.action == "PASS")) + map(select(.action != "PASS")))[] as $r
                                (0; . + ($r.text | length); . as $used | $r + {kept: ($used <= $limit)})]
                         | sort_by(.i)) as $suricata
-                        # A managed group has an owner that is not an account ID
-                        # ("aws-managed"), or the resource type only sellers use.
-                        | ($arn | split(":") | (.[4] // "" | test("^[0-9]{12}$") | not)
-                           or (.[5] // "" | startswith("stateful-domain-rulegroup/"))) as $managed
                         | (if $kind == null and $src.StatelessRulesAndCustomActions == null then "not-exposed"
                            elif $managed then "counts-only"
                            elif ($suricata | all(.kept) | not) then "truncated"
@@ -177,13 +235,15 @@ else
                         "Type": .RuleGroupResponse.Type,
                         "Capacity": .RuleGroupResponse.Capacity,
                         "StatefulRuleCount": (
-                            if $kind == "StatefulRules" then ($src.StatefulRules | length)
+                            if $collected == "not-exposed" then null
+                            elif $kind == "StatefulRules" then ($src.StatefulRules | length)
                             elif $kind == "RulesString" then ($lines | length)
                             elif $kind == "RulesSourceList" then ($src.RulesSourceList.Targets // [] | length)
                             else 0 end),
-                        "StatelessRuleCount": ($src.StatelessRulesAndCustomActions.StatelessRules | length? // 0),
+                        "StatelessRuleCount": (if $collected == "not-exposed" then null
+                            else ($src.StatelessRulesAndCustomActions.StatelessRules | length? // 0) end),
                         "StatefulRuleSource": $kind,
-                        "ManagedRuleGroup": $managed,
+                        "Managed": $managed,
                         "SourceRuleGroupArn": .RuleGroupResponse.SourceMetadata.SourceArn,
                         "OverrideAction": ([$policy[0].FirewallPolicy.StatefulRuleGroupReferences[]?
                                             | select(.ResourceArn == $arn) | .Override.Action][0]),
