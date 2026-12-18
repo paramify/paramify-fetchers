@@ -190,8 +190,13 @@ def test_pod_identity_associations_get_their_roles(tmp_path):
     assert run.proc.returncode == 0, run.proc.stderr
     assert run.evidence["results"][0]["podIdentityRoles"] == [{
         "associationId": "a-example0000000001", "namespace": "payments", "serviceAccount": "api",
-        "roleArn": f"arn:aws-us-gov:iam::{ACCOUNT}:role/example-pod-role"}]
+        "roleArn": f"arn:aws-us-gov:iam::{ACCOUNT}:role/example-pod-role", "targetRoleArn": None,
+        "attachedPolicyArns": [f"arn:aws-us-gov:iam::{ACCOUNT}:policy/example-read"],
+        "inlinePolicyNames": ["example-inline"]}]
     assert run.summary["pod_identity_roles"] == 1
+    assert run.summary["pod_identity_target_roles"] == 0
+    # The policies of the pod-identity role are read by its name, once.
+    assert run.called("--role-name example-pod-role")
     assert run.summary["clusters"]["pod_identities"] == 1
 
 
@@ -248,8 +253,9 @@ def test_a_denied_association_read_leaves_its_role_null(tmp_path):
     assert run.proc.returncode == 1
     (row,) = run.evidence["results"][0]["podIdentityRoles"]
     assert row == {"associationId": "a-example0000000001", "namespace": "payments", "serviceAccount": "api",
-                   "roleArn": None}
+                   "roleArn": None, "targetRoleArn": None, "attachedPolicyArns": None, "inlinePolicyNames": None}
     assert run.summary["pod_identity_roles"] is None
+    assert run.summary["pod_identity_target_roles"] is None
 
 
 def test_an_unread_association_list_is_null_not_empty(tmp_path):
@@ -259,6 +265,8 @@ def test_an_unread_association_list_is_null_not_empty(tmp_path):
     assert run.proc.returncode == 1
     assert run.evidence["results"][0]["podIdentityRoles"] is None
     assert run.summary["pod_identity_roles"] is None
+    # The old count no longer reads 0 when the associations could not be read.
+    assert run.summary["clusters"]["pod_identities"] is None
 
 
 def test_an_unread_cluster_leaves_its_issuer_and_roles_null(tmp_path):
@@ -283,3 +291,110 @@ def test_an_unread_cluster_list_leaves_the_new_counts_null(tmp_path):
 def test_the_summary_matches_the_instructions(tmp_path, assert_summary_documented):
     run = run_fetcher(FETCHER, tmp_path, _rules())
     assert_summary_documented("aws/eks_least_privilege", run.summary)
+
+
+def _statement(host=ISSUER_HOST, condition=None):
+    statement = {"Effect": "Allow",
+                 "Principal": {"Federated": f"arn:aws-us-gov:iam::{ACCOUNT}:oidc-provider/{host}"},
+                 "Action": "sts:AssumeRoleWithWebIdentity"}
+    if condition is not None:
+        statement["Condition"] = condition
+    return statement
+
+
+def _policy(*statements):
+    return {"Version": "2012-10-17", "Statement": list(statements)}
+
+
+def test_a_negated_sub_condition_is_not_a_restriction(tmp_path):
+    """StringNotLike on sub trusts every service account outside the list, so it is no sub condition."""
+    roles = [
+        _role("example-not-kube-system", _policy(_statement(condition={
+            "StringNotLike": {f"{ISSUER_HOST}:sub": "system:serviceaccount:kube-system:*"},
+            "StringEquals": {f"{ISSUER_HOST}:aud": "sts.amazonaws.com"}}))),
+        _role("example-null-sub", _policy(_statement(condition={"Null": {f"{ISSUER_HOST}:sub": "false"}}))),
+    ]
+    run = run_fetcher(FETCHER, tmp_path, _rules(roles=roles))
+    assert run.proc.returncode == 0, run.proc.stderr
+    by_name = {r["roleName"]: r for r in run.evidence["results"][0]["irsaRoles"]}
+    for name in ("example-not-kube-system", "example-null-sub"):
+        assert by_name[name]["serviceAccounts"] == []
+        assert by_name[name]["subCondition"] is False
+        assert by_name[name]["serviceAccountWildcard"] is False
+    assert by_name["example-not-kube-system"]["audienceCondition"] is True
+    assert run.summary["irsa_roles_without_sub_condition"] == 2
+
+
+@pytest.mark.parametrize(("operator", "wildcard"), [
+    ("StringEquals", False),  # * is a literal character under StringEquals
+    ("ForAnyValue:StringEquals", False),
+    ("StringLikeIfExists", True),
+    ("ForAllValues:StringLike", True),
+])
+def test_positive_operators_with_qualifiers_restrict_and_only_stringlike_has_wildcards(tmp_path, operator, wildcard):
+    roles = [_role("example-qualified", _trust(sub="system:serviceaccount:payments:*", operator=operator))]
+    run = run_fetcher(FETCHER, tmp_path, _rules(roles=roles))
+    assert run.proc.returncode == 0, run.proc.stderr
+    (role,) = run.evidence["results"][0]["irsaRoles"]
+    assert role["serviceAccounts"] == ["system:serviceaccount:payments:*"]
+    assert role["subCondition"] is True
+    assert role["serviceAccountWildcard"] is wildcard
+
+
+def test_a_non_string_condition_value_does_not_stop_the_matching(tmp_path):
+    """A boolean under Null used to stop jq and drop every role after it, with exit 0."""
+    roles = [
+        _role("example-bool", _policy(_statement(condition={"Null": {f"{ISSUER_HOST}:sub": False}}))),
+        _role("example-irsa-api", _trust()),
+    ]
+    run = run_fetcher(FETCHER, tmp_path, _rules(roles=roles))
+    assert run.proc.returncode == 0, run.proc.stderr
+    names = sorted(r["roleName"] for r in run.evidence["results"][0]["irsaRoles"])
+    assert names == ["example-bool", "example-irsa-api"]
+
+
+def test_a_trust_policy_that_does_not_decode_leaves_the_roles_unread(tmp_path):
+    roles = [_role("example-irsa-api", _trust()), _role("example-garbled", "%7B%22Version%22%3A")]
+    run = run_fetcher(FETCHER, tmp_path, _rules(roles=roles))
+    assert run.proc.returncode == 1
+    assert run.evidence["results"][0]["irsaRoles"] is None
+    assert run.summary["irsa_roles"] is None
+    assert run.evidence["results"][0]["loggingConfig"] == LOGGING  # the old evidence is still written
+
+
+def test_a_cross_account_association_records_its_target_role(tmp_path):
+    target = "arn:aws-us-gov:iam::444455556666:role/example-target-admin"
+    associations = [{"associationId": "a-example0000000002", "namespace": "payments", "serviceAccount": "api",
+                     "roleArn": f"arn:aws-us-gov:iam::{ACCOUNT}:role/example-source-role",
+                     "targetRoleArn": target}]
+    run = run_fetcher(FETCHER, tmp_path, _rules(associations=associations))
+    assert run.proc.returncode == 0, run.proc.stderr
+    (row,) = run.evidence["results"][0]["podIdentityRoles"]
+    assert row["targetRoleArn"] == target
+    assert row["roleArn"].endswith(":role/example-source-role")
+    assert run.summary["pod_identity_roles"] == 1
+    assert run.summary["pod_identity_target_roles"] == 1
+    # The target role is in another account, so its policies are not read from here.
+    assert not run.called("--role-name example-target-admin")
+
+
+def test_a_pod_identity_role_in_another_account_has_no_policy_names(tmp_path):
+    associations = [{"associationId": "a-example0000000003", "namespace": "payments", "serviceAccount": "api",
+                     "roleArn": "arn:aws-us-gov:iam::444455556666:role/example-remote-role"}]
+    run = run_fetcher(FETCHER, tmp_path, _rules(associations=associations))
+    assert run.proc.returncode == 0, run.proc.stderr
+    (row,) = run.evidence["results"][0]["podIdentityRoles"]
+    assert row["attachedPolicyArns"] is None and row["inlinePolicyNames"] is None
+    assert not run.called("--role-name example-remote-role")
+
+
+def test_logging_counts_a_cluster_whose_enabled_entry_is_not_first(tmp_path):
+    logging = {"clusterLogging": [{"types": ["scheduler"], "enabled": False},
+                                  {"types": ["api", "audit"], "enabled": True}]}
+    rules = _rules()
+    for rule in rules:
+        if rule["match"][0] == "eks describe-cluster":
+            rule["body"]["cluster"]["logging"] = logging
+    run = run_fetcher(FETCHER, tmp_path, rules)
+    assert run.proc.returncode == 0, run.proc.stderr
+    assert run.summary["clusters"]["logging_enabled"] == 1

@@ -69,6 +69,7 @@ else
     total_clusters=0
     logging_enabled=0
     total_pod_identities=0
+    pod_list_failed=false
 
     while read -r cluster_name; do
         total_clusters=$((total_clusters + 1))
@@ -90,6 +91,7 @@ else
             echo "aws eks list-pod-identity-associations ($cluster_name) failed" >> "$_FAILURE_LOG"
             pod_identities='{"associations":[]}'
             echo "$cluster_name" >> "$_POD_UNREAD"
+            pod_list_failed=true
         else
             # The list does not return the role, so read each association.
             while read -r association_id; do
@@ -100,10 +102,11 @@ else
                     echo "aws eks describe-pod-identity-association ($cluster_name/$association_id) failed" >> "$_FAILURE_LOG"
                     printf '%s' "$pod_identities" | jq -c --arg c "$cluster_name" --arg id "$association_id" \
                         '.associations[] | select(.associationId == $id)
-                         | {cluster: $c, associationId, namespace, serviceAccount, roleArn: null}' >> "$_POD_ROLES"
+                         | {cluster: $c, associationId, namespace, serviceAccount, roleArn: null, targetRoleArn: null}' >> "$_POD_ROLES"
                 else
                     printf '%s' "$association" | jq -c --arg c "$cluster_name" \
-                        '.association | {cluster: $c, associationId, namespace, serviceAccount, roleArn: (.roleArn // null)}' >> "$_POD_ROLES"
+                        '.association | {cluster: $c, associationId, namespace, serviceAccount,
+                         roleArn: (.roleArn // null), targetRoleArn: (.targetRoleArn // null)}' >> "$_POD_ROLES"
                 fi
             done < <(printf '%s' "$pod_identities" | jq -r '.associations[]?.associationId // empty')
         fi
@@ -114,7 +117,8 @@ else
             addons='{"addons":[]}'
         fi
 
-        if echo "$logging_config" | jq -e '.clusterLogging[0].enabled == true' > /dev/null 2>&1; then
+        # EKS returns one entry for the enabled log types and one for the disabled types, in no fixed order.
+        if echo "$logging_config" | jq -e 'any(.clusterLogging[]?; .enabled == true)' > /dev/null 2>&1; then
             logging_enabled=$((logging_enabled + 1))
         fi
         pod_identity_count=$(echo "$pod_identities" | jq -r '.associations | length // 0')
@@ -131,8 +135,11 @@ else
 
     done < <(echo "$clusters" | jq -r '.[]')
 
+    # pod_identities is null when the association list of a cluster could not be read.
     jq --arg total "$total_clusters" --arg logging "$logging_enabled" --arg identities "$total_pod_identities" \
-       '.summary.clusters = {"total": ($total | tonumber), "logging_enabled": ($logging | tonumber), "pod_identities": ($identities | tonumber)}' \
+       --arg pod_failed "$pod_list_failed" \
+       '.summary.clusters = {"total": ($total | tonumber), "logging_enabled": ($logging | tonumber),
+                             "pod_identities": (if $pod_failed == "true" then null else ($identities | tonumber) end)}' \
        "$OUTPUT_JSON" > "$_FETCHER_TMP_JSON" && mv "$_FETCHER_TMP_JSON" "$OUTPUT_JSON"
 
     # --- Workload IAM roles (IRSA) ---------------------------------------------
@@ -170,6 +177,12 @@ else
                     trust: (.AssumeRolePolicyDocument
                         | if type == "string" then (. as $s | try fromjson catch ($s | urldecode | try fromjson catch null)) else . end)}
             ' "$_PAGE" >> "$_ROLES"
+            if [ $? -ne 0 ]; then
+                echo "aws iam list-roles: a page could not be parsed" >> "$_FAILURE_LOG"
+                roles_read=false
+                : > "$_ROLES"
+                break
+            fi
             next_token=$(jq -r '.NextToken // ""' "$_PAGE")
             if [ -z "$next_token" ] || [ "$next_token" = "$token" ]; then
                 break
@@ -177,50 +190,79 @@ else
             token="$next_token"
         done
 
+        # A trust policy that does not decode leaves the role unknown, so the role list is unread, not short.
+        if [ "$roles_read" = true ]; then
+            undecoded=$(jq -r 'select(.trust == null or (.trust | type) != "object") | .name' "$_ROLES" 2>/dev/null | head -5 | tr '\n' ' ')
+            if [ -n "$undecoded" ]; then
+                echo "aws iam list-roles: the trust policy of role(s) ${undecoded}could not be decoded" >> "$_FAILURE_LOG"
+                roles_read=false
+                : > "$_ROLES"
+            fi
+        fi
+
         # The roles whose trust policy names a cluster's OIDC provider as a federated
         # principal. The service accounts come from the <issuer>:sub condition values,
-        # as written, wildcards included.
+        # as written, wildcards included, and only under a positive string operator
+        # (StringEquals, StringEqualsIgnoreCase, StringLike, with ForAnyValue:,
+        # ForAllValues: or IfExists). A StringNot*, Null or Bool condition does not
+        # restrict the service account, so it counts as no sub condition. * and ? are
+        # wildcards only under StringLike.
         if [ "$roles_read" = true ]; then
-            jq -cn --slurpfile issuers "$_ISSUERS" '
+            if ! jq -cn --slurpfile issuers "$_ISSUERS" '
                 def as_list: if . == null then [] elif type == "array" then . else [.] end;
+                def base_op: sub("^(ForAnyValue|ForAllValues):"; "") | sub("IfExists$"; "");
+                def positive: base_op | IN("StringEquals", "StringEqualsIgnoreCase", "StringLike");
+                def key_values($key): [(.Condition // {}) | objects | to_entries[]
+                    | select(.key | positive) | (.key | base_op) as $op
+                    | .value | objects | to_entries[]
+                    | select(.key | ascii_downcase == ($key | ascii_downcase))
+                    | .value | as_list[] | strings | {op: $op, value: .}];
                 [inputs] as $roles
-                | $issuers[] | select(.issuer != null) | .cluster as $cluster
+                | $issuers[] | select(.issuer | type == "string") | .cluster as $cluster
                 | (.issuer | sub("^https://"; "")) as $path
                 | $roles[] | .name as $name | .arn as $arn
-                | [(.trust.Statement? | as_list)[]
+                | [(.trust | objects | .Statement | as_list)[] | objects
                     | select(.Effect == "Allow")
-                    | select(any((.Principal.Federated? | as_list)[]; endswith(":oidc-provider/" + $path)))] as $st
+                    | select(any((.Principal | if type == "object" then .Federated else null end | as_list)[] | strings;
+                                 endswith(":oidc-provider/" + $path)))] as $st
                 | select($st | length > 0)
-                | [$st[] | (.Condition // {}) | to_entries[] | .value | to_entries[]
-                    | select(.key == ($path + ":sub")) | .value | as_list[]] as $accounts
+                | [$st[] | key_values($path + ":sub")[]] as $subs
                 | {cluster: $cluster, roleName: $name, roleArn: $arn,
-                   serviceAccounts: ($accounts | unique),
-                   serviceAccountWildcard: any($accounts[]; test("[*?]")),
-                   subCondition: all($st[]; (.Condition // {}) | [.[] | keys[]] | index($path + ":sub") != null),
-                   audienceCondition: all($st[]; (.Condition // {}) | [.[] | keys[]] | index($path + ":aud") != null)}
-            ' "$_ROLES" > "$_MATCHES"
-
-            # Policy names and ARNs only, never the policy documents.
-            while read -r role_name; do
-                [ -n "$role_name" ] || continue
-                attached=$(aws iam list-attached-role-policies --role-name "$role_name" --output json 2>/dev/null)
-                if [ $? -ne 0 ]; then
-                    echo "aws iam list-attached-role-policies ($role_name) failed" >> "$_FAILURE_LOG"
-                    attached='null'
-                else
-                    attached=$(printf '%s' "$attached" | jq -c '[.AttachedPolicies[]?.PolicyArn]')
-                fi
-                inline=$(aws iam list-role-policies --role-name "$role_name" --output json 2>/dev/null)
-                if [ $? -ne 0 ]; then
-                    echo "aws iam list-role-policies ($role_name) failed" >> "$_FAILURE_LOG"
-                    inline='null'
-                else
-                    inline=$(printf '%s' "$inline" | jq -c '[.PolicyNames[]?]')
-                fi
-                jq -cn --arg n "$role_name" --argjson a "$attached" --argjson i "$inline" \
-                    '{roleName: $n, attachedPolicyArns: $a, inlinePolicyNames: $i}' >> "$_ROLE_POLICIES"
-            done < <(jq -r '.roleName' "$_MATCHES" | sort -u)
+                   serviceAccounts: ([$subs[].value] | unique),
+                   serviceAccountWildcard: any($subs[]; .op == "StringLike" and (.value | test("[*?]"))),
+                   subCondition: all($st[]; key_values($path + ":sub") | length > 0),
+                   audienceCondition: all($st[]; key_values($path + ":aud") | length > 0)}
+            ' "$_ROLES" > "$_MATCHES"; then
+                echo "matching the IAM role trust policies to the cluster OIDC providers failed" >> "$_FAILURE_LOG"
+                roles_read=false
+                : > "$_MATCHES"
+            fi
         fi
+
+        # Policy names and ARNs only, never the policy documents. Read for each IRSA role
+        # and for each pod-identity role in this account (the source role; a role in
+        # another account cannot be read from here).
+        while read -r role_name; do
+            [ -n "$role_name" ] || continue
+            attached=$(aws iam list-attached-role-policies --role-name "$role_name" --output json 2>/dev/null)
+            if [ $? -ne 0 ]; then
+                echo "aws iam list-attached-role-policies ($role_name) failed" >> "$_FAILURE_LOG"
+                attached='null'
+            else
+                attached=$(printf '%s' "$attached" | jq -c '[.AttachedPolicies[]?.PolicyArn]')
+            fi
+            inline=$(aws iam list-role-policies --role-name "$role_name" --output json 2>/dev/null)
+            if [ $? -ne 0 ]; then
+                echo "aws iam list-role-policies ($role_name) failed" >> "$_FAILURE_LOG"
+                inline='null'
+            else
+                inline=$(printf '%s' "$inline" | jq -c '[.PolicyNames[]?]')
+            fi
+            jq -cn --arg n "$role_name" --argjson a "$attached" --argjson i "$inline" \
+                '{roleName: $n, attachedPolicyArns: $a, inlinePolicyNames: $i}' >> "$_ROLE_POLICIES"
+        done < <({ jq -r '.roleName' "$_MATCHES"
+                   jq -r --arg acct "$ACCOUNT_ID" '.roleArn | strings | select(split(":")[4] == $acct) | split("/") | last' "$_POD_ROLES"
+                 } | sort -u)
     fi
 
     # Append the workload identity fields to each cluster, and their counts to the summary.
@@ -228,7 +270,7 @@ else
     jq --slurpfile issuers "$_ISSUERS" --slurpfile providers_doc "$_PROVIDERS" \
        --slurpfile matches "$_MATCHES" --slurpfile policies "$_ROLE_POLICIES" \
        --slurpfile pod_roles "$_POD_ROLES" --rawfile pod_unread "$_POD_UNREAD" \
-       --arg providers_read "$providers_read" --arg roles_read "$roles_read" '
+       --arg providers_read "$providers_read" --arg roles_read "$roles_read" --arg acct "$ACCOUNT_ID" '
         ($pod_unread | split("\n") | map(select(length > 0))) as $unread
         | ([$providers_doc[]?.OpenIDConnectProviderList[]?.Arn]) as $provider_arns
         | .results |= map(
@@ -250,7 +292,12 @@ else
                             // {attachedPolicyArns: null, inlinePolicyNames: null}) | del(.roleName))] end),
                 podIdentityRoles: (
                     if ($unread | index($c)) != null then null
-                    else [$pod_roles[] | select(.cluster == $c) | del(.cluster)] end)
+                    else [$pod_roles[] | select(.cluster == $c) | del(.cluster)
+                        | . + (if (.roleArn | type) == "string" and (.roleArn | split(":")[4]) == $acct
+                               then (.roleArn | split("/") | last) as $n
+                                   | ([$policies[] | select(.roleName == $n)] | .[0]
+                                      // {attachedPolicyArns: null, inlinePolicyNames: null}) | del(.roleName)
+                               else {attachedPolicyArns: null, inlinePolicyNames: null} end)] end)
               })
         | .results as $r
         | .summary += {
@@ -268,7 +315,10 @@ else
                 else [$r[].irsaRoles[] | select(.subCondition | not) | .roleArn] | unique | length end),
             pod_identity_roles: (
                 if any($r[]; .podIdentityRoles == null) or any($r[].podIdentityRoles[]?; .roleArn == null) then null
-                else [$r[].podIdentityRoles[].roleArn] | unique | length end)
+                else [$r[].podIdentityRoles[].roleArn] | unique | length end),
+            pod_identity_target_roles: (
+                if any($r[]; .podIdentityRoles == null) or any($r[].podIdentityRoles[]?; .roleArn == null) then null
+                else [$r[].podIdentityRoles[].targetRoleArn | strings] | unique | length end)
           }
     ' "$OUTPUT_JSON" > "$_FETCHER_TMP_JSON" && mv "$_FETCHER_TMP_JSON" "$OUTPUT_JSON"
 fi
@@ -277,7 +327,7 @@ fi
 if [ $list_exit -ne 0 ]; then
     jq '.summary += {clusters_without_oidc_provider: null, irsa_roles: null,
         irsa_roles_with_wildcard_service_account: null, irsa_roles_without_sub_condition: null,
-        pod_identity_roles: null}' "$OUTPUT_JSON" > "$_FETCHER_TMP_JSON" && mv "$_FETCHER_TMP_JSON" "$OUTPUT_JSON"
+        pod_identity_roles: null, pod_identity_target_roles: null}' "$OUTPUT_JSON" > "$_FETCHER_TMP_JSON" && mv "$_FETCHER_TMP_JSON" "$OUTPUT_JSON"
 fi
 
 aws_finish

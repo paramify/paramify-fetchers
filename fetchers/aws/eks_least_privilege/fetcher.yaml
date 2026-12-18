@@ -44,26 +44,29 @@ evidence_set:
     - aws eks list-clusters — the EKS clusters in the region
     - aws eks describe-cluster (per cluster) — the logging settings and the OIDC issuer of the cluster
     - aws eks list-pod-identity-associations (per cluster) — the pod-identity associations of the cluster
-    - aws eks describe-pod-identity-association (per association) — the IAM role of the association
+    - aws eks describe-pod-identity-association (per association) — the IAM role of the association, and its target role when the association reaches a role in another account
     - aws eks list-addons (per cluster) — the add-ons installed on the cluster
     - aws iam list-open-id-connect-providers — the IAM OIDC providers, to find the provider for each cluster issuer
     - aws iam list-roles — every IAM role with its trust policy, page by page, to find the roles that trust a cluster provider
-    - aws iam list-attached-role-policies (per IRSA role) — the ARNs of the managed policies attached to the role
-    - aws iam list-role-policies (per IRSA role) — the names of the inline policies of the role
+    - aws iam list-attached-role-policies (per IRSA role and per pod-identity role in this account) — the ARNs of the managed policies attached to the role
+    - aws iam list-role-policies (per IRSA role and per pod-identity role in this account) — the names of the inline policies of the role
 
-    Output: aws_eks_least_privilege_<profile>_<region>.json — one record per cluster, and a summary. Each record has clusterName, loggingConfig, podIdentities and addons as AWS returns them. oidcIssuer is the OIDC issuer URL of the cluster. oidcProviderExists is true when IAM has an OIDC provider for that issuer. irsaRoles lists each IAM role whose trust policy allows that provider as a federated principal (IAM roles for service accounts, IRSA): roleName, roleArn, serviceAccounts (the values of the <issuer>:sub conditions, as written), serviceAccountWildcard (true when a value has * or ?), subCondition (false when a trust statement has no sub condition, so any service account in the cluster can get the role), audienceCondition (false when a trust statement has no aud condition), attachedPolicyArns and inlinePolicyNames. podIdentityRoles lists each pod-identity association with its namespace, service account and roleArn. The fetcher records policy names and ARNs only, never policy documents. A field that could not be read is null; an empty list means there is none.
+    Output: aws_eks_least_privilege_<profile>_<region>.json — one record per cluster and a summary. Each record has clusterName, loggingConfig, podIdentities and addons as AWS returns them, then oidcIssuer, oidcProviderExists, irsaRoles and podIdentityRoles, which the summary fields below describe. These fields come from trust policies and associations, so they show which service accounts may assume each role, not which pods run as those service accounts. The fetcher records policy names and ARNs only, never policy documents. A field that could not be read is null; an empty list means there is none.
 
     Summary fields:
 
     How many clusters are there, and what do they log?
     - clusters — Counts across the clusters in the region:
       - total (Number of EKS clusters)
-      - logging_enabled (Number of clusters whose first logging entry is enabled)
-      - pod_identities (Number of pod-identity associations)
+      - logging_enabled (Number of clusters with at least one log type enabled)
+      - pod_identities (Number of pod-identity associations; null if the associations of a cluster could not be read)
 
-    Which IAM roles can the workloads get?
-    - clusters_without_oidc_provider — Number of clusters with no IAM OIDC provider for their issuer, so no IRSA role works for them; null if the providers or a cluster could not be read
-    - irsa_roles — Number of different IAM roles that trust the OIDC provider of a cluster; null if the roles or a cluster could not be read
-    - irsa_roles_with_wildcard_service_account — Number of those roles whose sub condition uses * or ?; null if the roles or a cluster could not be read
-    - irsa_roles_without_sub_condition — Number of those roles with a trust statement that has no sub condition; null if the roles or a cluster could not be read
-    - pod_identity_roles — Number of different IAM roles that pod-identity associations give; null if an association could not be read
+    Which IAM roles can the workloads get through IRSA?
+    - clusters_without_oidc_provider — Number of clusters with no IAM OIDC provider for their issuer, so no IRSA role works for them. Each record has oidcIssuer (the issuer URL) and oidcProviderExists (true when IAM has a provider for it). Null if the providers or a cluster could not be read
+    - irsa_roles — Number of different IAM roles that trust the OIDC provider of a cluster. Each record lists them in irsaRoles with roleName, roleArn, serviceAccounts (the values of the <issuer>:sub conditions under StringEquals, StringEqualsIgnoreCase or StringLike, as written), attachedPolicyArns and inlinePolicyNames. Null if the roles or a cluster could not be read, or a trust policy could not be decoded
+    - irsa_roles_with_wildcard_service_account — Number of those roles with a StringLike sub value that has * or ?, so more than one service account may assume the role (serviceAccountWildcard in the record); null if the roles or a cluster could not be read
+    - irsa_roles_without_sub_condition — Number of those roles with a trust statement that has no positive sub condition, so any service account in the cluster may assume the role (subCondition false in the record). A StringNotEquals, StringNotLike, Null or Bool condition on sub does not count. audienceCondition in the record is false in the same way when a statement has no positive aud condition. Null if the roles or a cluster could not be read
+
+    Which IAM roles can the workloads get through EKS Pod Identity?
+    - pod_identity_roles — Number of different IAM roles that pod-identity associations give. Each record lists the associations in podIdentityRoles with associationId, namespace, serviceAccount, roleArn, targetRoleArn, attachedPolicyArns and inlinePolicyNames. The policy names are for roleArn, and only when that role is in this account; otherwise they are null. Null if an association could not be read
+    - pod_identity_target_roles — Number of different target roles in other accounts that pod-identity associations reach (targetRoleArn). The pod gets roleArn and then the target role, which holds the permissions in that account. Null if an association could not be read
