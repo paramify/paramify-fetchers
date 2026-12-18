@@ -1,0 +1,415 @@
+"""gitlab_merge_request_summary records each merge request's change record, and never reads a failed call as "none".
+
+FakeGitLab stands in for requests.get. Its answers copy the shapes in GitLab's API docs and source: an approval has
+`approved_at` from GitLab 18.4, `related_issues` answers 404 before 17.1, and an external tracker's issue has only an
+id and a title.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+from pathlib import Path
+from urllib.parse import unquote, urlparse
+
+import pytest
+import requests
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+FETCHER = REPO_ROOT / "fetchers" / "gitlab" / "merge_request_summary" / "fetcher.py"
+BASE = "https://gitlab.example.com"
+MRS = "example-group/app/merge_requests"
+MERGED = "2026-03-10T12:00:00.000Z"
+SECRET_PROSE = "unrelated prose that must not be kept"
+
+FULL = f"""# Change Request
+- [x] Emergency Change (add the justification below)
+
+## Summary
+{SECRET_PROSE}
+
+## Change Classification
+- [ ] C1: High impact
+- [x] C3: Low impact
+
+## Security Impact Analysis
+No new data flows.
+<!-- template help -->
+
+### Emergency Justification
+The service was down.
+"""
+EMPTY = """- [ ] Emergency Change
+
+## Change Classification
+- [ ] C1: High impact
+
+## Security Impact Analysis
+N/A
+"""
+HEADINGS = {
+    "GITLAB_MR_CLASSIFICATION_HEADING": "Change Classification",
+    "GITLAB_MR_IMPACT_ANALYSIS_HEADING": "Security Impact Analysis",
+    "GITLAB_MR_EMERGENCY_CHECKBOX": "Emergency Change",
+    "GITLAB_MR_EMERGENCY_JUSTIFICATION_HEADING": "Emergency Justification",
+}
+
+
+def _module():
+    spec = importlib.util.spec_from_file_location("gitlab_merge_request_summary_under_test", FETCHER)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+mrs = _module()
+
+
+class FakeGitLab:
+    """routes: path under /api/v4/projects/ -> a list (paged), a dict, (status, body[, headers]), or a list of
+    those wrapped in `Sequence`. An unknown path answers 404, as GitLab does."""
+
+    def __init__(self, routes):
+        self.routes, self.calls, self.sequences = routes, [], {}
+
+    def get(self, url, headers=None, params=None, timeout=None):
+        path = unquote(urlparse(url).path).split("/api/v4/projects/", 1)[1]
+        page, per_page = int((params or {}).get("page", 1)), int((params or {}).get("per_page", 20))
+        self.calls.append((path, page))
+        route = self.routes.get(path, (404, {"error": "404 Not Found"}))
+        if isinstance(route, Exception):
+            raise route
+        if isinstance(route, Sequence):
+            route = route.next()
+        status, body, extra = (*route, {})[:3] if isinstance(route, tuple) else (200, route, {})
+        if isinstance(body, list):
+            more = page * per_page < len(body)
+            extra = {"X-Next-Page": str(page + 1) if more else "", **extra}
+            body = body[(page - 1) * per_page: page * per_page]
+        response = requests.Response()
+        response.status_code, response._content = status, json.dumps(body).encode()
+        response.headers.update(extra)
+        return response
+
+    def count(self, suffix):
+        return sum(1 for path, _ in self.calls if path.endswith(suffix))
+
+
+class Sequence:
+    """One answer per call; the last repeats."""
+
+    def __init__(self, *answers):
+        self.answers = list(answers)
+
+    def next(self):
+        return self.answers.pop(0) if len(self.answers) > 1 else self.answers[0]
+
+
+def user(name):
+    return {"id": 1, "name": name.title(), "username": name}
+
+
+def mr(iid, description="", labels=(), merged_at=MERGED):
+    return {
+        "iid": iid, "title": f"Change {iid}", "state": "merged" if merged_at else "opened", "author": user("author"),
+        "created_at": "2026-03-10T08:00:00.000Z", "updated_at": MERGED, "merged_at": merged_at,
+        "description": description, "labels": list(labels), "source_branch": "fix", "target_branch": "main",
+        "web_url": f"{BASE}/example-group/app/-/merge_requests/{iid}",
+    }
+
+
+def issue(iid, project="example-group/app", state="closed"):
+    return {"id": 1000 + iid, "iid": iid, "project_id": 1, "title": f"Issue {iid}", "state": state,
+            "description": SECRET_PROSE, "web_url": f"{BASE}/{project}/-/issues/{iid}"}
+
+
+def event(name, action, at, by="lead"):
+    return {"id": 1, "user": user(by), "created_at": at, "label": {"name": name} if name else None, "action": action}
+
+
+def note(body, at, by="reviewer", system=True):
+    return {"id": 1, "body": body, "system": system, "author": user(by), "created_at": at}
+
+
+def routes_for(merge_requests, **per_mr):
+    """Every route a healthy GitLab has for these merge requests; `per_mr` overrides one resource for all of them."""
+    routes = {MRS: merge_requests}
+    for item in merge_requests:
+        base = f"{MRS}/{item['iid']}"
+        routes |= {
+            f"{base}/approvals": {"approved": False, "approved_by": []}, f"{base}/approval_state": {"rules": []},
+            f"{base}/discussions": [], f"{base}/changes": {"changes": []}, f"{base}/closes_issues": [],
+            f"{base}/related_issues": [], f"{base}/resource_label_events": [], f"{base}/notes": [],
+        }
+        routes |= {f"{base}/{name}": route for name, route in per_mr.items()}
+    return routes
+
+
+@pytest.fixture
+def run(monkeypatch, tmp_path):
+    def _run(routes, env=None, url=BASE):
+        fake = FakeGitLab(routes)
+        for name in ("COLLECT_CHANGE_RECORDS", "CLASSIFICATION_HEADING", "IMPACT_ANALYSIS_HEADING",
+                     "EMERGENCY_CHECKBOX", "EMERGENCY_JUSTIFICATION_HEADING", "POST_APPROVAL_LABEL",
+                     "SECTION_MAX_CHARS", "STATE", "DAYS_BACK", "MAX_RESULTS"):
+            monkeypatch.delenv(f"GITLAB_MR_{name}", raising=False)
+        for name, value in {
+            "GITLAB_URL": url, "GITLAB_API_TOKEN": "fake", "GITLAB_PROJECT_ID": "example-group/app",
+            "EVIDENCE_DIR": str(tmp_path), "FETCHER_STATUS_FILE": str(tmp_path / "status" / "s"), **(env or {}),
+        }.items():
+            monkeypatch.setenv(name, value)
+        monkeypatch.setattr(mrs, "load_dotenv", lambda: None)
+        monkeypatch.setattr(mrs.requests, "get", fake.get)
+        code = mrs.main()
+        files = list(tmp_path.glob("*.json"))
+        return code, json.loads(files[0].read_text()) if files else None, fake
+    return _run
+
+
+def status_file(tmp_path):
+    return json.loads((tmp_path / "status" / "s").read_text())
+
+
+def test_a_complete_change_record(run):
+    routes = routes_for(
+        [mr(7, FULL, ["production", "retro-approved"])],
+        approvals={"approved": True, "approved_by": [
+            {"user": user("reviewer"), "approved_at": "2026-03-10T11:00:00.000Z"}]},
+        closes_issues=[issue(3)],
+        related_issues=[issue(3), issue(4, "example-group/ops", "opened"), {"id": "PROJ-12", "title": "Tracker item"}],
+        resource_label_events=[
+            event("production", "add", "2026-03-10T09:00:00.000Z"),
+            event("production", "remove", "2026-03-10T09:10:00.000Z"),
+            event("production", "add", "2026-03-10T09:20:00.000Z", "author"),
+            event(None, "add", "2026-03-10T09:30:00.000Z"),
+            event("retro-approved", "add", "2026-03-11T09:00:00.000Z"),
+        ],
+    )
+    code, evidence, fake = run(routes, {**HEADINGS, "GITLAB_MR_POST_APPROVAL_LABEL": "Retro-Approved"})
+    assert code == 0
+    assert evidence["metadata"]["partial_failure"] is False and evidence["metadata"]["api_failures"] == []
+    (record,) = evidence["merge_requests"]
+    assert record["linked_issues"] == {
+        "has_linked_issue": True, "has_closing_issue": True, "closes_status": "read", "references_status": "read",
+        "closes": [{"project_path": "example-group/app", "iid": 3, "external_id": None, "title": "Issue 3",
+                    "issue_state": "closed"}],
+        "references": [
+            {"project_path": "example-group/ops", "iid": 4, "external_id": None, "title": "Issue 4",
+             "issue_state": "opened"},
+            {"project_path": None, "iid": None, "external_id": "PROJ-12", "title": "Tracker item",
+             "issue_state": None}],
+    }
+    assert record["label_records"] == {"dates_status": "read", "items": [
+        {"name": "production", "added_at": "2026-03-10T09:20:00.000Z", "added_by": "author",
+         "added_after_merge": False},
+        {"name": "retro-approved", "added_at": "2026-03-11T09:00:00.000Z", "added_by": "lead",
+         "added_after_merge": True}]}
+    assert record["approval_records"] == {"dates_status": "read", "items": [
+        {"name": "Reviewer", "username": "reviewer", "approved_at": "2026-03-10T11:00:00.000Z",
+         "approved_at_source": "approvals_api", "approved_after_merge": False}]}
+    assert fake.count("/notes") == 0  # the approvals API gave the date
+    assert record["approval_after_merge"] == {"recorded": True, "source": "label"}
+    sections = record["description_sections"]
+    assert sections["classification"] == {
+        "configured": True, "found_as": "heading", "filled_in": True, "selected": ["C3: Low impact"], "text": None,
+        "truncated": False}
+    assert sections["security_impact_analysis"]["text"] == "No new data flows."
+    assert sections["emergency_change"]["declared"] is True
+    assert sections["emergency_change"]["justification"]["text"] == "The service was down."
+    assert SECRET_PROSE not in json.dumps(evidence)
+    for name in ("without_linked_issue", "without_classification", "without_security_impact_analysis",
+                 "emergency_without_justification", "emergency_without_approval_after_merge"):
+        assert evidence["change_records"][name] == {
+            "evaluation": "evaluated", "count": 0, "iids": [], "unknown_iids": []}, name
+    assert evidence["change_records"]["emergency_changes"]["iids"] == [7]
+
+
+def test_a_validator_can_list_every_gap(run):
+    emergency = "- [X] Emergency Change"
+    _, evidence, _ = run(routes_for([mr(1, EMPTY), mr(2, ""), mr(3, emergency), mr(4, "", merged_at=None)]), HEADINGS)
+    records = evidence["change_records"]
+    assert records["without_linked_issue"]["iids"] == [1, 2, 3]  # 4 is not merged
+    assert records["without_classification"]["iids"] == [1, 2, 3]
+    assert records["without_security_impact_analysis"]["iids"] == [1, 2, 3]
+    assert records["emergency_changes"]["iids"] == [3]
+    assert records["emergency_without_justification"]["iids"] == [3]
+    assert records["emergency_without_approval_after_merge"]["iids"] == [3]
+    first = evidence["merge_requests"][0]["description_sections"]
+    assert first["classification"]["found_as"] == "heading" and first["classification"]["filled_in"] is False
+    # A placeholder is kept as written, but isn't an answer.
+    assert first["security_impact_analysis"]["text"] == "N/A" and first["security_impact_analysis"]["filled_in"] is False
+    second = evidence["merge_requests"][1]["description_sections"]
+    assert second["classification"]["found_as"] is None
+    assert second["emergency_change"]["checkbox_present"] is False
+    assert evidence["merge_requests"][3]["approval_after_merge"]["recorded"] is None
+
+
+def test_no_configured_heading_keeps_no_text(run):
+    code, evidence, _ = run(routes_for([mr(7, FULL)]))
+    assert code == 0
+    sections = evidence["merge_requests"][0]["description_sections"]
+    assert sections["classification"] == {"configured": False}
+    assert sections["emergency_change"] == {"configured": False, "justification": {"configured": False}}
+    assert "The service was down" not in json.dumps(evidence)
+    assert evidence["change_records"]["without_classification"] == {
+        "evaluation": "not_configured", "count": None, "iids": None, "unknown_iids": None}
+
+
+@pytest.mark.parametrize("description, expected", [
+    ("**Change Classification:** Major", {"found_as": "inline", "text": "Major", "selected": []}),
+    ("- [x] Change classification: major", {"found_as": "checkbox", "text": None,
+                                          "selected": ["Change classification: major"]}),
+    ("- [ ] Change classification: major", {"found_as": "checkbox", "text": None, "selected": []}),
+    # A section nested under this one is its own section, and an empty sub-heading says nothing.
+    ("# Change Classification\n\n## Security Impact Analysis\nNone expected.",
+     {"found_as": "heading", "text": None, "selected": []}),
+    ("# Change Classification\n\n## Scope\nOne service.",
+     {"found_as": "heading", "text": "## Scope\nOne service.", "selected": []}),
+])
+def test_section_forms(description, expected):
+    settings = mrs.Settings(classification_heading="Change Classification",
+                            impact_analysis_heading="Security Impact Analysis")
+    section = mrs.read_description(description, settings)["classification"]
+    assert {k: section[k] for k in expected} == expected
+    assert section["filled_in"] is bool(expected["text"] or expected["selected"])
+
+
+def test_long_section_is_cut_and_flagged(run):
+    _, evidence, _ = run(routes_for([mr(1, "## Change Classification\n" + "word " * 50)]),
+                         {**HEADINGS, "GITLAB_MR_SECTION_MAX_CHARS": "10"})
+    section = evidence["merge_requests"][0]["description_sections"]["classification"]
+    assert section["text"] == "word word " and section["truncated"] is True
+
+
+def test_approval_date_comes_from_the_system_note_on_an_older_gitlab(run):
+    notes = [note("a comment", "2026-03-10T11:59:00.000Z", system=False)] * 100 + [
+        note("approved this merge request", "2026-03-10T11:40:00.000Z", system=False),  # a person typed it
+        note("approved this merge request", "2026-03-10T11:30:00.000Z"),
+        note("unapproved this merge request", "2026-03-10T11:20:00.000Z"),
+        note("approved this merge request", "2026-03-10T11:10:00.000Z"),
+    ]
+    code, evidence, fake = run(routes_for(
+        [mr(1)], approvals={"approved": True, "approved_by": [{"user": user("reviewer")}]}, notes=notes))
+    assert code == 0
+    (item,) = evidence["merge_requests"][0]["approval_records"]["items"]
+    assert item["approved_at"] == "2026-03-10T11:30:00.000Z" and item["approved_at_source"] == "system_note"
+    assert fake.count("/notes") == 2  # it was on the second page
+    assert evidence["merge_requests"][0]["compliance_checks"]["approved_before_merge"] is None  # unchanged
+
+
+def test_every_page_of_linked_issues_is_read(run):
+    _, evidence, fake = run(routes_for([mr(1)], related_issues=[issue(i) for i in range(1, 151)]))
+    assert len(evidence["merge_requests"][0]["linked_issues"]["references"]) == 150
+    assert fake.count("/related_issues") == 2
+
+
+def test_related_issues_missing_from_an_older_gitlab_is_not_a_failure(run):
+    routes = routes_for([mr(1), mr(2)])
+    routes[f"{MRS}/2/closes_issues"] = [issue(3)]
+    del routes[f"{MRS}/1/related_issues"], routes[f"{MRS}/2/related_issues"]
+    code, evidence, _ = run(routes)
+    assert code == 0 and evidence["metadata"]["api_failures"] == []
+    linked = evidence["merge_requests"][0]["linked_issues"]
+    assert linked["references"] is None and linked["references_status"] == "not_available"
+    assert linked["closes"] == [] and linked["has_linked_issue"] is None
+    assert evidence["merge_requests"][1]["linked_issues"]["has_linked_issue"] is True
+    assert evidence["change_records"]["without_closing_issue"]["iids"] == [1]
+    assert evidence["change_records"]["without_linked_issue"] == {
+        "evaluation": "incomplete", "count": None, "iids": [], "unknown_iids": [1]}
+
+
+def test_denied_reads_are_null_and_recorded_and_keep_the_rest(run, tmp_path):
+    denied = (403, {"message": "403 Forbidden"})
+    code, evidence, _ = run(routes_for(
+        [mr(1, "- [x] Emergency Change", ["retro-approved"])],
+        approvals={"approved": True, "approved_by": [{"user": user("reviewer")}]},
+        closes_issues=denied, related_issues=[issue(4)], resource_label_events=denied, notes=denied,
+    ), {**HEADINGS, "GITLAB_MR_POST_APPROVAL_LABEL": "retro-approved"})
+    assert code == 1 and status_file(tmp_path)["code"] == "partial_failure"
+    assert evidence["status"] == "success" and evidence["metadata"]["partial_failure"] is True
+    assert {f["operation"] for f in evidence["metadata"]["api_failures"]} == {
+        "list merge request closes_issues", "list merge request resource_label_events", "list merge request notes"}
+    record = evidence["merge_requests"][0]
+    assert record["approvals"]["approvers"] == ["Reviewer"]  # the old evidence is still there
+    linked = record["linked_issues"]
+    assert linked["closes"] is None and linked["references"] is None and linked["has_linked_issue"] is None
+    assert record["label_records"]["items"][0]["added_at"] is None and record["label_records"]["dates_status"] == "failed"
+    assert record["approval_records"]["items"][0]["approved_at"] is None
+    assert record["approval_records"]["dates_status"] == "failed"
+    assert record["approval_after_merge"] == {"recorded": None, "source": None}
+    assert evidence["change_records"]["emergency_without_approval_after_merge"]["unknown_iids"] == [1]
+    assert evidence["change_records"]["emergency_without_approval_after_merge"]["count"] is None
+
+
+@pytest.mark.parametrize("answer, kind", [
+    (requests.exceptions.ConnectTimeout("slow"), "ConnectTimeout"),
+    ({"message": "not a list"}, "TypeError"),
+    ((500, {"message": "boom"}), "HTTPError"),
+])
+def test_other_failures_never_lose_the_old_evidence(run, answer, kind):
+    code, evidence, _ = run(routes_for([mr(1)], closes_issues=answer))
+    assert code == 1 and evidence["status"] == "success" and evidence["metrics"]["merged_count"] == 1
+    assert [f["type"] for f in evidence["metadata"]["api_failures"]] == [kind]
+    assert evidence["merge_requests"][0]["linked_issues"]["closes"] is None
+
+
+def test_failed_approvals_call_is_recorded(run):
+    code, evidence, _ = run(routes_for([mr(1)], approvals=(403, {"message": "403 Forbidden"})))
+    assert code == 1
+    record = evidence["merge_requests"][0]
+    assert record["approval_records"] == {"dates_status": "failed", "items": None}
+    assert record["approval_after_merge"]["recorded"] is None
+    assert evidence["metadata"]["api_failures"][0]["operation"] == "get merge request approvals"
+
+
+def test_rate_limit_waits_for_retry_after(run, monkeypatch):
+    waits = []
+    monkeypatch.setattr(mrs.time, "sleep", waits.append)
+    limited = (429, {"message": "Too Many Requests"}, {"Retry-After": "7"})
+    code, evidence, _ = run(routes_for([mr(1)], closes_issues=Sequence(limited, [issue(3)])))
+    assert code == 0 and waits == [7.0]
+    assert evidence["merge_requests"][0]["linked_issues"]["has_closing_issue"] is True
+
+
+def test_rate_limit_longer_than_the_budget_is_recorded_without_waiting(run, monkeypatch):
+    monkeypatch.setattr(mrs.time, "sleep", lambda s: pytest.fail("waited past the budget"))
+    code, evidence, _ = run(routes_for(
+        [mr(1)], closes_issues=(429, {"message": "Too Many Requests"}, {"Retry-After": "3600"})))
+    assert code == 1 and "429" in evidence["metadata"]["api_failures"][0]["message"]
+
+
+def test_time_budget_skips_change_records_with_one_ledger_entry(run, monkeypatch):
+    monkeypatch.setattr(mrs, "COLLECTION_BUDGET_SECONDS", 0)
+    code, evidence, fake = run(routes_for([mr(1, labels=["a"]), mr(2)]))
+    assert code == 1 and fake.count("/closes_issues") == 0 and fake.count("/approvals") == 2
+    assert [f["type"] for f in evidence["metadata"]["api_failures"]] == ["TimeBudgetExceeded"]
+    assert evidence["change_records"]["without_linked_issue"]["unknown_iids"] == [1, 2]
+
+
+def test_turned_off_makes_only_the_old_calls(run):
+    code, evidence, fake = run(routes_for([mr(1, FULL, ["production"])], approvals={
+        "approved": True, "approved_by": [{"user": user("reviewer")}]}),
+        {**HEADINGS, "GITLAB_MR_COLLECT_CHANGE_RECORDS": "false"})
+    assert code == 0
+    assert [path.rsplit("/", 1)[1] for path, _ in fake.calls] == [
+        "merge_requests", "approvals", "approval_state", "discussions", "changes"]
+    record = evidence["merge_requests"][0]
+    assert record["linked_issues"]["closes"] is None and record["linked_issues"]["closes_status"] == "not_collected"
+    assert record["label_records"]["dates_status"] == "not_collected"
+    assert record["approval_records"]["dates_status"] == "not_collected"
+    assert record["description_sections"]["classification"]["filled_in"] is True  # needs no call
+    assert evidence["change_records"]["without_linked_issue"]["evaluation"] == "not_collected"
+
+
+def test_project_path_under_a_relative_url_root(run):
+    routes = routes_for([mr(1)], closes_issues=[{**issue(3), "web_url": f"{BASE}/gitlab/a/b/c/-/work_items/3"}])
+    _, evidence, _ = run(routes, url=f"{BASE}/gitlab/")
+    assert evidence["merge_requests"][0]["linked_issues"]["closes"][0]["project_path"] == "a/b/c"
+
+
+@pytest.mark.parametrize("name, value", [
+    ("GITLAB_MR_COLLECT_CHANGE_RECORDS", "maybe"), ("GITLAB_MR_SECTION_MAX_CHARS", "0")])
+def test_unusable_setting_is_bad_config(run, tmp_path, name, value):
+    code, evidence, fake = run({}, {name: value})
+    assert code == 1 and evidence is None and fake.calls == []
+    assert status_file(tmp_path)["code"] == "bad_config" and name in status_file(tmp_path)["error"]

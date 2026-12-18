@@ -134,6 +134,14 @@ schemas and the `paramify` CLI — not the internal code.
   fails. The existing entries do not change.
   The fetcher now also needs `ec2:DescribeRouteTables`, `ec2:DescribeInternetGateways` and `ec2:DescribeNatGateways`;
   without them, the run fails and keeps the other evidence.
+- **`gitlab_merge_request_summary` 0.2.0 records the change record of each merge request.** New fields: the issues it
+  closes and the issues it only mentions, the date and user of each label, the date of each approval and its source, and
+  the configured sections of the description (change classification, security impact analysis, emergency change and its
+  justification). `change_records` lists the merged merge requests that lack each part. The fetcher keeps no description
+  text unless you set a heading. This adds 2 to 4 calls for each merge request, and `collect_change_records: false`
+  turns them off. A failed read gives `null`, an entry in `metadata.api_failures` and exit 1, and the other evidence is
+  still written. A failed approvals call, which was silent, is now recorded in the same way. All calls now wait for
+  `Retry-After` on a 429. Existing fields are unchanged.
 
 ### Changed
 
