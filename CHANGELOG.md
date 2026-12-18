@@ -39,6 +39,12 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Changed
 
+- **`aws_transit_gateway_routes` 0.2.0 records which route table each attachment is on.** Each gateway now lists its
+  attachments (`describe-transit-gateway-attachments`): the account and resource behind each (the VPC ID for a VPC
+  attachment), its Name tag and its associated route table. Each route table now has its Name tag and the attachments
+  associated with it (`get-transit-gateway-route-table-associations`). The summary adds `total_attachments`,
+  `unassociated_attachments` (available attachments with no route table) and `total_associations`. A failed read
+  leaves that list and its count null and fails the run. Existing fields are unchanged.
 - **`okta_passwordless_authentication` 0.3.0 reads active users' factors with a small worker pool.** Up to
   `factor_read_workers` reads run at once (default 4, 1 to 16; `OKTA_FACTOR_READ_WORKERS` when run directly), so a
   large tenant can finish inside the factor read budget. The reads share one rate limiter. A 429 still gets one retry
