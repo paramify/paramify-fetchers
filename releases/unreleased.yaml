@@ -2,4 +2,9 @@
 # Add a row in the pull request that makes the change, and only when it breaks
 # something or is worth announcing. Format and rules: releases/README.md.
 version: unreleased
-highlights: []
+highlights:
+  - tag: fetcher
+    title: Inspector findings and coverage for EC2 and ECR as evidence
+    detail: Every finding and vulnerable package keeps its account and resource ID
+    try: paramify describe aws_inspector_findings_coverage
+    fetchers: [aws_inspector_findings_coverage]

@@ -1,0 +1,248 @@
+"""aws_inspector_findings_coverage keeps the account and resource ID on every coverage record, finding and package.
+
+Offline. Findings come from the synthetic Inspector2 fixtures that
+aws_inspector_findings_report uses. A stand-in boto3 client answers the shared
+Aws class, so the real pagination, query and publication code runs.
+"""
+
+from __future__ import annotations
+
+import copy
+import importlib.util
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+FETCHER = ROOT / "fetchers/aws/inspector_findings_coverage/fetcher.py"
+FIXTURE = json.loads((ROOT / "fetchers/aws/inspector_findings_report/tests/fixtures/findings.json").read_text())
+ACCOUNT, REGION = FIXTURE["account"], FIXTURE["region"]
+MEMBER = "444455556666"
+
+
+def _load():
+    spec = importlib.util.spec_from_file_location("inspector_findings_coverage_test_module", FETCHER)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+fetcher = _load()
+common = sys.modules["inspector_common"]
+
+EC2_ID = "i-0123456789abcdef0"
+IMAGE_ID = FIXTURE["findings"]["ecr_image"]["resources"][0]["id"]
+
+
+def finding(key, **changes):
+    record = copy.deepcopy(FIXTURE["findings"][key])
+    record.update(changes)
+    return record
+
+
+def member_ec2_finding():
+    """An EC2 package finding in a member account, with two vulnerable packages."""
+    record = finding("ec2_package", awsAccountId=MEMBER,
+                     findingArn=f"arn:aws:inspector2:{REGION}:{MEMBER}:finding/member-ec2")
+    record["resources"][0]["id"] = "i-0fedcba9876543210"
+    record["packageVulnerabilityDetails"]["vulnerablePackages"].append(
+        {"name": "requests", "version": "2.0.0", "packageManager": "PIP", "filePath": "/app/requirements.txt"}
+    )
+    return record
+
+
+def coverage_record(account, rid, rtype, status="ACTIVE"):
+    record = {
+        "accountId": account, "resourceId": rid, "resourceType": rtype,
+        "scanType": "PACKAGE", "scanStatus": {"statusCode": status, "reason": "SUCCESSFUL"},
+        "lastScannedAt": "2026-12-01T00:00:00+00:00",
+    }
+    if rtype == fetcher.EC2:
+        record["scanMode"] = "EC2_SSM_AGENT_BASED"
+        record["resourceMetadata"] = {"ec2": {"amiId": "ami-0123456789abcdef0", "platform": "LINUX",
+                                              "tags": {"Name": "web-1"}}}
+    else:
+        record["resourceMetadata"] = {"ecrRepository": {"name": "example-service"},
+                                      "ecrImage": {"tags": ["latest"], "inUseCount": 2}}
+    return record
+
+
+COVERAGE = [
+    coverage_record(ACCOUNT, EC2_ID, fetcher.EC2),
+    coverage_record(ACCOUNT, IMAGE_ID, fetcher.ECR_IMAGE),
+    coverage_record(MEMBER, "i-0aaaaaaaaaaaaaaaa", fetcher.EC2, status="INACTIVE"),
+]
+
+
+def responses():
+    return {
+        "sts get-caller-identity": {"Account": ACCOUNT, "Arn": f"arn:aws:iam::{ACCOUNT}:role/reader"},
+        "inspector2 list-coverage": {"coveredResources": COVERAGE[:2], "nextToken": "p2"},
+        "inspector2 list-coverage:p2": {"coveredResources": COVERAGE[2:]},
+        "inspector2 list-findings": {"_by_type": {
+            fetcher.EC2: {"findings": [finding("ec2_package"), finding("ec2_network"), member_ec2_finding()]},
+            fetcher.ECR_IMAGE: {"findings": [finding("ecr_image")]},
+        }},
+    }
+
+
+class FakeClient:
+    def __init__(self, aws, service):
+        self.aws, self.service = aws, service
+
+    def __getattr__(self, method):
+        operation = method.replace("_", "-")
+
+        def call(**params):
+            self.aws.calls.append({"operation": f"{self.service} {operation}", "params": params})
+            key = f"{self.service} {operation}"
+            if params.get("nextToken"):
+                key += ":" + params["nextToken"]
+            if key not in self.aws.responses:
+                raise RuntimeError(f"AccessDeniedException: not authorized to perform {key}")
+            response = copy.deepcopy(self.aws.responses[key])
+            if "_by_type" in response:
+                response = response["_by_type"][params["filterCriteria"]["resourceType"][0]["value"]]
+            return dict(response, ResponseMetadata={"HTTPStatusCode": 200})
+
+        return call
+
+
+class FakeAws(common.Aws):
+    def __init__(self, data):
+        self.responses, self.region, self.calls, self.clients = data, REGION, [], {}
+
+    def client(self, service):
+        return FakeClient(self, service)
+
+
+def _run(monkeypatch, tmp_path, data, account_ids="[]"):
+    monkeypatch.setenv("EVIDENCE_DIR", str(tmp_path / "evidence"))
+    monkeypatch.setenv("FETCHER_STATUS_FILE", str(tmp_path / "status.json"))
+    monkeypatch.setenv("AWS_INSPECTOR_ACCOUNT_IDS", account_ids)
+    monkeypatch.delenv("AWS_PROFILE", raising=False)
+    aws = FakeAws(data)
+    monkeypatch.setattr(fetcher, "Aws", lambda: aws)
+    code = fetcher.main()
+    (out,) = (tmp_path / "evidence").glob("*.json")
+    assert out.name == f"aws_inspector_findings_coverage_ambient_{REGION}.json"
+    return code, json.loads(out.read_text()), aws
+
+
+def test_coverage_keeps_account_and_resource_ids(monkeypatch, tmp_path):
+    code, doc, _ = _run(monkeypatch, tmp_path, responses())
+    assert code == 0
+    coverage = {c["resourceId"]: c for c in doc["results"]["coverage"]}
+    assert coverage[EC2_ID] == {
+        "accountId": ACCOUNT, "resourceId": EC2_ID, "resourceType": "AWS_EC2_INSTANCE",
+        "scanType": "PACKAGE", "scanMode": "EC2_SSM_AGENT_BASED", "statusCode": "ACTIVE",
+        "statusReason": "SUCCESSFUL", "lastScannedAt": "2026-12-01T00:00:00+00:00",
+        "ec2": {"amiId": "ami-0123456789abcdef0", "platform": "LINUX", "name": "web-1"},
+    }
+    assert coverage[IMAGE_ID]["ecrImage"]["repositoryName"] == "example-service"
+    assert coverage["i-0aaaaaaaaaaaaaaaa"]["accountId"] == MEMBER
+
+
+def test_findings_keep_account_and_resource_ids(monkeypatch, tmp_path):
+    code, doc, _ = _run(monkeypatch, tmp_path, responses())
+    assert code == 0
+    by_resource = {(f["accountId"], f["resources"][0]["resourceId"], f["type"]): f for f in doc["results"]["findings"]}
+    ec2 = by_resource[(ACCOUNT, EC2_ID, "PACKAGE_VULNERABILITY")]
+    assert ec2["resources"][0]["ec2"]["imageId"] == "ami-0123456789abcdef0"
+    assert ec2["vulnerablePackageCount"] == 1
+    image = by_resource[(ACCOUNT, IMAGE_ID, "PACKAGE_VULNERABILITY")]
+    assert image["resources"][0]["ecrImage"]["repositoryName"] == "example-service"
+    assert image["resources"][0]["ecrImage"]["imageHash"].startswith("sha256:")
+    assert (MEMBER, "i-0fedcba9876543210", "PACKAGE_VULNERABILITY") in by_resource
+    network = by_resource[(ACCOUNT, EC2_ID, "NETWORK_REACHABILITY")]
+    assert network["vulnerabilityId"] is None and network["vulnerablePackageCount"] == 0
+
+
+def test_each_package_row_carries_its_account_and_resource(monkeypatch, tmp_path):
+    code, doc, _ = _run(monkeypatch, tmp_path, responses())
+    assert code == 0
+    rows = {(p["accountId"], p["resourceId"], p["name"]): p for p in doc["results"]["packages"]}
+    assert set(rows) == {
+        (ACCOUNT, EC2_ID, "openssl"),
+        (ACCOUNT, IMAGE_ID, "zlib"),
+        (MEMBER, "i-0fedcba9876543210", "openssl"),
+        (MEMBER, "i-0fedcba9876543210", "requests"),
+    }
+    openssl = rows[(ACCOUNT, EC2_ID, "openssl")]
+    assert openssl["resourceType"] == "AWS_EC2_INSTANCE" and openssl["packageManager"] == "OS"
+    assert openssl["fixedInVersion"] == "1.0.1"
+    assert openssl["findingArn"] == FIXTURE["findings"]["ec2_package"]["findingArn"]
+    assert rows[(MEMBER, "i-0fedcba9876543210", "requests")]["packageManager"] == "PIP"
+
+
+def test_summary(monkeypatch, tmp_path, assert_summary_documented):
+    code, doc, _ = _run(monkeypatch, tmp_path, responses())
+    assert code == 0
+    summary = doc["results"]["summary"]
+    assert summary["covered_resources"] == 3
+    assert summary["covered_resources_by_type"] == {"AWS_EC2_INSTANCE": 2, "AWS_ECR_CONTAINER_IMAGE": 1}
+    assert summary["not_actively_scanned"] == 1
+    assert summary["findings"] == 4
+    assert summary["findings_by_resource_type"] == {"AWS_EC2_INSTANCE": 3, "AWS_ECR_CONTAINER_IMAGE": 1}
+    assert summary["resources_with_findings"] == 3
+    assert summary["findings_on_uncovered_resources"] == 1  # the member instance Inspector reports but does not cover
+    assert summary["vulnerable_package_rows"] == 4 and summary["os_package_rows"] == 3
+    assert summary["accounts"] == [ACCOUNT, MEMBER]
+    assert sum(summary["findings_by_severity"].values()) == 4
+    assert_summary_documented("aws/inspector_findings_coverage", summary)
+
+
+def test_queries_ask_for_active_ec2_and_ecr_findings(monkeypatch, tmp_path):
+    _, _, aws = _run(monkeypatch, tmp_path, responses(), account_ids=json.dumps([ACCOUNT, MEMBER]))
+    finding_queries = [c["params"]["filterCriteria"] for c in aws.calls if c["operation"] == "inspector2 list-findings"]
+    assert sorted(q["resourceType"][0]["value"] for q in finding_queries) == ["AWS_EC2_INSTANCE", "AWS_ECR_CONTAINER_IMAGE"]
+    for q in finding_queries:
+        assert q["findingStatus"] == [{"comparison": "EQUALS", "value": "ACTIVE"}]
+        assert [v["value"] for v in q["awsAccountId"]] == [ACCOUNT, MEMBER]
+    (coverage_query,) = {json.dumps(c["params"]["filterCriteria"], sort_keys=True)
+                         for c in aws.calls if c["operation"] == "inspector2 list-coverage"}
+    assert [v["value"] for v in json.loads(coverage_query)["resourceType"]] == ["AWS_EC2_INSTANCE", "AWS_ECR_CONTAINER_IMAGE"]
+
+
+def test_a_failed_findings_read_is_null_and_fails_the_run(monkeypatch, tmp_path):
+    data = responses()
+    del data["inspector2 list-findings"]
+    code, doc, _ = _run(monkeypatch, tmp_path, data)
+    assert code == 1
+    results = doc["results"]
+    assert results["findings"] is None and results["packages"] is None
+    assert results["summary"]["findings"] is None and results["summary"]["findings_on_uncovered_resources"] is None
+    assert results["summary"]["covered_resources"] == 3
+    assert doc["metadata"]["partial_failure"] is True
+    assert doc["metadata"]["api_failures"][0]["operation"] == "inspector2 list-findings"
+    assert set(doc["metadata"]["api_failures"][0]) == {"operation", "type", "message"}
+    status = json.loads((tmp_path / "status.json").read_text())
+    assert status["code"] == "not_authorized"
+
+
+def test_a_failed_coverage_page_is_null_not_partial(monkeypatch, tmp_path):
+    data = responses()
+    del data["inspector2 list-coverage:p2"]
+    code, doc, _ = _run(monkeypatch, tmp_path, data)
+    assert code == 1
+    assert doc["results"]["coverage"] is None
+    assert doc["results"]["summary"]["covered_resources"] is None
+    assert doc["results"]["summary"]["findings"] == 4
+
+
+def test_a_finding_without_an_account_is_rejected(monkeypatch, tmp_path):
+    data = responses()
+    data["inspector2 list-findings"]["_by_type"][fetcher.ECR_IMAGE]["findings"][0].pop("awsAccountId")
+    code, doc, _ = _run(monkeypatch, tmp_path, data)
+    assert code == 1
+    assert doc["results"]["findings"] is None
+
+
+@pytest.mark.parametrize("value", ['["123"]', '"x"'])
+def test_bad_account_ids_are_bad_config(monkeypatch, tmp_path, value):
+    monkeypatch.setenv("FETCHER_STATUS_FILE", str(tmp_path / "status.json"))
+    monkeypatch.setenv("AWS_INSPECTOR_ACCOUNT_IDS", value)
+    assert fetcher.main() == 1
+    assert json.loads((tmp_path / "status.json").read_text())["code"] == "bad_config"

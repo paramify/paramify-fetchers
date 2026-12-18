@@ -1,0 +1,80 @@
+name: aws_inspector_findings_coverage
+version: 0.1.0
+description: Lists Inspector scan coverage and active findings for EC2 instances and ECR images, with every finding and vulnerable package tied to its account and resource ID.
+category: aws
+supports_targets: true
+runtime:
+  type: python
+  entry: fetcher.py
+  timeout: 3600
+output:
+  type: json
+  path: aws_inspector_findings_coverage.json
+  aggregation: per_target
+secrets: []
+target_schema:
+  region:
+    type: string
+    required: false
+    env: AWS_DEFAULT_REGION
+    description: AWS region to collect from.
+  profile:
+    type: string
+    required: false
+    env: AWS_PROFILE
+    description: AWS named profile (credentials resolved from ~/.aws / SSO).
+config_schema:
+  account_ids:
+    type: string
+    default: '[]'
+    env: AWS_INSPECTOR_ACCOUNT_IDS
+    description: JSON array of up to ten 12-digit account IDs to keep. Empty keeps every account Inspector returns, which from the delegated administrator includes its member accounts.
+ksis:
+  - KSI-SCR-MON
+evidence_set:
+  reference_id: EVD-AWS-INSPECTOR-FINDINGS-COVERAGE
+  name: AWS Inspector Findings and Coverage (EC2 and ECR)
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/inspector_findings_coverage/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/_shared/inspector_common.py — the AWS client and paging, concurrent finding queries with duplicate-page checks, atomic file writing and the failure report
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason the runner shows
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/report_csv.py — imported by the shared Inspector code; not used by this fetcher
+
+    Access: inspector2:ListCoverage and inspector2:ListFindings in the region (AmazonInspector2ReadOnlyAccess covers both). Run from the Inspector delegated administrator to include member accounts. Without ListCoverage, coverage and its counts read null and the run fails. Without ListFindings, findings, packages and their counts read null and the run fails.
+
+    Commands Executed:
+    - aws sts get-caller-identity — the account and identity recorded with the evidence
+    - aws inspector2 list-coverage — every EC2 instance and ECR image Inspector covers, with its account, resource ID and scan status
+    - aws inspector2 list-findings (once for EC2 instances, once for ECR images) — every ACTIVE finding, with its account, the resources it affects and their vulnerable packages
+
+    Output: aws_inspector_findings_coverage_<profile>_<region>.json — results.coverage has one record per covered resource with its accountId, resourceId (the instance ID, or the image ARN with its digest), resourceType, scanType, scanMode, statusCode (ACTIVE when Inspector is scanning it), statusReason and lastScannedAt, plus the instance's AMI, platform and Name tag, or the image's repository, tags and ECS/EKS use. results.findings has one record per ACTIVE finding with its findingArn, accountId, type, severity, vulnerabilityId (the CVE), Inspector score, fix and exploit availability, observation times, and each affected resource's resourceId, resourceType and EC2 or ECR image details. results.packages has one row per vulnerable package on each affected resource, with accountId, resourceId, resourceType, findingArn, vulnerabilityId and severity, and the package's name, version, release, epoch, arch, packageManager (OS for operating-system packages), filePath, fixedInVersion and remediation. A list whose call failed reads null rather than empty, and the run fails.
+
+    Summary fields:
+
+    What does Inspector scan?
+    - covered_resources — Number of EC2 instances and ECR images in Inspector coverage
+    - covered_resources_by_type — Number of covered resources for each resource type:
+      - AWS_EC2_INSTANCE (EC2 instances)
+      - AWS_ECR_CONTAINER_IMAGE (ECR container images)
+    - not_actively_scanned — Number of covered resources whose scan status is not ACTIVE
+    - accounts — List of account IDs that appear in coverage or findings; null if either list was unread
+
+    What vulnerabilities are open?
+    - findings — Number of ACTIVE findings on EC2 instances and ECR images
+    - findings_by_severity — Number of findings for each severity:
+      - UNTRIAGED (not yet rated)
+      - CRITICAL (critical)
+      - HIGH (high)
+      - MEDIUM (medium)
+      - LOW (low)
+      - INFORMATIONAL (informational)
+      - UNKNOWN (a severity Inspector does not document)
+    - findings_by_resource_type — Number of findings affecting each resource type:
+      - AWS_EC2_INSTANCE (EC2 instances)
+      - AWS_ECR_CONTAINER_IMAGE (ECR container images)
+    - resources_with_findings — Number of distinct account and resource ID pairs with at least one finding
+    - findings_on_uncovered_resources — Number of findings affecting a resource that is not in coverage; null if either list was unread
+    - vulnerable_package_rows — Number of rows in packages
+    - os_package_rows — Number of rows in packages whose packageManager is OS
