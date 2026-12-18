@@ -12,6 +12,16 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **Every evidence artifact records which code produced it.** The runner stamps each envelope's `metadata`, each
+  issue-report record in `_issue_reports.json`, and `_run_metadata.json` with `code_commit`, the newest commit of
+  the code that is on github.com/paramify/paramify-fetchers (never a local-only commit); `code_local_commits`, how
+  many local commits on top touch `fetchers/`, `comparators/` or `framework/`; `code_dirty`, whether those folders
+  hold uncommitted changes or untracked files that aren't ignored; and `code_tag`, only when HEAD is exactly a
+  release tag. A private copy that tracks Paramify's repo as `upstream` stamps the public commit it is built on.
+  The Paramify artifact note gains `code=<commit>[+N][-dirty]`, for issue reports and `artifact_payload: payload`
+  uploads too. The stamp is read from git once per run; with no `.git` it comes from `PARAMIFY_CODE_STAMP`, else
+  every field is `unknown` and the run prints why. A run never fails over it. Validators are unaffected: every
+  registry validator gives the same result on its cases with and without the stamp.
 - **`qualys_was_findings`: Qualys WAS findings for a vulnerability assessment.** Reads every Web Application
   Scanning finding the API user can see with the Search Findings API (open statuses and `VULNERABILITY` by default)
   and writes one JSON in that API's own `ServiceResponse` shape, sorted by finding id. The total must match the count

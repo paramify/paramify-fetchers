@@ -338,6 +338,8 @@ def _human_run_printer(err: bool = False):
         kind = ev["event"]
         if kind == "run_start":
             out(f"Run {style.head(ev['run_id'])} → {style.path(ev['run_dir'])}\n")
+            if ev.get("code_note"):
+                _err(f"  {style.mark('NOTE')}  {style.dim(ev['code_note'])}")
         elif kind == "fetcher_skip":
             _err(f"  {style.mark('SKIP')}  {style.name(ev['fetcher'])} {style.dim('(' + ev['reason'] + ')')}")
         elif kind == "fetcher_start":

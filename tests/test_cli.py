@@ -744,6 +744,14 @@ def test_human_run_printer_emits_contract(capsys):
     assert "SKIP  f3 (missing secret)" in err  # skips/errors go to stderr
 
 
+def test_human_run_printer_notes_an_unknown_code_stamp(capsys):
+    from framework.cli import _human_run_printer
+    cb = _human_run_printer()
+    cb({"event": "run_start", "run_id": "R1", "run_dir": "/tmp/run", "code_note": "code stamp unknown: why"})
+    cb({"event": "run_start", "run_id": "R2", "run_dir": "/tmp/run"})
+    assert capsys.readouterr().err.count("NOTE  code stamp unknown: why") == 1
+
+
 def test_human_run_printer_says_why_an_invocation_failed(capsys):
     """A failed invocation's reason (the event's `error`) is printed under its
     [FAIL] line, so the CLI says why, as the TUI does. A pass prints none."""
