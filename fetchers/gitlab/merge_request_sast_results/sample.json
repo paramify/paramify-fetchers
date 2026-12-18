@@ -1,0 +1,163 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "gitlab_merge_request_sast_results",
+  "fetcher_version": "0.1.0",
+  "source": "synthetic",
+  "captured_on": "2026-12-02",
+  "reviewed": false,
+  "collections": [
+    {
+      "path": "results[]",
+      "records": 2,
+      "fields": {
+        "mr_iid": 2,
+        "merged_at": 2,
+        "pipeline": 2,
+        "sast_jobs": 2,
+        "sast_scan_present": 2,
+        "sast_finished_before_merge": 2,
+        "sast_passed": 2,
+        "merged_with_findings": 2
+      }
+    }
+  ],
+  "payload": {
+    "status": "success",
+    "metadata": {
+      "project": "group/project",
+      "url": "https://gitlab.example.com",
+      "window_days": 30,
+      "target_branch": "main",
+      "sast_job_pattern": "sast|semgrep",
+      "secret_job_pattern": "secret",
+      "datetime": "2026-12-02T00:00:00Z",
+      "partial_failure": false,
+      "api_failures": []
+    },
+    "summary": {
+      "merged_mrs": 2,
+      "with_sast_scan": 2,
+      "sast_finished_before_merge": 2,
+      "sast_passed": 1,
+      "merged_with_findings": 1,
+      "no_pipeline_before_merge": 0,
+      "pipeline_read_failed": 0,
+      "findings_unavailable": 0,
+      "sast_reports_forbidden": 1,
+      "with_secret_scan": 1
+    },
+    "results": [
+      {
+        "mr_iid": 282,
+        "mr_id": 533524117,
+        "title": "Add the thing",
+        "web_url": "https://gitlab.example.com/group/project/-/merge_requests/282",
+        "author": "example-author",
+        "merged_by": "example-maintainer",
+        "merged_at": "2026-11-20T12:00:00Z",
+        "target_branch": "main",
+        "merge_commit_sha": "0000000000000000000000000000000000000001",
+        "mr_head_sha": "0000000000000000000000000000000000000002",
+        "pipeline": {
+          "id": 2858798430,
+          "status": "success",
+          "source": "merge_request_event",
+          "ref": "refs/merge-requests/282/merge",
+          "sha": "0000000000000000000000000000000000000002",
+          "created_at": "2026-11-20T11:00:00Z"
+        },
+        "pipeline_read_failed": false,
+        "sast_jobs": [
+          {
+            "id": 16569083376,
+            "name": "semgrep-sast",
+            "stage": "test",
+            "status": "success",
+            "allow_failure": true,
+            "started_at": "2026-11-20T11:10:00Z",
+            "finished_at": "2026-11-20T11:14:00Z",
+            "ref": "refs/merge-requests/282/merge",
+            "commit_sha": "0000000000000000000000000000000000000002",
+            "web_url": "https://gitlab.example.com/group/project/-/jobs/16569083376",
+            "findings_count": 10,
+            "findings_blocking": 10,
+            "findings_by_severity": null,
+            "rules_run": 24,
+            "findings_source": "job_log",
+            "artifact_status": "forbidden"
+          }
+        ],
+        "secret_jobs": [],
+        "sast_scan_present": true,
+        "sast_finished_before_merge": true,
+        "sast_passed": false,
+        "merged_with_findings": true
+      },
+      {
+        "mr_iid": 283,
+        "mr_id": 533524118,
+        "title": "Tidy the other thing",
+        "web_url": "https://gitlab.example.com/group/project/-/merge_requests/283",
+        "author": "example-author",
+        "merged_by": "example-maintainer",
+        "merged_at": "2026-11-22T09:30:00Z",
+        "target_branch": "main",
+        "merge_commit_sha": "0000000000000000000000000000000000000003",
+        "mr_head_sha": "0000000000000000000000000000000000000004",
+        "pipeline": {
+          "id": 2858798431,
+          "status": "success",
+          "source": "merge_request_event",
+          "ref": "refs/merge-requests/283/merge",
+          "sha": "0000000000000000000000000000000000000004",
+          "created_at": "2026-11-22T09:05:00Z"
+        },
+        "pipeline_read_failed": false,
+        "sast_jobs": [
+          {
+            "id": 16569083377,
+            "name": "semgrep",
+            "stage": "test",
+            "status": "success",
+            "allow_failure": false,
+            "started_at": "2026-11-22T09:10:00Z",
+            "finished_at": "2026-11-22T09:15:00Z",
+            "ref": "refs/merge-requests/283/merge",
+            "commit_sha": "0000000000000000000000000000000000000004",
+            "web_url": "https://gitlab.example.com/group/project/-/jobs/16569083377",
+            "findings_count": 0,
+            "findings_blocking": null,
+            "findings_by_severity": {},
+            "rules_run": null,
+            "findings_source": "sast_report",
+            "artifact_status": "read"
+          }
+        ],
+        "secret_jobs": [
+          {
+            "id": 16569083378,
+            "name": "secret_detection",
+            "stage": "test",
+            "status": "success",
+            "allow_failure": true,
+            "started_at": "2026-11-22T09:10:00Z",
+            "finished_at": "2026-11-22T09:12:00Z",
+            "ref": "refs/merge-requests/283/merge",
+            "commit_sha": "0000000000000000000000000000000000000004",
+            "web_url": "https://gitlab.example.com/group/project/-/jobs/16569083378",
+            "findings_count": 0,
+            "findings_blocking": null,
+            "findings_by_severity": {},
+            "rules_run": null,
+            "findings_source": "sast_report",
+            "artifact_status": "read"
+          }
+        ],
+        "sast_scan_present": true,
+        "sast_finished_before_merge": true,
+        "sast_passed": true,
+        "merged_with_findings": false
+      }
+    ]
+  }
+}
