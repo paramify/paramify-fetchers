@@ -1,5 +1,5 @@
 name: azure_backup_recovery_status
-version: 0.5.0
+version: 0.5.1
 description: >-
   Shows each Recovery Services vault's backup policies, retention, protected items and own protections, and the restore jobs run over a window, with their duration and recovery point age.
 category: azure

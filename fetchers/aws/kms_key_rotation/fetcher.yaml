@@ -1,6 +1,6 @@
 name: aws_kms_key_rotation
-version: 0.2.0
-description: For each KMS key in the account, reports rotation status, key state/usage, and key policy. A key whose policy denies the collecting identity is reported as unreadable with the reason, and is excluded from the coverage denominator. Includes the AWS Config rule compliance status for cmk-backing-key-rotation-enabled. Aggregates a per-account rotation coverage percentage over the readable keys.
+version: 0.3.0
+description: Shows each KMS key's rotation status, policy, key material origin and scheduled deletion, and the connection state of each custom key store.
 category: aws
 
 supports_targets: true
@@ -34,4 +34,18 @@ ksis:
 evidence_set:
   reference_id: EVD-KMS-ROT
   name: KMS Key Rotation
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/kms_key_rotation/fetcher.sh. Commands executed: aws kms list-keys, aws kms describe-key, aws kms get-key-rotation-status, aws kms get-key-policy, aws configservice describe-compliance-by-config-rule'
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/kms_key_rotation/fetcher.sh
+
+    Access: sts:GetCallerIdentity, kms:ListKeys, kms:DescribeKey, kms:GetKeyRotationStatus, kms:GetKeyPolicy and kms:DescribeCustomKeyStores. Read-only; the fetcher makes no write call. Without kms:DescribeCustomKeyStores, custom_key_stores is null and the run fails. Optional: config:DescribeComplianceByConfigRule; without it, config_rule is empty.
+
+    Commands Executed:
+    - aws sts get-caller-identity — the account the evidence comes from
+    - aws configservice describe-compliance-by-config-rule — compliance with the rule cmk-backing-key-rotation-enabled, where that rule exists
+    - aws kms describe-custom-key-stores — each custom key store, its CloudHSM cluster and its connection state
+    - aws kms list-keys — every key in the account and region
+    - aws kms describe-key (per key) — state, usage, manager, key material origin, scheduled deletion and key material expiry
+    - aws kms get-key-rotation-status (per key) — whether automatic rotation is on
+    - aws kms get-key-policy (per key) — the key policy
+
+    Output: aws_kms_key_rotation_<profile>_<region>.json — one record per key, the custom key stores, the Config rule compliance and a rotation summary. Every key is listed and counted, also AWS managed keys and keys that are pending deletion. origin is AWS_KMS, EXTERNAL (imported), AWS_CLOUDHSM or EXTERNAL_KEY_STORE. A key with origin AWS_CLOUDHSM also has custom_key_store_id and cloud_hsm_cluster_id. deletion_status is scheduled_can_be_cancelled for a key in the state PendingDeletion or PendingReplicaDeletion, because KMS lets you cancel the deletion in those two states; for all other keys it is not_scheduled. deletion_date is the date after which KMS deletes the key. A multi-Region primary key that waits for its replicas has pending_deletion_window_in_days and no date. An imported key has expiration_model, and valid_to when its key material expires. A field that does not apply to a key is left out. Dates use the time zone of the machine that ran the fetcher. A key that the identity cannot read has collection_error; if describe-key failed, origin, key_manager and the deletion, key store and expiry fields are null. Such a key does not fail the run, and a key with no readable rotation status is not in rotation_percentage. custom_key_stores is an empty list when the account has none, and null when the call failed. The trust anchor certificate and the external key store proxy settings are left out. metadata.partial_failure and metadata.api_failures list each call that failed the run.

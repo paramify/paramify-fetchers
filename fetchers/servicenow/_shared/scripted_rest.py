@@ -82,6 +82,8 @@ class Endpoint:
     paging: Optional[LimitOffset] = None
     records_path: tuple[str, ...] = ()
     """Keys from the response body to the list of records. Paged endpoints only."""
+    fixed_params: tuple[tuple[str, Any], ...] = ()
+    """Static query parameters appended to every request, e.g. (("limit", 100),)."""
 
     def __post_init__(self) -> None:
         if bool(self.since_env) != bool(self.since_param):
@@ -151,6 +153,7 @@ def settings(endpoint: Endpoint) -> tuple[str, tuple[str, str], dict[str, Any]]:
         since = os.environ.get(endpoint.since_env, "").strip()
         if since:
             params[endpoint.since_param] = since
+    params.update(endpoint.fixed_params)
 
     return url, (values[USERNAME_ENV], values[PASSWORD_ENV]), params
 

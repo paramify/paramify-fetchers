@@ -1,5 +1,5 @@
 name: azure_defender_assessments
-version: 0.5.0
+version: 0.5.1
 description: >-
   Lists every Defender for Cloud check result on the subscription, showing which resources pass or fail which checks and how severe each failure is.
 category: azure

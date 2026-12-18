@@ -80,12 +80,12 @@ python tools/evidence_diff.py --base origin/main datadog/agent_hosts
 
 A refactor should print `same evidence, same exit` for every run; a fix should
 print only the changes it means to make. `NOT COUNTED` means a run didn't really
-run (it crashed, made a request the fake doesn't serve, or the fetcher name is
-at neither ref), so it proves nothing. The tool exits 0 only when every run is
-counted and unchanged. The Datadog and Azure fakes each list their scenarios;
-`--scenario <name>` runs only the ones you name. The Azure fake needs the
-`azure` extra (`pip install -e '.[azure]'`) and refuses to run without it.
-Azure's `sandbox` scenario reads a real subscription; never paste its output
+run (it crashed, took over 120 seconds, made a request the fake doesn't serve, or
+the fetcher name is at neither ref), so it proves nothing. The tool exits 0 only
+when every run is counted and unchanged. The Datadog and Azure fakes each list
+their scenarios; `--scenario <name>` runs only the ones you name. The Azure fake
+needs the `azure` extra (`pip install -e '.[azure]'`) and refuses to run without
+it. Azure's `sandbox` scenario reads a real subscription; never paste its output
 into a PR, since it can name real resources.
 
 ### Test shards on a pull request

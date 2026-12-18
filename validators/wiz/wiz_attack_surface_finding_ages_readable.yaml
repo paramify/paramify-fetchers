@@ -1,0 +1,30 @@
+key: wiz_attack_surface_finding_ages_readable
+name: Wiz Attack Surface Finding Ages Readable
+type: AUTOMATED
+role: integrity
+statement: >
+  Every open Wiz Attack Surface Management finding carried a first-seen date the fetcher
+  could read, so analysis.open_findings_without_age is 0. Its partner,
+  wiz_attack_surface_no_findings_past_remediation_window, concludes compliance from no
+  severity holding a non-zero count of findings past its window -- and a finding nobody can
+  date contributes to no severity's count, so without this assertion an undateable CRITICAL
+  reads exactly like a fresh one. This asserts the ageing claim covers every open finding
+  rather than only the ones that happened to carry a timestamp. It does NOT assert posture:
+  it passes on a tenant with ten overdue CRITICALs, as long as all ten were dateable. It
+  fails when the tenant's schema does not expose firstSeenAt or createdAt, when Wiz returns
+  them null, and when the field is renamed or absent.
+regex: '"open_findings_without_age":\s*(?<open_findings_without_age>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
+validation_rules:
+  # Presence first: an absent or null field reads as no match, which would otherwise leave
+  # the comparison below with nothing to compare and pass vacuously.
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  # Every open finding was dateable.
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }   # open_findings_without_age
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-WIZ-ATTACK-SURFACE
