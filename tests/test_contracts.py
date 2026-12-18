@@ -246,7 +246,6 @@ TEXT_FORMAT_PENDING = (
     "aws/block_storage_encryption_status",
     "aws/cloudformation_drift",
     "aws/cloudfront_distribution_security",
-    "aws/cloudtrail_configuration",
     "aws/cloudwatch_high_availability",
     "aws/codeartifact_encryption_status",
     "aws/codebuild_pipeline_config",

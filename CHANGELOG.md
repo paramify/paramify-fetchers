@@ -73,6 +73,16 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **`aws_cloudtrail_configuration` 0.2.0 reads the event selectors of each trail, and `read_write_type` is now correct.**
+  The fetcher took `read_write_type` from the `get-trail` response, which never holds event selectors, so the value was
+  always `All`. It now comes from `get-event-selectors` and covers the management events that the trail records: `All`,
+  `ReadOnly`, `WriteOnly`, `None` when no selector includes management events, or `Unknown` when the selectors could not
+  be read. Basic and advanced selectors both count. Selectors add up, so one `ReadOnly` and one `WriteOnly` selector give
+  `All`. **A validator that expects `All` can now fail for a trail that never recorded all management events.** New in the
+  evidence: `results.trail_event_selectors`, one record per trail, with the basic and advanced selectors as AWS returns
+  them, the excluded management event sources and the data event resource types; and `metadata.partial_failure` and
+  `metadata.api_failures`. Other fields are unchanged. The fetcher now needs `cloudtrail:GetEventSelectors`. Without it,
+  the selector fields are `null`, the other evidence is still written, and the run fails (exit 1).
 - **Okta passwordless authentication 0.5.0, non-user accounts 0.3.0, just-in-time authorization 0.3.0, least privilege
   0.3.0 and automated account management 0.3.0 fail the run on an unexpected error instead of reading "none".** About 30
   `except Exception` handlers in `okta_iam_core` printed the error and carried on. Since failed requests are recorded
