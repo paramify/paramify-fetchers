@@ -12,3 +12,8 @@ highlights:
     title: kubernetes_workload_resilience needs list on persistentvolumeclaims
     fix: Add list on persistentvolumeclaims to the fetcher's ClusterRole
     fetchers: [kubernetes_workload_resilience]
+  - tag: fetcher
+    title: AWS ALB WAF coverage
+    detail: Which Application Load Balancers have a WAFv2 Web ACL, and that Web ACL's rules
+    try: paramify describe aws_alb_waf_coverage
+    fetchers: [aws_alb_waf_coverage]
