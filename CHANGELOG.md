@@ -245,6 +245,14 @@ schemas and the `paramify` CLI — not the internal code.
   testing in GovCloud, so there an error from `list-restore-testing-plans`, access denied included, reads as
   `not_available` and doesn't fail the run. Throttling, bad credentials, network errors and temporary AWS faults still do. Restore jobs are
   a separate feature and stay a required read in every partition.
+- **`openscap_benchmark_results` 0.2.0 reads the result files from GitLab CI job artifacts.** Set
+  `OPENSCAP_GITLAB_URL`, `OPENSCAP_GITLAB_PROJECT`, `OPENSCAP_GITLAB_JOB` and the new optional `openscap` category
+  secret `OPENSCAP_GITLAB_TOKEN` (a `read_api` token with the Reporter role), and optionally `OPENSCAP_GITLAB_REF`
+  (default: the project's default branch). The fetcher downloads the artifacts archive of the latest successful run of
+  the job on the ref and reads the same XCCDF and ARF files from it. `summary.results_source` is then
+  `gitlab_job_artifacts`, and `metadata.gitlab_job` holds the project, job and ref. A 404 (no such successful job, or a
+  project the token cannot see) fails the run with `bad_config`. The container and directory sources and every
+  existing field are unchanged. Set only one of the three sources.
 - **`okta_passwordless_authentication` 0.3.0 reads active users' factors with a small worker pool.** Up to
   `factor_read_workers` reads run at once (default 4, 1 to 16; `OKTA_FACTOR_READ_WORKERS` when run directly), so a
   large tenant can finish inside the factor read budget. The reads share one rate limiter. A 429 still gets one retry
