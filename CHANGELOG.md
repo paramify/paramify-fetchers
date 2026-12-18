@@ -134,6 +134,14 @@ schemas and the `paramify` CLI — not the internal code.
   fails. The existing entries do not change.
   The fetcher now also needs `ec2:DescribeRouteTables`, `ec2:DescribeInternetGateways` and `ec2:DescribeNatGateways`;
   without them, the run fails and keeps the other evidence.
+- **`gitlab_merge_request_summary` 0.2.0 records the change record of each merge request.** New fields: the issues it
+  closes and the issues it only mentions, the date and user of each label, the date of each approval and its source, and
+  the configured sections of the description (change classification, security impact analysis, emergency change and its
+  justification). `change_records` lists the merged merge requests that lack each part, with two lists for emergency
+  changes: no approval after the merge, and no approval at all. The fetcher keeps no description text unless you set a
+  heading. This adds 2 to 4 calls for each merge request, and `collect_change_records: false`
+  turns them off. A failed read gives `null`, an entry in `metadata.api_failures` and exit 1, and the other evidence is
+  still written. All calls now wait for `Retry-After` on a 429.
 
 ### Changed
 
@@ -154,6 +162,13 @@ schemas and the `paramify` CLI — not the internal code.
   named firewall. For a firewall attached to a transit gateway, `FirewallEndpoints` is `null`, `FirewallEndpointsReason`
   is `transit-gateway-attachment`, and `TransitGatewayId` and `TransitGatewayAttachment` give the gateway and the
   attachment status.
+- **`gitlab_merge_request_summary` 0.2.0 no longer reads a failed call as "none".** Before, a failed approvals,
+  discussions or changes call was silent and read as no approvals, no discussions or no changed files. Now each failed
+  call is recorded in `metadata.api_failures` and the run fails (exit 1), with the other evidence written. When the
+  approvals call fails, that merge request's `approvals` fields, `has_approvals` and `approved_before_merge` are
+  `null`, and it counts in neither `approval_rate` nor `compliance_rate`. When every approvals call fails, both rates
+  are `null`. The discussions are now read page by page, so `discussions.count` is no longer capped at 20. A 403 or 404
+  on `approval_state`, which GitLab Free refuses, is not a failure.
 - **`aws_iam_users_groups` 0.3.0 keeps the policies set on the user itself and each group's inline policies.** Each user gains `AttachedPolicies` (the
   name and ARN of each managed policy attached to the user), `InlinePolicies` (`PolicyName` and the full
   `PolicyDocument`), `HasPermissionsBoundary`, and `PermissionsBoundary` (the `PolicyArn` of the boundary, or `null`).
