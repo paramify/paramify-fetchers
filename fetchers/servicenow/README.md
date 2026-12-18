@@ -106,12 +106,6 @@ If an endpoint uses a different service account, add a second
 |---|---|---|
 | `last_run` | No | Watermark timestamp in `YYYY-MM-DD HH:MM:SS` format, sent as `sysparm_last_run`. When set, the API returns only reports modified since that time. Omit for a full pull. |
 
-### `servicenow_cmdb_summary`
-
-| Variable | Required | Description |
-|---|---|---|
-| `SERVICENOW_CMDB_SUMMARY_API_URL` | Yes | Full URL of the CMDB group summary endpoint, e.g. `https://<instance>.service-now.com/api/<scope>/cmdb_export/groups/default/summary` |
-
 ### `servicenow_change_attachments`
 
 | Variable | Required | Description |
@@ -121,6 +115,14 @@ If an endpoint uses a different service account, add a second
 | Config key | Required | Description |
 |---|---|---|
 | `last_run` | No | Watermark timestamp in `YYYY-MM-DD HH:MM:SS` format, sent as `sysparm_last_run` on the list call. Omit for a full pull. |
+| `include_text` | No | Default `false`. Write each attachment's text into the evidence: a Word `.docx`'s paragraphs or a UTF-8 file, up to 100,000 characters each and 2,000,000 in all. Leave it off unless the text is needed: change records can carry configuration exports, logs and personal data. |
+| `max_attachment_bytes` | No | Default `104857600` (100 MiB). A larger attachment is recorded as `skipped_too_large` and not read. |
+
+### `servicenow_cmdb_summary`
+
+| Variable | Required | Description |
+|---|---|---|
+| `SERVICENOW_CMDB_SUMMARY_API_URL` | Yes | Full URL of the CMDB group summary endpoint, e.g. `https://<instance>.service-now.com/api/<scope>/cmdb_export/groups/default/summary` |
 
 `last_run` is manifest **config**, not a secret — a timestamp is not a
 credential, and declaring it as an optional secret made it impossible to omit
@@ -150,7 +152,8 @@ meaningfully assert against.
 `servicenow_scripted_rest`, `servicenow_cases`, `servicenow_changes` and `servicenow_cmdb_summary` write the
 JSON response from the API without changing its content. The runner wraps each file in an evidence envelope.
 
-A run of one of these four fails, and writes no evidence file, when:
+A run of one of these four, or the list call of `servicenow_change_attachments`, fails and writes no evidence
+file when:
 
 | Condition | Failure code |
 |---|---|
@@ -166,17 +169,22 @@ A run of one of these four fails, and writes no evidence file, when:
 | `servicenow_scripted_rest` only: no target `name`, or `page_size` and `records_path` not set together | `bad_config` |
 | The evidence file cannot be written | `internal_error` |
 
-`servicenow_change_attachments` lists the attachments, then reads each one's
-content from `<api_url>/<attachmentId>/content`. The list call fails the run as in the table above,
-and also when the reply holds no attachment list (`result` as a list, or
-`result.evidence`, `result.attachments` or `result.records`). For each
-attachment the evidence holds the file's SHA-256 hash, its size against the
-record's `sizeBytes`, and its text: from a Word `.docx`, or from a UTF-8 file,
-cut to 100,000 characters. Content sent as base64 is decoded first when the
-record's `contentType` is not a text type. A content call that fails is
-recorded on that attachment; the run still writes its evidence and exits 1
-with `partial_failure`, or `bad_config` when no record had an `attachmentId`. An HTTP 401
-on a content call fails the whole run.
+`servicenow_change_attachments` lists the attachments, following `result.hasMore` with
+`sysparm_last_run` set to `result.nextSince`, then reads each one's file from
+`<api_url>/<attachmentId>/content`. Beyond the table above, the list call fails with `bad_config` when the reply
+holds no attachment list (`result` as a list, or `result.evidence`, `result.attachments` or `result.records`), or
+when `hasMore` is true but `nextSince` does not move on.
+
+Each file is read in chunks and hashed exactly as received, nothing decoded. For each attachment the evidence holds
+its SHA-256 hash, its size against the record's `sizeBytes`, whether its text is readable, and the path it was read
+from relative to `api_url` (the URL itself is a secret and is not written). Its text is written only with
+`include_text`. An attachment over `max_attachment_bytes` is recorded as `skipped_too_large`, counted in the
+summary, and does not fail the run.
+
+A content call that fails is recorded on that attachment; the run still writes its evidence and exits 1 with
+`partial_failure`. When every attachment failed the same way it exits with that code instead: `not_authorized` when
+every content call got HTTP 403, `bad_config` when no record had an `attachmentId`. An HTTP 401 on a content call
+fails the whole run and writes no evidence.
 
 `servicenow_after_action_reports` writes the raw JSON response without any
 transformation. It does not use the shared engine, so the table above does not

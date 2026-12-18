@@ -109,14 +109,14 @@ def run(endpoint: Endpoint) -> int:
     load_dotenv()
 
     try:
-        url, auth, params = _settings(endpoint)
+        url, auth, params = settings(endpoint)
         session = requests.Session()
         session.auth = auth
         session.headers.update({"Accept": "application/json"})
         if endpoint.paging:
             body: Any = _walk(session, url, params, endpoint)
         else:
-            body = _get_json(session, url, params, endpoint.label)
+            body = get_json(session, url, params, endpoint.label)
     except Abort as e:
         report_failure(e.reason, e.code)
         return 1
@@ -134,7 +134,7 @@ def run(endpoint: Endpoint) -> int:
     return 0
 
 
-def _settings(endpoint: Endpoint) -> tuple[str, tuple[str, str], dict[str, Any]]:
+def settings(endpoint: Endpoint) -> tuple[str, tuple[str, str], dict[str, Any]]:
     values = {}
     for env in (USERNAME_ENV, PASSWORD_ENV, endpoint.url_env):
         values[env] = os.environ.get(env, "").strip()
@@ -162,7 +162,7 @@ def _walk(session: requests.Session, url: str, params: dict[str, Any], endpoint:
     previous: Optional[list[Any]] = None
     for page_number in range(MAX_PAGES):
         page_params = {**params, paging.limit_param: paging.limit, paging.offset_param: len(records)}
-        body = _get_json(session, url, page_params, endpoint.label)
+        body = get_json(session, url, page_params, endpoint.label)
         page = _dig(body, endpoint.records_path)
         if not isinstance(page, list):
             raise Abort(
@@ -197,9 +197,9 @@ def _dig(body: Any, path: tuple[str, ...]) -> Any:
     return body
 
 
-def _get_json(session: requests.Session, url: str, params: dict[str, Any], label: str) -> Any:
-    resp = _request(session, url, params, label)
-    _check_status(resp, label)
+def get_json(session: requests.Session, url: str, params: dict[str, Any], label: str) -> Any:
+    resp = request(session, url, params, label)
+    check_status(resp, label)
 
     try:
         body = resp.json()
@@ -224,15 +224,21 @@ def _get_json(session: requests.Session, url: str, params: dict[str, Any], label
     return body
 
 
-def _request(
-    session: requests.Session, url: str, params: dict[str, Any], label: str
+def request(
+    session: requests.Session, url: str, params: dict[str, Any], label: str, *, stream: bool = False
 ) -> requests.Response:
+    """GET `url`, retrying throttled and failed calls; redirects are never followed.
+
+    With `stream`, the body is left unread for the caller to read in chunks and close.
+    """
     retries = exception_retries = 0
     while True:
         try:
             # Never follow a redirect: it is a login page, not the data, and
             # following it would send the credential to wherever it points.
-            resp = session.request("GET", url, params=params, timeout=TIMEOUT, allow_redirects=False)
+            resp = session.request(
+                "GET", url, params=params, timeout=TIMEOUT, allow_redirects=False, stream=stream
+            )
         except requests.RequestException as e:
             if exception_retries < MAX_EXCEPTION_RETRIES:
                 time.sleep(_backoff(exception_retries))
@@ -240,13 +246,15 @@ def _request(
                 continue
             raise Abort(f"could not reach ServiceNow {label} endpoint: {e}", "target_unreachable") from None
         if resp.status_code in RETRY_STATUS and retries < MAX_RETRIES:
+            if stream:
+                resp.close()  # give the unread connection back before waiting
             time.sleep(_retry_after(resp) or _backoff(retries))
             retries += 1
             continue
         return resp
 
 
-def _check_status(resp: requests.Response, label: str) -> None:
+def check_status(resp: requests.Response, label: str) -> None:
     status = resp.status_code
     if status == 200:
         return
