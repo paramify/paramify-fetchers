@@ -12,13 +12,14 @@ import json
 import os
 import shutil
 import subprocess
-import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 import pytest
+
+from tests.local_http import serving
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CORE = REPO_ROOT / "fetchers" / "okta" / "_shared" / "okta_iam_core.py"
@@ -172,15 +173,11 @@ def test_authenticators_script_skips_apps_without_a_policy(tmp_path):
                 return
             self._send({"status": "MATCH"})
 
-    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    port = server.server_address[1]
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
-    try:
+    with serving(ThreadingHTTPServer(("127.0.0.1", 0), Handler)) as url:
         env = os.environ.copy()
         env.update({
             "OKTA_API_TOKEN": "token",
-            "OKTA_ORG_URL": f"http://127.0.0.1:{port}",
+            "OKTA_ORG_URL": url,
             "EVIDENCE_DIR": str(tmp_path),
         })
         # The script sources .env from the cwd when one exists. Run somewhere
@@ -193,8 +190,6 @@ def test_authenticators_script_skips_apps_without_a_policy(tmp_path):
             text=True,
             timeout=30,
         )
-    finally:
-        server.shutdown()
 
     assert proc.returncode == 0, proc.stderr
     evidence = json.loads((tmp_path / "okta_authenticators.json").read_text())

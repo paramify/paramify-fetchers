@@ -1,5 +1,5 @@
 name: azure_dns_configuration
-version: 0.7.0
+version: 0.7.1
 description: >-
   Shows the targets, TTL and failover method of each in-scope public DNS record, whether each public zone uses DNSSEC, and which virtual networks each private zone is linked to.
 category: azure
@@ -118,7 +118,7 @@ evidence_set:
   reference_id: EVD-AZURE-DNS-CONFIG
   name: Azure DNS Zone Configuration and DNSSEC
   instructions: |
-    Script: azure/dns_configuration/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/dns_configuration/fetcher.py
 
     Access: Reader on the subscription.
 

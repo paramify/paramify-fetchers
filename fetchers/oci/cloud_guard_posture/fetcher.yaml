@@ -59,7 +59,7 @@ evidence_set:
   reference_id: EVD-OCI-CLOUD-GUARD
   name: Continuous Security Posture Assessment and Enforcement
   instructions: |
-    Script: oci/cloud_guard_posture/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/oci/cloud_guard_posture/fetcher.py
 
     Access: inspect and read all-resources in the tenancy; Security Zone recipes and policies are read at the tenancy root whatever compartment the target names.
 

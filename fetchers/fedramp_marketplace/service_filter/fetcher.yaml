@@ -33,7 +33,7 @@ evidence_set:
   reference_id: EVD-FEDRAMP-SERVICE-FILTER
   name: FedRAMP Certified Services
   instructions: |
-    Script: fedramp_marketplace/service_filter/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/fedramp_marketplace/service_filter/fetcher.py
 
     Access: Unauthenticated GET requests to raw.githubusercontent.com for FedRAMP's published marketplace data (github.com/FedRAMP/marketplace-fedramp-gov-data). No credentials required. The fetcher never writes to any external system.
 

@@ -22,8 +22,9 @@ from dotenv import dotenv_values
 from framework import paramify_auth, patterns
 from framework.contract import effective_secrets, platform_category, platform_for
 from framework.runner import manifest_loader
-from framework.runner.executor import merged_config, resolved_target, secret_env_vars
+from framework.runner.executor import merged_config, secret_env_vars
 from framework.secret_resolver import env_var_name, is_env_ref_attempt
+from framework.targets import resolved_target
 
 
 @dataclass

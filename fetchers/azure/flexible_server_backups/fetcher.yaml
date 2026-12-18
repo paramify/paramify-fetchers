@@ -1,5 +1,5 @@
 name: azure_flexible_server_backups
-version: 0.2.0
+version: 0.2.2
 description: >-
   Shows whether each PostgreSQL and MySQL flexible server completed a recent automatic backup, how long backups are kept, whether they are geo-redundant, and recent point-in-time restores.
 category: azure
@@ -105,7 +105,7 @@ evidence_set:
   reference_id: EVD-AZURE-FLEXIBLE-SERVER-BACKUPS
   name: Azure PostgreSQL and MySQL Backups
   instructions: |
-    Script: azure/flexible_server_backups/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/flexible_server_backups/fetcher.py
 
     Access: Reader on the subscription.
 

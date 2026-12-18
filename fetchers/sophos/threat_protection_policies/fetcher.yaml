@@ -35,7 +35,7 @@ evidence_set:
   reference_id: EVD-SOPHOS-THREAT-PROTECTION-POLICIES
   name: Sophos Central Threat Protection Policies
   instructions: |
-    Script: sophos/threat_protection_policies/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/sophos/threat_protection_policies/fetcher.py
 
     Access: A Sophos Central API credential with the Service Principal Read-Only role.
 
