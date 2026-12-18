@@ -40,7 +40,7 @@ checkov = ["azure-identity>=1.25.3,<2"]
 # cryptography: tests/test_azure_entra_authentication_policy.py builds test
 # certificates with it, and the `test` job installs dev but not the azure extra.
 # defusedxml: the qualys tests need it, and the same `test` job runs them.
-dev = ["pytest", "pytest-xdist>=3.2", "ruff", "mypy", "python-dotenv>=1.2.0", "cryptography>=42.0.0,<52", "defusedxml"]
+dev = ["pytest", "pytest-xdist>=3.2", "ruff", "mypy", "python-dotenv>=1.2.0", "cryptography>=42.0.0,<52", "defusedxml", "jmespath"]
 # TUI SVG snapshots; not in dev because its syrupy 4.8.0 pin caps pytest below 9.
 snapshots = ["pytest-textual-snapshot==1.1.0"]
 # Azure category (fetchers/azure/*). Majors are pinned for the reasons spelled
