@@ -116,6 +116,13 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Changed
 
+- **`aws_iam_users_groups` 0.3.0 keeps the policies set on the user itself and each group's inline policies.** Each user gains `AttachedPolicies` (the
+  name and ARN of each managed policy attached to the user), `InlinePolicies` (`PolicyName` and the full
+  `PolicyDocument`), `HasPermissionsBoundary`, and `PermissionsBoundary` (the `PolicyArn` of the boundary, or `null`).
+  A privilege that reaches a user without a group or a role is now in the evidence. `[]` and `false` mean the user has
+  none. If the read fails, all four fields are `null`. Each group gains `InlinePolicies`, with the same shape and the
+  same meaning of `[]` and `null`. The data comes from the `get-account-authorization-details` call that the fetcher
+  already made, so it needs no new permission. The other fields do not change.
 - **`aws_iam_roles` 0.3.0 keeps each role's inline policies and permissions boundary.** Each role gains `InlinePolicies`, a list of
   `PolicyName` and the full `PolicyDocument`, so a permission that a role has only through an inline policy is now in
   the evidence. Each role also gains `HasPermissionsBoundary` and `PermissionsBoundary` (the `PolicyArn` of the
