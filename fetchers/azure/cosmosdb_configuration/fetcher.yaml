@@ -1,5 +1,5 @@
 name: azure_cosmosdb_configuration
-version: 0.3.0
+version: 0.3.1
 description: >-
   Shows whether each Cosmos DB account uses a customer-managed key, Entra-only sign-in, private network access and TLS 1.2, and can fail over and restore to a point in time.
 category: azure

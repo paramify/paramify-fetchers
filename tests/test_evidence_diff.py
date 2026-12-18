@@ -6,8 +6,14 @@ the fake's scenarios and the NOT COUNTED rule, most of them with a stand-in for 
 
 from __future__ import annotations
 
+import datetime as dt
 import importlib.util
+import os
+import re
+import signal
 import subprocess
+import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -72,30 +78,36 @@ def test_diff_of_equal_values_is_empty():
 
 
 def test_compare_ignores_request_counts_and_waits():
-    base = ("EXIT 0 REQUESTS 4 WAITED 0s", {"n": 1}, None)
-    head = ("EXIT 0 REQUESTS 3 WAITED 2s", {"n": 1}, None)
+    base = ("EXIT 0 REQUESTS 4 WAITED 0s UNMODELED 0", {"n": 1}, None)
+    head = ("EXIT 0 REQUESTS 3 WAITED 2s UNMODELED 0", {"n": 1}, None)
     assert evidence_diff.compare(base, head) == []
 
 
 def test_compare_reports_exit_code_and_status_file():
-    base = ("EXIT 0 REQUESTS 1 WAITED 0s", {"n": 1}, None)
-    head = ("EXIT 1 REQUESTS 1 WAITED 0s", {"n": 1}, {"error": "boom", "code": "target_unreachable"})
+    base = ("EXIT 0 REQUESTS 1 WAITED 0s UNMODELED 0", {"n": 1}, None)
+    head = ("EXIT 1 REQUESTS 1 WAITED 0s UNMODELED 0", {"n": 1}, {"error": "boom", "code": "target_unreachable"})
     changes = evidence_diff.compare(base, head)
     assert changes[0] == "run: EXIT 0  ->  EXIT 1"
     assert changes[1].startswith("status file: None  ->  ")
 
 
+def test_compare_reads_the_exit_up_to_the_counters_at_the_end():
+    base = ("EXIT 'a REQUESTS b' REQUESTS 1 WAITED 0s UNMODELED 0", {"n": 1}, None)
+    head = ("EXIT 'a REQUESTS c' REQUESTS 2 WAITED 0s UNMODELED 0", {"n": 1}, None)
+    assert evidence_diff.compare(base, head) == ["run: EXIT 'a REQUESTS b'  ->  EXIT 'a REQUESTS c'"]
+
+
 def test_compare_reports_a_fetcher_new_at_head():
-    head = ("EXIT 0 REQUESTS 1 WAITED 0s", {"n": 1}, None)
+    head = ("EXIT 0 REQUESTS 1 WAITED 0s UNMODELED 0", {"n": 1}, None)
     assert evidence_diff.compare((evidence_diff.ABSENT, None, None), head) == [
-        f"fetcher: {evidence_diff.ABSENT}  ->  EXIT 0 REQUESTS 1 WAITED 0s"]
+        f"fetcher: {evidence_diff.ABSENT}  ->  EXIT 0 REQUESTS 1 WAITED 0s UNMODELED 0"]
 
 
 @pytest.mark.parametrize("head_evidence, exit_code", [({"n": 1}, 0), ({"n": 2}, 1)])
 def test_main_exits_1_when_any_run_changed(monkeypatch, tmp_path, capsys, head_evidence, exit_code):
     monkeypatch.setattr(evidence_diff, "checkout", lambda ref, into: tmp_path)
     monkeypatch.setattr(evidence_diff, "run", lambda tree, fetcher, scenario: (
-        "EXIT 0 REQUESTS 1 WAITED 0s", {"n": 1} if tree == tmp_path else head_evidence, None))
+        "EXIT 0 REQUESTS 1 WAITED 0s UNMODELED 0", {"n": 1} if tree == tmp_path else head_evidence, None))
     assert evidence_diff.main(["--base", "HEAD", "datadog/monitors_list"]) == exit_code
     runs = len(fake.SCENARIOS)
     unchanged = runs if exit_code == 0 else 0
@@ -184,6 +196,74 @@ def test_mask_hides_a_fakes_volatile_keys_too():
     assert evidence_diff.mask({"datetime": "t"}) == {"datetime": "t"}  # Datadog's mask is unchanged
 
 
+def _windowed(clock, start_days, end="now", lag=0, took=0):
+    """Azure-shaped evidence whose window, set `lag` seconds after `clock`, started `start_days` before; the payload
+    is stamped `took` seconds later, as collection takes time."""
+    now = clock + dt.timedelta(seconds=lag)
+    end = now if end == "now" else end
+    return {"metadata": {"datetime": f"{now + dt.timedelta(seconds=took):%Y-%m-%dT%H:%M:%SZ}"},
+            "results": {"evaluated_at": now.isoformat(), "window_start": (now - dt.timedelta(days=start_days)).isoformat(),
+                        "settings": {"window_end": end if isinstance(end, str) else end.isoformat(), "lookback_days": 7}},
+            "summary": {"collected_at": f"{now:%Y-%m-%dT%H:%M:%SZ}", "window_start": "2026-11-01", "n": 1}}
+
+
+CLOCK = dt.datetime(2026, 12, 15, 23, 59, 58, 400000, tzinfo=dt.timezone.utc)
+
+
+def test_azure_mask_reads_a_window_as_its_offset_from_the_run_clock():
+    masked = evidence_diff.mask_evidence(_windowed(CLOCK, 7), evidence_diff.FAKES["azure"])
+    assert masked["results"] == {"evaluated_at": "<time>", "window_start": "<clock -7d 00h>",
+                                 "settings": {"window_end": "<clock +0d 00h>", "lookback_days": 7}}
+    assert masked["summary"] == {"collected_at": "<time>", "window_start": "2026-11-01", "n": 1}  # a date is kept
+    assert masked["metadata"] == {"datetime": "<time>"}
+
+
+def test_azure_mask_reads_runs_seconds_apart_the_same():
+    fake = evidence_diff.FAKES["azure"]
+    base, head = (evidence_diff.mask_evidence(_windowed(CLOCK, 7, lag=lag, took=took), fake)
+                  for lag, took in ((0, 1), (5, 40)))
+    assert evidence_diff.diff(base, head) == []
+
+
+@pytest.mark.parametrize("start_days, end", [(10, "now"), (7, CLOCK - dt.timedelta(days=1))],
+                         ids=["start-3-days-early", "end-a-day-early"])
+def test_azure_mask_still_shows_a_window_that_moved(start_days, end):
+    fake = evidence_diff.FAKES["azure"]
+    base = evidence_diff.mask_evidence(_windowed(CLOCK, 7), fake)
+    head = evidence_diff.mask_evidence(_windowed(CLOCK, start_days, end=end, lag=5), fake)
+    assert len(evidence_diff.diff(base, head)) == 1
+
+
+def test_azure_mask_keeps_a_window_it_cannot_place():
+    evidence = _windowed(CLOCK, 7)
+    del evidence["metadata"]["datetime"]
+    evidence["results"]["settings"]["window_end"] = "not a time"
+    masked = evidence_diff.mask_evidence(evidence, evidence_diff.FAKES["azure"])
+    assert masked["results"]["window_start"] == evidence["results"]["window_start"]
+    assert masked["results"]["settings"]["window_end"] == "not a time"
+
+
+def test_a_planted_window_three_days_early_shows_as_a_change(monkeypatch, tmp_path):
+    """A fetcher that computes its window 3 days early with the same lookback, run through the fake at both refs."""
+    real = evidence_diff.FAKES["azure"]
+    runs = []
+    for ref, extra in (("base", 0), ("head", 3)):
+        fake = _stub_azure_tree(tmp_path / ref)
+        (tmp_path / ref / "fetchers" / "azure" / "stub" / "fetcher.py").write_text(
+            "import datetime, json, os, pathlib\n"
+            "now = datetime.datetime.now(datetime.timezone.utc)\n"
+            f"start = now - datetime.timedelta(days=7 + {extra})\n"
+            "pathlib.Path(os.environ['EVIDENCE_DIR'], 'azure_stub.json').write_text(json.dumps({\n"
+            "    'metadata': {'datetime': now.strftime('%Y-%m-%dT%H:%M:%SZ')},\n"
+            "    'results': {'window_start': start.isoformat(), 'lookback_days': 7}}))\n"
+            "raise SystemExit(1)\n")
+        fake.volatile, fake.shifts, fake.clock = real.volatile, real.shifts, real.clock
+        monkeypatch.setitem(evidence_diff.FAKES, "azure", fake)
+        runs.append(evidence_diff.run(tmp_path / ref, "azure/stub", "token_fails"))
+    assert [c.split(":")[0] for c in evidence_diff.compare(*runs)] == ["/results/window_start"]
+    assert runs[0][1]["results"]["window_start"] == "<clock -7d 00h>"
+
+
 def test_evidence_files_finds_every_per_target_file(tmp_path):
     (tmp_path / "azure_x_sub-1.json").write_text("{}")
     assert [p.name for p in evidence_diff.evidence_files(tmp_path, "azure_x.json")] == ["azure_x_sub-1.json"]
@@ -193,13 +273,24 @@ def test_evidence_files_finds_every_per_target_file(tmp_path):
 
 @pytest.mark.parametrize("tail, reason", [
     ("EXIT 0 REQUESTS 3 WAITED 0s UNMODELED 0", None),
-    ("EXIT 0 REQUESTS 3 WAITED 0s", None),
+    ("EXIT 0 REQUESTS 3 WAITED 0s", "ended without the fake's counters"),  # never "0 unserved"
+    ("EXIT 0", "ended without the fake's counters"),
+    ("EXIT 0 REQUESTS 1 WAITED 0s UNMODELED 2 trailing", "ended without the fake's counters"),
+    ("EXIT 0 REQUESTS 1 WAITED 0s UNMODELED 2  ", "ended without the fake's counters"),
+    ("EXIT 0 REQUESTS 1 WAITED 0s UNMODELED 0\n", "ended without the fake's counters"),
     ("EXIT 1 (traceback: ValueError) REQUESTS 1 WAITED 0s UNMODELED 0", None),
     (evidence_diff.ABSENT, None),
     ("REFUSED sandbox needs AZURE_CONFIG_DIR", "refused"),
     ("EXIT 0 REQUESTS 3 WAITED 0s UNMODELED 2", "2 request(s) the fake doesn't serve"),
     ("EXIT 0 REQUESTS 3 WAITED 0s UNMODELED 0 FILES 2", "2 evidence files, and the check compares one"),
     ("CRASHED (ModuleNotFoundError: No module named 'azure')", "crashed"),
+    ("TIMED OUT (over 120s)", "timed out"),
+    ("EXIT 'bad\\nconfig' REQUESTS 0 WAITED 0s UNMODELED 0", None),
+    ("EXIT 'note UNMODELED 0' REQUESTS 1 WAITED 0s UNMODELED 1", "1 request(s) the fake doesn't serve"),
+    ("EXIT 'EXIT 0 REQUESTS 1 WAITED 0s UNMODELED 0' REQUESTS 1 WAITED 0s UNMODELED 1",
+     "1 request(s) the fake doesn't serve"),
+    ("EXIT 'no NOT_REACHED, FILES 2' REQUESTS 1 WAITED 0s UNMODELED 0", None),
+    ("EXIT 0 REQUESTS 0 WAITED 0s UNMODELED 0 NOT_REACHED FILES 2", "no request reached the fake"),
     ("installing fake", "ended without an EXIT line"),
     ("EXITED 0", "ended without an EXIT line"),
 ])
@@ -319,6 +410,10 @@ def _stub_azure_tree(tmp_path, files=("",)):
         f"import os, pathlib\nfor name in {names!r}:\n"
         "    pathlib.Path(os.environ['EVIDENCE_DIR'], name).write_text('{}')\n"
         "raise SystemExit(1)\n")
+    return _stubbed_azure_fake(tmp_path)
+
+
+def _stubbed_azure_fake(tmp_path):
     wrapper = tmp_path / "azure_fake_stubbed.py"
     wrapper.write_text(
         f"SCENARIOS = {azure.SCENARIOS!r}\n"
@@ -433,6 +528,8 @@ def test_run_reports_unmodeled_whether_or_not_the_fetcher_catches_it(tmp_path, b
     ("EXIT 0 REQUESTS 4 WAITED 0s UNMODELED 0", "EXIT 1 REQUESTS 4 WAITED 6s UNMODELED 0", "waited 0s -> 6s"),
     ("EXIT 0 REQUESTS 4 WAITED 0s UNMODELED 0", "EXIT 0 REQUESTS 4 WAITED 0s UNMODELED 0", None),
     (evidence_diff.ABSENT, "EXIT 0 REQUESTS 4 WAITED 0s UNMODELED 0", None),
+    ("EXIT 'REQUESTS 9' REQUESTS 4 WAITED 0s UNMODELED 0", "EXIT 'REQUESTS 9' REQUESTS 3 WAITED 0s UNMODELED 0",
+     "requests 4 -> 3"),
 ])
 def test_cost_names_the_requests_and_waits_that_moved(base, head, moved):
     assert evidence_diff.cost(base, head) == moved
@@ -473,6 +570,161 @@ def test_a_fake_that_cannot_start_is_not_counted(monkeypatch, tmp_path, capsys, 
     out = capsys.readouterr().out
     assert f"NOT COUNTED ({verdict})" in out and shown in out
     assert "0 of 1 runs unchanged" in out and "1 not counted" in out
+
+
+def _probe(tmp_path, category="datadog", body=""):
+    """`<category>/probe` under tmp_path: a fetcher that runs `body`."""
+    folder = tmp_path / "fetchers" / category / "probe"
+    folder.mkdir(parents=True)
+    (folder / "fetcher.yaml").write_text(f"runtime: {{entry: fetcher.py}}\noutput: {{path: {category}_probe.json}}\n")
+    (folder / "fetcher.py").write_text(body)
+
+
+def test_a_run_past_the_timeout_is_not_counted_and_the_others_still_run(monkeypatch, tmp_path, capsys):
+    _probe(tmp_path)
+    hangs = tmp_path / "fake_that_hangs.py"
+    hangs.write_text('SCENARIOS = ["hangs", "happy"]\n'
+                     'if __name__ == "__main__":\n    import sys, time\n'
+                     '    if sys.argv[2] == "hangs":\n        time.sleep(60)\n'
+                     '    print("EXIT 0 REQUESTS 1 WAITED 0s UNMODELED 0")\n')
+    monkeypatch.setitem(evidence_diff.FAKES, "datadog", evidence_diff.Fake(hangs))
+    monkeypatch.setattr(evidence_diff, "checkout", lambda ref, into: tmp_path)
+    monkeypatch.setattr(evidence_diff, "REPO", tmp_path)
+    monkeypatch.setattr(evidence_diff, "TIMEOUT", 60)
+    real_run = evidence_diff.run
+
+    def run(tree, fetcher, scenario):  # a short limit only where the run hangs anyway, so a slow machine can't flake it
+        monkeypatch.setattr(evidence_diff, "TIMEOUT", 1 if scenario == "hangs" else 60)
+        return real_run(tree, fetcher, scenario)
+
+    monkeypatch.setattr(evidence_diff, "run", run)
+    assert evidence_diff.main(["--base", "HEAD", "datadog/probe"]) == 1
+    out = capsys.readouterr().out
+    assert ("## datadog/probe / hangs: NOT COUNTED (base timed out; head timed out)"
+            "   [base TIMED OUT (over 1s); head TIMED OUT (over 1s)]") in out
+    assert "## datadog/probe / happy: same evidence, same exit" in out
+    assert "1 of 2 runs unchanged" in out and "1 not counted" in out
+
+
+def _alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    stat = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
+    return bool(stat) and not stat.startswith("Z")  # a zombie waiting to be reaped is dead
+
+
+def test_a_run_past_the_timeout_stops_the_processes_it_started(monkeypatch, tmp_path):
+    """The whole process group is killed, not only the fake: a process the fetcher started can't outlive the run."""
+    _probe(tmp_path)
+    pid_file = tmp_path / "child.pid"
+    child = tmp_path / "child.py"
+    child.write_text("import os, pathlib, sys, time\npathlib.Path(sys.argv[1]).write_text(str(os.getpid()))\n"
+                     "time.sleep(60)\n")
+    parent = tmp_path / "fake_that_starts_a_process.py"
+    parent.write_text('SCENARIOS = ["hangs"]\nif __name__ == "__main__":\n    import os, subprocess, sys, time\n'
+                      f'    subprocess.Popen([sys.executable, "-I", {str(child)!r}, {str(pid_file)!r}])\n'
+                      f'    while not os.path.exists({str(pid_file)!r}):\n        time.sleep(0.05)\n'
+                      '    time.sleep(60)\n')
+    monkeypatch.setitem(evidence_diff.FAKES, "datadog", evidence_diff.Fake(parent))
+    monkeypatch.setattr(evidence_diff, "TIMEOUT", 5)  # room for two Python starts on a busy machine
+    assert evidence_diff.run(tmp_path, "datadog/probe", "hangs") == ("TIMED OUT (over 5s)", None, None)
+    assert pid_file.exists(), "the child never started inside the limit"
+    pid = int(pid_file.read_text())
+    try:
+        deadline = time.monotonic() + 10
+        while _alive(pid) and time.monotonic() < deadline:
+            time.sleep(0.05)
+        assert not _alive(pid)
+    finally:
+        if _alive(pid):
+            os.kill(pid, signal.SIGKILL)
+
+
+def test_an_exit_message_cannot_hide_a_request_the_fake_does_not_serve(tmp_path):
+    _probe(tmp_path, body="import requests, sys\ntry:\n    requests.get('https://api.example.invalid/api/v1/nosuch')\n"
+                          "except Exception:\n    pass\nsys.exit('note UNMODELED 0')\n")
+    tail, _, _ = evidence_diff.run(tmp_path, "datadog/probe", "happy")
+    assert tail == "EXIT 'note UNMODELED 0' REQUESTS 1 WAITED 0s UNMODELED 1"
+    assert evidence_diff.not_run(tail) == "1 request(s) the fake doesn't serve"
+
+
+def test_a_fetchers_own_exit_line_without_the_counters_is_not_counted(tmp_path):
+    _probe(tmp_path, body="import os\nprint('EXIT 0', flush=True)\nos._exit(0)\n")
+    tail, _, _ = evidence_diff.run(tmp_path, "datadog/probe", "happy")
+    assert tail == "EXIT 0" and evidence_diff.not_run(tail) == "ended without the fake's counters"
+
+
+@pytest.mark.parametrize("sig", [signal.SIGINT, signal.SIGTERM, signal.SIGHUP], ids=["ctrl_c", "sigterm", "sighup"])
+def test_stopping_the_check_stops_the_run_and_what_it_started(tmp_path, sig):
+    """The run's own session doesn't get the terminal's Ctrl-C, so run() kills it on the way out, as on a timeout."""
+    _probe(tmp_path)
+    fake_pid, child_pid = tmp_path / "fake.pid", tmp_path / "child.pid"
+    child = tmp_path / "child.py"
+    child.write_text("import os, pathlib, sys, time\npathlib.Path(sys.argv[1]).write_text(str(os.getpid()))\n"
+                     "time.sleep(60)\n")
+    parent = tmp_path / "fake_that_starts_a_process.py"
+    parent.write_text('SCENARIOS = ["hangs"]\nif __name__ == "__main__":\n    import os, pathlib, subprocess, sys, time\n'
+                      f'    pathlib.Path({str(fake_pid)!r}).write_text(str(os.getpid()))\n'
+                      f'    subprocess.Popen([sys.executable, "-I", {str(child)!r}, {str(child_pid)!r}])\n'
+                      '    time.sleep(60)\n')
+    check = tmp_path / "check.py"  # the golden check, as its __main__ sets it up, running one run
+    check.write_text("import importlib.util, pathlib, sys\n"
+                     f"spec = importlib.util.spec_from_file_location('evidence_diff', {str(TOOLS / 'evidence_diff.py')!r})\n"
+                     "ed = importlib.util.module_from_spec(spec)\nspec.loader.exec_module(ed)\n"
+                     # as from a terminal, whatever this test inherited (a shell `&` job ignores SIGINT, nohup SIGHUP)
+                     "import signal\nsignal.signal(signal.SIGINT, signal.default_int_handler)\n"
+                     "signal.signal(signal.SIGTERM, signal.SIG_DFL)\nsignal.signal(signal.SIGHUP, signal.SIG_DFL)\n"
+                     "ed.exit_on_signals()\n"
+                     f"ed.FAKES['datadog'] = ed.Fake(pathlib.Path({str(parent)!r}))\n"
+                     f"ed.run(pathlib.Path({str(tmp_path)!r}), 'datadog/probe', 'hangs')\n")
+    harness = subprocess.Popen([sys.executable, "-I", str(check)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    pids: list = []
+    try:
+        deadline = time.monotonic() + 30
+        while not (fake_pid.exists() and child_pid.exists()) and time.monotonic() < deadline:
+            time.sleep(0.05)
+        pids = [int(fake_pid.read_text()), int(child_pid.read_text())]
+        harness.send_signal(sig)
+        assert harness.wait(timeout=30) != 0
+        deadline = time.monotonic() + 10
+        while any(_alive(pid) for pid in pids) and time.monotonic() < deadline:
+            time.sleep(0.05)
+        assert not [pid for pid in pids if _alive(pid)], "the run outlived the check"
+    finally:
+        for pid in [harness.pid] + pids:
+            if _alive(pid):
+                os.kill(pid, signal.SIGKILL)
+        harness.wait()
+
+
+def test_a_signal_ignored_when_the_check_starts_stays_ignored():
+    """As under nohup: the check outlives its terminal, and SIGTERM still stops it cleanly."""
+    saved = {sig: signal.getsignal(sig) for sig in (signal.SIGHUP, signal.SIGTERM)}
+    try:
+        signal.signal(signal.SIGHUP, signal.SIG_IGN)
+        signal.signal(signal.SIGTERM, signal.SIG_DFL)
+        evidence_diff.exit_on_signals()
+        assert signal.getsignal(signal.SIGHUP) is signal.SIG_IGN
+        assert callable(signal.getsignal(signal.SIGTERM))
+    finally:
+        for sig, handler in saved.items():
+            signal.signal(sig, handler)
+
+
+@pytest.mark.parametrize("category, scenario", [("datadog", "happy"), ("okta", "happy"), ("azure", "token_fails")])
+@pytest.mark.parametrize("body, code", [
+    ("import sys\nsys.stdout.write('progress')\n", "0"),
+    ("import sys\nprint('progress')\nsys.exit('bad\\nconfig')\n", "'bad\\nconfig'"),
+], ids=["no_trailing_newline", "multi_line_exit_message"])
+def test_every_fake_keeps_its_exit_line_whole(monkeypatch, tmp_path, category, scenario, body, code):
+    """A fetcher's last output without a newline, or an exit message with one, must not break the EXIT line."""
+    _probe(tmp_path, category, body)
+    if category == "azure":
+        monkeypatch.setitem(evidence_diff.FAKES, "azure", _stubbed_azure_fake(tmp_path))
+    tail, _, _ = evidence_diff.run(tmp_path, f"{category}/probe", scenario)
+    assert tail.startswith(f"EXIT {code} REQUESTS 0 ") and evidence_diff.not_run(tail) is None
 
 
 def test_a_fetcher_missing_at_both_refs_is_not_counted(monkeypatch, tmp_path, capsys):
@@ -548,8 +800,59 @@ def test_okta_fake_sleep_moves_the_clock_by_the_wait():
 def test_okta_fake_counts_a_path_it_does_not_serve():
     calls: dict = {"n": 0, "unmodeled": 0}
     with pytest.raises(AssertionError, match="doesn't serve GET"):
-        okta_fake.fake_okta("happy", calls)("GET", f"{OKTA}/groups")
+        okta_fake.fake_okta("happy", calls)("GET", f"{OKTA}/zones")
     assert calls["unmodeled"] == 1
+
+
+@pytest.mark.parametrize("path, params, named", [
+    ("/policies", {"type": "PROFILE_ENROLLMENT"}, "policy type 'PROFILE_ENROLLMENT'"),
+    ("/policies/polPROFILE_ENROLLMENT", None, "policy id 'PROFILE_ENROLLMENT'"),
+    ("/policies/polPASSWORD/rules/rulOTHER", None, "rule 'rulOTHER' of policy 'polPASSWORD'"),
+    ("/users/00u99999", None, "user '00u99999'"),
+    ("/groups/00gNoSuch/users", None, "group '00gNoSuch'"),
+    ("/apps/0oaNoSuch/users", None, "app '0oaNoSuch'"),
+    ("/logs", {"filter": 'actor.id co "00u"'}, "System Log filter"),
+])
+def test_okta_fake_counts_what_it_does_not_model_as_unmodeled(path, params, named):
+    calls: dict = {"n": 0, "unmodeled": 0}
+    with pytest.raises(AssertionError, match=f"doesn't serve {re.escape(named)}"):
+        okta_fake.fake_okta("happy", calls)("GET", f"{OKTA}{path}", params=params)
+    assert calls["unmodeled"] == 1
+
+
+def test_okta_fake_system_log_answers_a_filter_with_real_event_types_and_pages_like_polling():
+    call = okta_fake.fake_okta("happy", {"n": 0, "unmodeled": 0})
+    first = call("GET", f"{OKTA}/logs", params={"filter": 'eventType sw "user.lifecycle"', "limit": "500"})
+    assert [e["eventType"] for e in first.json()] == ["user.lifecycle.create"] * 2 + ["user.lifecycle.deactivate"]
+    last = call("GET", first.headers["Link"].split(";")[0].strip("<> "))
+    assert last.json() == [] and 'rel="next"' in last.headers["Link"]
+    failed = call("GET", f"{OKTA}/logs", params={"filter": 'outcome.result eq "FAILURE"'}).json()
+    assert [e["eventType"] for e in failed] == ["user.session.start"]
+    by_target = 'eventType eq "user.lifecycle.create" and target.id eq "00u00449"'
+    assert [e["uuid"] for e in call("GET", f"{OKTA}/logs", params={"filter": by_target}).json()] == ["evt00005"]
+
+
+def test_okta_scenarios_run_only_for_the_fetchers_they_change():
+    okta = evidence_diff.FAKES["okta"]
+    assert "factors_403" in okta.runs("okta/passwordless_authentication", None)
+    assert "factors_403" not in okta.runs("okta/suspicious_activity_management", None)
+    assert "threats_unexpected_error" not in okta.runs("okta/passwordless_authentication", None)
+    assert okta.runs("okta/least_privilege", None) == ["happy", "empty", "users_403"]
+    assert okta.runs("okta/least_privilege", ["happy", "factors_403"]) == ["happy"]
+
+
+def test_every_fetcher_a_scenario_applies_to_exists():
+    named = set().union(*okta_fake.APPLIES.values())
+    assert named and all((evidence_diff.REPO / "fetchers" / "okta" / name / "fetcher.yaml").exists() for name in named)
+
+
+def test_a_named_scenario_that_applies_to_none_of_a_fetcher_is_refused(monkeypatch, tmp_path, capsys):
+    ran = []
+    monkeypatch.setattr(evidence_diff, "checkout", lambda ref, into: tmp_path)
+    monkeypatch.setattr(evidence_diff, "run", lambda tree, fetcher, scenario: ran.append(scenario))
+    with pytest.raises(SystemExit):
+        evidence_diff.main(["--base", "HEAD", "--scenario", "factors_403", "okta/least_privilege"])
+    assert ran == [] and "none of ['factors_403'] applies to it" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("scenario, path", [("threats_unexpected_error", "/threats/configuration"),

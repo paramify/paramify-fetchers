@@ -16,7 +16,8 @@ endpoints serve that scenario as `happy`. `later_page_repeats_a_host` moves the 
 place from start=1000 on, so each later page starts with the host the page before ended on; in
 `later_page_repeats_and_skips_a_host` the move is a host that joined and sorts first, so the later
 pages' `total_matching` counts one host the walk never reads. The other endpoints serve both as
-`happy`. `first_page_no_records` and `later_page_no_records`
+`happy`. `hosts_with_blank_aws_id` serves every odd host with no `id` and `aws_id: ""`, which names no
+host; the other endpoints serve it as `happy`. `first_page_no_records` and `later_page_no_records`
 serve page 0 or page 1 of every list with status 200 and without its record list (the key
 removed, or a null body where the list is the body); a single read counts as page 0. Content pack
 states and webhooks are not lists and always answer.
@@ -36,7 +37,7 @@ SCENARIOS = [
     "first_page_401", "first_page_403", "first_page_500", "first_page_bad_json", "missing_key",
     "first_page_429", "later_page_429", "later_page_429_then_ok", "later_page_short",
     "first_page_no_records", "later_page_no_records",
-    "later_page_repeats_a_host", "later_page_repeats_and_skips_a_host",
+    "later_page_repeats_a_host", "later_page_repeats_and_skips_a_host", "hosts_with_blank_aws_id",
 ]
 # The signals search sends its time window, which the evidence repeats.
 VOLATILE = {"date_range"}
@@ -49,6 +50,7 @@ HOSTS = [{"id": i, "name": f"host-{i}", "aliases": [f"i-{i:010x}"] if i % 3 == 0
                    "agent_checks": [["disk", "disk", "", ["OK", "WARNING", "ERROR"][i % 3], "", "", []]]},
           "last_reported_time": 1765000000 + i, "up": i % 7 != 0, "is_muted": i % 11 == 0,
           "tags_by_source": {}} for i in range(2345)]
+BLANK_ID_HOSTS = [{**{k: v for k, v in h.items() if k != "id"}, "aws_id": ""} if i % 2 else h for i, h in enumerate(HOSTS)]
 CONTAINERS = [{"attributes": {"container_id": f"ctr-{i}", "name": f"app-{i}", "host": f"host-{i % 40}",
                               "image_name": f"registry.example/app{i % 7}", "image_tags": ["1.0"],
                               "image_digest": None if i % 13 == 0 else f"sha256:{i:064x}",
@@ -152,7 +154,7 @@ def fake_datadog(scenario: str, calls: dict):
         path, empty = urlparse(url).path, scenario == "empty"
         if path == "/api/v1/hosts":
             start, count = int(params.get("start", 0)), int(params.get("count", 100))
-            rows: list = [] if empty else HOSTS
+            rows: list = [] if empty else BLANK_ID_HOSTS if scenario == "hosts_with_blank_aws_id" else HOSTS
             if scenario == "later_page_short" and start == 1000:
                 count //= 2  # a short page with no error: the walk stops here, short of total_matching
             moved = scenario in MOVED_HOSTS and start > 0  # the list moved one place after page 0
@@ -230,9 +232,12 @@ def main(fetcher: str, scenario: str) -> int:
         runpy.run_path(fetcher, run_name="__main__")
     except SystemExit as exc:
         code = exc.code or 0
+        if not isinstance(code, int):
+            code = repr(code)  # a message with a newline stays on the EXIT line
     except Exception as exc:  # noqa: BLE001 - a traceback is a result the golden check compares
         code = f"1 (traceback: {type(exc).__name__})"
-    print(f"EXIT {code} REQUESTS {calls['n']} WAITED {sum(slept):g}s UNMODELED {calls['unmodeled']}")
+    # on a line of its own, even after output with no trailing newline
+    print(f"\nEXIT {code} REQUESTS {calls['n']} WAITED {sum(slept):g}s UNMODELED {calls['unmodeled']}")
     return 0
 
 
