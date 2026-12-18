@@ -11,6 +11,9 @@ schemas and the `paramify` CLI — not the internal code.
 ## [Unreleased]
 
 ### Added
+- **`kubernetes_falco_configuration` collects UDS Falco evidence.** Read the loaded rule configuration,
+  scheduled sensor health, and Loki and Alertmanager forwarding metrics through the cluster's
+  Kubernetes and Prometheus APIs.
 
 - **`qualys_was_findings`: Qualys WAS findings for a vulnerability assessment.** Reads every Web Application
   Scanning finding the API user can see with the Search Findings API (open statuses and `VULNERABILITY` by default)

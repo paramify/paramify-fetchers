@@ -1,14 +1,14 @@
 # Kubernetes fetchers (any cluster)
 
 Read workloads through a cluster's own Kubernetes API, for any conformant cluster (AKS, EKS, GKE and others). They use
-GET and LIST only.
+GET and LIST for Kubernetes reads. Falco can use a temporary loopback connection to read metrics.
 
 How this differs from `fetchers/k8s/`: those fetchers reach EKS through AWS credentials and the aws CLI. These need no
 cloud credentials, only access to the Kubernetes API.
 
 ## Access
 
-The fetcher reads the kubeconfig in `KUBECONFIG` (or `~/.kube/config`), with the context in `KUBERNETES_CONTEXT` when
+The API client reads the kubeconfig in `KUBECONFIG` (or `~/.kube/config`), with the context in `KUBERNETES_CONTEXT` when
 set. With no kubeconfig, inside a pod, it uses the pod's service account. On AKS with Microsoft Entra ID, a kubeconfig
 that signs in through `kubelogin` works unchanged; set `AAD_LOGIN_METHOD` and the matching `AZURE_*` variables for a
 non-interactive sign-in.
@@ -86,3 +86,27 @@ is matched against the registry and repository with the tag and digest removed, 
 own host, so `*/hardened.example/*` matches `hardened.example/app` pulled through any mirror. It reads image references
 only, not the images: it shows where each image comes from and which digest each node pulled, not what an image
 contains.
+
+## UDS Falco
+
+`kubernetes_falco_configuration` reads configured privilege-escalation rules,
+the scheduled Falco population and Prometheus metrics. It needs `kubectl` and
+a kubeconfig. Grant `list` on ConfigMaps, DaemonSets and Pods in the Falco
+namespace. Set the target's context and namespace when they differ from the
+current context and `falco`.
+
+Set `monitoring_namespace`, `prometheus_service` and `prometheus_port` to
+the approved Prometheus read endpoint. The default `port_forward` transport
+opens a temporary loopback connection. Use the fewest Service and Pod read
+permissions needed for that endpoint, and scope `pods/portforward` to the
+endpoint's Pod. A tunnel is a TCP connection. For Prometheus instances that
+enable HTTP writes or lifecycle operations, forward to a dedicated read-only
+endpoint serving the targets and instant-query API. Where the Kubernetes
+API Service proxy can reach the read-only endpoint, `http_transport: proxy`
+uses `get` on the named `services/proxy` endpoint instead.
+
+The Fetcher retains active-target data and observes rule-file hashes, syscall
+processing over ten minutes, and successful Loki and Alertmanager forwarding
+over 24 hours. It leaves failed reads visible. A quiet deployment can omit
+per-rule match counters. Separate controlled-event evidence is needed to show
+that each rule triggers and that its notification reaches the intended recipient.
