@@ -1758,6 +1758,7 @@ def run(
     root: Path,
     on_event: Optional[Callable[[dict], None]] = None,
     manifest_path: Optional[Path] = None,
+    only: Optional[Sequence[str]] = None,
 ) -> dict:
     """Execute a manifest. Wraps each output in the evidence envelope and writes
     _run_metadata.json (unchanged from the original CLI run). Fires on_event for
@@ -1766,6 +1767,11 @@ def run(
 
     Pass manifest_path so the run metadata records which manifest produced the
     run — that attribution powers each manifest's last_run in list_manifests().
+
+    `only`: entry keys (or bare fetcher names) to run; others are skipped. A bare
+    name selects every entry of that fetcher. Comparator `depends_on` inputs that
+    are already in the manifest are pulled in. Raises ValueError before creating
+    a run directory when a name matches nothing.
 
     Returns a summary dict: one record per invocation, plus `skipped`, `setup_errors`
     (setup failed before any invocation) and `notes`, each naming its entry.
@@ -1788,6 +1794,16 @@ def run(
     fetchers = discover_fetchers(root)
     platforms = discover_platforms(root)
     parsed = manifest_loader.parse_manifest(manifest)
+    # Entry keys are keyed off the full manifest so a partial run still names
+    # `foo#1` the same way a full run would.
+    full_keys = {
+        id(e): k for e, k in zip(parsed.entries, manifest_loader.entry_keys(parsed.entries))
+    }
+    only_requested = list(only) if only is not None else None
+    if only_requested is not None:
+        parsed.entries = manifest_loader.select_only_entries(
+            parsed.entries, only_requested, fetchers
+        )
     secret_vars = secret_env_vars(fetchers.values(), platforms.values(), parsed.entries)
 
     def emit(event: dict) -> None:
@@ -1798,8 +1814,8 @@ def run(
     run_id = f"{datetime.now(timezone.utc):%Y-%m-%dT%H-%M-%SZ}-{secrets.token_hex(2)}"
     run_dir = parsed.output_dir.resolve() / f"run-{run_id}"
     run_dir.mkdir(parents=True, exist_ok=False)
-    # Keys come from manifest order; dependency_graph.order only reorders the same objects.
-    keys = {id(e): k for e, k in zip(parsed.entries, manifest_loader.entry_keys(parsed.entries))}
+    # Keys come from full-manifest order; dependency_graph.order only reorders the same objects.
+    keys = {id(e): full_keys[id(e)] for e in parsed.entries}
 
     # Two phases: every fetcher in manifest order, then every comparator.
     entries = dependency_graph.order(parsed.entries, fetchers)
@@ -1807,12 +1823,15 @@ def run(
     collected: Dict[str, List[dict]] = {}
     problems = dependency_graph.problems(fetchers)
 
-    emit({
+    start_event = {
         "event": "run_start",
         "run_id": run_id,
         "run_dir": str(run_dir),
         "fetchers": [e.use for e in entries],
-    })
+    }
+    if only_requested is not None:
+        start_event["only"] = only_requested
+    emit(start_event)
 
     all_results = []
     # Entries that end with no invocation, and notes that must not be silent.
@@ -2046,7 +2065,7 @@ def run(
         run_in_order(entries)
 
     completed_at = utc_now()
-    metadata = {
+    metadata: Dict[str, Any] = {
         "run_id": run_id,
         "manifest": _manifest_id(manifest_path, root) if manifest_path else None,
         "started_at": started_at,
@@ -2060,6 +2079,8 @@ def run(
             for e in entries
         },
     }
+    if only_requested is not None:
+        metadata["only"] = only_requested
     metadata_path = run_dir / "_run_metadata.json"
     metadata_path.write_text(json.dumps(metadata, indent=2, default=str))
 
