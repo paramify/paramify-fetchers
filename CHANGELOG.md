@@ -12,6 +12,10 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`crowdstrike_hosts` and `crowdstrike_host_inventory` take a `host_filter`.** Any Falcon Query
+  Language (FQL) expression, to collect only the hosts that match, for example by platform, host type, hostname,
+  domain, tag or last seen time. The evidence records it as `filter`. Unset still collects every host. See
+  `fetchers/crowdstrike/README.md` for examples.
 - **`sentinelone_sites`: SentinelOne sites and their groups.** Reads `/web/api/v2.1/sites` and `/web/api/v2.1/groups`
   and writes each site with its license, data retention settings and groups, to the evidence set `EVD-S1-SITE`. The
   summary counts the groups that inherit their site's policy and the ones that override it. Both endpoints return a
