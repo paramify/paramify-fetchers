@@ -102,4 +102,4 @@ ksis:
 evidence_set:
   reference_id: EVD-CHECKOV-KUBERNETES
   name: Checkov Kubernetes IaC Scan
-  instructions: 'Script: checkov/kubernetes/fetcher.sh. Shallow-clones the target repo and runs the checkov CLI (--framework kubernetes) over its .yaml/.yml manifests, merging default + configured skip-checks, and records passed/failed/skipped checks with repo+commit provenance. metadata records the branch actually scanned (branch_fallback when the requested branch could not be cloned) and the CLI skip-check list, since checks passed to --skip-check do not appear in the results.'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/checkov/kubernetes/fetcher.sh. Shallow-clones the target repo and runs the checkov CLI (--framework kubernetes) over its .yaml/.yml manifests, merging default + configured skip-checks, and records passed/failed/skipped checks with repo+commit provenance. metadata records the branch actually scanned (branch_fallback when the requested branch could not be cloned) and the CLI skip-check list, since checks passed to --skip-check do not appear in the results.'

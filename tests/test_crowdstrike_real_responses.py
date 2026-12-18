@@ -26,12 +26,13 @@ import json
 import os
 import subprocess
 import sys
-import threading
 from http.server import HTTPServer
 from pathlib import Path
 from typing import Any, Dict, Iterator, List
 
 import pytest
+
+from tests.local_http import serving
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FETCHER_ROOT = REPO_ROOT / "fetchers" / "crowdstrike"
@@ -73,15 +74,10 @@ def corpus_server() -> Iterator[str]:
     mock = importlib.import_module("crowdstrike_mock")
     assert mock.corpus(), "corpus present on disk but the mock loaded none"
 
-    server = HTTPServer(("127.0.0.1", 0), mock.FalconMockHandler)
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
     try:
-        yield f"http://127.0.0.1:{server.server_address[1]}"
+        with serving(HTTPServer(("127.0.0.1", 0), mock.FalconMockHandler)) as url:
+            yield url
     finally:
-        server.shutdown()
-        server.server_close()
-        thread.join(timeout=5)
         os.environ.pop("CROWDSTRIKE_MOCK_CORPUS", None)
 
 

@@ -74,7 +74,7 @@ azure-mgmt-authorization>=4.0.0,<5
 msgraph-sdk>=1.61.0,<2
 microsoft-kiota-http>=1.16.0,<2
 # Reads the subject and expiry of the CAs trusted for certificate sign-in.
-cryptography>=42.0.0,<51
+cryptography>=42.0.0,<52
 # kubernetes and istio: the Kubernetes API client (kubeconfig, kubelogin and in-cluster auth). Pinned to one patch
 # release; raise the cap only to a release that is at least two weeks old. Keep in step with pyproject's
 # [kubernetes] extra.
@@ -102,7 +102,7 @@ azure-mgmt-eventhub>=12.0.0,<13
 # Compute and containers.
 azure-mgmt-compute>=38.2.0,<40
 azure-mgmt-containerservice>=41.5.0,<42
-azure-mgmt-containerregistry>=15.0.0,<16
+azure-mgmt-containerregistry>=15.0.0,<17
 
 # Key management, monitoring, backup. The <7 on monitor is load-bearing, not
 # cosmetic: 7.0.0 ships no diagnostic_settings operations and no Diagnostic*

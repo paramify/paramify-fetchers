@@ -35,6 +35,8 @@ Wiz cloudResourcesV2 ──wiz_inventory──▶ wiz_inventory.json
 | `resource_types` | `WIZ_INVENTORY_RESOURCE_TYPES` | VMs, containers, container images, clusters, DB servers, databases, buckets, serverless, load balancers, gateways, firewalls, VNets, subnets, volumes, keys, secrets. `ALL` takes every type. |
 | `cloud_account_ids` | `WIZ_INVENTORY_CLOUD_ACCOUNT_IDS` | every account the service account sees |
 | `project_ids` | `WIZ_INVENTORY_PROJECT_IDS` | every project |
+| `resource_inclusions` | `WIZ_RESOURCE_INCLUSIONS` | none: keep every resource not excluded |
+| `resource_exclusions` | `WIZ_RESOURCE_EXCLUSIONS` | none |
 | `environment_tag_keys` | `WIZ_ENVIRONMENT_TAG_KEYS` | `Environment,env` |
 | `owner_tag_keys` | `WIZ_OWNER_TAG_KEYS` | `Owner` |
 | `include_tags` | `WIZ_INVENTORY_INCLUDE_TAGS` | `false` (see [What leaves the tenant](#what-leaves-the-tenant)) |
@@ -82,6 +84,29 @@ Parent component, location, subnet, OS and admins can also be set with an
 Advanced Configuration rule on `cloud_account_name`, `region`,
 `operating_system` or `owner`. URL, MAC address, NetBIOS name, authenticated
 scan and end-of-life date are not collected.
+
+## Scope by tag
+
+`resource_inclusions` and `resource_exclusions` are pattern lists in the same
+grammar as Azure's (see
+[Leave resources out of scope](../../../docs/config_injection_guide.md#5-leave-resources-out-of-scope)),
+with the `tag:` prefix only: `tag:Boundary=FedRAMP`, or `tag:Boundary` for
+any value. Exclusions win.
+
+```bash
+paramify manifest set-config wiz_inventory 'resource_inclusions=tag:Boundary=FedRAMP' -f manifest.yaml
+paramify manifest exclude wiz_inventory tag:Environment=dev --reason "Dev, outside the boundary" -f manifest.yaml
+```
+
+Names and values compare without case, a value takes `*` and `?` globs, and
+a name or value holding a space, comma, `=` or `:` is double-quoted. Only a
+resource's own tags, as Wiz reports them, count. Scoping runs in the fetcher
+on the tags Wiz returns, so `max_records` counts resources before scoping.
+`analysis` counts `excluded_resources` and `not_included_resources` and lists
+any pattern that matched nothing under `resource_*_patterns_unmatched`, which
+is how a typo shows up. A pattern without the `tag:` prefix fails the run. If
+scoping leaves nothing, the file is an empty inventory, which the uploader
+does not send.
 
 ## What leaves the tenant
 

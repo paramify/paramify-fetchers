@@ -116,3 +116,36 @@ def view_runtime_value(field: Optional[dict]):
         except SecretResolutionError:
             return None
     return field.get("value")
+
+
+# passthrough_env mixes credential material (AWS_SECRET_ACCESS_KEY,
+# AWS_SESSION_TOKEN, …) with non-sensitive identity/region selectors (AWS_PROFILE,
+# AWS_DEFAULT_REGION, AWS_ROLE_ARN, …) and path/endpoint vars (…_FILE, …_URI). We
+# mask the credential ones out of captured output, but NOT the selectors/paths —
+# region/profile/ARN are legitimate evidence content and masking them would
+# corrupt the evidence.
+_SENSITIVE_NAME_PARTS = ("SECRET", "TOKEN", "PASSWORD", "PASSWD", "CREDENTIAL", "PRIVATE_KEY")
+
+
+def is_sensitive_env_name(name: str) -> bool:
+    """Heuristic: does this env var NAME denote credential material (vs. an
+    identity/region selector or a file/endpoint path)?"""
+    up = name.upper()
+    if up.endswith("_FILE") or up.endswith("_URI"):
+        return False
+    return any(part in up for part in _SENSITIVE_NAME_PARTS)
+
+
+# Config references only: broader than is_sensitive_env_name, which drives output masking and must leave
+# selectors such as AWS_ACCESS_KEY_ID unmasked, while a config value never needs to read a key.
+_CREDENTIAL_NAME_WORDS = {"KEY", "KEYS", "APIKEY", "PAT", "PASS", "PWD", "SAS"}
+
+
+def is_credential_env_name(name: str) -> bool:
+    """Does this env var NAME look like it holds a credential, for a config ${env:} reference to be refused?"""
+    up = name.upper()
+    if is_sensitive_env_name(up):
+        return True
+    if up.endswith("_FILE") or up.endswith("_URI"):
+        return False
+    return bool(_CREDENTIAL_NAME_WORDS & set(up.split("_"))) or "CONNECTION_STRING" in up

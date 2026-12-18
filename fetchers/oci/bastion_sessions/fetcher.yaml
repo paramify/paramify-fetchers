@@ -58,7 +58,7 @@ evidence_set:
   reference_id: EVD-OCI-BASTION-JIT
   name: Just-in-Time Administrative Access
   instructions: |
-    Script: oci/bastion_sessions/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/oci/bastion_sessions/fetcher.py
 
     Access: inspect and read all-resources in the compartments in scope.
 

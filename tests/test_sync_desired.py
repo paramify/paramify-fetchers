@@ -47,6 +47,28 @@ def test_desired_groups_targets_into_one_entry(tmp_path):
     assert e.approval == "SUBMISSION" and e.no_request == "direct"
 
 
+def test_desired_splits_per_target_sets_into_one_entry_each(tmp_path):
+    def per_target(ref, name, target):
+        e = env(ref=ref, name=name, target=target)
+        e["metadata"]["evidence_set"]["per_target"] = True
+        return e
+
+    build(tmp_path, {
+        "a.json": per_target("EVD-SN-A", "SN a", {"name": "a"}),
+        "b.json": per_target("EVD-SN-B", "SN b", {"name": "b"}),
+        "c.json": env(),
+    }, [inv("x", ["a.json", "b.json"]), inv("y", ["c.json"])],
+        {"x": {"use": "x", "approval": "AUTOMATIC"}, "y": {"use": "y"}})
+    entries = desired_from_run(tmp_path, {})
+    assert [(e.entry_key, e.use, e.reference_id, [f.original_file_name for f in e.files]) for e in entries] == [
+        ("x@EVD-SN-A", "x", "EVD-SN-A", ["a.json"]),
+        ("x@EVD-SN-B", "x", "EVD-SN-B", ["b.json"]),
+        ("y", "y", "EVD-X", ["c.json"]),
+    ]
+    # Each set's entry keeps the manifest entry's settings.
+    assert [e.approval for e in entries[:2]] == ["AUTOMATIC", "AUTOMATIC"]
+
+
 def test_entry_delivery_defaults_to_auto(tmp_path):
     build(tmp_path, {"a.json": env()}, [inv("x", ["a.json"])], {"x": {"use": "x"}})
     [e] = desired_from_run(tmp_path, {})

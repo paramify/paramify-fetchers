@@ -26,4 +26,4 @@ ksis:
 evidence_set:
   reference_id: EVD-RIPPLING-ALL-EMPLOYEES
   name: Rippling All Employees
-  instructions: 'Script: rippling/all_employees/fetcher.py. Commands executed: curl GET /platform/api/employees/include_terminated with limit/offset pagination'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/rippling/all_employees/fetcher.py. Commands executed: curl GET /platform/api/employees/include_terminated with limit/offset pagination'

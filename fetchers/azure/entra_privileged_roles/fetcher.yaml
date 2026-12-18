@@ -68,7 +68,7 @@ evidence_set:
   reference_id: EVD-AZURE-ENTRA-PRIV-ROLES
   name: Microsoft Entra ID Privileged Directory Roles
   instructions: |
-    Script: azure/entra_privileged_roles/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/entra_privileged_roles/fetcher.py
 
     Access: Microsoft Graph application permission RoleManagement.Read.Directory (Directory.Read.All also covers it). Optional: Organization.Read.All; without it, the tenant's name and domain read null, and a target must name its tenant_id or the run fails.
 

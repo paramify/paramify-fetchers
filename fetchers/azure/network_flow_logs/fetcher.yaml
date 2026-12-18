@@ -1,5 +1,5 @@
 name: azure_network_flow_logs
-version: 0.4.0
+version: 0.4.1
 description: >-
   Shows which virtual networks and subnets have their traffic logged by flow logs, where the logs are kept and for how long, and whether Traffic Analytics is on.
 category: azure
@@ -105,7 +105,7 @@ evidence_set:
   reference_id: EVD-AZURE-NETWORK-FLOW-LOGS
   name: Azure Network Watcher and Flow Logs
   instructions: |
-    Script: azure/network_flow_logs/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/network_flow_logs/fetcher.py
 
     Access: Reader on the subscription.
 

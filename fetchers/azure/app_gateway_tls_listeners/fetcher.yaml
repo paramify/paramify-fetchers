@@ -1,5 +1,5 @@
 name: azure_app_gateway_tls_listeners
-version: 0.4.0
+version: 0.4.1
 description: >-
   Shows whether each Application Gateway listener accepts only encrypted traffic, which minimum TLS version it enforces, and whether the gateway runs in FIPS mode.
 category: azure
@@ -107,7 +107,7 @@ evidence_set:
   reference_id: EVD-AZURE-APPGW-TLS-LISTENERS
   name: Azure Application Gateway TLS Listeners
   instructions: |
-    Script: azure/app_gateway_tls_listeners/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/app_gateway_tls_listeners/fetcher.py
 
     Access: Reader on the subscription.
 

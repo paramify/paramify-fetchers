@@ -51,7 +51,7 @@ evidence_set:
   reference_id: EVD-CS-HOST-INVENTORY
   name: CrowdStrike Falcon Host Inventory
   instructions: |
-    Script: crowdstrike/host_inventory/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/crowdstrike/host_inventory/fetcher.py
 
     Access: A Falcon API client with READ on the Hosts scope.
 

@@ -1,5 +1,5 @@
 name: aws_cloudtrail_configuration
-version: 0.1.0
+version: 0.1.1
 description: Lists CloudTrail trails and captures per-trail configuration, logging status, and a summary (logging/multi-region counts, health status, issues).
 category: aws
 
@@ -35,4 +35,4 @@ ksis:
 evidence_set:
   reference_id: EVD-CLOUDTRAIL-CONFIG
   name: CloudTrail Configuration
-  instructions: 'Script: aws/cloudtrail_configuration/fetcher.sh. Commands executed: aws cloudtrail list-trails, aws cloudtrail get-trail, aws cloudtrail get-trail-status'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/cloudtrail_configuration/fetcher.sh. Commands executed: aws cloudtrail list-trails, aws cloudtrail get-trail, aws cloudtrail get-trail-status'

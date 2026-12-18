@@ -1,5 +1,5 @@
 name: azure_sentinel_incidents
-version: 0.4.1
+version: 0.4.3
 description: >-
   Shows each Sentinel workspace's recent and open incidents with their response
   timeline, entities and owner, plus monthly detection, acknowledgement and
@@ -117,7 +117,7 @@ evidence_set:
   reference_id: EVD-AZURE-SENTINEL-INCIDENTS
   name: Azure Sentinel Incidents
   instructions: |
-    Script: azure/sentinel_incidents/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/sentinel_incidents/fetcher.py
 
     Access: Microsoft Sentinel Reader and Log Analytics Reader on each Sentinel workspace.
 
