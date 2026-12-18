@@ -134,6 +134,7 @@ def test_jobs_from_an_include_are_recorded(run):
     assert evidence["analysis"]["jobs_count"] == 1  # the old field still reads the top file only
     merged = evidence["merged_config"]
     assert merged["read_status"] == "read" and merged["valid"] is True and merged["errors"] == []
+    assert merged["ref_sent"] == "release"  # GitLab before 16.5 ignores it and reads the default branch
     assert merged["warnings"] == VALID["warnings"]
     assert merged["merged_jobs_count"] == 4
     jobs = {job["name"]: job for job in merged["jobs"]}
@@ -169,29 +170,36 @@ def test_no_value_or_script_is_kept(run):
 
 
 def test_invalid_configuration_is_evidence_not_a_failure(run):
-    lint = {"valid": False, "errors": [f"Remote file `https://x.example.com/a.yml?token={SECRET}` could not be fetched",
+    lint = {"valid": False, "errors": [f"jobs:build config contains unknown keys: {SECRET}?",
                                        "jobs config should contain at least one visible job"],
             "warnings": [], "merged_yaml": None, "includes": [], "jobs": []}
     code, evidence, _ = run({FILE: ci_file(TOP_FILE), LINT: lint})
     assert code == 0
     merged = evidence["merged_config"]
     assert merged["valid"] is False and merged["jobs"] is None and merged["merged_jobs_count"] is None
-    assert merged["errors"][0] == "Remote file `https://x.example.com/a.yml` could not be fetched"
+    assert merged["errors"][1] == "jobs config should contain at least one visible job"
     assert merged["includes"] == []
 
 
-@pytest.mark.parametrize("error", [
-    "Project `example-group/private` not found or access denied! Make sure any includes are correctly defined.",
-    "Component 'gitlab.example.com/a/b@1' - project does not exist or you don't have sufficient permissions",
+@pytest.mark.parametrize("error, recorded", [
+    ("Project `example-group/private` not found or access denied! Make sure any includes are correctly defined.",
+     None),
+    ("Component 'gitlab.example.com/a/b@1' - project does not exist or you don't have sufficient permissions", None),
+    # A remote file that answers 403, or times out, may work for the pipeline or later: unknown, not invalid.
+    (f"Remote file `https://bot:{SECRET}@x.example.com/a.yml?token={SECRET}` could not be fetched because of HTTP "
+     "code `403`", "Remote file `https://x.example.com/a.yml` could not be fetched because of HTTP code `403`"),
+    ("Remote file could not be fetched because of a timeout error!", None),
 ])
-def test_an_include_the_token_cannot_read_is_not_an_invalid_configuration(run, tmp_path, error):
+def test_an_include_the_token_cannot_read_is_not_an_invalid_configuration(run, tmp_path, error, recorded):
     lint = {"valid": False, "errors": [error], "warnings": [], "merged_yaml": None, "includes": [], "jobs": []}
     code, evidence, _ = run({FILE: ci_file(TOP_FILE), LINT: lint})
     assert code == 1 and evidence["status"] == "success" and status_file(tmp_path)["code"] == "partial_failure"
     merged = evidence["merged_config"]
     assert (merged["read_status"], merged["valid"], merged["jobs"]) == ("failed", None, None)
-    assert merged["errors"] == [error]
-    assert evidence["metadata"]["api_failures"][0]["type"] == "IncludeNotReadable"
+    assert merged["errors"] == [recorded or error]
+    failure = evidence["metadata"]["api_failures"][0]
+    assert failure["type"] == "IncludeNotReadable" and failure["message"] == (recorded or error)
+    assert SECRET not in json.dumps(evidence)
 
 
 @pytest.mark.parametrize("answer, kind", [
@@ -206,7 +214,15 @@ def test_refused_lint_is_recorded_and_keeps_the_old_output(run, tmp_path, answer
     (failure,) = evidence["metadata"]["api_failures"]
     assert failure["operation"] == "lint CI/CD configuration" and failure["type"] == kind
     merged = evidence["merged_config"]
-    assert merged.pop("read_status") == "failed" and set(merged.values()) == {None}
+    assert merged.pop("read_status") == "failed" and merged.pop("ref_sent") == "main"
+    assert set(merged.values()) == {None}
+
+
+def test_a_refused_lint_message_has_no_url_secret(run):
+    body = {"message": f"403 Forbidden for https://bot:{SECRET}@gitlab.example.com/x?private_token={SECRET}"}
+    code, evidence, _ = run({FILE: ci_file(TOP_FILE), LINT: (403, body)})
+    assert code == 1 and SECRET not in json.dumps(evidence)
+    assert "https://gitlab.example.com/x" in evidence["metadata"]["api_failures"][0]["message"]
 
 
 def test_no_configuration_is_not_a_failure(run):
@@ -268,6 +284,7 @@ def test_turned_off_makes_only_the_old_call(run):
     code, evidence, fake = run({FILE: ci_file(TOP_FILE)}, {"GITLAB_CI_COLLECT_MERGED_CONFIG": "false"})
     assert code == 0 and [path for path, _ in fake.calls] == [FILE]
     assert evidence["merged_config"]["read_status"] == "not_collected"
+    assert evidence["merged_config"]["ref_sent"] is None
 
 
 def test_unusable_setting_is_bad_config(run, tmp_path):
@@ -318,15 +335,21 @@ deploy:
 HIDDEN = "[value not shown]"
 
 
-def test_redaction_is_off_by_default_and_changes_nothing(run):
+def test_redaction_is_on_by_default(run):
     _, default, _ = run({FILE: ci_file(FILE_WITH_VALUES), LINT: VALID})
-    _, off, _ = run({FILE: ci_file(FILE_WITH_VALUES), LINT: VALID}, {"GITLAB_CI_REDACT_VARIABLES": "false"})
-    for evidence in (default, off):
+    _, on, _ = run({FILE: ci_file(FILE_WITH_VALUES), LINT: VALID}, {"GITLAB_CI_REDACT_VARIABLES": "true"})
+    for evidence in (default, on):
         evidence["metadata"].pop("scan_timestamp"), evidence.pop("retrieved_at")
-        assert evidence["content_raw"] == FILE_WITH_VALUES
-        assert evidence["content_parsed"] == yaml.safe_load(FILE_WITH_VALUES)
-        assert "content_raw_status" not in evidence and "ci_variables_redacted" not in evidence["metadata"]
-    assert default == off
+    assert default == on
+    assert default["content_raw"] is None and default["metadata"]["ci_variables_redacted"] is True
+    assert VALUE not in json.dumps(default)
+
+
+def test_redaction_off_keeps_the_file_as_written(run):
+    _, off, _ = run({FILE: ci_file(FILE_WITH_VALUES), LINT: VALID}, {"GITLAB_CI_REDACT_VARIABLES": "false"})
+    assert off["content_raw"] == FILE_WITH_VALUES
+    assert off["content_parsed"] == yaml.safe_load(FILE_WITH_VALUES)
+    assert "content_raw_status" not in off and off["metadata"]["ci_variables_redacted"] is False
 
 
 def test_redaction_hides_every_variable_value_and_keeps_the_names(run):
@@ -337,7 +360,7 @@ def test_redaction_hides_every_variable_value_and_keeps_the_names(run):
     parsed = evidence["content_parsed"]
     assert parsed["variables"] == {
         "DB_PASSWORD": HIDDEN,
-        "REGION": {"value": HIDDEN, "description": "where to deploy", "options": [VALUE, "other"], "expand": False}}
+        "REGION": {"value": HIDDEN, "description": "where to deploy", "options": [HIDDEN, HIDDEN], "expand": False}}
     assert parsed["workflow"]["rules"] == [{"if": '$CI_COMMIT_BRANCH == "main"', "variables": {"WORKFLOW_KEY": HIDDEN}}]
     assert parsed[".base"] == {"variables": {"HIDDEN_KEY": HIDDEN}}
     assert parsed["build"] == {"stage": "build", "script": ["make"],
@@ -350,18 +373,47 @@ def test_redaction_hides_every_variable_value_and_keeps_the_names(run):
 
 
 def test_redaction_keeps_the_analysis_of_the_full_file(run):
-    _, off, _ = run({FILE: ci_file(FILE_WITH_VALUES), LINT: VALID})
+    _, off, _ = run({FILE: ci_file(FILE_WITH_VALUES), LINT: VALID}, {"GITLAB_CI_REDACT_VARIABLES": "false"})
     _, on, _ = run({FILE: ci_file(FILE_WITH_VALUES), LINT: VALID}, {"GITLAB_CI_REDACT_VARIABLES": "true"})
     assert on["analysis"] == off["analysis"] and on["merged_config"] == off["merged_config"]
 
 
+ANCHOR_VALUE = "not-a-real-anchor-value-0000"
+SERVICE_VALUE = "not-a-real-service-value-0000"
+URL_TOKEN = "not-a-real-url-token-0000"
+FILE_WITH_HIDDEN_PLACES = FILE_WITH_VALUES + f"""\
+.shared_vars: &shared
+  DEPLOY_TOKEN: {ANCHOR_VALUE}
+release:
+  stage: deploy
+  script: [release]
+  variables:
+    <<: *shared
+  services:
+    - name: postgres:16
+      variables:
+        POSTGRES_PASSWORD: {SERVICE_VALUE}
+include:
+  - remote: "https://bot:{URL_TOKEN}@files.example.com/ci.yml?private_token={URL_TOKEN}"
+  - local: ci/scan.yml
+"""
+
+
 def test_no_variable_value_is_written_or_logged_when_redaction_is_on(run, capsys):
-    # The options list of a mapping is not a value: GitLab shows it in the UI. Leave it out of this file.
-    text = FILE_WITH_VALUES.replace(f"    options: [{VALUE}, other]\n", "")
-    _, evidence, _ = run({FILE: ci_file(text), LINT: VALID}, {"GITLAB_CI_REDACT_VARIABLES": "true"})
+    # Every place a value can hide: an option (GitLab requires the value to be one of them), a hidden job used only
+    # as an anchor, a service's variables, and a token in a remote include's URL.
+    _, evidence, _ = run({FILE: ci_file(FILE_WITH_HIDDEN_PLACES), LINT: VALID}, {"GITLAB_CI_REDACT_VARIABLES": "true"})
     captured = capsys.readouterr()
-    assert VALUE not in json.dumps(evidence)
-    assert VALUE not in captured.err and VALUE not in captured.out
+    written = json.dumps(evidence)
+    for value in (VALUE, ANCHOR_VALUE, SERVICE_VALUE, URL_TOKEN):
+        assert value not in written
+        assert value not in captured.err and value not in captured.out
+    parsed = evidence["content_parsed"]
+    assert parsed["variables"]["REGION"]["options"] == [HIDDEN, HIDDEN]
+    assert parsed[".shared_vars"] == {"DEPLOY_TOKEN": HIDDEN}
+    assert parsed["release"]["variables"] == {"DEPLOY_TOKEN": HIDDEN}
+    assert parsed["release"]["services"] == [{"name": "postgres:16", "variables": {"POSTGRES_PASSWORD": HIDDEN}}]
+    assert parsed["include"] == [{"remote": "https://files.example.com/ci.yml"}, {"local": "ci/scan.yml"}]
 
 
 def test_redaction_withholds_a_file_that_does_not_parse(run):

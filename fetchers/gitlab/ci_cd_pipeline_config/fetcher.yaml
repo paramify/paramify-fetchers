@@ -4,7 +4,7 @@ description: >-
   FedRAMP KSI-CMT-VTD evidence. Pulls .gitlab-ci.yml for a GitLab project and analyzes it
   for test stages, security scanning, deployment jobs, and artifact configuration. Records
   the merged configuration, with the included files and the jobs that come from them.
-  An optional setting hides the variable values of .gitlab-ci.yml.
+  By default, hides the variable values of .gitlab-ci.yml.
   Single-target per invocation; runner does fanout.
 category: gitlab
 
@@ -40,15 +40,19 @@ target_schema:
   redact_ci_variables:
     type: boolean
     required: false
-    default: false
+    default: true
     env: GITLAB_CI_REDACT_VARIABLES
     description: >-
-      Hide the variable values of .gitlab-ci.yml. When true, content_raw is null
-      and content_raw_status is withheld_by_setting, because the raw text can
-      contain a secret. In content_parsed, each value in variables (top level,
-      jobs, hidden jobs, workflow and rules) becomes "[value not shown]". The
-      names stay. metadata.ci_variables_redacted is true. When false, the
-      output does not change.
+      Hide the variable values of .gitlab-ci.yml. On by default. When true,
+      content_raw is null and content_raw_status is withheld_by_setting,
+      because the raw text can contain a secret. In content_parsed, each value
+      in variables (top level, jobs, hidden jobs, default, workflow, rules and
+      services) and each option of a variable becomes "[value not shown]". Then
+      any other string or number in content_parsed that equals a hidden value
+      becomes "[value not shown]" too, which catches values that a YAML anchor
+      copies. URLs under include lose their user name, password and query. The
+      names stay. metadata.ci_variables_redacted is true. Set to false to get
+      .gitlab-ci.yml as written in content_raw and content_parsed.
 
 runtime:
   type: python
@@ -77,10 +81,10 @@ evidence_set:
   instructions: |
     Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gitlab/ci_cd_pipeline_config/fetcher.py
 
-    Access: a project access token with the read_api scope and the Reporter role, on any tier. The lint call that this fetcher uses (GET, with no dry run) needs only permission to read the code. If the configuration includes a file or component from a different private project, the token must also have access to that project. Without it, the merged configuration reads failed and metadata.api_failures names the include. A group access token can give that access.
+    Access: a project access token with the read_api scope and the Reporter role, on any tier. The lint call that this fetcher uses (GET, with no dry run) needs only permission to read the code. If the configuration includes a file or component from a different private project, the token must also have access to that project. Without it, the merged configuration reads failed, metadata.api_failures names the include, and the run fails. A group access token can give that access. To skip the merged configuration instead, set collect_merged_config to false.
 
     Commands Executed:
     - GET /projects/:id/repository/files/.gitlab-ci.yml — the configuration file on the branch
     - GET /projects/:id/ci/lint — the merged configuration: validity, errors, included files and the resulting jobs
 
-    Output: gitlab_ci_cd_pipeline_config_<project>.json — the .gitlab-ci.yml file and its analysis, and merged_config, which has the validity and errors, each included file with its source, and each resulting job with its stage, when, allow_failure, environment, image and rules. merged_config keeps variable names but not their values, and does not keep the scripts or the merged YAML. It also removes the user name, password and query from each URL. A job's rules, only and except are kept as written, so a value that a rule compares with is visible. content_raw and content_parsed hold the .gitlab-ci.yml file as it is in the repository, so a value written in variables is visible. To hide these values, set redact_ci_variables (GITLAB_CI_REDACT_VARIABLES) to true: content_raw is then null, with content_raw_status withheld_by_setting, and each variable value in content_parsed is "[value not shown]". The analysis still reads the full file. The jobs of a child or downstream pipeline are not included; triggers_pipeline marks the jobs that start one. GitLab before 16.5 ignores the branch for the lint call and reads the default branch.
+    Output: gitlab_ci_cd_pipeline_config_<project>.json — the .gitlab-ci.yml file and its analysis, and merged_config, which has the validity and errors, each included file with its source, and each resulting job with its stage, when, allow_failure, environment, image and rules. merged_config keeps variable names but not their values, and does not keep the scripts or the merged YAML. It also removes the user name, password and query from each URL. A job's rules, only and except are kept as written, so a value that a rule compares with is visible. merged_config.ref_sent is the branch sent to the lint call. By default (redact_ci_variables true), content_raw is null, with content_raw_status withheld_by_setting, and content_parsed is the parsed file with each variable value, each variable option, and any other string or number equal to one of them shown as "[value not shown]", and with the secrets removed from the URLs under include. A value written in a script line, in parallel matrix or in include inputs is not hidden. With redact_ci_variables false, content_raw and content_parsed hold the file as it is in the repository. The analysis always reads the full file. The jobs of a child or downstream pipeline are not included; triggers_pipeline marks the jobs that start one. GitLab before 16.5 ignores the branch for the lint call and reads the default branch, so merged_config can then differ from metadata.branch. An include that GitLab could not fetch (a project the token cannot read, or a remote file that answered with an error or timed out) makes merged_config read failed, not invalid.

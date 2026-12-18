@@ -21,6 +21,16 @@ schemas and the `paramify` CLI — not the internal code.
   mount it and the pod that owns it. Secrets and ConfigMaps appear by name only, and an unfamiliar volume type is listed
   as `unknown`. Seven new summary fields name the workloads that keep data, including
   `workloads_with_inline_csi_volumes`, and the claims that nothing uses. The existing fields do not change.
+- **`gitlab_ci_cd_pipeline_config` 0.2.0 hides the variable values of `.gitlab-ci.yml` by default.** The new
+  `redact_ci_variables` setting (`GITLAB_CI_REDACT_VARIABLES`) defaults to `true`. `content_raw` is now `null`, with
+  `content_raw_status: withheld_by_setting`, and in `content_parsed` each variable value and each variable option is
+  `[value not shown]`. This covers the top-level `variables:` and `services:`, and the `variables:` of each job,
+  hidden job, `default:`, `workflow:`, rule and service. Any other string or number in `content_parsed` that equals a
+  hidden value is hidden too, which catches values that a YAML anchor copies, and the URLs under `include:` lose their
+  user name, password and query. The names and the `analysis` do not change. `metadata.ci_variables_redacted` says
+  whether the values were hidden. Migration: a validator that reads `content_raw`, or a variable value in
+  `content_parsed`, gets `null` or `[value not shown]`. To keep the file as written, set
+  `GITLAB_CI_REDACT_VARIABLES=false`.
 
 ### Added
 
@@ -152,15 +162,13 @@ schemas and the `paramify` CLI — not the internal code.
   at most 512 KiB, and records when a limit was reached. A failed read gives `null`, an entry in `metadata.api_failures`
   and exit 1, and the other evidence is still written. Existing fields are unchanged.
 - **`gitlab_ci_cd_pipeline_config` 0.2.0 records the merged configuration, so jobs from `include:` are visible.** The new
-  `merged_config` comes from the project CI lint API: validity and errors, each included file with its source, and each
-  job with its stage, `when`, `allow_failure`, environment, image and rules. It keeps variable names but no values, and
-  no scripts or merged YAML. A `read_api` token with the Reporter role is sufficient. If the lint call is refused, or
-  the token cannot read an included project, `merged_config` is `null`, the reason is in `metadata.api_failures` and the
-  run exits 1 with the other evidence complete; `collect_merged_config: false` turns the call off. Existing fields are
-  unchanged. `content_raw` and `content_parsed` still hold `.gitlab-ci.yml` as written, so a value in `variables:` is
-  visible. The new `redact_ci_variables` setting (`GITLAB_CI_REDACT_VARIABLES`, default `false`) hides these values:
-  `content_raw` is `null` with `content_raw_status: withheld_by_setting`, each variable value in `content_parsed` is
-  `[value not shown]`, and `metadata.ci_variables_redacted` is `true`.
+  `merged_config` comes from the project CI lint API: validity and errors, each included file with its source, each
+  job with its stage, `when`, `allow_failure`, environment, image and rules, and `ref_sent`, the branch sent to the
+  lint call. It keeps variable names but no values, and no scripts or merged YAML. A `read_api` token with the Reporter
+  role is sufficient. If the lint call is refused, or GitLab could not read an include (a project the token cannot
+  read, or a remote file that answered with an error or timed out), `merged_config.read_status` is `failed`, the
+  reason is in `metadata.api_failures` and the run exits 1 with the other evidence complete; `collect_merged_config: false`
+  turns the call off. See **Breaking** for the new `redact_ci_variables` setting, which is on by default.
 
 ### Changed
 
@@ -188,6 +196,11 @@ schemas and the `paramify` CLI — not the internal code.
   `null`, and it counts in neither `approval_rate` nor `compliance_rate`. When every approvals call fails, both rates
   are `null`. The discussions are now read page by page, so `discussions.count` is no longer capped at 20. A 403 or 404
   on `approval_state`, which GitLab Free refuses, is not a failure.
+- **`gitlab_ci_cd_pipeline_config` 0.2.0 can fail where 0.1.0 passed.** It now reads the merged configuration by
+  default. If `.gitlab-ci.yml` includes a file or component from another private project that the token cannot read,
+  the run now exits 1 as `partial_failure`, because the merged view is incomplete. Fix: give the token access to the
+  included project (for example, use a group access token), or set `collect_merged_config: false`
+  (`GITLAB_CI_COLLECT_MERGED_CONFIG=false`).
 - **`aws_iam_users_groups` 0.3.0 keeps the policies set on the user itself and each group's inline policies.** Each user gains `AttachedPolicies` (the
   name and ARN of each managed policy attached to the user), `InlinePolicies` (`PolicyName` and the full
   `PolicyDocument`), `HasPermissionsBoundary`, and `PermissionsBoundary` (the `PolicyArn` of the boundary, or `null`).

@@ -39,9 +39,12 @@ logger = logging.getLogger("gitlab_ci_cd_pipeline_config")
 RATE_LIMIT_RETRIES = 3
 MAX_RATE_LIMIT_WAIT_SECONDS = 120
 MAX_MESSAGE_CHARS = 500
-# GitLab's words for an included project or component that this token can't read. The pipeline itself runs as a user
-# who may have access, so such an answer doesn't say that the configuration is invalid.
-NO_ACCESS = re.compile(r"not found or access denied|don't have sufficient permissions|cannot be accessed by", re.I)
+# GitLab's words for an include that the lint call could not read: a project or component this token can't read, or
+# a remote file that could not be fetched (an HTTP error such as 403, a timeout or a socket error). The pipeline runs
+# as a user who may have access, and a fetch can work at another time, so such an answer doesn't say that the
+# configuration is invalid.
+INCLUDE_NOT_READ = re.compile(
+    r"not found or access denied|don't have sufficient permissions|cannot be accessed by|could not be fetched", re.I)
 RULE_KEYS = ("if", "changes", "exists", "when", "allow_failure")
 HTTP_URL = re.compile(r"https?://[^\s`'\"<>]+", re.IGNORECASE)
 # GitLab names the copies of a parallel job "job 1/3", or "job: [value, value]" from its matrix's variable values.
@@ -131,49 +134,115 @@ def check_artifacts(ci: Any) -> bool:
     )
 
 
-def hide_values(variables: Any) -> Any:
+def collect_values(value: Any, hidden: set) -> None:
+    """Add each string and number in `value` to `hidden`. Empty strings and true/false are not secrets."""
+    if isinstance(value, dict):
+        for item in value.values():
+            collect_values(item, hidden)
+    elif isinstance(value, list):
+        for item in value:
+            collect_values(item, hidden)
+    elif is_hideable(value):
+        hidden.add(value)
+
+
+def is_hideable(value: Any) -> bool:
+    return (isinstance(value, str) and value != "") or (
+        isinstance(value, (int, float)) and not isinstance(value, bool))
+
+
+def hide_values(variables: Any, hidden: set) -> Any:
     """`variables:` with each value replaced and each name kept. A value is a string, or a mapping whose `value` is
-    the value. A `variables:` that is not a mapping is not valid GitLab, and can hold a value, so all of it goes."""
+    the value. GitLab requires that `value` is one of the mapping's `options`, so each option is hidden too. A
+    `variables:` that is not a mapping is not valid GitLab, and can hold a value, so all of it goes. Each hidden value
+    is added to `hidden`."""
     if not isinstance(variables, dict):
+        collect_values(variables, hidden)
         return HIDDEN_VALUE
-    return {
-        name: ({**value, "value": HIDDEN_VALUE} if "value" in value else value) if isinstance(value, dict)
-        else HIDDEN_VALUE
-        for name, value in variables.items()
-    }
+    result = {}
+    for name, value in variables.items():
+        if not isinstance(value, dict):
+            collect_values(value, hidden)
+            result[name] = HIDDEN_VALUE
+            continue
+        value = dict(value)
+        if "value" in value:
+            collect_values(value["value"], hidden)
+            value["value"] = HIDDEN_VALUE
+        if "options" in value:
+            collect_values(value["options"], hidden)
+            options = value["options"]
+            value["options"] = [HIDDEN_VALUE for _ in options] if isinstance(options, list) else HIDDEN_VALUE
+        result[name] = value
+    return result
 
 
-def hide_block_values(block: Any) -> Any:
-    """A job, a hidden job or `workflow:`, with the values of its `variables:` and of its rules' `variables:` hidden."""
+def hide_service_values(services: Any, hidden: set) -> Any:
+    """`services:` with the values of each service's `variables:` hidden."""
+    if not isinstance(services, list):
+        return services
+    return [
+        {**service, "variables": hide_values(service["variables"], hidden)}
+        if isinstance(service, dict) and "variables" in service else service
+        for service in services
+    ]
+
+
+def hide_block_values(block: Any, hidden: set) -> Any:
+    """A job, a hidden job, `default:` or `workflow:`, with the values of its `variables:`, its rules' `variables:`
+    and its services' `variables:` hidden."""
     if not isinstance(block, dict):
         return block
-    hidden = dict(block)
-    if "variables" in hidden:
-        hidden["variables"] = hide_values(hidden["variables"])
-    if isinstance(hidden.get("rules"), list):
-        hidden["rules"] = [
-            {**rule, "variables": hide_values(rule["variables"])} if isinstance(rule, dict) and "variables" in rule
-            else rule
-            for rule in hidden["rules"]
+    result = dict(block)
+    if "variables" in result:
+        result["variables"] = hide_values(result["variables"], hidden)
+    if isinstance(result.get("rules"), list):
+        result["rules"] = [
+            {**rule, "variables": hide_values(rule["variables"], hidden)}
+            if isinstance(rule, dict) and "variables" in rule else rule
+            for rule in result["rules"]
         ]
-    return hidden
+    if "services" in result:
+        result["services"] = hide_service_values(result["services"], hidden)
+    return result
+
+
+def scrub(node: Any, hidden: set, in_include: bool = False) -> Any:
+    """Replace each string or number that equals a hidden value, wherever it is. This also catches a value that a
+    YAML anchor copies into a key the variables walk does not know, such as a hidden job used only as an anchor.
+    Under `include:`, the user name, password, query and fragment of each URL go too. Mapping keys stay."""
+    if isinstance(node, dict):
+        return {key: scrub(value, hidden, in_include or key == "include") for key, value in node.items()}
+    if isinstance(node, list):
+        return [scrub(item, hidden, in_include) for item in node]
+    if is_hideable(node) and node in hidden:
+        return HIDDEN_VALUE
+    if isinstance(node, str) and in_include:
+        return strip_url_secrets(node)
+    return node
 
 
 def hide_variable_values(ci: Any) -> Any:
-    """content_parsed with every variable value hidden: the top-level `variables:`, and the `variables:` of each job,
-    hidden job, `workflow:` and rule. All else is unchanged. When the file did not parse, its raw text goes too."""
+    """content_parsed with every variable value hidden: the top-level `variables:` and `services:`, and the
+    `variables:` of each job, hidden job, `default:`, `workflow:`, rule and service, with the options of each. Then any
+    other string or number equal to a hidden value is hidden, and URLs under `include:` lose their secrets. When the
+    file did not parse, its raw text goes too."""
     if not isinstance(ci, dict):
         return ci
     if ci.get("parse_error") is True and "raw" in ci:
         return {**ci, "raw": None}
-    return {
-        key: hide_values(value) if key == "variables" else hide_block_values(value)
+    hidden: set = set()
+    walked = {
+        key: hide_values(value, hidden) if key == "variables"
+        else hide_service_values(value, hidden) if key == "services"
+        else hide_block_values(value, hidden)
         for key, value in ci.items()
     }
+    return scrub(walked, hidden)
 
 
 def get_gitlab_ci_config(
-    gitlab_url: str, api_token: str, project_id: str, branch: str, redact: bool = False
+    gitlab_url: str, api_token: str, project_id: str, branch: str, redact: bool = True
 ) -> Dict[str, Any]:
     api_endpoint = f"{gitlab_url.rstrip('/')}/api/v4"
     headers = {
@@ -338,9 +407,9 @@ def describe_include(include: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def unread_merged_config(read_status: str) -> Dict[str, Any]:
+def unread_merged_config(read_status: str, ref_sent: Optional[str] = None) -> Dict[str, Any]:
     return {
-        "read_status": read_status, "valid": None, "errors": None, "warnings": None, "includes": None,
+        "read_status": read_status, "ref_sent": ref_sent, "valid": None, "errors": None, "warnings": None, "includes": None,
         "merged_jobs_count": None, "jobs": None, "global_variable_names": None,
     }
 
@@ -385,12 +454,13 @@ def get_merged_config(
     params = {"include_jobs": "true", "sha": branch}
 
     def failed(kind: str, message: str) -> Tuple[Dict[str, Any], List[Dict[str, Any]]]:
-        return unread_merged_config("failed"), [{"operation": operation, "type": kind, "message": message}]
+        return unread_merged_config("failed", branch), [
+            {"operation": operation, "type": kind, "message": clean_messages([message])[0]}]
 
     try:
         response = lint_request(url, {"PRIVATE-TOKEN": api_token}, params)
         if response.status_code == 404 and not file_found and "Repository Not Found" in response.text:
-            return unread_merged_config("not_configured"), []  # an empty repository
+            return unread_merged_config("not_configured", branch), []  # an empty repository
         if response.status_code != 200:
             return failed("HTTPError", f"{response.status_code} {response.text[:200]}")
         lint = response.json()
@@ -401,12 +471,13 @@ def get_merged_config(
 
     errors = clean_messages(lint.get("errors"))
     if not file_found and any("please provide content" in e.lower() for e in errors):
-        return unread_merged_config("not_configured"), []
+        return unread_merged_config("not_configured", branch), []
 
     merged = parse_merged_yaml(lint.get("merged_yaml"))
     includes, jobs = lint.get("includes"), lint.get("jobs")
     result = {
         "read_status": "read",
+        "ref_sent": branch,
         "valid": lint["valid"],
         "errors": errors,
         "warnings": clean_messages(lint.get("warnings")),
@@ -416,7 +487,7 @@ def get_merged_config(
         "global_variable_names": variable_names(merged) if merged else None,
     }
     failures: List[Dict[str, Any]] = []
-    unreadable = [e for e in errors if NO_ACCESS.search(e)]
+    unreadable = [e for e in errors if INCLUDE_NOT_READ.search(e)]
     if unreadable:
         result["read_status"], result["valid"] = "failed", None
         failures.append({"operation": operation, "type": "IncludeNotReadable", "message": unreadable[0]})
@@ -463,7 +534,7 @@ def main() -> int:
         report_failure(f"GITLAB_CI_COLLECT_MERGED_CONFIG must be true or false, not {collect_merged!r}", "bad_config")
         return 1
 
-    redact = os.environ.get("GITLAB_CI_REDACT_VARIABLES", "").strip().lower() or "false"
+    redact = os.environ.get("GITLAB_CI_REDACT_VARIABLES", "").strip().lower() or "true"
     if redact not in ("true", "false"):
         report_failure(f"GITLAB_CI_REDACT_VARIABLES must be true or false, not {redact!r}", "bad_config")
         return 1
@@ -486,8 +557,7 @@ def main() -> int:
             "scan_timestamp": current_timestamp(),
             "partial_failure": bool(api_failures),
             "api_failures": api_failures,
-            # Only when on, so that the default evidence is the same as before the setting.
-            **({"ci_variables_redacted": True} if redact == "true" else {}),
+            "ci_variables_redacted": redact == "true",
         },
         **result,
     }
