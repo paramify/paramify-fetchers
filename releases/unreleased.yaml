@@ -8,3 +8,7 @@ highlights:
     detail: VPC associations, who may reach each network, and the routes each endpoint pushes
     try: paramify describe aws_client_vpn_endpoints
     fetchers: [aws_client_vpn_endpoints]
+  - tag: breaking
+    title: kubernetes_workload_resilience needs list on persistentvolumeclaims
+    fix: Add list on persistentvolumeclaims to the fetcher's ClusterRole
+    fetchers: [kubernetes_workload_resilience]

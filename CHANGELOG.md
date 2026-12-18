@@ -10,6 +10,18 @@ schemas and the `paramify` CLI — not the internal code.
 
 ## [Unreleased]
 
+### Breaking
+
+- **`kubernetes_workload_resilience` 0.2.0 needs `list` on `persistentvolumeclaims`, and shows where workloads keep
+  data.** Add `list` on `persistentvolumeclaims` to the fetcher's ClusterRole before you upgrade (see
+  `fetchers/kubernetes/README.md`). Without it, the claim fields are `null` and the run fails as `not_authorized`, but
+  the other evidence is still written. Each workload lists its `volumes` by type, its `volume_claim_templates`
+  (StatefulSets), and where each one is mounted and whether the mount is read-only. `results.persistent_volume_claims`
+  lists each claim's storage class, size, access modes, bound volume, phase, the workloads that name it, the pods that
+  mount it and the pod that owns it. Secrets and ConfigMaps appear by name only, and an unfamiliar volume type is listed
+  as `unknown`. Seven new summary fields name the workloads that keep data, including
+  `workloads_with_inline_csi_volumes`, and the claims that nothing uses. The existing fields do not change.
+
 ### Added
 
 - **`aws_client_vpn_endpoints` 0.1.0: Client VPN associations, authorization rules and routes.** One record per
@@ -113,6 +125,15 @@ schemas and the `paramify` CLI — not the internal code.
   `EVD-S1-POLICY`. The summary counts the groups that block and quarantine threats, have the Static and Behavioral AI
   engines and tamper protection on, and record file changes; the agents that only detect; and the agents with no
   automatic upgrade. Any failed or short read exits non-zero and leaves every summary field null.
+- **`aws_vpc_network_segmentation` 0.3.0 records the routes and the gateways.** There are four new resource types:
+  `RouteTables`, `InternetGateways`, `NatGateways` and `SubnetRouteTables`. Each route has the type and ID of its target,
+  and `TargetEndpointType` separates a firewall endpoint from an S3 gateway endpoint. `SubnetRouteTables` names the route
+  table that each subnet uses, and whether that is its own (`explicit`) or the main one of its VPC (`main`), and whether
+  it has an active route to an internet gateway. A target in a field that the fetcher does not know has the type `other`,
+  and `TargetField` names that field. `Items` is null when a call failed. If the evidence cannot be written, the run
+  fails. The existing entries do not change.
+  The fetcher now also needs `ec2:DescribeRouteTables`, `ec2:DescribeInternetGateways` and `ec2:DescribeNatGateways`;
+  without them, the run fails and keeps the other evidence.
 
 ### Changed
 
@@ -122,7 +143,23 @@ schemas and the `paramify` CLI — not the internal code.
   rules that authorize every group, endpoints with no authorization rules, and endpoints with a list that could not be
   read. A count over an unread list is null, not 0; rules and routes count in every status. This replaces the
   separate `aws_client_vpn_destination_cidr_segmentation` fetcher proposed in #691, which made the same calls.
-
+- **`aws_network_firewall_rules` 0.3.0 records the rules, their actions and the overrides, and reads AWS-managed rule
+  groups.** AWS answers `describe-rule-group` for some AWS-managed rule groups and rejects it for others with
+  `InvalidRequestException`. For a rejected group, the fetcher now reads `describe-rule-group-metadata` (it needs
+  `network-firewall:DescribeRuleGroupMetadata`). Before, such a group failed the run. Each rule group that a policy uses now has its rules: stateless rules, 5-tuple rules, domain lists or Suricata
+  rules, with the rule order and the rule variables. `StatefulRuleActionCounts` gives the number of rules for each
+  action. `OverrideAction` shows `DROP_TO_ALERT`, which makes the drop rules of a group only send alerts.
+  `StatelessRuleGroupReferences` and `StatefulRuleGroupReferences` list every group in the policy, with its priority and
+  whether the fetcher could read it. `Managed` is `true` for an AWS-managed group and `false` for a group in an account.
+  `RulesCollected` says how much of the rules is in the evidence: `all`, `truncated` (more than 200,000 characters of
+  Suricata text; pass rules are kept first, and `SuricataRulesOmitted` counts the rest), `counts-only` (an AWS-managed
+  group that AWS answered: the counts but not the rules), `metadata-only` (an AWS-managed group that AWS rejected: no
+  rules, and the counts are `null`) or `not-exposed`. For a group that AWS returns with no rules
+  source (`not-exposed`), `StatefulRuleCount` and `StatelessRuleCount` are now `null` (not known) instead of `0`.
+  `FirewallEndpoints` gives the endpoint ID, subnet and status in each Availability Zone, which ties a `vpce-` route to a
+  named firewall. For a firewall attached to a transit gateway, `FirewallEndpoints` is `null`, `FirewallEndpointsReason`
+  is `transit-gateway-attachment`, and `TransitGatewayId` and `TransitGatewayAttachment` give the gateway and the
+  attachment status.
 - **`aws_iam_users_groups` 0.3.0 keeps the policies set on the user itself and each group's inline policies.** Each user gains `AttachedPolicies` (the
   name and ARN of each managed policy attached to the user), `InlinePolicies` (`PolicyName` and the full
   `PolicyDocument`), `HasPermissionsBoundary`, and `PermissionsBoundary` (the `PolicyArn` of the boundary, or `null`).
