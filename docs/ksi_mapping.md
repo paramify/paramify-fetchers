@@ -48,7 +48,7 @@ python tools/gen_ksi_mapping.py
 
 *Controls:* `ca-2.1`, `ca-7.1`
 
-*14 fetchers:* [`azure_defender_assessments`](../fetchers/azure/defender_assessments), [`azure_defender_plans`](../fetchers/azure/defender_plans), [`azure_policy_assignments`](../fetchers/azure/policy_assignments), [`azure_policy_compliance`](../fetchers/azure/policy_compliance), [`azure_resource_inventory`](../fetchers/azure/resource_inventory), [`crowdstrike_prevention_policies`](../fetchers/crowdstrike/prevention_policies), [`github_org_security_settings`](../fetchers/github/org_security_settings), [`oci_cloud_guard_posture`](../fetchers/oci/cloud_guard_posture), [`qualys_scan_coverage`](../fetchers/qualys/scan_coverage), [`qualys_scan_schedules`](../fetchers/qualys/scan_schedules), [`sentinelone_agents`](../fetchers/sentinelone/agents), [`wiz_cloud_configuration_posture`](../fetchers/wiz/cloud_configuration_posture), [`wiz_posture_issues`](../fetchers/wiz/posture_issues), [`wiz_scan_coverage`](../fetchers/wiz/scan_coverage)
+*15 fetchers:* [`azure_defender_assessments`](../fetchers/azure/defender_assessments), [`azure_defender_plans`](../fetchers/azure/defender_plans), [`azure_policy_assignments`](../fetchers/azure/policy_assignments), [`azure_policy_compliance`](../fetchers/azure/policy_compliance), [`azure_resource_inventory`](../fetchers/azure/resource_inventory), [`crowdstrike_prevention_policies`](../fetchers/crowdstrike/prevention_policies), [`github_org_security_settings`](../fetchers/github/org_security_settings), [`oci_cloud_guard_posture`](../fetchers/oci/cloud_guard_posture), [`qualys_scan_coverage`](../fetchers/qualys/scan_coverage), [`qualys_scan_schedules`](../fetchers/qualys/scan_schedules), [`sentinelone_agents`](../fetchers/sentinelone/agents), [`sentinelone_policies`](../fetchers/sentinelone/policies), [`wiz_cloud_configuration_posture`](../fetchers/wiz/cloud_configuration_posture), [`wiz_posture_issues`](../fetchers/wiz/posture_issues), [`wiz_scan_coverage`](../fetchers/wiz/scan_coverage)
 
 #### `KSI-CNA-IBP` — Implementing Best Practices
 
@@ -418,7 +418,7 @@ python tools/gen_ksi_mapping.py
 
 ## By fetcher
 
-372 of 405 fetchers carry a mapping.
+373 of 407 fetchers carry a mapping.
 
 ### alertmanager  (1)
 
@@ -881,13 +881,14 @@ python tools/gen_ksi_mapping.py
 | [`rippling_current_employees`](../fetchers/rippling/current_employees) | `KSI-IAM-AAM` |
 | [`rippling_devices`](../fetchers/rippling/devices) | `KSI-PIY-GIV` |
 
-### sentinelone  (5)
+### sentinelone  (6)
 
 | Fetcher | Indicators |
 |---|---|
 | [`sentinelone_activities`](../fetchers/sentinelone/activities) | `KSI-MLA-RVL` |
 | [`sentinelone_agents`](../fetchers/sentinelone/agents) | `KSI-CNA-EIS`, `KSI-PIY-GIV` |
 | [`sentinelone_cloud_detection_rules`](../fetchers/sentinelone/cloud_detection_rules) | `KSI-MLA-RVL` |
+| [`sentinelone_policies`](../fetchers/sentinelone/policies) | `KSI-CNA-EIS` |
 | [`sentinelone_user_config`](../fetchers/sentinelone/user_config) | `KSI-IAM-APM`, `KSI-IAM-ELP` |
 | [`sentinelone_xdr_assets`](../fetchers/sentinelone/xdr_assets) | `KSI-PIY-GIV` |
 
@@ -939,4 +940,4 @@ python tools/gen_ksi_mapping.py
 
 ### Unmapped
 
-[`aws_codecommit_repositories`](../fetchers/aws/codecommit_repositories), [`aws_discovery_beta`](../fetchers/aws/discovery_beta), [`aws_inspector_ecr_report`](../fetchers/aws/inspector_ecr_report), [`aws_inspector_findings_report`](../fetchers/aws/inspector_findings_report), [`azure_defender_sql_vulnerability_report`](../fetchers/azure/defender_sql_vulnerability_report), [`azure_defender_vulnerability_report`](../fetchers/azure/defender_vulnerability_report), [`crowdstrike_spotlight_vulnerability_report`](../fetchers/crowdstrike/spotlight_vulnerability_report), [`demo_hello`](../fetchers/demo/hello), [`demo_policy_check`](../comparators/demo/policy_check), [`github_code_scanning_report`](../fetchers/github/code_scanning_report), [`github_dependabot_report`](../fetchers/github/dependabot_report), [`github_secret_scanning_report`](../fetchers/github/secret_scanning_report), [`keycloak_service_accounts`](../fetchers/keycloak/service_accounts), [`keycloak_users_and_roles`](../fetchers/keycloak/users_and_roles), [`knowbe4_discovery_beta`](../fetchers/knowbe4/discovery_beta), [`kubernetes_workload_images`](../fetchers/kubernetes/workload_images), [`loki_log_ingestion`](../fetchers/loki/log_ingestion), [`openscap_benchmark_results`](../fetchers/openscap/benchmark_results), [`qualys_stig_compliance_report`](../fetchers/qualys/stig_compliance_report), [`qualys_vmdr_vulnerability_findings`](../fetchers/qualys/vmdr_vulnerability_findings), [`qualys_was_findings`](../fetchers/qualys/was_findings), [`servicenow_cases`](../fetchers/servicenow/cases), [`servicenow_changes`](../fetchers/servicenow/changes), [`servicenow_scripted_rest`](../fetchers/servicenow/scripted_rest), [`sophos_endpoint_check_in`](../fetchers/sophos/endpoint_check_in), [`tenable_vuln_scan`](../fetchers/tenable/vuln_scan), [`tenable_vuln_scan_csv`](../fetchers/tenable/vuln_scan_csv), [`web_page_text`](../fetchers/web/page_text), [`web_vulnerability_disclosure`](../fetchers/web/vulnerability_disclosure), [`wiz_issues_report`](../fetchers/wiz/issues_report), [`wiz_stig_compliance_report`](../fetchers/wiz/stig_compliance_report), [`wiz_vulnerability_findings`](../fetchers/wiz/vulnerability_findings), [`zendesk_help_center_section`](../fetchers/zendesk/help_center_section) — deliberately carry no mapping.
+[`aws_codecommit_repositories`](../fetchers/aws/codecommit_repositories), [`aws_discovery_beta`](../fetchers/aws/discovery_beta), [`aws_inspector_ecr_report`](../fetchers/aws/inspector_ecr_report), [`aws_inspector_findings_report`](../fetchers/aws/inspector_findings_report), [`azure_defender_sql_vulnerability_report`](../fetchers/azure/defender_sql_vulnerability_report), [`azure_defender_vulnerability_report`](../fetchers/azure/defender_vulnerability_report), [`crowdstrike_spotlight_vulnerability_report`](../fetchers/crowdstrike/spotlight_vulnerability_report), [`demo_hello`](../fetchers/demo/hello), [`demo_policy_check`](../comparators/demo/policy_check), [`github_code_scanning_report`](../fetchers/github/code_scanning_report), [`github_dependabot_report`](../fetchers/github/dependabot_report), [`github_secret_scanning_report`](../fetchers/github/secret_scanning_report), [`keycloak_service_accounts`](../fetchers/keycloak/service_accounts), [`keycloak_users_and_roles`](../fetchers/keycloak/users_and_roles), [`knowbe4_discovery_beta`](../fetchers/knowbe4/discovery_beta), [`kubernetes_workload_images`](../fetchers/kubernetes/workload_images), [`loki_log_ingestion`](../fetchers/loki/log_ingestion), [`openscap_benchmark_results`](../fetchers/openscap/benchmark_results), [`qualys_stig_compliance_report`](../fetchers/qualys/stig_compliance_report), [`qualys_vmdr_vulnerability_findings`](../fetchers/qualys/vmdr_vulnerability_findings), [`qualys_was_findings`](../fetchers/qualys/was_findings), [`sentinelone_sites`](../fetchers/sentinelone/sites), [`servicenow_cases`](../fetchers/servicenow/cases), [`servicenow_changes`](../fetchers/servicenow/changes), [`servicenow_scripted_rest`](../fetchers/servicenow/scripted_rest), [`sophos_endpoint_check_in`](../fetchers/sophos/endpoint_check_in), [`tenable_vuln_scan`](../fetchers/tenable/vuln_scan), [`tenable_vuln_scan_csv`](../fetchers/tenable/vuln_scan_csv), [`web_page_text`](../fetchers/web/page_text), [`web_vulnerability_disclosure`](../fetchers/web/vulnerability_disclosure), [`wiz_issues_report`](../fetchers/wiz/issues_report), [`wiz_stig_compliance_report`](../fetchers/wiz/stig_compliance_report), [`wiz_vulnerability_findings`](../fetchers/wiz/vulnerability_findings), [`zendesk_help_center_section`](../fetchers/zendesk/help_center_section) — deliberately carry no mapping.

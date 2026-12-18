@@ -20,6 +20,31 @@ schemas and the `paramify` CLI — not the internal code.
   this fetcher adds the network associations, authorization rules and pushed routes. Active client sessions are not
   read. A list whose call failed reads null and the run exits 1. An account with no endpoints succeeds with an empty
   result. Supports profile/region targets. Maps to KSI-CNA-ULN and KSI-SVC-SIN.
+- **Three new validators on `EVD-WIZ-ATTACK-SURFACE`, the first on any Wiz evidence set**, and the set now also
+  lists the shared `collection_succeeded` for its completeness check.
+  `wiz_attack_surface_no_findings_past_remediation_window` (configuration) requires
+  `analysis.open_past_window_by_severity` to hold no non-zero count, so no open Attack Surface Management finding
+  has outlived the remediation window for its severity. The windows are the fetcher's own `WIZ_SLA_*_DAYS` settings
+  and are written into the evidence as `remediation_windows_days`, so the threshold sits beside the verdict instead
+  of inside the regex. `wiz_attack_surface_remediation_tracking_present` (integrity) is its mandatory partner: a
+  violation count of zero cannot tell "nothing is overdue" from "the key is gone".
+  `wiz_attack_surface_finding_ages_readable` (integrity) is the second partner, asserting
+  `analysis.open_findings_without_age` is 0 so the ageing claim covers every open finding rather than only the
+  dateable ones. The set-level case file proves each partner is what catches its own drift.
+  A tenant with no exposed weaknesses passes all four, which is the right reading for a findings-style collector.
+  Nothing reads `payload.status`: `partial_or_empty` is written for any empty result, and the cases where an empty
+  result would be *suspect* — a missing `read:attack_surface` scope, an ASM root field absent from the tenant
+  schema, a null connection — are all recorded as api_failures by `wiz_client.graphql`, so they exit non-zero and
+  `collection_succeeded` already catches them. 26 behaviour cases across four files.
+- **`crowdstrike_hosts` and `crowdstrike_host_inventory` take a `host_filter`.** Any Falcon Query
+  Language (FQL) expression, to collect only the hosts that match, for example by platform, host type, hostname,
+  domain, tag or last seen time. The evidence records it as `filter`. Unset still collects every host. See
+  `fetchers/crowdstrike/README.md` for examples.
+- **`sentinelone_sites`: SentinelOne sites and their groups.** Reads `/web/api/v2.1/sites` and `/web/api/v2.1/groups`
+  and writes each site with its license, data retention settings and groups, to the evidence set `EVD-S1-SITE`. The
+  summary counts the groups that inherit their site's policy and the ones that override it. Both endpoints return a
+  registration token, which can enroll an agent; it is never written. A failed or short read exits non-zero and
+  leaves every summary field null.
 - **`qualys_was_findings`: Qualys WAS findings for a vulnerability assessment.** Reads every Web Application
   Scanning finding the API user can see with the Search Findings API (open statuses and `VULNERABILITY` by default)
   and writes one JSON in that API's own `ServiceResponse` shape, sorted by finding id. The total must match the count
@@ -44,9 +69,20 @@ schemas and the `paramify` CLI — not the internal code.
   declares the category's `cert_package_uri` optional for itself, since only the VER reports read it.
 - **`collection_succeeded` now covers `EVD-PARAMIFY-TAGGED-VALIDATOR-RESULTS`**, so a failed run of
   `paramify_validator_results` fails its evidence set. Its regex, statement and rules are unchanged.
+- **`sentinelone_policies`: what the SentinelOne policies enforce.** Reads the protection policy and the automatic
+  agent upgrade policies of every account, site and group, and the agents in each group, to the evidence set
+  `EVD-S1-POLICY`. The summary counts the groups that block and quarantine threats, have the Static and Behavioral AI
+  engines and tamper protection on, and record file changes; the agents that only detect; and the agents with no
+  automatic upgrade. Any failed or short read exits non-zero and leaves every summary field null.
 
 ### Changed
 
+- **`aws_iam_roles` 0.3.0 keeps each role's inline policies and permissions boundary.** Each role gains `InlinePolicies`, a list of
+  `PolicyName` and the full `PolicyDocument`, so a permission that a role has only through an inline policy is now in
+  the evidence. Each role also gains `HasPermissionsBoundary` and `PermissionsBoundary` (the `PolicyArn` of the
+  boundary, or `null`). `[]` and `false` mean the role has none. If the read fails, all three fields are `null`. The
+  data comes from the `get-account-authorization-details` call that the fetcher already made, so it needs no new
+  permission. The other fields do not change.
 - **`okta_passwordless_authentication` 0.3.0 reads active users' factors with a small worker pool.** Up to
   `factor_read_workers` reads run at once (default 4, 1 to 16; `OKTA_FACTOR_READ_WORKERS` when run directly), so a
   large tenant can finish inside the factor read budget. The reads share one rate limiter. A 429 still gets one retry
@@ -81,6 +117,15 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **`wiz_attack_surface_findings` 0.1.1 no longer reports an undateable finding as one inside its remediation
+  window.** `slim()` reads `firstSeenAt` or `createdAt`; with neither available `age_days` was `None`, and
+  `summarize()` compared `(age_days or 0) > window`, so a finding nobody could date never counted as past its
+  window and `open_past_window_by_severity` stayed empty. The `PUBLISHED` fallback selection — the one used when the
+  tenant schema check cannot read the `AttackSurfaceFinding` type — requested neither field, so on that path *every*
+  finding was undateable and the summary read clean no matter how old the findings were. The fallback now requests
+  both fields, undateable open findings are excluded from the window comparison explicitly rather than by
+  coincidence, and they are counted in the new `analysis.open_findings_without_age`. Findings that *could* be dated
+  are still reported as overdue, so the fix flags the gap without discarding the measurement.
 - **Okta passwordless authentication 0.5.0, non-user accounts 0.3.0, just-in-time authorization 0.3.0, least privilege
   0.3.0 and automated account management 0.3.0 fail the run on an unexpected error instead of reading "none".** About 30
   `except Exception` handlers in `okta_iam_core` printed the error and carried on. Since failed requests are recorded
@@ -423,6 +468,8 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Changed
 
+- **A pipeline upload no longer refuses an evidence set that has validators.** The batch is created and takes the entry's `approval`. The default is `SUBMISSION`, so the batch approves on submit and the pipeline runs. `SUBMISSION_WITH_PASSING_VALIDATORS` still holds the batch until its validators pass. The plan warns about the validators: they can FAIL on a large pipeline file, and when they hold the batch, the plan says the pipeline runs only if they pass. `paramify validate` still refuses a registry validator aimed at a pipeline set.
+
 - **Datadog agent hosts 0.2.1, containers 0.2.1 and monitors list 0.1.2 run through the shared
   `fetchers/_lib/fetcher_run.py`.** Their evidence, exit codes and status files are unchanged. Two things around them
   change: an unknown `LOG_LEVEL` falls back to INFO instead of stopping the run before it writes evidence, and a
@@ -455,6 +502,8 @@ schemas and the `paramify` CLI — not the internal code.
   exist in Paramify keep the text they were created with.
 
 ### Fixed
+
+- **Channel routing reads a team-owned channel's name.** A channel whose owner is a team (`type: team`, `name: …`) and has no username used to look ownerless, so a stack with one channel per team refused every upload. The owner is now the team's name, and `paramify upload --owner` / `manifest set-owner` can pick it.
 
 - **`aws_cloudtrail_configuration` 0.1.1 reads trails whose home region is not the run's region.** `list-trails` returns the trails of every region, but the fetcher looked each one up by name, which finds a trail only in its home region. Such a trail failed with `TrailNotFoundException`, was left out of the evidence, and made the run a partial failure. The fetcher now looks up each trail by its ARN, which works from any region. The output does not change.
 - **`azure_asset_inventory` 0.1.1 reads Resource Graph once, even with a `tag:` pattern.** The resource scope's tag

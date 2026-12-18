@@ -1,0 +1,17 @@
+validator: sentinelone_sites_remote_shell_disabled
+cases:
+  - name: single_site_disabled
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0},"payload":{"sites":[{"licenses":{"settings":{"remote_shell_availability":"Disabled"}}}]}}'
+  - name: site_remote_shell_enabled
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"sites":[{"licenses":{"settings":{"remote_shell_availability":"Enabled"}}}]}}'
+  - name: scaled_multiple_sites_all_disabled
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0},"payload":{"sites":[{"licenses":{"settings":{"remote_shell_availability":"Disabled"}}},{"licenses":{"settings":{"remote_shell_availability":"Disabled"}}}]}}'
+  - name: scaled_second_site_enabled
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"sites":[{"licenses":{"settings":{"remote_shell_availability":"Disabled"}}},{"licenses":{"settings":{"remote_shell_availability":"Enabled"}}}]}}'
+  - name: key_renamed_passes_alone_caught_by_set_integrity_partner
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0},"payload":{"sites":[{"licenses":{"settings":{"remote_shell_mode":"Enabled"}}}]}}'
