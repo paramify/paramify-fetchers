@@ -181,7 +181,7 @@ def _listener(port, protocol, policy=None, action="forward", redirect=None, cert
     }
 
 
-def test_listeners_carry_certificate_and_default_actions(tmp_path):
+def test_listeners_carry_certificate_and_default_actions(tmp_path, assert_summary_documented):
     web = _arn("web")
     auth = _arn("auth")
     nlb = _nlb_arn("tls")
@@ -249,3 +249,5 @@ def test_listeners_carry_certificate_and_default_actions(tmp_path):
     assert alb[down]["listeners"] is None
     assert body["summary"]["alb_total"] == 3
     assert body["summary"]["nlb_total"] == 1
+    # Every summary field is listed under "Summary fields:" in the instructions, and no other.
+    assert_summary_documented("aws/load_balancer_encryption_status", body["summary"])

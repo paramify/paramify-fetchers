@@ -282,7 +282,6 @@ TEXT_FORMAT_PENDING = (
     "aws/inspector_vulnerability_scanning",
     "aws/kafka_encryption_status",
     "aws/kinesis_encryption_status",
-    "aws/load_balancer_encryption_status",
     "aws/load_balancer_high_availability",
     "aws/macie_data_discovery",
     "aws/memorydb_encryption_status",
