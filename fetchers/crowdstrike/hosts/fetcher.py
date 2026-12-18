@@ -108,7 +108,8 @@ def collect() -> Dict[str, Any]:
         logger.warning("CROWDSTRIKE_STALE_HOST_DAYS is not an integer; using %s", DEFAULT_STALE_DAYS)
         stale_days = DEFAULT_STALE_DAYS
 
-    device_ids = client.paginate_scroll(QUERY_PATH)
+    host_filter = os.environ.get("CROWDSTRIKE_HOST_FILTER", "").strip() or None
+    device_ids = client.paginate_scroll(QUERY_PATH, params={"filter": host_filter} if host_filter else None)
     records = client.get_entities(ENTITY_PATH, device_ids) if device_ids else []
 
     return evidence(
@@ -118,7 +119,10 @@ def collect() -> Dict[str, Any]:
         endpoint=ENTITY_PATH if device_ids else QUERY_PATH,
         records=records,
         analysis=summarize(records, stale_days),
-        empty_message="No managed hosts returned",
+        empty_message=(
+            "No managed hosts returned for the configured filter" if host_filter else "No managed hosts returned"
+        ),
+        filter=host_filter,
         queried_id_count=len(device_ids),
     )
 

@@ -31,7 +31,6 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import contextmanager
 from pathlib import Path
 from typing import (
-    Any,
     Callable,
     Dict,
     FrozenSet,
@@ -69,10 +68,13 @@ from framework.secret_resolver import (
     SecretResolutionError,
     UnsetSecretError,
     env_var_name,
+    is_credential_env_name,
     is_env_ref_attempt,
     is_partial_env_ref,
+    is_sensitive_env_name,
     resolve,
 )
+from framework.targets import resolved_target
 
 _INHERITED_ENV_VARS = ("PATH", "HOME", "LANG", "LC_ALL", "LC_CTYPE", "USER", "TZ")
 
@@ -219,39 +221,6 @@ def _read_status_file(path: Path, secret_values) -> Tuple[Optional[str], Optiona
     )
     code = code if isinstance(code, str) and code.strip() else None
     return error, code
-
-
-# passthrough_env mixes credential material (AWS_SECRET_ACCESS_KEY,
-# AWS_SESSION_TOKEN, …) with non-sensitive identity/region selectors (AWS_PROFILE,
-# AWS_DEFAULT_REGION, AWS_ROLE_ARN, …) and path/endpoint vars (…_FILE, …_URI). We
-# mask the credential ones out of captured output, but NOT the selectors/paths —
-# region/profile/ARN are legitimate evidence content and masking them would
-# corrupt the evidence.
-_SENSITIVE_NAME_PARTS = ("SECRET", "TOKEN", "PASSWORD", "PASSWD", "CREDENTIAL", "PRIVATE_KEY")
-
-
-def _is_sensitive_env_name(name: str) -> bool:
-    """Heuristic: does this env var NAME denote credential material (vs. an
-    identity/region selector or a file/endpoint path)?"""
-    up = name.upper()
-    if up.endswith("_FILE") or up.endswith("_URI"):
-        return False
-    return any(part in up for part in _SENSITIVE_NAME_PARTS)
-
-
-# Config references only: broader than _is_sensitive_env_name, which drives output masking and must leave
-# selectors such as AWS_ACCESS_KEY_ID unmasked, while a config value never needs to read a key.
-_CREDENTIAL_NAME_WORDS = {"KEY", "KEYS", "APIKEY", "PAT", "PASS", "PWD", "SAS"}
-
-
-def is_credential_env_name(name: str) -> bool:
-    """Does this env var NAME look like it holds a credential, for a config ${env:} reference to be refused?"""
-    up = name.upper()
-    if _is_sensitive_env_name(up):
-        return True
-    if up.endswith("_FILE") or up.endswith("_URI"):
-        return False
-    return bool(_CREDENTIAL_NAME_WORDS & set(up.split("_"))) or "CONNECTION_STRING" in up
 
 
 def _coerce_env(value) -> str:
@@ -414,37 +383,6 @@ def config_patterns_unread(merged: MergedConfig) -> Optional[Dict[str, str]]:
     return out or None
 
 
-def resolved_target(fetcher: Fetcher, target: TargetInstance, secret_vars: FrozenSet[str] = frozenset(),
-                    environ: Optional[Mapping[str, str]] = None) -> Tuple[TargetInstance, List[str]]:
-    """The target with each field value that is a ${env:VAR} reference read from `environ` (default os.environ), and
-    what stops one being read: a reference that is only part of the value or malformed, one on a field that isn't a
-    string, one reading a secret's variable (see merged_config), and one whose variable is unset or empty. The read
-    value is used as a literal one would be: in the fetcher's env, its target label and the evidence metadata."""
-    env = os.environ if environ is None else environ
-    values: Dict[str, Any] = {}
-    problems: List[str] = []
-    for name, value in target.values.items():
-        values[name] = value
-        if not (is_env_ref_attempt(value) or is_partial_env_ref(value)):
-            continue
-        var = env_var_name(value)
-        fdef = fetcher.target_schema.get(name)
-        if is_partial_env_ref(value):
-            problems.append(f"{name}: a ${{env:}} reference must be the whole value, not part of it")
-        elif var is None:
-            problems.append(f"{name}: {value.strip()!r} is a malformed reference; write ${{env:VAR}}, VAR in "
-                            f"uppercase letters, digits and underscores")
-        elif var in secret_vars or is_credential_env_name(var):
-            problems.append(f"{name} reads ${{env:{var}}}, which holds a secret; target references can't read secrets")
-        elif fdef is not None and fdef.type != "string":
-            problems.append(f"{name} is {fdef.type}; ${{env:}} references work on string target fields only")
-        elif not (env.get(var) or "").strip():
-            problems.append(f"{name} reads ${{env:{var}}}, which is unset or empty")
-        else:
-            values[name] = env[var]
-    return TargetInstance(values=values, secrets=target.secrets), problems
-
-
 def _apply_config(
     env: Dict[str, str],
     fetcher: Fetcher,
@@ -499,7 +437,7 @@ def _apply_config(
             # Ambient creds (AWS_SECRET_ACCESS_KEY / AWS_SESSION_TOKEN, …) are
             # injected verbatim like declared secrets, so mask them out of
             # captured output too; identity/region/path selectors are not masked.
-            if secret_sink is not None and _is_sensitive_env_name(var):
+            if secret_sink is not None and is_sensitive_env_name(var):
                 secret_sink.add(value)
 
 

@@ -25,7 +25,7 @@ AZURE = REPO_ROOT / "fetchers" / "azure"
 sys.path.insert(0, str(AZURE / "_shared"))
 
 import tag_index  # noqa: E402
-from resource_exclusions import own_tags  # noqa: E402
+from resource_exclusions import ResourceScope, own_tags  # noqa: E402
 
 
 def _load(name):
@@ -354,6 +354,7 @@ def test_a_location_exclusion_leaves_the_same_resources_out_of_both(monkeypatch,
 
 
 HOST = f"/subscriptions/{SUB}/resourcegroups/rg-onprem/providers/microsoft.hybridcompute/machines/host-01"
+SA_LEGACY = f"/subscriptions/{SUB}/resourcegroups/rg-legacy/providers/microsoft.storage/storageaccounts/salegacy"
 
 
 @pytest.mark.parametrize("exclusions, inclusions, left_out", [
@@ -386,8 +387,8 @@ def test_inclusions_and_tags_leave_the_same_resources_out_of_both(monkeypatch, t
 
 
 def test_a_resource_newer_than_the_tag_read_is_judged_by_the_same_tags_in_both(monkeypatch, tmp_path):
-    """The tag read does not hold acrContoso, so the inventory falls back to its record's tags; the report falls back
-    to the same Resources row's tags from its lookup, and both leave the registry out."""
+    """The report's tag read does not hold acrContoso, so it falls back to the same Resources row's tags from its
+    lookup; the inventory judges the registry by its own row, and both leave it out."""
     monkeypatch.setenv("AZURE_RESOURCE_EXCLUSIONS", "tag:env=prod")
     tag_read(monkeypatch, rows=[r for r in RESOURCES if "acrContoso" not in r["id"]])
     inv_code, payload = run_inventory(monkeypatch, tmp_path, FakeGraph(RESOURCES))
@@ -421,7 +422,9 @@ def test_report_scope_counts_follow_the_inventory(monkeypatch, tmp_path):
     ("AZURE_RESOURCE_INCLUSIONS", "tag:env=prod"),
     ("AZURE_RESOURCE_EXCLUSIONS", "tag:env=prod"),
 ])
-def test_a_failed_tag_read_writes_no_report_and_withholds_the_inventory(monkeypatch, tmp_path, variable, pattern):
+def test_a_failed_tag_read_writes_no_report_and_the_inventory_needs_none(monkeypatch, tmp_path, variable, pattern):
+    """The report reads tags apart from its findings, so a failed tag read fails it; the inventory judges each resource
+    by the tags in its own row and makes no tag read."""
     monkeypatch.setenv(variable, pattern)
     tag_read(monkeypatch, fail=True)
     code, report = run_report(monkeypatch, tmp_path, FakeGraph(FINDINGS, lookup=RESOURCES))
@@ -430,8 +433,9 @@ def test_a_failed_tag_read_writes_no_report_and_withholds_the_inventory(monkeypa
     assert "Resource Graph read refused" in status(tmp_path)["error"]
     (tmp_path / "status.json").unlink()
     code, payload = run_inventory(monkeypatch, tmp_path, FakeGraph(RESOURCES))
-    assert code == 1 and payload is None  # write_evidence writes nothing once no resource's scope is known
-    assert "records withheld" in status(tmp_path)["error"]
+    assert code == 0 and payload["records_included"] is True
+    left_out = sorted(e["id"].lower() for e in payload["results"]["excluded"])
+    assert left_out == ([ACR] if variable == "AZURE_RESOURCE_EXCLUSIONS" else sorted([VM, HOST, SA_LEGACY]))
 
 
 def test_report_a_finding_without_a_resource_under_a_tag_pattern_writes_nothing(monkeypatch, tmp_path):
@@ -442,3 +446,122 @@ def test_report_a_finding_without_a_resource_under_a_tag_pattern_writes_nothing(
     code, report = run_report(monkeypatch, tmp_path, FakeGraph(rows, lookup=RESOURCES))
     assert code == 1 and report is None
     assert "no issue report written" in status(tmp_path)["error"]
+
+
+# --- azure_asset_inventory: the tag index is seeded with the inventory's own rows ------------------------------------
+
+RG_APP = f"/subscriptions/{SUB}/resourceGroups/RG-App"
+SQL = f"{RG_APP}/providers/Microsoft.Sql/servers/sql-Contoso"
+
+
+def _row(rid, location="eastus", tags=None):
+    parts = rid.split("/")
+    return {"id": rid, "name": parts[-1], "type": "/".join([parts[6]] + parts[7::2]).lower(), "location": location,
+            "resourceGroup": parts[4].lower(), "tags": tags, "sku": None, "kind": "", "provisioningState": "Succeeded"}
+
+
+# Beside the fixture: a server and its database (a child with its own, empty, tags), a rule shaped like a record on
+# its group, and a resource with no region.
+CHILDREN = [
+    _row(SQL, tags={"env": "prod", "owner": "data"}),
+    _row(f"{SQL}/databases/db-1"),
+    _row(f"{RG_APP}/providers/microsoft.alertsManagement/smartDetectorAlertRules/failure-anomalies", "global",
+         {"env": "prod"}),
+    _row(f"/subscriptions/{SUB}/resourceGroups/rg-legacy/providers/Microsoft.Network/dnszones/contoso.example", "",
+         {"owner": "platform"}),
+]
+ROWS = sorted(RESOURCES + CHILDREN, key=lambda r: r["id"].lower())
+# What the index's own read adds: the subscription and its groups, whose tags never pass down.
+CONTAINERS = [
+    {"id": f"/subscriptions/{SUB}", "tags": None, "location": None},
+    {"id": RG_APP, "tags": {"env": "prod", "owner": "app"}, "location": "eastus"},
+    {"id": f"/subscriptions/{SUB}/resourceGroups/rg-onprem", "tags": {}, "location": "westus2"},
+    {"id": f"/subscriptions/{SUB}/resourceGroups/rg-legacy", "tags": {"env": "prod"}, "location": "eastus2"},
+]
+
+
+class IndexedGraph(FakeGraph):
+    """FakeGraph that also answers the tag index's own query (Resources | union ResourceContainers, ids lowercased),
+    recording every query sent; fail_index fails that query."""
+
+    def __init__(self, rows, fail_index=False):
+        super().__init__(rows)
+        self.index_rows = sorted(({"id": r["id"].lower(), "tags": r["tags"], "location": r["location"]}
+                                  for r in rows + CONTAINERS), key=lambda r: r["id"])
+        self.fail_index = fail_index
+        self.queries = []
+
+    def resources(self, request):
+        self.queries.append(request.query)
+        if request.query != tag_index.QUERY:
+            return super().resources(request)
+        if self.fail_index:
+            raise RuntimeError("(429) TooManyRequests")
+        return SimpleNamespace(total_records=len(self.index_rows), result_truncated="false", data=self.index_rows,
+                               skip_token=None)
+
+
+SCOPES = [
+    ("tag:env=prod", None),
+    (None, "tag:ENV=Prod"),
+    (None, "tag:owner"),
+    ("tag:owner", "tag:env=prod, rg:rg-onprem, location:eastus2"),
+    ("rg:rg-legacy", "tag:env=prod, id:*/servers/*"),
+    ("id:*/servers/sql-contoso", "tag:env"),
+    (None, "location:eastus"),
+    (None, "location:global"),
+    (None, "rg:rg-app"),
+    ("location:westus2", None),
+]
+
+
+@pytest.fixture
+def scoped(monkeypatch, tmp_path):
+    """run(exclusions, inclusions, seeded): (exit code, evidence, queries sent) for this fetcher, or with seeded=False
+    for it as it ran before, its tag index making its own read."""
+    def run(exclusions, inclusions, seeded, fail_index=False):
+        graph = IndexedGraph(ROWS, fail_index)
+        out = tmp_path / f"{'seeded' if seeded else 'read'}-{len(list(tmp_path.iterdir()))}"
+        out.mkdir()
+        with monkeypatch.context() as m:
+            for name, value in (("AZURE_RESOURCE_EXCLUSIONS", exclusions), ("AZURE_RESOURCE_INCLUSIONS", inclusions)):
+                if value:
+                    m.setenv(name, value)
+            m.setattr(tag_index, "_clients", [graph])
+            if not seeded:
+                m.setattr(ResourceScope, "seed_tag_index", lambda self, subscription_id, rows: None)
+            code, payload = run_inventory(m, out, graph)
+        return code, payload, graph.queries
+    return run
+
+
+def test_a_tag_pattern_run_makes_one_resource_graph_read(scoped):
+    code, _, queries = scoped("tag:env=prod", "tag:owner, location:eastus", seeded=True)
+    assert code == 0 and queries == [inv.INVENTORY_QUERY]
+    code, _, queries = scoped("tag:env=prod", "tag:owner, location:eastus", seeded=False)
+    assert code == 0 and queries == [inv.INVENTORY_QUERY, tag_index.QUERY]  # before: a second read
+
+
+@pytest.mark.parametrize("exclusions, inclusions", SCOPES)
+def test_scope_results_are_the_same_as_with_the_indexs_own_read(scoped, exclusions, inclusions):
+    """Excluded, included, not_included, scope_unknown and scope_not_found_resources, children and groups included."""
+    code, before, _ = scoped(exclusions, inclusions, seeded=False)
+    seeded_code, after, queries = scoped(exclusions, inclusions, seeded=True)
+    assert seeded_code == code == 0 and queries == [inv.INVENTORY_QUERY]
+    assert after["data"] == before["data"]
+    assert after["results"]["excluded"] == before["results"]["excluded"]
+    assert after["summary"] == before["summary"]
+
+
+@pytest.mark.parametrize("exclusions, inclusions", [s for s in SCOPES if "tag:" in f"{s}"])
+def test_a_tag_pattern_run_succeeds_where_the_second_read_failed(scoped, exclusions, inclusions):
+    code, payload, _ = scoped(exclusions, inclusions, seeded=False, fail_index=True)
+    assert code == 1 and payload is None  # before: the failed second read failed the run
+    _, expected, _ = scoped(exclusions, inclusions, seeded=False)
+    code, payload, queries = scoped(exclusions, inclusions, seeded=True, fail_index=True)
+    assert code == 0 and queries == [inv.INVENTORY_QUERY]
+    assert payload["data"] == expected["data"] and payload["summary"] == expected["summary"]
+    assert payload["results"]["excluded"] == expected["results"]["excluded"]
+    summary = payload["summary"]
+    assert summary["excluded_resources"] + summary["in_scope_resources"] + (
+        summary.get("not_included_resources") or 0) == len(ROWS)

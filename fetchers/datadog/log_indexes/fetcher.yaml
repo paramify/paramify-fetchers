@@ -1,5 +1,5 @@
 name: datadog_log_indexes
-version: 0.2.0
+version: 0.3.0
 description: Retrieves Datadog log index retention configurations to prove what log data is retained and for how long.
 category: datadog
 
@@ -49,4 +49,14 @@ ksis:
 evidence_set:
   reference_id: EVD-DD-LOG-INDEXES
   name: Datadog Log Indexes
-  instructions: 'Script: datadog/log_indexes/fetcher.py. Calls GET /api/v1/logs/config/indexes. Extracts index name, retention days, filter query, daily limit and tags. Reports every index''s retention; the audit-index figures cover the indexes named in DATADOG_AUDIT_INDEXES, or every index when it is not set (summary.audit_index_selection says which). Writes JSON index config list.'
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/log_indexes/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/_shared/datadog_client.py — Datadog base URL and API keys
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/_shared/datadog_paging.py — request errors, retries and the record list; a failed read is never reported as none found
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_run.py — writes the evidence file, sets the exit code and the status file
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/failure_rules.py — when a result counts as failed
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Calls GET /api/v1/logs/config/indexes. Extracts index name, retention days, filter query, daily limit and tags. Reports every index's retention; the audit-index figures cover the indexes named in DATADOG_AUDIT_INDEXES, or every index when it is not set (summary.audit_index_selection says which). Writes JSON index config list. A response without its `indexes` list fails the run; it is never read as "no indexes". An empty list still is.

@@ -1,0 +1,23 @@
+validator: sentinelone_policies_auto_quarantine
+cases:
+  - name: all_groups_quarantining
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"total_groups":2,"groups_quarantining":2}}}'
+  - name: one_group_not_quarantining
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"total_groups":2,"groups_quarantining":1}}}'
+  - name: zero_groups_empty_population
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"total_groups":0,"groups_quarantining":0}}}'
+  - name: key_renamed_upstream
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"total_groups":2,"groups_auto_quarantine":2}}}'
+  - name: null_counts_failed_read
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"total_groups":null,"groups_quarantining":null}}}'
+  - name: scaled_10x_compliant
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"total_groups":20,"groups_quarantining":20}}}'
+  - name: scaled_10x_one_noncompliant
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"total_groups":20,"groups_quarantining":19}}}'

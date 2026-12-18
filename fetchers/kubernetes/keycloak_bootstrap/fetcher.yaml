@@ -73,7 +73,7 @@ evidence_set:
   reference_id: EVD-KUBERNETES-KEYCLOAK-BOOTSTRAP
   name: Keycloak Kubernetes Bootstrap
   instructions: |
-    Script: kubernetes/keycloak_bootstrap/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/kubernetes/keycloak_bootstrap/fetcher.py
 
     Access: use kubeconfig or the in-cluster service account. The identity needs
     get on the kube-system Namespace, get on the named StatefulSet, and list on Pods

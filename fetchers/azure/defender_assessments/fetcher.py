@@ -24,16 +24,18 @@ from dotenv import load_dotenv
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parent / "_shared"))
 from azure_common import (  # noqa: E402
-    Collector,           # accumulates API failures without crashing the run
-    build_payload,       # assembles the final evidence dict (metadata + results + summary)
-    classify_failure_code,  # maps a failure onto a stable error "code" for the status file
-    coverage_percentage,  # integer percentage helper, 0-safe on an empty denominator
-    credential,            # returns azure.identity.DefaultAzureCredential()
-    failure_reason,        # renders the Collector's failures into one status-file message
-    resolve_subscription,  # figures out which subscription_id to collect from
-    sanitize_for_filename,  # makes a subscription id safe to use in a filename
-    write_evidence,        # writes the evidence dict to disk as JSON
-    report_failure,        # logs the reason AND writes $FETCHER_STATUS_FILE
+    Collector,           # accumulates API failures without crashing the run,
+    bad_read_scope_exit,
+    build_payload,       # assembles the final evidence dict (metadata + results + summary),
+    classify_failure_code,  # maps a failure onto a stable error "code" for the status file,
+    coverage_percentage,  # integer percentage helper, 0-safe on an empty denominator,
+    credential,            # returns azure.identity.DefaultAzureCredential(),
+    failure_reason,        # renders the Collector's failures into one status-file message,
+    read_scope_ok,
+    resolve_subscription,  # figures out which subscription_id to collect from,
+    sanitize_for_filename,  # makes a subscription id safe to use in a filename,
+    write_evidence,        # writes the evidence dict to disk as JSON,
+    report_failure,        # logs the reason AND writes $FETCHER_STATUS_FILE,
 )
 # The projection and collection live in _shared/defender.py, shared with azure_defender_sql_vulnerability_report.
 from defender import (  # noqa: E402,F401 - project_assessment, _id_key, SEVERITY_QUERY, NOT_REGISTERED: tests
@@ -187,6 +189,8 @@ def main() -> int:
     # Step 1: which subscription are we collecting from? Either an explicit
     # AZURE_SUBSCRIPTION_ID (set by the runner from a manifest target) or,
     # failing that, the first enabled subscription the ambient credential can see.
+    if not read_scope_ok(collector):
+        return bad_read_scope_exit(collector, output_dir, "azure_defender_assessments")
     sub = resolve_subscription(collector)
     subscription_id = sub["subscription_id"]
     # Step 2: get an Azure credential (DefaultAzureCredential — tries env vars,

@@ -36,7 +36,7 @@ evidence_set:
     For each Deployment and StatefulSet: replicas and autoscaling minimums, disruption budgets, zone spread as configured
     and where ready pods actually run, and readiness and liveness probes.
   instructions: |
-    Script: kubernetes/workload_resilience/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/kubernetes/workload_resilience/fetcher.py
 
     Access: A Kubernetes identity, through a kubeconfig or the in-cluster service account, with a ClusterRole allowing list on deployments, replicasets and statefulsets (apps), poddisruptionbudgets (policy), horizontalpodautoscalers (autoscaling), and pods and nodes. Nothing else: it reads no secrets, can't exec into pods and writes nothing. On AKS with Microsoft Entra ID, the kubeconfig can sign in through kubelogin.
 

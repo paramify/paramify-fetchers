@@ -46,6 +46,18 @@ def test_stacks_and_evidence_by_reference(fake, res):
     assert got["EVD-A"].channels[0].stack_id == stack.id
 
 
+def test_stacks_accepts_wrapped_or_bare_list(fake, res, monkeypatch):
+    """Production GET /stacks returns {"stacks": [...]}; a bare list still works."""
+    fake.add_stack("prod")
+    assert [s.name for s in res.stacks()] == ["prod"]
+
+    def bare(_path, _params=None):
+        return [{"id": "st-bare", "name": "bare"}]
+
+    monkeypatch.setattr(res._client, "get", bare)
+    assert [s.name for s in res.stacks()] == ["bare"]
+
+
 def test_channels_carry_their_owners_username(fake, res):
     stack = fake.add_stack("prod")
     fake.add_evidence("EVD-A", channels=[stack.id, stack.id], owners=["Owner A", None])

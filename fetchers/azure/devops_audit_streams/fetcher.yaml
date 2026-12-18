@@ -66,7 +66,7 @@ evidence_set:
   reference_id: EVD-AZURE-DEVOPS-AUDIT-STREAMS
   name: Azure DevOps Audit Streams
   instructions: |
-    Script: azure/devops_audit_streams/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/devops_audit_streams/fetcher.py
 
     Access: A user with the View audit log and Manage audit streams permissions, signed in with a personal access token that has Read Audit Log (vso.auditlog), or with Entra ID when no token is set. Listing audit streams needs Manage audit streams, as Azure DevOps has no read-only permission for it; without it, the stream fields are null and the run is not_authorized. Only the Entra sign-in can read the Log Audit Events policy; with a token, auditing is judged from the audit log. Log Analytics Reader on each Azure Monitor Logs stream's workspace, for the ingestion check; without it, azure_monitor_streams_with_rows and azure_monitor_streams_missing_rows are null and the run fails.
 

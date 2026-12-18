@@ -29,7 +29,7 @@ evidence_set:
   reference_id: EVD-ISTIO-ENCRYPTION-COVERAGE
   name: Istio Encryption Coverage
   instructions: |
-    Script: istio/encryption_coverage/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/istio/encryption_coverage/fetcher.py
 
     Access: kubectl and a kubeconfig. Allow list on core namespaces, pods, and replicationcontrollers;
     apps deployments, statefulsets, daemonsets, and replicasets; batch jobs and cronjobs;

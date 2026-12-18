@@ -36,7 +36,7 @@ evidence_set:
   reference_id: EVD-AWS-TGW-ROUTES
   name: Transit Gateway Routes
   instructions: |
-    Script: aws/transit_gateway_routes/fetcher.sh
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/transit_gateway_routes/fetcher.sh
 
     Access: AmazonVPCReadOnlyAccess or equivalent read-only permissions on the target account.
 

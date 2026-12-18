@@ -90,7 +90,7 @@ evidence_set:
   reference_id: EVD-GITHUB-IMAGE-SIGNING
   name: GitHub Image Signing
   instructions: |-
-    Script: github/image_signing/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/github/image_signing/fetcher.py
 
     Access: a GitHub App or fine-grained token with Metadata and Contents read on the repositories. Optional: Actions read, for how the signing workflows ran; without it, set include_runs false and every run field reads null.
 
