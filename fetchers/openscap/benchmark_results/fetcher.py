@@ -12,6 +12,7 @@ is recorded in `api_failures` and leaves every judged summary field null; the ru
 
 import fnmatch
 import gzip
+import io
 import json
 import logging
 import os
@@ -50,6 +51,8 @@ CODES = {401: "auth_failed", 403: "not_authorized", 404: "bad_config"}
 MAX_ARCHIVE_BYTES = 512 * 1024 * 1024
 MAX_ARCHIVE_MEMBERS = 10000
 MAX_REDIRECTS = 3
+JOBS_PER_PAGE = 100
+MAX_JOB_PAGES = 10  # the newest 1,000 successful jobs of the project
 CHUNK_BYTES = 1024 * 1024
 
 logger = logging.getLogger(NAME)
@@ -86,9 +89,12 @@ def test_results(data: bytes, file_name: str) -> List[Dict[str, Any]]:
     """Every XCCDF TestResult in one results or ARF file. Raises ValueError when the file is not parseable XML."""
     if data[:2] == b"\x1f\x8b":
         try:
-            data = gzip.decompress(data)
+            with gzip.GzipFile(fileobj=io.BytesIO(data)) as unzipped:
+                data = unzipped.read(MAX_FILE_BYTES + 1)
         except (OSError, EOFError) as exc:
             raise ValueError(f"not a readable gzip file: {exc}") from exc
+        if len(data) > MAX_FILE_BYTES:
+            raise ValueError(f"larger than {MAX_FILE_BYTES} bytes once decompressed")
     try:
         root = SafeET.fromstring(data)
     except (StdET.ParseError, DefusedXmlException) as exc:
@@ -263,9 +269,11 @@ class BlobSource:
 
 
 class GitLabArtifactSource:
-    """The artifacts archive of the latest successful run of one CI job on one ref, over the GitLab REST API.
+    """The artifacts archive of the newest successful run of one CI job on one ref, over the GitLab REST API.
 
-    The token goes only to the GitLab URL. A redirect to another host, such as object storage, is followed without it.
+    The job comes from the project's list of successful jobs, newest first, and not from the latest pipeline only, so a
+    scan job that runs on a schedule or under rules is found after other pipelines succeed. The token goes only to the
+    GitLab URL. A redirect to another host, such as object storage, is followed without it.
     """
 
     kind = "gitlab_job_artifacts"
@@ -275,12 +283,14 @@ class GitLabArtifactSource:
         parts = urlsplit(gitlab_url.rstrip("/"))
         if parts.scheme != "https" or not parts.netloc or parts.query or parts.fragment:
             raise ValueError("OPENSCAP_GITLAB_URL must be https://<host>, with an optional path and no query")
+        if parts.username is not None or parts.password is not None:
+            raise ValueError("OPENSCAP_GITLAB_URL must not hold a user name or password; set OPENSCAP_GITLAB_TOKEN")
         self.base = f"https://{parts.netloc}{parts.path}"
         self.project, self.job, self.ref, self.prefix = project, job, ref or None, prefix
         self.token = token
         self.session = session or requests.Session()
         self._archive: Optional[zipfile.ZipFile] = None
-        self._sizes: Dict[str, int] = {}
+        self.run: Dict[str, Any] = {"job_id": None, "pipeline_id": None, "commit_sha": None, "finished_at": None}
 
     @property
     def project_url(self) -> str:
@@ -293,7 +303,10 @@ class GitLabArtifactSource:
         for _ in range(MAX_REDIRECTS + 1):
             same_host = urlsplit(url).netloc == host
             headers = {"PRIVATE-TOKEN": self.token} if same_host else {}
-            response = _retrying_get(self.session, url, params=params, headers=headers, stream=stream)
+            try:
+                response = _retrying_get(self.session, url, params=params, headers=headers, stream=stream)
+            except (requests.exceptions.ConnectionError, requests.exceptions.Timeout) as exc:
+                raise UnreachableError(f"could not reach {urlsplit(url).netloc}: {type(exc).__name__}") from exc
             if response.status_code not in (301, 302, 303, 307, 308):
                 break
             location = response.headers.get("Location") or ""
@@ -306,23 +319,69 @@ class GitLabArtifactSource:
             raise HttpError(response.status_code, (response.text or "")[:300])
         return response
 
+    def _project_get(self, url: str, params: Optional[Dict[str, str]] = None) -> requests.Response:
+        try:
+            return self._get(url, params=params)
+        except HttpError as exc:
+            if exc.status != 404:
+                raise
+            raise NotFoundError(f"project {self.project!r} was not found, or the token cannot see it") from exc
+
     def _resolve_ref(self) -> str:
         if not self.ref:
-            branch = self._get(self.project_url).json().get("default_branch")
+            branch = self._project_get(self.project_url).json().get("default_branch")
             if not branch:
                 raise ValueError("the project has no default branch; set OPENSCAP_GITLAB_REF")
             self.ref = branch
         return self.ref
 
+    def _find_job(self) -> Dict[str, Any]:
+        """The newest successful job with the configured name on the ref that still has an artifacts archive."""
+        ref = self._resolve_ref()
+        matched: List[Dict[str, Any]] = []
+        for page in range(1, MAX_JOB_PAGES + 1):
+            jobs = self._project_get(f"{self.project_url}/jobs", params={
+                "scope[]": "success", "per_page": str(JOBS_PER_PAGE), "page": str(page)}).json()
+            if not isinstance(jobs, list):
+                raise ValueError("the GitLab jobs list is not a list")
+            for job in jobs:
+                if not isinstance(job, dict) or job.get("name") != self.job or job.get("ref") != ref:
+                    continue
+                if (job.get("artifacts_file") or {}).get("filename"):
+                    return job
+                matched.append(job)
+            if len(jobs) < JOBS_PER_PAGE:
+                break
+        else:
+            searched = f"the newest {MAX_JOB_PAGES * JOBS_PER_PAGE} successful jobs"
+            if not matched:
+                raise NotFoundError(f"no successful run of job {self.job!r} on ref {ref!r} among {searched} of the "
+                                    "project; check the job name and the ref")
+        if not matched:
+            raise NotFoundError(f"no successful run of job {self.job!r} on ref {ref!r}; check the job name and the ref")
+        newest = matched[0]
+        expires = _time(newest.get("artifacts_expire_at"))
+        if expires and expires <= datetime.now(timezone.utc):
+            raise NotFoundError(f"the artifacts of job {self.job!r} on ref {ref!r} expired on {_stamp(expires)} "
+                                f"(job {newest.get('id')}), and no older successful run still has them")
+        raise NotFoundError(f"no successful run of job {self.job!r} on ref {ref!r} kept an artifacts archive "
+                            f"(newest: job {newest.get('id')}); check that the job saves the results under "
+                            "artifacts: paths:")
+
     def _download(self) -> zipfile.ZipFile:
-        url = f"{self.project_url}/jobs/artifacts/{quote(self._resolve_ref(), safe='')}/download"
+        job = self._find_job()
+        pipeline = job.get("pipeline") if isinstance(job.get("pipeline"), dict) else {}
+        commit = job.get("commit") if isinstance(job.get("commit"), dict) else {}
+        self.run = {"job_id": job.get("id"), "pipeline_id": pipeline.get("id"),
+                    "commit_sha": commit.get("id") or pipeline.get("sha"), "finished_at": job.get("finished_at")}
         try:
-            response = self._get(url, params={"job": self.job}, stream=True)
+            response = self._get(f"{self.project_url}/jobs/{quote(str(job.get('id')), safe='')}/artifacts",
+                                 stream=True)
         except HttpError as exc:
             if exc.status != 404:
                 raise
-            raise HttpError(404, f"no successful run of job {self.job!r} with artifacts on ref {self.ref!r}, or the "
-                                 "project is not visible to the token") from exc
+            raise NotFoundError(f"the artifacts archive of job {job.get('id')} could not be downloaded: it expired "
+                                "or was deleted") from exc
         declared = response.headers.get("Content-Length")
         if declared and declared.isdigit() and int(declared) > MAX_ARCHIVE_BYTES:
             raise ValueError(f"the artifacts archive is larger than {MAX_ARCHIVE_BYTES} bytes")
@@ -355,7 +414,6 @@ class GitLabArtifactSource:
             if member.file_size > MAX_FILE_BYTES:
                 raise ValueError(f"{name} is larger than {MAX_FILE_BYTES} bytes")
             names.append(name)
-            self._sizes[name] = member.file_size
         self._archive = archive
         return sorted(names)
 
@@ -387,6 +445,16 @@ class HttpError(Exception):
         self.status = status
 
 
+class NotFoundError(Exception):
+    """Nothing to read where the settings point: a wrong project, job or ref, or expired artifacts."""
+    status = 404
+
+
+class UnreachableError(Exception):
+    """The GitLab host could not be reached (DNS, connection refused, timeout)."""
+    code = "target_unreachable"
+
+
 def _storage_token() -> Callable[[], str]:
     from azure.identity import DefaultAzureCredential  # lazy, so tests need no Azure SDK
     credential = DefaultAzureCredential()
@@ -396,7 +464,7 @@ def _storage_token() -> Callable[[], str]:
 # --- run ---
 
 def _failure(operation: str, exc: Exception) -> Tuple[Dict[str, str], str]:
-    code = CODES.get(getattr(exc, "status", None), "partial_failure")
+    code = getattr(exc, "code", None) or CODES.get(getattr(exc, "status", None), "partial_failure")
     return {"operation": operation, "type": type(exc).__name__, "message": str(exc)[:300]}, code
 
 
@@ -485,7 +553,7 @@ def main() -> int:
         failures += collected
         code = code or (codes[0] if codes else None)
         if isinstance(source, GitLabArtifactSource):
-            metadata["gitlab_job"] = {"project": source.project, "job": source.job, "ref": source.ref}
+            metadata["gitlab_job"] = {"project": source.project, "job": source.job, "ref": source.ref, **source.run}
     metadata["api_failures"] = failures
     metadata["partial_failure"] = bool(failures)
     path = out_dir / OUTPUT

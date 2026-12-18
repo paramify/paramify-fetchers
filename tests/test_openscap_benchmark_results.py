@@ -88,25 +88,49 @@ def artifacts_zip(files):
     return buf.getvalue()
 
 
+def job(job_id, name="stig-scan", ref="main", archive=True, expire=None):
+    """One entry of GET /projects/:id/jobs, shaped like GitLab's answer."""
+    entry = {"id": job_id, "name": name, "ref": ref, "status": "success", "finished_at": "2026-11-19T08:00:00.000Z",
+             "pipeline": {"id": job_id * 10, "sha": f"{job_id:040x}"}, "commit": {"id": f"{job_id:040x}"},
+             "artifacts_expire_at": expire, "artifacts": []}
+    if archive:
+        entry["artifacts_file"] = {"filename": "artifacts.zip", "size": 1000}
+        entry["artifacts"] = [{"file_type": "archive", "filename": "artifacts.zip"}]
+    return entry
+
+
+NEWEST_IS_ANOTHER_JOB = [job(90, name="unit-tests"), job(42)]
+
+
 class GitLab:
-    """A fake requests.Session answering Get a project and Download the artifacts archive of a job by ref and name.
+    """A fake requests.Session answering Get a project, List project jobs (newest first, paged), and Download a job's
+    artifacts archive.
 
     With redirect set, the download answers 302 to an object-storage host, as GitLab does with object storage.
     """
 
     STORAGE = "https://objects.example.com/artifacts.zip?signature=x"
 
-    def __init__(self, archive, status=None, redirect=False, default_branch="main", headers=None):
+    def __init__(self, archive, status=None, redirect=False, default_branch="main", headers=None, jobs=None,
+                 raise_on=None):
         self.archive, self.status, self.redirect, self.calls = archive, status or {}, redirect, []
         self.default_branch, self.headers = default_branch, headers or {}
+        self.jobs = NEWEST_IS_ANOTHER_JOB if jobs is None else jobs
+        self.raise_on = raise_on or {}
 
     def get(self, url, params=None, headers=None, timeout=None, allow_redirects=None, stream=None):
         self.calls.append((url, dict(params or {}), dict(headers or {})))
-        kind = "project" if url == PROJECT_API else "download" if "/jobs/artifacts/" in url else "storage"
+        kind = ("project" if url == PROJECT_API else "jobs" if url == PROJECT_API + "/jobs"
+                else "download" if url.startswith(PROJECT_API + "/jobs/") else "storage")
+        if kind in self.raise_on:
+            raise self.raise_on[kind]
         if kind in self.status:
             return Response(self.status[kind], b'{"message":"404 Not found"}')
         if kind == "project":
             return Response(200, json.dumps({"id": 7, "default_branch": self.default_branch}).encode())
+        if kind == "jobs":
+            size, page = int(params["per_page"]), int(params["page"])
+            return Response(200, json.dumps(self.jobs[(page - 1) * size:page * size]).encode())
         if kind == "download" and self.redirect:
             return Response(302, b"", {"Location": self.STORAGE})
         return Response(200, self.archive, self.headers)
@@ -250,21 +274,23 @@ def test_gitlab_job_artifacts_read_the_same_as_a_directory(run, results_dir, ass
     assert ev["results"] == by_dir["results"]
     assert {k: v for k, v in s.items() if k != "results_source"} == {
         k: v for k, v in by_dir["summary"].items() if k != "results_source"}
-    # The ref is the project's default branch, the project path is encoded, and the job is named.
-    (project, _, _), (download, params, _) = session.calls
-    assert project == PROJECT_API and download == PROJECT_API + "/jobs/artifacts/main/download"
-    assert params == {"job": "stig-scan"}
+    # The ref is the project's default branch, the project path is encoded, and the job comes from the jobs list.
+    (project, _, _), (jobs, params, _), (download, _, _) = session.calls
+    assert project == PROJECT_API and jobs == PROJECT_API + "/jobs" and download == PROJECT_API + "/jobs/42/artifacts"
+    assert params == {"scope[]": "success", "per_page": "100", "page": "1"}
     assert all(c[2] == {"PRIVATE-TOKEN": "glpat-test-token"} for c in session.calls)
-    assert ev["metadata"]["gitlab_job"] == {"project": "example-group/app", "job": "stig-scan", "ref": "main"}
+    assert ev["metadata"]["gitlab_job"] == {
+        "project": "example-group/app", "job": "stig-scan", "ref": "main", "job_id": 42, "pipeline_id": 420,
+        "commit_sha": f"{42:040x}", "finished_at": "2026-11-19T08:00:00.000Z"}
     assert ev["metadata"]["results_location"] == GITLAB + "/example-group/app"
     assert "glpat-test-token" not in json.dumps(ev)
     assert_summary_documented("openscap/benchmark_results", s)
 
 
 def test_gitlab_ref_set_skips_the_project_lookup(run):
-    session = GitLab(artifacts_zip(blob_files()))
+    session = GitLab(artifacts_zip(blob_files()), jobs=[job(42), job(41, ref="release/1.2")])
     code, ev, _ = run(session=session, OPENSCAP_GITLAB_REF="release/1.2", **GITLAB_ENV)
-    assert code == 0 and [c[0] for c in session.calls] == [PROJECT_API + "/jobs/artifacts/release%2F1.2/download"]
+    assert code == 0 and [c[0] for c in session.calls] == [PROJECT_API + "/jobs", PROJECT_API + "/jobs/41/artifacts"]
     # Without a prefix every result file in the archive is read; notes.txt is not a result file.
     assert ev["summary"]["files_found"] == 4 and ev["metadata"]["gitlab_job"]["ref"] == "release/1.2"
 
@@ -278,17 +304,66 @@ def test_gitlab_redirect_to_object_storage_drops_the_token(run):
 
 
 def test_gitlab_no_successful_job_is_bad_config_not_an_empty_result(run, assert_summary_documented):
-    code, ev, status = run(session=GitLab(b"", status={"download": 404}), **GITLAB_ENV)
+    code, ev, status = run(session=GitLab(b"", jobs=[job(90, name="unit-tests"), job(89, ref="develop")]),
+                           **GITLAB_ENV)
     s = ev["summary"]
     assert code == 1 and status["code"] == "bad_config"
     assert (s["files_found"], s["targets_scanned"], s["all_targets_pass"]) == (None, None, None)
     message = ev["metadata"]["api_failures"][0]["message"]
-    assert "no successful run of job 'stig-scan'" in message and "'main'" in message
+    assert "no successful run of job 'stig-scan' on ref 'main'" in message and "job name" in message
+    assert ev["metadata"]["gitlab_job"]["job_id"] is None
     assert_summary_documented("openscap/benchmark_results", s)
 
 
+def test_gitlab_scan_job_missing_from_the_newest_pipelines_is_still_found(run):
+    """A scheduled scan job is not in the newest pipelines; the jobs list reaches it on a later page."""
+    newer = [job(1000 + i, name="build") for i in range(150)]
+    session = GitLab(artifacts_zip(blob_files()), jobs=newer + [job(42, archive=False, expire="2026-01-01T00:00:00Z"),
+                                                                 job(41)])
+    code, ev, _ = run(session=session, OPENSCAP_GITLAB_REF="main", **GITLAB_ENV)
+    assert code == 0 and ev["summary"]["targets_scanned"] == 2
+    assert [c[1].get("page") for c in session.calls if c[0] == PROJECT_API + "/jobs"] == ["1", "2"]
+    assert session.calls[-1][0] == PROJECT_API + "/jobs/41/artifacts" and ev["metadata"]["gitlab_job"]["job_id"] == 41
+
+
+def test_gitlab_jobs_list_stops_at_the_page_cap(run, monkeypatch):
+    monkeypatch.setattr(fx, "MAX_JOB_PAGES", 2)
+    session = GitLab(b"", jobs=[job(1000 + i, name="build") for i in range(250)] + [job(42)])
+    code, ev, status = run(session=session, OPENSCAP_GITLAB_REF="main", **GITLAB_ENV)
+    assert code == 1 and status["code"] == "bad_config"
+    assert len([c for c in session.calls if c[0] == PROJECT_API + "/jobs"]) == 2
+    assert "among the newest 200 successful jobs" in ev["metadata"]["api_failures"][0]["message"]
+
+
+def test_gitlab_expired_or_missing_archive_names_the_cause(run):
+    code, ev, status = run(session=GitLab(b"", jobs=[job(42, archive=False, expire="2026-01-01T00:00:00.000Z")]),
+                           **GITLAB_ENV)
+    message = ev["metadata"]["api_failures"][0]["message"]
+    assert code == 1 and status["code"] == "bad_config" and "expired on 2026-01-01T00:00:00Z" in message
+    code, ev, _ = run(session=GitLab(b"", jobs=[job(42, archive=False)]), **GITLAB_ENV)
+    assert code == 1 and "kept an artifacts archive" in ev["metadata"]["api_failures"][0]["message"]
+    code, ev, _ = run(session=GitLab(b"", status={"download": 404}), **GITLAB_ENV)
+    assert code == 1 and "expired or was deleted" in ev["metadata"]["api_failures"][0]["message"]
+
+
+def test_gitlab_wrong_project_path_names_the_project(run):
+    code, ev, status = run(session=GitLab(b"", status={"project": 404}), **GITLAB_ENV)
+    message = ev["metadata"]["api_failures"][0]["message"]
+    assert code == 1 and status["code"] == "bad_config" and "project 'example-group/app' was not found" in message
+    code, ev, _ = run(session=GitLab(b"", status={"jobs": 404}), OPENSCAP_GITLAB_REF="main", **GITLAB_ENV)
+    assert code == 1 and "project 'example-group/app' was not found" in ev["metadata"]["api_failures"][0]["message"]
+
+
+def test_gitlab_unreachable_host_is_target_unreachable(run):
+    session = GitLab(b"", raise_on={"project": fx.requests.exceptions.ConnectionError("Name or service not known")})
+    code, ev, status = run(session=session, **GITLAB_ENV)
+    assert code == 1 and status["code"] == "target_unreachable" and ev["summary"]["files_found"] is None
+    assert "could not reach gitlab.example.com" in ev["metadata"]["api_failures"][0]["message"]
+
+
 @pytest.mark.parametrize("where,status,code", [("download", 401, "auth_failed"), ("download", 403, "not_authorized"),
-                                               ("project", 403, "not_authorized"), ("download", 500, "partial_failure")])
+                                               ("project", 403, "not_authorized"), ("jobs", 401, "auth_failed"),
+                                               ("download", 500, "partial_failure")])
 def test_gitlab_refused_or_failing_calls_fail_the_run(run, where, status, code):
     rc, ev, st = run(session=GitLab(b"", status={where: status}), **GITLAB_ENV)
     assert rc == 1 and st["code"] == code and ev["summary"]["files_found"] is None
@@ -329,9 +404,22 @@ def test_gitlab_result_file_over_the_file_cap_fails(run, monkeypatch):
                                  {k: v for k, v in GITLAB_ENV.items() if k != "OPENSCAP_GITLAB_TOKEN"},
                                  {k: v for k, v in GITLAB_ENV.items() if k != "OPENSCAP_GITLAB_JOB"},
                                  {"OPENSCAP_GITLAB_REF": "main"},
-                                 {**GITLAB_ENV, "OPENSCAP_GITLAB_URL": "http://gitlab.example.com"}])
+                                 {**GITLAB_ENV, "OPENSCAP_GITLAB_URL": "http://gitlab.example.com"},
+                                 {**GITLAB_ENV, "OPENSCAP_GITLAB_URL": "https://user:secret@gitlab.example.com"}])
 def test_bad_gitlab_settings_fail_as_bad_config(run, env):
     session = GitLab(b"")
     code, ev, status = run(session=session, **env)
     assert code == 1 and status["code"] == "bad_config" and ev["metadata"]["api_failures"][0]["operation"] == "config"
     assert session.calls == [] and "glpat-test-token" not in json.dumps(ev)
+    assert "secret@" not in json.dumps(ev)
+
+
+def test_a_gzip_file_that_decompresses_past_the_cap_fails(run, tmp_path, monkeypatch):
+    import gzip as gz
+    monkeypatch.setattr(fx, "MAX_FILE_BYTES", 1000)
+    d = tmp_path / "bomb"
+    d.mkdir()
+    (d / "zeros.xml.gz").write_bytes(gz.compress(b"<x>" + b"0" * 5000 + b"</x>"))
+    code, ev, _ = run(OPENSCAP_RESULTS_DIR=str(d))
+    assert code == 1 and ev["summary"]["files_unreadable"] == 1
+    assert "larger than 1000 bytes once decompressed" in ev["metadata"]["api_failures"][0]["message"]

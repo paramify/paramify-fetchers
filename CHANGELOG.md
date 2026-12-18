@@ -161,11 +161,15 @@ schemas and the `paramify` CLI — not the internal code.
 - **`openscap_benchmark_results` 0.2.0 reads the result files from GitLab CI job artifacts.** Set
   `OPENSCAP_GITLAB_URL`, `OPENSCAP_GITLAB_PROJECT`, `OPENSCAP_GITLAB_JOB` and the new optional `openscap` category
   secret `OPENSCAP_GITLAB_TOKEN` (a `read_api` token with the Reporter role), and optionally `OPENSCAP_GITLAB_REF`
-  (default: the project's default branch). The fetcher downloads the artifacts archive of the latest successful run of
-  the job on the ref and reads the same XCCDF and ARF files from it. `summary.results_source` is then
-  `gitlab_job_artifacts`, and `metadata.gitlab_job` holds the project, job and ref. A 404 (no such successful job, or a
-  project the token cannot see) fails the run with `bad_config`. The container and directory sources and every
-  existing field are unchanged. Set only one of the three sources.
+  (default: the project's default branch). The fetcher finds the newest successful run of the job on the ref in the
+  project's jobs list (up to 1,000 jobs), so a scan job that runs on a schedule is found after later pipelines, and
+  downloads that run's artifacts archive. It reads the same XCCDF and ARF files from it. `summary.results_source` is then
+  `gitlab_job_artifacts`, and `metadata.gitlab_job` holds the project, job and ref, and the job ID, pipeline ID, commit
+  and finish time of the run it read. A project that is not found, no successful run of the job, and expired artifacts
+  each fail the run with `bad_config` and a message that names the cause; an unreachable host is `target_unreachable`.
+  A URL with a user name or password is refused. The container and directory sources and every existing field are
+  unchanged. Set only one of the three sources. For every source, a gzipped result file that decompresses past 256 MiB
+  now fails as unreadable, instead of being decompressed in full.
 - **`okta_passwordless_authentication` 0.3.0 reads active users' factors with a small worker pool.** Up to
   `factor_read_workers` reads run at once (default 4, 1 to 16; `OKTA_FACTOR_READ_WORKERS` when run directly), so a
   large tenant can finish inside the factor read budget. The reads share one rate limiter. A 429 still gets one retry
