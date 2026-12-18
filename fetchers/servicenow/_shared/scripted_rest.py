@@ -63,6 +63,10 @@ class LimitOffset:
     limit_param: str = "limit"
     offset_param: str = "offset"
 
+    def __post_init__(self) -> None:
+        if self.limit < 1:
+            raise ValueError("page_size must be 1 or more")
+
 
 @dataclass(frozen=True)
 class Endpoint:
@@ -78,12 +82,16 @@ class Endpoint:
     paging: Optional[LimitOffset] = None
     records_path: tuple[str, ...] = ()
     """Keys from the response body to the list of records. Paged endpoints only."""
+    fixed_params: tuple[tuple[str, Any], ...] = ()
+    """Static query parameters appended to every request, e.g. (("limit", 100),)."""
 
     def __post_init__(self) -> None:
         if bool(self.since_env) != bool(self.since_param):
             raise ValueError("since_env and since_param go together")
         if self.paging and not self.records_path:
-            raise ValueError("a paged endpoint needs records_path")
+            raise ValueError("a paged endpoint needs records_path: the path to the records in each page")
+        if self.records_path and not self.paging:
+            raise ValueError("records_path is used only by a paged endpoint (page_size)")
 
 
 class Abort(Exception):
@@ -145,6 +153,7 @@ def _settings(endpoint: Endpoint) -> tuple[str, tuple[str, str], dict[str, Any]]
         since = os.environ.get(endpoint.since_env, "").strip()
         if since:
             params[endpoint.since_param] = since
+    params.update(endpoint.fixed_params)
 
     return url, (values[USERNAME_ENV], values[PASSWORD_ENV]), params
 

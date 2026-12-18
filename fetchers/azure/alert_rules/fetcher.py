@@ -16,12 +16,14 @@ from azure_common import (  # noqa: E402
     NOT_REGISTERED,
     REGISTRATION_UNKNOWN,
     Collector,
+    bad_read_scope_exit,
     build_payload,
     classify_failure_code,
     coverage_percentage,
     credential,
     failure_reason,
     provider_registration_status,
+    read_scope_ok,
     resolve_subscription,
     sanitize_for_filename,
     write_evidence,
@@ -200,13 +202,15 @@ def main() -> int:
     # The azure-* SDKs log every request header at INFO; warnings still get through.
     logging.getLogger("azure").setLevel(logging.WARNING)
     load_dotenv()
-    strict = target_subscription_scope() is not None
     outside_scope = []
 
     output_dir = Path(os.environ.get("EVIDENCE_DIR", "./evidence"))
     collector = Collector(logger)
     now = datetime.now(timezone.utc)
 
+    if not read_scope_ok(collector):
+        return bad_read_scope_exit(collector, output_dir, "azure_alert_rules")
+    strict = target_subscription_scope() is not None
     sub = resolve_subscription(collector)
     subscription_id = sub["subscription_id"]
     cred = collector.guard("azure.identity.DefaultAzureCredential", credential)
@@ -226,7 +230,6 @@ def main() -> int:
             registration[ns] = provider_registration_status(collector, subscription_id, cred, ns)
         rest = collector.guard("arm_rest.ARMPipelineClient (init)", lambda: arm_rest_client(cred))
         insights = registration["Microsoft.Insights"] != NOT_REGISTERED
-        alerts_mgmt = registration["Microsoft.AlertsManagement"] != NOT_REGISTERED
         raw_rules: list[tuple[str, dict]] = []
         if rest is not None:
             unread = False
@@ -237,7 +240,9 @@ def main() -> int:
                     continue
                 listed = collector.guard(
                     f"{path} list",
-                    lambda path=path, api=api: list_all(rest, f"/subscriptions/{subscription_id}/providers/{path}", api),
+                    lambda path=path, api=api: list_all(
+                        rest, f"/subscriptions/{subscription_id}/providers/{path}", api, require_value_array=True
+                    ),
                 )
                 unread = unread or listed is None
                 read["alert_rules"] = read["alert_rules"] and listed is not None
@@ -249,14 +254,14 @@ def main() -> int:
                 group_records = groups["groups"] if groups else []
                 unread = unread or groups is None
                 read["action_groups"] = groups is not None
-            if alerts_mgmt:
-                apr = collector.guard(
-                    "Microsoft.AlertsManagement/actionRules list",
-                    lambda: collect_processing_rules(rest, subscription_id, now),
-                )
-                processing_rules = apr["rules"] if apr else []
-                unread = unread or apr is None
-                read["processing_rules"] = apr is not None
+            # Registration state is provenance. An omitted action-rules read cannot establish no suppression.
+            apr = collector.guard(
+                "Microsoft.AlertsManagement/actionRules list",
+                lambda: collect_processing_rules(rest, subscription_id, now),
+            )
+            processing_rules = apr["rules"] if apr else []
+            unread = unread or apr is None
+            read["processing_rules"] = apr is not None
             raw_rules, excluded = exclusions.split(
                 raw_rules, "alert_rule", resource_id=lambda t: t[1].get("id"), location=lambda t: t[1].get("location"),
                 resource_group=lambda t: None, name=lambda t: t[1].get("name"))
@@ -318,7 +323,8 @@ def main() -> int:
 
     filename = f"azure_alert_rules_{sanitize_for_filename(subscription_id or 'unknown')}.json"
     path = write_evidence(output_dir, filename, evidence)
-    logger.info("Evidence saved to %s (%d rules)", path, len(rules))
+    if path:
+        logger.info("Evidence saved to %s (%d rules)", path, len(rules))
 
     if not collector.ok:
         report_failure(failure_reason(collector.failures), classify_failure_code(collector.failures))

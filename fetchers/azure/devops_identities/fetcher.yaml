@@ -59,7 +59,7 @@ evidence_set:
   reference_id: EVD-AZURE-DEVOPS-IDENTITIES
   name: Azure DevOps Identities
   instructions: |
-    Script: azure/devops_identities/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/devops_identities/fetcher.py
 
     Access: A personal access token for the organization with Graph and Member Entitlement Management (both Read), or an Entra identity that is a member of the organization.
 

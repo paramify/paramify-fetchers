@@ -17,6 +17,7 @@ from azure_common import (  # noqa: E402
     NOT_REGISTERED,
     REGISTRATION_UNKNOWN,
     Collector,
+    bad_read_scope_exit,
     build_payload,
     classify_failure_code,
     credential,
@@ -25,6 +26,7 @@ from azure_common import (  # noqa: E402
     model_attr,
     monitor_client,
     provider_registration_status,
+    read_scope_ok,
     report_failure,
     resolve_subscription,
     resource_group_from_id,
@@ -612,6 +614,8 @@ def main() -> int:
     output_dir = Path(os.environ.get("EVIDENCE_DIR", "./evidence"))
     collector = Collector(logger)
 
+    if not read_scope_ok(collector):
+        return bad_read_scope_exit(collector, output_dir, "azure_sql_managed_instance_backups")
     sub = resolve_subscription(collector)
     subscription_id = sub["subscription_id"]
     cred = collector.guard("azure.identity.DefaultAzureCredential", credential)
@@ -692,7 +696,8 @@ def main() -> int:
         f"{sanitize_for_filename(subscription_id or 'unknown')}.json"
     )
     path = write_evidence(output_dir, filename, evidence)
-    logger.info("Evidence saved to %s", path)
+    if path:
+        logger.info("Evidence saved to %s", path)
 
     if not collector.ok:
         report_failure(

@@ -17,6 +17,7 @@ from azure_common import (  # noqa: E402
     REGISTRATION_UNKNOWN,
     Collector,
     arm_client_kwargs,
+    bad_read_scope_exit,
     basename,
     build_payload,
     classify_failure_code,
@@ -24,6 +25,7 @@ from azure_common import (  # noqa: E402
     credential,
     failure_reason,
     provider_registration_status,
+    read_scope_ok,
     report_failure,
     resolve_subscription,
     resource_group_from_id,
@@ -123,6 +125,8 @@ INGESTION_QUERIED = "queried"
 INGESTION_NOT_AUTHORIZED = "not_authorized"
 INGESTION_NOT_FOUND = "not_found"
 INGESTION_ERROR = "error"
+# With AZURE_TARGET_SUBSCRIPTION_ONLY, a destination in another subscription is not read.
+INGESTION_OUTSIDE_READ_SCOPE = "outside_read_scope"
 
 
 # --- pure transforms ---
@@ -479,6 +483,7 @@ def summarize_ingestion(
             "ingestion_lookback_days": days, "basic_logs_lookback_hours": hours,
             "log_analytics_destinations": None, "log_analytics_destinations_queried": None,
             "log_analytics_destinations_not_authorized": None, "log_analytics_destinations_not_found": None,
+            "log_analytics_destinations_outside_read_scope": None,
             "log_analytics_destinations_errored": None, "log_analytics_destinations_with_unqueried_tables": None,
             **dict.fromkeys(INGESTION_FIELDS), "approved_workspaces_configured": bool(approved),
         }
@@ -490,6 +495,7 @@ def summarize_ingestion(
         "log_analytics_destinations_queried": status[INGESTION_QUERIED],
         "log_analytics_destinations_not_authorized": status[INGESTION_NOT_AUTHORIZED],
         "log_analytics_destinations_not_found": status[INGESTION_NOT_FOUND],
+        "log_analytics_destinations_outside_read_scope": status[INGESTION_OUTSIDE_READ_SCOPE],
         "log_analytics_destinations_errored": status[INGESTION_ERROR],
         "log_analytics_destinations_with_unqueried_tables": sum(
             1 for d in destinations if d["all_tables_queried"] is False
@@ -583,6 +589,10 @@ def read_workspace_ingestion(
     out = {"workspace_id": workspace_id, "name": basename(workspace_id), "customer_id": None,
            "status": INGESTION_QUERIED, "error": None, "non_analytics_tables": [], "unqueried_tables": [],
            "table_errors": [], "all_tables_queried": False, "resources": {}}
+    scope = getattr(client, "arm_subscription_scope", None)
+    if scope and not workspace_id.lower().startswith(f"/subscriptions/{scope.lower()}/"):
+        logger.info("Log Analytics destination %s not read: outside the explicit target subscription", workspace_id)
+        return {**out, "status": INGESTION_OUTSIDE_READ_SCOPE}
     try:
         out["customer_id"] = ((client.get(workspace_id, LAW_API) or {}).get("properties") or {}).get("customerId")
         if not out["customer_id"]:
@@ -632,12 +642,14 @@ def main() -> int:
     # The azure-* SDKs log every request header at INFO; warnings still get through.
     logging.getLogger("azure").setLevel(logging.WARNING)
     load_dotenv()
-    from azure_rest import target_subscription_scope
-    read_scope = target_subscription_scope()
 
     output_dir = Path(os.environ.get("EVIDENCE_DIR", "./evidence"))
     collector = Collector(logger)
 
+    if not read_scope_ok(collector):
+        return bad_read_scope_exit(collector, output_dir, "azure_resource_diagnostic_settings")
+    from azure_rest import target_subscription_scope
+    read_scope = target_subscription_scope()
     sub = resolve_subscription(collector)
     subscription_id = sub["subscription_id"]
     cred = collector.guard("azure.identity.DefaultAzureCredential", credential)
@@ -716,7 +728,8 @@ def main() -> int:
 
     filename = f"azure_resource_diagnostic_settings_{sanitize_for_filename(subscription_id or 'unknown')}.json"
     path = write_evidence(output_dir, filename, evidence)
-    logger.info("Evidence saved to %s (%d resources)", path, len(records))
+    if path:
+        logger.info("Evidence saved to %s (%d resources)", path, len(records))
 
     if not collector.ok:
         report_failure(failure_reason(collector.failures), classify_failure_code(collector.failures))

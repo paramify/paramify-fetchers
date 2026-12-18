@@ -1,0 +1,191 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "azure_service_health_advisories",
+  "fetcher_version": "0.1.1",
+  "source": "live",
+  "captured_on": "2026-12-05",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.events[]",
+      "records": 8,
+      "fields": {
+        "action_recommended": 8,
+        "details_status": 8,
+        "event_level": 8,
+        "event_source": 8,
+        "event_sub_type": 4,
+        "event_tags": 0,
+        "event_type": 8,
+        "excluded_impacted_resources": 8,
+        "impact_mitigation_time": 8,
+        "impact_start_time": 8,
+        "impact_type": 3,
+        "impacted_resources": 3,
+        "impacted_resources_status": 8,
+        "impacted_services": 8,
+        "is_sensitive": 8,
+        "last_update_time": 8,
+        "latest_update": 8,
+        "level": 8,
+        "listed_by": 8,
+        "open": 8,
+        "priority": 8,
+        "published_at": 8,
+        "recommended_action_message": 0,
+        "recommended_actions": 0,
+        "status": 8,
+        "summary": 8,
+        "title": 8,
+        "tracking_id": 8,
+        "update_count": 8
+      }
+    },
+    {
+      "path": "results.events[].impacted_services[]",
+      "records": 8,
+      "fields": {
+        "active_regions": 6,
+        "regions": 8,
+        "service": 8
+      }
+    },
+    {
+      "path": "results.events[].impacted_resources[]",
+      "records": 3,
+      "fields": {
+        "info": 2,
+        "maintenance_end_time": 3,
+        "maintenance_start_time": 3,
+        "region": 3,
+        "resource_group": 3,
+        "resource_id": 3,
+        "resource_name": 3,
+        "resource_type": 3,
+        "status": 3
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "datetime": "2026-12-05T05:58:11Z",
+      "environment": "staging",
+      "partial_failure": false,
+      "subscription_id": "00000000-0000-4000-8000-111111111111",
+      "subscription_source": "target"
+    },
+    "results": {
+      "evaluated_at": "2026-12-05T05:58:08.065253+00:00",
+      "events": [
+        {
+          "action_recommended": false,
+          "details_status": "not_needed",
+          "event_level": "Informational",
+          "event_source": "ServiceHealth",
+          "event_sub_type": null,
+          "event_tags": [],
+          "event_type": "HealthAdvisory",
+          "excluded_impacted_resources": 0,
+          "impact_mitigation_time": "2026-12-03T00:00:00Z",
+          "impact_start_time": "2026-09-24T22:11:39.533Z",
+          "impact_type": null,
+          "impacted_resources": [],
+          "impacted_resources_status": "read",
+          "impacted_services": [
+            {
+              "active_regions": [
+                "USDoD Central",
+                "USDoD East",
+                "USGov Arizona"
+              ],
+              "regions": [
+                "USDoD Central",
+                "USDoD East",
+                "USGov Arizona"
+              ],
+              "service": "Storage Accounts"
+            }
+          ],
+          "is_sensitive": false,
+          "last_update_time": "2026-10-16T00:43:42.9740393Z",
+          "latest_update": {
+            "at": "2026-10-16T00:43:42.9740393Z",
+            "summary": "You're receiving this notification because you're associated with one or more Azure subscriptions that use Standard SSD for managed disk transactions. For reference, you can find this notification in the Azure portal under Service Health/ Health advisories using tracking ID: 2R0H-CG8 . Starting on 3 December 2026 , we’ll be changing the maximum paid transactions per hour for Standard SSD managed disk transactions . This change reflects ongoing improvements in our product portfolio and better aligns with evolving workload patterns. What's changing? Today, Standard SSD transactions are billed up to a maximum number of transactions per hour, with transactions above that limit not charged. Starting on 3 December 2026 , this maximum will increase. Please review the updated maximum hourly paid transactions below: E1: 13,600 (LRS Redundancy), 15,600 (ZRS Redundancy) E2: 26,800 (LRS Redundancy), 30,800 (ZRS Redundancy) E3: 53,200 (LRS Redundancy), 61,200 (ZRS Redundancy) E4: 86,800 (LRS Redund… [truncated from 2541 characters]"
+          },
+          "level": "Informational",
+          "listed_by": "event_list",
+          "open": false,
+          "priority": 22,
+          "published_at": "2026-10-16T00:43:42.9740393Z",
+          "recommended_action_message": null,
+          "recommended_actions": [],
+          "status": "Active",
+          "summary": "You're receiving this notification because you're associated with one or more Azure subscriptions that use Standard SSD for managed disk transactions. For reference, you can find this notification in the Azure portal under Service Health/ Health advisories using tracking ID: 2R0H-CG8 .",
+          "title": "Action recommended: Review changes to Standard SSD managed disk transaction billing",
+          "tracking_id": "2R0H-CG8",
+          "update_count": 1
+        }
+      ],
+      "excluded": [],
+      "limitations": [
+        "Shows what Microsoft reported to the subscription, not whether anyone reviewed it: review disposition and change tracking are kept outside Azure.",
+        "Lists events last updated within the lookback window (at most 180 days: the event list answers 502 Bad Gateway for a longer one), plus any older event Resource Graph still holds, such as a retirement announced long ago, read by its tracking id from its last update. One that read can't find is counted, not listed. An older event Resource Graph no longer holds is not in the evidence.",
+        "Security advisory summaries and updates need Microsoft.ResourceHealth/events/fetchEventDetails/action, and their impacted resources need Microsoft.ResourceHealth/events/listSecurityAdvisoryImpactedResources/action; Reader has neither, so without them those fields read unknown."
+      ],
+      "lookback_days": 180,
+      "lookback_days_requested": 180,
+      "provider_registration_status": "registered",
+      "query_start": "6/8/2026",
+      "read_scope": "target_subscription"
+    },
+    "summary": {
+      "billing_events_skipped": 0,
+      "events": 8,
+      "events_by_level": {
+        "Informational": 8
+      },
+      "events_by_status": {
+        "Active": 6,
+        "Resolved": 2
+      },
+      "events_by_type": {
+        "HealthAdvisory": 5,
+        "PlannedMaintenance": 3
+      },
+      "events_from_resource_graph": 0,
+      "events_impacted_resources_not_authorized": 0,
+      "events_impacted_resources_unread": 0,
+      "events_in_resource_graph_not_found": 0,
+      "events_with_impacted_resources": 3,
+      "excluded_events": 0,
+      "excluded_impacted_resources": 0,
+      "impacted_resources": 2,
+      "impacted_resources_by_type": {
+        "microsoft.dbformysql/flexibleservers": 1,
+        "microsoft.dbforpostgresql/flexibleservers": 1
+      },
+      "lookback_days": 180,
+      "open_events": 5,
+      "open_events_action_recommended": 0,
+      "open_events_by_type": {
+        "HealthAdvisory": 4,
+        "PlannedMaintenance": 1
+      },
+      "open_events_with_impacted_resources": 1,
+      "open_health_advisories": 4,
+      "open_high_severity_advisories": 0,
+      "open_retirement_advisories": 4,
+      "open_security_advisories": 0,
+      "open_service_issues": 0,
+      "provider_registration_status": "registered",
+      "resource_exclusion_patterns": [],
+      "resource_exclusion_patterns_unmatched": [],
+      "retirement_advisories": 4,
+      "sensitive_event_details_not_authorized": 0,
+      "sensitive_event_details_read": 0,
+      "sensitive_events": 0,
+      "upcoming_planned_maintenance": 1
+    }
+  }
+}

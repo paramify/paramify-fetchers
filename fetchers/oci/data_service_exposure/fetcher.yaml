@@ -59,7 +59,7 @@ evidence_set:
   reference_id: EVD-OCI-DATA-SERVICE-EXPOSURE
   name: Managed Data Service Exposure and Encryption
   instructions: |
-    Script: oci/data_service_exposure/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/oci/data_service_exposure/fetcher.py
 
     Access: inspect and read all-resources in the compartments in scope.
 

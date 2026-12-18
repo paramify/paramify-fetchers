@@ -15,6 +15,7 @@ import os
 import re
 import tempfile
 from datetime import datetime, timedelta, timezone
+from functools import partial
 from pathlib import Path
 
 from qualys_report_client import (
@@ -25,8 +26,10 @@ from qualys_report_client import (
     QVS,
     QualysError,
     ResponseTooLarge,
+    tagged_host_ids,
     value,
 )
+from qualys_scope import Scope
 
 # QVS is walked in windows of qvs_last_modified_after/_before to get all CVE data
 QVS_WINDOW = timedelta(days=89)
@@ -42,6 +45,8 @@ VM_COLUMNS = [
     "Record ID",
     "Host ID",
     "Asset ID",
+    "Cloud Provider",
+    "Cloud Resource ID",
     "Host Name",
     "IP",
     "Operating System",
@@ -151,6 +156,51 @@ def hostname(host) -> str:
         or value(host, "IP")
         or value(host, "ID")
     )
+
+
+# Partition of an AWS region, for ARNs; any other region is in the "aws" partition.
+AWS_PARTITIONS = (
+    ("us-gov-", "aws-us-gov"),
+    ("cn-", "aws-cn"),
+    ("us-isob-", "aws-iso-b"),
+    ("us-iso-", "aws-iso"),
+)
+EC2_IDENTITY = "latest/dynamic/instance-identity/document/"
+
+
+def cloud_resource_id(host) -> str:
+    """The host's resource ID in its cloud provider's own format, or blank.
+
+    Only AWS is built for now: an EC2 instance gets its instance ARN. Azure and
+    Google Cloud hosts are left blank until their builders are added.
+    """
+    return ec2_instance_arn(host)
+
+
+def ec2_instance_arn(host) -> str:
+    """The EC2 instance ARN from the host's EC2 metadata, or blank for any other host."""
+    attributes = {
+        value(item, "NAME"): value(item, "VALUE")
+        for item in host.findall("METADATA/EC2/ATTRIBUTE")
+        if value(item, "LAST_STATUS") in ("", "Success")
+    }
+    instance = value(host, "EC2_INSTANCE_ID") or attributes.get(
+        EC2_IDENTITY + "instanceId", ""
+    )
+    account = attributes.get(EC2_IDENTITY + "accountId") or attributes.get(
+        "ownerId", ""
+    )
+    region = attributes.get(EC2_IDENTITY + "region", "")
+    if not (
+        re.fullmatch(r"i-[0-9a-f]{8,17}", instance)
+        and re.fullmatch(r"\d{12}", account)
+        and re.fullmatch(r"[a-z]{2}(?:-[a-z]+)+-\d", region)
+    ):
+        return ""
+    partition = next(
+        (name for prefix, name in AWS_PARTITIONS if region.startswith(prefix)), "aws"
+    )
+    return f"arn:{partition}:ec2:{region}:{account}:instance/{instance}"
 
 
 def batches(items, size):
@@ -416,7 +466,7 @@ def enrichment(cves, qvs):
     }
 
 
-def collect_vm(client, host_ids="", asset_group_ids=""):
+def collect_vm(client, scope=Scope()):
     params = {
         "truncation_limit": client.page_size,
         "status": "New,Active,Re-Opened,Fixed",
@@ -426,11 +476,10 @@ def collect_vm(client, host_ids="", asset_group_ids=""):
         "show_results": 1,
         "show_reopened_info": 1,
         "show_asset_id": 1,
+        "host_metadata": "all",
     }
-    if host_ids:
-        params["ids"] = host_ids
-    if asset_group_ids:
-        params["ag_ids"] = asset_group_ids
+    limits = scope.with_exclusions(partial(tagged_host_ids, client))
+    params.update(limits.params())
     rows, qids, seen_hosts = {}, set(), set()
     for response in client.pages(DETECTIONS, params, "HOST_LIST_VM_DETECTION_OUTPUT"):
         hosts = response.findall("HOST_LIST/HOST")
@@ -441,6 +490,8 @@ def collect_vm(client, host_ids="", asset_group_ids=""):
             if host_id in seen_hosts:
                 raise QualysError("Qualys repeated a host across detection pages")
             seen_hosts.add(host_id)
+            if not limits.keeps(host_id):
+                continue
             for detection in host.findall("DETECTION_LIST/DETECTION"):
                 qid = value(detection, "QID", required=True)
                 qids.add(qid)
@@ -454,6 +505,8 @@ def collect_vm(client, host_ids="", asset_group_ids=""):
                     ),
                     "Host ID": host_id,
                     "Asset ID": value(host, "ASSET_ID"),
+                    "Cloud Provider": value(host, "CLOUD_PROVIDER"),
+                    "Cloud Resource ID": cloud_resource_id(host),
                     "Host Name": hostname(host),
                     "IP": value(host, "IP"),
                     "Operating System": value(host, "OS"),
@@ -521,7 +574,7 @@ def collect_vm(client, host_ids="", asset_group_ids=""):
     return sorted(rows.values(), key=lambda row: row["Record ID"])
 
 
-def collect_stig(client, policy_id):
+def collect_stig(client, policy_id, scope=Scope()):
     response = client.xml(
         POLICIES,
         {"action": "list", "ids": policy_id, "details": "Basic"},
@@ -537,16 +590,19 @@ def collect_stig(client, policy_id):
             "Qualys policy is unavailable or its lookup was incomplete", "bad_config"
         )
     title = value(policies[0], "TITLE", required=True)
+    params = {
+        "policy_id": policy_id,
+        "details": "All",
+        "show_remediation_info": 1,
+        "hide_evidence": 1,
+        "truncation_limit": client.page_size,
+    }
+    limits = scope.with_exclusions(partial(tagged_host_ids, client))
+    params.update(limits.params(hosts="host_ids"))
     rows = {}
     for response in client.pages(
         POSTURE,
-        {
-            "policy_id": policy_id,
-            "details": "All",
-            "show_remediation_info": 1,
-            "hide_evidence": 1,
-            "truncation_limit": client.page_size,
-        },
+        params,
         "POSTURE_INFO_LIST_OUTPUT",
     ):
         # Single-policy responses have appeared both directly under RESPONSE
@@ -596,6 +652,8 @@ def collect_stig(client, policy_id):
                 raise QualysError(
                     "Posture glossary omitted a referenced host, control, or technology"
                 )
+            if not limits.keeps(host_id):
+                continue
             host, control = hosts[host_id], controls[control_id]
             reference = value(control, "REFERENCE")
             stig_ids = sorted(set(re.findall(r"\bV-\d+\b", reference)))

@@ -33,4 +33,4 @@ ksis:
 evidence_set:
   reference_id: EVD-SNS-ENC
   name: SNS Encryption
-  instructions: 'Script: aws/sns_encryption_status/fetcher.sh. Commands executed: aws sns list-topics, aws sns get-topic-attributes.'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/sns_encryption_status/fetcher.sh. Commands executed: aws sns list-topics, aws sns get-topic-attributes.'

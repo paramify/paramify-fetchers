@@ -1,0 +1,109 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "keycloak_users_and_roles",
+  "fetcher_version": "0.1.0",
+  "source": "live",
+  "captured_on": "2026-12-05",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.users[]",
+      "records": 7,
+      "fields": {
+        "admin_roles": 0,
+        "brokered": 7,
+        "created": 7,
+        "credential_types": 6,
+        "enabled": 7,
+        "groups": 3,
+        "id": 7,
+        "identity_providers": 3,
+        "inactive": 0,
+        "last_sign_in": 0,
+        "ldap_federated": 7,
+        "local_password": 7,
+        "local_sign_in": 7,
+        "phishing_resistant": 7,
+        "privileged": 7,
+        "privileged_roles": 0,
+        "realm_roles": 7,
+        "required_actions": 7,
+        "second_factor": 7,
+        "username": 7
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "base_url": "example-base-url",
+      "datetime": "2026-12-05T06:05:02Z",
+      "partial_failure": false,
+      "realm": "example"
+    },
+    "results": {
+      "users": [
+        {
+          "admin_roles": [],
+          "brokered": true,
+          "created": "2026-12-03T02:39:38Z",
+          "credential_types": [
+            "otp",
+            "password"
+          ],
+          "enabled": true,
+          "groups": [
+            "/example Core",
+            "/example Core/Admin"
+          ],
+          "id": "00000000-0000-4000-8000-111111111111",
+          "identity_providers": [
+            "saml"
+          ],
+          "inactive": null,
+          "last_sign_in": null,
+          "ldap_federated": false,
+          "local_password": true,
+          "local_sign_in": true,
+          "phishing_resistant": false,
+          "privileged": false,
+          "privileged_roles": [],
+          "realm_roles": [
+            "default-roles-example",
+            "offline_access",
+            "uma_authorization"
+          ],
+          "required_actions": [
+            "TERMS_AND_CONDITIONS"
+          ],
+          "second_factor": true,
+          "username": "user1@example.com"
+        }
+      ],
+      "window_start": "2026-09-06T06:05:02Z"
+    },
+    "summary": {
+      "brokered_users_with_local_password": 2,
+      "enabled_local_users_without_second_factor": 1,
+      "enabled_users_age_unknown": 0,
+      "enabled_users_inactive": null,
+      "inactive_days": 90,
+      "privileged_brokered_users": 0,
+      "privileged_local_users_without_second_factor": 0,
+      "privileged_realm_roles_checked": [],
+      "privileged_users": 0,
+      "realm": "example",
+      "service_accounts_skipped": 0,
+      "sign_in_history_covers_window": false,
+      "users_brokered": 3,
+      "users_disabled": 0,
+      "users_enabled": 7,
+      "users_ldap_federated": 0,
+      "users_read": true,
+      "users_total": 7,
+      "users_with_phishing_resistant_authenticator": 0,
+      "users_with_required_actions": 7,
+      "users_with_second_factor": 5
+    }
+  }
+}

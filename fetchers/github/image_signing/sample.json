@@ -1,0 +1,156 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "github_image_signing",
+  "fetcher_version": "0.1.0",
+  "source": "live",
+  "captured_on": "2026-12-05",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "repositories[]",
+      "records": 1,
+      "fields": {
+        "repository": 1,
+        "collected": 1,
+        "default_branch": 1,
+        "workflows": 1
+      }
+    },
+    {
+      "path": "repositories[].workflows[]",
+      "records": 23,
+      "fields": {
+        "file": 23,
+        "path": 23,
+        "parsed": 23,
+        "installs_cosign": 23,
+        "mentions_cosign": 23,
+        "signing_steps": 0,
+        "verification_steps": 1,
+        "other_cosign_steps": 0,
+        "reusable_workflows_called": 6,
+        "runs": 0
+      }
+    },
+    {
+      "path": "repositories[].workflows[].verification_steps[]",
+      "records": 1,
+      "fields": {
+        "job": 1,
+        "step": 1,
+        "step_number": 1,
+        "command": 1,
+        "names_digest": 1,
+        "conditional": 1,
+        "continue_on_error": 1,
+        "failure_discarded": 1,
+        "checks": 1,
+        "skips_transparency_log": 1
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "collected_at": "2026-12-05T06:01:03Z",
+      "organization": "example-org",
+      "api_url": "https://api.github.com",
+      "plan": null,
+      "repositories_filter": [
+        "example-example"
+      ],
+      "include_archived": false,
+      "include_runs": true,
+      "days_back": 30,
+      "max_runs": 1000,
+      "since": "2026-11-05T06:01:03Z",
+      "rate_limit": {
+        "limit": 15000,
+        "remaining": 14602,
+        "reset": "2026-12-05T06:15:45Z"
+      },
+      "graphql_rate_limit": {
+        "limit": 12500,
+        "remaining": 12440,
+        "reset": "2026-12-05T06:15:46Z"
+      },
+      "partial_failure": false,
+      "api_failures": []
+    },
+    "summary": {
+      "repositories_total": 1,
+      "workflow_files": 23,
+      "workflow_files_unparsed": [],
+      "repositories_signing": [],
+      "signing_workflows": [],
+      "signing_steps": 0,
+      "signing_steps_by_key": {
+        "azure_key_vault": 0,
+        "aws_kms": 0,
+        "gcp_kms": 0,
+        "hashicorp_vault": 0,
+        "kubernetes_secret": 0,
+        "environment_variable": 0,
+        "keyless": 0,
+        "other": 0
+      },
+      "signing_steps_naming_a_digest": 0,
+      "signing_steps_skipping_transparency_log": 0,
+      "signing_steps_conditional": [],
+      "signing_steps_continue_on_error": [],
+      "signing_steps_discarding_failure": [],
+      "verification_workflows": [
+        "example-example:.github/workflows/staging-certificate-plan.yaml"
+      ],
+      "verification_steps": 1,
+      "verification_steps_not_enforced": [],
+      "repositories_signing_without_verification": [],
+      "workflows_mentioning_cosign_without_a_cosign_command": [],
+      "workflows_calling_reusable_workflows": [
+        "example-example:.github/workflows/dast.yml",
+        "example-example:.github/workflows/evidence-collect.yaml",
+        "example-example:.github/workflows/evidence-diagnostics.yaml"
+      ],
+      "runs_read": true,
+      "signing_workflow_runs": 0,
+      "signing_workflow_runs_successful": 0,
+      "signing_workflow_pull_request_runs": 0,
+      "signing_workflows_without_successful_run": [],
+      "latest_successful_signing_run": null,
+      "not_collected": []
+    },
+    "repositories": [
+      {
+        "repository": "example-example",
+        "collected": true,
+        "default_branch": "main",
+        "workflows": [
+          {
+            "file": "staging-certificate-plan.yaml",
+            "path": ".github/workflows/staging-certificate-plan.yaml",
+            "parsed": true,
+            "installs_cosign": true,
+            "mentions_cosign": true,
+            "signing_steps": [],
+            "verification_steps": [
+              {
+                "job": "plan",
+                "step": "Verify the worker signature and runtime",
+                "step_number": 5,
+                "command": "verify",
+                "names_digest": false,
+                "conditional": true,
+                "continue_on_error": false,
+                "failure_discarded": false,
+                "checks": "certificate_identity",
+                "skips_transparency_log": false
+              }
+            ],
+            "other_cosign_steps": [],
+            "reusable_workflows_called": [],
+            "runs": null
+          }
+        ]
+      }
+    ]
+  }
+}

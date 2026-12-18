@@ -64,7 +64,7 @@ def _fifty() -> dict:
         validators = [{"key": f"k{j}", "role": "configuration", "name": f"check {j}", "paired": j <= i % 4}
                       for j in range(4)]
         rows.append({
-            "name": f"azure_defender_regulatory_compliance_{i:02d}", "kind": "evidence",
+            "name": f"azure_defender_regulatory_compliance_{i:02d}", "label": f"azure_defender_regulatory_compliance_{i:02d}", "kind": "evidence",
             "evidence_set": {"reference_id": f"EVD-AZURE-DEFENDER-REGULATORY-{i:02d}", "name": "x",
                              "id": f"ev-{i}" if i % 5 else None, "exists": bool(i % 5),
                              "artifact_count": i % 7},

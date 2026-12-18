@@ -15,6 +15,7 @@ from azure_common import (  # noqa: E402
     REGISTRATION_UNKNOWN,
     Collector,
     arm_client_kwargs,
+    bad_read_scope_exit,
     basename,
     build_payload,
     classify_failure_code,
@@ -23,13 +24,14 @@ from azure_common import (  # noqa: E402
     failure_reason,
     model_attr,
     provider_registration_status,
+    read_scope_ok,
     report_failure,
     resolve_subscription,
     resource_group_from_id,
     sanitize_for_filename,
     write_evidence,
 )
-from resource_exclusions import ResourceExclusions  # noqa: E402
+from resource_exclusions import ResourceExclusions, taken_out  # noqa: E402
 from scope_exclusions import excluded_item  # noqa: E402
 from vpn_crypto import (  # noqa: E402
     VIRTUAL_WAN_DEFAULT_WEAK,
@@ -266,6 +268,7 @@ def scope(key: str, rows: list, gone: dict, exclusions: ResourceExclusions) -> t
     for record, parent_id in rows:
         pattern = exclusions.match(record["id"], record.get("location"))
         parent = gone.get(parent_key[1], {}).get((parent_id or "").lower()) if parent_key else None
+        parent = parent if parent is not None and taken_out(parent) else None
         if pattern is not None:
             reason, by, extra = "resource_matched", pattern, {}
         elif parent is not None and parent_key:
@@ -333,6 +336,8 @@ def main() -> int:
     output_dir = Path(os.environ.get("EVIDENCE_DIR", "./evidence"))
     collector = Collector(logger)
 
+    if not read_scope_ok(collector):
+        return bad_read_scope_exit(collector, output_dir, "azure_virtual_wan_configuration")
     sub = resolve_subscription(collector)
     subscription_id = sub["subscription_id"]
     cred = collector.guard("azure.identity.DefaultAzureCredential", credential)

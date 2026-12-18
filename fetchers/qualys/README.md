@@ -8,6 +8,7 @@ Qualys fetchers read the Qualys VM/PC API (XML) with one read-only API user:
 | `qualys_scan_schedules` | Active scan schedules, how often they run, whether their option profiles authenticate, how recent scans ended |
 | `qualys_vulnerability_findings` | Open detections by severity and type, and which are past their remediation timeframe |
 | `qualys_vulnerability_remediation` | Detections fixed in the lookback window, on time or late, and reopened ones |
+| `qualys_host_inventory` | Every host, keyed by its Qualys host ID, for a Paramify inventory pipeline. Links each `qualys_vmdr_vulnerability_findings` row to its host ([details](host_inventory/README.md)) |
 
 A detection's age, and its days to fix, count from its last reopening when
 Qualys reopened it, and from first found otherwise.
@@ -28,7 +29,15 @@ The fetchers only list. Create one user for them in Qualys. An API-only user
 4. **Asset groups: All.** A Reader sees only the hosts, detections and IPs in its
    asset groups. If the subscription uses tag-based user scoping, give it every tag
    instead. The evidence reports `scope_all`, which is true when the built-in All
-   group is among the groups the user sees.
+   group is among the groups the user sees. To leave assets out on purpose, such
+   as hosts outside the authorization boundary, either assign the user only the
+   groups you want, or keep All and set a Qualys limit platform setting:
+   `exclude_tags`, `include_tags`, `asset_group_ids` and/or `host_ids`. For a
+   boundary, excluding the out-of-boundary tags is safest, since an untagged new
+   host stays in. Every Qualys fetcher but `qualys_was_findings` applies the
+   limits, and the evidence fetchers record them under `metadata.collection_scope`.
+   The WAS fetcher reads web apps, not hosts, so it fails when a limit is set;
+   [its README](was_findings/README.md) shows how to set them to `""` on its entry.
 5. **Activate the user once.** Until registration is complete, the API fails (code
    2003 on the fetchers' calls). A user with GUI access logs in to the Qualys UI
    once and completes the First Login form. A user with API access only has no UI
@@ -102,13 +111,14 @@ fails partway writes no summary and exits non-zero.
 
 ## Assessment issue reports
 
-The evidence fetchers above collect JSON evidence and summaries. Two additional
-fetchers produce CSV reports for configured Paramify assessment intake presets:
+The evidence fetchers above collect JSON evidence and summaries. Three additional
+fetchers produce reports for configured Paramify assessment intake presets:
 
 | Fetcher | Purpose |
 | --- | --- |
-| [VMDR vulnerability findings](vmdr_vulnerability_findings/README.md) | Complete detections joined to KnowledgeBase and required QVS/CISA enrichment |
-| [STIG compliance report](stig_compliance_report/README.md) | Per-policy postures, control references, remediation, and exception context |
+| [VMDR vulnerability findings](vmdr_vulnerability_findings/README.md) | Complete detections joined to KnowledgeBase and required QVS/CISA enrichment (CSV) |
+| [STIG compliance report](stig_compliance_report/README.md) | Per-policy postures, control references, remediation, and exception context (CSV) |
+| [WAS findings](was_findings/README.md) | Open Web Application Scanning vulnerability findings by default, in the Search Findings API's JSON shape |
 
 See [assessment report setup and intake limitations](REPORTS.md). Report-specific
 page/record limits, retries, pacing, and `allow_empty` do not change the evidence

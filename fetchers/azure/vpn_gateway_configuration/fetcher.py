@@ -15,6 +15,7 @@ from azure_common import (  # noqa: E402
     REGISTRATION_UNKNOWN,
     Collector,
     arm_client_kwargs,
+    bad_read_scope_exit,
     basename,
     build_payload,
     classify_failure_code,
@@ -23,13 +24,14 @@ from azure_common import (  # noqa: E402
     failure_reason,
     model_attr,
     provider_registration_status,
+    read_scope_ok,
     report_failure,
     resolve_subscription,
     resource_group_from_id,
     sanitize_for_filename,
     write_evidence,
 )
-from resource_exclusions import ResourceExclusions  # noqa: E402
+from resource_exclusions import ResourceExclusions, taken_out  # noqa: E402
 from scope_exclusions import excluded_item  # noqa: E402
 from vpn_crypto import (  # noqa: E402
     VPN_GATEWAY_DEFAULT_WEAK,
@@ -197,7 +199,7 @@ def split_connections(connections: list[dict], owner_ids: dict, out_gateways: li
                       exclusions: ResourceExclusions) -> tuple[list[dict], list[dict]]:
     """A connection leaves on its own match or with the gateway that owns it (gateway1); a connection to an excluded
     gateway2 or local network gateway stays."""
-    by_gateway = {(e["id"] or "").lower(): e for e in out_gateways}
+    by_gateway = {(e["id"] or "").lower(): e for e in out_gateways if taken_out(e)}
     kept, excluded = [], []
     for conn in connections:
         owner = by_gateway.get((owner_ids.get(conn["id"]) or "").lower())
@@ -294,6 +296,8 @@ def main() -> int:
     output_dir = Path(os.environ.get("EVIDENCE_DIR", "./evidence"))
     collector = Collector(logger)
 
+    if not read_scope_ok(collector):
+        return bad_read_scope_exit(collector, output_dir, "azure_vpn_gateway_configuration")
     sub = resolve_subscription(collector)
     subscription_id = sub["subscription_id"]
     cred = collector.guard("azure.identity.DefaultAzureCredential", credential)

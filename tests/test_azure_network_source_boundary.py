@@ -209,7 +209,7 @@ def test_alert_sources_keep_foreign_group_reference_without_read(
         monkeypatch.setattr(
             native,
             "list_all",
-            lambda client, path, api: {
+            lambda client, path, api, **_: {
                 "items": [raw] if path.endswith("/metricAlerts") else [],
                 "pages": 1,
             },
@@ -305,13 +305,18 @@ def test_resource_diagnostic_settings_reports_strict_scope(monkeypatch, tmp_path
         "resource_diagnostic_settings",
     ],
 )
-def test_strict_scope_requires_subscription_before_credentials(monkeypatch, name):
+def test_strict_scope_requires_subscription_before_credentials(monkeypatch, tmp_path, name):
     monkeypatch.setenv("AZURE_TARGET_SUBSCRIPTION_ONLY", "true")
     monkeypatch.delenv("AZURE_SUBSCRIPTION_ID", raising=False)
+    monkeypatch.setenv("EVIDENCE_DIR", str(tmp_path))
+    monkeypatch.setenv("FETCHER_STATUS_FILE", str(tmp_path / "status.json"))
     native = load(name)
     credentials = Mock(side_effect=AssertionError("credentials must not be acquired"))
     if hasattr(native, "credential"):
         monkeypatch.setattr(native, "credential", credentials)
-    with pytest.raises(ValueError, match="AZURE_SUBSCRIPTION_ID is required"):
-        native.main()
+    assert native.main() == 1
     credentials.assert_not_called()
+    status = json.loads((tmp_path / "status.json").read_text())
+    assert status["code"] == "bad_config" and "AZURE_SUBSCRIPTION_ID is required" in status["error"]
+    [evidence] = tmp_path.glob(f"azure_{name}_unknown.json")
+    assert json.loads(evidence.read_text())["results"] == {}

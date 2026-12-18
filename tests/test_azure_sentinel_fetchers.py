@@ -282,7 +282,10 @@ def test_every_fetcher_follows_the_shape(name):
         assert spec["target_schema"]["workspaces"]["env"] == azure_rest.WORKSPACES_ENV
     assert spec["evidence_set"]["reference_id"].startswith("EVD-AZURE-")
     instructions = spec["evidence_set"]["instructions"]
-    if not instructions.startswith(f"Script: azure/{name}/fetcher.py\n"):  # the plain-text layout has no word limit
+    if not instructions.startswith(
+        f"Script: https://github.com/paramify/paramify-fetchers/blob/main"
+        f"/fetchers/azure/{name}/fetcher.py\n"
+    ):  # the plain-text layout has no word limit
         assert len(instructions.split()) <= 80
     declared = {f["env"] for f in (spec.get("config_schema") or {}).values()}
     used = {getattr(MODS[name], a) for a in ("WINDOW_ENV", "LOOKBACK_ENV") if hasattr(MODS[name], a)}
@@ -1732,6 +1735,32 @@ def test_incidents_without_the_table(azure, tmp_path):
     assert all(i["status_changes"] is None and i["history_complete"] is None and i["tasks"] is None for i in ws["incidents"])
     assert all(i["entities"] is None for i in ws["incidents"])
     assert next(i for i in ws["incidents"] if i["name"] == "i-closed")["close_time_status"] == "unknown"
+
+
+@pytest.mark.parametrize("minutes, history_name, expected", [
+    (2, None, (1, 1, True, 1)),
+    (61, None, (2, 1, False, 0)),
+    (61, "i-unrelated", (2, 2, False, 0)),
+    (2, "I-RECENT", (1, 1, True, 0)),
+])
+def test_incident_completeness_uses_the_same_ingestion_window_and_ids(
+    azure, tmp_path, minutes, history_name, expected
+):
+    created = NOW - timedelta(minutes=minutes)
+    listed = azure.arm[(f"{SI_A}/incidents", "2025-09-01")]["value"]
+    listed.append(incident("i-recent", "New", created))
+    if history_name:
+        latest = next(response for query, response in azure.queries if query == "arg_max(Order, Status, ClosedTime")
+        latest["tables"][0]["rows"].append([history_name, "New", None, iso(created), "[]"])
+
+    code, evidence = run("sentinel_incidents", tmp_path)
+    workspace = ws_a(evidence)
+    assert code == 0
+    assert workspace["incidents_in_scope"] == 3
+    assert "i-recent" in {i["name"] for i in workspace["incidents"]}
+    comparison = workspace["completeness"]
+    assert (comparison["arm_created"], comparison["kql_created"], comparison["counts_agree"],
+            comparison["arm_awaiting_history"]) == expected
 
 
 def onboard_second_workspace(azure, incidents=None):

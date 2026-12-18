@@ -25,7 +25,7 @@ evidence_set:
   reference_id: EVD-OCI-IAM-USERS-CREDENTIALS
   name: User MFA and Standing Credentials
   instructions: |
-    Script: oci/iam_users_credentials/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/oci/iam_users_credentials/fetcher.py
 
     Access: inspect and read all-resources in the tenancy; users are tenancy-scoped, so the tenancy root is read whatever target is set. No credential secret is read.
 

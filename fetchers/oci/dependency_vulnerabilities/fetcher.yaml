@@ -58,7 +58,7 @@ evidence_set:
   reference_id: EVD-OCI-DEP-VULNS
   name: Third-Party Dependency Vulnerabilities
   instructions: |
-    Script: oci/dependency_vulnerabilities/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/oci/dependency_vulnerabilities/fetcher.py
 
     Access: inspect and read all-resources in the compartments in scope.
 

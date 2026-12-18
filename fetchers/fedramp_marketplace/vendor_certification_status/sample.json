@@ -1,0 +1,94 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "fedramp_marketplace_vendor_certification_status",
+  "fetcher_version": "0.1.0",
+  "source": "live",
+  "captured_on": "2026-12-06",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "vendors[]",
+      "records": 3,
+      "fields": {
+        "vendor_name": 3,
+        "package_id": 3,
+        "marketplace_url": 3,
+        "listed_name": 3,
+        "certification_state": 3,
+        "package_id_resolves": 3,
+        "suggested_package_ids": 0,
+        "certification_class": 3,
+        "class_source": 3,
+        "certification_type": 3,
+        "impact_level": 3,
+        "fedramp_status": 3,
+        "certification_path": 3,
+        "certification_date": 3,
+        "latest_status_change": 3,
+        "status_sources_disagree": 3,
+        "pmo_note": 2,
+        "source": 3
+      }
+    }
+  ],
+  "payload": {
+    "collected_at": "2026-12-06T19:10:05Z",
+    "output_mode": "combined",
+    "vendor_source": "config",
+    "summary": {
+      "vendors_total": 3,
+      "vendors_certified": 3,
+      "vendors_in_process": 0,
+      "vendors_ready": 0,
+      "vendors_in_remediation": 0,
+      "vendors_delisted_or_not_listed": 0,
+      "vendors_not_certified": 0,
+      "vendors_not_certified_or_in_process": 0,
+      "vendors_unresolved": 0,
+      "vendors_status_unknown": 0
+    },
+    "feed": {
+      "source_urls": {
+        "data.json": "https://raw.githubusercontent.com/FedRAMP/marketplace-fedramp-gov-data/main/data.json",
+        "fedramp-status-changelog.json": "https://raw.githubusercontent.com/FedRAMP/marketplace-fedramp-gov-data/main/fedramp-status-changelog.json",
+        "fedramp-frc-cso-pkg.json": "https://raw.githubusercontent.com/FedRAMP/marketplace-fedramp-gov-data/main/fedramp-frc-cso-pkg.json"
+      },
+      "data_last_change": "2026-11-16T02:27:34.883Z",
+      "changelog_exported": "2026-12-06T05:03:18.153Z",
+      "cso_pkg_exported": "2026-12-06T05:02:52.027Z",
+      "listed_products": 652,
+      "status_freshness_sources": [
+        "fedramp-status-changelog.json"
+      ],
+      "feed_age_hours": 14
+    },
+    "vendors": [
+      {
+        "vendor_name": "Azure Government (includes Dynamics 365)",
+        "package_id": "F1603087869",
+        "marketplace_url": "https://www.fedramp.gov/marketplace/products/F1603087869/",
+        "listed_name": "Microsoft - Azure Government (includes Dynamics 365)",
+        "certification_state": "certified",
+        "package_id_resolves": true,
+        "suggested_package_ids": [],
+        "certification_class": "D",
+        "class_source": "changelog",
+        "certification_type": "Rev5",
+        "impact_level": "High",
+        "fedramp_status": "FedRAMP Authorized",
+        "certification_path": "JAB",
+        "certification_date": "2020-04-29T20:00:00.000Z",
+        "latest_status_change": {
+          "from_status": "JAB Review",
+          "to_status": "FedRAMP Certified",
+          "transition_date": "2020-04-29T04:00:00.000Z",
+          "recorded_date": "2026-04-22T18:26:43.596Z",
+          "comments": null
+        },
+        "status_sources_disagree": false,
+        "pmo_note": "Azure Government (includes Dynamics 365) previously became FedRAMP-Authorized by the Joint Authorization Board (JAB).",
+        "source": "config"
+      }
+    ]
+  }
+}

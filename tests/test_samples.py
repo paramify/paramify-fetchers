@@ -156,6 +156,28 @@ def test_person_names_and_logins_are_replaced():
     assert u["email"].endswith("@example.com")
 
 
+def test_github_actor_and_reviewer_logins_are_replaced():
+    run = {"actor": "octo-ada", "triggering_actor": "octo-ada", "author": "octo-bob",
+           "merged_by": "octo-bob", "reviewer": "octo-cy", "reviewers": ["octo-cy", "octo-di"],
+           "committer": "octo-ed", "assignees": ["octo-fay"], "sender": "octo-gus"}
+    out, needles = clean({"runs": [run]})
+    text = json.dumps(out)
+    assert "octo-" not in text
+    assert out["runs"][0]["actor"] == out["runs"][0]["triggering_actor"]
+    assert out["runs"][0]["reviewers"][0] == out["runs"][0]["reviewer"]
+    assert s.find_leaks(out, needles) == []
+
+
+def test_uuid_and_hex_glued_to_underscores_are_replaced():
+    tenant = "4f1c2a9e-7b3d-4e6a-9c5f-1d2e3f4a5b6c"
+    key = "a" * 40
+    out, _ = clean({"policy_id": f"DirectoryRole_{tenant}_b0f54661-2d74-4c50-afa3-1ec803f12efe",
+                    "blob": f"cert_{key}_v1"})
+    text = json.dumps(out)
+    assert tenant not in text and key not in text
+    assert out["policy_id"].startswith("DirectoryRole_00000000-0000-4000-8000-")
+
+
 def test_display_name_is_a_person_only_inside_a_user_record():
     out, _ = clean({
         "roles": [{"display_name": "Global Administrator", "id": "r1"}],

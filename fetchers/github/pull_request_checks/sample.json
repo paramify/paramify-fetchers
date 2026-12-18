@@ -1,0 +1,317 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "github_pull_request_checks",
+  "fetcher_version": "0.4.0",
+  "source": "live",
+  "captured_on": "2026-12-05",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "repositories[]",
+      "records": 1,
+      "fields": {
+        "repository": 1,
+        "default_branch": 1,
+        "pull_request_template": 1,
+        "collected": 1,
+        "merged_pull_requests": 1,
+        "merged_without_approval": 0,
+        "merged_without_human_approval": 0,
+        "merged_by_bot": 0,
+        "required_checks_now": 0,
+        "merged_with_failed_checks": 1,
+        "merged_with_failed_required_checks": 0,
+        "merged_with_pending_checks": 1,
+        "merged_without_checks": 1,
+        "merged_without_linked_issue": 1,
+        "merged_without_linked_issue_human_authored": 1,
+        "merged_without_change_record": 0,
+        "merged_without_change_record_human_authored": 0,
+        "merged_without_change_record_bot_authored": 0,
+        "merged_without_work_item_link": 1,
+        "merged_with_broken_work_item_link": 0,
+        "merged_with_unverified_work_item_link": 1,
+        "merged_with_pull_request_reference": 1,
+        "direct_pushes": 0,
+        "truncated": 1,
+        "pull_requests": 1
+      }
+    },
+    {
+      "path": "repositories[].pull_requests[]",
+      "records": 354,
+      "fields": {
+        "number": 354,
+        "collected": 354,
+        "title": 354,
+        "author": 354,
+        "author_is_bot": 354,
+        "merged_at": 354,
+        "merged_by": 354,
+        "merged_by_bot": 354,
+        "labels": 269,
+        "merge_commit_sha": 354,
+        "head_sha": 354,
+        "approvals": 354,
+        "human_approvals": 354,
+        "approved": 354,
+        "approved_by_human": 354,
+        "checks": 352,
+        "checks_failed": 35,
+        "required_checks_failed": 0,
+        "required_checks_missing": 0,
+        "checks_pending": 3,
+        "checks_unknown": 0,
+        "had_checks": 354,
+        "linked_issues": 13,
+        "linked_issue_count": 354,
+        "change_record": 354
+      }
+    },
+    {
+      "path": "repositories[].pull_requests[].approvals[]",
+      "records": 366,
+      "fields": {
+        "reviewer": 366,
+        "bot": 366,
+        "on_final_commit": 366
+      }
+    },
+    {
+      "path": "repositories[].pull_requests[].checks{}",
+      "records": 3685,
+      "fields": {}
+    },
+    {
+      "path": "repositories[].pull_requests[].change_record.work_items[]",
+      "records": 718,
+      "fields": {
+        "ref": 718,
+        "type": 718,
+        "source": 718,
+        "status": 718,
+        "state": 640,
+        "reason": 64
+      }
+    },
+    {
+      "path": "repositories[].pull_requests[].change_record.pull_request_references[]",
+      "records": 657,
+      "fields": {
+        "ref": 657,
+        "source": 657,
+        "state": 495
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "collected_at": "2026-12-05T19:19:55Z",
+      "organization": "example-org",
+      "api_url": "https://api.github.com",
+      "plan": null,
+      "repositories_filter": [
+        "example-example"
+      ],
+      "exclude_repositories": null,
+      "include_archived": false,
+      "days_back": 30,
+      "max_pull_requests": 2000,
+      "max_commits": 5000,
+      "include_titles": true,
+      "include_commit_messages": true,
+      "include_linked_issues": true,
+      "include_change_records": true,
+      "change_record_sections": "Description,Change classification,Steps to validate",
+      "window_start": "2026-11-05T19:17:49Z",
+      "rate_limit": {
+        "limit": 15000,
+        "remaining": 14232,
+        "reset": "2026-12-05T19:49:55Z"
+      },
+      "graphql_rate_limit": {
+        "limit": 12500,
+        "remaining": 12472,
+        "reset": "2026-12-05T19:50:22Z"
+      },
+      "partial_failure": false,
+      "api_failures": []
+    },
+    "summary": {
+      "repositories_total": 1,
+      "not_collected": [],
+      "merged_pull_requests": 354,
+      "merged_without_approval": 0,
+      "merged_without_human_approval": 0,
+      "merged_with_failed_checks": 35,
+      "merged_with_failed_required_checks": 0,
+      "required_checks_unreadable": [],
+      "merged_without_checks": 2,
+      "linked_issues_collected": true,
+      "merged_without_linked_issue": 341,
+      "merged_without_linked_issue_human_authored": 335,
+      "repositories_with_unlinked_merges": [
+        "example-example"
+      ],
+      "change_records_collected": true,
+      "merged_without_change_record": 0,
+      "merged_without_change_record_human_authored": 0,
+      "merged_without_change_record_bot_authored": 0,
+      "merged_without_work_item_link": 24,
+      "merged_with_broken_work_item_link": 0,
+      "merged_with_unverified_work_item_link": 44,
+      "merged_with_pull_request_reference": 258,
+      "unverified_work_item_links_by_reason": {
+        "linear_not_looked_up": 60,
+        "lookup_denied": 3,
+        "repository_not_readable": 1,
+        "lookup_failed": 0,
+        "lookup_limit_reached": 0
+      },
+      "repositories_with_untraceable_merges": [],
+      "repositories_without_pull_request_template": [],
+      "direct_pushes": 0,
+      "repositories_with_direct_pushes": [],
+      "repositories_with_unreviewed_merges": []
+    },
+    "repositories": [
+      {
+        "repository": "example-example",
+        "default_branch": "main",
+        "pull_request_template": ".github/pull_request_template.md",
+        "collected": true,
+        "merged_pull_requests": 354,
+        "merged_without_approval": [],
+        "merged_without_human_approval": [],
+        "merged_by_bot": [],
+        "required_checks_now": [],
+        "merged_with_failed_checks": [
+          468,
+          398,
+          393
+        ],
+        "merged_with_failed_required_checks": [],
+        "merged_with_pending_checks": [
+          382,
+          302,
+          185
+        ],
+        "merged_without_checks": [
+          413,
+          107
+        ],
+        "merged_without_linked_issue": [
+          468,
+          466,
+          465
+        ],
+        "merged_without_linked_issue_human_authored": [
+          468,
+          466,
+          465
+        ],
+        "merged_without_change_record": [],
+        "merged_without_change_record_human_authored": [],
+        "merged_without_change_record_bot_authored": [],
+        "merged_without_work_item_link": [
+          428,
+          423,
+          420
+        ],
+        "merged_with_broken_work_item_link": [],
+        "merged_with_unverified_work_item_link": [
+          429,
+          405,
+          415
+        ],
+        "merged_with_pull_request_reference": [
+          468,
+          465,
+          463
+        ],
+        "direct_pushes": [],
+        "truncated": false,
+        "pull_requests": [
+          {
+            "number": 175,
+            "collected": true,
+            "title": "docs: propose Azure Government incident response plan",
+            "author": "user1",
+            "author_is_bot": false,
+            "merged_at": "2026-11-16T23:48:30Z",
+            "merged_by": "user1",
+            "merged_by_bot": false,
+            "labels": [
+              "documentation"
+            ],
+            "merge_commit_sha": "0000000000000000000000000000000000000001",
+            "head_sha": "0000000000000000000000000000000000000002",
+            "approvals": [
+              {
+                "reviewer": "user2",
+                "bot": false,
+                "on_final_commit": true
+              }
+            ],
+            "human_approvals": 1,
+            "approved": true,
+            "approved_by_human": true,
+            "checks": {
+              "PR change record": "success",
+              "check_changes": "success",
+              "ADR structure and links": "success",
+              "example_component": "skipped",
+              "tier3_component": "skipped",
+              "vpn_component": "skipped",
+              "example_workload_component": "skipped",
+              "validate_stacks": "success",
+              "Defender profile source checks": "success",
+              "Application Gateway offline tests": "success",
+              "Sentinel and security alert tests": "success",
+              "example integration (0000000000000000000000000000000000000003)": "success",
+              "example integration (0000000000000000000000000000000000000004)": "success",
+              "example integration (0000000000000000000000000000000000000005)": "success",
+              "Run Pre-commit Checks / pre-commit": "success",
+              "example cases and integration": "success"
+            },
+            "checks_failed": [],
+            "required_checks_failed": [],
+            "required_checks_missing": [],
+            "checks_pending": [],
+            "checks_unknown": [],
+            "had_checks": true,
+            "linked_issues": [],
+            "linked_issue_count": 0,
+            "change_record": {
+              "sections": {
+                "Description": "filled",
+                "Change classification": "filled",
+                "Steps to validate": "filled"
+              },
+              "sections_complete": true,
+              "work_items": [
+                {
+                  "ref": "example-org/example-example#20",
+                  "type": "github_issue",
+                  "source": "description",
+                  "status": "verified",
+                  "state": "OPEN"
+                }
+              ],
+              "pull_request_references": [
+                {
+                  "ref": "example-org/example-example#122",
+                  "source": "description",
+                  "state": "CLOSED"
+                }
+              ],
+              "verified_work_item": true,
+              "traceable": true,
+              "traceable_by": "verified_work_item"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

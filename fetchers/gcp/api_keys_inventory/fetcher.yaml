@@ -48,5 +48,5 @@ evidence_set:
   reference_id: EVD-GCP-API-KEYS
   name: API Keys Inventory and Restrictions
   instructions: >
-    Script: gcp/api_keys_inventory/fetcher.py. Google Cloud client library call: apikeys
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gcp/api_keys_inventory/fetcher.py. Google Cloud client library call: apikeys
     keys.list(). No key string is read. One evidence file per project.
