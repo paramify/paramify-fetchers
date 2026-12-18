@@ -96,7 +96,9 @@ else
     printf '%s' "$endpoints" | jq --slurpfile data /dev/stdin '.results += [{"ResourceType":"VpcEndpoints","Items":$data[0]}]' "$OUTPUT_JSON" > "$_FETCHER_TMP_JSON" && mv "$_FETCHER_TMP_JSON" "$OUTPUT_JSON"
 fi
 
-# add_results <resource-type> <jq-filter> — adds one entry to the evidence. The
+# add_results <resource-type> <jq-filter> — adds one entry to the evidence. Call
+# it with the response on a here-string, never at the end of a pipe: in a pipe it
+# runs in a subshell, and its exit 1 would not stop the run. The
 # filter reads the AWS response on stdin as $data[0] and the evidence so far as
 # `.`, so it can join to the entries above. A failed call passes no response:
 # the entry is still written, with Items null, so "could not read" never looks
@@ -114,8 +116,9 @@ add_results() {
 
 # Route tables — where each subnet, and each gateway (an edge association),
 # sends its traffic. A route names its target in one of a dozen fields; they
-# become one TargetType and TargetId. A firewall endpoint and an S3 gateway
-# endpoint are both "vpce-" targets, so TargetEndpointType says which kind it is
+# become one TargetType and TargetId. A target field this script does not know
+# gives TargetType "other", with the AWS field name in TargetField. A firewall
+# endpoint and an S3 gateway endpoint are both "vpce-" targets, so TargetEndpointType says which kind it is
 # (null when the endpoint is not in the VpcEndpoints entry above).
 route_tables=$(aws ec2 describe-route-tables --output json 2>/dev/null)
 if [ $? -ne 0 ]; then
@@ -123,7 +126,7 @@ if [ $? -ne 0 ]; then
     log_error "Failed to describe route tables"
     route_tables=""
 fi
-printf '%s' "$route_tables" | add_results RouteTables '
+add_results RouteTables '
     (reduce (items("VpcEndpoints") // [])[] as $e ({}; .[$e.VpcEndpointId] = $e.VpcEndpointType)) as $endpoint_types
     | [$data[0].RouteTables[]? | {
         RouteTableId, VpcId, OwnerId,
@@ -143,14 +146,17 @@ printf '%s' "$route_tables" | add_results RouteTables '
                elif .CarrierGatewayId != null then ["carrier-gateway", .CarrierGatewayId]
                elif .CoreNetworkArn != null then ["core-network", .CoreNetworkArn]
                elif .OdbNetworkArn != null then ["odb-network", .OdbNetworkArn]
-               else [null, null] end) as $target
+               else ([to_entries[] | select(.value != null and (.key | test("(Id|Arn)$"))
+                      and (.key | IN("DestinationPrefixListId", "InstanceOwnerId") | not))][0]
+                     | if . == null then [null, null, null] else ["other", .value, .key] end) end) as $target
             | {
                 Destination: (.DestinationCidrBlock // .DestinationIpv6CidrBlock // .DestinationPrefixListId),
                 TargetType: $target[0],
                 TargetId: $target[1],
                 TargetEndpointType: (if $target[0] == "vpc-endpoint" then $endpoint_types[$target[1]] else null end),
+                TargetField: (if $target[0] == "other" then $target[2] else null end),
                 State, Origin}],
-        Tags}]'
+        Tags}]' <<<"$route_tables"
 
 # Internet gateways — where a VPC meets the internet. EdgeRouteTableIds is the
 # route table that steers traffic arriving from the internet, for example to a
@@ -162,14 +168,15 @@ if [ $? -ne 0 ]; then
     log_error "Failed to describe internet gateways"
     internet_gateways=""
 fi
-printf '%s' "$internet_gateways" | add_results InternetGateways '
+add_results InternetGateways '
     items("RouteTables") as $tables
     | [$data[0].InternetGateways[]? | .InternetGatewayId as $id | {
         InternetGatewayId, OwnerId,
         Attachments: [.Attachments[]? | {VpcId, State}],
         EdgeRouteTableIds: (if $tables == null then null
-            else [$tables[] | select(any(.Associations[]; .GatewayId == $id)) | .RouteTableId] end),
-        Tags}]'
+            else [$tables[] | select(any(.Associations[]; .GatewayId == $id
+                and (.State == null or .State == "associated" or .State == "associating"))) | .RouteTableId] end),
+        Tags}]' <<<"$internet_gateways"
 
 # NAT gateways — a private subnet often reaches the internet through one, so its
 # path continues at the subnet that holds the NAT gateway.
@@ -179,14 +186,14 @@ if [ $? -ne 0 ]; then
     log_error "Failed to describe NAT gateways"
     nat_gateways=""
 fi
-printf '%s' "$nat_gateways" | add_results NatGateways '
-    [$data[0].NatGateways[]? | {NatGatewayId, VpcId, SubnetId, ConnectivityType, AvailabilityMode, RouteTableId, State, Tags}]'
+add_results NatGateways '
+    [$data[0].NatGateways[]? | {NatGatewayId, VpcId, SubnetId, ConnectivityType, AvailabilityMode, RouteTableId, State, Tags}]' <<<"$nat_gateways"
 
 # The route table that each subnet uses. AWS returns an association only when it
 # is explicit; a subnet without one uses the main route table of its VPC, so the
 # join is made here, from the entries above. RouteTableSource is null when
 # neither table was returned.
-printf '{}' | add_results SubnetRouteTables '
+add_results SubnetRouteTables '
     items("Subnets") as $subnets | items("RouteTables") as $tables
     | if $subnets == null or $tables == null then null else
         (reduce ($tables[] | . as $t | .Associations[]
@@ -203,6 +210,6 @@ printf '{}' | add_results SubnetRouteTables '
                 else [$table.Routes[] | select(.TargetType == "internet-gateway")] end),
             DefaultRoutes: (if $table == null then null
                 else [$table.Routes[] | select(.Destination == "0.0.0.0/0" or .Destination == "::/0")] end)}]
-      end'
+      end' <<<'{}'
 
 aws_finish

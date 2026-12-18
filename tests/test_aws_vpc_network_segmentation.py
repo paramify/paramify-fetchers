@@ -88,7 +88,7 @@ def test_routes_and_associations_are_kept(tmp_path):
 
     assert tables["rtb-edge"]["Routes"][1] == {
         "Destination": "10.0.1.0/24", "TargetType": "vpc-endpoint", "TargetId": "vpce-firewall",
-        "TargetEndpointType": "GatewayLoadBalancer", "State": "active", "Origin": "CreateRoute"}
+        "TargetEndpointType": "GatewayLoadBalancer", "TargetField": None, "State": "active", "Origin": "CreateRoute"}
     assert tables["rtb-edge"]["Associations"] == [{
         "RouteTableAssociationId": "rtbassoc-edge", "Main": False, "SubnetId": None, "GatewayId": "igw-1",
         "State": "associated"}]
@@ -147,13 +147,34 @@ def test_a_subnet_whose_table_aws_did_not_return_reads_unknown(tmp_path):
     ({"VpcPeeringConnectionId": "pcx-1"}, ("vpc-peering-connection", "pcx-1")),
     ({"InstanceId": "i-1", "NetworkInterfaceId": "eni-1"}, ("instance", "i-1")),
     ({"NetworkInterfaceId": "eni-1"}, ("network-interface", "eni-1")),
-    ({"SomeFutureTargetId": "x-1"}, (None, None)),
+    ({"SomeFutureTargetId": "x-1"}, ("other", "x-1")),
+    ({"SomeFutureTargetArn": "arn:aws:example:us-east-1:111111111111:target/x"},
+     ("other", "arn:aws:example:us-east-1:111111111111:target/x")),
+    ({}, (None, None)),
 ])
 def test_every_kind_of_target_is_named(tmp_path, target, expected):
     tables = [_table("main", [_route("::/0", **target)], main=True)]
     route = _items(_run(tmp_path, describe_route_tables={"RouteTables": tables}))["RouteTables"][0]["Routes"][1]
     assert (route["TargetType"], route["TargetId"]) == expected
     assert route["Destination"] == "::/0"
+    # A target field the fetcher does not know keeps its AWS name, so the route
+    # does not look like a route to nothing.
+    assert route["TargetField"] == (next(iter(target)) if expected[0] == "other" else None)
+
+
+def test_a_disassociated_edge_association_names_no_edge_table(tmp_path):
+    old_edge = _table("old-edge", [], gateway="igw-1")
+    old_edge["Associations"][0]["AssociationState"] = {"State": "disassociated"}
+    items = _items(_run(tmp_path, describe_route_tables={"RouteTables": [*TABLES, old_edge]}))
+    assert [g["EdgeRouteTableIds"] for g in items["InternetGateways"]] == [["rtb-edge"], []]
+
+
+def test_evidence_that_cannot_be_built_fails_the_run(tmp_path):
+    """add_results exits 1 when jq cannot build an entry. Called at the end of a
+    pipe it ran in a subshell, so the run went on and exited 0 without the entry."""
+    tables = [_table("main", [_route("0.0.0.0/0", GatewayId=5)], main=True)]
+    run = _run(tmp_path, describe_route_tables={"RouteTables": tables})
+    assert run.proc.returncode == 1, run.proc.stderr
 
 
 def test_an_account_with_none_reads_empty_and_passes(tmp_path):

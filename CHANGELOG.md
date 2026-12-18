@@ -117,7 +117,9 @@ schemas and the `paramify` CLI — not the internal code.
   `RouteTables`, `InternetGateways`, `NatGateways` and `SubnetRouteTables`. Each route has the type and ID of its target,
   and `TargetEndpointType` separates a firewall endpoint from an S3 gateway endpoint. `SubnetRouteTables` names the route
   table that each subnet uses, and whether that is its own (`explicit`) or the main one of its VPC (`main`), and whether
-  it has an active route to an internet gateway. `Items` is null when a call failed. The existing entries do not change.
+  it has an active route to an internet gateway. A target in a field that the fetcher does not know has the type `other`,
+  and `TargetField` names that field. `Items` is null when a call failed. If the evidence cannot be written, the run
+  fails. The existing entries do not change.
   The fetcher now also needs `ec2:DescribeRouteTables`, `ec2:DescribeInternetGateways` and `ec2:DescribeNatGateways`;
   without them, the run fails and keeps the other evidence.
 
