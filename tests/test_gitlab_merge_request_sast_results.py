@@ -25,6 +25,7 @@ import importlib.util
 import json
 import os
 import sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -33,9 +34,13 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FETCHER_PY = REPO_ROOT / "fetchers" / "gitlab" / "merge_request_sast_results" / "fetcher.py"
 
-MERGED_AT = "2026-11-20T12:00:00Z"
-BEFORE = "2026-11-20T11:00:00Z"
-AFTER = "2026-11-20T13:00:00Z"
+# Relative to the real clock: the fetcher keeps only MRs merged within
+# GITLAB_MR_DAYS_BACK (default 30) days of now, so a fixed date expires.
+_MERGED = datetime.now(timezone.utc).replace(microsecond=0) - timedelta(days=1)
+_ISO = "%Y-%m-%dT%H:%M:%SZ"
+MERGED_AT = _MERGED.strftime(_ISO)
+BEFORE = (_MERGED - timedelta(hours=1)).strftime(_ISO)
+AFTER = (_MERGED + timedelta(hours=1)).strftime(_ISO)
 
 PLAIN_LOG = "\x1b[32m•\x1b[0m Findings: 0 (0 blocking)\n\x1b[1mRules run: 24\x1b[0m\n"
 ANALYZER_LOG = (
@@ -146,9 +151,9 @@ def test_the_pipeline_chosen_is_the_last_one_before_the_merge(mod, monkeypatch, 
         "/merge_requests": [_mr()],
         "/merge_requests/282/pipelines": [
             {"id": 1, "status": "success", "source": "merge_request_event",
-             "ref": "r", "sha": "s", "created_at": "2026-11-20T09:00:00Z"},
+             "ref": "r", "sha": "s", "created_at": (_MERGED - timedelta(hours=3)).strftime(_ISO)},
             {"id": 2, "status": "success", "source": "merge_request_event",
-             "ref": "r", "sha": "s", "created_at": "2026-11-20T11:00:00Z"},
+             "ref": "r", "sha": "s", "created_at": BEFORE},
             {"id": 3, "status": "success", "source": "push",
              "ref": "r", "sha": "s", "created_at": AFTER},  # after the merge
         ],
