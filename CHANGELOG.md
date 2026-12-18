@@ -67,6 +67,13 @@ schemas and the `paramify` CLI — not the internal code.
   and still show `findings: []`. The fetcher now lists internal-access analyzers and unknown types without reading
   their findings. It needs one more permission, `access-analyzer:GetAnalyzer`, and only when an unused-access analyzer
   exists. Existing fields do not change.
+- **`aws_ec2_instance_inventory` 0.2.0 reports the AMI, boot mode, TPM support and metadata options of each
+  instance.** Each instance gains `ImageId`, `ImageStatus`, `ImageName`, `ImageOwnerId`, `ImageOwnerAlias`, `BootMode`,
+  `CurrentInstanceBootMode`, `TpmSupport` and `MetadataOptions` (with `HttpTokens`). The new `results.images` has one
+  record for each distinct AMI, with its name, owner, creation date, deprecation time, public flag and state, so a
+  validator can compare each instance with a list of approved AMIs. `ImageStatus` is `not_found` for an AMI that AWS no
+  longer returns and `read_failed` when the call failed. The fetcher needs one more permission, `ec2:DescribeImages`.
+  Without it, the instances are still written and the run fails. Existing fields do not change.
 - **`qualys_was_findings`: Qualys WAS findings for a vulnerability assessment.** Reads every Web Application
   Scanning finding the API user can see with the Search Findings API (open statuses and `VULNERABILITY` by default)
   and writes one JSON in that API's own `ServiceResponse` shape, sorted by finding id. The total must match the count
