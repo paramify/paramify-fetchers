@@ -39,6 +39,13 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Changed
 
+- **`aws_secrets_manager_rotation` 0.3.0 adds each secret's resource policy, owning service and primary region.**
+  `resource_policy` is the full policy as JSON, so a validator can see a wildcard principal or a different account.
+  `has_resource_policy` is `true`, `false` when the secret has no policy, and `null` when the policy can't be read. An
+  unread policy fails the run, and `metadata.partial_failure` and `metadata.api_failures` name the call. The fetcher
+  makes one `get-resource-policy` call for each secret, so its timeout is now 1800 seconds. It needs
+  `secretsmanager:GetResourcePolicy`, which `SecurityAudit` and `ReadOnlyAccess` have. It never reads a secret value.
+  Secrets scheduled for deletion stay out, as before. Existing fields are unchanged.
 - **`okta_passwordless_authentication` 0.3.0 reads active users' factors with a small worker pool.** Up to
   `factor_read_workers` reads run at once (default 4, 1 to 16; `OKTA_FACTOR_READ_WORKERS` when run directly), so a
   large tenant can finish inside the factor read budget. The reads share one rate limiter. A 429 still gets one retry
