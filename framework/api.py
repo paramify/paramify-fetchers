@@ -2064,7 +2064,7 @@ def run(
         run_in_order(entries)
 
     completed_at = utc_now()
-    metadata = {
+    metadata: Dict[str, Any] = {
         "run_id": run_id,
         "manifest": _manifest_id(manifest_path, root) if manifest_path else None,
         "started_at": started_at,

@@ -5,7 +5,13 @@ from typing import Any, Dict, List, Mapping, Sequence
 
 from framework import yaml_io
 from framework.config_loader import schema_validator
-from framework.contract import Fetcher, Manifest, ManifestEntry, PlatformConfig, TargetInstance
+from framework.contract import (
+    Fetcher,
+    Manifest,
+    ManifestEntry,
+    PlatformConfig,
+    TargetInstance,
+)
 
 
 def schema_errors(data: dict, repo_root: Path) -> List[str]:
