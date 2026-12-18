@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import io
 import json
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -67,20 +68,45 @@ def _changelog(*versions: str) -> str:
     return "# Changelog\n\n## [Unreleased]\n\n" + "\n".join(CHANGELOG[v] for v in reversed(versions))
 
 
-@pytest.fixture
-def git_env(tmp_path, monkeypatch):
+GITCONFIG = "[user]\n\tname = Test\n\temail = test@example.com\n[init]\n\tdefaultBranch = main\n"
+
+
+def _isolate_git(monkeypatch, cfg: Path) -> None:
     """Isolate git from the developer's config (signing, identity rules)."""
-    cfg = tmp_path / "gitconfig"
-    cfg.write_text("[user]\n\tname = Test\n\temail = test@example.com\n[init]\n\tdefaultBranch = main\n")
+    cfg.write_text(GITCONFIG)
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(cfg))
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+
+
+@pytest.fixture
+def git_env(tmp_path, monkeypatch):
+    _isolate_git(monkeypatch, tmp_path / "gitconfig")
     for var in ("PARAMIFY_CONTAINER", "PARAMIFY_NO_UPDATE_CHECK", "NO_COLOR", "FORCE_COLOR"):
         monkeypatch.delenv(var, raising=False)
 
 
+@pytest.fixture(scope="session")
+def _repo_template(tmp_path_factory) -> Path:
+    """`repo`'s upstream and clone, built once. About 16 git calls, which was half of this file's time."""
+    root = tmp_path_factory.mktemp("update-repo-template")
+    with pytest.MonkeyPatch.context() as mp:
+        _isolate_git(mp, root / "gitconfig")
+        _build_repo(root)
+    return root
+
+
 @pytest.fixture
-def repo(tmp_path, git_env, monkeypatch):
+def repo(tmp_path, git_env, monkeypatch, _repo_template):
     """A clone checked out at v0.1.0-beta whose origin has every tag."""
+    for name in ("upstream", "clone"):
+        shutil.copytree(_repo_template / name, tmp_path / name, symlinks=True)
+    clone = tmp_path / "clone"
+    _git(clone, "remote", "set-url", "origin", str(tmp_path / "upstream"))
+    monkeypatch.chdir(clone)
+    return clone
+
+
+def _build_repo(tmp_path: Path) -> None:
     upstream = tmp_path / "upstream"
     upstream.mkdir()
     _git(upstream, "init", "-q")
@@ -105,8 +131,6 @@ def repo(tmp_path, git_env, monkeypatch):
     clone = tmp_path / "clone"
     _git(tmp_path, "clone", "-q", str(upstream), str(clone))
     _git(clone, "switch", "-q", "--detach", "v0.1.0-beta")
-    monkeypatch.chdir(clone)
-    return clone
 
 
 @pytest.fixture

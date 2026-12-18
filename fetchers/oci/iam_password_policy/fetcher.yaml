@@ -23,7 +23,7 @@ evidence_set:
   reference_id: EVD-OCI-IAM-PASSWORD-POLICY
   name: Password Policy Strength
   instructions: |
-    Script: oci/iam_password_policy/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/oci/iam_password_policy/fetcher.py
 
     Access: inspect and read all-resources in the tenancy; identity domains can live in any compartment, so the whole tenancy is walked whatever target is set.
 

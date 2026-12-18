@@ -177,6 +177,25 @@ def test_only_unexpected_history_failures_fail_the_run(error, status, failed):
     assert (record["history_status"], bool(collector.failures)) == (status, failed)
 
 
+def test_history_uses_resource_group_scope_after_resource_scoped_not_found():
+    alert_path = f"{RG}/providers/Microsoft.Web/sites/app1/providers/Microsoft.AlertsManagement/alerts/a7"
+    group_path = f"{RG}/providers/Microsoft.AlertsManagement/alerts/a7"
+    client, collector = _Client(), _Collector()
+
+    def get(path, api_version):
+        client.paths.append(path)
+        if path == f"{alert_path}/history":
+            raise azure_rest.ArmError(404, "NotFound", "gone")
+        assert path == f"{group_path}/history"
+        return {"properties": {"modifications": [mod("ActionsTriggered", "2026-10-10T10:00:01Z")]}}
+
+    client.get = get
+    record = fa.read_history(client, {**fa.alert_record(raw_alert(7)), "id": alert_path}, collector)
+    assert client.paths == [f"{alert_path}/history", f"{group_path}/history"]
+    assert (record["id"], record["history_status"], record["actions_triggered"]) == (alert_path, fa.HISTORY_READ, 1)
+    assert not collector.failures
+
+
 class _ListClient:
     def __init__(self, alerts, total):
         self.alerts, self.total, self.calls = alerts, total, []
@@ -190,6 +209,36 @@ class _ListClient:
     def list(self, path, api_version, params=None):
         self.calls.append(("list", path, params))
         return self.alerts
+
+
+@pytest.mark.parametrize("recovers", [True, False])
+def test_collect_retries_only_throttled_histories_once_after_cooldown(monkeypatch, recovers):
+    throttled = f"{SUB}/providers/Microsoft.AlertsManagement/alerts/a1/history"
+    readable = f"{SUB}/providers/Microsoft.AlertsManagement/alerts/a2/history"
+    client = _ListClient([raw_alert(1), raw_alert(2)], 2)
+    original_get = client.get
+    cooldowns = []
+    throttled_attempts = []
+    monkeypatch.setattr(fa, "sleep", cooldowns.append)
+
+    def get(path, api_version):
+        if path == throttled:
+            throttled_attempts.append(path)
+            if not cooldowns or not recovers:
+                raise azure_rest.ArmError(429, "TooManyRequests", "quota")
+        return original_get(path, api_version)
+
+    client.get = get
+    collector = azure_common.Collector(fa.logger)
+    alerts, total, read = fa.collect_alerts(client, "s1", collector)
+    summary = fa.summarize(alerts, [], total, read)
+
+    assert cooldowns == [60]
+    assert len(throttled_attempts) == 2
+    assert client.calls.count(("get", readable)) == 1
+    assert summary["all_alerts_listed"] is True
+    assert collector.ok is recovers
+    assert summary["alerts_with_failed_notifications"] == (0 if recovers else None)
 
 
 def test_alerts_are_listed_over_thirty_days_and_checked_against_the_summary_total():
@@ -326,15 +375,26 @@ def test_rule_counts_are_unknown_when_a_rule_list_failed():
     assert (summary["alerts_fired"], summary["rules_that_fired"]) == (1, 1)
 
 
-@pytest.mark.parametrize("registration, failing, total, ok", [
-    (registered(alerts_management=fa.NOT_REGISTERED), None, None, True),
-    (registered(), "/Microsoft.AlertsManagement/alerts", 1, False),
-])
-def test_collect_leaves_rule_fires_unknown_when_the_alerts_were_not_read(registration, failing, total, ok):
-    client = _Subscription(failing, azure_rest.ArmError(403, "AuthorizationFailed", "no"))
+def test_collect_reads_existing_alerts_when_alerts_management_is_unregistered():
+    client, collector = _Subscription(), azure_common.Collector(fa.logger)
+    registration = registered(alerts_management=fa.NOT_REGISTERED)
+    alerts, rules, total, read, rules_read = fa.collect(client, "s1", registration, collector)
+
+    summary = fa.summarize(alerts, rules, total, read, rules_read)
+    assert collector.ok
+    assert summary["alerts_fired"] == 1
+    assert summary["all_alerts_listed"] is True
+    assert summary["alert_histories_read"] == 1
+    assert [(r["name"], r["fire_count"]) for r in rules] == [("cpu-high", 1)]
+    assert "Microsoft.AlertsManagement/smartDetectorAlertRules" not in client.lists
+
+
+@pytest.mark.parametrize("registration", [registered(alerts_management=fa.NOT_REGISTERED), registered()])
+def test_collect_leaves_rule_fires_unknown_when_the_alerts_were_not_read(registration):
+    client = _Subscription("/Microsoft.AlertsManagement/alerts", azure_rest.ArmError(403, "AuthorizationFailed", "no"))
     collector = sys.modules["azure_common"].Collector(fa.logger)
     alerts, rules, summary_total, read, rules_read = fa.collect(client, "s1", registration, collector)
-    assert (alerts, summary_total, read, rules_read, collector.ok) == ([], total, False, True, ok)
+    assert (alerts, summary_total, read, rules_read, collector.ok) == ([], 1, False, True, False)
     assert [(r["name"], r["fire_count"]) for r in rules] == [("cpu-high", None)]
     assert fa.summarize(alerts, rules, summary_total, read, rules_read)["enabled_rules_never_fired"] is None
 

@@ -24,4 +24,4 @@ ksis:
 evidence_set:
   reference_id: EVD-EKS-POD-INVENTORY
   name: EKS Pod Inventory
-  instructions: 'Script: k8s/eks_pod_inventory/fetcher.sh. Commands executed: kubectl get pods, kubectl describe pods'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/k8s/eks_pod_inventory/fetcher.sh. Commands executed: kubectl get pods, kubectl describe pods'

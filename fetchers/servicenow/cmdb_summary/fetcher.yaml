@@ -1,0 +1,44 @@
+name: servicenow_cmdb_summary
+version: 0.1.0
+description: Pulls a CMDB group CI count summary from the ServiceNow Paramify Evidence API and writes the JSON response as evidence.
+category: servicenow
+
+supports_targets: false
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: servicenow_cmdb_summary.json
+
+secrets:
+- name: username
+  env: SERVICENOW_USERNAME
+  description: ServiceNow username for basic auth.
+- name: password
+  env: SERVICENOW_PASSWORD
+  description: ServiceNow password for basic auth.
+- name: api_url
+  env: SERVICENOW_CMDB_SUMMARY_API_URL
+  description: >-
+    Full URL of the CMDB summary endpoint, including the scoped-app path — the
+    path is not assumed, because the scope prefix differs per instance. For
+    example https://<instance>.service-now.com/api/<scope>/cmdb_export/groups/default/summary
+
+ksis:
+  - KSI-PIY-GIV
+
+evidence_set:
+  reference_id: EVD-SERVICENOW-CMDB-SUMMARY
+  name: ServiceNow CMDB Summary
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/servicenow/cmdb_summary/fetcher.py
+
+    Access: Network access to the ServiceNow instance and a user with read access to the Paramify CMDB export scoped app's summary endpoint. Credentials are sent as HTTP basic auth. The fetcher never creates or modifies records.
+
+    Commands Executed:
+    - GET SERVICENOW_CMDB_SUMMARY_API_URL — retrieves a CMDB group CI count summary from the ServiceNow Paramify Evidence Scripted REST API, returning the total CI count and a breakdown by CI class
+
+    Output: servicenow_cmdb_summary.json — the raw JSON response from the CMDB summary endpoint, unchanged. The validators read result.total (the number of CIs in the CMDB group) and result.group.membership_partial (true when the endpoint could not read the group's whole membership). result.by_class holds the number of CIs per CI class.

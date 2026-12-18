@@ -1,0 +1,22 @@
+key: iam_role_no_unresolved_policy_documents
+name: IAM Role Has No Unresolved Policy Documents
+type: AUTOMATED
+role: configuration
+statement: >-
+  Every policy attached to or embedded in the role had its statements resolved, so the
+  permission evidence is complete. Asserts completeness of the read, not that the permissions
+  themselves are least privilege. Without it a role whose policy reads were all denied looks
+  identical to one with clean permissions, and every permission claim made about it is vacuous.
+  Correctly fails when any policy document could not be read.
+
+# Counts violations, so it CANNOT guard itself — zero matches is its pass
+# condition. iam_role_policy_documents_resolved is its mandatory integrity partner.
+regex: '"Resolved":\s*false'
+rules_summary: MATCH_COUNT EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-IAM-ROLE-DETAIL

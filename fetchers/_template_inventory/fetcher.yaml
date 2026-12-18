@@ -51,7 +51,7 @@ evidence_set:
   name: <Tool> <Asset> Inventory
   # Plain text, laid out as in docs/authoring_fetcher_guide.md ("The description and instructions text").
   instructions: |
-    Script: <category>/<short_name>/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/<category>/<short_name>/fetcher.py
 
     Access: <the role or permission it needs>.
 

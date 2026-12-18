@@ -38,6 +38,7 @@ nsg = _load("network_security_groups")
 pe = _load("private_endpoint_configuration")
 dns = _load("private_dns_zone_configuration")
 egress = _load("vnet_egress_routing")
+resolver = _load("dns_resolver_policy")
 
 
 def _run(m, monkeypatch, tmp_path, patterns, filename):
@@ -671,3 +672,48 @@ def test_egress_unread_list_leaves_unmatched_null_but_a_peering_failure_does_not
     monkeypatch.setattr(egress, "collect", _fail_then(egress, "egress", "network.virtual_network_peerings.list(v)", None, caplog))
     _, evidence = _run(egress, monkeypatch, tmp_path, "rg:typo", "azure_vnet_egress_routing")
     assert evidence["summary"]["resource_exclusion_patterns_unmatched"] == ["rg:typo"]
+
+
+# --- dns_resolver_policy ---
+
+POLICY_IN, POLICY_OUT = f"{NET_IN}/dnsResolverPolicies/policy-in", f"{NET_OUT}/dnsResolverPolicies/policy-out"
+RESOLVER_VNET_IN, RESOLVER_VNET_OUT = f"{NET_IN}/virtualNetworks/vnet-in", f"{NET_OUT}/virtualNetworks/vnet-out"
+
+
+def _resolver_reads():
+    def resource(rid, **properties):
+        return {"id": rid, "name": rid.rsplit("/", 1)[1], "location": "regionwest",
+                "properties": {"provisioningState": "Succeeded", **properties}}
+
+    def link(policy, vnet):
+        return resource(f"{policy}/virtualNetworkLinks/{vnet.rsplit('/', 1)[1]}", virtualNetwork={"id": vnet})
+
+    block = resource(f"{NET_IN}/dnsResolverDomainLists/blocked", domains=["bad.example."])
+    rule = resource(f"{{}}/dnsSecurityRules/block", priority=100, dnsSecurityRuleState="Enabled",
+                    action={"actionType": "Block"}, dnsResolverDomainLists=[{"id": block["id"]}])
+    return {
+        f"{SUB}/providers/Microsoft.Network/dnsResolverPolicies": [resource(POLICY_IN), resource(POLICY_OUT)],
+        f"{SUB}/providers/Microsoft.Network/dnsResolverDomainLists": [block],
+        f"{SUB}/providers/Microsoft.Network/virtualNetworks": [resource(RESOLVER_VNET_IN), resource(RESOLVER_VNET_OUT)],
+        **{f"{p}/dnsSecurityRules": [{**rule, "id": rule["id"].format(p)}] for p in (POLICY_IN, POLICY_OUT)},
+        f"{POLICY_IN}/virtualNetworkLinks": [link(POLICY_IN, RESOLVER_VNET_IN)],
+        f"{POLICY_OUT}/virtualNetworkLinks": [link(POLICY_OUT, RESOLVER_VNET_OUT)],
+    }
+
+
+def run_dns_resolver_policy(monkeypatch, tmp_path, patterns):
+    reads = _resolver_reads()
+    monkeypatch.setattr(resolver, "arm_rest_client", lambda cred: object())
+    monkeypatch.setattr(resolver, "list_all", lambda client, path, api: {"items": json.loads(json.dumps(reads[path])), "pages": 1})
+    monkeypatch.setattr(resolver, "get_json", lambda client, url: {"value": []})
+    return _run(resolver, monkeypatch, tmp_path, patterns, "azure_dns_resolver_policy")
+
+
+def test_dns_resolver_policies_and_networks_leave_by_group(monkeypatch, tmp_path):
+    code, evidence = run_dns_resolver_policy(monkeypatch, tmp_path, "rg:rg-out")
+    summary = evidence["summary"]
+    assert code == 0
+    assert _excluded(evidence) == [("dns_resolver_policy", "policy-out", "rg:rg-out", "resource_matched"),
+                                   ("virtual_network", "vnet-out", "rg:rg-out", "resource_matched")]
+    assert (summary["in_scope_dns_resolver_policies"], summary["in_scope_virtual_networks"]) == (1, 1)
+

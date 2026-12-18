@@ -41,7 +41,7 @@ evidence_set:
     Every Keycloak service-account client: how it authenticates, its secret's age and expiry, its owner, other
     sign-in flows it allows, and its effective roles, without any secret.
   instructions: |
-    Script: keycloak/service_accounts/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/keycloak/service_accounts/fetcher.py
 
     Access: A Keycloak client with service accounts enabled whose service account holds the realm-management client roles view-clients and view-users, and nothing else, reached from a network that can call the Keycloak admin endpoint. On Keycloak 26.8.2 and later, the client also needs the built-in kc-admin-api client scope as a default scope, or every call is refused with 401. A per-client call refused for a missing role records that role in api_failures, is not repeated for the other clients, and leaves what depends on it null.
 

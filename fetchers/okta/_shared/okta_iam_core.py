@@ -22,12 +22,28 @@ Usage:
     (Or use the dedicated wrapper scripts, e.g. python okta_phishing_resistant_mfa.py)
 """
 
+import functools
 import json
+import math
 import os
 import sys
+import threading
+import time
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from contextlib import contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Dict, List, Optional, Any
+from typing import (
+    Any,
+    Callable,
+    Dict,
+    Iterable,
+    Iterator,
+    List,
+    Mapping,
+    Optional,
+    Tuple,
+)
 
 import requests
 from dotenv import load_dotenv
@@ -151,6 +167,239 @@ def account_list_from_env(var_name: str) -> List[str]:
     return [entry.strip().lower() for entry in raw.replace("\n", ",").split(",") if entry.strip()]
 
 
+# Okta's "Feature not enabled" error (HTTP 401): the org lacks the feature, which is not a failed call.
+# https://developer.okta.com/docs/reference/error-codes/
+FEATURE_NOT_ENABLED = "E0000015"
+RATE_LIMIT_RETRIES = 1
+MAX_RATE_LIMIT_WAIT = 60.0
+DEFAULT_RATE_LIMIT_WAIT = 5.0
+DEFAULT_MAX_PAGES = 100
+# Under the passwordless fetcher's 3,600 s runtime.timeout, so a run that stops reading factors still writes evidence.
+DEFAULT_FACTOR_READ_BUDGET = 3000
+# Factor reads in flight at once. Okta's org-wide concurrency limit (75 on Workforce) is shared with every other
+# integration: https://developer.okta.com/docs/reference/rl2-concurrency/
+DEFAULT_FACTOR_READ_WORKERS = 4
+MAX_FACTOR_READ_WORKERS = 16
+# Okta's rate-limit counters typically reset every 60 seconds: https://developer.okta.com/docs/reference/rate-limits/
+RATE_LIMIT_WINDOW = 60.0
+# Phishing-resistant factor types: Passkey (FIDO2 WebAuthn) and U2F keys. One-time codes (token:hotp too) are phishable.
+PHISHING_RESISTANT_FACTOR_TYPES = ("webauthn", "u2f")
+# Spacing after a 429 that names no limit (a concurrency 429 sends X-Rate-Limit-Limit: 0).
+RESUME_SPACING = 1.0
+
+
+class BadConfig(RuntimeError):
+    """A setting the fetcher can't use. The wrappers report it as bad_config before any call."""
+
+
+def whole_number_from_env(name: str, default: int, setting: str) -> int:
+    """A whole number of at least 1 from the environment variable `name` (config key `setting`); `default` when unset."""
+    raw = os.getenv(name, "").strip()
+    if not raw:
+        return default
+    try:
+        value = int(raw)
+    except ValueError:
+        raise BadConfig(f"{setting} ({name}) must be a whole number (got {raw!r})") from None
+    if value < 1:
+        raise BadConfig(f"{setting} ({name}) must be at least 1 (got {value})")
+    return value
+
+
+def max_pages_from_env() -> int:
+    """OKTA_MAX_PAGES, the page cap for every list: a whole number of at least 1, 100 when unset."""
+    return whole_number_from_env("OKTA_MAX_PAGES", DEFAULT_MAX_PAGES, "max_pages")
+
+
+def factor_read_workers_from_env() -> int:
+    """OKTA_FACTOR_READ_WORKERS, the factor reads in flight at once: 1 to 16, 4 when unset."""
+    workers = whole_number_from_env("OKTA_FACTOR_READ_WORKERS", DEFAULT_FACTOR_READ_WORKERS, "factor_read_workers")
+    if workers > MAX_FACTOR_READ_WORKERS:
+        raise BadConfig(f"factor_read_workers (OKTA_FACTOR_READ_WORKERS) must be at most {MAX_FACTOR_READ_WORKERS} "
+                        f"(got {workers}): Okta's concurrency limit is shared by the whole org")
+    return workers
+
+
+def factor_read_settings_from_env() -> Tuple[int, int]:
+    """Passwordless authentication's factor-read settings: (budget in seconds, workers)."""
+    budget = whole_number_from_env("OKTA_FACTOR_READ_BUDGET_SECONDS", DEFAULT_FACTOR_READ_BUDGET,
+                                   "factor_read_budget_seconds")
+    return budget, factor_read_workers_from_env()
+
+
+class _Unread:
+    """Marks what a read that recorded a failure returned: not the whole answer, so a count from it is unknown."""
+
+
+class PartialList(_Unread, list):
+    pass
+
+
+class PartialDict(_Unread, dict):
+    pass
+
+
+def unread(*sources: Any) -> bool:
+    """Whether any source is a read that recorded a failure, or a True "a read failed" flag."""
+    return any(source is True or isinstance(source, _Unread) for source in sources)
+
+
+def known(value: Any, *sources: Any) -> Any:
+    """The value, or None when it comes from a read that recorded a failure: an unknown count reads as null, not 0."""
+    return None if unread(*sources) else value
+
+
+def kept(rows: Any, limit: Optional[int] = None) -> Any:
+    """The first `limit` rows (all when None), or None when they come from a read that recorded a failure."""
+    return None if unread(rows) else list(rows[:limit])
+
+
+def percentage(part: Any, whole: Any, digits: int = 1) -> Any:
+    """part / whole as a percentage; None when either is unknown, 0 when whole is 0."""
+    if part is None or whole is None:
+        return None
+    return round(part / whole * 100, digits) if whole > 0 else 0
+
+
+def okta_error(response: requests.Response) -> Dict[str, str]:
+    """errorCode and errorSummary from an Okta error body, when it has them."""
+    try:
+        body = response.json()
+    except ValueError:
+        return {}
+    if not isinstance(body, dict):
+        return {}
+    return {key: str(body[key]) for key in ("errorCode", "errorSummary") if body.get(key)}
+
+
+def rate_limit_wait(response: requests.Response) -> float:
+    """Seconds to wait after a 429: Retry-After if sent, else until X-Rate-Limit-Reset (epoch seconds)."""
+    headers: Mapping[str, str] = response.headers or {}
+    for name in ("Retry-After", "X-Rate-Limit-Reset"):
+        value = headers.get(name)
+        if value is None:
+            continue
+        try:
+            seconds = float(value) if name == "Retry-After" else float(value) - time.time() + 1
+        except ValueError:
+            continue
+        if not math.isfinite(seconds):
+            continue
+        return min(max(seconds, 0.0), MAX_RATE_LIMIT_WAIT)
+    return DEFAULT_RATE_LIMIT_WAIT
+
+
+def rate_limit_headers(response: requests.Response) -> Tuple[Optional[int], Optional[int], Optional[float]]:
+    """X-Rate-Limit-Limit, X-Rate-Limit-Remaining, and seconds until X-Rate-Limit-Reset; None for any not sent."""
+    headers: Mapping[str, str] = response.headers or {}
+
+    def number(name: str) -> Optional[float]:
+        try:
+            value = float(headers.get(name, ""))
+        except ValueError:
+            return None
+        return value if math.isfinite(value) else None
+
+    limit, remaining, reset = (number(f"X-Rate-Limit-{name}") for name in ("Limit", "Remaining", "Reset"))
+    return (None if limit is None else int(limit), None if remaining is None else int(remaining),
+            None if reset is None else max(reset - time.time(), 0.0))
+
+
+class PastBudget(Exception):
+    """A factor read whose turn at the rate gate comes after the budget: skipped, never sent."""
+
+
+class _Unpaced:
+    """The rate gate outside the factor-read pool: send at once, and wait out a 429 alone."""
+
+    deadline = math.inf
+    at_least = ""  # a read waits alone, so its wait is exact
+
+    @staticmethod
+    def send(send: Callable[[], requests.Response]) -> requests.Response:
+        return send()
+
+    @staticmethod
+    def until_retry(wait: float) -> float:
+        return wait
+
+    @staticmethod
+    def back_off(wait: float) -> None:
+        time.sleep(wait)
+
+
+class RateGate:
+    """Paces the factor-read workers as one. After a 429 every worker waits, and requests resume one at a time at the
+    window's pace rather than in a burst. When X-Rate-Limit-Remaining runs low, the calls left are spread until the
+    window resets. A request whose turn comes after `deadline` (monotonic) raises PastBudget instead of waiting.
+    https://developer.okta.com/docs/reference/rl-best-practices/
+    """
+
+    at_least = "at least "  # another read's 429 can still push a retry later than its logged wait
+
+    def __init__(self, workers: int, deadline: float = math.inf) -> None:
+        self.workers = workers
+        self.deadline = deadline
+        self._lock = threading.Lock()
+        self._held_until = 0.0  # monotonic time a 429's hold ends
+        self._next = 0.0  # monotonic time the next spaced request may start
+        self._spacing = 0.0  # seconds between request starts
+        self._spacing_until = math.inf  # the window's reset, after which the spacing no longer applies
+
+    def send(self, send: Callable[[], requests.Response]) -> requests.Response:
+        held: Optional[float] = None
+        while True:
+            with self._lock:
+                now = time.monotonic()
+                # Go, unless a hold set while this read waited for its slot is still on: then wait it out too.
+                if held is not None and (self._held_until <= held or self._held_until <= now):
+                    break
+                held = self._held_until
+                start = max(now, held, self._next)
+                if start > self.deadline:
+                    raise PastBudget(f"its turn comes {start - self.deadline:.0f} s after the budget")
+                step = start + self._spacing
+                self._next = step if step < self._spacing_until else max(start, self._spacing_until)
+            if start > now:
+                time.sleep(start - now)
+        response = send()
+        self._observe(response)
+        return response
+
+    def until_retry(self, wait: float) -> float:
+        """Seconds until a read that waits `wait` after its 429 may retry: longer while another read's hold runs, or
+        while reads queued behind it hold the next slots."""
+        with self._lock:
+            now = time.monotonic()
+            return max(wait, self._held_until - now, self._next - now)
+
+    def back_off(self, wait: float) -> None:
+        """Hold every worker's next request, this one's retry included, for `wait` seconds."""
+        with self._lock:
+            self._held_until = max(self._held_until, time.monotonic() + wait)
+
+    def _observe(self, response: requests.Response) -> None:
+        limit, remaining, reset_in = rate_limit_headers(response)
+        limited = response.status_code == 429
+        if limited:
+            spacing, until = (RATE_LIMIT_WINDOW / limit if limit else RESUME_SPACING), math.inf
+        elif remaining is None or reset_in is None:
+            return
+        elif remaining <= max(2 * self.workers, (limit or 0) // 10):
+            spacing, until = reset_in / max(remaining, 1), time.monotonic() + reset_in
+        else:
+            spacing, until = 0.0, math.inf
+        with self._lock:
+            now = time.monotonic()
+            if limited:
+                self._held_until = max(self._held_until, now + rate_limit_wait(response))
+            elif now < self._held_until:
+                return  # an answer from the window that ran out
+            self._spacing, self._spacing_until = min(spacing, MAX_RATE_LIMIT_WAIT), until
+            if not spacing:
+                self._next = 0.0
+
+
 class OktaAPIClient:
     """
     Okta API Client based on official documentation.
@@ -168,7 +417,8 @@ class OktaAPIClient:
             raise RuntimeError("OKTA_ORG_URL environment variable is required")
         if not self.api_token:
             raise RuntimeError("OKTA_API_TOKEN environment variable is required")
-        
+        self.max_pages = max_pages_from_env()
+
         # Okta API uses SSWS prefix for API token authentication
         # Reference: https://developer.okta.com/docs/api/#authentication
         self.headers = {
@@ -184,14 +434,17 @@ class OktaAPIClient:
         self.feature_availability = {}
         self.unavailable_features = []
 
-        # Track network-level API failures (connection errors, timeouts, DNS
-        # failures). 4xx HTTP responses are NOT tracked here — they're treated
-        # as expected "feature unavailable" signals by callers below.
-        # Wrappers can read this list at end-of-run to decide exit code.
+        # Failed calls and cut-short lists; wrappers exit non-zero when it isn't empty. A 404 isn't recorded yet.
         self.api_failures: List[Dict[str, Any]] = []
+        # A pool worker records its read's failures and absent features here instead (own_ledgers), in user order.
+        self._local = threading.local()
+        # Set while the factor-read pool runs; every other read is unpaced.
+        self.rate_gate: Optional[RateGate] = None
+        # Endpoints Okta answered with "feature not enabled": absent from this org, not failed.
+        self.features_absent: List[Dict[str, Any]] = []
 
     def check_endpoint_availability(self, endpoint: str, feature_name: str) -> bool:
-        """Check if an endpoint is available and track the result."""
+        """Check if an endpoint is available and track the result. A probe: any error means "unavailable"."""
         url = f"{self.api_base}{endpoint}"
         try:
             response = requests.get(url, headers=self.headers, timeout=10)
@@ -285,7 +538,6 @@ class OktaAPIClient:
             ("/logs?limit=1", "System Log API"),
             ("/authenticators", "Authenticators API (OIE)"),
             ("/policies?type=ACCESS_POLICY", "Access Policies (OIE)"),
-            ("/policies?type=AUTHENTICATOR_ENROLLMENT", "Authenticator Enrollment (OIE)"),
             ("/authorizationServers", "Authorization Servers (API AM)"),
             ("/groups/rules", "Group Rules"),
             ("/policies?type=MFA_ENROLL", "MFA Enrollment Policies"),
@@ -326,6 +578,123 @@ class OktaAPIClient:
             "feature_availability": self.feature_availability
         }
 
+    def _failures(self) -> List[Dict[str, Any]]:
+        """Where this thread records failures: its own_ledgers() list in a pool worker, else api_failures."""
+        mine = getattr(self._local, "failures", None)
+        return self.api_failures if mine is None else mine
+
+    def _absent(self) -> List[Dict[str, Any]]:
+        """Where this thread records absent features: its own_ledgers() list in a pool worker, else features_absent."""
+        mine = getattr(self._local, "absent", None)
+        return self.features_absent if mine is None else mine
+
+    @contextmanager
+    def own_ledgers(self) -> Iterator[Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]]:
+        """Record this thread's failures and absent features in lists of their own until the block ends."""
+        self._local.failures, self._local.absent = [], []
+        try:
+            yield self._local.failures, self._local.absent
+        finally:
+            del self._local.failures, self._local.absent
+
+    def mark(self) -> int:
+        """A point to check failed_since() against."""
+        return len(self._failures())
+
+    def failed_since(self, mark: int) -> bool:
+        """Whether a read in this thread recorded a failure after mark()."""
+        return len(self._failures()) > mark
+
+    def record_unexpected(self, endpoint: str, error: Exception) -> None:
+        """Record an error that isn't a failed request, such as an answer of the wrong shape."""
+        self._failures().append({"endpoint": endpoint, "type": type(error).__name__, "message": str(error)})
+        print(f"    ⚠️ Unexpected error reading {endpoint}: {type(error).__name__}: {error}")
+
+    def _send(self, endpoint: str, send) -> requests.Response:
+        """Send a request, retrying after a 429 as long as RATE_LIMIT_RETRIES allows. In the factor-read pool the
+        rate gate paces the send and holds every worker for the wait."""
+        gate = self.rate_gate or _Unpaced
+        response = gate.send(send)
+        for _ in range(RATE_LIMIT_RETRIES):
+            if response.status_code != 429:
+                break
+            wait = rate_limit_wait(response)
+            retry_in = gate.until_retry(wait)
+            if time.monotonic() + retry_in > gate.deadline:
+                print(f"    ⚠️ Rate limited on {endpoint}; its retry would come after the factor read budget, "
+                      f"so it's skipped")
+            else:
+                print(f"    ⚠️ Rate limited on {endpoint}, retrying in {gate.at_least}{retry_in:.0f}s")
+            gate.back_off(wait)
+            response = gate.send(send)
+        return response
+
+    def read_user_factors(self, user_ids: Iterable[str], workers: int,
+                          deadline: float) -> List[Tuple[List[Dict], List[Dict[str, Any]], List[Dict[str, Any]]]]:
+        """Each user's factors, and the failures and absent features that read recorded, in the order of user_ids.
+
+        Up to `workers` reads run at once behind one RateGate. A read is dispatched only before `deadline` (monotonic),
+        and one whose turn at the gate comes after it is skipped unsent, so the users read are always the first ones,
+        as in a one-at-a-time run.
+        """
+        def read(user_id: str) -> Optional[Tuple[List[Dict], List[Dict[str, Any]], List[Dict[str, Any]]]]:
+            with self.own_ledgers() as (failures, absent):
+                try:
+                    return self.list_user_factors(user_id), failures, absent
+                except PastBudget:
+                    return None
+
+        self.rate_gate = RateGate(workers, deadline)
+        try:
+            with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="okta-factors") as pool:
+                started: List[Any] = []
+                running: set = set()
+                for user_id in user_ids:
+                    if len(running) >= workers:
+                        done, running = wait(running, return_when=FIRST_COMPLETED)
+                        # An unexpected error stops the run, as it would one at a time; a skipped read ends the reads.
+                        if any([future.result() is None for future in done]):
+                            break
+                    if time.monotonic() >= deadline:
+                        break
+                    started.append(pool.submit(read, user_id))
+                    running.add(started[-1])
+            reads = [future.result() for future in started]
+            return reads[:reads.index(None)] if None in reads else reads
+        finally:
+            self.rate_gate = None
+
+    def _record_error_status(self, response: requests.Response, endpoint: str) -> bool:
+        """Record a 401, 403, 404 or 429 answer. True means it holds no data to read."""
+        status = response.status_code
+        if status not in (401, 403, 404, 429):
+            return False
+        error = okta_error(response)
+        code = error.get("errorCode", "")
+        if code == FEATURE_NOT_ENABLED:
+            self._absent().append({"endpoint": endpoint, "status_code": status, "error_code": code})
+            print(f"    ℹ️ Feature not enabled for {endpoint} ({code}), recorded as absent")
+        elif status != 404:
+            message = " ".join(filter(None, (code, error.get("errorSummary")))) or str(response.reason or "")
+            self._failures().append({
+                "endpoint": endpoint,
+                "type": f"HTTP {status}",
+                "message": message,
+                "status_code": status,
+            })
+            print(f"    ⚠️ HTTP {status} on {endpoint}: {message}")
+        return True
+
+    def _more_pages(self, endpoint: str, url: str) -> bool:
+        """Whether the page after the cap holds records. A page that can't be read counts as yes."""
+        try:
+            response = self._send(endpoint, lambda: requests.get(url, headers=self.headers, timeout=30))
+            if response.status_code != 200:
+                return True
+            return bool(response.json() if response.content else [])
+        except (requests.exceptions.RequestException, ValueError):
+            return True
+
     def _request(self, method: str, endpoint: str, params: Optional[Dict] = None, data: Optional[Dict] = None) -> Any:
         """
         Make an API request to Okta.
@@ -333,29 +702,21 @@ class OktaAPIClient:
         Reference: https://developer.okta.com/docs/api/#http-verbs
         """
         url = f"{self.api_base}{endpoint}"
-        
+        mark = self.mark()
+
         try:
-            response = requests.request(
+            response = self._send(endpoint, lambda: requests.request(
                 method=method,
                 url=url,
                 headers=self.headers,
                 params=params,
                 json=data,
                 timeout=30
-            )
+            ))
             
-            # Handle common error codes
             # Reference: https://developer.okta.com/docs/api/#errors
-            if response.status_code == 401:
-                raise RuntimeError(f"Authentication failed. Check your OKTA_API_TOKEN.")
-            elif response.status_code == 403:
-                print(f"    ⚠️ Access denied for {endpoint}")
-                return []
-            elif response.status_code == 404:
-                return []
-            elif response.status_code == 429:
-                print(f"    ⚠️ Rate limited on {endpoint}")
-                return []
+            if self._record_error_status(response, endpoint):
+                return PartialList() if self.failed_since(mark) else []
             
             response.raise_for_status()
             
@@ -366,15 +727,15 @@ class OktaAPIClient:
             return response.json()
             
         except requests.exceptions.RequestException as e:
-            self.api_failures.append({
+            self._failures().append({
                 "endpoint": endpoint,
                 "type": type(e).__name__,
                 "message": str(e),
             })
             print(f"    ⚠️ Request failed for {endpoint}: {e}")
-            return []
+            return PartialList()
 
-    def _paginated_get(self, endpoint: str, params: Optional[Dict] = None, max_pages: int = 10) -> List[Dict]:
+    def _paginated_get(self, endpoint: str, params: Optional[Dict] = None, max_pages: Optional[int] = None, sample: bool = False) -> List[Dict]:
         """
         Handle Okta's pagination via Link headers.
         
@@ -384,7 +745,9 @@ class OktaAPIClient:
         results = []
         url = f"{self.api_base}{endpoint}"
         page = 0
-        
+        max_pages = max_pages or self.max_pages
+        mark = self.mark()
+
         if params is None:
             params = {}
         if "limit" not in params:
@@ -392,16 +755,9 @@ class OktaAPIClient:
         
         while url and page < max_pages:
             try:
-                response = requests.get(url, headers=self.headers, params=params, timeout=30)
+                response = self._send(endpoint, lambda: requests.get(url, headers=self.headers, params=params, timeout=30))
                 
-                if response.status_code == 401:
-                    # Don't crash - some endpoints return 401 when feature is not licensed
-                    print(f"    ⚠️ Access denied (401) - feature may require additional license")
-                    break
-                elif response.status_code in [403, 404]:
-                    break
-                elif response.status_code == 429:
-                    print(f"    ⚠️ Rate limited, stopping pagination")
+                if self._record_error_status(response, endpoint):
                     break
                     
                 response.raise_for_status()
@@ -412,6 +768,8 @@ class OktaAPIClient:
                     results.extend(data)
                 elif isinstance(data, dict):
                     results.append(data)
+                if not data:
+                    break  # an empty page ends the list: System Log polling sends a next link even after the last record
                 
                 # Parse Link header for pagination
                 # Reference: https://developer.okta.com/docs/api/#link-header
@@ -428,7 +786,7 @@ class OktaAPIClient:
                 page += 1
                 
             except requests.exceptions.RequestException as e:
-                self.api_failures.append({
+                self._failures().append({
                     "endpoint": endpoint,
                     "type": type(e).__name__,
                     "message": str(e),
@@ -436,7 +794,16 @@ class OktaAPIClient:
                 print(f"    ⚠️ Pagination failed: {e}")
                 break
                 
-        return results
+        # A sample wants only the first pages, so stopping there doesn't cut anything short.
+        if not sample and url and page >= max_pages and self._more_pages(endpoint, url):
+            self._failures().append({
+                "endpoint": endpoint,
+                "type": "PaginationLimitExceeded",
+                "message": (f"stopped after {max_pages} pages with {len(results)} records; Okta has more. Raise "
+                            f"max_pages under platforms.okta.config (OKTA_MAX_PAGES when run directly; now {max_pages})"),
+            })
+            print(f"    ⚠️ {endpoint}: stopped after {max_pages} pages, the list is incomplete")
+        return PartialList(results) if self.failed_since(mark) else results
 
     # =========================================================================
     # OKTA API ENDPOINTS
@@ -446,18 +813,47 @@ class OktaAPIClient:
     # --- Users API ---
     # Reference: https://developer.okta.com/docs/api/openapi/okta-management/management/tag/User/
     
-    def list_users(self, filter_query: str = None, search: str = None, limit: int = 200) -> List[Dict]:
-        """List users with optional filter."""
-        params = {"limit": str(limit)}
+    def list_users(self, filter_query: str = None, search: str = None, limit: int = 200, sample: Optional[int] = None) -> List[Dict]:
+        """List users with optional filter. With `sample`, only the first `sample` users."""
+        params = {"limit": str(sample or limit)}
         if filter_query:
             params["filter"] = filter_query
         if search:
             params["search"] = search
+        if sample:
+            return self._paginated_get("/users", params, max_pages=1, sample=True)
         return self._paginated_get("/users", params)
     
     def get_user(self, user_id: str) -> Dict:
         """Get a specific user."""
         return self._request("GET", f"/users/{user_id}")
+
+    def found_user(self, user_id: str) -> Optional[Dict]:
+        """A user's details; None when Okta has no such user (a 404) or the read failed (recorded)."""
+        try:
+            user = self.get_user(user_id)
+        except Exception as e:  # _request records failed requests itself, so this is something else
+            self.record_unexpected(f"/users/{user_id}", e)
+            return None
+        if isinstance(user, dict):
+            return user
+        if user and not unread(user):
+            self.record_unexpected(f"/users/{user_id}", TypeError(f"expected a JSON object, got {type(user).__name__}"))
+        return None
+
+    def get_list(self, endpoint: str, params: Optional[Dict] = None) -> List[Dict]:
+        """One GET whose answer is a list (or {"data": [...]}); unread, with the reason recorded, otherwise."""
+        try:
+            answer = self._request("GET", endpoint, params=params)
+        except Exception as e:  # _request records failed requests itself, so this is something else
+            self.record_unexpected(endpoint, e)
+            return PartialList()
+        if isinstance(answer, dict) and isinstance(answer.get("data"), list):
+            return answer["data"]
+        if isinstance(answer, list):
+            return answer
+        self.record_unexpected(endpoint, TypeError(f"expected a JSON list, got {type(answer).__name__}"))
+        return PartialList()
     
     def list_user_factors(self, user_id: str) -> List[Dict]:
         """List enrolled factors for a user (MFA)."""
@@ -521,8 +917,9 @@ class OktaAPIClient:
     def list_policies(self, policy_type: str) -> List[Dict]:
         """
         List policies by type.
-        Types: OKTA_SIGN_ON, PASSWORD, MFA_ENROLL, ACCESS_POLICY, 
-               PROFILE_ENROLLMENT, AUTHENTICATOR_ENROLLMENT
+        Types: OKTA_SIGN_ON, PASSWORD, MFA_ENROLL, ACCESS_POLICY,
+               PROFILE_ENROLLMENT. Authenticator enrollment policies are
+               MFA_ENROLL; AUTHENTICATOR_ENROLLMENT is not a Policy API type.
         """
         return self._paginated_get("/policies", params={"type": policy_type})
     
@@ -552,19 +949,21 @@ class OktaAPIClient:
     # --- System Log API ---
     # Reference: https://developer.okta.com/docs/api/openapi/okta-management/management/tag/SystemLog/
     
-    def get_system_logs(self, since: str = None, filter_query: str = None, limit: int = 500) -> List[Dict]:
+    def get_system_logs(self, since: str = None, filter_query: str = None, limit: int = 500, sample: Optional[int] = None) -> List[Dict]:
         """
-        Get system log events.
-        
+        Get system log events. With `sample`, only the first `sample` events.
+
         Filter operators supported: eq, ne, lt, le, gt, ge, sw, co
         Reference: https://developer.okta.com/docs/api/#filter
         """
-        params = {"limit": str(limit)}
+        params = {"limit": str(sample or limit)}
         if since:
             params["since"] = since
         if filter_query:
             params["filter"] = filter_query
-        return self._paginated_get("/logs", params, max_pages=5)
+        if sample:
+            return self._paginated_get("/logs", params, max_pages=1, sample=True)
+        return self._paginated_get("/logs", params)
 
     # --- API Tokens API ---
     
@@ -576,11 +975,21 @@ class OktaAPIClient:
     # Reference: https://developer.okta.com/docs/api/openapi/okta-management/management/tag/ThreatInsight/
     
     def get_threat_insight_settings(self) -> Dict:
-        """Get ThreatInsight settings (Security > Identity Threat Protection > ThreatInsight)."""
+        """ThreatInsight configuration (GET /api/v1/threats/configuration)."""
         try:
-            return self._request("GET", "/threatInsight")
-        except Exception:
+            result = self._request("GET", "/threats/configuration")
+        except Exception as e:  # _request records failed requests itself, so this is something else
+            self.record_unexpected("/threats/configuration", e)
+            return PartialDict()
+        if isinstance(result, dict):
+            return result
+        if unread(result):
+            return PartialDict()
+        if result == []:  # a 404, or a feature Okta says isn't enabled: absent
             return {}
+        self.record_unexpected("/threats/configuration",
+                               TypeError(f"expected a JSON object, got {type(result).__name__}"))
+        return PartialDict()
     
     # --- Behavior Detection API ---
     # Reference: https://developer.okta.com/docs/api/openapi/okta-management/management/tag/Behavior/
@@ -588,9 +997,36 @@ class OktaAPIClient:
     def list_behaviors(self) -> List[Dict]:
         """List behavior detection rules (Security > Behavior Detection)."""
         try:
-            return self._paginated_get("/behaviors")
-        except Exception:
-            return []
+            behaviors = self._paginated_get("/behaviors")
+        except Exception as e:  # _paginated_get records failed requests itself, so this is something else
+            self.record_unexpected("/behaviors", e)
+            return PartialList()
+        odd = next((rule for rule in behaviors if not isinstance(rule, dict)), None)
+        if odd is not None:
+            self.record_unexpected("/behaviors", TypeError(f"expected JSON objects, got {type(odd).__name__}"))
+            return PartialList()
+        return behaviors
+
+
+def _failure_ledger(failures: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """The contract's api_failures[] entries: operation, type and message, plus any extra keys (status_code, ...)."""
+    return [{"operation": failure.get("endpoint"), "type": failure.get("type"), "message": failure.get("message"),
+             **{k: v for k, v in failure.items() if k not in ("endpoint", "type", "message")}} for failure in failures]
+
+
+def _records_absent_features(collect):
+    """Add the failure ledger to the evidence's metadata, and the endpoints Okta answered "feature not enabled"."""
+    @functools.wraps(collect)
+    def wrapper(self):
+        evidence = collect(self)
+        evidence.setdefault("metadata", {}).update({
+            "partial_failure": bool(self.client.api_failures),
+            "api_failures": _failure_ledger(self.client.api_failures),
+        })
+        if self.client.features_absent:
+            evidence["features_absent"] = list(self.client.features_absent)
+        return evidence
+    return wrapper
 
 
 class OktaIAMEvidenceFetcher:
@@ -599,8 +1035,10 @@ class OktaIAMEvidenceFetcher:
     Organized by evidence set.
     """
 
-    def __init__(self, skip_compatibility_check: bool = False):
+    def __init__(self, skip_compatibility_check: bool = False, factor_reads: bool = False):
         self.client = OktaAPIClient()
+        # Passwordless's own settings, checked before the compatibility check makes any call
+        self.factor_read_settings = factor_read_settings_from_env() if factor_reads else None
         self.compatibility_results = None
         
         # Run compatibility check unless skipped
@@ -610,6 +1048,7 @@ class OktaIAMEvidenceFetcher:
     # =========================================================================
     # Phishing-Resistant MFA
     # =========================================================================
+    @_records_absent_features
     def collect_phishing_resistant_mfa(self) -> Dict:
         """Phishing-Resistant MFA.
 
@@ -646,7 +1085,7 @@ class OktaIAMEvidenceFetcher:
                     "authenticator_key": auth.get("key"),
                     "authenticator_name": auth.get("name"),
                     "status": auth.get("status"),
-                    "methods_count": len(methods) if methods else 0,
+                    "methods_count": known(len(methods) if methods else 0, methods),
                     "method_details": []
                 }
                 
@@ -685,9 +1124,10 @@ class OktaIAMEvidenceFetcher:
 
         # 4. Sample users with MFA factors
         print("  → Fetching user MFA factors (sampling active users)...")
-        active_users = self.client.list_users(filter_query='status eq "ACTIVE"', limit=100)
+        active_users = self.client.list_users(filter_query='status eq "ACTIVE"', sample=50)
         users_with_factors = []
-        
+        factors_failed = False
+
         for i, user in enumerate(active_users[:50]):  # Sample first 50
             if (i + 1) % 10 == 0:
                 print(f"      Processing user {i + 1}/50...")
@@ -697,14 +1137,22 @@ class OktaIAMEvidenceFetcher:
                 "id": user["id"],
                 "login": user.get("profile", {}).get("login"),
                 "status": user.get("status"),
-                "factors": factors,
-                "has_phishing_resistant": any(
-                    f.get("factorType") in ["webauthn", "token:hotp", "u2f"] or 
-                    f.get("provider") == "FIDO"
-                    for f in factors
-                ),
-                "factor_types": list(set(f.get("factorType") for f in factors))
             }
+            if unread(factors):
+                # The read failed, so whether this user has a phishing-resistant factor is unknown, not "no".
+                factors_failed = True
+                user_summary.update({"factors": None, "has_phishing_resistant": None, "factor_types": None,
+                                     "factors_read": False})
+            else:
+                user_summary.update({
+                    "factors": factors,
+                    "has_phishing_resistant": any(
+                        (f.get("factorType") in PHISHING_RESISTANT_FACTOR_TYPES or f.get("provider") == "FIDO")
+                        and f.get("status") == "ACTIVE"  # a factor not yet activated can't be used to sign in
+                        for f in factors
+                    ),
+                    "factor_types": sorted({f.get("factorType") for f in factors}, key=str),
+                })
             users_with_factors.append(user_summary)
         
         evidence["data"]["users_mfa_status"] = users_with_factors
@@ -754,18 +1202,20 @@ class OktaIAMEvidenceFetcher:
             phishing_resistant_details.append(detail)
         
         # Calculate percentage
-        total_users = len(users_with_factors)
-        users_with_phishing_resistant = sum(1 for u in users_with_factors if u["has_phishing_resistant"])
-        phishing_resistant_mfa_percentage = round((users_with_phishing_resistant / total_users * 100), 1) if total_users > 0 else 0
-        
+        total_users = known(len(users_with_factors), active_users)
+        users_with_phishing_resistant = known(sum(1 for u in users_with_factors if u["has_phishing_resistant"]),
+                                              active_users, factors_failed)
+        phishing_resistant_mfa_percentage = percentage(users_with_phishing_resistant, total_users)
+
         evidence["summary"] = {
-            "phishing_resistant_authenticator_types_count": len(phishing_resistant),
+            "phishing_resistant_authenticator_types_count": known(len(phishing_resistant), authenticators),
             "phishing_resistant_types": [a.get("type") for a in phishing_resistant],
             "phishing_resistant_authenticator_details": phishing_resistant_details,
             "total_users": total_users,
+            "users_read": known(sum(1 for u in users_with_factors if u.get("factors_read", True)), active_users),
             "users_with_phishing_resistant_mfa": users_with_phishing_resistant,
             "phishing_resistant_mfa_percentage": phishing_resistant_mfa_percentage,
-            "mfa_events_last_7_days": len(mfa_logs)
+            "mfa_events_last_7_days": known(len(mfa_logs), mfa_logs)
         }
         
        # print(f"  ✓ Summary: {evidence['summary']}")
@@ -774,6 +1224,7 @@ class OktaIAMEvidenceFetcher:
     # =========================================================================
     # Passwordless Authentication
     # =========================================================================
+    @_records_absent_features
     def collect_passwordless_authentication(self) -> Dict:
         """Passwordless Authentication.
 
@@ -781,6 +1232,8 @@ class OktaIAMEvidenceFetcher:
         FedRAMP re-keys its indicators, and this code should not have to follow.
         """
         print("\n📌 Passwordless Authentication")
+        factor_read_budget, factor_read_workers = self.factor_read_settings or factor_read_settings_from_env()
+        started = time.monotonic()
         evidence = {
             "name": "Passwordless Authentication",
             "data": {}
@@ -806,11 +1259,11 @@ class OktaIAMEvidenceFetcher:
                 if auth_id:
                     try:
                         methods = self.client.get_authenticator_methods(auth_id)
-                        password_authenticator_methods = methods if methods else []
-                        # Add methods to the authenticator object
-                        password_authenticator["methods"] = methods
-                    except Exception as e:
-                        print(f"    ⚠️ Could not fetch Password Authenticator methods: {e}")
+                    except Exception as e:  # _paginated_get records failed requests itself, so this is something else
+                        self.client.record_unexpected(f"/authenticators/{auth_id}/methods", e)
+                        methods = PartialList()
+                    password_authenticator_methods = methods if methods else []
+                    password_authenticator["methods"] = methods
                 break
         
         evidence["data"]["password_authenticator"] = password_authenticator
@@ -823,12 +1276,9 @@ class OktaIAMEvidenceFetcher:
             policy["rules"] = self.client.list_policy_rules(policy["id"])
         evidence["data"]["mfa_enrollment_policies"] = mfa_policies
 
-        # 3. Authenticator enrollment policies
-        print("  → Fetching authenticator enrollment policies...")
-        auth_enroll_policies = self.client.list_policies("AUTHENTICATOR_ENROLLMENT")
-        for policy in auth_enroll_policies:
-            policy["rules"] = self.client.list_policy_rules(policy["id"])
-        evidence["data"]["authenticator_enrollment_policies"] = auth_enroll_policies
+        # Authenticator enrollment policies are type MFA_ENROLL. Okta rejects
+        # type=AUTHENTICATOR_ENROLLMENT with HTTP 400.
+        evidence["data"]["authenticator_enrollment_policies"] = mfa_policies
 
         # 4. Passwordless-capable authenticators
         print("  → Identifying passwordless authenticators...")
@@ -896,13 +1346,28 @@ class OktaIAMEvidenceFetcher:
         
         # 7. Check user enrollments to see what's actually being used
         print("  → Checking user factor enrollments to determine enforced methods...")
-        active_users = self.client.list_users(filter_query='status eq "ACTIVE"', limit=50)
+        active_users = self.client.list_users(filter_query='status eq "ACTIVE"')
         enrolled_factor_types = set()
-        security_key_enrollments = 0
+        users_with_key = 0
         user_enrollment_summary = []
-        
-        for user in active_users:
-            factors = self.client.list_user_factors(user["id"])
+        factors_failed = False
+        reads = self.client.read_user_factors(
+            (user["id"] for user in active_users), factor_read_workers, deadline=started + factor_read_budget)
+
+        for user, (factors, failures, absent) in zip(active_users, reads):
+            self.client.api_failures.extend(failures)
+            self.client.features_absent.extend(absent)
+            if unread(factors):
+                # The read failed, so whether this user has a security key is unknown, not "no".
+                factors_failed = True
+                user_enrollment_summary.append({
+                    "user_id": user["id"],
+                    "login": user.get("profile", {}).get("login"),
+                    "has_security_key": None,
+                    "enrolled_factors": None,
+                    "factors_read": False,
+                })
+                continue
             user_factors = []
             has_security_key = False
             
@@ -911,9 +1376,9 @@ class OktaIAMEvidenceFetcher:
                 provider = factor.get("provider", "")
                 
                 if factor_type in ["webauthn", "u2f"] or provider == "FIDO":
-                    enrolled_factor_types.add("security_key")
-                    security_key_enrollments += 1
-                    has_security_key = True
+                    if factor.get("status") == "ACTIVE":  # a key not yet activated can't be used to sign in
+                        enrolled_factor_types.add("security_key")
+                        has_security_key = True
                     user_factors.append({
                         "type": "security_key",
                         "factorType": factor_type,
@@ -928,30 +1393,49 @@ class OktaIAMEvidenceFetcher:
                     enrolled_factor_types.add("email")
                     user_factors.append({"type": "email", "factorType": factor_type})
             
+            users_with_key += has_security_key
             user_enrollment_summary.append({
                 "user_id": user["id"],
                 "login": user.get("profile", {}).get("login"),
                 "has_security_key": has_security_key,
                 "enrolled_factors": user_factors
             })
-        
+
+        users_read = len(reads)
+        if users_read < len(active_users):
+            factors_failed = True
+            self.client.api_failures.append({
+                "endpoint": "/users/{id}/factors",
+                "type": "TimeBudgetExceeded",
+                "message": (f"read factors for {users_read} of {len(active_users)} active users before the "
+                            f"{factor_read_budget} s budget ran out. Raise factor_read_budget_seconds under the "
+                            f"fetcher's config (OKTA_FACTOR_READ_BUDGET_SECONDS when run directly), keeping it "
+                            f"below runtime.timeout"),
+                "users_read": users_read,
+                "users_total": len(active_users),
+            })
+            print(f"    ⚠️ Factor read budget ran out after {users_read} of {len(active_users)} users")
+
         evidence["data"]["user_authentication_enrollments"] = user_enrollment_summary
         
-        # Determine if security key is enforced based on:
-        # 1. All users have security key enrolled (strongest evidence)
-        # 2. Access policies explicitly require it
-        security_key_enforced = (
-            security_key_enrollments == len(active_users) and len(active_users) > 0
-        ) or "security_key" in required_factors
+        # Enforced if a policy requires a key or every active user has one; "not enforced" needs every policy read.
+        users_without_key = sum(1 for enrollment in user_enrollment_summary if enrollment["has_security_key"] is False)
+        all_users_read = not (factors_failed or unread(active_users))
+        policies_failed = unread(access_policies, signon_policies,
+                                 *(policy.get("rules") for policy in access_policies + signon_policies))
+        if "security_key" in required_factors or (all_users_read and not users_without_key and active_users):
+            security_key_enforced: Optional[bool] = True
+        elif (users_without_key or all_users_read) and not policies_failed:
+            security_key_enforced = False
+        else:
+            security_key_enforced = None
         
         # Categorize authenticators
         available_authenticators = [a.get("type") for a in passwordless]
         
         # Separate default 2FA methods from enforced methods
         default_2fa_methods = [t for t in available_authenticators if t in ["email", "phone"]]
-        enforced_methods = []
-        if security_key_enforced:
-            enforced_methods = ["security_key"]
+        enforced_methods = None if security_key_enforced is None else ["security_key"] if security_key_enforced else []
         
         # Extract password policy requirements
         # First, get Password Authenticator settings (Security > Authenticators > Password)
@@ -1053,8 +1537,8 @@ class OktaIAMEvidenceFetcher:
                                         }
                                     password_authenticator_settings.update({k: v for k, v in extracted.items() if v is not None})
                                     password_authenticator_settings["all_settings"] = current
-                except Exception as e:
-                    print(f"    ⚠️ Could not fetch full authenticator details: {e}")
+                except Exception as e:  # _request records failed requests itself, so this is something else
+                    self.client.record_unexpected(f"/authenticators/{auth_id}", e)
         
         # Also extract from password policies (for completeness)
         # Comprehensive extraction trying multiple methods and paths
@@ -1182,9 +1666,8 @@ class OktaIAMEvidenceFetcher:
                                 }
                                 if any(v is not None for v in extracted.values()):
                                     policy_requirements["settings"].update({k: v for k, v in extracted.items() if v is not None})
-                except Exception as e:
-                    #print(f"    ⚠️ Could not fetch full policy details for {policy.get('name')}: {e}")
-                    pass
+                except Exception as e:  # _request records failed requests itself, so this is something else
+                    self.client.record_unexpected(f"/policies/{policy_id}", e)
             
             # Method 3: Try fetching individual rules to get more detail
             if not policy_requirements["settings"] or all(v is None for v in policy_requirements["settings"].values()):
@@ -1217,17 +1700,17 @@ class OktaIAMEvidenceFetcher:
                                         }
                                         if any(v is not None for v in extracted.values()):
                                             policy_requirements["settings"].update({k: v for k, v in extracted.items() if v is not None})
-                            except Exception:
-                                pass
-                except Exception:
-                    pass
+                            except Exception as e:  # _request records failed requests itself
+                                self.client.record_unexpected(f"/policies/{policy_id}/rules/{rule_id}", e)
+                except Exception as e:  # a rule that isn't an object
+                    self.client.record_unexpected(f"/policies/{policy_id}/rules", e)
             
             # Method 4: Include raw policy data for debugging if still no settings found
             if not policy_requirements["settings"] or all(v is None for v in policy_requirements["settings"].values()):
                 # Store the full policy structure for inspection
                 policy_requirements["raw_policy_data"] = {
                     "policy_keys": list(policy.keys()),
-                    "rules_count": len(policy.get("rules", [])),
+                    "rules_count": known(len(policy.get("rules", [])), policy.get("rules")),
                     "first_rule_structure": policy.get("rules", [])[0] if policy.get("rules") else None,
                     "full_policy_sample": {k: v for k, v in policy.items() if k not in ["rules"]}  # Exclude rules to avoid huge output
                 }
@@ -1240,18 +1723,24 @@ class OktaIAMEvidenceFetcher:
             password_policy_requirements.insert(0, password_authenticator_settings)
         
         # Summary
+        users_checked = known(len(active_users), active_users, factors_failed)
+        users_with_security_key = known(users_with_key, active_users, factors_failed)
         evidence["summary"] = {
-            "password_policies_count": len(password_policies),
+            "password_policies_count": known(len(password_policies), password_policies),
             "password_policy_requirements": password_policy_requirements,
-            "mfa_enrollment_policies_count": len(mfa_policies),
-            "passwordless_authenticators_count": len(passwordless),
+            "mfa_enrollment_policies_count": known(len(mfa_policies), mfa_policies),
+            "passwordless_authenticators_count": known(len(passwordless), authenticators),
             "default_2fa_methods_available": default_2fa_methods,
             "enforced_authentication_method_for_sign_on": enforced_methods,
             "security_key_enforced_for_application_sign_on": security_key_enforced,
-            "users_with_security_key_enrolled": security_key_enrollments,
-            "total_active_users_checked": len(active_users),
-            "security_key_enrollment_percentage": round((security_key_enrollments / len(active_users) * 100), 1) if len(active_users) > 0 else 0,
-            "note": "Email and phone are default Okta 2FA methods available in the system. Security key (YubiKey 5 FIPS) is enforced as the required authentication method for application sign-on, as evidenced by 100% user enrollment." if security_key_enforced else "Multiple authentication methods available. Review access policies to determine enforcement."
+            "users_with_security_key_enrolled": users_with_security_key,
+            "total_active_users_checked": users_checked,
+            "security_key_enrollment_percentage": percentage(users_with_security_key, users_checked),
+            "note": {
+                True: "Email and phone are default Okta 2FA methods available in the system. Security key (YubiKey 5 FIPS) is enforced as the required authentication method for application sign-on, as evidenced by 100% user enrollment.",
+                False: "Multiple authentication methods available. Review access policies to determine enforcement.",
+                None: "Security key enforcement couldn't be determined: a policy, user or factor read failed, or the factor read budget ran out, so neither a policy requiring a security key nor a key for every active user could be confirmed, and neither ruled out.",
+            }[security_key_enforced],
         }
 
     #    print(f"  ✓ Summary: {evidence['summary']}")
@@ -1260,6 +1749,7 @@ class OktaIAMEvidenceFetcher:
     # =========================================================================
     # Non-User Accounts
     # =========================================================================
+    @_records_absent_features
     def collect_non_user_accounts_authentication(self) -> Dict:
         """Non-User Accounts.
 
@@ -1283,7 +1773,9 @@ class OktaIAMEvidenceFetcher:
         evidence["data"]["api_tokens"] = api_tokens
         apps = self.client.list_applications()
         groups = self.client.list_groups()
-        
+        # Which accounts are service accounts depends on every detection read below, so a failed one leaves the count unknown.
+        detection_failed = unread(all_users, api_tokens, apps, groups)
+
         # Build API token owner map
         api_token_user_ids = set()
         api_token_details = {}
@@ -1309,6 +1801,7 @@ class OktaIAMEvidenceFetcher:
                 try:
                     # Get app users (OAuth clients)
                     app_users = self.client.list_app_users(app_id)
+                    detection_failed = detection_failed or unread(app_users)
                     for app_user in app_users:
                         user_id = app_user.get("id")
                         if user_id:
@@ -1321,8 +1814,9 @@ class OktaIAMEvidenceFetcher:
                                 "app_label": app.get("label"),
                                 "sign_on_mode": app.get("signOnMode")
                             })
-                except Exception:
-                    pass
+                except Exception as e:  # _paginated_get records failed requests itself, so this is something else
+                    self.client.record_unexpected(f"/apps/{app_id}/users", e)
+                    detection_failed = True
         
         # Build service account group memberships map
         # Check for groups that might indicate service accounts (configurable)
@@ -1338,6 +1832,7 @@ class OktaIAMEvidenceFetcher:
                 group_id = group.get("id")
                 try:
                     members = self.client.list_group_members(group_id)
+                    detection_failed = detection_failed or unread(members)
                     for member in members:
                         user_id = member.get("id")
                         if user_id:
@@ -1348,8 +1843,9 @@ class OktaIAMEvidenceFetcher:
                                 "group_id": group_id,
                                 "group_name": group.get("profile", {}).get("name")
                             })
-                except Exception:
-                    pass
+                except Exception as e:  # _paginated_get records failed requests itself, so this is something else
+                    self.client.record_unexpected(f"/groups/{group_id}/users", e)
+                    detection_failed = True
         
         # Service accounts the tenant declares explicitly (OKTA_KNOWN_SERVICE_ACCOUNTS).
         # NOTE: This method is name-dependent and should be phased out in favor of
@@ -1404,7 +1900,7 @@ class OktaIAMEvidenceFetcher:
                 if not any(sa["id"] == user_id for sa in service_accounts):
                     # Get full user details for evidence
                     try:
-                        user_detail = self.client.get_user(user_id)
+                        user_detail = self.client.found_user(user_id) or user
                         factors = self.client.list_user_factors(user_id)
                         roles = self.client.list_user_roles(user_id)
                         
@@ -1425,32 +1921,20 @@ class OktaIAMEvidenceFetcher:
                             "role": role_info,
                             "status": user_detail.get("status"),
                             "userType": user_detail.get("profile", {}).get("userType"),
-                            "mfa_factors_count": len(factors) if factors else 0,
+                            "mfa_factors_count": known(len(factors) if factors else 0, factors),
                             "api_tokens_owned": api_token_details.get(user_id, []),
                             "oauth_client_assignments": oauth_client_details.get(user_id, []),
                             "service_account_groups": service_account_group_details.get(user_id, []),
                             "detection_method": " | ".join(indicators)
                         })
-                    except Exception:
-                        # Fallback to basic user data - try to get roles
-                        role_info = []
-                        try:
-                            roles = self.client.list_user_roles(user_id)
-                            if roles:
-                                for role in roles:
-                                    role_info.append({
-                                        "type": role.get("type"),
-                                        "label": role.get("label"),
-                                        "status": role.get("status")
-                                    })
-                        except Exception:
-                            pass
-                        
+                    except Exception as e:  # the reads record failed requests themselves, so this is something else
+                        self.client.record_unexpected(f"/users/{user_id}", e)
+                        detection_failed = True
                         service_accounts.append({
                             "id": user_id,
                             "login": login,
                             "email": email,
-                            "role": role_info,
+                            "role": [],
                             "status": user.get("status"),
                             "userType": user_type,
                             "api_tokens_owned": api_token_details.get(user_id, []),
@@ -1515,14 +1999,15 @@ class OktaIAMEvidenceFetcher:
                 "all_indicators": methods
             })
         
+        service_accounts_count = known(len(service_accounts), detection_failed)
         evidence["summary"] = {
-            "service_accounts_count": len(service_accounts),
+            "service_accounts_count": service_accounts_count,
             "service_accounts_by_detection_method": service_accounts_by_method,
-            "api_tokens_count": len(api_tokens),
-            "api_token_owners_count": len(api_token_user_ids),
-            "oauth_apps_count": len(oauth_apps),
-            "authorization_servers_count": len(auth_servers),
-            "note": f"Service accounts identified using definitive indicators only: userType=Service, API token ownership, OAuth client assignments, service account group membership, or known service account emails. Total unique service accounts: {len(service_accounts)}. Methods are name-independent except for known email addresses."
+            "api_tokens_count": known(len(api_tokens), api_tokens),
+            "api_token_owners_count": known(len(api_token_user_ids), api_tokens),
+            "oauth_apps_count": known(len(oauth_apps), apps),
+            "authorization_servers_count": known(len(auth_servers), auth_servers),
+            "note": f"Service accounts identified using definitive indicators only: userType=Service, API token ownership, OAuth client assignments, service account group membership, or known service account emails. Total unique service accounts: {'unknown, a read failed' if service_accounts_count is None else service_accounts_count}. Methods are name-independent except for known email addresses."
         }
 
         print(f"  ✓ Summary: {evidence['summary']}")
@@ -1531,6 +2016,7 @@ class OktaIAMEvidenceFetcher:
     # =========================================================================
     # Just-in-Time Authorization
     # =========================================================================
+    @_records_absent_features
     def collect_just_in_time_authorization(self) -> Dict:
         """Just-in-Time Authorization.
 
@@ -1560,9 +2046,9 @@ class OktaIAMEvidenceFetcher:
         active_group_rules = [r for r in group_rules if r.get("status") == "ACTIVE"]
         evidence["data"]["group_rules"] = group_rules
         evidence["data"]["group_rules_analysis"] = {
-            "total_rules": len(group_rules),
-            "active_rules": len(active_group_rules),
-            "rules_with_conditions": sum(1 for r in group_rules if r.get("conditions")),
+            "total_rules": known(len(group_rules), group_rules),
+            "active_rules": known(len(active_group_rules), group_rules),
+            "rules_with_conditions": known(sum(1 for r in group_rules if r.get("conditions")), group_rules),
             "note": "Dynamic group rules enable Just-in-Time group membership based on user attributes"
         }
 
@@ -1572,6 +2058,7 @@ class OktaIAMEvidenceFetcher:
         for policy in access_policies:
             policy["rules"] = self.client.list_policy_rules(policy["id"])
         evidence["data"]["access_policies"] = access_policies
+        access_failed = unread(access_policies, *(p.get("rules") for p in access_policies))
         
         # Analyze access policies for JIT indicators
         # Build both the count list and detailed rules list from the same rules
@@ -1601,8 +2088,8 @@ class OktaIAMEvidenceFetcher:
                     })
         
         evidence["data"]["access_policies_analysis"] = {
-            "total_policies": len(access_policies),
-            "policies_with_conditional_rules": len(policies_with_conditions),
+            "total_policies": known(len(access_policies), access_policies),
+            "policies_with_conditional_rules": known(len(policies_with_conditions), access_failed),
             "note": "Access policies with conditions enable Just-in-Time authorization based on context"
         }
 
@@ -1612,6 +2099,7 @@ class OktaIAMEvidenceFetcher:
         for policy in signon_policies:
             policy["rules"] = self.client.list_policy_rules(policy["id"])
         evidence["data"]["sign_on_policies"] = signon_policies
+        signon_failed = unread(signon_policies, *(p.get("rules") for p in signon_policies))
         
         # Build both the count list and detailed rules list from the same rules
         signon_policies_with_conditions = []
@@ -1644,11 +2132,13 @@ class OktaIAMEvidenceFetcher:
         app_summaries = []
         apps_with_group_assignments = 0
         apps_with_user_assignments = 0
+        app_groups_failed = unread(apps)
         
         for app in apps[:50]:  # Sample first 50 apps
             app_id = app["id"]
             app_groups = self.client.list_app_groups(app_id)
             app_users = self.client.list_app_users(app_id)
+            app_groups_failed = app_groups_failed or unread(app_groups)
             
             if len(app_groups) > 0:
                 apps_with_group_assignments += 1
@@ -1661,8 +2151,8 @@ class OktaIAMEvidenceFetcher:
                 "label": app.get("label"),
                 "status": app.get("status"),
                 "sign_on_mode": app.get("signOnMode"),
-                "assigned_groups_count": len(app_groups),
-                "assigned_users_count": len(app_users),
+                "assigned_groups_count": known(len(app_groups), app_groups),
+                "assigned_users_count": known(len(app_users), app_users),
                 "uses_group_based_access": len(app_groups) > 0,
                 "assigned_group_ids": [g.get("id") for g in app_groups[:10]]
             })
@@ -1677,10 +2167,13 @@ class OktaIAMEvidenceFetcher:
         evidence["data"]["authorization_servers"] = auth_servers
         
         # Analyze authorization servers for JIT capabilities
-        total_scopes = sum(len(s.get("scopes", [])) for s in auth_servers)
-        total_policies = sum(len(s.get("policies", [])) for s in auth_servers)
+        total_servers = known(len(auth_servers), auth_servers)
+        total_scopes = known(sum(len(s.get("scopes", [])) for s in auth_servers),
+                             auth_servers, *(s.get("scopes") for s in auth_servers))
+        total_policies = known(sum(len(s.get("policies", [])) for s in auth_servers),
+                               auth_servers, *(s.get("policies") for s in auth_servers))
         evidence["data"]["authorization_servers_analysis"] = {
-            "total_servers": len(auth_servers),
+            "total_servers": total_servers,
             "total_scopes": total_scopes,
             "total_policies": total_policies,
             "note": "Authorization servers enable Just-in-Time OAuth/OIDC token issuance with scoped access"
@@ -1688,24 +2181,27 @@ class OktaIAMEvidenceFetcher:
 
         # 7. User-to-app assignments (showing JIT provisioning patterns)
         print("  → Analyzing user-to-app assignment patterns...")
-        all_users = self.client.list_users(filter_query='status eq "ACTIVE"', limit=100)
+        all_users = self.client.list_users(filter_query='status eq "ACTIVE"', sample=50)
         users_with_app_assignments = 0
         total_app_assignments = 0
+        app_links_failed = unread(all_users)
         
         for user in all_users[:50]:  # Sample first 50 users
             try:
                 # Get user's app links (assigned apps)
                 user_apps = self.client._paginated_get(f"/users/{user['id']}/appLinks")
+                app_links_failed = app_links_failed or unread(user_apps)
                 if user_apps:
                     users_with_app_assignments += 1
                     total_app_assignments += len(user_apps)
-            except Exception:
-                pass
+            except Exception as e:  # _paginated_get records failed requests itself, so this is something else
+                self.client.record_unexpected(f"/users/{user['id']}/appLinks", e)
+                app_links_failed = True
         
         evidence["data"]["user_app_assignments_analysis"] = {
-            "users_sampled": len(all_users[:50]),
-            "users_with_app_assignments": users_with_app_assignments,
-            "average_apps_per_user": round(total_app_assignments / users_with_app_assignments, 2) if users_with_app_assignments > 0 else 0,
+            "users_sampled": known(len(all_users[:50]), all_users),
+            "users_with_app_assignments": known(users_with_app_assignments, app_links_failed),
+            "average_apps_per_user": known(round(total_app_assignments / users_with_app_assignments, 2) if users_with_app_assignments > 0 else 0, app_links_failed),
             "note": "User-to-app assignments demonstrate role-based access control"
         }
 
@@ -1714,7 +2210,8 @@ class OktaIAMEvidenceFetcher:
         since = (datetime.utcnow() - timedelta(days=7)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
         jit_events = self.client.get_system_logs(
             since=since,
-            filter_query='eventType sw "user.session" or eventType sw "user.authentication" or eventType sw "app"'
+            filter_query='eventType sw "user.session" or eventType sw "user.authentication" or eventType sw "app"',
+            sample=100,
         )
         # Filter for events that indicate JIT access
         access_grant_events = [
@@ -1726,7 +2223,9 @@ class OktaIAMEvidenceFetcher:
         # Summary - only show mechanisms that demonstrate JIT authorization compliance
         # Build a clean, positive summary showing what's configured
         
-        group_based_percentage = round((apps_with_group_assignments / len(app_summaries) * 100), 1) if app_summaries else 0
+        total_applications = known(len(app_summaries), apps)
+        apps_with_group_assignments = known(apps_with_group_assignments, app_groups_failed)
+        group_based_percentage = percentage(apps_with_group_assignments, total_applications)
         
         # Extract group rules details
         group_rules_details = []
@@ -1740,64 +2239,68 @@ class OktaIAMEvidenceFetcher:
             })
         
         # Calculate percentages
-        conditional_access_percentage = round((len(policies_with_conditions) / len(access_policies) * 100), 1) if len(access_policies) > 0 else 0
-        context_aware_sign_on_percentage = round((len(signon_policies_with_conditions) / len(signon_policies) * 100), 1) if len(signon_policies) > 0 else 0
+        total_access_policies = known(len(access_policies), access_policies)
+        conditional_access_policies = known(len(policies_with_conditions), access_failed)
+        conditional_access_percentage = percentage(conditional_access_policies, total_access_policies)
+        total_signon_policies = known(len(signon_policies), signon_policies)
+        context_aware_signon_policies = known(len(signon_policies_with_conditions), signon_failed)
+        context_aware_sign_on_percentage = percentage(context_aware_signon_policies, total_signon_policies)
         # For recent_access_activity, we'll use a percentage based on total possible events (this is a bit arbitrary, but shows activity)
-        recent_access_percentage = min(100, round((len(access_grant_events) / 100 * 100), 1)) if access_grant_events else 0
+        recent_access_percentage = known(min(100, round((len(access_grant_events) / 100 * 100), 1)) if access_grant_events else 0, jit_events)
         
         # Build summary with only configured mechanisms
         evidence["summary"] = {}
         
         # Conditional Access Policies (if configured)
-        if len(policies_with_conditions) > 0:
+        if len(policies_with_conditions) > 0 or access_failed:
             evidence["summary"]["conditional_access_policies"] = {
-                "total_policies": len(access_policies),
-                "policies_with_conditional_rules": len(policies_with_conditions),
+                "total_policies": total_access_policies,
+                "policies_with_conditional_rules": conditional_access_policies,
                 "conditional_rules_percentage": conditional_access_percentage,
                 "rules_details": access_policy_rules_details,
                 "description": "Context-aware authorization decisions based on user attributes, device, location, and other contextual factors"
             }
         
         # Context-Aware Sign-On Policies (if configured)
-        if len(signon_policies_with_conditions) > 0:
+        if len(signon_policies_with_conditions) > 0 or signon_failed:
             evidence["summary"]["context_aware_sign_on"] = {
-                "total_policies": len(signon_policies),
-                "policies_with_conditions": len(signon_policies_with_conditions),
+                "total_policies": total_signon_policies,
+                "policies_with_conditions": context_aware_signon_policies,
                 "context_aware_percentage": context_aware_sign_on_percentage,
                 "rules_details": signon_policy_rules_details,
                 "description": "Authentication decisions based on context (device, location, network, risk factors)"
             }
         
         # Group-Based App Assignments (if configured)
-        if group_based_percentage > 0:
+        if group_based_percentage is None or group_based_percentage > 0:
             evidence["summary"]["role_based_app_access"] = {
-                "total_applications": len(app_summaries),
+                "total_applications": total_applications,
                 "applications_with_group_assignments": apps_with_group_assignments,
                 "group_based_access_percentage": group_based_percentage,
                 "description": "Role-based access control where applications are assigned to groups rather than individual users, enabling Just-in-Time access based on group membership"
             }
         
         # Dynamic Group Rules (only if configured)
-        if len(active_group_rules) > 0:
+        if len(active_group_rules) > 0 or unread(group_rules):
             evidence["summary"]["dynamic_group_membership"] = {
-                "active_dynamic_rules": len(active_group_rules),
+                "active_dynamic_rules": known(len(active_group_rules), group_rules),
                 "rules_details": group_rules_details,
                 "description": "Just-in-Time group membership automatically assigned based on user attributes"
             }
         
         # Authorization Servers (only if configured)
-        if len(auth_servers) > 0:
+        if len(auth_servers) > 0 or unread(auth_servers):
             evidence["summary"]["oauth_oidc_authorization"] = {
-                "authorization_servers": len(auth_servers),
+                "authorization_servers": total_servers,
                 "total_scopes": total_scopes,
                 "authorization_policies": total_policies,
                 "description": "Just-in-Time OAuth/OIDC token issuance with scoped, least-privileged access"
             }
         
         # Recent access activity (always show if there are events)
-        if len(access_grant_events) > 0:
+        if len(access_grant_events) > 0 or unread(jit_events):
             evidence["summary"]["recent_access_activity"] = {
-                "access_events_last_7_days": len(access_grant_events),
+                "access_events_last_7_days": known(len(access_grant_events), jit_events),
                 "activity_percentage": recent_access_percentage,
                 "description": "Recent authentication and authorization events demonstrating Just-in-Time access decisions"
             }
@@ -1808,6 +2311,7 @@ class OktaIAMEvidenceFetcher:
     # =========================================================================
     # Least Privilege
     # =========================================================================
+    @_records_absent_features
     def collect_least_privilege(self) -> Dict:
         """Least Privilege.
 
@@ -1822,6 +2326,8 @@ class OktaIAMEvidenceFetcher:
 
         # 1. Identify admin users - multiple detection methods
         print("  → Identifying admin users...")
+        # Every read from here to the admin list decides who is an admin; a failed one leaves the admin counts unknown.
+        detection_mark = self.client.mark()
         all_users = self.client.list_users(filter_query='status eq "ACTIVE"')
         admins = []
         admin_user_ids = set()
@@ -1838,42 +2344,26 @@ class OktaIAMEvidenceFetcher:
             
             if email in known_super_admin_emails or login in known_super_admin_emails:
                 print(f"        ✓ Found configured Super Admin: {email or login}")
-                try:
-                    # Get full user details
-                    user_detail = self.client.get_user(user["id"])
-                    
-                    if user["id"] not in admin_user_ids:
-                        admin_user_ids.add(user["id"])
-                        admins.append({
-                            "id": user["id"],
-                            "login": user_detail.get("profile", {}).get("login"),
-                            "email": user_detail.get("profile", {}).get("email"),
-                            "name": f"{user_detail.get('profile', {}).get('firstName', '')} {user_detail.get('profile', {}).get('lastName', '')}".strip(),
-                            "detection_method": "known_super_admin_email",
-                            "is_super_admin": True,
-                            "admin_type": "SUPER_ADMIN"
-                        })
-                    else:
-                        # Update existing admin entry to mark as Super Admin
-                        for admin in admins:
-                            if admin["id"] == user["id"]:
-                                admin["is_super_admin"] = True
-                                admin["admin_type"] = "SUPER_ADMIN"
-                                break
-                except Exception as e:
-                    print(f"        ⚠️ Error checking {email}: {e}")
-                    # Still add them as Super Admin even if user fetch fails
-                    if user["id"] not in admin_user_ids:
-                        admin_user_ids.add(user["id"])
-                        admins.append({
-                            "id": user["id"],
-                            "login": user.get("profile", {}).get("login"),
-                            "email": user.get("profile", {}).get("email"),
-                            "name": f"{user.get('profile', {}).get('firstName', '')} {user.get('profile', {}).get('lastName', '')}".strip(),
-                            "detection_method": "known_super_admin_email",
-                            "is_super_admin": True,
-                            "admin_type": "SUPER_ADMIN"
-                        })
+                # Full user details, or the listed ones when Okta has none: a configured Super Admin is added either way.
+                user_detail = self.client.found_user(user["id"]) or user
+                if user["id"] not in admin_user_ids:
+                    admin_user_ids.add(user["id"])
+                    admins.append({
+                        "id": user["id"],
+                        "login": user_detail.get("profile", {}).get("login"),
+                        "email": user_detail.get("profile", {}).get("email"),
+                        "name": f"{user_detail.get('profile', {}).get('firstName', '')} {user_detail.get('profile', {}).get('lastName', '')}".strip(),
+                        "detection_method": "known_super_admin_email",
+                        "is_super_admin": True,
+                        "admin_type": "SUPER_ADMIN"
+                    })
+                else:
+                    # Update existing admin entry to mark as Super Admin
+                    for admin in admins:
+                        if admin["id"] == user["id"]:
+                            admin["is_super_admin"] = True
+                            admin["admin_type"] = "SUPER_ADMIN"
+                            break
         
         # Method 1: Check admin groups (Okta Administrators, etc.)
         print("      Method 2: Checking admin groups...")
@@ -1906,28 +2396,17 @@ class OktaIAMEvidenceFetcher:
                     for member in members:
                         if member["id"] not in admin_user_ids:
                             admin_user_ids.add(member["id"])
-                            # Get full user details
-                            try:
-                                user = self.client.get_user(member["id"])
-                                admins.append({
-                                    "id": member["id"],
-                                    "login": user.get("profile", {}).get("login") if user else member.get("profile", {}).get("login"),
-                                    "email": user.get("profile", {}).get("email") if user else member.get("profile", {}).get("email"),
-                                    "name": f"{user.get('profile', {}).get('firstName', '')} {user.get('profile', {}).get('lastName', '')}".strip() if user else "",
-                                    "detection_method": f"admin_group={group_name}"
-                                })
-                            except Exception as e:
-                                # Fallback to member data if user fetch fails
-                                print(f"          ⚠️ Could not fetch full details for {member.get('profile', {}).get('login', member.get('id'))}: {e}")
-                                admins.append({
-                                    "id": member["id"],
-                                    "login": member.get("profile", {}).get("login"),
-                                    "email": member.get("profile", {}).get("email"),
-                                    "name": "",
-                                    "detection_method": f"admin_group={group_name}"
-                                })
-                except Exception as e:
-                    print(f"        ⚠️ Could not fetch members from {group_name}: {e}")
+                            # Full user details, or the member's own when Okta has none
+                            user = self.client.found_user(member["id"])
+                            admins.append({
+                                "id": member["id"],
+                                "login": user.get("profile", {}).get("login") if user else member.get("profile", {}).get("login"),
+                                "email": user.get("profile", {}).get("email") if user else member.get("profile", {}).get("email"),
+                                "name": f"{user.get('profile', {}).get('firstName', '')} {user.get('profile', {}).get('lastName', '')}".strip() if user else "",
+                                "detection_method": f"admin_group={group_name}"
+                            })
+                except Exception as e:  # _paginated_get records failed requests itself, so this is something else
+                    self.client.record_unexpected(f"/groups/{group['id']}/users", e)
         
         if not admin_groups_found:
             print("        ⚠️ No admin groups found with standard names. Checking all BUILT_IN groups...")
@@ -1941,20 +2420,17 @@ class OktaIAMEvidenceFetcher:
                             print(f"        Checking BUILT_IN group: {group_name} ({len(members)} members)")
                             for member in members:
                                 if member["id"] not in admin_user_ids:
-                                    try:
-                                        admin_user_ids.add(member["id"])
-                                        user = self.client.get_user(member["id"])
-                                        admins.append({
-                                            "id": member["id"],
-                                            "login": user.get("profile", {}).get("login") if user else member.get("profile", {}).get("login"),
-                                            "email": user.get("profile", {}).get("email") if user else member.get("profile", {}).get("email"),
-                                            "name": f"{user.get('profile', {}).get('firstName', '')} {user.get('profile', {}).get('lastName', '')}".strip() if user else "",
-                                            "detection_method": f"builtin_group={group_name}"
-                                        })
-                                    except Exception:
-                                        pass
-                    except Exception:
-                        pass
+                                    admin_user_ids.add(member["id"])
+                                    user = self.client.found_user(member["id"])
+                                    admins.append({
+                                        "id": member["id"],
+                                        "login": user.get("profile", {}).get("login") if user else member.get("profile", {}).get("login"),
+                                        "email": user.get("profile", {}).get("email") if user else member.get("profile", {}).get("email"),
+                                        "name": f"{user.get('profile', {}).get('firstName', '')} {user.get('profile', {}).get('lastName', '')}".strip() if user else "",
+                                        "detection_method": f"builtin_group={group_name}"
+                                    })
+                    except Exception as e:  # _paginated_get records failed requests itself, so this is something else
+                        self.client.record_unexpected(f"/groups/{group['id']}/users", e)
         
         # Method 3: Check API token owners (read-only admins often have API tokens)
         print("      Method 3: Checking API token owners...")
@@ -1962,22 +2438,19 @@ class OktaIAMEvidenceFetcher:
             api_tokens = self.client.list_api_tokens()
             for token in api_tokens:
                 user_id = token.get("userId")
-                if user_id and user_id not in admin_user_ids:
-                    try:
-                        user = self.client.get_user(user_id)
-                        admin_user_ids.add(user_id)
-                        admins.append({
-                            "id": user_id,
-                            "login": user.get("profile", {}).get("login"),
-                            "email": user.get("profile", {}).get("email"),
-                            "name": f"{user.get('profile', {}).get('firstName', '')} {user.get('profile', {}).get('lastName', '')}".strip(),
-                            "detection_method": "api_token_owner",
-                            "api_token_name": token.get("name")
-                        })
-                    except Exception:
-                        pass
-        except Exception:
-            pass
+                user = self.client.found_user(user_id) if user_id and user_id not in admin_user_ids else None
+                if user:
+                    admin_user_ids.add(user_id)
+                    admins.append({
+                        "id": user_id,
+                        "login": user.get("profile", {}).get("login"),
+                        "email": user.get("profile", {}).get("email"),
+                        "name": f"{user.get('profile', {}).get('firstName', '')} {user.get('profile', {}).get('lastName', '')}".strip(),
+                        "detection_method": "api_token_owner",
+                        "api_token_name": token.get("name")
+                    })
+        except Exception as e:  # _paginated_get records failed requests itself, so this is something else
+            self.client.record_unexpected("/api-tokens", e)
         
         # Method 4: Check system logs for admin actions (users who performed admin tasks)
         print("      Method 4: Checking system logs for admin actions...")
@@ -2009,13 +2482,13 @@ class OktaIAMEvidenceFetcher:
                             user_id = actor.get("id")
                             if user_id and user_id not in admin_user_ids:
                                 admin_action_users.add(user_id)
-                except Exception:
-                    pass
+                except Exception as e:  # _paginated_get records failed requests itself, so this is something else
+                    self.client.record_unexpected("/logs", e)
             
             # Get details for users who performed admin actions
             for user_id in admin_action_users:
-                try:
-                    user = self.client.get_user(user_id)
+                user = self.client.found_user(user_id)
+                if user:
                     admin_user_ids.add(user_id)
                     admins.append({
                         "id": user_id,
@@ -2024,11 +2497,9 @@ class OktaIAMEvidenceFetcher:
                         "name": f"{user.get('profile', {}).get('firstName', '')} {user.get('profile', {}).get('lastName', '')}".strip(),
                         "detection_method": "admin_actions_in_logs"
                     })
-                except Exception:
-                    pass
             print(f"        Found {len(admin_action_users)} users with admin actions in logs")
-        except Exception as e:
-            print(f"        ⚠️ Could not check system logs: {e}")
+        except Exception as e:  # the reads record failed requests themselves, so this is something else
+            self.client.record_unexpected("/logs", e)
         
         # Method 5: Check users assigned to Okta Admin Console app
         print("      Method 5: Checking users assigned to Okta Admin Console...")
@@ -2049,8 +2520,8 @@ class OktaIAMEvidenceFetcher:
                 for app_user in app_users:
                     user_id = app_user.get("id")
                     if user_id and user_id not in admin_user_ids:
-                        try:
-                            user = self.client.get_user(user_id)
+                        user = self.client.found_user(user_id)
+                        if user:
                             admin_user_ids.add(user_id)
                             admins.append({
                                 "id": user_id,
@@ -2059,10 +2530,8 @@ class OktaIAMEvidenceFetcher:
                                 "name": f"{user.get('profile', {}).get('firstName', '')} {user.get('profile', {}).get('lastName', '')}".strip(),
                                 "detection_method": "admin_console_app_assignment"
                             })
-                        except Exception:
-                            pass
-        except Exception as e:
-            print(f"        ⚠️ Could not check admin console app: {e}")
+        except Exception as e:  # the reads record failed requests themselves, so this is something else
+            self.client.record_unexpected("/apps", e)
         
         # Method 6: Comprehensive system log search for admin users (STRICT - only actual admin actions)
         print("      Method 6: Checking system logs for STRICT admin actions only...")
@@ -2111,14 +2580,14 @@ class OktaIAMEvidenceFetcher:
                                 # Only add if they don't already have admin roles (to avoid duplicates)
                                 # We'll verify they have admin roles before adding
                                 admin_log_users.add((user_id, event_type))
-                except Exception:
-                    pass
+                except Exception as e:  # _paginated_get records failed requests itself, so this is something else
+                    self.client.record_unexpected("/logs", e)
             
             # Get details for users found in logs
             for user_id, event_type in admin_log_users:
                 if user_id not in admin_user_ids:
-                    try:
-                        user = self.client.get_user(user_id)
+                    user = self.client.found_user(user_id)
+                    if user:
                         admin_user_ids.add(user_id)
                         admins.append({
                             "id": user_id,
@@ -2127,11 +2596,9 @@ class OktaIAMEvidenceFetcher:
                             "name": f"{user.get('profile', {}).get('firstName', '')} {user.get('profile', {}).get('lastName', '')}".strip(),
                             "detection_method": f"admin_activity_in_logs ({event_type})"
                         })
-                    except Exception:
-                        pass
             print(f"        Found {len([u for u in admin_log_users if u[0] in admin_user_ids])} users with admin activities")
-        except Exception as e:
-            print(f"        ⚠️ Could not check system logs comprehensively: {e}")
+        except Exception as e:  # the reads record failed requests themselves, so this is something else
+            self.client.record_unexpected("/logs", e)
         
         # Method 7: Check for users who created/modified critical resources
         print("      Method 7: Checking users who created/modified users, groups, or policies...")
@@ -2154,13 +2621,13 @@ class OktaIAMEvidenceFetcher:
                             user_id = actor.get("id")
                             if user_id:
                                 resource_creators.add(user_id)
-                except Exception:
-                    pass
+                except Exception as e:  # _paginated_get records failed requests itself, so this is something else
+                    self.client.record_unexpected("/logs", e)
             
             for user_id in resource_creators:
                 if user_id not in admin_user_ids:
-                    try:
-                        user = self.client.get_user(user_id)
+                    user = self.client.found_user(user_id)
+                    if user:
                         admin_user_ids.add(user_id)
                         admins.append({
                             "id": user_id,
@@ -2169,14 +2636,13 @@ class OktaIAMEvidenceFetcher:
                             "name": f"{user.get('profile', {}).get('firstName', '')} {user.get('profile', {}).get('lastName', '')}".strip(),
                             "detection_method": "resource_creator"
                         })
-                    except Exception:
-                        pass
             verified_resource_creators = len([u for u in resource_creators if u in admin_user_ids])
             print(f"        Found {len(resource_creators)} users who created resources, {verified_resource_creators} identified as admins")
-        except Exception as e:
-            print(f"        ⚠️ Could not check resource creators: {e}")
+        except Exception as e:  # the reads record failed requests themselves, so this is something else
+            self.client.record_unexpected("/logs", e)
         
         evidence["data"]["admin_users"] = admins
+        detection_failed = self.client.failed_since(detection_mark)
         
         # Identify regular users (non-admins) - before summary calculation
         regular_users = []
@@ -2235,13 +2701,13 @@ class OktaIAMEvidenceFetcher:
                 "id": group["id"],
                 "name": group.get("profile", {}).get("name"),
                 "type": group.get("type"),
-                "member_count": len(members)
+                "member_count": known(len(members), members)
             })
         evidence["data"]["group_memberships"] = group_sizes
 
         # Summary - categorize admins by type (Super Admin vs Read-Only Admin)
-        total_users = len(all_users)
-        admin_count = len(admins)
+        total_users = known(len(all_users), all_users)
+        admin_count = known(len(admins), detection_failed)
         
         # Categorize admins by type
         super_admins = []
@@ -2281,20 +2747,20 @@ class OktaIAMEvidenceFetcher:
                 other_admins.append(admin_summary)
         
         # Create organized summary
-        regular_user_count = len(regular_users)
+        regular_user_count = known(len(regular_users), detection_failed)
         evidence["summary"] = {
             "total_active_users": total_users,
             "admin_users_count": admin_count,
             "regular_users_count": regular_user_count,
-            "admin_percentage": round((admin_count / total_users * 100), 2) if total_users > 0 else 0,
-            "regular_user_percentage": round((regular_user_count / total_users * 100), 2) if total_users > 0 else 0,
-            "super_admin_count": len(super_admins),
+            "admin_percentage": percentage(admin_count, total_users, 2),
+            "regular_user_percentage": percentage(regular_user_count, total_users, 2),
+            "super_admin_count": known(len(super_admins), detection_failed),
             "super_admins": super_admins,
-            "read_only_admin_count": len(read_only_admins),
+            "read_only_admin_count": known(len(read_only_admins), detection_failed),
             "read_only_admins": read_only_admins,
-            "other_admin_count": len(other_admins),
+            "other_admin_count": known(len(other_admins), detection_failed),
             "other_admins": other_admins,
-            "groups_analyzed": len(group_sizes)
+            "groups_analyzed": known(len(group_sizes), groups)
         }
 
         # Print organized summary in JSON-like format
@@ -2347,6 +2813,7 @@ class OktaIAMEvidenceFetcher:
     # =========================================================================
     # Suspicious Activity
     # =========================================================================
+    @_records_absent_features
     def collect_suspicious_activity_management(self) -> Dict:
         """Suspicious Activity.
 
@@ -2367,7 +2834,7 @@ class OktaIAMEvidenceFetcher:
             since=since,
             filter_query='eventType sw "security."'
         )
-        evidence["data"]["security_events"] = security_events[:50]
+        evidence["data"]["security_events"] = kept(security_events, 50)
 
         # 2. Failed authentication attempts
         print("  → Fetching failed authentication logs...")
@@ -2375,7 +2842,7 @@ class OktaIAMEvidenceFetcher:
             since=since,
             filter_query='outcome.result eq "FAILURE"'
         )
-        evidence["data"]["failed_authentications"] = failed_auths[:50]
+        evidence["data"]["failed_authentications"] = kept(failed_auths, 50)
 
         # 3. Account lockout events
         print("  → Fetching account lockout events...")
@@ -2383,12 +2850,12 @@ class OktaIAMEvidenceFetcher:
             since=since,
             filter_query='eventType eq "user.account.lock"'
         )
-        evidence["data"]["account_lockouts"] = lockouts
+        evidence["data"]["account_lockouts"] = kept(lockouts)
 
         # 4. Suspended users (result of suspicious activity response)
         print("  → Fetching suspended users...")
         suspended = self.client.list_users(filter_query='status eq "SUSPENDED"')
-        evidence["data"]["suspended_users"] = [{
+        evidence["data"]["suspended_users"] = None if unread(suspended) else [{
             "id": u["id"],
             "login": u.get("profile", {}).get("login"),
             "statusChanged": u.get("statusChanged")
@@ -2396,21 +2863,19 @@ class OktaIAMEvidenceFetcher:
 
         # 5. ThreatInsight settings (Security > Identity Threat Protection > ThreatInsight)
         print("  → Fetching ThreatInsight settings...")
-        threat_insight_settings = {}
         threat_insight_action = "none"
         threat_insight_exempt_zones = []
         threat_insight_configured = False
-        
-        try:
-            threat_insight_settings = self.client.get_threat_insight_settings()
-            if threat_insight_settings:
-                evidence["data"]["threat_insight_settings"] = threat_insight_settings
-                threat_insight_action = threat_insight_settings.get("action", "none")
-                threat_insight_exempt_zones = threat_insight_settings.get("exemptZones", [])
-                threat_insight_configured = threat_insight_action != "none" and threat_insight_action is not None
-        except Exception as e:
-            print(f"    ⚠️ ThreatInsight API not available: {e}")
-            evidence["data"]["threat_insight_settings"] = {"note": "ThreatInsight API not available or feature not enabled"}
+        # A failed or unexpected read comes back as a PartialDict, so the summary's ThreatInsight fields read null.
+        threat_insight_settings = self.client.get_threat_insight_settings()
+        # null when unread; {} when read and absent (a 404, or the feature not enabled)
+        evidence["data"]["threat_insight_settings"] = None if unread(threat_insight_settings) else threat_insight_settings
+        if threat_insight_settings:
+            threat_insight_action = threat_insight_settings.get("action", "none")
+            threat_insight_exempt_zones = threat_insight_settings.get("excludeZones")
+            if threat_insight_exempt_zones is None:
+                threat_insight_exempt_zones = threat_insight_settings.get("exemptZones") or []
+            threat_insight_configured = threat_insight_action != "none" and threat_insight_action is not None
 
         # 6. Behavior Detection rules (Security > Behavior Detection)
         print("  → Fetching Behavior Detection rules...")
@@ -2420,15 +2885,17 @@ class OktaIAMEvidenceFetcher:
         
         try:
             behaviors = self.client.list_behaviors()
+            evidence["data"]["behavior_detection_rules"] = kept(behaviors)
             if behaviors:
-                evidence["data"]["behavior_detection_rules"] = behaviors
                 active_behaviors = [b for b in behaviors if b.get("status") == "ACTIVE"]
                 for behavior in active_behaviors:
                     behavior_type = behavior.get("type", "unknown")
                     behavior_types[behavior_type] = behavior_types.get(behavior_type, 0) + 1
         except Exception as e:
-            print(f"    ⚠️ Behavior Detection API not available: {e}")
-            evidence["data"]["behavior_detection_rules"] = {"note": "Behavior Detection API not available or feature not enabled"}
+            # Unknown, not "none": the summary's Behavior Detection fields read null.
+            self.client.record_unexpected("/behaviors", e)
+            behaviors, active_behaviors, behavior_types = PartialList(), [], {}
+            evidence["data"]["behavior_detection_rules"] = None
 
         # 7. ThreatInsight events from system logs
         print("  → Fetching ThreatInsight events from system logs...")
@@ -2438,10 +2905,10 @@ class OktaIAMEvidenceFetcher:
                 since=since,
                 filter_query='eventType sw "security.threat.detected" or eventType sw "security.threat.blocked"'
             )
-            evidence["data"]["threat_insight_events"] = threat_insight_events[:50]
         except Exception as e:
-            print(f"    ⚠️ Could not fetch ThreatInsight events: {e}")
-            evidence["data"]["threat_insight_events"] = []
+            self.client.record_unexpected("/logs", e)
+            threat_insight_events = PartialList()
+        evidence["data"]["threat_insight_events"] = kept(threat_insight_events, 50)
 
         # 8. Behavior-based security events
         print("  → Fetching behavior-based security events...")
@@ -2451,53 +2918,65 @@ class OktaIAMEvidenceFetcher:
                 since=since,
                 filter_query='eventType sw "user.session.risk" or eventType sw "user.authentication.risk"'
             )
-            evidence["data"]["behavior_based_security_events"] = behavior_events[:50]
         except Exception as e:
-            print(f"    ⚠️ Could not fetch behavior-based events: {e}")
-            evidence["data"]["behavior_based_security_events"] = []
+            self.client.record_unexpected("/logs", e)
+            behavior_events = PartialList()
+        evidence["data"]["behavior_based_security_events"] = kept(behavior_events, 50)
 
         # Summary - only show mechanisms that demonstrate suspicious activity detection
         evidence["summary"] = {
             "security_event_monitoring": {
-                "security_events_last_30_days": len(security_events),
-                "failed_auth_attempts": len(failed_auths),
-                "account_lockouts": len(lockouts),
-                "suspended_users": len(suspended),
+                "security_events_last_30_days": known(len(security_events), security_events),
+                "failed_auth_attempts": known(len(failed_auths), failed_auths),
+                "account_lockouts": known(len(lockouts), lockouts),
+                "suspended_users": known(len(suspended), suspended),
                 "description": "Security event monitoring tracks failed authentications, account lockouts, and suspended accounts"
             }
         }
         
         # ThreatInsight (if configured)
-        if threat_insight_configured or threat_insight_settings:
+        if threat_insight_configured or threat_insight_settings or unread(threat_insight_settings):
             evidence["summary"]["threat_insight"] = {
-                "configured": threat_insight_configured,
-                "action": threat_insight_action,
-                "exempt_zones_count": len(threat_insight_exempt_zones),
-                "threat_events_detected": len(threat_insight_events),
+                "configured": known(threat_insight_configured, threat_insight_settings),
+                "action": known(threat_insight_action, threat_insight_settings),
+                "exempt_zones_count": known(len(threat_insight_exempt_zones), threat_insight_settings),
+                "threat_events_detected": known(len(threat_insight_events), threat_insight_events),
                 "description": "ThreatInsight monitors and responds to authentication requests from IPs exhibiting suspicious behaviors. Can log, rate limit, or block based on threat level."
             }
         
         # Behavior Detection (if configured)
-        if len(active_behaviors) > 0:
+        if len(active_behaviors) > 0 or unread(behaviors):
             evidence["summary"]["behavior_detection"] = {
-                "total_rules": len(behaviors),
-                "active_rules": len(active_behaviors),
-                "behavior_types_configured": behavior_types,
-                "behavior_based_events": len(behavior_events),
-                "description": f"Behavior Detection rules monitor for anomalous user behavior patterns. {len(active_behaviors)} active rule(s) configured for: {', '.join(behavior_types.keys())}"
+                "total_rules": known(len(behaviors), behaviors),
+                "active_rules": known(len(active_behaviors), behaviors),
+                "behavior_types_configured": known(behavior_types, behaviors),
+                "behavior_based_events": known(len(behavior_events), behavior_events),
+                "description": "Behavior Detection rules couldn't be read." if unread(behaviors) else f"Behavior Detection rules monitor for anomalous user behavior patterns. {len(active_behaviors)} active rule(s) configured for: {', '.join(behavior_types.keys())}"
             }
         
         # Overall note
-        detection_mechanisms = ["security event monitoring"]
+        detection_mechanisms = [] if unread(security_events) else ["security event monitoring"]
         if threat_insight_configured:
             detection_mechanisms.append("ThreatInsight")
         if len(active_behaviors) > 0:
             detection_mechanisms.append("Behavior Detection")
         
+        mechanism_reads = (("Security event monitoring", security_events), ("ThreatInsight", threat_insight_settings),
+                           ("Behavior Detection", behaviors))
+        unknown = [name for name, source in mechanism_reads if unread(source)]
+        description = (f"Suspicious activity detection is implemented through {', '.join(detection_mechanisms)}."
+                       if detection_mechanisms else "No suspicious activity detection mechanism could be confirmed.")
+        if unknown:
+            it = "it is" if len(unknown) == 1 else "they are"
+            names = " and ".join([", ".join(unknown[:-1]), unknown[-1]] if len(unknown) > 2 else unknown)
+            description += f" {names} couldn't be read, so whether {it} configured is unknown."
+        else:
+            description += (" These mechanisms enable automated detection, logging, and response to suspicious "
+                            "authentication patterns and behaviors.")
         evidence["summary"]["suspicious_activity_detection"] = {
-            "mechanisms_configured": len(detection_mechanisms),
-            "mechanisms": detection_mechanisms,
-            "description": f"Suspicious activity detection is implemented through {', '.join(detection_mechanisms)}. These mechanisms enable automated detection, logging, and response to suspicious authentication patterns and behaviors."
+            "mechanisms_configured": known(len(detection_mechanisms), *(source for _, source in mechanism_reads)),
+            "mechanisms": known(detection_mechanisms, *(source for _, source in mechanism_reads)),
+            "description": description,
         }
 
         print(f"  ✓ Summary: {evidence['summary']}")
@@ -2506,6 +2985,7 @@ class OktaIAMEvidenceFetcher:
     # =========================================================================
     # Automated Account Management
     # =========================================================================
+    @_records_absent_features
     def collect_automated_account_management(self) -> Dict:
         """Automated Account Management.
 
@@ -2527,7 +3007,7 @@ class OktaIAMEvidenceFetcher:
         for user in all_users:
             status = user.get("status", "UNKNOWN")
             status_counts[status] = status_counts.get(status, 0) + 1
-        evidence["data"]["user_status_distribution"] = status_counts
+        evidence["data"]["user_status_distribution"] = known(status_counts, all_users)
 
         # 2. Deprovisioned users
         print("  → Fetching deprovisioned users...")
@@ -2547,7 +3027,8 @@ class OktaIAMEvidenceFetcher:
         print("  → Fetching lifecycle events...")
         lifecycle_events = self.client.get_system_logs(
             since=since,
-            filter_query='eventType sw "user.lifecycle"'
+            filter_query='eventType sw "user.lifecycle"',
+            sample=50,
         )
         evidence["data"]["lifecycle_events"] = lifecycle_events[:50]
 
@@ -2629,17 +3110,17 @@ class OktaIAMEvidenceFetcher:
         evidence["data"]["user_creation_automation"] = {
             "automated_creations": automated_creations,
             "manual_creations": manual_creations,
-            "automated_creation_count": len(automated_creations),
-            "manual_creation_count": len(manual_creations),
-            "automation_percentage": round((len(automated_creations) / (len(automated_creations) + len(manual_creations)) * 100), 2) if (len(automated_creations) + len(manual_creations)) > 0 else 0
+            "automated_creation_count": known(len(automated_creations), creation_events),
+            "manual_creation_count": known(len(manual_creations), creation_events),
+            "automation_percentage": known(percentage(len(automated_creations), len(automated_creations) + len(manual_creations), 2), creation_events)
         }
         
         evidence["data"]["user_deactivation_automation"] = {
             "automated_deactivations": automated_deactivations,
             "manual_deactivations": manual_deactivations,
-            "automated_deactivation_count": len(automated_deactivations),
-            "manual_deactivation_count": len(manual_deactivations),
-            "automation_percentage": round((len(automated_deactivations) / (len(automated_deactivations) + len(manual_deactivations)) * 100), 2) if (len(automated_deactivations) + len(manual_deactivations)) > 0 else 0
+            "automated_deactivation_count": known(len(automated_deactivations), deactivation_events),
+            "manual_deactivation_count": known(len(manual_deactivations), deactivation_events),
+            "automation_percentage": known(percentage(len(automated_deactivations), len(automated_deactivations) + len(manual_deactivations), 2), deactivation_events)
         }
 
         # 7. Inactivity detection (users not logging in)
@@ -2654,15 +3135,16 @@ class OktaIAMEvidenceFetcher:
         # Identify service accounts (API-only accounts that don't login)
         print("  → Identifying service accounts (API-only accounts)...")
         service_account_ids = set()
+        api_tokens: List[Dict] = []
         try:
             api_tokens = self.client.list_api_tokens()
             for token in api_tokens:
                 user_id = token.get("userId")
                 if user_id:
                     service_account_ids.add(user_id)
-        except Exception as e:
-            # If API tokens endpoint isn't available (requires Super Admin), log but continue
-            print(f"    ⚠️  Could not fetch API tokens (may require Super Admin): {e}")
+        except Exception as e:  # a 403 is recorded by _paginated_get; this is something else
+            self.client.record_unexpected("/api-tokens", e)
+            api_tokens = PartialList()
         
         # Separate user accounts from service accounts
         user_accounts = [u for u in active_users if u["id"] not in service_account_ids]
@@ -2710,8 +3192,7 @@ class OktaIAMEvidenceFetcher:
                         inactive_users_60.append({**user_info, "days_inactive": days_inactive})
                     elif days_inactive >= 30:
                         inactive_users_30.append({**user_info, "days_inactive": days_inactive})
-                except Exception as e:
-                    # If parsing fails, assume never logged in
+                except Exception:  # a lastLogin that isn't ISO 8601 is parsed data, not a failed read
                     never_logged_in.append(user_info)
         
         # Calculate average inactive time for users who have logged in
@@ -2760,11 +3241,12 @@ class OktaIAMEvidenceFetcher:
                         account_ages["mature_accounts_1_2_years"] += 1
                     else:
                         account_ages["veteran_accounts_2_plus_years"] += 1
-                except Exception:
+                except Exception:  # a date that isn't ISO 8601 is parsed data, not a failed read
                     pass
         
         # Calculate time-to-deprovision metrics (time between deactivation and deprovisioning)
         time_to_deprovision = []
+        deprovision_failed = unread(deactivation_events)
         for deact_event in deactivation_events:
             user_id = deact_event.get("target", [{}])[0].get("id") if deact_event.get("target") else None
             deact_time = deact_event.get("published")
@@ -2776,7 +3258,8 @@ class OktaIAMEvidenceFetcher:
                     filter_query=f'eventType eq "user.lifecycle.delete" and target.id eq "{user_id}"',
                     limit=1
                 )
-                
+                deprovision_failed = deprovision_failed or unread(deprov_events)
+
                 if deprov_events:
                     deprov_time = deprov_events[0].get("published")
                     try:
@@ -2798,16 +3281,16 @@ class OktaIAMEvidenceFetcher:
                         
                         hours_to_deprov = (deprov_dt - deact_dt).total_seconds() / 3600
                         time_to_deprovision.append(hours_to_deprov)
-                    except Exception:
+                    except Exception:  # a date that isn't ISO 8601 is parsed data, not a failed read
                         pass
         
-        avg_time_to_deprovision_hours = round(sum(time_to_deprovision) / len(time_to_deprovision), 1) if time_to_deprovision else None
+        avg_time_to_deprovision_hours = known(round(sum(time_to_deprovision) / len(time_to_deprovision), 1) if time_to_deprovision else None, deprovision_failed)
         
         # Calculate account lifecycle velocity (creation/deactivation rates)
-        creation_rate_30d = len([e for e in creation_events if e.get("published", "") >= since])
-        creation_rate_90d = len(creation_events)
-        deactivation_rate_30d = len([e for e in deactivation_events if e.get("published", "") >= since])
-        deactivation_rate_90d = len(deactivation_events)
+        creation_rate_30d = known(len([e for e in creation_events if e.get("published", "") >= since]), creation_events)
+        creation_rate_90d = known(len(creation_events), creation_events)
+        deactivation_rate_30d = known(len([e for e in deactivation_events if e.get("published", "") >= since]), deactivation_events)
+        deactivation_rate_90d = known(len(deactivation_events), deactivation_events)
         
         # Calculate last activity distribution (excluding service accounts)
         last_activity_distribution = {
@@ -2842,32 +3325,36 @@ class OktaIAMEvidenceFetcher:
                         last_activity_distribution["active_last_90_days"] += 1
                     else:
                         last_activity_distribution["inactive_90_plus_days"] += 1
-                except Exception:
+                except Exception:  # a date that isn't ISO 8601 is parsed data, not a failed read
                     pass
         
         # Calculate account health metrics (excluding service accounts)
         # Service accounts use API tokens and don't login, so they shouldn't affect health percentage
-        total_active_user_accounts = len(user_accounts)
-        active_recently = last_activity_distribution["active_last_7_days"] + last_activity_distribution["active_last_30_days"]
-        health_percentage = round((active_recently / total_active_user_accounts * 100), 1) if total_active_user_accounts > 0 else 0
+        # User accounts are the active users minus the API token owners: unknown when either read failed.
+        user_accounts_failed = unread(active_users, api_tokens)
+        total_active_user_accounts = known(len(user_accounts), user_accounts_failed)
+        active_recently = known(last_activity_distribution["active_last_7_days"] + last_activity_distribution["active_last_30_days"], user_accounts_failed)
+        health_percentage = percentage(active_recently, total_active_user_accounts)
+        last_activity_distribution = known(last_activity_distribution, user_accounts_failed)
+        account_ages = known(account_ages, active_users)
         
         evidence["data"]["inactive_users"] = {
             "never_logged_in": never_logged_in,
             "inactive_30_days": inactive_users_30,
             "inactive_60_days": inactive_users_60,
             "inactive_90_days": inactive_users_90,
-            "never_logged_in_count": len(never_logged_in),
-            "inactive_30_days_count": len(inactive_users_30),
-            "inactive_60_days_count": len(inactive_users_60),
-            "inactive_90_days_count": len(inactive_users_90),
-            "average_inactive_days": avg_inactive_days,
-            "total_users_with_login_history": len(all_inactive_times) + (total_active_user_accounts - len(never_logged_in) - len(inactive_users_30) - len(inactive_users_60) - len(inactive_users_90))
+            "never_logged_in_count": known(len(never_logged_in), active_users),
+            "inactive_30_days_count": known(len(inactive_users_30), active_users),
+            "inactive_60_days_count": known(len(inactive_users_60), active_users),
+            "inactive_90_days_count": known(len(inactive_users_90), active_users),
+            "average_inactive_days": known(avg_inactive_days, active_users),
+            "total_users_with_login_history": known(len(all_inactive_times) + (len(user_accounts) - len(never_logged_in) - len(inactive_users_30) - len(inactive_users_60) - len(inactive_users_90)), user_accounts_failed)
         }
         
         evidence["data"]["account_age_distribution"] = account_ages
         evidence["data"]["time_to_deprovision_metrics"] = {
             "average_hours_to_deprovision": avg_time_to_deprovision_hours,
-            "samples_analyzed": len(time_to_deprovision),
+            "samples_analyzed": known(len(time_to_deprovision), deprovision_failed),
             "note": "Time between user deactivation and account deprovisioning"
         }
         evidence["data"]["account_lifecycle_velocity"] = {
@@ -2875,14 +3362,14 @@ class OktaIAMEvidenceFetcher:
             "user_creation_rate_90_days": creation_rate_90d,
             "user_deactivation_rate_30_days": deactivation_rate_30d,
             "user_deactivation_rate_90_days": deactivation_rate_90d,
-            "net_growth_30_days": creation_rate_30d - deactivation_rate_30d,
-            "net_growth_90_days": creation_rate_90d - deactivation_rate_90d
+            "net_growth_30_days": known(len([e for e in creation_events if e.get("published", "") >= since]) - len([e for e in deactivation_events if e.get("published", "") >= since]), creation_events, deactivation_events),
+            "net_growth_90_days": known(len(creation_events) - len(deactivation_events), creation_events, deactivation_events)
         }
         evidence["data"]["last_activity_distribution"] = last_activity_distribution
         evidence["data"]["account_health_metrics"] = {
             "total_active_user_accounts": total_active_user_accounts,
-            "total_active_accounts_including_service": len(active_users),
-            "service_accounts_count": len(service_accounts),
+            "total_active_accounts_including_service": known(len(active_users), active_users),
+            "service_accounts_count": known(len(service_accounts), user_accounts_failed),
             "accounts_active_recently": active_recently,
             "account_health_percentage": health_percentage,
             "note": "Percentage of active user accounts (excluding service/API-only accounts) that have logged in within the last 30 days. Service accounts are excluded because they use API tokens and don't login."
@@ -2931,46 +3418,20 @@ class OktaIAMEvidenceFetcher:
             "hr_integrations": hr_integrations,
             "directory_integrations": directory_integrations,
             "other_automation_integrations": other_automation_integrations,
-            "hr_integration_count": len(hr_integrations),
-            "directory_integration_count": len(directory_integrations),
-            "other_automation_count": len(other_automation_integrations)
+            "hr_integration_count": known(len(hr_integrations), apps),
+            "directory_integration_count": known(len(directory_integrations), apps),
+            "other_automation_count": known(len(other_automation_integrations), apps)
         }
 
         # 9. Workflow/hook evidence (if available)
         print("  → Checking for workflow automation and hooks...")
         
-        # Check for Event Hooks (automation triggers)
-        event_hooks = []
-        try:
-            event_hooks_response = self.client._request("GET", "/eventHooks")
-            if isinstance(event_hooks_response, list):
-                event_hooks = event_hooks_response
-            elif isinstance(event_hooks_response, dict) and "data" in event_hooks_response:
-                event_hooks = event_hooks_response["data"]
-        except Exception as e:
-            print(f"    ⚠️ Event Hooks API not available: {e}")
-        
-        # Check for Inline Hooks (real-time automation)
-        inline_hooks = []
-        try:
-            inline_hooks_response = self.client._request("GET", "/inlineHooks")
-            if isinstance(inline_hooks_response, list):
-                inline_hooks = inline_hooks_response
-            elif isinstance(inline_hooks_response, dict) and "data" in inline_hooks_response:
-                inline_hooks = inline_hooks_response["data"]
-        except Exception as e:
-            print(f"    ⚠️ Inline Hooks API not available: {e}")
-        
-        # Check for Okta Workflows (if available)
-        workflows = []
-        try:
-            workflows_response = self.client._request("GET", "/workflows")
-            if isinstance(workflows_response, list):
-                workflows = workflows_response
-            elif isinstance(workflows_response, dict) and "data" in workflows_response:
-                workflows = workflows_response["data"]
-        except Exception as e:
-            print(f"    ⚠️ Workflows API not available: {e}")
+        # Event Hooks (automation triggers) and Inline Hooks (real-time automation)
+        event_hooks = self.client.get_list("/eventHooks")
+        inline_hooks = self.client.get_list("/inlineHooks")
+        # Workflows are not GET /api/v1/workflows (that path 405s). A flow
+        # registered as an event hook is listed with category=FLOW.
+        workflows = self.client.get_list("/eventHooks", params={"category": "FLOW"})
         
         evidence["data"]["workflow_automation"] = {
             "event_hooks": [{
@@ -2991,9 +3452,9 @@ class OktaIAMEvidenceFetcher:
                 "name": w.get("name"),
                 "status": w.get("status")
             } for w in workflows[:20]] if workflows else [],
-            "event_hooks_count": len(event_hooks),
-            "inline_hooks_count": len(inline_hooks),
-            "workflows_count": len(workflows) if workflows else 0
+            "event_hooks_count": known(len(event_hooks), event_hooks),
+            "inline_hooks_count": known(len(inline_hooks), inline_hooks),
+            "workflows_count": known(len(workflows) if workflows else 0, workflows)
         }
 
         # Summary - Focus on evidence that demonstrates automated account management
@@ -3003,10 +3464,14 @@ class OktaIAMEvidenceFetcher:
         lifecycle_activity = []
         total_creations = len(automated_creations) + len(manual_creations)
         total_deactivations = len(automated_deactivations) + len(manual_deactivations)
-        if total_creations > 0:
+        if unread(creation_events):
+            lifecycle_activity.append("User creations unknown: the System Log read failed")
+        elif total_creations > 0:
             auto_pct = evidence["data"]["user_creation_automation"]["automation_percentage"]
             lifecycle_activity.append(f"{total_creations} user creation(s) ({auto_pct}% automated)")
-        if total_deactivations > 0:
+        if unread(deactivation_events):
+            lifecycle_activity.append("User deactivations unknown: the System Log read failed")
+        elif total_deactivations > 0:
             auto_pct = evidence["data"]["user_deactivation_automation"]["automation_percentage"]
             lifecycle_activity.append(f"{total_deactivations} user deactivation(s) ({auto_pct}% automated)")
         if avg_time_to_deprovision_hours is not None:
@@ -3015,11 +3480,11 @@ class OktaIAMEvidenceFetcher:
         # Build inactive account summary (only if there are inactive accounts)
         inactive_summary = None
         total_inactive = len(never_logged_in) + len(inactive_users_30) + len(inactive_users_60) + len(inactive_users_90)
-        if total_inactive > 0:
+        if total_inactive > 0 or unread(active_users):
             inactive_summary = {
-                "never_logged_in": len(never_logged_in),
-                "inactive_30_plus_days": len(inactive_users_30) + len(inactive_users_60) + len(inactive_users_90),
-                "average_inactive_days": avg_inactive_days if avg_inactive_days > 0 else None
+                "never_logged_in": known(len(never_logged_in), active_users),
+                "inactive_30_plus_days": known(len(inactive_users_30) + len(inactive_users_60) + len(inactive_users_90), active_users),
+                "average_inactive_days": known(avg_inactive_days if avg_inactive_days > 0 else None, active_users)
             }
         
         # Build user lists for summary
@@ -3056,11 +3521,11 @@ class OktaIAMEvidenceFetcher:
         # Focused summary
         evidence["summary"] = {
             "account_management_overview": {
-                "total_users": len(all_users),
+                "total_users": known(len(all_users), all_users),
                 "total_users_details": total_users_list,
                 "active_accounts": total_active_user_accounts,  # Excludes service accounts
-                "active_accounts_including_service": len(active_users),  # Includes all active accounts
-                "service_accounts_count": len(service_accounts),
+                "active_accounts_including_service": known(len(active_users), active_users),  # Includes all active accounts
+                "service_accounts_count": known(len(service_accounts), user_accounts_failed),
                 "active_accounts_details": active_users_list,
                 "account_health_percentage": health_percentage,
                 "note": "Account health shows percentage of active user accounts (excluding service/API-only accounts) with recent login activity (within 30 days). Service accounts are excluded because they use API tokens and don't login."

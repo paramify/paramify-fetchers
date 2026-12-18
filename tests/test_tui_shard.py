@@ -43,7 +43,7 @@ def _collect(*args: str) -> list:
 
 
 def test_the_shards_run_every_test_once_and_keep_snapshots_whole():
-    count = 3  # TUI_SHARDS in .github/workflows/ci.yml
+    count = 3  # TUI_SHARDS_LATEST in .github/workflows/ci.yml
     everything = _collect()
     shards = [_collect("--shard", f"{i}/{count}") for i in range(1, count + 1)]
 

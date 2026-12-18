@@ -1,0 +1,184 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "github_actions_security",
+  "fetcher_version": "0.4.0",
+  "source": "live",
+  "captured_on": "2026-12-05",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "repositories[]",
+      "records": 1,
+      "fields": {
+        "repository": 1,
+        "collected": 1,
+        "visibility": 1,
+        "actions_enabled": 1,
+        "allowed_actions": 1,
+        "selected_actions": 0,
+        "sha_pinning_required": 1,
+        "default_workflow_permissions": 1,
+        "can_approve_pull_request_reviews": 1,
+        "self_hosted_runners": 0,
+        "oidc_subject": 1,
+        "workflows": 1,
+        "workflow_commit_sha": 1
+      }
+    },
+    {
+      "path": "repositories[].workflows[]",
+      "records": 23,
+      "fields": {
+        "file": 23,
+        "parsed": 23,
+        "triggers": 23,
+        "privileged_triggers": 0,
+        "permissions_set": 23,
+        "writes": 15,
+        "oidc": 23,
+        "self_hosted": 23,
+        "runner_labels": 22,
+        "references": 23,
+        "unpinned": 13,
+        "unpinned_owners": 13,
+        "checks_out_pull_request_head": 23,
+        "untrusted_input_in_scripts": 0,
+        "passes_all_secrets": 23
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "collected_at": "2026-12-05T06:02:49Z",
+      "organization": "example-org",
+      "api_url": "https://api.github.com",
+      "plan": null,
+      "repositories_filter": [
+        "example-example"
+      ],
+      "exclude_repositories": null,
+      "include_archived": false,
+      "include_self_hosted_runners": true,
+      "repository_only": true,
+      "rate_limit": {
+        "limit": 15000,
+        "remaining": 14986,
+        "reset": "2026-12-05T06:56:34Z"
+      },
+      "graphql_rate_limit": {
+        "limit": 12500,
+        "remaining": 12438,
+        "reset": "2026-12-05T06:15:46Z"
+      },
+      "partial_failure": false,
+      "api_failures": []
+    },
+    "summary": {
+      "organization_allowed_actions": null,
+      "organization_sha_pinning_required": null,
+      "organization_default_workflow_permissions": null,
+      "organization_workflow_token_can_approve_prs": null,
+      "fork_pr_contributor_approval": null,
+      "repositories_with_actions": 1,
+      "repositories_allowing_all_actions": [
+        "example-example"
+      ],
+      "repositories_without_sha_pinning_required": [
+        "example-example"
+      ],
+      "repositories_with_write_token_default": [
+        "example-example"
+      ],
+      "repositories_token_can_approve_prs": [
+        "example-example"
+      ],
+      "workflows_total": 23,
+      "workflows_unparsed": [],
+      "action_references_unpinned": 59,
+      "workflows_with_unpinned_actions": [
+        "example-example:dast.yml",
+        "example-example:deploy-staging.yaml",
+        "example-example:dev-aks.yaml"
+      ],
+      "workflows_without_permissions_block": [],
+      "workflows_granting_write_all": [],
+      "workflows_on_privileged_triggers": [],
+      "workflows_checking_out_untrusted_pr_code": [],
+      "workflows_with_untrusted_input_in_scripts": [],
+      "workflows_using_oidc": [
+        "example-example:backup-azure-data.yaml",
+        "example-example:bundles-ci.yaml",
+        "example-example:dast.yml"
+      ],
+      "workflows_on_self_hosted_runners": [],
+      "self_hosted_runners_organization": null,
+      "self_hosted_runners_repository": null,
+      "public_repositories_with_self_hosted_runners": null,
+      "runner_groups": null,
+      "runner_groups_open_to_all_repositories": null,
+      "runner_groups_allowing_public_repositories": null,
+      "runner_groups_not_restricted_to_workflows": null,
+      "organization_oidc_subject_claims": null,
+      "repositories_with_custom_oidc_subject": [],
+      "repositories_on_organization_oidc_template": [],
+      "repositories_oidc_subject_without_repository": [],
+      "not_collected": []
+    },
+    "organization": null,
+    "repositories": [
+      {
+        "repository": "example-example",
+        "collected": true,
+        "visibility": "internal",
+        "actions_enabled": true,
+        "allowed_actions": "all",
+        "selected_actions": null,
+        "sha_pinning_required": false,
+        "default_workflow_permissions": "write",
+        "can_approve_pull_request_reviews": true,
+        "self_hosted_runners": null,
+        "oidc_subject": {
+          "use_default": true,
+          "include_claim_keys": null,
+          "use_immutable_subject": true,
+          "effective_claim_keys": [
+            "repo",
+            "context"
+          ]
+        },
+        "workflows": [
+          {
+            "file": "evidence.yaml",
+            "parsed": true,
+            "triggers": [
+              "workflow_call"
+            ],
+            "privileged_triggers": [],
+            "permissions_set": true,
+            "writes": [
+              "id-token"
+            ],
+            "oidc": true,
+            "self_hosted": false,
+            "runner_labels": [
+              "ubuntu-latest"
+            ],
+            "references": 79,
+            "unpinned": [
+              "$/.github/actions/evidence/azure/aks-cluster-configuration/collect",
+              "$/.github/actions/evidence/azure/aks-workload-security/collect",
+              "$/.github/actions/evidence/azure/defender-assessments/collect"
+            ],
+            "unpinned_owners": [
+              "$"
+            ],
+            "checks_out_pull_request_head": false,
+            "untrusted_input_in_scripts": [],
+            "passes_all_secrets": false
+          }
+        ],
+        "workflow_commit_sha": "0000000000000000000000000000000000000001"
+      }
+    ]
+  }
+}

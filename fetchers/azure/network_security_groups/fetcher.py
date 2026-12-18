@@ -26,6 +26,7 @@ from azure_common import (  # noqa: E402
     Collector,
     arm_client_kwargs,
     arm_id_key,
+    bad_read_scope_exit,
     build_payload,
     classify_failure_code,
     coverage_percentage,
@@ -33,6 +34,7 @@ from azure_common import (  # noqa: E402
     failure_reason,
     model_attr,
     provider_registration_status,
+    read_scope_ok,
     report_failure,
     resolve_subscription,
     resource_group_from_id,
@@ -40,7 +42,7 @@ from azure_common import (  # noqa: E402
     vnet_id_of,
     write_evidence,
 )
-from resource_exclusions import ResourceExclusions  # noqa: E402
+from resource_exclusions import ResourceExclusions, taken_out  # noqa: E402
 from scope_exclusions import excluded_item  # noqa: E402
 
 logger = logging.getLogger("azure_network_security_groups")
@@ -664,7 +666,7 @@ def subnet_match(nic: dict, exclusions: ResourceExclusions):
         vnet_id = subnet_id[: len(vnet_id_of(subnet_id))]
         for reason, matched_id in (("virtual_network_matched", vnet_id), ("subnet_matched", subnet_id)):
             pattern = exclusions.match(matched_id) if matched_id else None
-            if pattern:
+            if taken_out(pattern):
                 return pattern, reason, matched_id
     return None
 
@@ -748,6 +750,8 @@ def main() -> int:
     output_dir = Path(os.environ.get("EVIDENCE_DIR", "./evidence"))
     collector = Collector(logger)
 
+    if not read_scope_ok(collector):
+        return bad_read_scope_exit(collector, output_dir, "azure_network_security_groups")
     sub = resolve_subscription(collector)
     subscription_id = sub["subscription_id"]
     cred = collector.guard("azure.identity.DefaultAzureCredential", credential)

@@ -7,6 +7,10 @@ Two read-only issue-report fetchers for Paramify assessments:
 | [VMDR vulnerability findings](vmdr_vulnerability_findings/README.md) | VULNERABILITY | Host detections joined to KnowledgeBase and mandatory QVS/CISA enrichment |
 | [STIG compliance report](stig_compliance_report/README.md) | CONFIGURATION | Every evaluated posture for each selected STIG policy, including passes, failures, errors, and exceptions |
 
+This page covers those two CSV reports. The WAS findings report,
+[`qualys_was_findings`](was_findings/README.md), writes the Search Findings
+API's own JSON and is documented in its README.
+
 These fetchers collect existing results. They do not launch scans, change policies,
 manage exceptions, or contact Paramify. Uploading uses the existing
 [`paramify issues upload` workflow](../../docs/pipelines_guide.md).
@@ -53,8 +57,12 @@ automatically search for or load `.env` files.
 ## Setup
 
 1. Copy [the example manifest](../../examples/qualys_reports.yaml) and set your
-   API origin and numeric STIG policy IDs. Optionally restrict VMDR with
-   `host_ids` and/or `asset_group_ids` (their intersection when both are set).
+   API origin and numeric STIG policy IDs. Optionally restrict both reports
+   with `host_ids`, `asset_group_ids`, `include_tags` and `exclude_tags`;
+   a host must pass every limit that is set. They are Qualys platform
+   settings, so the evidence fetchers apply the same limits. The example sets
+   them to `""` on its `qualys_was_findings` entry, which reads web apps and
+   fails when a host limit is set.
 2. Export the credentials or configure your normal manifest secret provider.
 3. Collect locally:
 

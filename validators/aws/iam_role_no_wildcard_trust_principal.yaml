@@ -1,0 +1,21 @@
+key: iam_role_no_wildcard_trust_principal
+name: IAM Role Trust Admits No Wildcard Principal
+type: AUTOMATED
+role: configuration
+statement: >-
+  No statement in the role's trust policy names "*" as a principal, as a bare string or inside
+  a principal object, so the role cannot be assumed by any arbitrary AWS account. Asserts the
+  absence of a wildcard principal only: it does not assert WHICH accounts are trusted, nor that
+  a named principal is still one you intend to trust.
+  Correctly fails when a trust statement is opened to "*".
+
+# Counts violations; iam_role_trust_principal_present is its integrity partner.
+regex: '"Principal":\s*(?:"\*"|\{[^}]*"\*")'
+rules_summary: MATCH_COUNT EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-IAM-ROLE-DETAIL

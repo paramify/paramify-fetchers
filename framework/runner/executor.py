@@ -16,6 +16,7 @@ The runner's contract with a fetcher:
   pass no category secrets, config or passthrough env
 """
 
+import dataclasses
 import json
 import os
 import secrets
@@ -28,7 +29,6 @@ import threading
 import time
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import contextmanager
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import (
     Callable,
@@ -45,6 +45,7 @@ from typing import (
 )
 
 from framework import patterns
+from framework.clock import utc_now
 from framework.contract import (
     ConfigField,
     Fetcher,
@@ -67,10 +68,13 @@ from framework.secret_resolver import (
     SecretResolutionError,
     UnsetSecretError,
     env_var_name,
+    is_credential_env_name,
     is_env_ref_attempt,
     is_partial_env_ref,
+    is_sensitive_env_name,
     resolve,
 )
+from framework.targets import resolved_target
 
 _INHERITED_ENV_VARS = ("PATH", "HOME", "LANG", "LC_ALL", "LC_CTYPE", "USER", "TZ")
 
@@ -219,43 +223,6 @@ def _read_status_file(path: Path, secret_values) -> Tuple[Optional[str], Optiona
     return error, code
 
 
-# passthrough_env mixes credential material (AWS_SECRET_ACCESS_KEY,
-# AWS_SESSION_TOKEN, …) with non-sensitive identity/region selectors (AWS_PROFILE,
-# AWS_DEFAULT_REGION, AWS_ROLE_ARN, …) and path/endpoint vars (…_FILE, …_URI). We
-# mask the credential ones out of captured output, but NOT the selectors/paths —
-# region/profile/ARN are legitimate evidence content and masking them would
-# corrupt the evidence.
-_SENSITIVE_NAME_PARTS = ("SECRET", "TOKEN", "PASSWORD", "PASSWD", "CREDENTIAL", "PRIVATE_KEY")
-
-
-def _is_sensitive_env_name(name: str) -> bool:
-    """Heuristic: does this env var NAME denote credential material (vs. an
-    identity/region selector or a file/endpoint path)?"""
-    up = name.upper()
-    if up.endswith("_FILE") or up.endswith("_URI"):
-        return False
-    return any(part in up for part in _SENSITIVE_NAME_PARTS)
-
-
-# Config references only: broader than _is_sensitive_env_name, which drives output masking and must leave
-# selectors such as AWS_ACCESS_KEY_ID unmasked, while a config value never needs to read a key.
-_CREDENTIAL_NAME_WORDS = {"KEY", "KEYS", "APIKEY", "PAT", "PASS", "PWD", "SAS"}
-
-
-def is_credential_env_name(name: str) -> bool:
-    """Does this env var NAME look like it holds a credential, for a config ${env:} reference to be refused?"""
-    up = name.upper()
-    if _is_sensitive_env_name(up):
-        return True
-    if up.endswith("_FILE") or up.endswith("_URI"):
-        return False
-    return bool(_CREDENTIAL_NAME_WORDS & set(up.split("_"))) or "CONNECTION_STRING" in up
-
-
-def _utc_now() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
 def _coerce_env(value) -> str:
     """Serialize a config value for an env var. Booleans become lowercase
     'true'/'false' (what shell scripts compare against), everything else str()."""
@@ -275,6 +242,7 @@ class MergedConfig(NamedTuple):
     unset: List[Tuple[str, str]]    # (field, VAR) for every reference whose variable was unset or empty
     errors: Dict[str, str]          # per field: a reference the runner refuses
     referenced: Dict[str, str]      # per value read from a reference: the reference as written
+    no_patterns: Dict[str, Tuple[str, str]]  # per referenced pattern list with no patterns: (VAR, its held_state)
 
 
 def secret_env_vars(fetchers: Iterable[Fetcher], platform_specs: Iterable[PlatformSpec],
@@ -306,8 +274,10 @@ def merged_config(
     field, a malformed one, one that is only part of the value, and one reading a
     variable whose name looks like a credential's or that holds a secret (this
     fetcher's, or any in `secret_vars`, see secret_env_vars), which is never resolved.
-    A patterns field's value is checked against the prefixes it declares and takes no reference at all;
-    any other field refuses a list or a map.
+    A patterns field's value is checked against the prefixes it declares. It may be one whole ${env:VAR}
+    reference holding the patterns comma-separated, checked the same way once read. A variable that is unset, empty,
+    only separators or `none` means no patterns, never the next value down: the value is then "", as an empty list
+    would be, and no_patterns records which (see patterns.held_state). Any other field refuses a list or a map.
     Only this fetcher's fields and the issue-report keys the manifest
     carries undeclared are resolved; any other key (a sibling fetcher's, or a
     stale one) passes through as written. Extracted from _apply_config so callers that need a resolved value
@@ -329,6 +299,7 @@ def merged_config(
     unset: List[Tuple[str, str]] = []
     errors: Dict[str, str] = {}
     referenced: Dict[str, str] = {}
+    no_patterns: Dict[str, Tuple[str, str]] = {}
     for name in dict.fromkeys([*schema, *platform_values, *entry.config]):
         fdef = schema.get(name) or ConfigField(name=name)
         resolved = name in schema or name in UNDECLARED_KEYS
@@ -339,10 +310,27 @@ def merged_config(
                 continue
             var = env_var_name(value)
             if resolved and fdef.type == patterns.TYPE:
-                # Written in the manifest only: a ${env:} reference is refused, never resolved.
-                problems = patterns.problems(value, fdef.prefixes, fdef.bare, fdef.globs)
-                if problems:
-                    errors[name] = f"config '{name}': " + "; ".join(problems)
+                if var and (var in secret_vars or is_credential_env_name(var)):
+                    errors[name] = (f"config '{name}' reads ${{env:{var}}}, which holds a secret; "
+                                    f"config references can't read secrets")
+                elif var:
+                    # Unset, empty or none is no patterns, as an empty list is; an entry's own still replaces the
+                    # platform's. The notes say which, so it is never silent.
+                    held = patterns.read(var, environ)
+                    state = patterns.held_state(held)
+                    if state != "patterns":
+                        referenced[name], value = value, ""
+                        no_patterns[name] = (var, state)
+                    else:
+                        referenced[name], value = value, held
+                        # Checked pattern by pattern, so a reference inside the variable is refused, never read.
+                        found = patterns.check(patterns.parse(held)[0], fdef.prefixes, fdef.bare, fdef.globs)
+                        if found:
+                            errors[name] = f"config '{name}' from ${{env:{var}}}: " + "; ".join(found)
+                else:
+                    found = patterns.problems(value, fdef.prefixes, fdef.bare, fdef.globs)
+                    if found:
+                        errors[name] = f"config '{name}': " + "; ".join(found)
             elif resolved and isinstance(value, (list, dict)):
                 given = "list" if isinstance(value, list) else "map"
                 where = {"entry": f"{fetcher.name}.config", "platform": f"platforms.{fetcher.category}.config",
@@ -369,21 +357,29 @@ def merged_config(
                         errors[name] = f"config '{name}': {e}"
             values[name], sources[name] = value, source
             break
-    return MergedConfig(schema, values, sources, unset, errors, referenced)
+    return MergedConfig(schema, values, sources, unset, errors, referenced, no_patterns)
 
 
 def config_patterns(merged: MergedConfig) -> Optional[Dict[str, List[dict]]]:
-    """Each pattern list the fetcher receives, item by item with its reason and the layer that set it ("entry",
-    "platform" or "default"), for `metadata.config_patterns`. None when it receives no pattern, so that envelope
-    stays as it was."""
+    """Each pattern list the fetcher receives, item by item with its reason and where it was set ("entry",
+    "platform" or "default", or "env" for one read from a ${env:} reference), for `metadata.config_patterns`. None
+    when it receives no pattern, so that envelope stays as it was."""
     out: Dict[str, List[dict]] = {}
     for name, fdef in merged.schema.items():
         if fdef.type != patterns.TYPE or not fdef.env or name in merged.errors or name not in merged.values:
             continue
-        source = merged.sources[name]
+        source = "env" if name in merged.referenced else merged.sources[name]
         items = patterns.parse(merged.values[name])[0]
         if items:
             out[name] = [{"pattern": i.pattern, "reason": i.reason, "source": source} for i in items]
+    return out or None
+
+
+def config_patterns_unread(merged: MergedConfig) -> Optional[Dict[str, str]]:
+    """Each pattern list the fetcher receives empty because its ${env:} reference holds no patterns, with what the
+    variable held ("unset", "empty" or "none", see patterns.held_state), for `metadata.config_patterns_unread`. None
+    when there is none, so that envelope stays as it was."""
+    out = {name: state for name, (_, state) in merged.no_patterns.items() if merged.schema[name].env}
     return out or None
 
 
@@ -424,13 +420,15 @@ def _apply_config(
         value = merged.values[name]
         env[fdef.env] = patterns.to_env(value) if fdef.type == patterns.TYPE else _coerce_env(value)
     # A value read from a reference is masked out of captured output like a secret; the evidence is the fetcher's own.
+    # A pattern list isn't: its patterns go into metadata.config_patterns as they would from the manifest.
     if secret_sink is not None:
-        secret_sink.update(str(merged.values[name]) for name in merged.referenced)
+        secret_sink.update(str(merged.values[name]) for name in merged.referenced
+                           if merged.schema.get(name) is None or merged.schema[name].type != patterns.TYPE)
 
     passthrough = set(platform_spec.passthrough_env if platform_spec else [])
     if platform_cfg:
         passthrough.update(platform_cfg.passthrough_env)
-    # A pattern list comes from the manifest only, never from the shell.
+    # A pattern list comes from the manifest, or the variable a reference there names, never from a passthrough.
     passthrough -= {fdef.env for fdef in merged.schema.values() if fdef.type == patterns.TYPE and fdef.env}
     for var in passthrough:
         if var in os.environ:
@@ -439,7 +437,7 @@ def _apply_config(
             # Ambient creds (AWS_SECRET_ACCESS_KEY / AWS_SESSION_TOKEN, …) are
             # injected verbatim like declared secrets, so mask them out of
             # captured output too; identity/region/path selectors are not masked.
-            if secret_sink is not None and _is_sensitive_env_name(var):
+            if secret_sink is not None and is_sensitive_env_name(var):
                 secret_sink.add(value)
 
 
@@ -749,6 +747,7 @@ def _invoke(
     entry_key: Optional[str] = None,
     patterns_meta: Optional[Dict[str, List[dict]]] = None,
     running: Optional[_Running] = None,
+    patterns_unread: Optional[Dict[str, str]] = None,
 ) -> InvocationResult:
     """Run one fetcher invocation.
 
@@ -770,7 +769,7 @@ def _invoke(
     else:
         raise RuntimeError(f"Unknown runtime: {fetcher.runtime_type}")
 
-    started_at = _utc_now()
+    started_at = utc_now()
     start = time.monotonic()
 
     before = {p.name for p in output_dir.iterdir()} if output_dir.exists() else set()
@@ -854,7 +853,7 @@ def _invoke(
         stderr += f"\nrunner: killed — exceeded timeout of {timeout}s"
 
     duration = time.monotonic() - start
-    completed_at = _utc_now()
+    completed_at = utc_now()
 
     after = {p.name for p in output_dir.iterdir()} if output_dir.exists() else set()
     # Reported relative to the run dir, so every consumer — _run_metadata.json,
@@ -880,6 +879,7 @@ def _invoke(
         error_code=error_code,
         entry_key=entry_key,
         config_patterns=patterns_meta,
+        config_patterns_unread=patterns_unread,
     )
     _fail_for_clobber(result, [f"{rel}/{name}" if rel else name for name in overwritten], clobber)
     return result
@@ -927,17 +927,23 @@ def _emit_notes(
 
 
 def _emit_config_notes(merged: MergedConfig, on_note: Optional[Callable[[str], None]]) -> None:
-    """Say which config ${env:} references were unset and what applied instead."""
-    if on_note is None or not merged.unset:
+    """Say which config ${env:} references were unset and what applied instead, and which pattern lists hold no
+    patterns because their reference's variable is unset, empty or none."""
+    if on_note is None:
+        return
+    for name, (var, state) in merged.no_patterns.items():
+        on_note(f"{name}: {patterns.no_patterns(var, state)}.")
+    unset = [(name, var) for name, var in merged.unset if name not in merged.errors]
+    if not unset:
         return
     refs: Dict[str, List[str]] = {}
-    for name, var in merged.unset:
+    for name, var in unset:
         refs.setdefault(name, []).append(f"${{env:{var}}}")
     applied = {"platform": "the platform value", "default": "the default"}
     fields = "; ".join(f"{name} ({', '.join(r)}) uses {applied.get(merged.sources.get(name, ''), 'no value')}"
                        for name, r in refs.items())
-    plural = "s" if len(merged.unset) > 1 else ""
-    on_note(f"{len(merged.unset)} config reference{plural} unset: {fields}.")
+    plural = "s" if len(unset) > 1 else ""
+    on_note(f"{len(unset)} config reference{plural} unset: {fields}.")
 
 
 def run_entry(
@@ -988,6 +994,7 @@ def run_entry(
     merged = merged_config(fetcher, platform_spec, platform_cfg, entry, secret_vars)
     _emit_config_notes(merged, on_note)
     patterns_meta = config_patterns(merged)
+    patterns_unread = config_patterns_unread(merged)
 
     if not fetcher.supports_targets:
         secrets_seen: set = set()
@@ -997,7 +1004,7 @@ def run_entry(
         _emit_notes(notes, on_note)
         return [_invoke(fetcher, env, None, inv_dir, on_line, secrets_seen, output_dir,
                         inputs_index, entry_key=entry_key, patterns_meta=patterns_meta,
-                        running=running)]
+                        running=running, patterns_unread=patterns_unread)]
 
     if not entry.targets:
         # No targets[] given. If every target field is optional, run once with the
@@ -1014,11 +1021,27 @@ def run_entry(
                          secrets_seen, notes, merged=merged)
         _emit_notes(notes, on_note)
         return [_invoke(fetcher, env, None, inv_dir, on_line, secrets_seen, output_dir,
-                        entry_key=entry_key, patterns_meta=patterns_meta, running=running)]
+                        entry_key=entry_key, patterns_meta=patterns_meta, running=running,
+                        patterns_unread=patterns_unread)]
+
+    # Each target's ${env:} field values are read here, once; one that can't be read fails that target alone.
+    target_secret_vars = secret_env_vars([fetcher], [platform_spec] if platform_spec else [], [entry]) | secret_vars
+    unread: Dict[int, str] = {}
+    targets: List[TargetInstance] = []
+    for written in entry.targets:
+        target, problems = resolved_target(fetcher, written, target_secret_vars)
+        if problems:
+            target = written
+            unread[id(target)] = "; ".join(problems)
+        targets.append(target)
+    entry = dataclasses.replace(entry, targets=targets)
 
     def setup(target: TargetInstance, env_dir: Path):
         """The env and seen secrets for one target, or the failed result if it cannot be set up."""
         secrets_seen: set = set()
+        if id(target) in unread:
+            reason = f"runner: failed to set up target invocation: {fetcher.name}: target {unread[id(target)]}"
+            return _not_started(fetcher, target, entry_key, reason, "runner_setup_failed"), None
         try:
             notes: List[Tuple[str, str]] = []
             shadowed: List[Tuple[str, str]] = []
@@ -1036,7 +1059,7 @@ def run_entry(
 
     if entry.concurrency > 1 and len(entry.targets) > 1:
         return _run_concurrently(fetcher, entry, output_dir, inv_dir, setup, on_line,
-                                 entry_key, patterns_meta, running)
+                                 entry_key, patterns_meta, running, patterns_unread)
 
     results = []
     for target in entry.targets:
@@ -1045,14 +1068,15 @@ def run_entry(
             results.append(env)
             continue
         results.append(_invoke(fetcher, env, target, inv_dir, on_line, secrets_seen, output_dir,
-                               entry_key=entry_key, patterns_meta=patterns_meta, running=running))
+                               entry_key=entry_key, patterns_meta=patterns_meta, running=running,
+                               patterns_unread=patterns_unread))
     return results
 
 
 def _not_started(fetcher: Fetcher, target: Optional[TargetInstance], entry_key: Optional[str],
                  reason: str, error_code: str) -> InvocationResult:
     """The failed result of an invocation the runner never started."""
-    now = _utc_now()
+    now = utc_now()
     return InvocationResult(
         fetcher_name=fetcher.name,
         fetcher_version=fetcher.version,
@@ -1075,7 +1099,8 @@ def _target_label(target: TargetInstance) -> str:
 
 
 def _run_concurrently(fetcher, entry, output_dir, inv_dir, setup, on_line,
-                      entry_key, patterns_meta, parent: Optional[_Running] = None) -> List[InvocationResult]:
+                      entry_key, patterns_meta, parent: Optional[_Running] = None,
+                      patterns_unread: Optional[Dict[str, str]] = None) -> List[InvocationResult]:
     """Run an entry's targets up to entry.concurrency at a time.
 
     Every target is set up first, in target order and on this thread, so notes
@@ -1108,7 +1133,8 @@ def _run_concurrently(fetcher, entry, output_dir, inv_dir, setup, on_line,
 
     def work(target, env, secrets_seen, stage):
         return _invoke(fetcher, env, target, stage, line_sink(target), secrets_seen, stage,
-                       entry_key=entry_key, patterns_meta=patterns_meta, running=running)
+                       entry_key=entry_key, patterns_meta=patterns_meta, running=running,
+                       patterns_unread=patterns_unread)
 
     results: List[InvocationResult] = []
     try:

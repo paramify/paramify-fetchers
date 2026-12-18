@@ -1,0 +1,20 @@
+key: iam_role_trust_principal_present
+name: IAM Role Trust Principal Present
+type: AUTOMATED
+role: integrity
+statement: >-
+  The collected trust policy carries a Principal key, so who may assume the role was readable.
+  Asserts the field exists, not who it names; it is the mandatory partner for
+  iam_role_no_wildcard_trust_principal, whose zero-violation pass condition would otherwise be
+  met by a payload with no trust policy in it at all.
+  Correctly fails when the trust policy is absent, empty or restructured.
+
+regex: '"Principal":\s*'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-IAM-ROLE-DETAIL

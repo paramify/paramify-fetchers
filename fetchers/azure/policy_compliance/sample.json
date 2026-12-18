@@ -1,0 +1,288 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "azure_policy_compliance",
+  "fetcher_version": "0.5.0",
+  "source": "live",
+  "captured_on": "2026-12-05",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.assignment_compliance[]",
+      "records": 5,
+      "fields": {
+        "compliance_percentage": 5,
+        "compliant_resources": 5,
+        "is_compliant": 5,
+        "is_initiative": 5,
+        "member_policy_count": 5,
+        "non_compliant_member_policies": 3,
+        "non_compliant_policies": 5,
+        "non_compliant_resources": 5,
+        "policy_assignment_id": 5,
+        "policy_assignment_name": 5,
+        "policy_set_definition_id": 3,
+        "resource_details": 5
+      }
+    },
+    {
+      "path": "results.assignment_compliance[].non_compliant_member_policies[]",
+      "records": 57,
+      "fields": {
+        "effect": 57,
+        "non_compliant_resources": 57,
+        "policy_definition_id": 57,
+        "policy_definition_name": 57,
+        "policy_definition_reference_id": 56
+      }
+    },
+    {
+      "path": "results.non_compliance_recurrence[]",
+      "records": 31,
+      "fields": {
+        "compliant_evaluations": 31,
+        "first_non_compliant_at": 31,
+        "last_non_compliant_at": 31,
+        "latest_compliance_state": 31,
+        "non_compliant_episodes": 31,
+        "non_compliant_evaluations": 31,
+        "policy_assignment_id": 31,
+        "policy_definition_id": 31,
+        "policy_definition_reference_id": 30,
+        "recurring": 31,
+        "resource_id": 31,
+        "times_fell_non_compliant": 31
+      }
+    },
+    {
+      "path": "results.non_compliant_states[]",
+      "records": 200,
+      "fields": {
+        "compliance_state": 200,
+        "evaluation_details": 190,
+        "evaluation_details_reason": 0,
+        "evaluation_details_status": 200,
+        "policy_assignment_id": 200,
+        "policy_assignment_name": 200,
+        "policy_assignment_scope": 200,
+        "policy_definition_action": 200,
+        "policy_definition_id": 200,
+        "policy_definition_name": 200,
+        "policy_definition_reference_id": 199,
+        "policy_set_definition_id": 199,
+        "policy_set_definition_name": 199,
+        "resource_group": 180,
+        "resource_id": 200,
+        "resource_location": 180,
+        "resource_type": 200,
+        "timestamp": 200
+      }
+    },
+    {
+      "path": "results.non_compliant_states[].evaluation_details.evaluated_expressions[]",
+      "records": 614,
+      "fields": {
+        "actual_value": 553,
+        "expression": 614,
+        "expression_kind": 614,
+        "operator": 614,
+        "path": 310,
+        "result": 614,
+        "target_value": 613,
+        "value_truncated": 614
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "datetime": "2026-12-05T06:00:46Z",
+      "environment": "staging",
+      "partial_failure": false,
+      "subscription_id": "00000000-0000-4000-8000-111111111111",
+      "subscription_source": "target"
+    },
+    "results": {
+      "assignment_compliance": [
+        {
+          "compliance_percentage": 26,
+          "compliant_resources": 19,
+          "is_compliant": false,
+          "is_initiative": true,
+          "member_policy_count": 62,
+          "non_compliant_member_policies": [
+            {
+              "effect": "audit",
+              "non_compliant_resources": 17,
+              "policy_definition_id": "/providers/microsoft.authorization/policydefinitions/00000000-0000-4000-8000-222222222222",
+              "policy_definition_name": "00000000-0000-4000-8000-222222222222",
+              "policy_definition_reference_id": "00000000-0000-4000-8000-222222222222"
+            }
+          ],
+          "non_compliant_policies": 33,
+          "non_compliant_resources": 52,
+          "policy_assignment_id": "/subscriptions/00000000-0000-4000-8000-111111111111/providers/microsoft.authorization/policyassignments/fedramp-moderate",
+          "policy_assignment_name": "fedramp-moderate",
+          "policy_set_definition_id": "/providers/Microsoft.Authorization/policySetDefinitions/00000000-0000-4000-8000-333333333333",
+          "resource_details": {
+            "compliant": 19,
+            "noncompliant": 52
+          }
+        }
+      ],
+      "evaluation_details_resource_limit": 100,
+      "evaluation_window": {
+        "from": "2026-12-04 05:59:51Z",
+        "to": "2026-12-05 05:59:51Z"
+      },
+      "excluded": [],
+      "non_compliance_recurrence": [
+        {
+          "compliant_evaluations": 15,
+          "first_non_compliant_at": "2026-11-05T15:51:36Z",
+          "last_non_compliant_at": "2026-11-24T13:55:18Z",
+          "latest_compliance_state": "Compliant",
+          "non_compliant_episodes": 3,
+          "non_compliant_evaluations": 18,
+          "policy_assignment_id": "/subscriptions/00000000-0000-4000-8000-111111111111/providers/microsoft.authorization/policyassignments/securitycenterbuiltin",
+          "policy_definition_id": "/providers/microsoft.authorization/policydefinitions/00000000-0000-4000-8000-444444444444",
+          "policy_definition_reference_id": "serversecretfindingsmonitoring",
+          "recurring": true,
+          "resource_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourcegroups/staging-example-hub/providers/microsoft.compute/virtualmachines/jumpboxlinuxvm",
+          "times_fell_non_compliant": 2
+        }
+      ],
+      "non_compliant_states": [
+        {
+          "compliance_state": "NonCompliant",
+          "evaluation_details": {
+            "evaluated_expressions": [
+              {
+                "actual_value": "Microsoft.Storage/storageAccounts",
+                "expression": "type",
+                "expression_kind": "Field",
+                "operator": "Equals",
+                "path": "type",
+                "result": "True",
+                "target_value": "Microsoft.Storage/storageAccounts",
+                "value_truncated": false
+              }
+            ],
+            "evaluated_expressions_truncated": false,
+            "if_not_exists_resource_id": null,
+            "if_not_exists_total_resources": null
+          },
+          "evaluation_details_reason": null,
+          "evaluation_details_status": "collected",
+          "policy_assignment_id": "/subscriptions/00000000-0000-4000-8000-111111111111/providers/microsoft.authorization/policyassignments/fedramp-moderate",
+          "policy_assignment_name": "fedramp-moderate",
+          "policy_assignment_scope": "/subscriptions/00000000-0000-4000-8000-111111111111",
+          "policy_definition_action": "audit",
+          "policy_definition_id": "/providers/microsoft.authorization/policydefinitions/00000000-0000-4000-8000-555555555555",
+          "policy_definition_name": "00000000-0000-4000-8000-555555555555",
+          "policy_definition_reference_id": "00000000-0000-4000-8000-555555555555",
+          "policy_set_definition_id": "/providers/Microsoft.Authorization/policySetDefinitions/00000000-0000-4000-8000-333333333333",
+          "policy_set_definition_name": "00000000-0000-4000-8000-333333333333",
+          "resource_group": "example-tfstate-staging",
+          "resource_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourcegroups/example-tfstate-staging/providers/microsoft.storage/storageaccounts/example",
+          "resource_location": "usgovvirginia",
+          "resource_type": "Microsoft.Storage/storageAccounts",
+          "timestamp": "2026-12-04T13:47:54Z"
+        }
+      ],
+      "non_compliant_states_limit": 1000,
+      "policy_states_resource": "latest",
+      "provider_registration_status": "registered",
+      "recurrence_pair_limit": 100,
+      "recurrence_window": {
+        "days": 30,
+        "from": "2026-11-05T06:00:20Z",
+        "to": "2026-12-05T06:00:20Z"
+      },
+      "remediation_deployment_limit": 1000,
+      "remediation_deployments": [],
+      "remediation_tasks": [],
+      "subscription_compliance": {
+        "non_compliant_policies": 3,
+        "non_compliant_resources": 55,
+        "policy_details": {
+          "compliant": 2,
+          "noncompliant": 3
+        },
+        "policy_group_details": {
+          "compliant": 21,
+          "noncompliant": 48
+        },
+        "query_results_uri": "https://management.usgovcloudapi.net/subscriptions/00000000-0000-4000-8000-111111111111/providers/Microsoft.PolicyInsights/policyStates/latest/queryResults?api-version=2019-10-01&$from=2026-12-04 05:59:51Z&$to=2026-12-05 05:59:51Z",
+        "resource_details": {
+          "compliant": 281,
+          "noncompliant": 55
+        }
+      }
+    },
+    "summary": {
+      "assignments_evaluated": 5,
+      "compliant_assignments": 2,
+      "compliant_resources": 281,
+      "evaluation_details_eligible_resources": 54,
+      "evaluation_details_not_authorized_resources": 0,
+      "evaluation_details_resources_queried": 54,
+      "evaluation_details_truncated": false,
+      "excluded_policy_assignments": 0,
+      "excluded_policy_states": 0,
+      "excluded_remediation_deployments": 0,
+      "excluded_remediation_tasks": 0,
+      "history_collected": true,
+      "history_intermittently_non_compliant_pairs": 31,
+      "history_non_compliant_pairs": 271,
+      "history_persistently_non_compliant_pairs": 240,
+      "history_truncated": false,
+      "in_scope_policy_assignments": 5,
+      "in_scope_policy_states": 200,
+      "in_scope_remediation_deployments": 0,
+      "in_scope_remediation_tasks": 0,
+      "in_scope_states_status": null,
+      "listed_distinct_non_compliant_resources": 55,
+      "listed_non_compliant_states": 200,
+      "max_non_compliant_episodes": 3,
+      "non_compliant_assignments": 3,
+      "non_compliant_policies": 3,
+      "non_compliant_resources": 55,
+      "non_compliant_states_by_evaluation_details_status": {
+        "collected": 190,
+        "unsupported_scope": 10
+      },
+      "non_compliant_states_truncated": false,
+      "non_compliant_states_with_evaluation_details": 190,
+      "policies_by_compliance_state": {
+        "compliant": 2,
+        "noncompliant": 3
+      },
+      "provider_registration_status": "registered",
+      "recurrence_pairs_read": 31,
+      "recurrence_pairs_truncated": false,
+      "recurrence_window_days": 30,
+      "recurring_non_compliant_pairs": 1,
+      "remediated_resources_compliance_unknown": 0,
+      "remediated_resources_listed": 0,
+      "remediated_resources_not_yet_reevaluated": 0,
+      "remediated_resources_now_compliant": 0,
+      "remediated_resources_now_non_compliant": 0,
+      "remediation_deployments_by_status": {},
+      "remediation_deployments_listed": 0,
+      "remediation_deployments_truncated": false,
+      "remediation_failed_deployments": 0,
+      "remediation_successful_deployments": 0,
+      "remediation_tasks": 0,
+      "remediation_tasks_by_provisioning_state": {},
+      "resource_compliance_percentage": 83,
+      "resource_exclusion_patterns": [],
+      "resource_exclusion_patterns_unmatched": [],
+      "resources_by_compliance_state": {
+        "compliant": 281,
+        "noncompliant": 55
+      },
+      "resources_evaluated": 336,
+      "succeeded_remediations_now_non_compliant": 0
+    }
+  }
+}

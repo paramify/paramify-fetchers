@@ -38,6 +38,7 @@ from azure_common import (  # noqa: E402
     REGISTRATION_UNKNOWN,
     Collector,
     arm_client_kwargs,
+    bad_read_scope_exit,
     basename,
     build_payload,
     classify_failure_code,
@@ -46,13 +47,14 @@ from azure_common import (  # noqa: E402
     failure_reason,
     model_attr,
     provider_registration_status,
+    read_scope_ok,
     report_failure,
     resolve_subscription,
     resource_group_from_id,
     sanitize_for_filename,
     write_evidence,
 )
-from resource_exclusions import ResourceExclusions  # noqa: E402
+from resource_exclusions import ResourceExclusions, taken_out  # noqa: E402
 from scope_exclusions import excluded_item  # noqa: E402
 
 logger = logging.getLogger("azure_rbac_role_assignments")
@@ -488,7 +490,7 @@ def split_by_scope(records: list[dict], kind: str, exclusions: ResourceExclusion
         below = record.get("scope_level") in (SCOPE_RESOURCE_GROUP, SCOPE_RESOURCE)
         pattern = exclusions.match(record.get("scope")) if exclusions and below else None
         if pattern is not None and (record.get("scope") or "").lower() in keep:
-            record["kept_by_identity_rule"] = pattern
+            record["kept_by_identity_rule"] = pattern if taken_out(pattern) else None
             pattern = None
         if pattern is None:
             kept.append(record)
@@ -895,6 +897,8 @@ def main() -> int:
     exclusions = ResourceExclusions.from_env()
     exclusions.record_invalid(collector)
 
+    if not read_scope_ok(collector):
+        return bad_read_scope_exit(collector, output_dir, "azure_rbac_role_assignments")
     sub = resolve_subscription(collector)
     subscription_id = sub["subscription_id"]
     cred = collector.guard("azure.identity.DefaultAzureCredential", credential)

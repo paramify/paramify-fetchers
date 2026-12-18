@@ -57,7 +57,7 @@ evidence_set:
   reference_id: EVD-OCI-BLOCK-VOLUME-ENCRYPTION
   name: Volume Encryption Keys and In-Transit Encryption
   instructions: |
-    Script: oci/block_volume_encryption/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/oci/block_volume_encryption/fetcher.py
 
     Access: inspect and read all-resources in the compartments in scope.
 

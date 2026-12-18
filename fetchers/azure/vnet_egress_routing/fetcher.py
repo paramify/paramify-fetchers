@@ -19,6 +19,7 @@ from azure_common import (  # noqa: E402
     Collector,
     arm_client_kwargs,
     arm_id_key,
+    bad_read_scope_exit,
     basename,
     build_payload,
     classify_failure_code,
@@ -27,6 +28,7 @@ from azure_common import (  # noqa: E402
     failure_reason,
     model_attr,
     provider_registration_status,
+    read_scope_ok,
     report_failure,
     resolve_subscription,
     resource_group_from_id,
@@ -35,7 +37,7 @@ from azure_common import (  # noqa: E402
     write_evidence,
 )
 from azure_rest import int_config, target_subscription_scope  # noqa: E402
-from resource_exclusions import ResourceExclusions  # noqa: E402
+from resource_exclusions import ResourceExclusions, taken_out  # noqa: E402
 from scope_exclusions import excluded_item  # noqa: E402
 
 logger = logging.getLogger("azure_vnet_egress_routing")
@@ -686,7 +688,8 @@ def split_network_interfaces(nics: list[dict], exclusions: ResourceExclusions) -
     kept, excluded = exclusions.split(nics, "network_interface")
     in_scope = []
     for nic in kept:
-        matches = [(pattern, s) for s in nic["subnet_ids"] if exclusions and (pattern := exclusions.match(s))]
+        matches = [(pattern, s) for s in nic["subnet_ids"]
+                   if exclusions and taken_out(pattern := exclusions.match(s))]
         if not matches:
             in_scope.append(nic)
             continue
@@ -878,11 +881,12 @@ def main() -> int:
     )
     logging.getLogger("azure").setLevel(logging.WARNING)
     load_dotenv()
-    target_subscription_scope()
 
     output_dir = Path(os.environ.get("EVIDENCE_DIR", "./evidence"))
     collector = Collector(logger)
 
+    if not read_scope_ok(collector):
+        return bad_read_scope_exit(collector, output_dir, "azure_vnet_egress_routing")
     sub = resolve_subscription(collector)
     subscription_id = sub["subscription_id"]
     cred = collector.guard("azure.identity.DefaultAzureCredential", credential)

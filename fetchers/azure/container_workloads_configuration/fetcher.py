@@ -15,6 +15,7 @@ from azure_common import (  # noqa: E402
     REGISTRATION_UNKNOWN,
     Collector,
     arm_client_kwargs,
+    bad_read_scope_exit,
     basename,
     build_payload,
     classify_failure_code,
@@ -24,6 +25,7 @@ from azure_common import (  # noqa: E402
     model_attr,
     monitor_client,
     provider_registration_status,
+    read_scope_ok,
     report_failure,
     resolve_subscription,
     resource_group_from_id,
@@ -31,7 +33,7 @@ from azure_common import (  # noqa: E402
     write_evidence,
 )
 from diagnostics import audit_logging_summary  # noqa: E402
-from resource_exclusions import ResourceExclusions  # noqa: E402
+from resource_exclusions import ResourceExclusions, taken_out  # noqa: E402
 from scope_exclusions import excluded_item  # noqa: E402
 
 logger = logging.getLogger("azure_container_workloads_configuration")
@@ -488,7 +490,7 @@ def collect(subscription_id, cred, collector: Collector, exclusions: ResourceExc
     environments, apps, jobs, groups = environments or [], apps or [], jobs or [], groups or []
     all_environments = environments
     environments, out = exclusions.split(environments, "environment")
-    excluded_envs = {e["id"].lower(): e for e in out if e["id"]}
+    excluded_envs = {e["id"].lower(): e for e in out if e["id"] and taken_out(e)}
     apps, out_apps = split_workloads(apps, "container_app", excluded_envs, exclusions)
     jobs, out_jobs = split_workloads(jobs, "job", excluded_envs, exclusions)
     groups, out_groups = exclusions.split(groups, "container_group")
@@ -551,6 +553,8 @@ def main() -> int:
     output_dir = Path(os.environ.get("EVIDENCE_DIR", "./evidence"))
     collector = Collector(logger)
 
+    if not read_scope_ok(collector):
+        return bad_read_scope_exit(collector, output_dir, "azure_container_workloads_configuration")
     sub = resolve_subscription(collector)
     subscription_id = sub["subscription_id"]
     cred = collector.guard("azure.identity.DefaultAzureCredential", credential)

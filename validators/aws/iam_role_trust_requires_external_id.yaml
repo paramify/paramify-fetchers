@@ -1,0 +1,21 @@
+key: iam_role_trust_requires_external_id
+name: IAM Role Trust Requires An External ID
+type: AUTOMATED
+role: configuration
+statement: >-
+  The role's trust policy conditions assumption on an sts:ExternalId, the agreed secret that
+  stops a third party being confused into assuming the role on another tenant's behalf.
+  Asserts an ExternalId condition is present; it does NOT assert the value is strong, secret,
+  unique per tenant, or that every statement in the policy carries one. Written for third-party
+  integration roles: a role assumed only by internal workloads legitimately has no ExternalId,
+  and would correctly fail this. Correctly fails when the condition is dropped.
+
+regex: '"sts:ExternalId"'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-IAM-ROLE-DETAIL

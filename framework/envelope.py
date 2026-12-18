@@ -57,9 +57,11 @@ def build_metadata(result: InvocationResult, fetcher: Fetcher, run_id: str) -> d
             meta["error"] = error
         if result.error_code:
             meta["error_code"] = result.error_code
-    if fetcher.evidence_set:
-        es = fetcher.evidence_set
-        es_meta = {"reference_id": es.reference_id, "name": es.name, "frequency": es.frequency}
+    es = fetcher.evidence_set_for(result.target)
+    if es:
+        es_meta: Dict[str, Any] = {"reference_id": es.reference_id, "name": es.name, "frequency": es.frequency}
+        if fetcher.per_target_sets:
+            es_meta["per_target"] = True
         if es.instructions is not None:
             es_meta["instructions"] = es.instructions
         if es.description is not None:
@@ -72,6 +74,9 @@ def build_metadata(result: InvocationResult, fetcher: Fetcher, run_id: str) -> d
     # Only when the fetcher received a pattern: a run without patterns writes the envelope it always has.
     if result.config_patterns:
         meta["config_patterns"] = result.config_patterns
+    # Only when a referenced list held no patterns, so a missing variable shows in the evidence, not only in the notes.
+    if result.config_patterns_unread:
+        meta["config_patterns_unread"] = result.config_patterns_unread
     return meta
 
 

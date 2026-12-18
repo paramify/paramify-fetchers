@@ -1,0 +1,35 @@
+key: jira_incidents_last_report_by_final_due
+name: 'Jira Incidents: No Last Report After the Final Report Due Time'
+type: AUTOMATED
+role: configuration
+source: paramify
+statement: >-
+  No incident has its last report sent after its final report due time
+  (summary.last_report_after_final_due is 0). Only checks whose Jira fields are configured run;
+  metadata.checks_disabled lists the rest, which this validator cannot see. Passes when no
+  incident was collected. Fails when the summary is null (the search did not finish or hit the
+  cap) or the count is renamed. Does NOT assert the other report-timing checks, which have their
+  own validators, or that report timing could be measured: an incident with no detected time, a
+  date-only or unparseable time, no initial report due time, or an unparseable due time is not
+  counted here (jira_incidents_detected_time_recorded, jira_incidents_report_time_measurable,
+  jira_incidents_report_times_parseable, jira_incidents_initial_report_due_set and
+  jira_incidents_report_deadlines_parseable check those). Nothing checks reported_before_detected
+  (a report time earlier than the detected time).
+regex: '"last_report_after_final_due":\s*(?<last_report_after_final_due>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
+validation_rules:
+- regexOperation:
+    type: MATCH_COUNT
+  criteria: NOT_EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+- regexOperation:
+    type: MATCH_GROUP
+    groupNumber: 1
+  criteria: EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+evidence_sets:
+- EVD-JIRA-INCIDENT-POSTMORTEMS
