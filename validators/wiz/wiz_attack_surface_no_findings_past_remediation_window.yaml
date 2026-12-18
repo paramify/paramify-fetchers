@@ -1,0 +1,33 @@
+key: wiz_attack_surface_no_findings_past_remediation_window
+name: Wiz Attack Surface Findings Remediated Within Window
+type: AUTOMATED
+role: configuration
+statement: >
+  No open Wiz Attack Surface Management finding has been open longer than the remediation
+  window for its severity. The windows are the fetcher's own policy settings
+  (WIZ_SLA_CRITICAL_DAYS and its siblings, defaulting to 30/30/90/180 days for
+  CRITICAL/HIGH/MEDIUM/LOW) and are written into the evidence as
+  analysis.remediation_windows_days, so the threshold is visible beside the verdict rather
+  than hidden in this regex. Substantiates that exposed applications are not only scanned
+  for weaknesses but that what the scan finds gets fixed on a clock. A tenant with no
+  exposed weaknesses at all passes, which is the correct reading for a findings-style
+  collector: zero overdue is zero overdue. It does NOT assert that anything was scanned --
+  that is collection_succeeded's job, and an empty result passes here -- nor that open
+  findings inside their window are acceptable, nor anything about severity triage. Because
+  it concludes compliance from a count of zero, it cannot tell "nothing is overdue" from
+  "the key I count is gone": wiz_attack_surface_remediation_tracking_present is the
+  partner that closes that, and the set-level case file proves it does.
+regex: '"open_past_window_by_severity":\s*\{[^}]*?"[A-Z_]+":\s*[1-9]'
+rules_summary: MATCH_COUNT EQUALS 0
+validation_rules:
+  # Form B. The regex matches only the bad thing -- a severity carrying a non-zero count of
+  # findings past its window -- so compliance is zero matches. `[^}]` fences the scan to
+  # this one object, which cannot reach the severities in highest_risk_sample that follow
+  # it. A severity whose count is 0 does not match, so a tenant that tracks every severity
+  # explicitly reads the same as one that omits the clean ones.
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-WIZ-ATTACK-SURFACE
