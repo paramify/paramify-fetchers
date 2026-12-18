@@ -1,0 +1,621 @@
+# What `paramify update` shows for v0.11.0-beta. The full list is the
+# CHANGELOG's [0.11.0-beta] section; this is the part a user acts on.
+# Format and rules: releases/README.md.
+version: 0.11.0-beta
+date: 2026-12-18
+highlights:
+- tag: fetcher
+  title: AWS Client VPN endpoints, split tunnel and authorization rules
+  detail: VPC associations, who may reach each network, and the routes each endpoint pushes
+  try: paramify describe aws_client_vpn_endpoints
+  fetchers:
+  - aws_client_vpn_endpoints
+  draft: true
+- tag: breaking
+  title: kubernetes_workload_resilience needs list on persistentvolumeclaims
+  fix: Add list on persistentvolumeclaims to the fetcher's ClusterRole
+  fetchers:
+  - kubernetes_workload_resilience
+  draft: true
+- tag: breaking
+  title: gitlab_ci_cd_pipeline_config hides CI variable values by default
+  detail: content_raw is null and each variable value in content_parsed reads "[value not shown]"
+  fix: To keep .gitlab-ci.yml as written, set GITLAB_CI_REDACT_VARIABLES=false
+  fetchers:
+  - gitlab_ci_cd_pipeline_config
+  draft: true
+- tag: fetcher
+  title: gitlab_ci_cd_pipeline_config fails if the token can't read an include
+  detail: Give the token access to the included project, or set GITLAB_CI_COLLECT_MERGED_CONFIG=false
+  fetchers:
+  - gitlab_ci_cd_pipeline_config
+  draft: true
+- tag: improved
+  title: aws_shield_dos_protection reads the Shield Advanced attack history
+  detail: Needs shield:ListAttacks on a subscribed account, or the run fails. ReadOnlyAccess has it
+  fetchers:
+  - aws_shield_dos_protection
+  draft: true
+- tag: improved
+  title: aws_eks_least_privilege records workload roles and needs new IAM actions
+  detail: Add eks:DescribePodIdentityAssociation and iam:ListOpenIDConnectProviders, ListRoles, List*RolePolicies
+  fetchers:
+  - aws_eks_least_privilege
+  draft: true
+fetchers:
+- name: aws_access_analyzer_findings
+  version: 0.3.0
+  note: reads unused-access analyzers
+  draft: true
+- name: aws_backup_validation
+  version: 0.3.0
+  note: adds backup plans, restore tests and job history
+  draft: true
+- name: aws_client_vpn_endpoints
+  version: 0.1.0
+  note: Client VPN associations, authorization rules and routes
+  draft: true
+- name: aws_cloudtrail_configuration
+  version: 0.2.0
+  note: reads the event selectors of each trail, and `read_write_type` is now correct
+  draft: true
+- name: aws_ec2_instance_inventory
+  version: 0.2.0
+  note: reports the AMI, boot mode, TPM support and metadata options of each instance
+  draft: true
+- name: aws_eks_least_privilege
+  version: 0.2.0
+  note: records the IAM roles that workloads get
+  draft: true
+- name: aws_iam_identity_center
+  version: 0.2.0
+  note: no longer calls `aws sso-admin list-identity-providers`
+  draft: true
+- name: aws_iam_roles
+  version: 0.3.0
+  note: keeps each role's inline policies and permissions boundary
+  draft: true
+- name: aws_iam_users_groups
+  version: 0.3.0
+  note: keeps the policies set on the user itself and each group's inline policies
+  draft: true
+- name: aws_kms_key_rotation
+  version: 0.3.0
+  note: shows where each key's material is held and whether a scheduled deletion can be cancelled
+  draft: true
+- name: aws_network_firewall_rules
+  version: 0.3.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: aws_rds_tls_configuration
+  version: 0.3.0
+  note: reports IAM database authentication for each RDS instance and cluster
+  draft: true
+- name: aws_secrets_manager_rotation
+  version: 0.3.0
+  note: adds each secret's resource policy, owning service and primary region
+  draft: true
+- name: aws_shield_dos_protection
+  version: 0.3.0
+  note: records the Shield Advanced attack history
+  draft: true
+- name: aws_vpc_network_segmentation
+  version: 0.3.0
+  note: records the routes and the gateways
+  draft: true
+- name: azure_activity_log_alerts
+  version: 0.6.2
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_ai_hub_configuration
+  version: 0.3.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_ai_services_configuration
+  version: 0.3.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_aks_cluster_configuration
+  version: 0.8.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_aks_workload_security
+  version: 0.2.2
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_alert_rules
+  version: 0.5.3
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_api_management_configuration
+  version: 0.3.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_app_gateway_backend_tls
+  version: 0.3.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_app_gateway_tls_listeners
+  version: 0.4.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_app_gateway_waf
+  version: 0.4.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_app_service_backups
+  version: 0.4.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_app_service_configuration
+  version: 0.6.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_app_service_deployments
+  version: 0.4.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_app_service_plans
+  version: 0.4.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_asset_inventory
+  version: 0.1.2
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_attack_simulation_training
+  version: 0.1.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_backup_recovery_status
+  version: 0.5.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_backup_vault_protection
+  version: 0.2.2
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_bastion_configuration
+  version: 0.3.2
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_change_provenance
+  version: 0.4.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_container_registry_configuration
+  version: 0.3.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_container_workloads_configuration
+  version: 0.3.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_cosmosdb_configuration
+  version: 0.3.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_data_services_configuration
+  version: 0.4.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_databricks_workspace_configuration
+  version: 0.3.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_ddos_protection
+  version: 0.3.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_defender_assessments
+  version: 0.5.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_defender_plans
+  version: 0.3.2
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_defender_regulatory_compliance
+  version: 0.1.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_defender_sql_vulnerability_report
+  version: 0.3.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_defender_vulnerability_findings
+  version: 0.2.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_defender_vulnerability_report
+  version: 0.1.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_diagnostic_settings
+  version: 0.2.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_disk_encryption_status
+  version: 0.4.2
+  note: run on `azure_rest.run_subscription`,
+  draft: true
+- name: azure_dns_configuration
+  version: 0.7.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_dns_resolver_policy
+  version: 0.2.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_endpoint_availability
+  version: 0.3.2
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_entra_diagnostic_settings
+  version: 0.1.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_entra_dormant_identities
+  version: 0.3.2
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_entra_emergency_accounts
+  version: 0.2.2
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_entra_risky_users
+  version: 0.3.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_entra_sign_in_logs
+  version: 0.4.2
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_entra_sign_ins
+  version: 0.1.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_firewall_configuration
+  version: 0.2.2
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_flexible_server_backups
+  version: 0.2.2
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_front_door_origins
+  version: 0.9.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_front_door_tls
+  version: 0.7.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_front_door_waf_coverage
+  version: 0.7.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_front_door_waf_policies
+  version: 0.3.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_function_app_configuration
+  version: 0.3.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_key_vault_configuration
+  version: 0.6.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_key_vault_key_rotation
+  version: 0.7.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_log_analytics_deletion_rights
+  version: 0.3.2
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_log_analytics_query_audit
+  version: 0.3.2
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_log_analytics_workspaces
+  version: 0.5.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_log_storage_immutability
+  version: 0.3.2
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_managed_identity_configuration
+  version: 0.4.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_managed_redis_configuration
+  version: 0.4.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_monitor_fired_alerts
+  version: 0.3.2
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_mysql_configuration
+  version: 0.4.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_network_flow_logs
+  version: 0.4.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_network_security_groups
+  version: 0.7.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_network_traffic_activity
+  version: 0.1.2
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_pim_activations
+  version: 0.1.2
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_policy_assignments
+  version: 0.5.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_policy_compliance
+  version: 0.7.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_postgresql_configuration
+  version: 0.4.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_private_dns_zone_configuration
+  version: 0.5.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_private_endpoint_configuration
+  version: 0.4.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_rbac_custom_roles
+  version: 0.4.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_rbac_role_assignments
+  version: 0.5.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_redis_cache_configuration
+  version: 0.4.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_residual_resources
+  version: 0.4.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_resource_diagnostic_settings
+  version: 0.7.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_resource_inventory
+  version: 0.6.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_resource_locks
+  version: 0.2.2
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_security_spend
+  version: 0.1.2
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_sentinel_analytics_rules
+  version: 0.6.2
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_sentinel_automation_rules
+  version: 0.3.2
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_sentinel_data_sources
+  version: 0.5.2
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_sentinel_incidents
+  version: 0.4.3
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_sentinel_playbooks
+  version: 0.3.2
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_service_availability
+  version: 0.2.2
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_service_health_advisories
+  version: 0.2.2
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_service_log_records
+  version: 0.3.2
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_sql_encryption_status
+  version: 0.3.2
+  note: run on `azure_rest.run_subscription`,
+  draft: true
+- name: azure_sql_managed_instance_backups
+  version: 0.6.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_sql_managed_instance_configuration
+  version: 0.6.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_sql_managed_instance_encryption
+  version: 0.5.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_sql_server_configuration
+  version: 0.3.2
+  note: run on `azure_rest.run_subscription`,
+  draft: true
+- name: azure_storage_encryption_status
+  version: 0.6.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_velero_backups
+  version: 0.3.2
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_virtual_wan_configuration
+  version: 0.3.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_vm_hardening_status
+  version: 0.4.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_vnet_egress_routing
+  version: 0.4.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_vpn_gateway_configuration
+  version: 0.4.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_waf_ddos_activity
+  version: 0.2.2
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_zone_redundancy
+  version: 0.2.2
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: datadog_agent_hosts
+  version: 0.4.2
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: datadog_apm_services
+  version: 0.2.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: datadog_incident_timelines
+  version: 0.3.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: datadog_incidents_list
+  version: 0.3.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: datadog_infra_agent_checks
+  version: 0.4.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: datadog_log_archives
+  version: 0.2.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: datadog_log_indexes
+  version: 0.3.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: datadog_log_pipelines
+  version: 0.3.0
+  note: a pipeline without is_enabled is unknown, not disabled
+  draft: true
+- name: datadog_monitors_list
+  version: 0.2.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: datadog_siem_configuration
+  version: 0.3.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: datadog_siem_detection_rules
+  version: 0.3.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: datadog_siem_signals
+  version: 0.3.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: gitlab_ci_cd_pipeline_config
+  version: 0.2.0
+  note: hides the variable values of `.gitlab-ci.yml` by default
+  draft: true
+- name: gitlab_merge_request_summary
+  version: 0.2.0
+  note: records the change record of each merge request
+  draft: true
+- name: gitlab_project_summary
+  version: 0.2.0
+  note: records which build inputs are pinned
+  draft: true
+- name: k8s_eks_microservice_segmentation
+  version: 0.1.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: k8s_eks_pod_inventory
+  version: 0.1.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: k8s_kubectl_security
+  version: 0.1.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: kubernetes_workload_resilience
+  version: 0.2.0
+  note: needs `list` on `persistentvolumeclaims`, and shows where workloads keep data
+  draft: true
+- name: okta_automated_account_management
+  version: 0.3.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: okta_just_in_time_authorization
+  version: 0.3.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: okta_least_privilege
+  version: 0.3.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: okta_non_user_accounts_authentication
+  version: 0.3.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: okta_passwordless_authentication
+  version: 0.5.0
+  note: reads active users' factors with a small worker pool
+  draft: true
+- name: okta_phishing_resistant_mfa
+  version: 0.3.1
+  note: a sampled user whose factor read failed reads as unknown, not as having no phishing-resistant factor
+  draft: true
+- name: okta_suspicious_activity_management
+  version: 0.3.1
+  note: no longer reads an unread mechanism or a failed list as "none"
+  draft: true
+- name: paramify_validator_results
+  version: 0.1.0
+  note: and the validator `paramify_tagged_validators_none_failing`
+  draft: true
+- name: qualys_was_findings
+  version: 0.1.0
+  note: Qualys WAS findings for a vulnerability assessment
+  draft: true
+- name: sentinelone_policies
+  version: 0.1.0
+  note: what the SentinelOne policies enforce
+  draft: true
+- name: sentinelone_sites
+  version: 0.1.0
+  note: SentinelOne sites and their groups
+  draft: true
+- name: wiz_attack_surface_findings
+  version: 0.1.1
+  note: no longer reports an undateable finding as one inside its remediation window
+  draft: true
