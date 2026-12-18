@@ -25,3 +25,7 @@ highlights:
     title: aws_shield_dos_protection reads the Shield Advanced attack history
     detail: Needs shield:ListAttacks on a subscribed account, or the run fails. ReadOnlyAccess has it
     fetchers: [aws_shield_dos_protection]
+  - tag: improved
+    title: aws_eks_least_privilege records workload roles and needs new IAM actions
+    detail: Add eks:DescribePodIdentityAssociation and iam:ListOpenIDConnectProviders, ListRoles, List*RolePolicies
+    fetchers: [aws_eks_least_privilege]

@@ -245,6 +245,23 @@ schemas and the `paramify` CLI — not the internal code.
   testing in GovCloud, so there an error from `list-restore-testing-plans`, access denied included, reads as
   `not_available` and doesn't fail the run. Throttling, bad credentials, network errors and temporary AWS faults still do. Restore jobs are
   a separate feature and stay a required read in every partition.
+- **`aws_eks_least_privilege` 0.2.0 records the IAM roles that workloads get.** Each cluster record now also has
+  `oidcIssuer`, `oidcProviderExists`, `irsaRoles` and `podIdentityRoles`. `irsaRoles` lists each IAM role whose trust
+  policy allows the cluster's OIDC provider (IAM roles for service accounts, IRSA), with the service accounts in its
+  `sub` conditions as written, flags for a wildcard and for a missing `sub` or `aud` condition, and the ARNs and names
+  of its policies, never the policy documents. Only `StringEquals`, `StringEqualsIgnoreCase` and `StringLike` (also
+  with `ForAnyValue:`, `ForAllValues:` or `IfExists`) restrict a service account; a `StringNotLike`, `Null` or `Bool`
+  condition on `sub` counts as no condition, and `*` and `?` are wildcards only under `StringLike`.
+  `podIdentityRoles` gives each pod-identity association its role, its `targetRoleArn` when the association reaches a
+  role in another account, and the policy names of the role when it is in this account. The summary adds
+  `clusters_without_oidc_provider`, `irsa_roles`, `irsa_roles_with_wildcard_service_account`,
+  `irsa_roles_without_sub_condition`, `pod_identity_roles` and `pod_identity_target_roles`. These fields show which
+  service accounts may assume each role, not which pods run as them. The fields that were there before are unchanged.
+  The fetcher now needs `eks:DescribePodIdentityAssociation`, `iam:ListOpenIDConnectProviders`, `iam:ListRoles`,
+  `iam:ListAttachedRolePolicies` and `iam:ListRolePolicies`. Without one of them, or when a trust policy cannot be
+  read, the fields that come from it are `null`, the other evidence is still written, and the run fails (exit 1).
+- **`aws_eks_least_privilege`: `summary.clusters.pod_identities` is `null` when the pod-identity associations of a
+  cluster could not be read.** It read `0`, which looked like "no associations". The run already failed in that case.
 - **`okta_passwordless_authentication` 0.3.0 reads active users' factors with a small worker pool.** Up to
   `factor_read_workers` reads run at once (default 4, 1 to 16; `OKTA_FACTOR_READ_WORKERS` when run directly), so a
   large tenant can finish inside the factor read budget. The reads share one rate limiter. A 429 still gets one retry
@@ -279,6 +296,9 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **`aws_eks_least_privilege`: `summary.clusters.logging_enabled` counts a cluster that logs any type.** It read only
+  the first `clusterLogging` entry. EKS returns the enabled and the disabled log types as separate entries in no fixed
+  order, so a cluster that logs `api` and `audit` could count as not logging.
 - **`wiz_attack_surface_findings` 0.1.1 no longer reports an undateable finding as one inside its remediation
   window.** `slim()` reads `firstSeenAt` or `createdAt`; with neither available `age_days` was `None`, and
   `summarize()` compared `(age_days or 0) > window`, so a finding nobody could date never counted as past its

@@ -264,7 +264,6 @@ TEXT_FORMAT_PENDING = (
     "aws/efs_encryption_status",
     "aws/efs_high_availability",
     "aws/eks_high_availability",
-    "aws/eks_least_privilege",
     "aws/elasticache_encryption_status",
     "aws/emr_encryption_status",
     "aws/firehose_encryption_status",
