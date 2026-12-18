@@ -99,8 +99,8 @@ an approved batch, so the set must be ready first.
    required. Each record's `asset_type` gives the parent component.
 3. Attach the pipeline to **the fetcher's evidence set**, not a new one. On the
    set's **Pipelines** tab, click **Manage Selection**.
-4. Leave the set's approval automatic, and add no validators. Validators fail on
-   a file this large, and a failing one stops the batch from approving.
+4. Leave the set's approval automatic. A validator on the set does not stop the
+   upload. The batch approves on submit unless the entry waits for validators.
 
 ## 4. Upload it
 
@@ -142,5 +142,5 @@ For the rules behind this, see the [pipeline fetchers guide](pipeline_fetchers_g
 | A list field can't be mapped | Map its scalar copy, such as `primary_ip_address`. |
 | `a pipeline file never goes direct` | Remove `delivery: direct` or `no_request: direct` from the manifest entry. A run made before pipeline entries ignored a `direct` in `run.paramify` can carry one too: set `no_request: evidence` on the entry, or remove `direct` from `run.paramify`, then run again. |
 | `approves MANUAL` | Remove `approval: MANUAL` from the manifest entry, so new batches approve on submit. Otherwise each batch waits for a person. |
-| `has N validator(s) … its batches will never approve` | Remove the validators from the evidence set in Paramify. |
+| A validator is on the set | The upload still sends the file. The batch approves on submit unless the entry's `approval` waits for validators. |
 | Uploaded, but Inventory is empty | Check that the set has the pipeline attached and that the batch is `APPROVED`. A `SUBMITTED` batch has not run. |
