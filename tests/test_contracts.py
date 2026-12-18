@@ -299,7 +299,6 @@ TEXT_FORMAT_PENDING = (
     "aws/route53_high_availability",
     "aws/s3_encryption_status",
     "aws/sagemaker_encryption_status",
-    "aws/secrets_manager_rotation",
     "aws/security_groups",
     "aws/securityhub_status",
     "aws/shield_dos_protection",
