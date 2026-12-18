@@ -51,6 +51,12 @@ schemas and the `paramify` CLI — not the internal code.
   manifest are pulled in; a missing dep fails before a run directory is created. The request is recorded as `only` in
   `_run_metadata.json` and on `run_start`. Secrets, config, targets, and paramify settings still come from the
   manifest — no mini-manifest needed for iteration.
+- **`aws_rds_tls_configuration` 0.3.0 reports IAM database authentication for each RDS instance and cluster.** Each
+  instance gains `iam_database_authentication_enabled` and `db_cluster_identifier`, and the new `results.clusters` lists
+  each DB cluster with its own setting. The value is `null`, not `false`, when AWS returns none, because not every engine
+  supports IAM database authentication. The summary gains `total_clusters` and the number of instances and clusters that
+  have it enabled. The fetcher needs one more permission, `rds:DescribeDBClusters`. Without it, `clusters` and its counts
+  are `null`, the rest of the evidence is still written, and the run fails. Existing fields do not change.
 - **`qualys_was_findings`: Qualys WAS findings for a vulnerability assessment.** Reads every Web Application
   Scanning finding the API user can see with the Search Findings API (open statuses and `VULNERABILITY` by default)
   and writes one JSON in that API's own `ServiceResponse` shape, sorted by finding id. The total must match the count
