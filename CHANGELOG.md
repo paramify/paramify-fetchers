@@ -146,6 +146,7 @@ schemas and the `paramify` CLI — not the internal code.
 - **The `aws` and `k8s` categories pass `AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE` and `AWS_STS_REGIONAL_ENDPOINTS`
   through.** EKS Pod Identity did not work without the token file, because the Pod Identity agent rejects a request
   without it. The `k8s` README has a new section for IRSA and Pod Identity, and a troubleshooting table.
+- **`aws_iam_identity_center` 0.2.0 no longer calls `aws sso-admin list-identity-providers`.** The AWS CLI has no such command, and the SSO Admin API has no call that lists an instance's identity source. On every account with an Identity Center instance, the call failed and made the run a partial failure. The call and the `results.identity_center.identity_providers` field, which was always empty, are removed. The instances from `list-instances` still carry each instance's status and identity store ID. No permissions change. The permission sets are now read: each ARN was sent to `describe-permission-set` with its JSON quotes, so AWS rejected every one, `permission_sets` was always empty, and the run was a partial failure. The evidence set's instructions now list every command the fetcher runs.
 - **Okta passwordless authentication 0.5.0, non-user accounts 0.3.0, just-in-time authorization 0.3.0, least privilege
   0.3.0 and automated account management 0.3.0 fail the run on an unexpected error instead of reading "none".** About 30
   `except Exception` handlers in `okta_iam_core` printed the error and carried on. Since failed requests are recorded
