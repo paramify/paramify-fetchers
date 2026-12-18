@@ -47,6 +47,8 @@ class FakeGitLab:
         self.calls.append(path)
         if path == "tree":
             answer = self.answers.get("tree")
+            if isinstance(answer, list):
+                answer = answer.pop(0) if answer else None
             if answer:
                 return self.response(*answer)
             directories = sorted({p.rsplit("/", 1)[0] for p in self.files if "/" in p})
@@ -162,8 +164,9 @@ def test_pinned_inputs(run):
     assert golang == {
         "line": 4, "reference": f"golang:1.22@{DIGEST}", "source": "image", "image": "golang", "tag": "1.22",
         "digest": DIGEST, "pinned_by_digest": True, "platform": "$BUILDPLATFORM", "stage_name": "build",
-        "build_args": []}
+        "build_args": [], "resolved_from_arg_default": False}
     assert (alpine["image"], alpine["tag"], alpine["pinned_by_digest"]) == ("alpine", "3.20", False)
+    assert alpine["resolved_from_arg_default"] is True
     assert alpine["build_args"] == ["BASE_TAG"] and alpine["line"] == 10
     assert (stage["source"], stage["image"], stage["pinned_by_digest"]) == ("stage", None, None)
     assert (scratch["source"], scratch["pinned_by_digest"]) == ("scratch", None)
@@ -245,6 +248,51 @@ def test_copy_and_mount_sources(line, expected):
     assert len(parsed["from"]) == 2
 
 
+@pytest.mark.parametrize("line", ['RUN cat <<<"hello"', "RUN echo $((1 << N))", "RUN cat << EOF"])
+def test_a_here_string_or_a_shift_is_not_a_heredoc(line):
+    parsed = ps.parse_dockerfile(f"FROM node:18 AS build\n{line}\nhello\nN\nEOF\nFROM nginx:1.25\nCOPY --from=build /a /b")
+    assert [r["reference"] for r in parsed["from"]] == ["node:18", "nginx:1.25"]
+    assert [r["source"] for r in parsed["copy_from"]] == ["stage"]
+
+
+@pytest.mark.parametrize("marker", ["<<EOF", "<<-EOF", '<<"EOF"', "<<'EOF'"])
+def test_a_heredoc_is_still_skipped(marker):
+    parsed = ps.parse_dockerfile(f"FROM a:1\nRUN cat {marker}\nFROM not-an-image:1\nEOF\nFROM b:2")
+    assert [r["reference"] for r in parsed["from"]] == ["a:1", "b:2"]
+
+
+def test_a_tab_after_the_keyword():
+    assert [r["reference"] for r in ps.parse_dockerfile("FROM\talpine:3\nCOPY\t--from=x:1 /a /b")["from"]] == ["alpine:3"]
+    assert [r["reference"] for r in ps.parse_dockerfile("FROM\talpine:3\nCOPY\t--from=x:1 /a /b")["copy_from"]] == ["x:1"]
+
+
+@pytest.mark.parametrize("digest, pinned", [
+    ("sha256:" + "a" * 64, True), ("sha256:" + "a" * 40, False), ("sha256:" + "a" * 65, False),
+    ("sha512:" + "b" * 128, True), ("md5:" + "c" * 32, False)])
+def test_only_a_full_digest_pins(digest, pinned):
+    (record,) = ps.parse_dockerfile(f"FROM app@{digest}")["from"]
+    assert record["pinned_by_digest"] is pinned
+
+
+def test_a_quoted_arg_value_is_one_word():
+    parsed = ps.parse_dockerfile('ARG A="x y" B=C:\\p#q\nFROM app:$B')
+    assert [(a["name"], a["default"]) for a in parsed["args"]] == [("B", "C:\\p#q")]
+    assert ps.arg_words('A="x y" B') == ["A=x y", "B"]
+
+
+@pytest.mark.parametrize("text, from_default", [
+    (f"ARG IMG=alpine@{DIGEST}\nFROM $IMG", True), ("ARG TAG=3\nFROM app:${TAG}", True),
+    ("ARG IMG\nFROM $IMG", False), ("FROM app:3", False)])
+def test_an_image_from_an_arg_default_is_marked(text, from_default):
+    (record,) = ps.parse_dockerfile(text)["from"]
+    assert record["resolved_from_arg_default"] is from_default
+
+
+def test_vendored_manifests_are_ignored(run):
+    _, evidence, _ = run({"composer.json": "{}", "composer.lock": "{}", "vendor/acme/lib/composer.json": "{}"})
+    assert evidence["pinned_inputs"]["dependency_locks"]["manifests_without_lock_file"] == []
+
+
 def test_a_variable_in_a_copy_source_counts_as_unknown(run):
     _, evidence, _ = run({"Dockerfile": f"FROM a@{DIGEST}\nCOPY --from=x:$TAG /a /b\n"})
     images = evidence["pinned_inputs"]["external_images"]
@@ -264,7 +312,9 @@ def test_an_arg_behind_another_arg_is_kept():
 
 @pytest.mark.parametrize("name, matches", [
     ("Dockerfile", True), ("Dockerfile.dev", True), ("api.Dockerfile", True), ("Containerfile", True),
-    ("Dockerfile.dockerignore", False), ("dockerfile_lint.py", False)])
+    ("Dockerfile.dockerignore", False), ("dockerfile_lint.py", False),
+    ("Dockerfile-dev", True), ("Dockerfile_prod", True), ("web-dockerfile", True), ("Containerfile-ci", True),
+    ("Dockerfile-notes.md", False)])
 def test_dockerfile_names(run, name, matches):
     _, evidence, _ = run({name: "FROM a:1\n"})
     assert [d["path"] for d in evidence["pinned_inputs"]["dockerfiles"]] == ([name] if matches else [])
@@ -336,6 +386,20 @@ def test_rate_limit_waits_for_retry_after(run, monkeypatch):
     monkeypatch.setattr(ps.time, "sleep", waits.append)
     code, evidence, _ = run({"Dockerfile": "FROM a:1\n"}, {"Dockerfile": [(429, {"m": "x"}, {"Retry-After": "6"})]})
     assert code == 0 and waits == [6.0] and evidence["pinned_inputs"]["dockerfiles"][0]["read_status"] == "read"
+
+
+def test_rate_limit_on_the_tree_waits_and_retries(run, monkeypatch):
+    waits = []
+    monkeypatch.setattr(ps.time, "sleep", waits.append)
+    code, evidence, fake = run({"Dockerfile": "FROM a:1\n"}, {"tree": [(429, {"m": "x"}, {"Retry-After": "4"})]})
+    assert code == 0 and waits == [4.0] and fake.calls.count("tree") == 2
+    assert evidence["pinned_inputs"]["dockerfiles"][0]["read_status"] == "read"
+
+
+def test_rate_limit_on_the_tree_gives_up_after_the_retries(run, monkeypatch):
+    monkeypatch.setattr(ps.time, "sleep", lambda _: None)
+    code, _, fake = run({"Dockerfile": "FROM a:1\n"}, {"tree": [(429, {"m": "x"}, {"Retry-After": "1"})] * 5})
+    assert code == 1 and fake.calls.count("tree") == ps.RATE_LIMIT_RETRIES + 1
 
 
 def test_time_budget_is_one_ledger_entry(run, monkeypatch):

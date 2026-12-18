@@ -15,6 +15,7 @@ import json
 import logging
 import os
 import re
+import shlex
 import sys
 import time
 from datetime import datetime, timezone
@@ -43,8 +44,15 @@ COLLECTION_BUDGET_SECONDS = 480
 RATE_LIMIT_RETRIES = 3
 MAX_FILE_BYTES = 512 * 1024
 
-DOCKERFILE_NAME = re.compile(r"(?:dockerfile|containerfile)(?:\..+)?|.+\.(?:dockerfile|containerfile)", re.IGNORECASE)
-IGNORED_DIRECTORIES = {"node_modules"}  # installed packages, each with its own package.json
+DOCKERFILE_NAME = re.compile(
+    r"(?:dockerfile|containerfile)(?:[._-].+)?|.+[._-](?:dockerfile|containerfile)", re.IGNORECASE
+)
+# Names such as dockerfile_lint.py or Dockerfile.dockerignore match the pattern but are not Dockerfiles.
+NOT_A_DOCKERFILE = re.compile(
+    r".+\.(?:dockerignore|py|sh|bash|ps1|md|txt|json|ya?ml|toml|ini|cfg|js|ts|go|rb|lock)", re.IGNORECASE
+)
+# Installed or vendored packages, each with its own manifest.
+IGNORED_DIRECTORIES = {"node_modules", "vendor"}
 TERRAFORM_LOCK = ".terraform.lock.hcl"
 # (ecosystem, manifest file name, the lock files that can go with it)
 DEPENDENCY_LOCKS: List[Tuple[str, "re.Pattern[str]", Tuple[str, ...]]] = [
@@ -153,10 +161,21 @@ def retry_after_seconds(response: requests.Response, attempt: int) -> float:
 
 # --- Dockerfiles -----------------------------------------------------------------
 
-HEREDOC = re.compile(r"<<-?\s*([\"']?)([A-Za-z_][A-Za-z0-9_]*)\1")
+# BuildKit takes a heredoc only when the word follows << with no space; <<< is a here-string and << N a shift.
+HEREDOC = re.compile(r"(?<!<)<<(?!<)-?([\"']?)([A-Za-z_][A-Za-z0-9_]*)\1")
 VARIABLE = re.compile(r"\$(?:\{(?P<braced>\w+)(?:(?P<op>:?[-+])(?P<word>[^}]*))?\}|(?P<bare>\w+))")
 FLAG_WORD = re.compile(r"""(?:"[^"]*"|'[^']*'|[^\s"'])+""")
-DIGEST = re.compile(r"[a-z0-9+._-]+:[0-9a-fA-F]{32,}", re.IGNORECASE)
+DIGEST = re.compile(r"sha256:[0-9a-f]{64}|sha384:[0-9a-f]{96}|sha512:[0-9a-f]{128}", re.IGNORECASE)
+
+
+def arg_words(arguments: str) -> List[str]:
+    """The words of an ARG line, with quotes removed, so `A="x y"` is one word."""
+    lexer = shlex.shlex(arguments, posix=True)
+    lexer.whitespace_split, lexer.commenters, lexer.escape = True, "", ""  # keep # and \ as written
+    try:
+        return list(lexer)
+    except ValueError:  # an unclosed quote: split on space, as before
+        return [word.replace('"', "").replace("'", "") for word in arguments.split()]
 
 
 def dockerfile_instructions(text: str) -> Iterator[Tuple[int, str, str]]:
@@ -182,7 +201,8 @@ def dockerfile_instructions(text: str) -> Iterator[Tuple[int, str, str]]:
                 parts.append(line)
                 break
             parts.append(line[:-1])
-        keyword, _, arguments = " ".join(parts).strip().partition(" ")
+        words = re.split(r"\s+", " ".join(parts).strip(), maxsplit=1)  # a tab can follow the keyword
+        keyword, arguments = words[0], words[1] if len(words) > 1 else ""
         if not keyword:
             continue
         if keyword.upper() in ("RUN", "COPY", "ADD"):
@@ -265,9 +285,8 @@ def parse_dockerfile(text: str) -> Dict[str, Any]:
     sources: List[Tuple[int, str, str]] = []
     for line, keyword, arguments in dockerfile_instructions(text):
         if keyword == "ARG" and not references:  # only an ARG before the first FROM reaches a FROM
-            for word in arguments.split():
+            for word in arg_words(arguments):
                 name, has_default, default = word.partition("=")
-                default = default.strip("\"'")
                 values[name] = expand_arguments(default, values)[0] if has_default else None
                 declared[name] = {"line": line, "name": name, "default": default if has_default else None}
         if keyword in ("COPY", "RUN"):
@@ -289,6 +308,7 @@ def parse_dockerfile(text: str) -> Dict[str, Any]:
             "platform": platform,
             "stage_name": words[2] if len(words) >= 3 and words[1].upper() == "AS" else None,
             "build_args": used,
+            "resolved_from_arg_default": False,
         }
         if expanded.lower() in stages:
             record["source"] = "stage"
@@ -301,6 +321,8 @@ def parse_dockerfile(text: str) -> Dict[str, Any]:
             elif resolved:
                 record["pinned_by_digest"] = False
             # else an ARG with no default: only the build knows the value, so it stays null
+            # --build-arg can replace a default, so say when the image came from one.
+            record["resolved_from_arg_default"] = bool(used) and resolved
         if record["stage_name"]:
             stages.add(record["stage_name"].lower())
         references.append(record)
@@ -321,7 +343,7 @@ def collect_dockerfiles(files: List[Dict[str, Any]], reader: Optional[ContentRea
     dockerfiles = []
     for item in files:
         name = str(item.get("name"))
-        if not DOCKERFILE_NAME.fullmatch(name) or name.lower().endswith(".dockerignore"):
+        if not DOCKERFILE_NAME.fullmatch(name) or NOT_A_DOCKERFILE.fullmatch(name):
             continue
         text, status = reader.read(item)
         parsed = parse_dockerfile(text) if text is not None else {"from": None, "args": None, "copy_from": None}
@@ -599,7 +621,14 @@ def get_project_file_summary(
     try:
         all_items: List[Dict[str, Any]] = []
         while True:
-            response = http_get(tree_url, headers=headers, params=params)
+            for attempt in range(RATE_LIMIT_RETRIES + 1):
+                response = http_get(tree_url, headers=headers, params=params)
+                wait = retry_after_seconds(response, attempt)
+                if (response.status_code != 429 or attempt == RATE_LIMIT_RETRIES
+                        or time.monotonic() + wait >= deadline):
+                    break
+                logger.warning("GitLab rate limit reached; retrying in %.0fs", wait)
+                time.sleep(wait)
             if response.status_code != 200:
                 raise RuntimeError(f"API Error: {response.status_code} {response.text}")
             page_items = response.json()
