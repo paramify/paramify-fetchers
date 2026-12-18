@@ -274,6 +274,71 @@ def test_section_forms(description, expected):
     assert section["filled_in"] is bool(expected["text"] or expected["selected"])
 
 
+README_SETTINGS = {
+    "GITLAB_MR_CLASSIFICATION_HEADING": "Impact",
+    "GITLAB_MR_IMPACT_ANALYSIS_HEADING": "Impact and Security Analysis",
+    "GITLAB_MR_EMERGENCY_CHECKBOX": "Emergency Change",
+}
+
+
+def test_a_missing_section_is_not_read_from_a_longer_heading(run):
+    # The README's settings for the change-request template, on a description with no "### Impact" heading.
+    description = "- [ ] Emergency Change\n\n### Impact and Security Analysis *(`impactAnalysis`)*\nNo new data flows.\n"
+    code, evidence, _ = run(routes_for([mr(1, description)]), README_SETTINGS)
+    assert code == 0
+    sections = evidence["merge_requests"][0]["description_sections"]
+    assert sections["classification"]["found_as"] is None and sections["classification"]["filled_in"] is False
+    assert sections["security_impact_analysis"]["found_as"] == "heading"
+    assert sections["security_impact_analysis"]["text"] == "No new data flows."
+    assert evidence["change_records"]["without_classification"]["iids"] == [1]
+
+
+def test_each_section_reads_its_own_heading_in_the_template(run):
+    description = ("### Impact\n- [ ] C1: High Impact\n- [x] C3: Low Impact\n\n"
+                   "### Impact and Security Analysis *(`impactAnalysis`)*\nNo new data flows.\n")
+    _, evidence, _ = run(routes_for([mr(1, description)]), README_SETTINGS)
+    sections = evidence["merge_requests"][0]["description_sections"]
+    assert sections["classification"]["selected"] == ["C3: Low Impact"]
+    assert sections["classification"]["text"] is None
+    assert sections["security_impact_analysis"]["text"] == "No new data flows."
+
+
+def test_an_exact_heading_wins_over_an_earlier_partial_match():
+    settings = mrs.Settings(classification_heading="Change Classification")
+    description = "## Change Classification Notes\nSee the wiki.\n\n## Change Classification\n- [x] C2\n"
+    section = mrs.read_description(description, settings)["classification"]
+    assert section["selected"] == ["C2"] and section["text"] is None
+
+
+@pytest.mark.parametrize("key, filled_in", [
+    ("classification", False), ("security_impact_analysis", True), ("emergency_justification", True)])
+def test_none_answers_an_analysis_but_not_a_classification(key, filled_in):
+    settings = mrs.Settings(classification_heading="Change Classification",
+                            impact_analysis_heading="Security Impact Analysis",
+                            emergency_checkbox="Emergency Change",
+                            emergency_justification_heading="Emergency Justification")
+    description = ("- [x] Emergency Change\n## Change Classification\nNone\n"
+                   "## Security Impact Analysis\nNone\n## Emergency Justification\nNone\n")
+    sections = mrs.read_description(description, settings)
+    section = sections["emergency_change"]["justification"] if key == "emergency_justification" else sections[key]
+    assert section["filled_in"] is filled_in and section["text"] == "None"
+
+
+def test_emergency_changes_with_no_approval_at_all(run):
+    emergency = "- [x] Emergency Change"
+    approved = {"approved": True, "approved_by": [
+        {"user": user("reviewer"), "approved_at": "2026-03-10T11:00:00.000Z"}]}  # before the merge
+    routes = routes_for([mr(1, emergency), mr(2, emergency), mr(3, emergency, ["retro-approved"]), mr(4, emergency)])
+    routes[f"{MRS}/2/approvals"] = approved
+    routes[f"{MRS}/4/approvals"] = (500, {"message": "boom"})
+    _, evidence, _ = run(routes, {**HEADINGS, "GITLAB_MR_POST_APPROVAL_LABEL": "retro-approved"})
+    records = evidence["change_records"]
+    assert records["emergency_without_any_approval"] == {
+        "evaluation": "incomplete", "count": None, "iids": [1], "unknown_iids": [4]}
+    # The list that needs an approval after the merge still names 2, which was approved only before it.
+    assert 2 in records["emergency_without_approval_after_merge"]["iids"]
+
+
 def test_long_section_is_cut_and_flagged(run):
     _, evidence, _ = run(routes_for([mr(1, "## Change Classification\n" + "word " * 50)]),
                          {**HEADINGS, "GITLAB_MR_SECTION_MAX_CHARS": "10"})
@@ -360,6 +425,55 @@ def test_failed_approvals_call_is_recorded(run):
     assert record["approval_records"] == {"dates_status": "failed", "items": None}
     assert record["approval_after_merge"]["recorded"] is None
     assert evidence["metadata"]["api_failures"][0]["operation"] == "get merge request approvals"
+
+
+def test_failed_approvals_read_is_null_in_the_old_fields_and_left_out_of_the_rates(run):
+    routes = routes_for([mr(1), mr(2)])
+    routes[f"{MRS}/1/approvals"] = (500, {"message": "boom"})
+    routes[f"{MRS}/2/approvals"] = {"approved": True, "approvals_required": 1, "approved_by": [
+        {"user": user("reviewer"), "approved_at": "2026-03-10T11:00:00.000Z"}]}
+    code, evidence, _ = run(routes)
+    assert code == 1
+    unread, read = evidence["merge_requests"]
+    assert unread["approvals"] == {"required": None, "received": None, "approvers": None, "approved": None}
+    assert unread["compliance_checks"]["has_approvals"] is None
+    assert unread["compliance_checks"]["approved_before_merge"] is None
+    assert read["approvals"]["received"] == 1 and read["compliance_checks"]["approved_before_merge"] is True
+    assert evidence["metrics"]["approval_rate"] == 100.0 and evidence["metrics"]["compliance_rate"] == 100.0
+    assert evidence["metrics"]["average_approvals"] == 1
+
+
+def test_every_approvals_read_failing_leaves_the_rates_unknown(run):
+    code, evidence, _ = run(routes_for([mr(1)], approvals=(500, {"message": "boom"})))
+    assert code == 1
+    assert evidence["metrics"]["approval_rate"] is None and evidence["metrics"]["compliance_rate"] is None
+    summary = evidence["compliance_summary"]
+    assert summary["approval_process_enabled"] is None and summary["meets_minimum_review"] is None
+    assert summary["findings"] == []
+
+
+def test_failed_discussions_and_changes_reads_are_recorded(run, tmp_path):
+    code, evidence, _ = run(routes_for(
+        [mr(1)], discussions=(500, {"message": "boom"}), changes=(403, {"message": "403 Forbidden"})))
+    assert code == 1 and status_file(tmp_path)["code"] == "partial_failure"
+    assert {f["operation"] for f in evidence["metadata"]["api_failures"]} == {
+        "list merge request discussions", "get merge request changes"}
+    record = evidence["merge_requests"][0]
+    assert record["discussions"] == {"count": 0, "resolved": 0}  # the old values stay as they were
+    assert record["changes"] == {"files_changed": 0, "additions": 0, "deletions": 0}
+
+
+@pytest.mark.parametrize("status", [403, 404])
+def test_approval_state_refused_by_gitlab_free_is_not_a_failure(run, status):
+    code, evidence, _ = run(routes_for([mr(1)], approval_state=(status, {"message": "not available"})))
+    assert code == 0 and evidence["metadata"]["api_failures"] == []
+
+
+def test_every_page_of_discussions_is_read(run):
+    thread = {"id": "d", "notes": [{"resolved": True}]}
+    code, evidence, fake = run(routes_for([mr(1)], discussions=[thread] * 150))
+    assert code == 0 and fake.count("/discussions") == 2
+    assert evidence["merge_requests"][0]["discussions"] == {"count": 150, "resolved": 150}
 
 
 def test_rate_limit_waits_for_retry_after(run, monkeypatch):

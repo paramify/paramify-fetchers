@@ -32,10 +32,12 @@ sys.path.insert(0, str(SCRIPT_DIR.parents[1] / "_lib"))
 
 # The Markdown helpers are the ones gitlab_significant_change_notifications parses its template with.
 from fedramp_scn import (  # noqa: E402
+    BOLD_BRACKET_TOKEN_RE,
     CHECKBOX_RE,
     HEADING_RE,
+    HR_RE,
+    PARENTHETICAL_RE,
     clean_body,
-    extract_section,
     is_placeholder,
     normalize,
     parse_section,
@@ -244,6 +246,57 @@ class ChangeRecordReader:
             return None, "failed"
 
 
+def read_all_pages(
+    reader: "ChangeRecordReader", url: str, operation: str, iid: Any
+) -> Optional[List[Dict[str, Any]]]:
+    """Every page of a list the old evidence uses. None, with a ledger entry, when a page can't be read."""
+    items: List[Dict[str, Any]] = []
+    page = 1
+    while True:
+        if page > MAX_PAGES:
+            reader.fail(operation, "PageLimitExceeded", f"!{iid} has more than {MAX_PAGES} pages")
+            return None
+        response = http_get(url, reader.headers, {"per_page": 100, "page": page}, reader.deadline)
+        if response.status_code != 200:
+            reader.fail(operation, "HTTPError", f"!{iid}: {response.status_code} {response.text[:200]}")
+            return None
+        try:
+            body = response.json()
+        except ValueError as e:
+            reader.fail(operation, "ValueError", f"!{iid}: {e}")
+            return None
+        if not isinstance(body, list):
+            reader.fail(operation, "TypeError", f"!{iid}: expected a list")
+            return None
+        items.extend(body)
+        next_page = response.headers.get("x-next-page") or response.headers.get("X-Next-Page")
+        if not next_page:
+            return items
+        page = int(next_page)
+
+
+def read_object(
+    reader: "ChangeRecordReader", url: str, operation: str, iid: Any, optional: bool = False
+) -> Optional[Dict[str, Any]]:
+    """One object the old evidence uses. None, with a ledger entry, when it can't be read. With `optional`, a 403 or
+    404 is not a failure: approval_state is a paid-tier endpoint, and GitLab Free refuses it."""
+    response = http_get(url, reader.headers, deadline=reader.deadline)
+    if response.status_code in (403, 404) and optional:
+        return None
+    if response.status_code != 200:
+        reader.fail(operation, "HTTPError", f"!{iid}: {response.status_code} {response.text[:200]}")
+        return None
+    try:
+        body = response.json()
+    except ValueError as e:
+        reader.fail(operation, "ValueError", f"!{iid}: {e}")
+        return None
+    if not isinstance(body, dict):
+        reader.fail(operation, "TypeError", f"!{iid}: expected an object")
+        return None
+    return body
+
+
 def describe_issue(issue: Dict[str, Any], base_path: str) -> Dict[str, Any]:
     """One linked issue by project path and iid. An external tracker's issue (Jira) has only an id and a title."""
     web_url = issue.get("web_url") or ""
@@ -393,28 +446,69 @@ def find_approval_after_merge(
     return {"recorded": None if None in by_approval + by_label else False, "source": None}
 
 
-def first_heading(description: str, text: str) -> Optional[str]:
-    """The heading line extract_section picks for `text`: the first whose title contains it."""
-    for line in description.splitlines():
-        match = HEADING_RE.match(line.strip())
-        if text and match and normalize(text) in normalize(match.group("title")):
-            return line.strip()
-    return None
+def plain_title(title: str) -> str:
+    """A heading's title without notes such as "*(`impactAnalysis`)*" or "**[REQUIRED]**", normalized."""
+    return normalize(PARENTHETICAL_RE.sub(" ", BOLD_BRACKET_TOKEN_RE.sub(" ", title)))
 
 
-def read_description_section(description: str, heading: str, max_chars: int, others: List[str]) -> Dict[str, Any]:
+def heading_owner(title: str, configured: List[str]) -> Optional[str]:
+    """The configured heading that a heading line belongs to. An exact match wins. Else the longest configured text
+    that the title contains wins, so "Impact and Security Analysis" belongs to that heading, not to "Impact"."""
+    exact = [c for c in configured if normalize(c) and normalize(c) == plain_title(title)]
+    if exact:
+        return exact[0]
+    contained = [c for c in configured if normalize(c) and normalize(c) in normalize(title)]
+    return max(contained, key=lambda c: len(normalize(c))) if contained else None
+
+
+def find_heading(lines: List[str], text: str, configured: List[str]) -> Optional[int]:
+    """The index of the heading line for `text`: the first whose title is `text`, else the first that contains it
+    and does not belong to another configured heading. None when there is no such line."""
+    if not normalize(text):
+        return None
+    headings = [(i, m.group("title")) for i, m in ((i, HEADING_RE.match(line.strip())) for i, line in enumerate(lines))
+                if m]
+    exact = next((i for i, title in headings if plain_title(title) == normalize(text)), None)
+    if exact is not None:
+        return exact
+    return next((i for i, title in headings if heading_owner(title, configured) == text), None)
+
+
+def section_body(lines: List[str], index: int) -> str:
+    """The lines under the heading at `index`, up to the next heading of the same or a higher level, or a rule."""
+    level = len(HEADING_RE.match(lines[index].strip()).group("hashes"))
+    for j in range(index + 1, len(lines)):
+        stripped = lines[j].strip()
+        match = HEADING_RE.match(stripped)
+        if (match and len(match.group("hashes")) <= level) or HR_RE.match(stripped):
+            return "\n".join(lines[index + 1:j])
+    return "\n".join(lines[index + 1:])
+
+
+# Words that mean "not filled in" for a classification, but are an answer for an analysis or a justification.
+NONE_ANSWER = "none"
+
+
+def read_description_section(
+    description: str, heading: str, max_chars: int, others: List[str], none_is_answer: bool = False
+) -> Dict[str, Any]:
     """One configured section of the description: under its heading, else on a `**Heading:** value` line, else a
-    checkbox with that label. A section ends where another configured one (`others`) starts inside it."""
+    checkbox with that label. A section ends where another configured one (`others`) starts inside it. With
+    `none_is_answer`, "None" is an answer ("no impact"), not a placeholder."""
     if not heading:
         return {"configured": False}
     found_as: Optional[str] = None
-    body = extract_section(description, heading)
-    if body is not None:
+    lines = description.splitlines()
+    configured = [heading] + [o for o in others if o]
+    index = find_heading(lines, heading, configured)
+    body: Optional[str] = None
+    if index is not None:
         found_as = "heading"
-        starts = {first_heading(description, other) for other in others}
-        lines = body.splitlines()
-        end = next((i for i, line in enumerate(lines) if line.strip() in starts), len(lines))
-        body = "\n".join(lines[:end])
+        body = section_body(lines, index)
+        starts = {find_heading(lines, other, configured) for other in others if other} - {None}
+        end = next((j for j in range(index + 1, index + 1 + len(body.splitlines())) if j in starts), None)
+        if end is not None:
+            body = "\n".join(lines[index + 1:end])
     else:
         inline = {normalize(k): v for k, v in parse_section(description)[1].items()}.get(normalize(heading))
         boxes = [
@@ -435,7 +529,7 @@ def read_description_section(description: str, heading: str, max_chars: int, oth
     return {
         "configured": True,
         "found_as": found_as,
-        "filled_in": bool(selected) or not is_placeholder(prose),
+        "filled_in": bool(selected) or not is_placeholder(prose) or (none_is_answer and normalize(prose) == NONE_ANSWER),
         "selected": selected,
         "text": text[:max_chars] or None,
         "truncated": len(text) > max_chars,
@@ -452,7 +546,8 @@ def read_description(description: str, settings: Settings) -> Dict[str, Any]:
     }
     sections = {
         key: read_description_section(
-            description, heading, settings.section_max_chars, [h for k, h in headings.items() if k != key]
+            description, heading, settings.section_max_chars, [h for k, h in headings.items() if k != key],
+            none_is_answer=key != "classification",
         )
         for key, heading in headings.items()
     }
@@ -491,6 +586,17 @@ def invert(value: Optional[bool]) -> Optional[bool]:
     return None if value is None else not value
 
 
+def lacks_any_approval(mr: Dict[str, Any], post_approval_label: str) -> Optional[bool]:
+    """True when the merge request has no GitLab approval, before or after the merge, and does not carry the
+    post-approval label. None when the approvals could not be read."""
+    if post_approval_label and any(
+        item["name"].lower() == post_approval_label.lower() for item in mr["label_records"]["items"]
+    ):
+        return False
+    items = mr["approval_records"]["items"]
+    return None if items is None else not items
+
+
 def summarize_change_records(merged: List[Dict[str, Any]], settings: Settings) -> Dict[str, Any]:
     """Which merged merge requests lack each part of a change record."""
     issues = "evaluated" if settings.collect_change_records else "not_collected"
@@ -523,6 +629,9 @@ def summarize_change_records(merged: List[Dict[str, Any]], settings: Settings) -
             configured("emergency_checkbox", "emergency_justification_heading")),
         "emergency_without_approval_after_merge": select_merge_requests(
             merged, emergency(lambda mr: invert(mr["approval_after_merge"]["recorded"])),
+            configured("emergency_checkbox")),
+        "emergency_without_any_approval": select_merge_requests(
+            merged, emergency(lambda mr: lacks_any_approval(mr, settings.post_approval_label)),
             configured("emergency_checkbox")),
     }
 
@@ -585,22 +694,16 @@ def get_merge_requests_summary(
             discussions_url = f"{api_endpoint}/projects/{encoded_project}/merge_requests/{iid}/discussions"
             changes_url = f"{api_endpoint}/projects/{encoded_project}/merge_requests/{iid}/changes"
 
-            approvals_resp = http_get(approvals_url, headers=headers, deadline=deadline)
-            approvals_data = approvals_resp.json() if approvals_resp.status_code == 200 else {}
+            approvals_read = read_object(reader, approvals_url, "get merge request approvals", iid)
+            approvals_by_mr.append(approvals_read)
+            approvals_data = approvals_read or {}
+            # A failed approvals read makes the approval fields below null, not "no approvals".
+            approvals_known = approvals_read is not None
 
-            approvals_by_mr.append(approvals_data if approvals_resp.status_code == 200 else None)
-            if approvals_resp.status_code != 200:
-                reader.fail("get merge request approvals", "HTTPError",
-                            f"!{iid}: {approvals_resp.status_code} {approvals_resp.text[:200]}")
-
-            approval_state_resp = http_get(approval_state_url, headers=headers, deadline=deadline)
-            approval_state_data = approval_state_resp.json() if approval_state_resp.status_code == 200 else {}
-
-            discussions_resp = http_get(discussions_url, headers=headers, deadline=deadline)
-            discussions = discussions_resp.json() if discussions_resp.status_code == 200 else []
-
-            changes_resp = http_get(changes_url, headers=headers, deadline=deadline)
-            changes_data = changes_resp.json() if changes_resp.status_code == 200 else {}
+            approval_state_data = read_object(
+                reader, approval_state_url, "get merge request approval state", iid, optional=True) or {}
+            discussions = read_all_pages(reader, discussions_url, "list merge request discussions", iid) or []
+            changes_data = read_object(reader, changes_url, "get merge request changes", iid) or {}
 
             enriched = {
                 "iid": iid,
@@ -616,10 +719,11 @@ def get_merge_requests_summary(
                 "target_branch": mr.get("target_branch"),
                 "web_url": mr.get("web_url"),
                 "approvals": {
-                    "required": approvals_data.get("approvals_required", 0),
-                    "received": len(approvals_data.get("approved_by", []) or []),
-                    "approvers": [a.get("user", {}).get("name") for a in (approvals_data.get("approved_by", []) or [])],
-                    "approved": approvals_data.get("approved", False),
+                    "required": approvals_data.get("approvals_required", 0) if approvals_known else None,
+                    "received": len(approvals_data.get("approved_by", []) or []) if approvals_known else None,
+                    "approvers": [a.get("user", {}).get("name") for a in (approvals_data.get("approved_by", []) or [])]
+                    if approvals_known else None,
+                    "approved": approvals_data.get("approved", False) if approvals_known else None,
                 },
                 "discussions": {
                     "count": len(discussions),
@@ -631,9 +735,10 @@ def get_merge_requests_summary(
                     "deletions": sum(c.get("deletions", 0) for c in (changes_data.get("changes", []) or [])),
                 },
                 "compliance_checks": {
-                    "has_approvals": len(approvals_data.get("approved_by", []) or []) > 0,
+                    "has_approvals": len(approvals_data.get("approved_by", []) or []) > 0 if approvals_known else None,
                     "has_discussion": len(discussions) > 0,
-                    "approved_before_merge": check_approval_before_merge(mr, approvals_data, approval_state_data),
+                    "approved_before_merge": check_approval_before_merge(mr, approvals_data, approval_state_data)
+                    if approvals_known else None,
                     "time_to_merge_hours": calculate_time_to_merge(mr) if mr.get("merged_at") else None,
                 },
             }
@@ -663,6 +768,15 @@ def get_merge_requests_summary(
         else:
             compliance_rate = None
 
+        # A merge request whose approvals could not be read counts in neither rate.
+        mrs_with_known_approvals = [mr for mr in enriched_mrs if mr["compliance_checks"]["has_approvals"] is not None]
+        if mrs_with_known_approvals or not enriched_mrs:
+            approval_rate: Optional[float] = calculate_percentage(
+                sum(1 for mr in mrs_with_known_approvals if mr["compliance_checks"]["has_approvals"]),
+                len(mrs_with_known_approvals),
+            )
+        else:
+            approval_rate = None
         metrics = {
             "total_mrs": len(enriched_mrs),
             "merged_count": len(merged_mrs),
@@ -674,15 +788,12 @@ def get_merge_requests_summary(
             ]),
             "mrs_with_approvals": sum(1 for mr in enriched_mrs if mr["compliance_checks"]["has_approvals"]),
             "mrs_with_discussion": sum(1 for mr in enriched_mrs if mr["compliance_checks"]["has_discussion"]),
-            "approval_rate": calculate_percentage(
-                sum(1 for mr in enriched_mrs if mr["compliance_checks"]["has_approvals"]),
-                len(enriched_mrs),
-            ),
+            "approval_rate": approval_rate,
             "compliance_rate": compliance_rate,
         }
 
         findings: List[Dict[str, Any]] = []
-        if metrics.get("approval_rate", 0) < 80:
+        if approval_rate is not None and approval_rate < 80:
             findings.append({
                 "severity": "warning",
                 "message": f"Only {metrics.get('approval_rate', 0):.1f}% of MRs have approvals",
@@ -715,9 +826,9 @@ def get_merge_requests_summary(
             "merge_requests": enriched_mrs,
             "compliance_summary": {
                 "change_management_active": len(merged_mrs) > 0,
-                "approval_process_enabled": metrics["approval_rate"] > 0,
+                "approval_process_enabled": None if approval_rate is None else approval_rate > 0,
                 "review_process_active": metrics["mrs_with_discussion"] > 0,
-                "meets_minimum_review": metrics["approval_rate"] >= 80,
+                "meets_minimum_review": None if approval_rate is None else approval_rate >= 80,
                 "findings": findings,
             },
             "change_records": summarize_change_records(merged_mrs, settings),

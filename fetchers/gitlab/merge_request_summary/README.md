@@ -34,10 +34,25 @@ Each merge request has these fields:
 - `approval_records`: each approver and the approval date. `approved_at_source` is `approvals_api` (GitLab 18.4 and
   later), `system_note` (earlier versions), or `null` when neither gives a date.
 - `approval_after_merge`: if an approval is recorded after the merge, by a GitLab approval or by `post_approval_label`.
-- `description_sections`: the configured sections only. `filled_in` is `false` for an empty section or a placeholder
-  such as "N/A". Without a configured heading, the fetcher keeps no text.
+- `description_sections`: the configured sections only. Without a configured heading, the fetcher keeps no text.
+  - The fetcher finds a section under the heading whose text equals the configured text. Notes such as
+    `*(`impactAnalysis`)*` or `**[REQUIRED]**` do not count. If no heading is equal, it uses the first heading that
+    contains the text, unless that heading belongs to another configured section. For example, with
+    `classification_heading: Impact`, the heading `### Impact and Security Analysis` belongs to the security impact
+    analysis and is never read as the classification.
+  - `filled_in` is `false` for an empty section or a placeholder: "N/A", "NA", "TBD", "TBA", "TBC", "TODO",
+    "None", "?", "-", "x" or "xxx", a date template such as "YYYY-MM-DD", or an ID template such as "KSI-XXX-XXX".
+    For the security impact analysis and the emergency justification, "None" is an answer ("no impact"), and
+    `filled_in` is `true`.
 
-`change_records` lists the merged merge requests that lack each part. `count` is `null` while `unknown_iids` is not
+`change_records` lists the merged merge requests that lack each part. For emergency changes there are two lists:
+
+- `emergency_without_approval_after_merge`: emergency changes with no approval recorded after the merge, by a GitLab
+  approval or by `post_approval_label`. An approval given only before the merge does not count here.
+- `emergency_without_any_approval`: emergency changes with no GitLab approval at all, before or after the merge, and
+  without `post_approval_label`.
+
+ `count` is `null` while `unknown_iids` is not
 empty. `evaluation` is `evaluated`, `incomplete`, `not_configured` or `not_collected`.
 
 For the template in
@@ -60,5 +75,8 @@ file.
 ## Exit codes
 
 - `0` — success
-- `1` — required env var missing, API error, or a change record that could not be read. In the last case `status` is
-  still `success`, the other evidence is complete, and `metadata.api_failures` lists each failed read.
+- `1` — required env var missing, API error, or a per-merge-request read that failed (approvals, discussions,
+  changes, or a change record). In the last case `status` is still `success`, the other evidence is written, and
+  `metadata.api_failures` lists each failed read. When the approvals call fails, that merge request's approval fields
+  are `null` and it is left out of `approval_rate` and `compliance_rate`. A 403 or 404 on `approval_state` (a paid-tier
+  call) is not a failure.

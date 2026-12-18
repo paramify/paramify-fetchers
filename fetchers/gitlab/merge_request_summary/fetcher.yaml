@@ -123,17 +123,17 @@ evidence_set:
   instructions: |
     Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gitlab/merge_request_summary/fetcher.py
 
-    Access: a project access token with the read_api scope and the Reporter role. All calls that the change record needs work on the Free tier. Approval rules (approval_state) need Premium; without it, the fetcher uses the approvals call only. An issue that the token cannot read (for example, in a different private project) is not in the list that GitLab returns.
+    Access: a project access token with the read_api scope and the Reporter role. All calls that the change record needs work on the Free tier. Approval rules (approval_state) need Premium; when GitLab refuses that call (403 or 404), the fetcher uses the approvals call only, and this is not a failure. An issue that the token cannot read (for example, in a different private project) is not in the list that GitLab returns.
 
     Commands Executed:
     - GET /projects/:id/merge_requests — the merge requests in the period, with their labels and description
     - GET /projects/:id/merge_requests/:iid/approvals — who approved, and the approval date on GitLab 18.4 and later (per merge request)
     - GET /projects/:id/merge_requests/:iid/approval_state — the approval rules (per merge request)
-    - GET /projects/:id/merge_requests/:iid/discussions — the discussions and whether each is resolved (per merge request)
+    - GET /projects/:id/merge_requests/:iid/discussions — the discussions and whether each is resolved, page by page (per merge request)
     - GET /projects/:id/merge_requests/:iid/changes — the changed files (per merge request)
     - GET /projects/:id/merge_requests/:iid/closes_issues — the issues that the merge request closes (per merge request)
     - GET /projects/:id/merge_requests/:iid/related_issues — the issues that it only mentions; GitLab 17.1 and later (per merge request)
     - GET /projects/:id/merge_requests/:iid/resource_label_events — who added each label, and when (per merge request with a label)
     - GET /projects/:id/merge_requests/:iid/notes — the "approved this merge request" system note, read only when the approvals call gives no date (per merge request)
 
-    Output: gitlab_merge_request_summary_<project>.json — each merge request with its approvals, discussions, linked issues, label dates, approval dates and configured description sections, and change_records, which lists the merged merge requests that have no linked issue, classification, security impact analysis, emergency justification or approval after the merge. Of the description, only the configured sections are kept. Of each issue, only the project, number, title and state are kept. Text of comments is not kept. A null value with the status failed could not be read, and metadata.api_failures gives the reason. GitLab records closing issues only for a merge request into the default branch.
+    Output: gitlab_merge_request_summary_<project>.json — each merge request with its approvals, discussions, linked issues, label dates, approval dates and configured description sections, and change_records, which lists the merged merge requests that have no linked issue, classification, security impact analysis, emergency justification, approval after the merge, or approval of any kind. A section is found under the heading that equals its configured text, else under the first heading that contains the text and does not belong to another configured section. Of the description, only the configured sections are kept. Of each issue, only the project, number, title and state are kept. Text of comments is not kept. A null value with the status failed could not be read, and metadata.api_failures gives the reason. When the approvals call fails, the merge request's approvals fields, has_approvals and approved_before_merge are null, and it counts in neither approval_rate nor compliance_rate. A failed discussions or changes call is recorded in metadata.api_failures and fails the run; its counts stay 0, as before. GitLab records closing issues only for a merge request into the default branch.
