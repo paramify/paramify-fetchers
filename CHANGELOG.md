@@ -116,6 +116,23 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Changed
 
+- **`aws_network_firewall_rules` 0.3.0 records the rules, their actions and the overrides, and reads AWS-managed rule
+  groups.** AWS answers `describe-rule-group` for some AWS-managed rule groups and rejects it for others with
+  `InvalidRequestException`. For a rejected group, the fetcher now reads `describe-rule-group-metadata` (it needs
+  `network-firewall:DescribeRuleGroupMetadata`). Before, such a group failed the run. Each rule group that a policy uses now has its rules: stateless rules, 5-tuple rules, domain lists or Suricata
+  rules, with the rule order and the rule variables. `StatefulRuleActionCounts` gives the number of rules for each
+  action. `OverrideAction` shows `DROP_TO_ALERT`, which makes the drop rules of a group only send alerts.
+  `StatelessRuleGroupReferences` and `StatefulRuleGroupReferences` list every group in the policy, with its priority and
+  whether the fetcher could read it. `Managed` is `true` for an AWS-managed group and `false` for a group in an account.
+  `RulesCollected` says how much of the rules is in the evidence: `all`, `truncated` (more than 200,000 characters of
+  Suricata text; pass rules are kept first, and `SuricataRulesOmitted` counts the rest), `counts-only` (an AWS-managed
+  group that AWS answered: the counts but not the rules), `metadata-only` (an AWS-managed group that AWS rejected: no
+  rules, and the counts are `null`) or `not-exposed`. For a group that AWS returns with no rules
+  source (`not-exposed`), `StatefulRuleCount` and `StatelessRuleCount` are now `null` (not known) instead of `0`.
+  `FirewallEndpoints` gives the endpoint ID, subnet and status in each Availability Zone, which ties a `vpce-` route to a
+  named firewall. For a firewall attached to a transit gateway, `FirewallEndpoints` is `null`, `FirewallEndpointsReason`
+  is `transit-gateway-attachment`, and `TransitGatewayId` and `TransitGatewayAttachment` give the gateway and the
+  attachment status.
 - **`aws_iam_users_groups` 0.3.0 keeps the policies set on the user itself and each group's inline policies.** Each user gains `AttachedPolicies` (the
   name and ARN of each managed policy attached to the user), `InlinePolicies` (`PolicyName` and the full
   `PolicyDocument`), `HasPermissionsBoundary`, and `PermissionsBoundary` (the `PolicyArn` of the boundary, or `null`).
