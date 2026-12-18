@@ -1,7 +1,8 @@
 """OpenSCAP benchmark results: for each scanned target, the latest XCCDF evaluation and its rule results.
 
 Reads the result files oscap writes (XCCDF results, `--results`, or an ARF report, `--results-arf`, optionally
-gzipped) from an Azure Blob Storage container, GET only, or from a local directory. Every XCCDF TestResult found is
+gzipped) from an Azure Blob Storage container, GET only, from the artifacts of a GitLab CI job, GET only, or from a
+local directory. Every XCCDF TestResult found is
 read; for each target the newest one counts. Only rule IDs, results and severities are kept, never rule text, check
 content or system details beyond the target name.
 
@@ -15,8 +16,10 @@ import json
 import logging
 import os
 import sys
+import tempfile
 import time
 import xml.etree.ElementTree as StdET
+import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
@@ -44,6 +47,10 @@ TIMEOUT = 120
 MAX_RETRIES = 3
 RETRY_STATUS = {429, 500, 502, 503, 504}
 CODES = {401: "auth_failed", 403: "not_authorized", 404: "bad_config"}
+MAX_ARCHIVE_BYTES = 512 * 1024 * 1024
+MAX_ARCHIVE_MEMBERS = 10000
+MAX_REDIRECTS = 3
+CHUNK_BYTES = 1024 * 1024
 
 logger = logging.getLogger(NAME)
 
@@ -228,13 +235,7 @@ class BlobSource:
         if not url.startswith(self.base + "/") and url != self.base:
             raise ValueError("refusing to send the storage token outside the container")
         headers = {"Authorization": f"Bearer {self.token_provider()}", "x-ms-version": BLOB_API_VERSION}
-        response = None
-        for attempt in range(MAX_RETRIES + 1):
-            response = self.session.get(url, params=params, headers=headers, timeout=TIMEOUT, allow_redirects=False)
-            if response.status_code in RETRY_STATUS and attempt < MAX_RETRIES:
-                time.sleep(min(2 ** attempt, 30))
-                continue
-            break
+        response = _retrying_get(self.session, url, params=params, headers=headers)
         if response.status_code != 200:
             raise HttpError(response.status_code, (response.text or "")[:300])
         return response
@@ -259,6 +260,125 @@ class BlobSource:
 
     def read(self, name: str) -> bytes:
         return self._get(f"{self.base}/{quote(name)}").content
+
+
+class GitLabArtifactSource:
+    """The artifacts archive of the latest successful run of one CI job on one ref, over the GitLab REST API.
+
+    The token goes only to the GitLab URL. A redirect to another host, such as object storage, is followed without it.
+    """
+
+    kind = "gitlab_job_artifacts"
+
+    def __init__(self, gitlab_url: str, project: str, job: str, ref: str, token: str, prefix: str = "",
+                 session: Any = None):
+        parts = urlsplit(gitlab_url.rstrip("/"))
+        if parts.scheme != "https" or not parts.netloc or parts.query or parts.fragment:
+            raise ValueError("OPENSCAP_GITLAB_URL must be https://<host>, with an optional path and no query")
+        self.base = f"https://{parts.netloc}{parts.path}"
+        self.project, self.job, self.ref, self.prefix = project, job, ref or None, prefix
+        self.token = token
+        self.session = session or requests.Session()
+        self._archive: Optional[zipfile.ZipFile] = None
+        self._sizes: Dict[str, int] = {}
+
+    @property
+    def project_url(self) -> str:
+        return f"{self.base}/api/v4/projects/{quote(self.project, safe='')}"
+
+    def _get(self, url: str, params: Optional[Dict[str, str]] = None, stream: bool = False) -> requests.Response:
+        if not url.startswith(self.base + "/"):
+            raise ValueError("refusing to send the GitLab token outside the GitLab URL")
+        host = urlsplit(self.base).netloc
+        for _ in range(MAX_REDIRECTS + 1):
+            same_host = urlsplit(url).netloc == host
+            headers = {"PRIVATE-TOKEN": self.token} if same_host else {}
+            response = _retrying_get(self.session, url, params=params, headers=headers, stream=stream)
+            if response.status_code not in (301, 302, 303, 307, 308):
+                break
+            location = response.headers.get("Location") or ""
+            if urlsplit(location).scheme != "https":
+                raise ValueError("the GitLab API redirected to a location that is not https")
+            url, params = location, None
+        else:
+            raise ValueError(f"more than {MAX_REDIRECTS} redirects")
+        if response.status_code != 200:
+            raise HttpError(response.status_code, (response.text or "")[:300])
+        return response
+
+    def _resolve_ref(self) -> str:
+        if not self.ref:
+            branch = self._get(self.project_url).json().get("default_branch")
+            if not branch:
+                raise ValueError("the project has no default branch; set OPENSCAP_GITLAB_REF")
+            self.ref = branch
+        return self.ref
+
+    def _download(self) -> zipfile.ZipFile:
+        url = f"{self.project_url}/jobs/artifacts/{quote(self._resolve_ref(), safe='')}/download"
+        try:
+            response = self._get(url, params={"job": self.job}, stream=True)
+        except HttpError as exc:
+            if exc.status != 404:
+                raise
+            raise HttpError(404, f"no successful run of job {self.job!r} with artifacts on ref {self.ref!r}, or the "
+                                 "project is not visible to the token") from exc
+        declared = response.headers.get("Content-Length")
+        if declared and declared.isdigit() and int(declared) > MAX_ARCHIVE_BYTES:
+            raise ValueError(f"the artifacts archive is larger than {MAX_ARCHIVE_BYTES} bytes")
+        spool, size = tempfile.TemporaryFile(), 0
+        for chunk in response.iter_content(CHUNK_BYTES):
+            size += len(chunk)
+            if size > MAX_ARCHIVE_BYTES:
+                spool.close()
+                raise ValueError(f"the artifacts archive is larger than {MAX_ARCHIVE_BYTES} bytes")
+            spool.write(chunk)
+        spool.seek(0)
+        try:
+            return zipfile.ZipFile(spool)
+        except zipfile.BadZipFile as exc:
+            spool.close()
+            raise ValueError(f"the artifacts archive is not a zip file: {exc}") from exc
+
+    def list(self) -> List[str]:
+        archive = self._download()
+        members = archive.infolist()
+        if len(members) > MAX_ARCHIVE_MEMBERS:
+            raise ValueError(f"the artifacts archive holds more than {MAX_ARCHIVE_MEMBERS} files")
+        names = []
+        for member in members:
+            name = member.filename
+            if member.is_dir() or not _wanted(name, self.prefix):
+                continue
+            if name.startswith("/") or "\\" in name or ".." in name.split("/"):
+                raise ValueError(f"the artifacts archive holds an unsafe path: {name[:200]}")
+            if member.file_size > MAX_FILE_BYTES:
+                raise ValueError(f"{name} is larger than {MAX_FILE_BYTES} bytes")
+            names.append(name)
+            self._sizes[name] = member.file_size
+        self._archive = archive
+        return sorted(names)
+
+    def read(self, name: str) -> bytes:
+        if self._archive is None:
+            raise ValueError("the artifacts archive was not downloaded")
+        with self._archive.open(name) as member:
+            data = member.read(MAX_FILE_BYTES + 1)
+        if len(data) > MAX_FILE_BYTES:
+            raise ValueError(f"larger than {MAX_FILE_BYTES} bytes")
+        return data
+
+
+def _retrying_get(session: Any, url: str, **kwargs: Any) -> requests.Response:
+    """One GET, retried with backoff on 429 and 5xx. Redirects are never followed here."""
+    response = None
+    for attempt in range(MAX_RETRIES + 1):
+        response = session.get(url, timeout=TIMEOUT, allow_redirects=False, **kwargs)
+        if response.status_code in RETRY_STATUS and attempt < MAX_RETRIES:
+            time.sleep(min(2 ** attempt, 30))
+            continue
+        break
+    return response
 
 
 class HttpError(Exception):
@@ -329,11 +449,27 @@ def main() -> int:
     container = (os.environ.get("OPENSCAP_RESULTS_CONTAINER_URL") or "").strip()
     directory = (os.environ.get("OPENSCAP_RESULTS_DIR") or "").strip()
     prefix = (os.environ.get("OPENSCAP_RESULTS_PREFIX") or "").strip()
+    gitlab = {key: (os.environ.get(f"OPENSCAP_GITLAB_{key.upper()}") or "").strip()
+              for key in ("url", "project", "job", "ref", "token")}
+    gitlab_set = any(gitlab[key] for key in ("url", "project", "job", "ref"))
 
     source = None
-    if bool(container) == bool(directory):
+    if [bool(container), bool(directory), gitlab_set].count(True) != 1:
         failures.append({"operation": "config", "type": "ValueError",
-                         "message": "Set exactly one of OPENSCAP_RESULTS_CONTAINER_URL and OPENSCAP_RESULTS_DIR"})
+                         "message": "Set exactly one of OPENSCAP_RESULTS_CONTAINER_URL, OPENSCAP_RESULTS_DIR and "
+                                    "OPENSCAP_GITLAB_URL"})
+    elif gitlab_set:
+        missing = [f"OPENSCAP_GITLAB_{key.upper()}" for key in ("url", "project", "job", "token") if not gitlab[key]]
+        if missing:
+            failures.append({"operation": "config", "type": "ValueError",
+                             "message": "Reading GitLab job artifacts also needs " + ", ".join(missing)})
+        else:
+            try:
+                source = GitLabArtifactSource(gitlab["url"], gitlab["project"], gitlab["job"], gitlab["ref"],
+                                              gitlab["token"], prefix)
+                metadata["results_location"] = f"{source.base}/{gitlab['project']}"
+            except ValueError as exc:
+                failures.append({"operation": "config", "type": "ValueError", "message": str(exc)})
     else:
         try:
             source = BlobSource(container, _storage_token(), prefix) if container else DirectorySource(directory, prefix)
@@ -348,6 +484,8 @@ def main() -> int:
         evidence, collected, codes = collect(source, expected, max_age)
         failures += collected
         code = code or (codes[0] if codes else None)
+        if isinstance(source, GitLabArtifactSource):
+            metadata["gitlab_job"] = {"project": source.project, "job": source.job, "ref": source.ref}
     metadata["api_failures"] = failures
     metadata["partial_failure"] = bool(failures)
     path = out_dir / OUTPUT

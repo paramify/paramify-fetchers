@@ -1,7 +1,7 @@
 name: openscap_benchmark_results
-version: 0.1.0
+version: 0.2.0
 description: >-
-  Reads OpenSCAP XCCDF and ARF result files and reports, for each scanned target, its latest benchmark evaluation: profile, failed rules by severity, errors, waivers and scan age.
+  Reads OpenSCAP XCCDF and ARF results from Azure Blob Storage, GitLab job artifacts or a directory, and reports each target's latest evaluation: profile, failed rules, waivers and scan age.
 category: openscap
 source: community
 
@@ -32,7 +32,7 @@ config_schema:
       targets_scan_older_than_max_age is null rather than judged against an age nobody adopted, and each scan's time
       is still reported. A whole number from 1 to 3650.
 
-secrets: []          # the container is read with the run's Azure identity; see fetchers/_categories/openscap.yaml
+secrets: []          # the container is read with the run's Azure identity, and the GitLab token is a category secret; see fetchers/_categories/openscap.yaml
 
 evidence_set:
   reference_id: EVD-OPENSCAP-BENCHMARK-RESULTS
@@ -43,19 +43,21 @@ evidence_set:
   instructions: |
     Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/openscap/benchmark_results/fetcher.py
 
-    Access: Either Storage Blob Data Reader on the Azure Blob Storage container the scans write to, held by the run's Azure identity (a managed identity, a service principal in AZURE_CLIENT_ID, AZURE_TENANT_ID and AZURE_CLIENT_SECRET, or an Azure CLI login), or read access to a local directory holding the files. Every call is a GET.
+    Access: Either Storage Blob Data Reader on the Azure Blob Storage container the scans write to, held by the run's Azure identity (a managed identity, a service principal in AZURE_CLIENT_ID, AZURE_TENANT_ID and AZURE_CLIENT_SECRET, or an Azure CLI login), or a GitLab project access token in OPENSCAP_GITLAB_TOKEN with read_api and the Reporter role on the project whose CI job saves the files as artifacts, or read access to a local directory holding the files. Every call is a GET.
 
     Commands Executed:
     - GET {container URL}?restype=container&comp=list — the result files in the container, page by page; only .xml, .xml.gz, .arf and .arf.gz files under results_prefix are read
     - GET {container URL}/{file} — each result file, an XCCDF results file (oscap xccdf eval --results) or an ARF report (--results-arf), gzipped or not
     - read {results_dir}/{file} — with results_dir instead of a container, the same files from the directory and its subdirectories
+    - GET {gitlab_url}/api/v4/projects/{project} — with gitlab_url, only when gitlab_ref is unset: the project's default branch
+    - GET {gitlab_url}/api/v4/projects/{project}/jobs/artifacts/{ref}/download?job={job} — with gitlab_url, the artifacts archive (zip) of the latest successful run of the job on the ref; the same result files are read from it, under results_prefix. A redirect to another host, such as object storage, is followed without the token. A 404 means no successful run of the job with artifacts on the ref, or a project the token cannot see; it is recorded as a bad_config failure, not as an empty result
 
-    Output: openscap_benchmark_results.json — for each target, its latest XCCDF TestResult: the file it came from, profile, benchmark, start and end time, score, the count of each rule result, the failed rules with their severities, and the waived rules (rule results with an override) with their old and new results. Rule text, check content and remediation are never copied. A file with no XCCDF TestResult, such as an OVAL results file, is counted and skipped. A target scanned more than once counts only its newest result.
+    Output: openscap_benchmark_results.json — for each target, its latest XCCDF TestResult: the file it came from, profile, benchmark, start and end time, score, the count of each rule result, the failed rules with their severities, and the waived rules (rule results with an override) with their old and new results. Rule text, check content and remediation are never copied. A file with no XCCDF TestResult, such as an OVAL results file, is counted and skipped. A target scanned more than once counts only its newest result. With gitlab_url, metadata.gitlab_job holds the project, job and ref that were read.
 
     Summary fields:
 
     What was read?
-    - results_source — container or directory; null when neither is set
+    - results_source — container, gitlab_job_artifacts or directory; null when none is set
     - files_found — Number of result files listed; null if the listing failed
     - files_unreadable — Number of files that could not be read or parsed; while above 0, every judged field below is null
     - files_without_test_results — Number of files read that hold no XCCDF TestResult, such as OVAL results
