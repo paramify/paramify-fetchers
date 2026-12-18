@@ -86,8 +86,13 @@ ALL_DROPPED = "every file was dropped"
 BEFORE_BATCHES = "already delivered before batches"
 PIPELINE_BATCHES_OFF = "this workspace has no batches, so the pipeline file goes direct, the pre-batch way"
 PIPELINE_MANUAL = "{batch} approves MANUAL; the {type} pipeline waits for someone to approve it"
-PIPELINE_VALIDATORS = "{ref} has {n} validator(s) ({names}); its batches will never approve"
 PIPELINE_RUNS = " → pipeline runs"
+PIPELINE_RUNS_IF_THEY_PASS = " → pipeline runs only if they pass"
+# A validator on a pipeline set does not stop the upload, but the plan says what it can do.
+PIPELINE_VALIDATORS_HOLD = ("{ref} has {n} validator(s) ({names}); {batch} approves only when they pass, "
+                            "and validators can FAIL on a large pipeline file")
+PIPELINE_VALIDATORS_FAIL = ("{ref} has {n} validator(s) ({names}); they can FAIL on a large pipeline file, "
+                            "and a FAIL counts against the solution capability")
 PIPELINE_RESEND = "{n} file(s) of this run went direct before; sending them again in a batch so the pipeline runs"
 WAF_BLOCKED = "blocked by the production WAF"
 PIPELINE_DIRECT_SENT = "sent direct: this workspace has no batches; the pipeline runs the pre-batch way"
@@ -530,11 +535,6 @@ class DeliveryProvider:
                 changes={"stack": UNKNOWN, "channel": UNKNOWN, "target": UNKNOWN},
             )
 
-        if e.pipeline and obs.evidence is not None and obs.evidence.validators and not _delivered_run(e, obs):
-            # A run already in a submitted or approved batch is a no-op below, validators or not.
-            v = obs.evidence.validators
-            return action("refuse", PIPELINE_VALIDATORS.format(ref=e.reference_id, n=len(v), names=", ".join(v)),
-                          fix=f"remove the validators from {e.reference_id} in the app")
         warnings = [w for w in (stack_drift(e, obs.stacks),) if w]
         sendable = len(files)
         direct = self._direct_reason(e)
@@ -672,11 +672,16 @@ class DeliveryProvider:
             # The set's setting only matters on an API that cannot set a batch's
             # approval, which apply reports when it happens.
             approval = e.approval if mine is None else mine.when_to_approve
+            batch = "the new batch" if mine is None else mine.reference_id
+            v = obs.evidence.validators if obs.evidence is not None else ()
+            held = bool(v) and approval == "SUBMISSION_WITH_PASSING_VALIDATORS"
+            if v:
+                facts = dict(ref=e.reference_id, n=len(v), names=", ".join(v), batch=batch)
+                warnings.append((PIPELINE_VALIDATORS_HOLD if held else PIPELINE_VALIDATORS_FAIL).format(**facts))
             if approval == "MANUAL":
-                batch = "the new batch" if mine is None else mine.reference_id
                 warnings.append(PIPELINE_MANUAL.format(batch=batch, type=e.pipeline.get("type")))
             else:
-                summary += PIPELINE_RUNS
+                summary += PIPELINE_RUNS_IF_THEY_PASS if held else PIPELINE_RUNS
         return action("deliver", summary, changes=changes, warnings=warnings)
 
     # -- apply ------------------------------------------------------------ #
