@@ -12,6 +12,16 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`aws_kms_key_rotation` 0.3.0 shows where each key's material is held and whether a scheduled deletion can be
+  cancelled.** Each key gains `origin`, `key_manager` and `deletion_status` (`not_scheduled` or
+  `scheduled_can_be_cancelled`). Where they apply, it also has `custom_key_store_id`, `cloud_hsm_cluster_id`,
+  `deletion_date`, `pending_deletion_window_in_days`, `expiration_model` and `valid_to`. These fields come from the
+  `describe-key` call that the fetcher already made, and all are `null` when that call fails. The new
+  `results.custom_key_stores` lists each custom key store with its type, CloudHSM cluster, connection state and
+  connection error code, without the trust anchor certificate or the external proxy settings. The evidence also gains
+  `metadata.partial_failure` and `metadata.api_failures`. Existing fields and counts are unchanged. The fetcher now needs
+  `kms:DescribeCustomKeyStores`. Without it, `custom_key_stores` is `null`, the other evidence is still written, and the
+  run fails (exit 1).
 - **`qualys_was_findings`: Qualys WAS findings for a vulnerability assessment.** Reads every Web Application
   Scanning finding the API user can see with the Search Findings API (open statuses and `VULNERABILITY` by default)
   and writes one JSON in that API's own `ServiceResponse` shape, sorted by finding id. The total must match the count
