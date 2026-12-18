@@ -28,6 +28,15 @@ schemas and the `paramify` CLI — not the internal code.
   result would be *suspect* — a missing `read:attack_surface` scope, an ASM root field absent from the tenant
   schema, a null connection — are all recorded as api_failures by `wiz_client.graphql`, so they exit non-zero and
   `collection_succeeded` already catches them. 26 behaviour cases across four files.
+- **`crowdstrike_hosts` and `crowdstrike_host_inventory` take a `host_filter`.** Any Falcon Query
+  Language (FQL) expression, to collect only the hosts that match, for example by platform, host type, hostname,
+  domain, tag or last seen time. The evidence records it as `filter`. Unset still collects every host. See
+  `fetchers/crowdstrike/README.md` for examples.
+- **`sentinelone_sites`: SentinelOne sites and their groups.** Reads `/web/api/v2.1/sites` and `/web/api/v2.1/groups`
+  and writes each site with its license, data retention settings and groups, to the evidence set `EVD-S1-SITE`. The
+  summary counts the groups that inherit their site's policy and the ones that override it. Both endpoints return a
+  registration token, which can enroll an agent; it is never written. A failed or short read exits non-zero and
+  leaves every summary field null.
 - **`qualys_was_findings`: Qualys WAS findings for a vulnerability assessment.** Reads every Web Application
   Scanning finding the API user can see with the Search Findings API (open statuses and `VULNERABILITY` by default)
   and writes one JSON in that API's own `ServiceResponse` shape, sorted by finding id. The total must match the count
@@ -52,6 +61,11 @@ schemas and the `paramify` CLI — not the internal code.
   declares the category's `cert_package_uri` optional for itself, since only the VER reports read it.
 - **`collection_succeeded` now covers `EVD-PARAMIFY-TAGGED-VALIDATOR-RESULTS`**, so a failed run of
   `paramify_validator_results` fails its evidence set. Its regex, statement and rules are unchanged.
+- **`sentinelone_policies`: what the SentinelOne policies enforce.** Reads the protection policy and the automatic
+  agent upgrade policies of every account, site and group, and the agents in each group, to the evidence set
+  `EVD-S1-POLICY`. The summary counts the groups that block and quarantine threats, have the Static and Behavioral AI
+  engines and tamper protection on, and record file changes; the agents that only detect; and the agents with no
+  automatic upgrade. Any failed or short read exits non-zero and leaves every summary field null.
 
 ### Changed
 

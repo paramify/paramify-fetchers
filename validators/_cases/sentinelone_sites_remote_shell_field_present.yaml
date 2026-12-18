@@ -1,0 +1,17 @@
+validator: sentinelone_sites_remote_shell_field_present
+cases:
+  - name: field_present_disabled
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0},"payload":{"sites":[{"licenses":{"settings":{"remote_shell_availability":"Disabled"}}}]}}'
+  - name: field_present_enabled
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0},"payload":{"sites":[{"licenses":{"settings":{"remote_shell_availability":"Enabled"}}}]}}'
+  - name: field_renamed_upstream
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"sites":[{"licenses":{"settings":{"remote_shell_mode":"Disabled"}}}]}}'
+  - name: field_null_value
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"sites":[{"licenses":{"settings":{"remote_shell_availability":null}}}]}}'
+  - name: field_empty_string
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"sites":[{"licenses":{"settings":{"remote_shell_availability":""}}}]}}'
