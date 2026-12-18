@@ -126,6 +126,26 @@ schemas and the `paramify` CLI — not the internal code.
   both fields, undateable open findings are excluded from the window comparison explicitly rather than by
   coincidence, and they are counted in the new `analysis.open_findings_without_age`. Findings that *could* be dated
   are still reported as overdue, so the fix flags the gap without discarding the measurement.
+- **EKS pod inventory 0.1.1, kubectl security 0.1.1, and EKS microservice segmentation 0.1.1** report why a cluster
+  failed. The report names the cluster, the failed step, and the error text from the AWS CLI or `kubectl`, with a
+  classified code. Before, the fetchers discarded that text and reported only "Failed to update kubeconfig" or "No
+  clusters were successfully processed". A `kubectl` 401 adds the IAM identity that needs an EKS access entry. Each
+  run writes its kubeconfig to a temporary file, not `~/.kube/config`, so the operator's current `kubectl` context
+  does not change. When `$HOME` is not writable (a read-only root filesystem), the run moves `HOME` to that temporary
+  directory, because the AWS CLI creates `~/.aws` on every call. `~/.aws/config` and `~/.aws/credentials` stay in use.
+  The kubectl security reducer had a jq syntax error since the first release, so every cluster failed and no summary
+  was made. The fetcher now reads `kubectl get pods -o json` and counts every container of every pod, sidecars
+  included. The summary adds the counts of every cluster and names each container as
+  `cluster/namespace/pod/container`. Each `results` entry keeps its own cluster's counts in `leastPrivilegeSummary`,
+  and `podSecurityContexts` lists each container with its own and its pod's `securityContext`. A `runAsNonRoot` set on
+  the pod counts for each container that does not set its own. A failed cluster no longer removes the clusters that
+  worked from the evidence. `metadata.region` now comes from `AWS_REGION` too, which the IRSA webhook sets; before, it
+  was empty in an EKS pod. When `aws eks get-token` fails, the report says that the credentials failed
+  (`auth_failed`), not that the endpoint is unreachable. The fetchers no longer need `timeout` or the `get nodes`
+  permission to check the connection.
+- **The `aws` and `k8s` categories pass `AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE` and `AWS_STS_REGIONAL_ENDPOINTS`
+  through.** EKS Pod Identity did not work without the token file, because the Pod Identity agent rejects a request
+  without it. The `k8s` README has a new section for IRSA and Pod Identity, and a troubleshooting table.
 - **Okta passwordless authentication 0.5.0, non-user accounts 0.3.0, just-in-time authorization 0.3.0, least privilege
   0.3.0 and automated account management 0.3.0 fail the run on an unexpected error instead of reading "none".** About 30
   `except Exception` handlers in `okta_iam_core` printed the error and carried on. Since failed requests are recorded
