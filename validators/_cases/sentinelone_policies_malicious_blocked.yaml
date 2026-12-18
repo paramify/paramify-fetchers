@@ -1,0 +1,23 @@
+validator: sentinelone_policies_malicious_blocked
+cases:
+  - name: all_groups_block_malicious
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"total_groups":2,"groups_blocking_malicious":2}}}'
+  - name: one_group_not_blocking
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"total_groups":2,"groups_blocking_malicious":1}}}'
+  - name: zero_groups_empty_population
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"total_groups":0,"groups_blocking_malicious":0}}}'
+  - name: key_renamed_upstream
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"total_groups":2,"groups_protecting_malicious":2}}}'
+  - name: null_counts_failed_read
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"total_groups":null,"groups_blocking_malicious":null}}}'
+  - name: scaled_10x_compliant
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"total_groups":20,"groups_blocking_malicious":20}}}'
+  - name: scaled_10x_one_noncompliant
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"total_groups":20,"groups_blocking_malicious":19}}}'

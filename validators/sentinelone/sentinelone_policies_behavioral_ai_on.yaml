@@ -1,0 +1,24 @@
+key: sentinelone_policies_behavioral_ai_on
+name: SentinelOne Policies Behavioral AI Engines Enabled
+type: AUTOMATED
+role: configuration
+statement: >-
+  Asserts that sentinelone_policies reports at least one SentinelOne group and
+  that every group's policy enables the Behavioral AI detection engines
+  (executables, dataFiles, exploits, and lateralMovement;
+  groups_behavioral_ai_on equals total_groups), substantiating KSI-CNA-EIS
+  automated runtime threat detection. Does not assert Static AI engine status
+  or mitigation mode.
+
+regex: '"total_groups":\s*(?<total_groups>[1-9][0-9]*)[\s\S]*?"groups_behavioral_ai_on":\s*(?<groups_behavioral_ai_on>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS MATCH_GROUP[2]
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }   # total_groups
+    criteria: EQUALS
+    value: { type: MATCH_GROUP, groupNumber: 2 }            # groups_behavioral_ai_on
+
+evidence_sets:
+  - EVD-S1-POLICY

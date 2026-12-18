@@ -43,7 +43,7 @@ Qualys host list ──qualys_host_inventory──▶ qualys_host_inventory.json
 2. In Paramify, make the *Inventory* pipeline with those values.
 3. Attach the pipeline to `EVD-QUALYS-HOST-INVENTORY` (the **Pipelines** tab of
    the set, **Manage Selection**). Do not make a new set.
-4. Keep automatic approval on the set, and add no validators.
+4. Keep automatic approval on the set. A validator on the set does not stop the upload.
 
 ## How the inventory links to the findings
 
