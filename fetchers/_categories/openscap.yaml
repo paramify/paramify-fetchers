@@ -36,7 +36,8 @@ config_schema:
     env: OPENSCAP_GITLAB_URL
     description: >-
       The https URL of the GitLab instance whose CI job writes the result files as job artifacts, such as
-      https://gitlab.example.com. Also set gitlab_project, gitlab_job and the gitlab_token secret. Set only one of
+      https://gitlab.example.com, with no user name or password in it. Also set gitlab_project, gitlab_job and the
+      gitlab_token secret. Set only one of
       this, results_container_url and results_dir.
   gitlab_project:
     type: string
@@ -48,13 +49,13 @@ config_schema:
     env: OPENSCAP_GITLAB_JOB
     description: >-
       The name of the CI job that runs oscap and saves the result files as artifacts. The fetcher reads the artifacts
-      of this job in the latest successful pipeline on gitlab_ref.
+      of the newest successful run of this job on gitlab_ref, even when later pipelines did not run it.
   gitlab_ref:
     type: string
     env: OPENSCAP_GITLAB_REF
     description: >-
-      The branch or tag whose latest successful pipeline is read. When it is unset, the fetcher reads the project's
-      default branch.
+      The branch or tag whose newest successful run of gitlab_job is read. When it is unset, the fetcher reads the
+      project's default branch.
 
 secrets:
   - name: gitlab_token

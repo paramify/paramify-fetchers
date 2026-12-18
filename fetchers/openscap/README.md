@@ -30,8 +30,12 @@ artifacts of a GitLab CI job, or a local directory.
      - `OPENSCAP_GITLAB_REF`, the branch or tag (optional; the default is the project's default branch);
      - `OPENSCAP_GITLAB_TOKEN`, a project access token with `read_api` and the Reporter role.
 
-     The fetcher reads the artifacts of that job in the latest successful pipeline on the ref. A job that saves only
-     the HTML report (`--report`) gives nothing to read: save `--results` or `--results-arf` too.
+     The fetcher reads the artifacts of the newest successful run of that job on the ref. It looks through the
+     project's newest 1,000 successful jobs, so a scan job that runs on a schedule is found even when later pipelines
+     do not run it. If no run is found, or the run's artifacts expired, the run fails and the message says which. Keep
+     the artifacts long enough with `artifacts: expire_in:`. A job that saves only the HTML report (`--report`) gives
+     nothing to read: save `--results` or `--results-arf` too. The evidence records the job, pipeline and commit it
+     read.
    - **Local directory:** set `OPENSCAP_RESULTS_DIR` to a folder holding the files; subfolders are read too.
 
    Set only one of the three. Set `OPENSCAP_RESULTS_PREFIX` to read only part of the container, artifacts archive or
@@ -46,6 +50,7 @@ artifacts of a GitLab CI job, or a local directory.
 | `benchmark_results` | `EVD-OPENSCAP-BENCHMARK-RESULTS` | Each host's latest benchmark evaluation: profile, failed rules by severity, errors, waived rules and scan age |
 
 Rule text, check content and remediation are never copied, and XML is parsed with defusedxml. The GitLab token goes
-only to `OPENSCAP_GITLAB_URL`. The artifacts archive may be up to 512 MiB and 10,000 files, and each result file up to
-256 MiB; a larger one fails the run. A file that can't be
+only to `OPENSCAP_GITLAB_URL`, which must not hold a user name or password. The artifacts archive may be up to 512 MiB
+and 10,000 files, and each result file up to 256 MiB, also after a gzipped file is decompressed; a larger one fails the
+run. A file that can't be
 read or parsed fails the run and leaves every verdict unknown, since it could hide a host's latest result.
