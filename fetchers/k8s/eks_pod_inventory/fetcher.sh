@@ -24,9 +24,9 @@ mkdir -p "$OUTPUT_DIR"
 # Identity/region come from the AWS CLI's own credential chain — env vars when
 # the runner sets them, else ambient (EKS IRSA / instance role / SSO / ~/.aws).
 # We do NOT pass --profile/--region; the CLI reads AWS_PROFILE / AWS_DEFAULT_REGION
-# itself. Recorded in evidence metadata only; empty = ambient.
+# itself. PROFILE and REGION (set by eks.sh) go in the evidence metadata only;
+# empty = ambient.
 PROFILE="${AWS_PROFILE:-}"
-REGION="${AWS_REGION:-${AWS_DEFAULT_REGION:-}}"
 
 OUTPUT_JSON="$OUTPUT_DIR/k8s_eks_pod_inventory.json"
 _FETCHER_TMP_JSON="$(mktemp -t k8s_eks_pod_inventory.XXXXXX.json)"

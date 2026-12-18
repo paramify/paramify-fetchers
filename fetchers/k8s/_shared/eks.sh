@@ -31,6 +31,13 @@ _EKS_SHARED_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # AWS CLI, so its errors classify the same way as in the aws category.
 source "$_EKS_SHARED_DIR/../../aws/_shared/aws.sh"
 
+# The region for the evidence metadata and the reports. aws.sh sets REGION from
+# AWS_DEFAULT_REGION only, but the IRSA webhook sets AWS_REGION, so a fetcher that
+# set REGION before this file wrote "region": "" in an EKS pod. Set it here, after
+# aws.sh, for every k8s fetcher.
+# shellcheck disable=SC2034  # read by the fetchers that source this file
+REGION="${AWS_REGION:-${AWS_DEFAULT_REGION:-}}"
+
 # One directory per run holds the kubeconfig and the error files. The
 # kubeconfig path does not exist until `update-kubeconfig` creates it.
 _EKS_DIR="$(mktemp -d -t k8s_eks.XXXXXX)"
@@ -102,6 +109,10 @@ _eks_hint() {
         printf 'the cluster does not accept the AWS identity %s: add an EKS access entry (or an aws-auth mapping) for its IAM role' "$(_eks_caller_arn)"
     elif printf '%s' "$1" | grep -qiE '\(Forbidden\)|is forbidden'; then
         printf 'the identity is mapped, but its Kubernetes RBAC does not allow this read: see Required permissions in fetchers/k8s/README.md'
+    elif printf '%s' "$1" | grep -qiE 'getting credentials: exec'; then
+        # kubectl prints "Unable to connect to the server" also when its exec
+        # plugin (`aws eks get-token`) fails. The endpoint is not the problem.
+        printf 'kubectl could not get a token from `aws eks get-token`: check the AWS credentials of this runner'
     elif printf '%s' "$1" | grep -qiE 'Unable to connect to the server|i/o timeout|connection refused|no such host|TLS handshake timeout'; then
         printf 'the cluster API endpoint is not reachable from this runner: check the endpoint access setting and the network path'
     fi
@@ -158,6 +169,8 @@ _eks_classify_code() {
         printf '%s' "$code"
     elif grep -qiE 'You must be logged in to the server|\(Unauthorized\)|\(Forbidden\)|is forbidden' "$_EKS_FAILURES"; then
         printf 'not_authorized'
+    elif grep -qiE 'getting credentials: exec' "$_EKS_FAILURES"; then
+        printf 'auth_failed'
     elif grep -qiE 'Unable to connect to the server|i/o timeout|connection refused|no such host|TLS handshake timeout' "$_EKS_FAILURES"; then
         printf 'target_unreachable'
     else

@@ -38,14 +38,17 @@ mkdir -p "$HOME/.aws" 2>/dev/null || { echo "aws: [ERROR]: [Errno 30] Read-only 
 case "$1 $2" in
   "eks list-clusters")
     if [ -n "${FAKE_LIST_ERR:-}" ]; then echo "$FAKE_LIST_ERR" >&2; exit 254; fi
-    case "$*" in *"--output json"*) echo '["c1"]' ;; *) echo 'c1' ;; esac ;;
+    clusters="${FAKE_CLUSTERS:-[\"c1\"]}"
+    case "$*" in *"--output json"*) echo "$clusters" ;; *) echo "$clusters" | jq -r 'join("\t")' ;; esac ;;
   "eks update-kubeconfig")
     if [ -n "${FAKE_UPDATE_ERR:-}" ]; then echo "$FAKE_UPDATE_ERR" >&2; exit 254; fi
     path=""; prev=""
     for a in "$@"; do [ "$prev" = "--kubeconfig" ] && path="$a"; prev="$a"; done
     [ -n "$path" ] || path="$HOME/.kube/config"
-    mkdir -p "$(dirname "$path")"; echo "apiVersion: v1" > "$path"
-    echo "Added new context arn:aws:eks:us-east-1:111122223333:cluster/c1 to $path" ;;
+    name=""; prev=""
+    for a in "$@"; do [ "$prev" = "--name" ] && name="$a"; prev="$a"; done
+    mkdir -p "$(dirname "$path")"; printf 'apiVersion: v1\n# cluster: %s\n' "$name" > "$path"
+    echo "Added new context arn:aws:eks:us-east-1:111122223333:cluster/$name to $path" ;;
   "sts get-caller-identity") echo "__ARN__" ;;
   "ec2 describe-instances") echo "" ;;
   *) echo "unexpected aws call: $*" >&2; exit 2 ;;
@@ -55,12 +58,15 @@ esac
 FAKE_KUBECTL = r"""#!/bin/bash
 printf 'kubectl %s | KUBECONFIG=%s\n' "$*" "${KUBECONFIG:-}" >> "$FAKE_CALLS"
 if [ -n "${FAKE_KUBECTL_ERR:-}" ]; then echo "$FAKE_KUBECTL_ERR" >&2; exit 1; fi
+# The cluster the fake update-kubeconfig wrote, so each cluster can answer differently.
+cluster="$(sed -n 's/^# cluster: //p' "${KUBECONFIG:-/dev/null}" 2>/dev/null)"
+pods_var="FAKE_PODS_${cluster}"
 case "$*" in
   *"--raw /version"*) echo '{"gitVersion":"v1.31.0"}' ;;
   "get pods --all-namespaces -o json")
-    echo '{"items":[{"metadata":{"namespace":"app","name":"web-1"},"spec":{"nodeName":"n1","containers":[{"image":"r/app:1"}]},"status":{"phase":"Running"}}]}' ;;
+    if [ -n "${!pods_var:-}" ]; then printf '%s' "${!pods_var}"; else
+    echo '{"items":[{"metadata":{"namespace":"app","name":"web-1"},"spec":{"nodeName":"n1","containers":[{"name":"web","image":"r/app:1"}]},"status":{"phase":"Running"}}]}'; fi ;;
   "get validatingwebhookconfigurations"*) printf 'apiVersion: v1\nitems: []\n' ;;
-  "get pods -A -o jsonpath="*) printf '%s' "${FAKE_SECCTX:-}" ;;
   *) echo "" ;;
 esac
 """
@@ -238,27 +244,137 @@ def test_unreachable_api_server_is_target_unreachable(tmp_path, fakes, name):
 # kubectl_security: the least-privilege summary is computed
 # --------------------------------------------------------------------------- #
 
+def _pods(*pods):
+    """A `kubectl get pods -o json` body. Each pod: (namespace, name, pod_ctx, [(container, ctx), ...])."""
+    items = []
+    for ns, name, pod_ctx, containers in pods:
+        spec = {"containers": [{"name": c, **({"securityContext": ctx} if ctx is not None else {})}
+                               for c, ctx in containers]}
+        if pod_ctx is not None:
+            spec["securityContext"] = pod_ctx
+        items.append({"metadata": {"namespace": ns, "name": name}, "spec": spec})
+    return json.dumps({"items": items})
+
+
+HARDENED = {"runAsNonRoot": True, "allowPrivilegeEscalation": False,
+            "readOnlyRootFilesystem": True, "capabilities": {"drop": ["ALL"]}}
+PRIVILEGED = {"privileged": True, "capabilities": {"add": ["NET_ADMIN"]}}
+
+
+def _security(tmp_path, fakes, **env):
+    r, report, *_, out = run_fetcher(tmp_path, fakes, "kubectl_security", **env)
+    assert r.returncode == 0, r.stderr
+    return json.loads((out / "k8s_kubectl_security.json").read_text())
+
+
 def test_kubectl_security_summarizes_security_contexts(tmp_path, fakes):
     """The reducer was a jq compile error from the first commit (an `if ... else (`
     with no `end`), so every cluster failed with "Failed to process security
     contexts" and no run ever produced a summary."""
-    hardened = json.dumps({"runAsNonRoot": True, "allowPrivilegeEscalation": False,
-                           "readOnlyRootFilesystem": True, "capabilities": {"drop": ["ALL"]}})
-    privileged = json.dumps({"privileged": True, "capabilities": {"add": ["NET_ADMIN"]}})
-    secctx = (f"app web-1\n container: web\n securityContext: {hardened}\n\n"
-              f"kube-system cni-1\n container: cni\n securityContext: {privileged}\n\n"
-              "app legacy-1\n container: legacy\n securityContext: \n\n")
+    pods = _pods(("app", "web-1", None, [("web", HARDENED)]),
+                 ("kube-system", "cni-1", None, [("cni", PRIVILEGED)]),
+                 ("app", "legacy-1", None, [("legacy", None)]))
 
-    r, report, *_, out = run_fetcher(tmp_path, fakes, "kubectl_security", FAKE_SECCTX=secctx)
+    summary = _security(tmp_path, fakes, FAKE_PODS_c1=pods)["summary"]["least_privilege_summary"]
 
-    assert r.returncode == 0, r.stderr
-    summary = json.loads((out / "k8s_kubectl_security.json").read_text())["summary"]["least_privilege_summary"]
     assert summary["total_containers"] == 3
     assert summary["run_as_non_root"] == 1
+    assert summary["allow_privilege_escalation_false"] == 1
+    assert summary["read_only_root_filesystem"] == 1
     assert summary["drop_all_capabilities"] == 1
-    assert len(summary["privileged_containers"]) == 1
-    assert len(summary["excessive_capabilities_containers"]) == 1
-    assert len(summary["missing_context_containers"]) == 1
+    assert summary["privileged_containers"] == ["c1/kube-system/cni-1/cni"]
+    assert summary["excessive_capabilities_containers"] == ["c1/kube-system/cni-1/cni"]
+    assert summary["missing_context_containers"] == ["c1/app/legacy-1/legacy"]
+
+
+def test_kubectl_security_counts_every_container_of_a_pod(tmp_path, fakes):
+    """The jsonpath parser read only the first container of each pod, so a
+    privileged sidecar was left out of the evidence (review of PR #612)."""
+    pods = _pods(("app", "web-1", None, [("app", HARDENED), ("sidecar", PRIVILEGED)]))
+
+    summary = _security(tmp_path, fakes, FAKE_PODS_c1=pods)["summary"]["least_privilege_summary"]
+
+    assert summary["total_containers"] == 2
+    assert summary["privileged_containers"] == ["c1/app/web-1/sidecar"]
+    assert summary["excessive_capabilities_containers"] == ["c1/app/web-1/sidecar"]
+
+
+def test_kubectl_security_summary_covers_every_cluster(tmp_path, fakes):
+    """The summary was replaced for each cluster, so with two clusters it
+    described only the second one (review of PR #612)."""
+    c1 = _pods(("app", "web-1", None, [("web", HARDENED), ("sidecar", PRIVILEGED)]))
+    c2 = _pods(("ops", "agent-1", None, [("agent", PRIVILEGED)]),
+               ("ops", "job-1", None, [("job", None)]))
+
+    data = _security(tmp_path, fakes, FAKE_CLUSTERS='["c1","c2"]', FAKE_PODS_c1=c1, FAKE_PODS_c2=c2)
+
+    total = data["summary"]["least_privilege_summary"]
+    assert total["total_containers"] == 4
+    assert total["run_as_non_root"] == 1
+    assert total["privileged_containers"] == ["c1/app/web-1/sidecar", "c2/ops/agent-1/agent"]
+    assert total["missing_context_containers"] == ["c2/ops/job-1/job"]
+    per_cluster = {c["clusterName"]: c["leastPrivilegeSummary"] for c in data["results"]}
+    assert per_cluster["c1"]["total_containers"] == 2
+    assert per_cluster["c2"]["total_containers"] == 2
+    assert per_cluster["c2"]["privileged_containers"] == ["ops/agent-1/agent"]
+    assert "c1" in data["summary"]["formatted_summary"]
+    assert "c2" in data["summary"]["formatted_summary"]
+    assert "Total Containers: 4" in data["summary"]["formatted_summary"]
+
+
+def test_kubectl_security_run_as_non_root_inherits_the_pod_setting(tmp_path, fakes):
+    """runAsNonRoot set on the pod applies to each container that does not set
+    it. A container's own value wins, false included."""
+    pods = _pods(("app", "web-1", {"runAsNonRoot": True},
+                  [("inherits", None), ("overrides", {"runAsNonRoot": False})]))
+
+    summary = _security(tmp_path, fakes, FAKE_PODS_c1=pods)["summary"]["least_privilege_summary"]
+
+    assert summary["total_containers"] == 2
+    assert summary["run_as_non_root"] == 1
+
+
+def test_kubectl_security_keeps_successful_clusters_when_one_fails(tmp_path, fakes):
+    """A failed cluster makes the run a partial failure, but the clusters that
+    worked are still in the evidence and the summary."""
+    fakes.joinpath("kubectl").write_text(fakes.joinpath("kubectl").read_text().replace(
+        'case "$*" in',
+        'if [ "$cluster" = "bad" ] && [ "$1" = "get" ] && [ "$2" = "pods" ]; then\n'
+        '  echo "Error from server (Forbidden): pods is forbidden" >&2; exit 1; fi\ncase "$*" in', 1))
+    pods = _pods(("app", "web-1", None, [("web", HARDENED)]))
+
+    r, report, *_, out = run_fetcher(tmp_path, fakes, "kubectl_security",
+                                     FAKE_CLUSTERS='["good","bad"]', FAKE_PODS_good=pods)
+
+    assert r.returncode == 1
+    assert "bad" in report["error"] and "forbidden" in report["error"]
+    data = json.loads((out / "k8s_kubectl_security.json").read_text())
+    assert [c["clusterName"] for c in data["results"]] == ["good"]
+    assert data["summary"]["least_privilege_summary"]["total_containers"] == 1
+
+
+@pytest.mark.parametrize("name", ["kubectl_security", "eks_microservice_segmentation"])
+def test_metadata_region_comes_from_aws_region(tmp_path, fakes, name):
+    """aws/_shared/aws.sh sets REGION from AWS_DEFAULT_REGION only. The IRSA
+    webhook sets AWS_REGION, so the region must be read after that source."""
+    r, report, *_, out = run_fetcher(tmp_path, fakes, name)  # AWS_REGION=us-east-1 only
+
+    assert r.returncode == 0, r.stderr
+    assert json.loads((out / f"k8s_{name}.json").read_text())["metadata"]["region"] == "us-east-1"
+
+
+@pytest.mark.parametrize("name", FETCHERS)
+def test_failed_get_token_is_an_auth_failure_not_unreachable(tmp_path, fakes, name):
+    """kubectl prints "Unable to connect to the server" when the aws exec plugin
+    fails, but the endpoint is fine: the credentials are the problem."""
+    err = ("Unable to connect to the server: getting credentials: exec: executable aws failed "
+           "with exit code 255")
+    r, report, *_ = run_fetcher(tmp_path, fakes, name, FAKE_KUBECTL_ERR=err)
+
+    assert r.returncode == 1
+    assert "getting credentials" in report["error"]
+    assert "not reachable" not in report["error"]
+    assert report["code"] == "auth_failed"
 
 
 # --------------------------------------------------------------------------- #
