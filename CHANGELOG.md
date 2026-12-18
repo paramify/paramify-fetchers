@@ -151,6 +151,16 @@ schemas and the `paramify` CLI — not the internal code.
   files in `vendor` are ignored like `node_modules`. A 429 answer on the file list now waits and tries again. No other file content is kept. The fetcher reads at most 200 files (`max_content_files`; `0` turns this off) of
   at most 512 KiB, and records when a limit was reached. A failed read gives `null`, an entry in `metadata.api_failures`
   and exit 1, and the other evidence is still written. Existing fields are unchanged.
+- **`gitlab_ci_cd_pipeline_config` 0.2.0 records the merged configuration, so jobs from `include:` are visible.** The new
+  `merged_config` comes from the project CI lint API: validity and errors, each included file with its source, and each
+  job with its stage, `when`, `allow_failure`, environment, image and rules. It keeps variable names but no values, and
+  no scripts or merged YAML. A `read_api` token with the Reporter role is sufficient. If the lint call is refused, or
+  the token cannot read an included project, `merged_config` is `null`, the reason is in `metadata.api_failures` and the
+  run exits 1 with the other evidence complete; `collect_merged_config: false` turns the call off. Existing fields are
+  unchanged. `content_raw` and `content_parsed` still hold `.gitlab-ci.yml` as written, so a value in `variables:` is
+  visible. The new `redact_ci_variables` setting (`GITLAB_CI_REDACT_VARIABLES`, default `false`) hides these values:
+  `content_raw` is `null` with `content_raw_status: withheld_by_setting`, each variable value in `content_parsed` is
+  `[value not shown]`, and `metadata.ci_variables_redacted` is `true`.
 
 ### Changed
 

@@ -1,6 +1,11 @@
 name: gitlab_ci_cd_pipeline_config
-version: 0.1.0
-description: FedRAMP KSI-CMT-VTD evidence. Pulls .gitlab-ci.yml for a GitLab project and analyzes it for test stages, security scanning, deployment jobs, and artifact configuration. Single-target per invocation; runner does fanout.
+version: 0.2.0
+description: >-
+  FedRAMP KSI-CMT-VTD evidence. Pulls .gitlab-ci.yml for a GitLab project and analyzes it
+  for test stages, security scanning, deployment jobs, and artifact configuration. Records
+  the merged configuration, with the included files and the jobs that come from them.
+  An optional setting hides the variable values of .gitlab-ci.yml.
+  Single-target per invocation; runner does fanout.
 category: gitlab
 
 supports_targets: true
@@ -22,6 +27,28 @@ target_schema:
     default: main
     env: GITLAB_BRANCH
     description: Branch to read .gitlab-ci.yml from
+  collect_merged_config:
+    type: boolean
+    required: false
+    default: true
+    env: GITLAB_CI_COLLECT_MERGED_CONFIG
+    description: >-
+      Read the merged configuration from the CI lint API (one more call). Set to
+      false if the token cannot read a project that the configuration includes
+      from, because the run then fails as partial_failure. When false,
+      merged_config reads not_collected.
+  redact_ci_variables:
+    type: boolean
+    required: false
+    default: false
+    env: GITLAB_CI_REDACT_VARIABLES
+    description: >-
+      Hide the variable values of .gitlab-ci.yml. When true, content_raw is null
+      and content_raw_status is withheld_by_setting, because the raw text can
+      contain a secret. In content_parsed, each value in variables (top level,
+      jobs, hidden jobs, workflow and rules) becomes "[value not shown]". The
+      names stay. metadata.ci_variables_redacted is true. When false, the
+      output does not change.
 
 runtime:
   type: python
@@ -47,4 +74,13 @@ ksis:
 evidence_set:
   reference_id: EVD-GITLAB-CICD-CONFIG
   name: GitLab CI/CD Pipeline Configuration
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gitlab/ci_cd_pipeline_config/fetcher.py. Commands executed: GitLab API calls to retrieve project .gitlab-ci.yml and pipeline configuration'
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gitlab/ci_cd_pipeline_config/fetcher.py
+
+    Access: a project access token with the read_api scope and the Reporter role, on any tier. The lint call that this fetcher uses (GET, with no dry run) needs only permission to read the code. If the configuration includes a file or component from a different private project, the token must also have access to that project. Without it, the merged configuration reads failed and metadata.api_failures names the include. A group access token can give that access.
+
+    Commands Executed:
+    - GET /projects/:id/repository/files/.gitlab-ci.yml — the configuration file on the branch
+    - GET /projects/:id/ci/lint — the merged configuration: validity, errors, included files and the resulting jobs
+
+    Output: gitlab_ci_cd_pipeline_config_<project>.json — the .gitlab-ci.yml file and its analysis, and merged_config, which has the validity and errors, each included file with its source, and each resulting job with its stage, when, allow_failure, environment, image and rules. merged_config keeps variable names but not their values, and does not keep the scripts or the merged YAML. It also removes the user name, password and query from each URL. A job's rules, only and except are kept as written, so a value that a rule compares with is visible. content_raw and content_parsed hold the .gitlab-ci.yml file as it is in the repository, so a value written in variables is visible. To hide these values, set redact_ci_variables (GITLAB_CI_REDACT_VARIABLES) to true: content_raw is then null, with content_raw_status withheld_by_setting, and each variable value in content_parsed is "[value not shown]". The analysis still reads the full file. The jobs of a child or downstream pipeline are not included; triggers_pipeline marks the jobs that start one. GitLab before 16.5 ignores the branch for the lint call and reads the default branch.
