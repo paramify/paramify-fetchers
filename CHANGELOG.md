@@ -12,6 +12,11 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`sentinelone_sites`: SentinelOne sites and their groups.** Reads `/web/api/v2.1/sites` and `/web/api/v2.1/groups`
+  and writes each site with its license, data retention settings and groups, to the evidence set `EVD-S1-SITE`. The
+  summary counts the groups that inherit their site's policy and the ones that override it. Both endpoints return a
+  registration token, which can enroll an agent; it is never written. A failed or short read exits non-zero and
+  leaves every summary field null.
 - **`qualys_was_findings`: Qualys WAS findings for a vulnerability assessment.** Reads every Web Application
   Scanning finding the API user can see with the Search Findings API (open statuses and `VULNERABILITY` by default)
   and writes one JSON in that API's own `ServiceResponse` shape, sorted by finding id. The total must match the count
