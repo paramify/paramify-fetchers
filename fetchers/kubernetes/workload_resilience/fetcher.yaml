@@ -1,7 +1,7 @@
 name: kubernetes_workload_resilience
-version: 0.1.0
+version: 0.2.0
 description: >-
-  Shows whether Deployments and StatefulSets can survive losing a pod, a node or a zone: replicas, disruption budgets, zone spread (configured and actual) and health probes.
+  Shows whether Deployments and StatefulSets can survive losing a pod, a node or a zone: replicas, disruption budgets, zone spread, health probes and where they keep data.
 category: kubernetes
 source: community
 
@@ -34,28 +34,29 @@ evidence_set:
   name: Kubernetes Workload Resilience
   description: >-
     For each Deployment and StatefulSet: replicas and autoscaling minimums, disruption budgets, zone spread as configured
-    and where ready pods actually run, and readiness and liveness probes.
+    and where ready pods run, health probes, volumes with their mounts, and PersistentVolumeClaims.
   instructions: |
     Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/kubernetes/workload_resilience/fetcher.py
 
-    Access: A Kubernetes identity, through a kubeconfig or the in-cluster service account, with a ClusterRole allowing list on deployments, replicasets and statefulsets (apps), poddisruptionbudgets (policy), horizontalpodautoscalers (autoscaling), and pods and nodes. Nothing else: it reads no secrets, can't exec into pods and writes nothing. On AKS with Microsoft Entra ID, the kubeconfig can sign in through kubelogin.
+    Access: A Kubernetes identity, through a kubeconfig or the in-cluster service account, with a ClusterRole allowing list on deployments, replicasets and statefulsets (apps), poddisruptionbudgets (policy), horizontalpodautoscalers (autoscaling), and pods, nodes and persistentvolumeclaims. Nothing else: it reads no Secret or ConfigMap, can't exec into pods and writes nothing. On AKS with Microsoft Entra ID, the kubeconfig can sign in through kubelogin.
 
     Commands Executed:
-    - GET /apis/apps/v1/deployments — every Deployment's replicas, selector, pod template, spread settings and probes, page by page
-    - GET /apis/apps/v1/statefulsets — the same for every StatefulSet
+    - GET /apis/apps/v1/deployments — every Deployment's replicas, selector, pod template, spread settings, probes and volumes, page by page
+    - GET /apis/apps/v1/statefulsets — the same for every StatefulSet, and its volumeClaimTemplates
     - GET /apis/policy/v1/poddisruptionbudgets — each budget's selector and its minAvailable or maxUnavailable
     - GET /apis/autoscaling/v2/horizontalpodautoscalers — the autoscaler minimum for each workload one targets
     - GET /apis/apps/v1/replicasets — which Deployment owns each ReplicaSet, to find a Deployment's own pods
     - GET /api/v1/pods — each pod's labels, owner, node and readiness, to see where a workload's ready pods run
     - GET /api/v1/nodes — each node's zone label
+    - GET /api/v1/persistentvolumeclaims — each claim's storage class, size, access modes, bound volume and phase
 
-    Output: kubernetes_workload_resilience.json — one record per Deployment and StatefulSet outside the excluded namespaces. Configuration and current placement only: it doesn't show a workload surviving an actual failure.
+    Output: kubernetes_workload_resilience.json — one record per Deployment and StatefulSet outside the excluded namespaces, with its volumes, claim templates and mounts, and one record per PersistentVolumeClaim in those namespaces. A Secret or ConfigMap volume shows the object's name only. A volume type that the fetcher does not know has the type unknown. Configuration and current placement only: it doesn't show a workload surviving an actual failure.
 
     Summary fields:
 
     How many replicas?
     - workloads — Number of Deployments and StatefulSets outside the excluded namespaces; null if either list could not be read, as are the fields below unless noted
-    - workloads_scaled_to_zero — Number set to zero replicas; they are not judged by the fields below
+    - workloads_scaled_to_zero — Number set to zero replicas; the replica, budget, zone and probe fields do not judge them, but the storage fields include them, because their data stays
     - workloads_autoscaled — Number targeted by a HorizontalPodAutoscaler; null if the autoscalers could not be read
     - workloads_single_replica — Number that can drop below two replicas: the autoscaler's minimum when one targets the workload (in the apps API group), otherwise its replica count; null if the autoscalers could not be read
     - workloads_single_replica_names — List of those workloads, each as namespace/kind/name
@@ -76,3 +77,11 @@ evidence_set:
     Are pods health-checked?
     - workloads_without_readiness_probe — List of workloads with a container that has no readiness probe, so traffic can reach it before it is ready
     - workloads_without_liveness_probe — List of workloads with a container that has no liveness probe, so a hung container isn't restarted
+
+    Which workloads keep data in the cluster?
+    - workloads_with_persistent_volume_claims — List of workloads with a PersistentVolumeClaim volume or a volumeClaimTemplate
+    - workloads_with_host_path_volumes — List of workloads with a hostPath volume, which reads or writes files on the node
+    - workloads_with_direct_storage_volumes — List of workloads whose pod template names a disk or network share itself (such as nfs, iscsi or a cloud disk), with no PersistentVolumeClaim
+    - workloads_with_unknown_volume_types — List of workloads with a volume type that the fetcher does not know, so it can't say if the data stays after the pod
+    - persistent_volume_claims — Number of PersistentVolumeClaims outside the excluded namespaces; null if the claims could not be read
+    - persistent_volume_claims_without_workload — List of claims, each as namespace/name, that no Deployment or StatefulSet names. A DaemonSet, a Job or an operator can use them, or they can be left over. A claim that belongs to one pod (owner_pod) is not in the list. Null if the claims could not be read
