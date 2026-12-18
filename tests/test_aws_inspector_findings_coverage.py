@@ -76,8 +76,16 @@ COVERAGE = [
 ]
 
 
+def account_state(account, inspector="ENABLED", ec2="ENABLED", ecr="ENABLED"):
+    return {"accountId": account, "state": {"status": inspector},
+            "resourceState": {"ec2": {"status": ec2}, "ecr": {"status": ecr}, "lambda": {"status": "DISABLED"}}}
+
+
 def responses():
     return {
+        "inspector2 batch-get-account-status": {"_by_account": {
+            ACCOUNT: account_state(ACCOUNT), MEMBER: account_state(MEMBER),
+        }},
         "sts get-caller-identity": {"Account": ACCOUNT, "Arn": f"arn:aws:iam::{ACCOUNT}:role/reader"},
         "inspector2 list-coverage": {"coveredResources": COVERAGE[:2], "nextToken": "p2"},
         "inspector2 list-coverage:p2": {"coveredResources": COVERAGE[2:]},
@@ -103,6 +111,11 @@ class FakeClient:
             if key not in self.aws.responses:
                 raise RuntimeError(f"AccessDeniedException: not authorized to perform {key}")
             response = copy.deepcopy(self.aws.responses[key])
+            if "_by_account" in response:
+                known = response["_by_account"]
+                response = {"accounts": [known[a] for a in params["accountIds"] if a in known],
+                            "failedAccounts": [{"accountId": a, "errorCode": "ACCESS_DENIED"}
+                                               for a in params["accountIds"] if a not in known]}
             if "_by_type" in response:
                 response = response["_by_type"][params["filterCriteria"]["resourceType"][0]["value"]]
             return dict(response, ResponseMetadata={"HTTPStatusCode": 200})
@@ -246,3 +259,104 @@ def test_bad_account_ids_are_bad_config(monkeypatch, tmp_path, value):
     monkeypatch.setenv("AWS_INSPECTOR_ACCOUNT_IDS", value)
     assert fetcher.main() == 1
     assert json.loads((tmp_path / "status.json").read_text())["code"] == "bad_config"
+
+
+def test_account_status_is_read_for_every_account_in_scope(monkeypatch, tmp_path, assert_summary_documented):
+    code, doc, aws = _run(monkeypatch, tmp_path, responses())
+    assert code == 0
+    (call,) = [c for c in aws.calls if c["operation"] == "inspector2 batch-get-account-status"]
+    # The caller, and the member account the coverage and findings name.
+    assert call["params"]["accountIds"] == [ACCOUNT, MEMBER]
+    assert doc["results"]["account_status"] == [
+        {"accountId": ACCOUNT, "inspector": "ENABLED", "ec2": "ENABLED", "ecr": "ENABLED"},
+        {"accountId": MEMBER, "inspector": "ENABLED", "ec2": "ENABLED", "ecr": "ENABLED"},
+    ]
+    summary = doc["results"]["summary"]
+    assert summary["scanning_enabled"] == {"AWS_EC2_INSTANCE": True, "AWS_ECR_CONTAINER_IMAGE": True}
+    assert summary["accounts_not_scanning"] == []
+    assert_summary_documented("aws/inspector_findings_coverage", summary)
+
+
+def test_account_ids_are_asked_about_even_without_coverage(monkeypatch, tmp_path):
+    third = "777788889999"
+    data = responses()
+    data["inspector2 batch-get-account-status"]["_by_account"][third] = account_state(third, "DISABLED", "DISABLED", "DISABLED")
+    code, doc, aws = _run(monkeypatch, tmp_path, data, account_ids=json.dumps([ACCOUNT, MEMBER, third]))
+    assert code == 0
+    (call,) = [c for c in aws.calls if c["operation"] == "inspector2 batch-get-account-status"]
+    assert call["params"]["accountIds"] == [ACCOUNT, MEMBER, third]
+    assert doc["results"]["summary"]["accounts_not_scanning"] == [third]
+    assert doc["results"]["summary"]["findings"] is None
+
+
+def test_ecr_scanning_off_nulls_ecr_and_total_counts(monkeypatch, tmp_path, assert_summary_documented):
+    data = responses()
+    data["inspector2 batch-get-account-status"]["_by_account"][MEMBER] = account_state(MEMBER, ecr="DISABLED")
+    code, doc, _ = _run(monkeypatch, tmp_path, data)
+    assert code == 0
+    summary = doc["results"]["summary"]
+    assert summary["scanning_enabled"] == {"AWS_EC2_INSTANCE": True, "AWS_ECR_CONTAINER_IMAGE": False}
+    assert summary["accounts_not_scanning"] == [MEMBER]
+    assert summary["covered_resources_by_type"] == {"AWS_EC2_INSTANCE": 2, "AWS_ECR_CONTAINER_IMAGE": None}
+    assert summary["findings_by_resource_type"] == {"AWS_EC2_INSTANCE": 3, "AWS_ECR_CONTAINER_IMAGE": None}
+    for key in ("covered_resources", "not_actively_scanned", "findings", "findings_by_severity",
+                "resources_with_findings", "findings_on_uncovered_resources", "vulnerable_package_rows",
+                "os_package_rows"):
+        assert summary[key] is None, key
+    # The records themselves are kept.
+    assert len(doc["results"]["findings"]) == 4
+    assert {"accountId": MEMBER, "inspector": "ENABLED", "ec2": "ENABLED", "ecr": "DISABLED"} in doc["results"]["account_status"]
+    assert_summary_documented("aws/inspector_findings_coverage", summary)
+
+
+def test_inspector_off_reads_as_not_scanning_not_clean(monkeypatch, tmp_path):
+    data = responses()
+    for key in ("inspector2 list-coverage", "inspector2 list-coverage:p2"):
+        data[key]["coveredResources"] = []
+    data["inspector2 list-coverage"].pop("nextToken")
+    del data["inspector2 list-coverage:p2"]
+    data["inspector2 list-findings"]["_by_type"] = {t: {"findings": []} for t in fetcher.RESOURCE_TYPES}
+    data["inspector2 batch-get-account-status"]["_by_account"] = {
+        ACCOUNT: {"accountId": ACCOUNT, "state": {"status": "DISABLED"}, "resourceState": {}},
+    }
+    code, doc, _ = _run(monkeypatch, tmp_path, data)
+    assert code == 0
+    summary = doc["results"]["summary"]
+    assert doc["results"]["account_status"] == [
+        {"accountId": ACCOUNT, "inspector": "DISABLED", "ec2": "DISABLED", "ecr": "DISABLED"}]
+    assert summary["scanning_enabled"] == {"AWS_EC2_INSTANCE": False, "AWS_ECR_CONTAINER_IMAGE": False}
+    assert summary["accounts_not_scanning"] == [ACCOUNT]
+    assert summary["findings"] is None and summary["covered_resources"] is None
+    assert summary["findings_by_resource_type"] == {"AWS_EC2_INSTANCE": None, "AWS_ECR_CONTAINER_IMAGE": None}
+    assert doc["results"]["coverage"] == [] and doc["results"]["findings"] == []
+
+
+@pytest.mark.parametrize("break_it", ["denied", "failed_account"])
+def test_an_unread_account_status_nulls_every_count_and_fails(monkeypatch, tmp_path, break_it):
+    data = responses()
+    if break_it == "denied":
+        del data["inspector2 batch-get-account-status"]
+    else:
+        del data["inspector2 batch-get-account-status"]["_by_account"][MEMBER]
+    code, doc, _ = _run(monkeypatch, tmp_path, data)
+    assert code == 1
+    results = doc["results"]
+    assert results["account_status"] is None
+    assert results["summary"]["scanning_enabled"] == {"AWS_EC2_INSTANCE": None, "AWS_ECR_CONTAINER_IMAGE": None}
+    assert results["summary"]["accounts_not_scanning"] is None
+    assert results["summary"]["findings"] is None and results["summary"]["covered_resources"] is None
+    assert doc["metadata"]["api_failures"][0]["operation"] == "inspector2 batch-get-account-status"
+
+
+def test_account_status_is_asked_in_batches_of_ten(monkeypatch, tmp_path):
+    # Without account_ids, a delegated administrator's coverage can name more than ten accounts.
+    ids = [f"1000000000{i:02d}" for i in range(12)]
+    data = responses()
+    data["inspector2 list-coverage:p2"]["coveredResources"] += [
+        coverage_record(a, f"i-{i:017x}", fetcher.EC2) for i, a in enumerate(ids)]
+    data["inspector2 batch-get-account-status"]["_by_account"].update({a: account_state(a) for a in ids})
+    code, doc, aws = _run(monkeypatch, tmp_path, data)
+    assert code == 0
+    calls = [c["params"]["accountIds"] for c in aws.calls if c["operation"] == "inspector2 batch-get-account-status"]
+    assert [len(c) for c in calls] == [10, 4]
+    assert len(doc["results"]["account_status"]) == 14

@@ -30,6 +30,10 @@ from inspector_common import (  # noqa: E402
 
 EC2, ECR_IMAGE = "AWS_EC2_INSTANCE", "AWS_ECR_CONTAINER_IMAGE"
 RESOURCE_TYPES = (EC2, ECR_IMAGE)
+# Each resource type's key in batch-get-account-status resourceState.
+STATE_KEYS = {EC2: "ec2", ECR_IMAGE: "ecr"}
+# batch-get-account-status takes at most 10 account IDs a call.
+STATUS_BATCH = 10
 ACCOUNT_ID = re.compile(r"\d{12}")
 PACKAGE_FIELDS = (
     "name", "version", "release", "epoch", "arch", "packageManager",
@@ -135,21 +139,67 @@ def project_finding(finding, account_ids):
     return record, packages
 
 
-def summarize(coverage, findings, packages):
-    cov = coverage is not None
-    fnd = findings is not None
+def read_account_status(aws, accounts):
+    """Each account's Inspector, EC2 and ECR scanning status, sorted by account.
+
+    Raises when any account's status cannot be read; the accounts read so far are lost
+    with it, so a partial list never stands in for the whole scope.
+    """
+    statuses = {}
+    for start in range(0, len(accounts), STATUS_BATCH):
+        batch = accounts[start:start + STATUS_BATCH]
+        reply = aws.call("inspector2", "batch-get-account-status", accountIds=batch)
+        refused = reply.get("failedAccounts") or []
+        if refused:
+            shown = ", ".join(f"{f.get('accountId')} ({f.get('errorCode') or f.get('errorMessage')})" for f in refused)
+            raise CollectionError(f"Inspector could not return the scanning status of {shown}")
+        for entry in reply.get("accounts") or []:
+            account = entry.get("accountId")
+            if account not in batch:
+                raise CollectionError("Inspector returned the scanning status of an account not asked for")
+            resource_state = entry.get("resourceState") or {}
+            statuses[account] = {
+                "accountId": account,
+                "inspector": (entry.get("state") or {}).get("status") or "DISABLED",
+                # A missing status counts as DISABLED, as in aws_inspector_findings_report.
+                **{STATE_KEYS[t]: (resource_state.get(STATE_KEYS[t]) or {}).get("status") or "DISABLED"
+                   for t in RESOURCE_TYPES},
+            }
+        missing = [a for a in batch if a not in statuses]
+        if missing:
+            raise CollectionError(f"Inspector returned no scanning status for {', '.join(missing)}")
+    return [statuses[a] for a in sorted(statuses)]
+
+
+def scanning_enabled(account_status):
+    """{resource type: true when every account scans it, false when any does not, null when unread}."""
+    if account_status is None:
+        return {t: None for t in RESOURCE_TYPES}
+    return {t: all(a[STATE_KEYS[t]] == "ENABLED" for a in account_status) for t in RESOURCE_TYPES}
+
+
+def summarize(coverage, findings, packages, account_status):
+    enabled = scanning_enabled(account_status)
+    every = all(enabled.values())
+    # A count that includes a resource type Inspector is not scanning in every account
+    # would read as clean; it is null instead, as is every count when the status is unread.
+    cov = coverage is not None and every
+    fnd = findings is not None and every
     covered_ids = {(c["accountId"], c["resourceId"]) for c in coverage or []}
     finding_resources = {(f["accountId"], r["resourceId"]) for f in findings or [] for r in f["resources"]}
     severities = Counter(f["severity"] if f["severity"] in SEVERITIES else "UNKNOWN" for f in findings or [])
     return {
         "covered_resources": len(coverage) if cov else None,
-        "covered_resources_by_type": {t: sum(c["resourceType"] == t for c in coverage) for t in RESOURCE_TYPES} if cov else None,
+        "covered_resources_by_type": {
+            t: sum(c["resourceType"] == t for c in coverage) if enabled[t] else None for t in RESOURCE_TYPES
+        } if coverage is not None else None,
         "not_actively_scanned": sum(c["statusCode"] != "ACTIVE" for c in coverage) if cov else None,
         "findings": len(findings) if fnd else None,
         "findings_by_severity": {s: severities[s] for s in (*SEVERITIES, "UNKNOWN")} if fnd else None,
         "findings_by_resource_type": {
-            t: sum(any(r["resourceType"] == t for r in f["resources"]) for f in findings) for t in RESOURCE_TYPES
-        } if fnd else None,
+            t: sum(any(r["resourceType"] == t for r in f["resources"]) for f in findings) if enabled[t] else None
+            for t in RESOURCE_TYPES
+        } if findings is not None else None,
         "resources_with_findings": len(finding_resources) if fnd else None,
         "findings_on_uncovered_resources": sum(
             any((f["accountId"], r["resourceId"]) not in covered_ids for r in f["resources"]) for f in findings
@@ -157,7 +207,11 @@ def summarize(coverage, findings, packages):
         "vulnerable_package_rows": len(packages) if fnd else None,
         "os_package_rows": sum(p["packageManager"] == "OS" for p in packages) if fnd else None,
         "accounts": sorted({c["accountId"] for c in coverage} | {f["accountId"] for f in findings})
-        if cov and fnd else None,
+        if coverage is not None and findings is not None else None,
+        "scanning_enabled": enabled,
+        "accounts_not_scanning": sorted(
+            a["accountId"] for a in account_status if any(a[STATE_KEYS[t]] != "ENABLED" for t in RESOURCE_TYPES)
+        ) if account_status is not None else None,
     }
 
 
@@ -205,6 +259,19 @@ def collect(aws, account_ids):
         failed("inspector2 list-findings", exc)
         findings, packages = None, None
 
+    # Every account in scope, and any other account the lists show: one whose
+    # scanning is off has no coverage or findings, so it must be named to be checked.
+    in_scope = set(account_ids) if account_ids else ({account} if account else set())
+    seen_accounts = {c["accountId"] for c in coverage or []} | {f["accountId"] for f in findings or []}
+    account_status = None
+    # Without account_ids and a caller identity there is no account to ask about; the
+    # identity call has already failed the run, and the counts read null.
+    if in_scope:
+        try:
+            account_status = read_account_status(aws, sorted(in_scope | seen_accounts))
+        except Exception as exc:
+            failed("inspector2 batch-get-account-status", exc)
+
     evidence = {
         "metadata": {
             "account_id": account,
@@ -219,7 +286,8 @@ def collect(aws, account_ids):
         "results": {
             "scope": {"resource_types": list(RESOURCE_TYPES), "finding_status": ["ACTIVE"],
                       "account_ids": account_ids or None},
-            "summary": summarize(coverage, findings, packages),
+            "summary": summarize(coverage, findings, packages, account_status),
+            "account_status": account_status,
             "coverage": coverage,
             "findings": findings,
             "packages": packages,

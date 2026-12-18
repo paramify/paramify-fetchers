@@ -17,7 +17,9 @@ schemas and the `paramify` CLI — not the internal code.
   account ID and resource ID kept on every coverage record, every finding and every vulnerable package. `packages`
   has one row per vulnerable package on each affected resource, so OS packages (`packageManager: OS`) are tied to
   their instance or image. Keeps every account Inspector returns, so a delegated administrator run covers member
-  accounts; `account_ids` narrows it. The summary counts coverage by type, resources not actively scanned, findings
+  accounts; `account_ids` narrows it. It reads each account's Inspector, EC2 and ECR scanning status
+  (`batch-get-account-status`), and a count that includes a resource type not `ENABLED` in every account reads null,
+  so an account where Inspector is off does not look clean. The summary counts coverage by type, resources not actively scanned, findings
   by severity and resource type, and findings on resources missing from coverage. A failed read leaves that list
   and its counts null and exits 1. Unlike `aws_inspector_findings_report`, which writes a vulnerability-assessment
   CSV, this writes an evidence set. Maps to KSI-SCR-MON.
