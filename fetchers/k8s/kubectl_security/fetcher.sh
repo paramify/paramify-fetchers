@@ -6,7 +6,8 @@
 #   - pod security contexts
 #   - validating webhook configurations
 #   - network policies
-# Aggregates a least-privilege summary.
+# Counts least-privilege settings for every container of every pod, per
+# cluster and across all clusters.
 #
 # Output: $EVIDENCE_DIR/k8s_kubectl_security.json
 # Optional env (else the AWS CLI's ambient identity/region — EKS IRSA /
@@ -23,62 +24,101 @@ mkdir -p "$OUTPUT_DIR"
 # Identity/region come from the AWS CLI's own credential chain — env vars when
 # the runner sets them, else ambient (EKS IRSA / instance role / SSO / ~/.aws).
 # We do NOT pass --profile/--region; the CLI reads AWS_PROFILE / AWS_DEFAULT_REGION
-# itself. Recorded in evidence metadata only; empty = ambient.
+# itself. PROFILE and REGION (set by eks.sh) go in the evidence metadata only;
+# empty = ambient.
 PROFILE="${AWS_PROFILE:-}"
-REGION="${AWS_DEFAULT_REGION:-}"
 
 OUTPUT_JSON="$OUTPUT_DIR/k8s_kubectl_security.json"
-_FETCHER_TMP_JSON="$(mktemp -t k8s_kubectl_security.XXXXXX.json)"
-_TMP_SUMMARY="$(mktemp -t k8s_kubectl_security_summary.XXXXXX.json)"
-trap 'rm -f "$_FETCHER_TMP_JSON" "$_TMP_SUMMARY"' EXIT
+_WORK="$(mktemp -d -t k8s_kubectl_security.XXXXXX)"
+_CLUSTERS_NDJSON="$_WORK/clusters.ndjson"   # one result object per cluster read
+: > "$_CLUSTERS_NDJSON"
 
 log_info() { printf '%s INFO k8s_kubectl_security %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-log_error() { printf '%s ERROR k8s_kubectl_security %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
 
-# The shared failure path: report_failure logs the reason AND writes it to
-# $FETCHER_STATUS_FILE, so the runner reports why instead of the stderr tail.
-source "$(dirname "$0")/../../_lib/status.sh"
+# Per-run kubeconfig, the CLI error text behind each failure, and the shared
+# failure path (report_failure writes the reason to $FETCHER_STATUS_FILE).
+source "$(dirname "$0")/../_shared/eks.sh"
+trap 'rm -rf "$_WORK"; eks_cleanup' EXIT
 
-check_kubectl() {
-    if ! command -v kubectl &> /dev/null; then
-        log_error "kubectl is not installed"
-        return 1
-    fi
-    if ! timeout 10s kubectl cluster-info &> /dev/null; then
-        log_error "kubectl is not properly configured or cluster is not accessible"
-        return 1
-    fi
-    if ! timeout 10s kubectl get nodes &> /dev/null; then
-        log_error "Cannot access cluster nodes"
-        return 1
-    fi
-    return 0
+# One cluster's result from `kubectl get pods -o json`: every container of every
+# pod, with its own securityContext and the pod's, and the least-privilege counts
+# for that cluster. Container ids are namespace/pod/container.
+#
+# runAsNonRoot is the one counted field that a pod-level securityContext can set
+# for its containers; a container's own value wins, false included (so not `//`).
+# privileged, allowPrivilegeEscalation, readOnlyRootFilesystem and capabilities
+# exist only on the container, so "missing context" means the container has none.
+read -r -d '' CLUSTER_JQ <<'JQ'
+[ .items[]
+  | (.metadata.namespace + "/" + .metadata.name) as $pod
+  | (.spec.securityContext // {}) as $podctx
+  | .spec.containers[]?
+  | { id: ($pod + "/" + .name),
+      namespace: ($pod | split("/")[0]),
+      pod: ($pod | split("/")[1]),
+      container: .name,
+      securityContext: (.securityContext // {}),
+      podSecurityContext: $podctx } ] as $c
+| { clusterName: $name,
+    podSecurityContexts: [$c[] | del(.id)],
+    validatingWebhooks: $webhooks,
+    networkPolicies: $network,
+    leastPrivilegeSummary: {
+      total_containers: ($c | length),
+      run_as_non_root: [$c[] | select(
+          (if .securityContext | has("runAsNonRoot") then .securityContext.runAsNonRoot
+           else .podSecurityContext.runAsNonRoot end) == true)] | length,
+      allow_privilege_escalation_false: [$c[] | select(.securityContext.allowPrivilegeEscalation == false)] | length,
+      read_only_root_filesystem: [$c[] | select(.securityContext.readOnlyRootFilesystem == true)] | length,
+      drop_all_capabilities: [$c[] | select((.securityContext.capabilities.drop // []) | index("ALL"))] | length,
+      privileged_containers: [$c[] | select(.securityContext.privileged == true) | .id],
+      missing_context_containers: [$c[] | select(.securityContext | length == 0) | .id],
+      excessive_capabilities_containers: [$c[] | select((.securityContext.capabilities.add // []) | length > 0) | .id]
+    } }
+JQ
+
+# The evidence file: every cluster read, and a summary that adds their counts.
+# Ids in the summary lists gain the cluster: cluster/namespace/pod/container.
+read -r -d '' OUTPUT_JQ <<'JQ'
+($clusters | map(.leastPrivilegeSummary as $s | .clusterName as $n
+   | $s | with_entries(if (.value | type) == "array" then .value |= map($n + "/" + .) else . end))) as $per
+| (reduce $per[] as $s (
+    { total_containers: 0, run_as_non_root: 0, allow_privilege_escalation_false: 0,
+      read_only_root_filesystem: 0, drop_all_capabilities: 0, privileged_containers: [],
+      missing_context_containers: [], excessive_capabilities_containers: [] };
+    with_entries(.key as $k | .value += $s[$k]))) as $total
+| { metadata: { region: $region, profile: $profile, datetime: $datetime },
+    results: $clusters,
+    summary: {
+      least_privilege_summary: $total,
+      formatted_summary: (
+        "Least Privilege Summary for \($clusters | length) cluster(s)"
+        + (if ($clusters | length) > 0 then " (\($clusters | map(.clusterName) | join(", ")))" else "" end) + ":\n"
+        + "- Total Containers: \($total.total_containers)\n"
+        + "- With 'runAsNonRoot': \($total.run_as_non_root)\n"
+        + "- With 'allowPrivilegeEscalation: false': \($total.allow_privilege_escalation_false)\n"
+        + "- With 'readOnlyRootFilesystem': \($total.read_only_root_filesystem)\n"
+        + "- With 'capabilities: drop [ALL]': \($total.drop_all_capabilities)\n"
+        + "- Privileged: \($total.privileged_containers | length)\n"
+        + "- Missing securityContext: \($total.missing_context_containers | length)\n"
+        + "- Excessive capabilities: \($total.excessive_capabilities_containers | length)")
+    } }
+JQ
+
+DATETIME="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
+
+write_output() {
+    jq -n --slurpfile clusters "$_CLUSTERS_NDJSON" \
+        --arg region "$REGION" --arg profile "$PROFILE" --arg datetime "$DATETIME" \
+        "$OUTPUT_JQ" > "$_WORK/output.json" && mv "$_WORK/output.json" "$OUTPUT_JSON"
 }
 
-echo '{
-  "metadata": {
-    "region": "'"$REGION"'",
-    "profile": "'"$PROFILE"'",
-    "datetime": "'"$(date -u +"%Y-%m-%dT%H:%M:%SZ")"'"
-  },
-  "results": [],
-  "summary": {
-    "least_privilege_summary": {
-      "total_containers": 0,
-      "run_as_non_root": 0,
-      "allow_privilege_escalation_false": 0,
-      "read_only_root_filesystem": 0,
-      "drop_all_capabilities": 0,
-      "privileged_containers": [],
-      "missing_context_containers": [],
-      "excessive_capabilities_containers": []
-    },
-    "formatted_summary": ""
-  }
-}' > "$OUTPUT_JSON"
+# An empty result first, so a run that fails before any cluster still leaves
+# a well-formed file.
+write_output
 
-if ! clusters=$(aws eks list-clusters --query "clusters" --output json 2>/dev/null); then
-    report_failure "Failed to list EKS clusters"
+if ! clusters=$(eks_list_clusters); then
+    eks_report_failure "Failed to list EKS clusters" ""
     exit 1
 fi
 
@@ -88,140 +128,56 @@ error_occurred=false
 while read -r cluster_name; do
     log_info "Processing cluster $cluster_name"
 
-    if ! aws eks update-kubeconfig --name "$cluster_name" >/dev/null 2>&1; then
-        log_error "Failed to update kubeconfig for cluster $cluster_name"
+    if ! eks_use_cluster "$cluster_name"; then
         error_occurred=true
         continue
     fi
 
-    if ! check_kubectl; then
-        log_error "kubectl configuration check failed for cluster $cluster_name"
+    # Files, not variables: a large cluster's pod list is too long for a
+    # command-line argument to jq.
+    if ! kubectl get pods --all-namespaces -o json > "$_WORK/pods.json" 2>/dev/null; then
+        eks_record_failure "$cluster_name" "kubectl get pods (security contexts)" "$(eks_last_kubectl_error)"
+        error_occurred=true
+        continue
+    fi
+
+    if ! kubectl get validatingwebhookconfigurations -A -o yaml > "$_WORK/webhooks.yaml" 2>/dev/null; then
+        eks_record_failure "$cluster_name" "kubectl get validatingwebhookconfigurations" "$(eks_last_kubectl_error)"
+        error_occurred=true
+        continue
+    fi
+
+    if ! kubectl get networkpolicies -A -o yaml > "$_WORK/networkpolicies.yaml" 2>/dev/null; then
+        eks_record_failure "$cluster_name" "kubectl get networkpolicies" "$(eks_last_kubectl_error)"
+        error_occurred=true
+        continue
+    fi
+
+    if ! jq -c --arg name "$cluster_name" \
+            --rawfile webhooks "$_WORK/webhooks.yaml" \
+            --rawfile network "$_WORK/networkpolicies.yaml" \
+            "$CLUSTER_JQ" "$_WORK/pods.json" >> "$_CLUSTERS_NDJSON"; then
+        eks_record_failure "$cluster_name" "security context summary" "jq could not process the kubectl output"
         error_occurred=true
         continue
     fi
 
     any_cluster_successful=true
-
-    if ! pod_security_contexts=$(kubectl get pods -A -o jsonpath='{range .items[*]}{.metadata.namespace}{" "}{.metadata.name}{"\n"}{range .spec.containers[*]} container: {.name}{"\n"} securityContext: {.securityContext}{"\n"}{end}{"\n"}{end}'); then
-        log_error "Failed to retrieve pod security contexts for cluster $cluster_name"
-        error_occurred=true
-        continue
-    fi
-
-    if ! webhook_configs=$(kubectl get validatingwebhookconfigurations -A -o yaml); then
-        log_error "Failed to retrieve webhook configurations for cluster $cluster_name"
-        error_occurred=true
-        continue
-    fi
-
-    if ! network_policies=$(kubectl get networkpolicies -A -o yaml); then
-        log_error "Failed to retrieve network policies for cluster $cluster_name"
-        error_occurred=true
-        continue
-    fi
-
-    if ! echo "$pod_security_contexts" | jq -R -s '
-      split("\n\n")[] |
-      select(length > 0) |
-      split("\n") as $lines |
-      {
-        pod: ($lines[0]),
-        container: ($lines[1] | sub("container: "; "")),
-        context: ($lines[2] | sub("securityContext: "; "") | fromjson? // {})
-      }' | jq -s '
-      reduce .[] as $item (
-        {
-          total: 0,
-          runAsNonRoot: 0,
-          allowPrivilegeEscalationFalse: 0,
-          readOnlyRootFilesystem: 0,
-          dropAllCaps: 0,
-          privilegedContainers: [],
-          missingContextContainers: [],
-          excessiveCapsContainers: []
-        };
-        .total += 1
-        |
-        if ($item.context | length == 0) then
-          .missingContextContainers += [($item.container)]
-        else (
-          if $item.context.runAsNonRoot == true then .runAsNonRoot += 1 end
-          |
-          if $item.context.allowPrivilegeEscalation == false then .allowPrivilegeEscalationFalse += 1 end
-          |
-          if $item.context.readOnlyRootFilesystem == true then .readOnlyRootFilesystem += 1 end
-          |
-          if ($item.context.capabilities?.drop // []) | index("ALL") then .dropAllCaps += 1 end
-          |
-          if $item.context.privileged == true then .privilegedContainers += [($item.container)] end
-          |
-          if ($item.context.capabilities?.add // []) | length > 0 then .excessiveCapsContainers += [($item.container)] end
-        )
-      )' > "$_TMP_SUMMARY"; then
-        log_error "Failed to process security contexts for cluster $cluster_name"
-        error_occurred=true
-        continue
-    fi
-
-    if ! jq --slurpfile summary "$_TMP_SUMMARY" '.summary.least_privilege_summary = {
-        "total_containers": $summary[0].total,
-        "run_as_non_root": $summary[0].runAsNonRoot,
-        "allow_privilege_escalation_false": $summary[0].allowPrivilegeEscalationFalse,
-        "read_only_root_filesystem": $summary[0].readOnlyRootFilesystem,
-        "drop_all_capabilities": $summary[0].dropAllCaps,
-        "privileged_containers": $summary[0].privilegedContainers,
-        "missing_context_containers": $summary[0].missingContextContainers,
-        "excessive_capabilities_containers": $summary[0].excessiveCapsContainers
-    }' "$OUTPUT_JSON" > "$_FETCHER_TMP_JSON"; then
-        log_error "Failed to update JSON summary for cluster $cluster_name"
-        error_occurred=true
-        continue
-    fi
-    mv "$_FETCHER_TMP_JSON" "$OUTPUT_JSON"
-
-    cluster_data=$(jq -n \
-        --arg name "$cluster_name" \
-        --arg contexts "$pod_security_contexts" \
-        --arg webhooks "$webhook_configs" \
-        --arg network "$network_policies" \
-        '{
-            "clusterName": $name,
-            "podSecurityContexts": $contexts,
-            "validatingWebhooks": $webhooks,
-            "networkPolicies": $network
-        }')
-
-    if ! jq --argjson cluster "$cluster_data" '.results += [$cluster]' "$OUTPUT_JSON" > "$_FETCHER_TMP_JSON"; then
-        log_error "Failed to add cluster data for $cluster_name"
-        error_occurred=true
-        continue
-    fi
-    mv "$_FETCHER_TMP_JSON" "$OUTPUT_JSON"
-
-    formatted_summary=$(jq -r '
-      .summary.least_privilege_summary |
-      "Least Privilege Summary for Cluster '"$cluster_name"':\n" +
-      "- Total Containers: \(.total_containers)\n" +
-      "- With '\''runAsNonRoot'\'': \(.run_as_non_root)\n" +
-      "- With '\''allowPrivilegeEscalation: false'\'': \(.allow_privilege_escalation_false)\n" +
-      "- With '\''readOnlyRootFilesystem'\'': \(.read_only_root_filesystem)\n" +
-      "- With '\''capabilities: drop [ALL]'\'': \(.drop_all_capabilities)\n" +
-      "- Privileged: \(.privileged_containers | length)\n" +
-      "- Missing securityContext: \(.missing_context_containers | length)\n" +
-      "- Excessive capabilities: \(.excessive_capabilities_containers | length)"
-    ' "$OUTPUT_JSON")
-
-    jq --arg summary "$formatted_summary" '.summary.formatted_summary = $summary' "$OUTPUT_JSON" > "$_FETCHER_TMP_JSON" && mv "$_FETCHER_TMP_JSON" "$OUTPUT_JSON"
-
 done < <(echo "$clusters" | jq -r '.[]')
 
+# The clusters that worked are kept even when another one failed.
+if ! write_output; then
+    eks_record_failure "all" "summary" "jq could not write $OUTPUT_JSON"
+    error_occurred=true
+fi
+
 if [ "$any_cluster_successful" = false ]; then
-    report_failure "No clusters were successfully processed"
+    eks_report_failure "No clusters were successfully processed" ""
     exit 1
 fi
 
 if [ "$error_occurred" = true ]; then
-    report_failure "Some clusters had processing errors" partial_failure
+    eks_report_failure "Some clusters had processing errors"
     exit 1
 fi
 
