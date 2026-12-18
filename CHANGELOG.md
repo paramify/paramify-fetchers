@@ -129,13 +129,6 @@ schemas and the `paramify` CLI — not the internal code.
   boundary, or `null`). `[]` and `false` mean the role has none. If the read fails, all three fields are `null`. The
   data comes from the `get-account-authorization-details` call that the fetcher already made, so it needs no new
   permission. The other fields do not change.
-- **`aws_iam_users_groups` 0.3.0 keeps the policies set on the user itself and each group's inline policies.** Each user gains `AttachedPolicies` (the
-  name and ARN of each managed policy attached to the user), `InlinePolicies` (`PolicyName` and the full
-  `PolicyDocument`), `HasPermissionsBoundary`, and `PermissionsBoundary` (the `PolicyArn` of the boundary, or `null`).
-  A privilege that reaches a user without a group or a role is now in the evidence. `[]` and `false` mean the user has
-  none. If the read fails, all four fields are `null`. Each group gains `InlinePolicies`, with the same shape and the
-  same meaning of `[]` and `null`. The data comes from the `get-account-authorization-details` call that the fetcher
-  already made, so it needs no new permission. The other fields do not change.
 - **`aws_secrets_manager_rotation` 0.3.0 adds each secret's resource policy, owning service and primary region.**
   `resource_policy` is the full policy as JSON, so a validator can see a wildcard principal or a different account.
   `has_resource_policy` is `true`, `false` when the secret has no policy, and `null` when the policy can't be read. An
