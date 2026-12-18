@@ -10,6 +10,18 @@ schemas and the `paramify` CLI — not the internal code.
 
 ## [Unreleased]
 
+### Breaking
+
+- **`kubernetes_workload_resilience` 0.2.0 needs `list` on `persistentvolumeclaims`, and shows where workloads keep
+  data.** Add `list` on `persistentvolumeclaims` to the fetcher's ClusterRole before you upgrade (see
+  `fetchers/kubernetes/README.md`). Without it, the claim fields are `null` and the run fails as `not_authorized`, but
+  the other evidence is still written. Each workload lists its `volumes` by type, its `volume_claim_templates`
+  (StatefulSets), and where each one is mounted and whether the mount is read-only. `results.persistent_volume_claims`
+  lists each claim's storage class, size, access modes, bound volume, phase, the workloads that name it, the pods that
+  mount it and the pod that owns it. Secrets and ConfigMaps appear by name only, and an unfamiliar volume type is listed
+  as `unknown`. Seven new summary fields name the workloads that keep data, including
+  `workloads_with_inline_csi_volumes`, and the claims that nothing uses. The existing fields do not change.
+
 ### Added
 
 - **`aws_client_vpn_endpoints` 0.1.0: Client VPN associations, authorization rules and routes.** One record per
@@ -113,13 +125,6 @@ schemas and the `paramify` CLI — not the internal code.
   `EVD-S1-POLICY`. The summary counts the groups that block and quarantine threats, have the Static and Behavioral AI
   engines and tamper protection on, and record file changes; the agents that only detect; and the agents with no
   automatic upgrade. Any failed or short read exits non-zero and leaves every summary field null.
-- **`kubernetes_workload_resilience` 0.2.0 shows where workloads keep data.** Each workload lists its `volumes` by type,
-  its `volume_claim_templates` (StatefulSets), and where each one is mounted and whether the mount is read-only.
-  `results.persistent_volume_claims` lists each claim's storage class, size, access modes, bound volume, phase and
-  workloads. Secrets and ConfigMaps appear by name only, and an unfamiliar volume type is listed as `unknown`. Six new
-  summary fields name the workloads that keep data. **Add `list` on `persistentvolumeclaims` to the fetcher's
-  ClusterRole before you upgrade.** Without it, the claim fields are `null` and the run fails as `not_authorized`, but
-  the other evidence is still written. The existing fields do not change.
 
 ### Changed
 

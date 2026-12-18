@@ -428,8 +428,8 @@ def _pvc(name, ns="ns", phase="Bound", owner_pod=None):
             "status": {"phase": phase, **({"capacity": {"storage": "12Gi"}} if bound else {})}}
 
 
-def _storage(deployments=(), statefulsets=(), claims=(), excluded=(), **kw):
-    data = {"deployments": list(deployments), "statefulsets": list(statefulsets), "persistentvolumeclaims": list(claims)}
+def _storage(deployments=(), statefulsets=(), claims=(), excluded=(), pods=(), **kw):
+    data = {"deployments": list(deployments), "statefulsets": list(statefulsets), "persistentvolumeclaims": list(claims), "pods": list(pods)}
     ev, reader, api = _collect(excluded=set(excluded), data=data, **kw)
     return ev, {w["workload"]: w for w in ev["results"]["workloads"] or []}, reader, api
 
@@ -518,10 +518,12 @@ def test_claim_templates_are_matched_to_the_claims_they_made():
     got = {c["claim"]: c for c in ev["results"]["persistent_volume_claims"]}
     assert got["ns/data-db-0"] == {
         "claim": "ns/data-db-0", "storage_class": "fast", "requested_size": "10Gi", "access_modes": ["ReadWriteOnce"], "volume_mode": "Filesystem",
-        "capacity": "12Gi", "volume_name": "pv-data-db-0", "phase": "Bound", "owner_pod": None, "workloads": ["ns/StatefulSet/db"]}
+        "capacity": "12Gi", "volume_name": "pv-data-db-0", "phase": "Bound", "owner_pod": None, "workloads": ["ns/StatefulSet/db"],
+        "pods": []}
     assert (got["ns/waiting"]["phase"], got["ns/waiting"]["volume_name"], got["ns/waiting"]["capacity"]) == ("Pending", None, None)
     assert got["ns/shared"]["workloads"] == ["ns/Deployment/reports"]
-    assert (got["ns/job-scratch"]["owner_pod"], got["ns/job-scratch"]["workloads"]) == ("job", None)
+    # A claim that a pod owns has no workload, but it is read: [] and the pod, not null.
+    assert (got["ns/job-scratch"]["owner_pod"], got["ns/job-scratch"]["workloads"]) == ("job", [])
     s = ev["summary"]
     # A StatefulSet at zero replicas still holds its data.
     assert s["workloads_with_persistent_volume_claims"] == ["ns/Deployment/reports", "ns/StatefulSet/db"]
@@ -568,3 +570,51 @@ def test_refused_workloads_leave_the_claims_readable_with_unknown_workloads():
     [c] = ev["results"]["persistent_volume_claims"]
     assert (c["claim"], c["workloads"]) == ("ns/c", None)
     assert ev["summary"]["persistent_volume_claims"] == 1 and ev["summary"]["persistent_volume_claims_without_workload"] is None
+
+
+def test_an_inline_csi_volume_is_listed_with_its_driver():
+    """An inline CSI volume can mount an existing share whose data outlives the pod, so it gets its own list."""
+    share = {"name": "data", "csi": {"driver": "file.csi.azure.com", "volumeAttributes": {"shareName": "data"}}}
+    app = {"name": "app", "volumeMounts": [{"name": "data", "mountPath": "/data"}]}
+    ev, by, _, _ = _storage([_with_storage(_deployment("a", 1, {"app": "a"}), [share], [app]),
+                             _with_storage(_deployment("b", 1, {"app": "b"}), [{"name": "tmp", "emptyDir": {}}])])
+    [v] = by["ns/Deployment/a"]["volumes"]
+    assert (v["type"], v["driver"], v["mounts"][0]["mount_path"]) == ("csi", "file.csi.azure.com", "/data")
+    assert ev["summary"]["workloads_with_inline_csi_volumes"] == ["ns/Deployment/a"]
+
+
+def _claim_pod(name, claim, ns="ns"):
+    pod = _pod(name, {"app": name}, "n1", owner=("DaemonSet", "agent"), ns=ns)
+    pod["spec"]["volumes"] = [{"name": "data", "persistentVolumeClaim": {"claimName": claim}}, {"name": "tmp", "emptyDir": {}}]
+    return pod
+
+
+def test_a_claim_that_a_pod_mounts_names_the_pod_and_is_not_without_workload():
+    """A DaemonSet, a Job or an operator mounts a claim through its pods, which no Deployment or StatefulSet names."""
+    claims = [_pvc("agent-data"), _pvc("left-over"), _pvc("agent-data", ns="other")]
+    pods = [_claim_pod("agent-1", "agent-data"), _claim_pod("agent-2", "agent-data"), _claim_pod("agent-3", "agent-data", ns="third")]
+    ev, _, _, _ = _storage(claims=claims, pods=pods)
+    got = {c["claim"]: c for c in ev["results"]["persistent_volume_claims"]}
+    assert (got["ns/agent-data"]["workloads"], got["ns/agent-data"]["pods"]) == ([], ["ns/agent-1", "ns/agent-2"])
+    assert got["ns/left-over"]["pods"] == [] and got["other/agent-data"]["pods"] == []
+    assert ev["summary"]["persistent_volume_claims_without_workload"] == ["ns/left-over", "other/agent-data"]
+
+
+def test_refused_pods_leave_the_mounting_pods_and_the_unused_claims_unknown():
+    ev, _, _, _ = _storage(claims=[_pvc("c")], refused={"pods"})
+    [c] = ev["results"]["persistent_volume_claims"]
+    assert (c["workloads"], c["pods"]) == ([], None)
+    assert ev["summary"]["persistent_volume_claims"] == 1 and ev["summary"]["persistent_volume_claims_without_workload"] is None
+
+
+def test_a_volume_that_a_claim_template_replaces_is_not_counted_in_the_storage_lists():
+    """The pods get the claim, not the pod volume of the same name."""
+    db = _database()
+    db["spec"]["template"]["spec"]["volumes"] = [{"name": "data", "hostPath": {"path": "/srv"}}, {"name": "logs", "hostPath": {"path": "/var/log"}}]
+    plain = _database()
+    plain["metadata"]["name"] = "cache"
+    plain["spec"]["template"]["spec"]["volumes"] = [{"name": "data", "hostPath": {"path": "/srv"}}]
+    ev, _, _, _ = _storage(statefulsets=[db, plain])
+    s = ev["summary"]
+    assert s["workloads_with_host_path_volumes"] == ["ns/StatefulSet/db"]
+    assert s["workloads_with_persistent_volume_claims"] == ["ns/StatefulSet/cache", "ns/StatefulSet/db"]

@@ -239,11 +239,29 @@ def storage_record(kind: str, spec: Dict[str, Any]) -> Dict[str, Any]:
                                         "mounts": _mounts(tspec, _meta(t).get("name"), False)} for t in templates]}
 
 
-def claim_records(claims: Optional[List[Dict[str, Any]]], records: Optional[List[Dict[str, Any]]]) -> Optional[List[Dict[str, Any]]]:
-    """One record per PersistentVolumeClaim, with the in-scope workloads whose configuration names it. A StatefulSet
-    names its claims <template>-<StatefulSet>-<ordinal>."""
+def _mounting_pods(pods: Optional[List[Dict[str, Any]]]) -> Optional[Dict[Tuple[str, str], Set[str]]]:
+    """The pods that mount each claim, by namespace and claim name, from each pod's persistentVolumeClaim volumes. None
+    if the pods could not be read."""
+    if pods is None:
+        return None
+    out: Dict[Tuple[str, str], Set[str]] = {}
+    for p in pods:
+        ns, name = str(_meta(p).get("namespace")), str(_meta(p).get("name"))
+        for v in (p.get("spec") or {}).get("volumes") or []:
+            claim = (v.get(CLAIM) or {}).get("claimName")
+            if claim:
+                out.setdefault((ns, str(claim)), set()).add(f"{ns}/{name}")
+    return out
+
+
+def claim_records(claims: Optional[List[Dict[str, Any]]], records: Optional[List[Dict[str, Any]]],
+                  pods: Optional[List[Dict[str, Any]]] = None) -> Optional[List[Dict[str, Any]]]:
+    """One record per PersistentVolumeClaim, with the in-scope workloads whose configuration names it and the pods that
+    mount it. A StatefulSet names its claims <template>-<StatefulSet>-<ordinal>. A claim that a pod owns (a generic
+    ephemeral volume) names that pod in owner_pod; no workload names it, so its workloads list is empty."""
     if claims is None:
         return None
+    mounting = _mounting_pods(pods)
 
     named: Dict[Tuple[str, str], Set[str]] = {}  # by namespace and claim name, or by the claim name less its ordinal
     templated: Dict[Tuple[str, str], Set[str]] = {}
@@ -263,7 +281,8 @@ def claim_records(claims: Optional[List[Dict[str, Any]]], records: Optional[List
         users = named.get((ns, name), set()) | (templated.get((ns, base), set()) if ordinal.isdigit() else set())
         out.append({"claim": f"{ns}/{name}", **_claim_spec(spec), "capacity": (status.get("capacity") or {}).get("storage"),
                     "volume_name": spec.get("volumeName"), "phase": status.get("phase"), "owner_pod": pod,
-                    "workloads": None if records is None or pod else sorted(users)})
+                    "workloads": None if records is None else ([] if pod else sorted(users)),
+                    "pods": None if mounting is None else sorted(mounting.get((ns, name), set()))})
     return out
 
 
@@ -344,7 +363,11 @@ def summarize(records: Optional[List[Dict[str, Any]]], zones: Optional[Dict[str,
         return sorted(w["workload"] for w in items)
 
     def with_volume(types: Set[str], templates: bool = False) -> List[str]:
-        return names([w for w in rs if any(v["type"] in types for v in w["volumes"]) or (templates and w["volume_claim_templates"])])
+        # A claim template replaces a pod volume of the same name, so the pods never get that volume.
+        def used(w: Dict[str, Any]) -> List[Dict[str, Any]]:
+            replaced = {t["name"] for t in w["volume_claim_templates"]}
+            return [v for v in w["volumes"] if v["name"] not in replaced]
+        return names([w for w in rs if any(v["type"] in types for v in used(w)) or (templates and w["volume_claim_templates"])])
 
     wl = records is not None
     hpa, pdb = wl and read["horizontalpodautoscalers"], wl and read["poddisruptionbudgets"]
@@ -372,10 +395,12 @@ def summarize(records: Optional[List[Dict[str, Any]]], zones: Optional[Dict[str,
         "workloads_with_persistent_volume_claims": with_volume({CLAIM}, templates=True) if wl else None,
         "workloads_with_host_path_volumes": with_volume({"hostPath"}) if wl else None,
         "workloads_with_direct_storage_volumes": with_volume(DIRECT_STORAGE) if wl else None,
+        "workloads_with_inline_csi_volumes": with_volume({"csi"}) if wl else None,
         "workloads_with_unknown_volume_types": with_volume({"unknown"}) if wl else None,
         "persistent_volume_claims": len(claims) if claims is not None else None,
-        "persistent_volume_claims_without_workload": (sorted(c["claim"] for c in claims if c["workloads"] == [])
-                                                      if wl and claims is not None else None),
+        "persistent_volume_claims_without_workload": (sorted(c["claim"] for c in claims
+                                                             if c["workloads"] == [] and c["pods"] == [] and not c["owner_pod"])
+                                                      if wl and claims is not None and read["pods"] else None),
     }
 
 
@@ -439,7 +464,9 @@ def collect(reader: ClusterReader, excluded: Set[str], zone_label: str) -> Dict[
                                    data["replicasets"], zones, zone_label)
     read = {k: v is not None for k, v in data.items()}
     pvcs = data["persistentvolumeclaims"]
-    claims = claim_records([c for c in pvcs if in_scope(c)] if pvcs is not None else None, records)
+    pods = data["pods"]
+    claims = claim_records([c for c in pvcs if in_scope(c)] if pvcs is not None else None, records,
+                           [p for p in pods if in_scope(p)] if pods is not None else None)
     return {"results": {"workloads": records, "persistent_volume_claims": claims, "excluded_namespaces": sorted(excluded), "zone_label": zone_label},
             "summary": summarize(records, zones, read, claims)}
 

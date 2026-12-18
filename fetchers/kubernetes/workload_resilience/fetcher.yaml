@@ -46,11 +46,11 @@ evidence_set:
     - GET /apis/policy/v1/poddisruptionbudgets — each budget's selector and its minAvailable or maxUnavailable
     - GET /apis/autoscaling/v2/horizontalpodautoscalers — the autoscaler minimum for each workload one targets
     - GET /apis/apps/v1/replicasets — which Deployment owns each ReplicaSet, to find a Deployment's own pods
-    - GET /api/v1/pods — each pod's labels, owner, node and readiness, to see where a workload's ready pods run
+    - GET /api/v1/pods — each pod's labels, owner, node, readiness and claim volumes, to see where a workload's ready pods run and which pods mount each claim
     - GET /api/v1/nodes — each node's zone label
     - GET /api/v1/persistentvolumeclaims — each claim's storage class, size, access modes, bound volume and phase
 
-    Output: kubernetes_workload_resilience.json — one record per Deployment and StatefulSet outside the excluded namespaces, with its volumes, claim templates and mounts, and one record per PersistentVolumeClaim in those namespaces. A Secret or ConfigMap volume shows the object's name only. A volume type that the fetcher does not know has the type unknown. Configuration and current placement only: it doesn't show a workload surviving an actual failure.
+    Output: kubernetes_workload_resilience.json — one record per Deployment and StatefulSet outside the excluded namespaces, with its volumes, claim templates and mounts, and one record per PersistentVolumeClaim in those namespaces, with the workloads that name it (workloads), the pods that mount it (pods) and the pod that owns it (owner_pod); workloads is null if the workloads could not be read and pods is null if the pods could not be read, and a claim that a pod owns has an empty workloads list. A Secret or ConfigMap volume shows the object's name only. A volume type that the fetcher does not know has the type unknown. Configuration and current placement only: it doesn't show a workload surviving an actual failure.
 
     Summary fields:
 
@@ -79,9 +79,10 @@ evidence_set:
     - workloads_without_liveness_probe — List of workloads with a container that has no liveness probe, so a hung container isn't restarted
 
     Which workloads keep data in the cluster?
-    - workloads_with_persistent_volume_claims — List of workloads with a PersistentVolumeClaim volume or a volumeClaimTemplate
+    - workloads_with_persistent_volume_claims — List of workloads with a PersistentVolumeClaim volume or a volumeClaimTemplate. A pod volume that a volumeClaimTemplate of the same name replaces is not counted in this or the lists below
     - workloads_with_host_path_volumes — List of workloads with a hostPath volume, which reads or writes files on the node
     - workloads_with_direct_storage_volumes — List of workloads whose pod template names a disk or network share itself (such as nfs, iscsi or a cloud disk), with no PersistentVolumeClaim
+    - workloads_with_inline_csi_volumes — List of workloads with an inline CSI volume. The record names the driver: some drivers keep data only for the pod's life (such as secrets-store.csi.k8s.io), others mount an existing share whose data stays (such as file.csi.azure.com)
     - workloads_with_unknown_volume_types — List of workloads with a volume type that the fetcher does not know, so it can't say if the data stays after the pod
     - persistent_volume_claims — Number of PersistentVolumeClaims outside the excluded namespaces; null if the claims could not be read
-    - persistent_volume_claims_without_workload — List of claims, each as namespace/name, that no Deployment or StatefulSet names. A DaemonSet, a Job or an operator can use them, or they can be left over. A claim that belongs to one pod (owner_pod) is not in the list. Null if the claims could not be read
+    - persistent_volume_claims_without_workload — List of claims, each as namespace/name, that no Deployment or StatefulSet names, that no pod mounts and that no pod owns. These are claims nothing uses now, such as one left over. Null if the claims or the pods could not be read
