@@ -236,7 +236,6 @@ def test_instructions_open_with_the_entry_path() -> None:
 # tests/text_format_baseline.txt is the ceiling this list can't outgrow; never edit it.
 TEXT_FORMAT_PENDING = (
     # aws
-    "aws/access_analyzer_findings",
     "aws/acm_certificate_status",
     "aws/apigateway_tls_enforcement",
     "aws/athena_encryption_status",

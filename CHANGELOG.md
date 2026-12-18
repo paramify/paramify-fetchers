@@ -57,6 +57,16 @@ schemas and the `paramify` CLI — not the internal code.
   supports IAM database authentication. The summary gains `total_clusters` and the number of instances and clusters that
   have it enabled. The fetcher needs one more permission, `rds:DescribeDBClusters`. Without it, `clusters` and its counts
   are `null`, the rest of the evidence is still written, and the run fails. Existing fields do not change.
+- **`aws_access_analyzer_findings` 0.3.0 reads unused-access analyzers.** For each analyzer of type
+  `ACCOUNT_UNUSED_ACCESS` or `ORGANIZATION_UNUSED_ACCESS`, the evidence now has the configured unused-access age, the
+  exclusion rules, and the active findings for unused roles, access keys, passwords and permissions, with a count for
+  each finding type. The new `unused_access.analyzer_status` is `not_configured` when the account and region have no
+  unused-access analyzer, which is different from an analyzer with no findings. Each analyzer also gains `access_type`
+  and `findings_status`. Before, the fetcher called `list-findings` on every analyzer. That operation supports
+  external-access analyzers only, so an unused-access or internal-access analyzer could make the run a partial failure
+  and still show `findings: []`. The fetcher now lists internal-access analyzers and unknown types without reading
+  their findings. It needs one more permission, `access-analyzer:GetAnalyzer`, and only when an unused-access analyzer
+  exists. Existing fields do not change.
 - **`qualys_was_findings`: Qualys WAS findings for a vulnerability assessment.** Reads every Web Application
   Scanning finding the API user can see with the Search Findings API (open statuses and `VULNERABILITY` by default)
   and writes one JSON in that API's own `ServiceResponse` shape, sorted by finding id. The total must match the count
