@@ -1,0 +1,78 @@
+name: aws_ses_email_identities
+version: 0.1.0
+status: beta
+description: Reports each SES identity's verification, DKIM signing, and custom MAIL FROM, plus account sending, production access, enforcement, and bounce and complaint suppression.
+category: aws
+
+supports_targets: true
+
+runtime:
+  type: bash
+  entry: fetcher.sh
+
+output:
+  type: json
+  path: aws_ses_email_identities.json
+  aggregation: per_target
+
+target_schema:
+  region:
+    type: string
+    required: false
+    env: AWS_DEFAULT_REGION
+    description: AWS region to collect from.
+  profile:
+    type: string
+    required: false
+    env: AWS_PROFILE
+    description: AWS named profile (credentials resolved from ~/.aws / SSO).
+
+secrets: []
+
+ksis:
+  - KSI-SVC-SIN
+
+evidence_set:
+  reference_id: EVD-SES-EMAIL-IDENTITIES
+  name: SES Email Identities
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/ses_email_identities/fetcher.sh
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/_shared/aws.sh — resolves the AWS profile and region and classifies CLI failures
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/status.sh — writes the failure reason and code for the runner
+
+    Access: sts:GetCallerIdentity, ses:GetAccount, ses:ListEmailIdentities and ses:GetEmailIdentity. Read-only; the fetcher makes no write call and does not read SMTP credentials.
+
+    Commands Executed:
+    - aws sts get-caller-identity — record the account the evidence was collected from
+    - aws sesv2 get-account — read account sending, production access, enforcement status, suppression reasons, and the send quota
+    - aws sesv2 list-email-identities — list every email identity in the region
+    - aws sesv2 get-email-identity (identity) — read that identity's verification, DKIM attributes, and custom MAIL FROM settings
+
+    Output: aws_ses_email_identities_<profile>_<region>.json — the account sending posture, then one row per identity with verification, sending, DKIM status and key length, DKIM tokens, and custom MAIL FROM domain and status. An identity whose detail call failed is kept with readable false. A missing MAIL FROM domain is null, which means the identity uses the default amazonses.com MAIL FROM. metadata.partial_failure and metadata.api_failures list any call that failed.
+
+    Summary fields:
+
+    Were the SES identities read?
+    - identities — Number of SES identities listed in the region
+    - identities_readable — Number of listed identities whose detail call succeeded
+    - identities_unreadable — Number of listed identities whose detail call failed
+
+    Is each identity verified and signed?
+    - verified_for_sending — Number of identities verified for sending
+    - sending_enabled — Number of identities with sending enabled
+    - dkim_signing_enabled — Number of identities with DKIM signing enabled
+    - dkim_status_success — Number of identities whose DKIM status is SUCCESS
+    - dkim_rsa_2048 — Number of identities whose current DKIM key length is RSA_2048_BIT
+
+    Do domain identities use a custom MAIL FROM domain?
+    - domain_identities — Number of identities whose type is DOMAIN
+    - domain_identities_custom_mail_from — Number of domain identities with a custom MAIL FROM domain whose status is SUCCESS
+
+    Can the account send mail, and are bounces and complaints suppressed?
+    - account_sending_enabled — True if account sending is enabled; false if it is disabled; null if the account call failed
+    - production_access_enabled — True if the account has production sending access; false if it is still in the sandbox; null if the account call failed
+    - enforcement_status — Account enforcement status, such as HEALTHY; null if the account call failed
+    - suppression_bounce — True if the account suppression list includes BOUNCE; false if it does not; null if the account call failed
+    - suppression_complaint — True if the account suppression list includes COMPLAINT; false if it does not; null if the account call failed

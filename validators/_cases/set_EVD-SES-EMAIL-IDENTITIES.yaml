@@ -1,0 +1,11 @@
+evidence_set: EVD-SES-EMAIL-IDENTITIES
+cases:
+  - name: verified_and_signed
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"summary":{"identities":2,"verified_for_sending":2,"dkim_status_success":2}}}'
+  - name: one_identity_unsigned
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"summary":{"identities":2,"verified_for_sending":2,"dkim_status_success":1}}}'
+  - name: failed_collection
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":1,"status":"error"},"payload":{"summary":{"identities":null,"verified_for_sending":null,"dkim_status_success":null}}}'

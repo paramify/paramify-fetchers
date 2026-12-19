@@ -34,6 +34,7 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`aws_ses_email_identities` 0.1.0: SES identity authentication and account sending posture.** Lists every SES identity in a region and records verification, DKIM status and key length, and custom MAIL FROM, plus account sending, production access, enforcement, and bounce and complaint suppression. Two validators ship with it: `ses_identities_all_verified_for_sending` requires every listed identity to be verified for sending, and `ses_identities_all_dkim_success` requires every listed identity to have DKIM status SUCCESS. `EVD-SES-EMAIL-IDENTITIES` is also listed on `collection_succeeded`.
 - **`aws_client_vpn_endpoints` 0.1.0: Client VPN associations, authorization rules and routes.** One record per
   Client VPN endpoint in the region (`EVD-AWS-CLIENT-VPN`) with its split-tunnel setting, client CIDR, authentication
   options and connection logging, the VPC and subnets it is associated with, the authorization rules that grant
