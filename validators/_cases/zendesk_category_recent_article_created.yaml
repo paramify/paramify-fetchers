@@ -1,0 +1,29 @@
+validator: zendesk_category_recent_article_created
+cases:
+  - name: created_today
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"summary":{"freshness_window_days":30,"article_count":70,"articles_created_in_window":2,"days_since_last_created":0,"days_since_last_update":0}}}'
+  - name: created_7_days_ago
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"summary":{"freshness_window_days":30,"article_count":70,"articles_created_in_window":1,"days_since_last_created":7,"days_since_last_update":2}}}'
+  - name: created_exactly_30_days_ago
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"summary":{"freshness_window_days":30,"article_count":70,"articles_created_in_window":1,"days_since_last_created":30,"days_since_last_update":5}}}'
+  - name: created_31_days_ago
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"summary":{"freshness_window_days":30,"article_count":70,"articles_created_in_window":0,"days_since_last_created":31,"days_since_last_update":2}}}'
+  - name: created_300_days_ago_prefix_guard
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"summary":{"freshness_window_days":30,"article_count":70,"articles_created_in_window":0,"days_since_last_created":300,"days_since_last_update":2}}}'
+  - name: null_on_empty_or_failed
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":1,"status":"error"},"payload":{"summary":{"freshness_window_days":30,"article_count":null,"days_since_last_created":null}}}'
+  - name: key_renamed_upstream
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"summary":{"freshness_window_days":30,"article_count":70,"days_since_latest_article":5}}}'
+  - name: scaled_10x_compliant
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"summary":{"freshness_window_days":30,"article_count":700,"articles_created_in_window":10,"days_since_last_created":12,"days_since_last_update":1}}}'
+  - name: scaled_10x_stale
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"summary":{"freshness_window_days":30,"article_count":700,"articles_created_in_window":0,"days_since_last_created":45,"days_since_last_update":1}}}'
