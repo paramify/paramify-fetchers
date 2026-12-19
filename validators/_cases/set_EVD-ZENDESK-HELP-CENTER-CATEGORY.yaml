@@ -1,0 +1,11 @@
+evidence_set: EVD-ZENDESK-HELP-CENTER-CATEGORY
+cases:
+  - name: fresh_and_succeeded
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"summary":{"freshness_window_days":30,"article_count":70,"days_since_last_created":7,"days_since_last_update":2}}}'
+  - name: stale_article
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"summary":{"freshness_window_days":30,"article_count":70,"days_since_last_created":35,"days_since_last_update":2}}}'
+  - name: failed_collection
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":1,"status":"error"},"payload":{"summary":{"freshness_window_days":30,"article_count":null,"days_since_last_created":null}}}'
