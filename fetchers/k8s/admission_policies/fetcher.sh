@@ -1,0 +1,488 @@
+#!/bin/bash
+# For each EKS cluster: ValidatingAdmissionPolicy, Kyverno and OPA Gatekeeper policies, and Pod Security Admission labels.
+
+set -o pipefail
+
+[ -f .env ] && { set -a; . .env; set +a; }
+
+OUTPUT_DIR="${EVIDENCE_DIR:-./evidence}"
+mkdir -p "$OUTPUT_DIR"
+
+# PROFILE and REGION (set by eks.sh) go in the evidence metadata only; empty =
+# the ambient identity and region.
+PROFILE="${AWS_PROFILE:-}"
+
+OUTPUT_JSON="$OUTPUT_DIR/k8s_admission_policies.json"
+PAGE_LIMIT=500
+_WORK="$(mktemp -d -t k8s_admission_policies.XXXXXX)"
+_CLUSTERS_NDJSON="$_WORK/clusters.ndjson"   # one result object per cluster read
+_UNREADABLE="$_WORK/unreadable.ndjson"      # names of clusters that could not be reached
+_API_FAILURES="$_WORK/api_failures.ndjson"  # {operation, type, message} per failed read
+: > "$_CLUSTERS_NDJSON"
+: > "$_UNREADABLE"
+: > "$_API_FAILURES"
+
+log_info() { printf '%s INFO k8s_admission_policies %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
+
+# Per-run kubeconfig, the CLI error text behind each failure, and the shared
+# failure path (report_failure writes the reason to $FETCHER_STATUS_FILE).
+source "$(dirname "$0")/../_shared/eks.sh"
+trap 'rm -rf "$_WORK"; eks_cleanup' EXIT
+
+error_occurred=false
+
+# record_read_failure <cluster> <step> [text] -- keep a failed read for the final
+# report and for metadata.api_failures. The text defaults to kubectl's stderr.
+record_read_failure() {
+    local cluster="$1" step="$2" text="${3-}"
+    [ -n "$text" ] || text="$(eks_last_kubectl_error)"
+    eks_record_failure "$cluster" "$step" "$text"
+    printf '%s\n' "$text" > "$_WORK/err.txt"
+    jq -cn --arg op "$step (cluster $cluster)" --arg type "$(_eks_classify_code "$_WORK/err.txt")" \
+        --arg msg "$(tail -n 1 "$_EKS_FAILURES")" \
+        '{operation: $op, type: $type, message: $msg}' >> "$_API_FAILURES"
+    error_occurred=true
+}
+
+# discover_group <group> -- the server's APIGroup document for <group>, kept in
+# $_C/disc. Returns 0 when served, 2 when the server does not serve the group
+# (404: the engine is not installed), 1 when the read failed.
+discover_group() {
+    if kubectl get --raw "/apis/$1" --request-timeout=60s > "$_C/disc/$1.json" 2>/dev/null; then
+        return 0
+    fi
+    eks_last_kubectl_error | grep -q '(NotFound)' && return 2
+    return 1
+}
+
+# version_serving <group> <resource> [version ...] -- print the first version of
+# <group> that serves <resource>: in the given order, else in the server's
+# preference order. Needs discover_group first. Returns 0 when found, 2 when no
+# version serves it, 1 when a read failed.
+version_serving() {
+    local group="$1" resource="$2" versions v f
+    shift 2
+    if [ $# -gt 0 ]; then
+        versions="$*"
+    else
+        versions="$(jq -r '.versions[]?.version' "$_C/disc/$group.json")" || return 1
+    fi
+    for v in $versions; do
+        jq -e --arg v "$v" 'any(.versions[]?; .version == $v)' "$_C/disc/$group.json" >/dev/null || continue
+        f="$_C/disc/$group.$v.json"
+        if [ ! -s "$f" ]; then
+            kubectl get --raw "/apis/$group/$v" --request-timeout=60s > "$f" 2>/dev/null || { rm -f "$f"; return 1; }
+        fi
+        if jq -e --arg r "$resource" 'any(.resources[]?; .name == $r)' "$f" >/dev/null; then
+            printf '%s' "$v"
+            return 0
+        fi
+    done
+    return 2
+}
+
+# list_all <api-path> <out-file> -- every item of a list, page by page, written
+# to <out-file> as one JSON array. Files, not variables: a large list is too
+# long for a command-line argument. On failure <out-file> is not written and
+# LIST_ERROR holds the reason when it is not kubectl's own stderr.
+list_all() {
+    local path="$1" out="$2" cont="" url
+    LIST_ERROR=""
+    : > "$_C/items.ndjson"
+    while :; do
+        url="$path?limit=$PAGE_LIMIT"
+        [ -n "$cont" ] && url="$url&continue=$cont"
+        kubectl get --raw "$url" --request-timeout=60s > "$_C/page.json" 2>/dev/null || return 1
+        if ! jq -e '.items | type == "array"' "$_C/page.json" >/dev/null 2>&1; then
+            LIST_ERROR="the response to GET $path was not a list"
+            return 1
+        fi
+        jq -c '.items[]' "$_C/page.json" >> "$_C/items.ndjson" || return 1
+        cont="$(jq -r '.metadata.continue // "" | @uri' "$_C/page.json")" || return 1
+        [ -n "$cont" ] || break
+    done
+    jq -s '.' "$_C/items.ndjson" > "$out"
+}
+
+# read_list <cluster> <step> <api-path> <out-file> -- list_all, with a failure
+# recorded and <out-file> left null.
+read_list() {
+    if ! list_all "$3" "$4"; then
+        echo null > "$4"
+        record_read_failure "$1" "$2" "$LIST_ERROR"
+        return 1
+    fi
+}
+
+# Each collect_* leaves its lists in $_C as a JSON array, [] when the engine is
+# not installed, or null when it could not be read, and sets its installed flag:
+# true, false, or null when discovery failed.
+
+collect_vap() {
+    local cluster="$1" g=admissionregistration.k8s.io ver rc
+    VAP_INSTALLED=null VAP_VERSION=""
+    echo null > "$_C/vap_policies.json"
+    echo null > "$_C/vap_bindings.json"
+    discover_group "$g"; rc=$?
+    if [ $rc -eq 0 ]; then
+        ver="$(version_serving "$g" validatingadmissionpolicies v1 v1beta1)"; rc=$?
+    fi
+    case $rc in
+        1) record_read_failure "$cluster" "discover $g"; return ;;
+        2) VAP_INSTALLED=false
+           echo '[]' > "$_C/vap_policies.json"
+           echo '[]' > "$_C/vap_bindings.json"
+           return ;;
+    esac
+    VAP_INSTALLED=true VAP_VERSION="$g/$ver"
+    read_list "$cluster" "list $g/$ver validatingadmissionpolicies" \
+        "/apis/$g/$ver/validatingadmissionpolicies" "$_C/vap_policies.json"
+    read_list "$cluster" "list $g/$ver validatingadmissionpolicybindings" \
+        "/apis/$g/$ver/validatingadmissionpolicybindings" "$_C/vap_bindings.json"
+}
+
+collect_kyverno() {
+    local cluster="$1" g=kyverno.io ver exc rc
+    KYV_INSTALLED=null KYV_VERSION="" KYV_EXCEPTIONS_SERVED=null
+    echo null > "$_C/kyv_cluster_policies.json"
+    echo null > "$_C/kyv_policies.json"
+    echo null > "$_C/kyv_exceptions.json"
+    discover_group "$g"; rc=$?
+    if [ $rc -eq 0 ]; then
+        ver="$(version_serving "$g" clusterpolicies)"; rc=$?
+    fi
+    case $rc in
+        1) record_read_failure "$cluster" "discover $g"; return ;;
+        2) KYV_INSTALLED=false KYV_EXCEPTIONS_SERVED=false
+           echo '[]' > "$_C/kyv_cluster_policies.json"
+           echo '[]' > "$_C/kyv_policies.json"
+           echo '[]' > "$_C/kyv_exceptions.json"
+           return ;;
+    esac
+    KYV_INSTALLED=true KYV_VERSION="$g/$ver"
+    read_list "$cluster" "list $g/$ver clusterpolicies" "/apis/$g/$ver/clusterpolicies" "$_C/kyv_cluster_policies.json"
+    read_list "$cluster" "list $g/$ver policies" "/apis/$g/$ver/policies" "$_C/kyv_policies.json"
+    exc="$(version_serving "$g" policyexceptions)"; rc=$?
+    case $rc in
+        0) KYV_EXCEPTIONS_SERVED=true
+           read_list "$cluster" "list $g/$exc policyexceptions" "/apis/$g/$exc/policyexceptions" "$_C/kyv_exceptions.json" ;;
+        1) record_read_failure "$cluster" "discover $g policyexceptions" ;;
+        2) KYV_EXCEPTIONS_SERVED=false
+           echo '[]' > "$_C/kyv_exceptions.json" ;;
+    esac
+}
+
+collect_gatekeeper() {
+    local cluster="$1" g=templates.gatekeeper.sh cg=constraints.gatekeeper.sh ver cver rc plural kind failed=false
+    GK_INSTALLED=null GK_VERSION=""
+    echo null > "$_C/gk_templates.json"
+    echo null > "$_C/gk_constraints.json"
+    discover_group "$g"; rc=$?
+    if [ $rc -eq 0 ]; then
+        ver="$(version_serving "$g" constrainttemplates)"; rc=$?
+    fi
+    case $rc in
+        1) record_read_failure "$cluster" "discover $g"; return ;;
+        2) GK_INSTALLED=false
+           echo '[]' > "$_C/gk_templates.json"
+           echo '[]' > "$_C/gk_constraints.json"
+           return ;;
+    esac
+    GK_INSTALLED=true GK_VERSION="$g/$ver"
+    read_list "$cluster" "list $g/$ver constrainttemplates" "/apis/$g/$ver/constrainttemplates" "$_C/gk_templates.json"
+
+    # Each ConstraintTemplate creates one constraint kind in $cg. Discovery
+    # lists the kinds the server serves, so no template is missed.
+    discover_group "$cg"; rc=$?
+    case $rc in
+        1) record_read_failure "$cluster" "discover $cg"; return ;;
+        2) echo '[]' > "$_C/gk_constraints.json"; return ;;
+    esac
+    cver="$(jq -r '.preferredVersion.version // .versions[0].version // empty' "$_C/disc/$cg.json")"
+    if [ -z "$cver" ] || ! kubectl get --raw "/apis/$cg/$cver" --request-timeout=60s > "$_C/disc/$cg.$cver.json" 2>/dev/null; then
+        record_read_failure "$cluster" "discover $cg/${cver:-?}"
+        return
+    fi
+    : > "$_C/gk_constraints.ndjson"
+    while read -r plural kind; do
+        [ -n "$plural" ] || continue
+        if ! list_all "/apis/$cg/$cver/$plural" "$_C/gk_kind.json"; then
+            record_read_failure "$cluster" "list $cg/$cver $plural" "$LIST_ERROR"
+            failed=true
+            continue
+        fi
+        jq -c --arg kind "$kind" '.[] | . + {kind: $kind}' "$_C/gk_kind.json" >> "$_C/gk_constraints.ndjson"
+    done < <(jq -r '.resources[]? | select(.name | contains("/") | not) | "\(.name) \(.kind)"' "$_C/disc/$cg.$cver.json")
+    # One unreadable kind makes the whole list unknown: a partial list would
+    # read as complete.
+    if [ "$failed" = false ]; then
+        jq -s '.' "$_C/gk_constraints.ndjson" > "$_C/gk_constraints.json"
+    fi
+}
+
+collect_namespaces() {
+    echo null > "$_C/namespaces.json"
+    read_list "$1" "list namespaces" "/api/v1/namespaces" "$_C/namespaces.json"
+}
+
+# One cluster's result. Registry extraction is best-effort; each record keeps
+# the raw rule, expression or parameters it came from.
+read -r -d '' CLUSTER_JQ <<'JQ'
+def registry_like: type == "string" and (test("\\s") | not) and (test("/") or (split(":")[0] | test("\\.")));
+def lits: [scan("['\"]([^'\"]*)['\"]") | .[0] | select(length > 0)];
+# Allowed registry literals in a CEL expression that mentions image: the
+# argument of startsWith/matches (not negated), and string lists used with in,
+# exists or all.
+def cel_registries:
+  if test("image"; "i") | not then [] else
+    [ scan("(!?)[\\w.\\[\\]()]*\\.(?:startsWith|matches)\\(\\s*['\"]([^'\"]+)['\"]") | select((.[0] // "") == "") | .[1] ]
+    + [ scan("\\bin\\s*(\\[[^\\]]*\\])") | .[0] | lits[] ]
+    + [ scan("(\\[[^\\]]*\\])\\s*\\.\\s*(?:exists|all)\\(") | .[0] | lits[] ]
+  end;
+def strip_anchor: sub("^[=X^+<]\\("; "") | sub("\\)$"; "");
+def split_alts: split("|") | map(gsub("^\\s+|\\s+$"; "")) | map(select(length > 0));
+# Kyverno validate block: every image pattern, as written.
+def kyv_image_patterns:
+  [ paths(type == "string") as $p | select(($p[-1] | type) == "string" and ($p[-1] | strip_anchor) == "image")
+    | getpath($p) ];
+# Kyverno conditions on an image or registry variable; NotIn-style operators
+# list what is allowed.
+def kyv_conditions:
+  [ .. | objects | select(has("key") and has("operator") and has("value"))
+    | select((.key | type) == "string" and (.key | test("image|registry"; "i")))
+    | { allow: (.operator | IN("AnyNotIn", "AllNotIn", "NotIn", "NotEquals")),
+        values: ([.value] | flatten | map(select(type == "string" and (contains("{{") | not)))) } ];
+def kyv_rule:
+  (if .validate then "validate" elif .mutate then "mutate" elif .generate then "generate"
+   elif .verifyImages then "verifyImages" else null end) as $type
+  | (if $type == "validate" then (.validate | kyv_image_patterns) else [] end) as $pats
+  | (if $type == "validate" then (.validate | kyv_conditions) else [] end) as $conds
+  | (if $type == "validate" then [.validate.cel.expressions[]?.expression | strings | cel_registries[]] else [] end) as $cel
+  | { name: .name,
+      type: $type,
+      failure_action: (if $type == "validate" then .validate.failureAction
+                       elif $type == "verifyImages" then ([.verifyImages[]?.failureAction | strings] | first)
+                       else null end),
+      image_references: (if $type == "verifyImages"
+                         then [.verifyImages[]? | ((.imageReferences // [])[]), (.image // empty)] | unique
+                         else [] end),
+      image_patterns: (($pats + [$conds[].values[]]) | unique),
+      allowed_registries: (([$pats[] | split_alts[] | select(startswith("!") | not)]
+                            + [$conds[] | select(.allow) | .values[]] + $cel)
+                           | map(select(registry_like)) | unique),
+      raw: . };
+def kyv_policy($kind):
+  ([.spec.rules[]? | kyv_rule]) as $rules
+  | { name: .metadata.name,
+      namespace: .metadata.namespace,
+      kind: $kind,
+      validation_failure_action: .spec.validationFailureAction,
+      validation_failure_action_overrides: .spec.validationFailureActionOverrides,
+      failure_policy: .spec.failurePolicy,
+      background: .spec.background,
+      rules: $rules,
+      allowed_registries: ([$rules[].allowed_registries[]] | unique) };
+def vap_policy:
+  ([.spec.validations[]?.expression, .spec.variables[]?.expression] | map(strings)) as $exprs
+  | ([$exprs[] | select(test("image"; "i"))]) as $image_exprs
+  | { name: .metadata.name,
+      failure_policy: .spec.failurePolicy,
+      match_constraints: .spec.matchConstraints,
+      match_conditions: .spec.matchConditions,
+      param_kind: .spec.paramKind,
+      variables: .spec.variables,
+      validations: [.spec.validations[]? | {expression, message, message_expression: .messageExpression, reason}],
+      audit_annotations: .spec.auditAnnotations,
+      allowed_registries: (([$exprs[] | cel_registries[]]
+                            + [.spec.variables[]? | select(.name as $n | any($image_exprs[]; contains("variables." + $n)))
+                               | .expression | strings | lits[]])
+                           | map(select(registry_like)) | unique) };
+def vap_binding:
+  { name: .metadata.name,
+    policy_name: .spec.policyName,
+    validation_actions: .spec.validationActions,
+    match_resources: .spec.matchResources,
+    param_ref: .spec.paramRef };
+def gk_constraint:
+  .kind as $kind
+  | { name: .metadata.name,
+      kind: $kind,
+      enforcement_action: .spec.enforcementAction,
+      scoped_enforcement_actions: .spec.scopedEnforcementActions,
+      match: .spec.match,
+      parameters: .spec.parameters,
+      total_violations: .status.totalViolations,
+      audit_timestamp: .status.auditTimestamp,
+      allowed_registries: (if ($kind | test("disallow|block|deny|prohibit"; "i")) then [] else
+        [ (.spec.parameters // {}) | objects | to_entries[]
+          | select(.key | test("repo|registr|image"; "i"))
+          | select(.key | test("disallow|block|deny|exempt|exclud"; "i") | not)
+          | .value | (if type == "array" then .[] else . end) | select(registry_like) ] | unique end) };
+def psa_namespace:
+  (.metadata.labels // {}) as $l
+  | { name: .metadata.name,
+      enforce: $l["pod-security.kubernetes.io/enforce"],
+      enforce_version: $l["pod-security.kubernetes.io/enforce-version"],
+      audit: $l["pod-security.kubernetes.io/audit"],
+      audit_version: $l["pod-security.kubernetes.io/audit-version"],
+      warn: $l["pod-security.kubernetes.io/warn"],
+      warn_version: $l["pod-security.kubernetes.io/warn-version"] };
+def maplist(f): if . == null then null else map(f) end;
+def count: if . == null then null else length end;
+def with_registries: if . == null then null else map(select(.allowed_registries | length > 0)) | length end;
+
+($vap_p[0] | maplist(vap_policy)) as $vp
+| ($vap_b[0] | maplist(vap_binding)) as $vb
+| ($kyv_cp[0] | maplist(kyv_policy("ClusterPolicy"))) as $kcp
+| ($kyv_p[0] | maplist(kyv_policy("Policy"))) as $kp
+| ($kyv_e[0] | maplist({ name: .metadata.name, namespace: .metadata.namespace, exceptions: .spec.exceptions,
+                         match: .spec.match, conditions: .spec.conditions, background: .spec.background })) as $ke
+| ($gk_t[0] | maplist({ name: .metadata.name, kind: .spec.crd.spec.names.kind,
+                        targets: [.spec.targets[]?.target], created: .status.created })) as $gt
+| ($gk_c[0] | maplist(gk_constraint) | if . == null then null else sort_by(.kind, .name) end) as $gc
+| ($ns[0] | maplist(psa_namespace)) as $nss
+| { cluster: $name,
+    validating_admission_policy: {
+      installed: $vap_installed,
+      api_version: (if $vap_version == "" then null else $vap_version end),
+      policies: $vp, bindings: $vb,
+      policy_count: ($vp | count), binding_count: ($vb | count),
+      policies_with_allowed_registries: ($vp | with_registries) },
+    kyverno: {
+      installed: $kyv_installed,
+      api_version: (if $kyv_version == "" then null else $kyv_version end),
+      policy_exceptions_served: $kyv_exc,
+      cluster_policies: $kcp, policies: $kp, policy_exceptions: $ke,
+      cluster_policy_count: ($kcp | count), policy_count: ($kp | count), policy_exception_count: ($ke | count),
+      policies_with_allowed_registries:
+        (if $kcp == null or $kp == null then null else ($kcp | with_registries) + ($kp | with_registries) end) },
+    gatekeeper: {
+      installed: $gk_installed,
+      api_version: (if $gk_version == "" then null else $gk_version end),
+      constraint_templates: $gt, constraints: $gc,
+      constraint_template_count: ($gt | count), constraint_count: ($gc | count),
+      total_violations: (if $gc == null then null else ([$gc[].total_violations | numbers] | add // 0) end),
+      constraints_with_allowed_registries: ($gc | with_registries) },
+    pod_security_admission: {
+      namespaces: $nss,
+      namespace_count: ($nss | count),
+      namespaces_by_enforce_level: (if $nss == null then null else
+        reduce $nss[] as $n ({privileged: 0, baseline: 0, restricted: 0, unset: 0};
+          .[$n.enforce // "unset"] += 1) end) } }
+JQ
+
+# The evidence file: every cluster read, and a summary that adds their counts.
+# A count is null when any cluster's value is null (could not be read).
+read -r -d '' OUTPUT_JQ <<'JQ'
+def total(f): if any(.[]; f == null) then null else (map(f) | add // 0) end;
+def installed(f): if any(.[]; f == null) then null else map(select(f == true)) | length end;
+{ metadata: {
+    region: $region, profile: $profile, datetime: $datetime,
+    partial_failure: ($failures | length > 0), api_failures: $failures },
+  summary: ($clusters | {
+    clusters: length,
+    clusters_unreadable: $unreadable,
+    vap_clusters: installed(.validating_admission_policy.installed),
+    kyverno_clusters: installed(.kyverno.installed),
+    gatekeeper_clusters: installed(.gatekeeper.installed),
+    validating_admission_policies: total(.validating_admission_policy.policy_count),
+    validating_admission_policy_bindings: total(.validating_admission_policy.binding_count),
+    kyverno_cluster_policies: total(.kyverno.cluster_policy_count),
+    kyverno_policies: total(.kyverno.policy_count),
+    kyverno_policy_exceptions: total(.kyverno.policy_exception_count),
+    gatekeeper_constraint_templates: total(.gatekeeper.constraint_template_count),
+    gatekeeper_constraints: total(.gatekeeper.constraint_count),
+    gatekeeper_total_violations: total(.gatekeeper.total_violations),
+    policies_with_allowed_registries: total(
+      if .validating_admission_policy.policies_with_allowed_registries == null
+         or .kyverno.policies_with_allowed_registries == null
+         or .gatekeeper.constraints_with_allowed_registries == null then null
+      else .validating_admission_policy.policies_with_allowed_registries
+           + .kyverno.policies_with_allowed_registries + .gatekeeper.constraints_with_allowed_registries end),
+    namespaces: total(.pod_security_admission.namespace_count),
+    namespaces_by_enforce_level: (
+      if any(.[]; .pod_security_admission.namespaces_by_enforce_level == null) then null else
+        reduce (.[].pod_security_admission.namespaces_by_enforce_level | to_entries[]) as $e
+          ({privileged: 0, baseline: 0, restricted: 0, unset: 0}; .[$e.key] += $e.value) end) }),
+  results: $clusters }
+JQ
+
+DATETIME="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
+
+write_output() {
+    jq -n --slurpfile clusters "$_CLUSTERS_NDJSON" --slurpfile unreadable "$_UNREADABLE" \
+        --slurpfile failures "$_API_FAILURES" \
+        --arg region "$REGION" --arg profile "$PROFILE" --arg datetime "$DATETIME" \
+        "$OUTPUT_JQ" > "$_WORK/output.json" && mv "$_WORK/output.json" "$OUTPUT_JSON"
+}
+
+# An empty result first, so a run that fails before any cluster still leaves
+# a well-formed file.
+write_output
+
+if ! clusters=$(eks_list_clusters); then
+    jq -cn --arg msg "$(tail -n 1 "$_EKS_FAILURES")" --arg type "$(_eks_classify_code)" \
+        '{operation: "aws eks list-clusters", type: $type, message: $msg}' >> "$_API_FAILURES"
+    write_output
+    eks_report_failure "Failed to list EKS clusters" ""
+    exit 1
+fi
+
+any_cluster_successful=false
+_C="$_WORK/cluster"
+
+while read -r cluster_name; do
+    log_info "Processing cluster $cluster_name"
+
+    if ! eks_use_cluster "$cluster_name"; then
+        jq -cn --arg c "$cluster_name" '$c' >> "$_UNREADABLE"
+        printf '%s\n' "$(tail -n 1 "$_EKS_FAILURES")" > "$_WORK/err.txt"
+        jq -cn --arg op "connect (cluster $cluster_name)" --arg type "$(_eks_classify_code "$_WORK/err.txt")" \
+            --arg msg "$(tail -n 1 "$_EKS_FAILURES")" \
+            '{operation: $op, type: $type, message: $msg}' >> "$_API_FAILURES"
+        error_occurred=true
+        continue
+    fi
+
+    rm -rf "$_C"
+    mkdir -p "$_C/disc"
+    collect_vap "$cluster_name"
+    collect_kyverno "$cluster_name"
+    collect_gatekeeper "$cluster_name"
+    collect_namespaces "$cluster_name"
+
+    if ! jq -nc --arg name "$cluster_name" \
+            --argjson vap_installed "$VAP_INSTALLED" --arg vap_version "$VAP_VERSION" \
+            --slurpfile vap_p "$_C/vap_policies.json" --slurpfile vap_b "$_C/vap_bindings.json" \
+            --argjson kyv_installed "$KYV_INSTALLED" --arg kyv_version "$KYV_VERSION" \
+            --argjson kyv_exc "$KYV_EXCEPTIONS_SERVED" \
+            --slurpfile kyv_cp "$_C/kyv_cluster_policies.json" --slurpfile kyv_p "$_C/kyv_policies.json" \
+            --slurpfile kyv_e "$_C/kyv_exceptions.json" \
+            --argjson gk_installed "$GK_INSTALLED" --arg gk_version "$GK_VERSION" \
+            --slurpfile gk_t "$_C/gk_templates.json" --slurpfile gk_c "$_C/gk_constraints.json" \
+            --slurpfile ns "$_C/namespaces.json" \
+            "$CLUSTER_JQ" >> "$_CLUSTERS_NDJSON"; then
+        record_read_failure "$cluster_name" "admission policy summary" "jq could not process the API responses"
+        continue
+    fi
+
+    any_cluster_successful=true
+done < <(echo "$clusters" | jq -r '.[]')
+
+# The clusters and reads that worked are kept even when others failed.
+if ! write_output; then
+    eks_record_failure "all" "summary" "jq could not write $OUTPUT_JSON"
+    error_occurred=true
+fi
+
+if [ "$any_cluster_successful" = false ]; then
+    eks_report_failure "No clusters were successfully processed" ""
+    exit 1
+fi
+
+if [ "$error_occurred" = true ]; then
+    eks_report_failure "Some admission policy reads failed"
+    exit 1
+fi
+
+log_info "Evidence saved to $OUTPUT_JSON"

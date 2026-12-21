@@ -34,6 +34,14 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`k8s_admission_policies` 0.1.0 (beta): the admission policies of each EKS cluster.** One record per cluster
+  (`EVD-K8S-ADMISSION-POLICIES`) with native ValidatingAdmissionPolicies and their bindings (v1, else v1beta1), Kyverno
+  ClusterPolicies, Policies and PolicyExceptions with each rule's type, failure action and image patterns, Gatekeeper
+  ConstraintTemplates and every constraint with its enforcement action, parameters and audit violations, and the Pod
+  Security Admission enforce, audit and warn labels of each namespace. Each policy has a best-effort
+  `allowed_registries` list beside its raw rule. An engine that the cluster does not serve is `installed: false` and
+  the run succeeds; a list that could not be read is `null` and the run exits 1. Needs `list` only (ClusterRole in the
+  fetcher's README). Maps to KSI-CNA-DFP and KSI-SCR-MIT.
 - **`aws_client_vpn_endpoints` 0.1.0: Client VPN associations, authorization rules and routes.** One record per
   Client VPN endpoint in the region (`EVD-AWS-CLIENT-VPN`) with its split-tunnel setting, client CIDR, authentication
   options and connection logging, the VPC and subnets it is associated with, the authorization rules that grant

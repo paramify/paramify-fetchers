@@ -159,19 +159,20 @@ eks_use_cluster() {
     return 0
 }
 
-# _eks_classify_code -- the contract code for this run's recorded failures. AWS
-# error text first (it also covers the `aws eks get-token` text that kubectl
-# relays when the credentials themselves are bad), then the kubectl wordings.
+# _eks_classify_code [file] -- the contract code for the error text in <file>
+# (default: this run's recorded failures). AWS error text first (it also covers
+# the `aws eks get-token` text that kubectl relays when the credentials
+# themselves are bad), then the kubectl wordings.
 _eks_classify_code() {
-    local code
-    code="$(aws_classify_code "$_EKS_FAILURES")"
+    local code f="${1:-$_EKS_FAILURES}"
+    code="$(aws_classify_code "$f")"
     if [ "$code" != "partial_failure" ]; then
         printf '%s' "$code"
-    elif grep -qiE 'You must be logged in to the server|\(Unauthorized\)|\(Forbidden\)|is forbidden' "$_EKS_FAILURES"; then
+    elif grep -qiE 'You must be logged in to the server|\(Unauthorized\)|\(Forbidden\)|is forbidden' "$f"; then
         printf 'not_authorized'
-    elif grep -qiE 'getting credentials: exec' "$_EKS_FAILURES"; then
+    elif grep -qiE 'getting credentials: exec' "$f"; then
         printf 'auth_failed'
-    elif grep -qiE 'Unable to connect to the server|i/o timeout|connection refused|no such host|TLS handshake timeout' "$_EKS_FAILURES"; then
+    elif grep -qiE 'Unable to connect to the server|i/o timeout|connection refused|no such host|TLS handshake timeout' "$f"; then
         printf 'target_unreachable'
     else
         printf 'partial_failure'

@@ -4,6 +4,11 @@
 version: unreleased
 highlights:
   - tag: fetcher
+    title: Kubernetes admission policies from VAP, Kyverno and Gatekeeper
+    detail: Policies, bindings, exceptions, allowed registries and Pod Security Admission labels per EKS cluster
+    try: paramify describe k8s_admission_policies
+    fetchers: [k8s_admission_policies]
+  - tag: fetcher
     title: AWS Client VPN endpoints, split tunnel and authorization rules
     detail: VPC associations, who may reach each network, and the routes each endpoint pushes
     try: paramify describe aws_client_vpn_endpoints

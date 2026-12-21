@@ -1,0 +1,656 @@
+"""k8s_admission_policies records the admission policies of each EKS cluster.
+
+The fetcher runs for real against a fake `aws` and a fake `kubectl` on PATH. The
+fake kubectl answers `kubectl get --raw <path>` from a per-cluster route table,
+so a test sets out exactly which API groups a cluster serves. The tests hold the
+fetcher to three distinctions: an engine that is not installed is a fact
+(installed false, empty lists), a list that could not be read is null and fails
+the run, and every page of a list is read.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+FETCHER = REPO_ROOT / "fetchers" / "k8s" / "admission_policies" / "fetcher.sh"
+
+pytestmark = pytest.mark.skipif(
+    not (shutil.which("bash") and shutil.which("jq")), reason="requires bash and jq"
+)
+
+CALLER_ARN = "arn:aws:sts::111111111111:assumed-role/example-reader/session"
+NOT_FOUND = "Error from server (NotFound): the server could not find the requested resource"
+
+FAKE_AWS = f"""#!{sys.executable}
+import json, os, sys
+args = sys.argv[1:]
+with open(os.environ["FAKE_CALLS"], "a") as f:
+    f.write("aws " + " ".join(args) + " | KUBECONFIG=" + os.environ.get("KUBECONFIG", "") + "\\n")
+def opt(name):
+    return args[args.index(name) + 1] if name in args else None
+cmd = " ".join(args[:2])
+if cmd == "eks list-clusters":
+    if os.environ.get("FAKE_LIST_ERR"):
+        sys.stderr.write(os.environ["FAKE_LIST_ERR"] + "\\n"); sys.exit(254)
+    print(os.environ.get("FAKE_CLUSTERS", '["c1"]'))
+elif cmd == "eks update-kubeconfig":
+    path = opt("--kubeconfig")
+    with open(path, "w") as f:
+        f.write("apiVersion: v1\\n# cluster: " + opt("--name") + "\\n")
+elif cmd == "sts get-caller-identity":
+    print("{CALLER_ARN}")
+else:
+    sys.stderr.write("unexpected aws call: " + " ".join(args) + "\\n"); sys.exit(2)
+"""
+
+# Routes: {cluster: {path: body}}. A body {"__error__": text} fails the call; a
+# body {"__pages__": [[items], ...]} is a paged list whose continue token holds
+# "/", "+" and "=", so the fetcher must URL-encode it. A path with no route is a
+# 404, which is what the API server answers for a group it does not serve.
+FAKE_KUBECTL = f"""#!{sys.executable}
+import json, os, sys
+from urllib.parse import parse_qs
+args = sys.argv[1:]
+with open(os.environ["FAKE_CALLS"], "a") as f:
+    f.write("kubectl " + " ".join(args) + " | KUBECONFIG=" + os.environ.get("KUBECONFIG", "") + "\\n")
+cluster = ""
+for line in open(os.environ.get("KUBECONFIG") or os.devnull):
+    if line.startswith("# cluster: "):
+        cluster = line.split(": ", 1)[1].strip()
+raw = args[args.index("--raw") + 1]
+path, _, query = raw.partition("?")
+if path == "/version" and "/version" not in json.load(open(os.environ["FAKE_K8S"])).get(cluster, {{}}):
+    print('{{"gitVersion":"v1.31.0"}}'); sys.exit(0)
+body = json.load(open(os.environ["FAKE_K8S"])).get(cluster, {{}}).get(path)
+if body is None:
+    sys.stderr.write("{NOT_FOUND}\\n"); sys.exit(1)
+if isinstance(body, dict) and "__error__" in body:
+    sys.stderr.write(body["__error__"] + "\\n"); sys.exit(1)
+if isinstance(body, dict) and "__pages__" in body:
+    q = parse_qs(query)
+    assert q.get("limit") == ["500"], query
+    token = q.get("continue", ["tok/0+="])[0]
+    i = int(token.split("/")[1].split("+")[0])
+    pages = body["__pages__"]
+    meta = {{"continue": "tok/%d+=" % (i + 1)}} if i + 1 < len(pages) else {{}}
+    body = {{"kind": "List", "metadata": meta, "items": pages[i]}}
+print(json.dumps(body))
+"""
+
+
+@pytest.fixture
+def fakes(tmp_path):
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    for name, body in (("aws", FAKE_AWS), ("kubectl", FAKE_KUBECTL)):
+        exe = bin_dir / name
+        exe.write_text(body)
+        exe.chmod(0o755)
+    return bin_dir
+
+
+class Run:
+    def __init__(self, proc, evidence, status, calls):
+        self.proc = proc
+        self.evidence = evidence
+        self.status = status
+        self.calls = calls
+
+    @property
+    def summary(self):
+        return self.evidence["summary"]
+
+    @property
+    def metadata(self):
+        return self.evidence["metadata"]
+
+    def cluster(self, name="c1"):
+        return next(c for c in self.evidence["results"] if c["cluster"] == name)
+
+
+def run_fetcher(tmp_path, fakes, routes, **extra_env):
+    home = tmp_path / "home"
+    home.mkdir(exist_ok=True)
+    out = tmp_path / "evidence"
+    status = tmp_path / "status.json"
+    calls = tmp_path / "calls.log"
+    calls.write_text("")
+    k8s = tmp_path / "k8s.json"
+    k8s.write_text(json.dumps(routes))
+    env = {
+        "PATH": f"{fakes}:{os.environ['PATH']}",
+        "HOME": str(home),
+        "EVIDENCE_DIR": str(out),
+        "FETCHER_STATUS_FILE": str(status),
+        "FAKE_CALLS": str(calls),
+        "FAKE_K8S": str(k8s),
+        "AWS_REGION": "us-east-1",
+        **extra_env,
+    }
+    proc = subprocess.run(["bash", str(FETCHER)], capture_output=True, text=True, env=env, cwd=tmp_path,
+                          timeout=120)
+    evidence_file = out / "k8s_admission_policies.json"
+    evidence = json.loads(evidence_file.read_text()) if evidence_file.exists() else None
+    report = json.loads(status.read_text()) if status.exists() else None
+    return Run(proc, evidence, report, calls.read_text().splitlines())
+
+
+# --------------------------------------------------------------------------- #
+# A fake API server
+# --------------------------------------------------------------------------- #
+
+def group(name, versions):
+    return {"kind": "APIGroup", "name": name,
+            "versions": [{"groupVersion": f"{name}/{v}", "version": v} for v in versions],
+            "preferredVersion": {"groupVersion": f"{name}/{versions[0]}", "version": versions[0]}}
+
+
+def resources(gv, names, kinds=None):
+    kinds = kinds or {}
+    return {"kind": "APIResourceList", "groupVersion": gv,
+            "resources": [{"name": n, "kind": kinds.get(n, n.title()), "verbs": ["get", "list"]} for n in names]}
+
+
+def items(*objs):
+    return {"kind": "List", "metadata": {}, "items": list(objs)}
+
+
+def namespace(name, **labels):
+    return {"metadata": {"name": name, "labels": {f"pod-security.kubernetes.io/{k.replace('_', '-')}": v
+                                                  for k, v in labels.items()}}}
+
+
+def cluster_api(*, vap=None, vap_version="v1", kyverno=None, exceptions=True, gatekeeper=None,
+                namespaces=None):
+    """vap: (policies, bindings); kyverno: (clusterpolicies, policies, exceptions);
+    gatekeeper: (templates, {plural: (kind, constraints)})."""
+    ar = "admissionregistration.k8s.io"
+    vap_res = ["validatingadmissionpolicies", "validatingadmissionpolicies/status", "validatingadmissionpolicybindings"]
+    webhooks = ["validatingwebhookconfigurations", "mutatingwebhookconfigurations"]
+    versions = ["v1", "v1beta1"] if vap_version == "v1beta1" else ["v1"]
+    r = {f"/apis/{ar}": group(ar, versions),
+         f"/apis/{ar}/v1": resources(f"{ar}/v1", webhooks + (vap_res if vap is not None and vap_version == "v1" else []))}
+    if vap_version == "v1beta1":
+        r[f"/apis/{ar}/v1beta1"] = resources(f"{ar}/v1beta1", vap_res if vap is not None else [])
+    if vap is not None:
+        r[f"/apis/{ar}/{vap_version}/validatingadmissionpolicies"] = vap[0]
+        r[f"/apis/{ar}/{vap_version}/validatingadmissionpolicybindings"] = vap[1]
+    if kyverno is not None:
+        r["/apis/kyverno.io"] = group("kyverno.io", ["v1", "v2"])
+        r["/apis/kyverno.io/v1"] = resources("kyverno.io/v1", ["clusterpolicies", "clusterpolicies/status",
+                                                               "policies", "policies/status"])
+        r["/apis/kyverno.io/v2"] = resources("kyverno.io/v2", ["cleanuppolicies"]
+                                             + (["policyexceptions"] if exceptions else []))
+        r["/apis/kyverno.io/v1/clusterpolicies"] = kyverno[0]
+        r["/apis/kyverno.io/v1/policies"] = kyverno[1]
+        if exceptions:
+            r["/apis/kyverno.io/v2/policyexceptions"] = kyverno[2]
+    if gatekeeper is not None:
+        templates, kinds = gatekeeper
+        r["/apis/templates.gatekeeper.sh"] = group("templates.gatekeeper.sh", ["v1", "v1beta1"])
+        r["/apis/templates.gatekeeper.sh/v1"] = resources("templates.gatekeeper.sh/v1", ["constrainttemplates"])
+        r["/apis/templates.gatekeeper.sh/v1/constrainttemplates"] = templates
+        if kinds:
+            r["/apis/constraints.gatekeeper.sh"] = group("constraints.gatekeeper.sh", ["v1beta1", "v1alpha1"])
+            r["/apis/constraints.gatekeeper.sh/v1beta1"] = resources(
+                "constraints.gatekeeper.sh/v1beta1",
+                [n for p in kinds for n in (p, p + "/status")],
+                {p: k for p, (k, _) in kinds.items()})
+            for plural, (_kind, body) in kinds.items():
+                r[f"/apis/constraints.gatekeeper.sh/v1beta1/{plural}"] = body
+    r["/api/v1/namespaces"] = namespaces if namespaces is not None else items(namespace("default"))
+    return r
+
+
+# --------------------------------------------------------------------------- #
+# Fixtures that look like real policies
+# --------------------------------------------------------------------------- #
+
+VAP_POLICY = {
+    "metadata": {"name": "example-allowed-registries"},
+    "spec": {
+        "failurePolicy": "Fail",
+        "matchConstraints": {"resourceRules": [{"apiGroups": [""], "apiVersions": ["v1"],
+                                                "operations": ["CREATE", "UPDATE"], "resources": ["pods"]}]},
+        "variables": [{"name": "allowed", "expression": "['mirror.example.com/', 'ghcr.io/example/']"}],
+        "validations": [
+            {"expression": "object.spec.containers.all(c, c.image.startsWith('registry.example.com/') "
+                           "|| variables.allowed.exists(r, c.image.startsWith(r)))",
+             "message": "images must come from an approved registry"},
+            {"expression": "object.spec.containers.all(c, !c.image.startsWith('docker.io/'))",
+             "message": "no Docker Hub"},
+        ],
+    },
+}
+VAP_PLAIN = {
+    "metadata": {"name": "example-replicas"},
+    "spec": {"failurePolicy": "Ignore",
+             "paramKind": {"apiVersion": "v1", "kind": "ConfigMap"},
+             "validations": [{"expression": "object.spec.replicas <= params.data.maxReplicas",
+                              "messageExpression": "'too many replicas'", "reason": "Invalid"}]},
+}
+VAP_BINDING = {
+    "metadata": {"name": "example-allowed-registries-binding"},
+    "spec": {"policyName": "example-allowed-registries", "validationActions": ["Deny", "Audit"],
+             "matchResources": {"namespaceSelector": {"matchLabels": {"env": "prod"}}},
+             "paramRef": {"name": "example-params", "namespace": "default", "parameterNotFoundAction": "Deny"}},
+}
+
+KYVERNO_RESTRICT = {
+    "metadata": {"name": "restrict-image-registries"},
+    "spec": {
+        "validationFailureAction": "Enforce",
+        "background": False,
+        "rules": [
+            {"name": "validate-registries",
+             "match": {"any": [{"resources": {"kinds": ["Pod"]}}]},
+             "validate": {"message": "Unknown image registry.",
+                          "pattern": {"spec": {
+                              "=(initContainers)": [{"image": "registry.example.com/* | ghcr.io/example/*"}],
+                              "containers": [{"image": "registry.example.com/* | ghcr.io/example/* | !*:latest"}]}}}},
+            {"name": "deny-other-registries",
+             "match": {"any": [{"resources": {"kinds": ["Pod"]}}]},
+             "validate": {"failureAction": "Audit",
+                          "deny": {"conditions": {"all": [
+                              {"key": "{{ images.containers.*.registry }}", "operator": "AnyNotIn",
+                               "value": ["registry.example.com", "quay.io"]},
+                              {"key": "{{ images.containers.*.registry }}", "operator": "AnyIn",
+                               "value": ["docker.io"]}]}}}},
+            {"name": "require-tag",
+             "match": {"any": [{"resources": {"kinds": ["Pod"]}}]},
+             "validate": {"pattern": {"spec": {"containers": [{"image": "*:*"}]}}}},
+            {"name": "verify-signature",
+             "match": {"any": [{"resources": {"kinds": ["Pod"]}}]},
+             "verifyImages": [{"imageReferences": ["registry.example.com/*"], "failureAction": "Enforce",
+                               "attestors": [{"entries": [{"keyless": {"subject": "https://example.com/*"}}]}]}]},
+            {"name": "add-label", "match": {"any": [{"resources": {"kinds": ["Pod"]}}]},
+             "mutate": {"patchStrategicMerge": {"metadata": {"labels": {"team": "example"}}}}},
+        ],
+    },
+}
+KYVERNO_NS_POLICY = {
+    "metadata": {"name": "require-labels", "namespace": "example-app"},
+    "spec": {"rules": [{"name": "check-team", "match": {"any": [{"resources": {"kinds": ["Pod"]}}]},
+                        "validate": {"pattern": {"metadata": {"labels": {"team": "?*"}}}}}]},
+}
+KYVERNO_EXCEPTION = {
+    "metadata": {"name": "example-exception", "namespace": "kyverno"},
+    "spec": {"exceptions": [{"policyName": "restrict-image-registries", "ruleNames": ["validate-registries"]}],
+             "match": {"any": [{"resources": {"kinds": ["Pod"], "namespaces": ["example-tools"]}}]}},
+}
+
+GK_TEMPLATES = items(
+    {"metadata": {"name": "k8sallowedrepos"},
+     "spec": {"crd": {"spec": {"names": {"kind": "K8sAllowedRepos"}}}, "targets": [{"target": "admission.k8s.gatekeeper.sh", "rego": "package k8sallowedrepos"}]},
+     "status": {"created": True}},
+    {"metadata": {"name": "k8sdisallowedrepos"},
+     "spec": {"crd": {"spec": {"names": {"kind": "K8sDisallowedRepos"}}}, "targets": [{"target": "admission.k8s.gatekeeper.sh"}]},
+     "status": {"created": True}},
+)
+GK_ALLOWED = {"metadata": {"name": "prod-repos"}, "kind": "K8sAllowedRepos",
+              "spec": {"enforcementAction": "deny",
+                       "match": {"kinds": [{"apiGroups": [""], "kinds": ["Pod"]}], "namespaces": ["prod"]},
+                       "parameters": {"repos": ["registry.example.com/", "public.ecr.aws/example/"]}},
+              "status": {"totalViolations": 3, "auditTimestamp": "2026-12-01T00:00:00Z"}}
+GK_DISALLOWED = {"metadata": {"name": "no-docker-hub"}, "kind": "K8sDisallowedRepos",
+                 "spec": {"enforcementAction": "dryrun", "parameters": {"repos": ["docker.io/"]}},
+                 "status": {"totalViolations": 1}}
+
+FULL_NAMESPACES = items(
+    namespace("default"),
+    namespace("example-app", enforce="restricted", enforce_version="v1.31", warn="restricted"),
+    namespace("example-tools", enforce="baseline", audit="restricted", audit_version="latest"),
+    namespace("kube-system", enforce="privileged"),
+)
+
+
+def full_cluster():
+    return cluster_api(
+        vap=(items(VAP_POLICY, VAP_PLAIN), items(VAP_BINDING)),
+        kyverno=(items(KYVERNO_RESTRICT), items(KYVERNO_NS_POLICY), items(KYVERNO_EXCEPTION)),
+        gatekeeper=(GK_TEMPLATES, {"k8sallowedrepos": ("K8sAllowedRepos", items(GK_ALLOWED)),
+                                   "k8sdisallowedrepos": ("K8sDisallowedRepos", items(GK_DISALLOWED))}),
+        namespaces=FULL_NAMESPACES,
+    )
+
+
+# --------------------------------------------------------------------------- #
+# Normal case
+# --------------------------------------------------------------------------- #
+
+def test_records_every_engine_and_namespace(tmp_path, fakes):
+    run = run_fetcher(tmp_path, fakes, {"c1": full_cluster()})
+
+    assert run.proc.returncode == 0, run.proc.stderr
+    assert run.status is None
+    assert run.metadata["partial_failure"] is False and run.metadata["api_failures"] == []
+    c = run.cluster()
+
+    vap = c["validating_admission_policy"]
+    assert vap["installed"] is True
+    assert vap["api_version"] == "admissionregistration.k8s.io/v1"
+    assert vap["policy_count"] == 2 and vap["binding_count"] == 1
+    pol = next(p for p in vap["policies"] if p["name"] == "example-allowed-registries")
+    assert pol["failure_policy"] == "Fail"
+    assert pol["match_constraints"]["resourceRules"][0]["resources"] == ["pods"]
+    assert pol["validations"][0]["message"] == "images must come from an approved registry"
+    assert "startsWith('registry.example.com/')" in pol["validations"][0]["expression"]
+    plain = next(p for p in vap["policies"] if p["name"] == "example-replicas")
+    assert plain["param_kind"] == {"apiVersion": "v1", "kind": "ConfigMap"}
+    assert plain["validations"][0]["message_expression"] == "'too many replicas'"
+    assert plain["allowed_registries"] == []
+    (binding,) = vap["bindings"]
+    assert binding == {"name": "example-allowed-registries-binding", "policy_name": "example-allowed-registries",
+                       "validation_actions": ["Deny", "Audit"],
+                       "match_resources": {"namespaceSelector": {"matchLabels": {"env": "prod"}}},
+                       "param_ref": {"name": "example-params", "namespace": "default",
+                                     "parameterNotFoundAction": "Deny"}}
+
+    kyv = c["kyverno"]
+    assert kyv["installed"] is True and kyv["api_version"] == "kyverno.io/v1"
+    assert kyv["policy_exceptions_served"] is True
+    assert (kyv["cluster_policy_count"], kyv["policy_count"], kyv["policy_exception_count"]) == (1, 1, 1)
+    (cp,) = kyv["cluster_policies"]
+    assert cp["kind"] == "ClusterPolicy" and cp["namespace"] is None
+    assert cp["validation_failure_action"] == "Enforce"
+    assert cp["background"] is False, "false must stay false, not become null"
+    assert [(r["name"], r["type"]) for r in cp["rules"]] == [
+        ("validate-registries", "validate"), ("deny-other-registries", "validate"), ("require-tag", "validate"),
+        ("verify-signature", "verifyImages"), ("add-label", "mutate")]
+    rules = {r["name"]: r for r in cp["rules"]}
+    assert rules["deny-other-registries"]["failure_action"] == "Audit"
+    assert rules["verify-signature"]["failure_action"] == "Enforce"
+    assert rules["verify-signature"]["image_references"] == ["registry.example.com/*"]
+    assert rules["verify-signature"]["raw"]["verifyImages"][0]["attestors"]
+    assert rules["validate-registries"]["image_patterns"] == [
+        "registry.example.com/* | ghcr.io/example/*", "registry.example.com/* | ghcr.io/example/* | !*:latest"]
+    (ns_pol,) = kyv["policies"]
+    assert ns_pol["namespace"] == "example-app" and ns_pol["kind"] == "Policy"
+    assert ns_pol["background"] is None
+    (exc,) = kyv["policy_exceptions"]
+    assert exc["exceptions"] == [{"policyName": "restrict-image-registries", "ruleNames": ["validate-registries"]}]
+    assert exc["match"]["any"][0]["resources"]["namespaces"] == ["example-tools"]
+
+    gk = c["gatekeeper"]
+    assert gk["installed"] is True and gk["api_version"] == "templates.gatekeeper.sh/v1"
+    assert [(t["name"], t["kind"], t["created"]) for t in gk["constraint_templates"]] == [
+        ("k8sallowedrepos", "K8sAllowedRepos", True), ("k8sdisallowedrepos", "K8sDisallowedRepos", True)]
+    cons = {x["name"]: x for x in gk["constraints"]}
+    assert cons["prod-repos"]["kind"] == "K8sAllowedRepos"
+    assert cons["prod-repos"]["enforcement_action"] == "deny"
+    assert cons["prod-repos"]["parameters"] == {"repos": ["registry.example.com/", "public.ecr.aws/example/"]}
+    assert cons["prod-repos"]["match"]["namespaces"] == ["prod"]
+    assert cons["prod-repos"]["total_violations"] == 3
+    assert cons["no-docker-hub"]["enforcement_action"] == "dryrun"
+    assert gk["total_violations"] == 4
+
+    psa = {n["name"]: n for n in c["pod_security_admission"]["namespaces"]}
+    assert psa["default"] == {"name": "default", "enforce": None, "enforce_version": None, "audit": None,
+                              "audit_version": None, "warn": None, "warn_version": None}
+    assert psa["example-app"]["enforce"] == "restricted" and psa["example-app"]["enforce_version"] == "v1.31"
+    assert psa["example-app"]["warn"] == "restricted" and psa["example-app"]["warn_version"] is None
+    assert psa["example-tools"]["audit_version"] == "latest"
+
+    s = run.summary
+    assert s["clusters"] == 1 and s["clusters_unreadable"] == []
+    assert (s["vap_clusters"], s["kyverno_clusters"], s["gatekeeper_clusters"]) == (1, 1, 1)
+    assert s["validating_admission_policies"] == 2 and s["validating_admission_policy_bindings"] == 1
+    assert (s["kyverno_cluster_policies"], s["kyverno_policies"], s["kyverno_policy_exceptions"]) == (1, 1, 1)
+    assert (s["gatekeeper_constraint_templates"], s["gatekeeper_constraints"]) == (2, 2)
+    assert s["gatekeeper_total_violations"] == 4
+    assert s["policies_with_allowed_registries"] == 3
+    assert s["namespaces"] == 4
+    assert s["namespaces_by_enforce_level"] == {"privileged": 1, "baseline": 1, "restricted": 1, "unset": 1}
+
+
+def test_allowed_registries_are_extracted_best_effort(tmp_path, fakes):
+    run = run_fetcher(tmp_path, fakes, {"c1": full_cluster()})
+    assert run.proc.returncode == 0, run.proc.stderr
+    c = run.cluster()
+
+    vap = next(p for p in c["validating_admission_policy"]["policies"] if p["name"] == "example-allowed-registries")
+    # startsWith literals and the list in the variable the image expression uses; the negated docker.io is not allowed.
+    assert vap["allowed_registries"] == ["ghcr.io/example/", "mirror.example.com/", "registry.example.com/"]
+
+    (cp,) = c["kyverno"]["cluster_policies"]
+    rules = {r["name"]: r for r in cp["rules"]}
+    # Pattern alternatives are split; "!*:latest" is a negation and "*:*" names no registry.
+    assert rules["validate-registries"]["allowed_registries"] == ["ghcr.io/example/*", "registry.example.com/*"]
+    # AnyNotIn lists what is allowed; the AnyIn list is what is denied.
+    assert rules["deny-other-registries"]["allowed_registries"] == ["quay.io", "registry.example.com"]
+    assert rules["require-tag"]["allowed_registries"] == []
+    # A signature check does not restrict registries.
+    assert rules["verify-signature"]["allowed_registries"] == []
+    assert cp["allowed_registries"] == ["ghcr.io/example/*", "quay.io", "registry.example.com",
+                                        "registry.example.com/*"]
+    assert c["kyverno"]["policies"][0]["allowed_registries"] == []
+
+    cons = {x["name"]: x for x in c["gatekeeper"]["constraints"]}
+    assert cons["prod-repos"]["allowed_registries"] == ["public.ecr.aws/example/", "registry.example.com/"]
+    assert cons["no-docker-hub"]["allowed_registries"] == [], "a disallowed-repos constraint allows nothing"
+
+
+def test_uses_a_private_kubeconfig_and_removes_it(tmp_path, fakes):
+    run = run_fetcher(tmp_path, fakes, {"c1": full_cluster()})
+    assert run.proc.returncode == 0, run.proc.stderr
+    paths = {line.rsplit("KUBECONFIG=", 1)[1] for line in run.calls if line.startswith("kubectl")}
+    assert len(paths) == 1
+    path = paths.pop()
+    assert path and not path.startswith(str(tmp_path / "home"))
+    assert not Path(path).exists()
+    assert all("--raw" in line for line in run.calls if line.startswith("kubectl"))
+
+
+def test_summary_fields_match_the_instructions(tmp_path, fakes, assert_summary_documented):
+    run = run_fetcher(tmp_path, fakes, {"c1": full_cluster()})
+    assert run.proc.returncode == 0, run.proc.stderr
+    assert_summary_documented("k8s/admission_policies", run.summary)
+
+
+# --------------------------------------------------------------------------- #
+# None found: an engine that is not installed is a fact, not a failure
+# --------------------------------------------------------------------------- #
+
+def test_no_engine_installed_is_installed_false_not_a_failure(tmp_path, fakes):
+    run = run_fetcher(tmp_path, fakes, {"c1": cluster_api()})
+
+    assert run.proc.returncode == 0, run.proc.stderr
+    assert run.status is None
+    assert run.metadata["partial_failure"] is False
+    c = run.cluster()
+    assert c["validating_admission_policy"] == {
+        "installed": False, "api_version": None, "policies": [], "bindings": [], "policy_count": 0,
+        "binding_count": 0, "policies_with_allowed_registries": 0}
+    assert c["kyverno"]["installed"] is False and c["kyverno"]["cluster_policies"] == []
+    assert c["kyverno"]["policy_exceptions_served"] is False
+    assert c["gatekeeper"]["installed"] is False and c["gatekeeper"]["constraints"] == []
+    s = run.summary
+    assert (s["vap_clusters"], s["kyverno_clusters"], s["gatekeeper_clusters"]) == (0, 0, 0)
+    assert s["validating_admission_policies"] == 0 and s["kyverno_cluster_policies"] == 0
+    assert s["gatekeeper_constraints"] == 0 and s["policies_with_allowed_registries"] == 0
+    assert s["namespaces_by_enforce_level"] == {"privileged": 0, "baseline": 0, "restricted": 0, "unset": 1}
+
+
+def test_installed_engines_with_no_policies_are_empty(tmp_path, fakes):
+    run = run_fetcher(tmp_path, fakes, {"c1": cluster_api(
+        vap=(items(), items()), kyverno=(items(), items(), items()), gatekeeper=(items(), {}))})
+
+    assert run.proc.returncode == 0, run.proc.stderr
+    c = run.cluster()
+    assert c["validating_admission_policy"]["installed"] is True
+    assert c["validating_admission_policy"]["policies"] == [] and c["validating_admission_policy"]["policy_count"] == 0
+    assert c["kyverno"]["installed"] is True and c["kyverno"]["policy_exceptions"] == []
+    assert c["gatekeeper"]["installed"] is True and c["gatekeeper"]["constraints"] == []
+    assert c["gatekeeper"]["total_violations"] == 0
+    assert run.summary["gatekeeper_clusters"] == 1 and run.summary["gatekeeper_constraints"] == 0
+
+
+def test_vap_falls_back_to_v1beta1(tmp_path, fakes):
+    run = run_fetcher(tmp_path, fakes, {"c1": cluster_api(vap=(items(VAP_PLAIN), items()), vap_version="v1beta1")})
+
+    assert run.proc.returncode == 0, run.proc.stderr
+    vap = run.cluster()["validating_admission_policy"]
+    assert vap["installed"] is True
+    assert vap["api_version"] == "admissionregistration.k8s.io/v1beta1"
+    assert vap["policy_count"] == 1
+
+
+def test_kyverno_without_policy_exceptions_is_not_a_failure(tmp_path, fakes):
+    run = run_fetcher(tmp_path, fakes, {"c1": cluster_api(kyverno=(items(KYVERNO_NS_POLICY), items(), None),
+                                                          exceptions=False)})
+
+    assert run.proc.returncode == 0, run.proc.stderr
+    kyv = run.cluster()["kyverno"]
+    assert kyv["policy_exceptions_served"] is False
+    assert kyv["policy_exceptions"] == [] and kyv["policy_exception_count"] == 0
+
+
+# --------------------------------------------------------------------------- #
+# A denied read: the evidence is still written, the field is null, the run fails
+# --------------------------------------------------------------------------- #
+
+FORBIDDEN = ('Error from server (Forbidden): clusterpolicies.kyverno.io is forbidden: User "example-reader" '
+             'cannot list resource "clusterpolicies" in API group "kyverno.io" at the cluster scope')
+
+
+def test_a_denied_list_is_null_and_fails_the_run(tmp_path, fakes):
+    api = full_cluster()
+    api["/apis/kyverno.io/v1/clusterpolicies"] = {"__error__": FORBIDDEN}
+
+    run = run_fetcher(tmp_path, fakes, {"c1": api})
+
+    assert run.proc.returncode == 1
+    assert run.evidence is not None
+    kyv = run.cluster()["kyverno"]
+    assert kyv["installed"] is True
+    assert kyv["cluster_policies"] is None and kyv["cluster_policy_count"] is None
+    assert kyv["policies_with_allowed_registries"] is None
+    assert kyv["policy_count"] == 1, "the other Kyverno lists are still read"
+    assert run.cluster()["gatekeeper"]["constraint_count"] == 2, "the other engines are still read"
+    assert run.summary["kyverno_cluster_policies"] is None
+    assert run.summary["policies_with_allowed_registries"] is None
+    assert run.summary["validating_admission_policies"] == 2
+    assert run.metadata["partial_failure"] is True
+    (failure,) = run.metadata["api_failures"]
+    assert failure["operation"] == "list kyverno.io/v1 clusterpolicies (cluster c1)"
+    assert failure["type"] == "not_authorized"
+    assert "forbidden" in failure["message"]
+    assert run.status["code"] == "not_authorized"
+    assert "clusterpolicies" in run.status["error"] and "RBAC" in run.status["error"]
+
+
+def test_a_denied_constraint_kind_makes_the_constraints_null(tmp_path, fakes):
+    api = full_cluster()
+    api["/apis/constraints.gatekeeper.sh/v1beta1/k8sdisallowedrepos"] = {
+        "__error__": 'Error from server (Forbidden): k8sdisallowedrepos.constraints.gatekeeper.sh is forbidden'}
+
+    run = run_fetcher(tmp_path, fakes, {"c1": api})
+
+    assert run.proc.returncode == 1
+    gk = run.cluster()["gatekeeper"]
+    assert gk["constraint_templates"] is not None and gk["constraint_template_count"] == 2
+    assert gk["constraints"] is None and gk["constraint_count"] is None and gk["total_violations"] is None
+    assert run.summary["gatekeeper_constraints"] is None
+    assert run.metadata["api_failures"][0]["operation"] == \
+        "list constraints.gatekeeper.sh/v1beta1 k8sdisallowedrepos (cluster c1)"
+
+
+def test_a_failed_discovery_is_null_not_installed_false(tmp_path, fakes):
+    api = full_cluster()
+    api["/apis/templates.gatekeeper.sh"] = {"__error__": "Error from server (InternalError): an error on the server"}
+
+    run = run_fetcher(tmp_path, fakes, {"c1": api})
+
+    assert run.proc.returncode == 1
+    gk = run.cluster()["gatekeeper"]
+    assert gk["installed"] is None
+    assert gk["constraint_templates"] is None and gk["constraints"] is None
+    assert run.summary["gatekeeper_clusters"] is None
+    assert run.status["code"] == "partial_failure"
+
+
+def test_a_denied_namespace_list_is_null(tmp_path, fakes):
+    api = full_cluster()
+    api["/api/v1/namespaces"] = {"__error__": 'Error from server (Forbidden): namespaces is forbidden'}
+
+    run = run_fetcher(tmp_path, fakes, {"c1": api})
+
+    assert run.proc.returncode == 1
+    psa = run.cluster()["pod_security_admission"]
+    assert psa == {"namespaces": None, "namespace_count": None, "namespaces_by_enforce_level": None}
+    assert run.summary["namespaces"] is None and run.summary["namespaces_by_enforce_level"] is None
+
+
+def test_an_unreachable_cluster_is_named_and_the_others_are_kept(tmp_path, fakes):
+    routes = {"good": full_cluster(),
+              "bad": {"/version": {"__error__": "error: You must be logged in to the server (Unauthorized)"}}}
+
+    run = run_fetcher(tmp_path, fakes, routes, FAKE_CLUSTERS='["good", "bad"]')
+
+    assert run.proc.returncode == 1
+    assert [c["cluster"] for c in run.evidence["results"]] == ["good"]
+    assert run.summary["clusters"] == 1 and run.summary["clusters_unreadable"] == ["bad"]
+    assert run.summary["validating_admission_policies"] == 2
+    assert run.metadata["api_failures"][0]["operation"] == "connect (cluster bad)"
+    assert run.metadata["api_failures"][0]["type"] == "not_authorized"
+    assert run.status["code"] == "not_authorized"
+    assert "access entry" in run.status["error"] and CALLER_ARN in run.status["error"]
+
+
+def test_list_clusters_failure_still_writes_the_evidence(tmp_path, fakes):
+    run = run_fetcher(tmp_path, fakes, {}, FAKE_LIST_ERR="Unable to locate credentials.")
+
+    assert run.proc.returncode == 1
+    assert run.evidence["results"] == [] and run.summary["clusters"] == 0
+    assert run.metadata["api_failures"][0]["operation"] == "aws eks list-clusters"
+    assert run.status["code"] == "auth_failed"
+
+
+def test_no_clusters_fails_like_the_other_k8s_fetchers(tmp_path, fakes):
+    run = run_fetcher(tmp_path, fakes, {}, FAKE_CLUSTERS="[]")
+
+    assert run.proc.returncode == 1
+    assert "no EKS clusters found" in run.status["error"]
+
+
+# --------------------------------------------------------------------------- #
+# Paging and scale
+# --------------------------------------------------------------------------- #
+
+def test_every_page_is_read(tmp_path, fakes):
+    api = full_cluster()
+    api["/api/v1/namespaces"] = {"__pages__": [
+        [namespace("ns-a", enforce="restricted"), namespace("ns-b")],
+        [namespace("ns-c", enforce="baseline")],
+        [namespace("ns-d", enforce="restricted")]]}
+    api["/apis/kyverno.io/v1/clusterpolicies"] = {"__pages__": [
+        [KYVERNO_RESTRICT], [dict(KYVERNO_NS_POLICY, metadata={"name": "second-page"})]]}
+
+    run = run_fetcher(tmp_path, fakes, {"c1": api})
+
+    assert run.proc.returncode == 0, run.proc.stderr
+    c = run.cluster()
+    assert [n["name"] for n in c["pod_security_admission"]["namespaces"]] == ["ns-a", "ns-b", "ns-c", "ns-d"]
+    assert run.summary["namespaces_by_enforce_level"] == {"privileged": 0, "baseline": 1, "restricted": 2, "unset": 1}
+    assert [p["name"] for p in c["kyverno"]["cluster_policies"]] == ["restrict-image-registries", "second-page"]
+    # The continue token holds "/", "+" and "=", so it must reach the server URL-encoded.
+    assert any("continue=tok%2F2%2B%3D" in line for line in run.calls)
+
+
+def test_a_large_cluster_is_not_passed_through_argv(tmp_path, fakes):
+    """Thousands of namespaces with labels: well past a command-line argument limit if passed through argv."""
+    many = [namespace(f"ns-{i:05d}-{'x' * 200}", enforce="restricted") for i in range(3000)]
+    api = cluster_api(namespaces=items(*many))
+
+    run = run_fetcher(tmp_path, fakes, {"c1": api})
+
+    assert run.proc.returncode == 0, run.proc.stderr
+    assert run.summary["namespaces"] == 3000
