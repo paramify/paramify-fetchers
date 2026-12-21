@@ -19,10 +19,10 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FETCHER = REPO_ROOT / "fetchers" / "aws" / "transit_gateway_routes" / "fetcher.sh"
 
-pytestmark = pytest.mark.skipif(
+pytestmark = [pytest.mark.shell_only, pytest.mark.skipif(
     not (shutil.which("bash") and shutil.which("jq") and importlib.util.find_spec("jmespath")),
     reason="requires bash, jq and jmespath",
-)
+)]
 
 # Keyed by service, operation and the gateway or route table the call is for.
 FAKE_AWS = r"""#!@PYTHON@

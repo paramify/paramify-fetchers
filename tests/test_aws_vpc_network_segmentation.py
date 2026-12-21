@@ -15,9 +15,9 @@ import pytest
 
 from tests.aws_cli_fake import IDENTITY_RULE, run_fetcher
 
-pytestmark = pytest.mark.skipif(
+pytestmark = [pytest.mark.shell_only, pytest.mark.skipif(
     not (shutil.which("bash") and shutil.which("jq")), reason="requires bash and jq"
-)
+)]
 
 DENIED = "An error occurred (UnauthorizedOperation) when calling the operation: You are not authorized"
 NEW = ["RouteTables", "InternetGateways", "NatGateways", "SubnetRouteTables"]
