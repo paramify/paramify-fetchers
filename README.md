@@ -77,15 +77,13 @@ If you have a question about this repo, ask DeepWiki. It answers in plain Englis
 
 </div>
 
-<!-- BEGIN:fetcher-chart -->
 <div align="center">
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/coverage-over-time-dark.svg"><img src="docs/coverage-over-time.svg" alt="Coverage over time: fetcher and service counts, generated from this repo's git history" width="880"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/paramify/paramify-fetchers/charts/coverage-over-time-dark.svg"><img src="https://raw.githubusercontent.com/paramify/paramify-fetchers/charts/coverage-over-time.svg" alt="Coverage over time: fetcher and service counts, generated from this repo's git history" width="880"></picture>
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/paramify/paramify-fetchers/charts/validators-over-time-dark.svg"><img src="https://raw.githubusercontent.com/paramify/paramify-fetchers/charts/validators-over-time.svg" alt="Validator coverage over time: validator and service counts, generated from this repo's git history" width="880"></picture>
 
 </div>
-
-`python tools/generate_chart.py` draws this chart from the git history by CI each time a new fetcher merges.
-<!-- END:fetcher-chart -->
 
 ### Coming soon
 
