@@ -27,9 +27,9 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 CHECKOV = REPO_ROOT / "fetchers" / "checkov"
 K8S_DEFAULTS = CHECKOV / "_shared" / "skip-checks-k8s.default.txt"
 
-pytestmark = pytest.mark.skipif(
+pytestmark = [pytest.mark.shell_only, pytest.mark.skipif(
     not (shutil.which("bash") and shutil.which("jq")), reason="requires bash and jq"
-)
+)]
 
 FAKE_GIT = r"""#!/bin/bash
 # clone: copy $FAKE_REPO into the destination; a --branch not listed in

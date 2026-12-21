@@ -9,6 +9,8 @@ from __future__ import annotations
 import pytest
 from tests.aws_cli_fake import IDENTITY_RULE, run_fetcher
 
+pytestmark = pytest.mark.shell_only
+
 FETCHER = "access_analyzer_findings"
 PREFIX = "arn:aws-us-gov:access-analyzer:us-gov-west-1:111111111111:analyzer/"
 DENIED = ("An error occurred (AccessDeniedException) when calling the {} operation: "

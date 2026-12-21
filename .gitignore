@@ -101,3 +101,6 @@ manifests/*
 
 # Downloaded third-party CrowdStrike response captures (tools/crowdstrike_corpus.py)
 tests/fixtures/crowdstrike_corpus/
+
+# tools/generate_chart.py output (published to the charts branch)
+build/charts/
