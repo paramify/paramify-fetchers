@@ -1,6 +1,6 @@
 name: aws_access_analyzer_findings
-version: 0.2.0
-description: Lists AWS IAM Access Analyzer analyzers and their status, plus the active external-access findings reported by each ACTIVE analyzer (finding id, status, resource, resource type, and external principal). No analyzers or no active findings is valid evidence.
+version: 0.3.0
+description: Lists IAM Access Analyzer analyzers with their type and status, the active external-access findings, and the active unused-access findings with the configured unused-access age.
 category: aws
 
 supports_targets: true
@@ -33,4 +33,16 @@ ksis:
 evidence_set:
   reference_id: EVD-ACCESS-ANALYZER
   name: IAM Access Analyzer Findings
-  instructions: 'Script: aws/access_analyzer_findings/fetcher.sh. Commands executed: aws accessanalyzer list-analyzers, aws accessanalyzer list-findings (filtered to ACTIVE findings, per ACTIVE analyzer).'
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/access_analyzer_findings/fetcher.sh
+
+    Access: access-analyzer:ListAnalyzers, access-analyzer:ListFindings and access-analyzer:GetAnalyzer. The AWS managed policies SecurityAudit and ReadOnlyAccess include all three. sts:GetCallerIdentity needs no permission. Without access-analyzer:GetAnalyzer, unused_access_age_days and unused_access_exclusions are null and the run fails.
+
+    Commands Executed:
+    - aws sts get-caller-identity — record the account that the evidence comes from
+    - aws accessanalyzer list-analyzers — every analyzer in the account and region, of any type
+    - aws accessanalyzer list-findings — active external-access findings (per active external-access analyzer)
+    - aws accessanalyzer get-analyzer — the unused-access age and the exclusion rules (per unused-access analyzer)
+    - aws accessanalyzer list-findings-v2 — active findings for unused roles, access keys, passwords and permissions (per active unused-access analyzer)
+
+    Output: aws_access_analyzer_findings_<profile>_<region>.json — one record per analyzer, then unused_access, which says whether an unused-access analyzer exists. access_type is external_access, unused_access, internal_access or unknown (a type that the script does not know). findings holds external-access findings only. findings_status is read, read_failed, analyzer_not_active or not_collected (the script lists internal-access and unknown analyzers but does not read their findings). An unused-access analyzer also has unused_access_age_days, unused_access_exclusions, unused_access_finding_counts and unused_access_findings; a null value was not read. unused_access.analyzer_status is configured, not_configured (no unused-access analyzer in this account and region) or unknown (the analyzers could not be listed). Unused-access findings do not change by region, so one region needs an analyzer. An unused-access finding names the role or user and the finding type. It does not name the access key, the unused actions or the last access time, because AWS returns those only with one call per finding.

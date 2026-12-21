@@ -1,5 +1,5 @@
 name: azure_databricks_workspace_configuration
-version: 0.3.0
+version: 0.3.1
 description: >-
   Shows whether each Databricks workspace blocks public access, runs clusters without public IPs in its own virtual network, and encrypts managed disks with a customer-managed key.
 category: azure
@@ -94,7 +94,7 @@ evidence_set:
   reference_id: EVD-AZURE-DBRICKS-CONFIG
   name: Azure Databricks Workspace Configuration
   instructions: |
-    Script: azure/databricks_workspace_configuration/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/databricks_workspace_configuration/fetcher.py
 
     Access: Reader on the subscription.
 

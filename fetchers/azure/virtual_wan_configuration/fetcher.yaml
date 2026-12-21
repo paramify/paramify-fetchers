@@ -1,5 +1,5 @@
 name: azure_virtual_wan_configuration
-version: 0.3.0
+version: 0.3.1
 description: >-
   Shows whether Virtual WAN hubs are secured by a firewall and whether each site-to-site VPN link uses encryption, IKEv2 and strong IPsec algorithms.
 category: azure
@@ -104,7 +104,7 @@ evidence_set:
   reference_id: EVD-AZURE-VIRTUAL-WAN-CONFIG
   name: Azure Virtual WAN, Hub and VPN Configuration
   instructions: |
-    Script: azure/virtual_wan_configuration/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/virtual_wan_configuration/fetcher.py
 
     Access: Reader on the subscription.
 

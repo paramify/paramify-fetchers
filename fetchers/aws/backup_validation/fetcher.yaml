@@ -1,6 +1,6 @@
 name: aws_backup_validation
-version: 0.2.0
-description: Validates backup posture across RDS (retention, backup window, cross-region replication, storage encryption, deletion protection), S3 (versioning, cross-region replication, encryption), and AWS Backup (vaults and recovery points), with coverage summaries. Honors BUCKETS_TO_INCLUDE to limit which S3 buckets are processed.
+version: 0.3.0
+description: Shows RDS and S3 backup settings, and for AWS Backup the vaults, recovery points, plan schedules, retention and coverage, unsuccessful backup jobs, restore testing plans and timed restore jobs.
 category: aws
 
 supports_targets: true
@@ -8,6 +8,7 @@ supports_targets: true
 runtime:
   type: bash
   entry: fetcher.sh
+  timeout: 900          # a few calls for each bucket, vault, backup plan and selection
 
 output:
   type: json
@@ -20,6 +21,15 @@ config_schema:
     default: ""
     env: BUCKETS_TO_INCLUDE
     description: Space-separated list of S3 bucket names to include. When empty, all buckets are included.
+  lookback_days:
+    type: integer
+    default: 30
+    env: BACKUP_JOB_LOOKBACK_DAYS
+    description: >-
+      How many days back AWS Backup restore jobs and unsuccessful backup jobs are
+      read, from 1 to 365. AWS Backup lists backup jobs of the last 30 days only,
+      so a larger value applies to restore jobs alone, and returns the older ones
+      only if AWS Backup still has them.
 
 target_schema:
   region:
@@ -41,4 +51,28 @@ ksis:
 evidence_set:
   reference_id: EVD-BACKUP-VALIDATION
   name: Backup Validation
-  instructions: 'Script: aws/backup_validation/fetcher.sh. Commands executed: aws rds describe-db-instances, aws s3api list-buckets, aws s3api get-bucket-versioning, aws s3api get-bucket-replication, aws s3api get-bucket-encryption, aws backup list-backup-vaults, aws backup list-recovery-points-by-backup-vault'
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/backup_validation/fetcher.sh
+
+    Access: sts:GetCallerIdentity, rds:DescribeDBInstances, s3:ListAllMyBuckets, s3:GetBucketVersioning, s3:GetReplicationConfiguration, s3:GetEncryptionConfiguration, backup:ListBackupVaults, backup:ListRecoveryPointsByBackupVault, backup:ListBackupPlans, backup:GetBackupPlan, backup:ListBackupSelections, backup:GetBackupSelection, backup:ListRestoreTestingPlans, backup:GetRestoreTestingPlan, backup:ListRestoreTestingSelections, backup:ListRestoreJobs and backup:ListBackupJobs. The AWS managed policy ReadOnlyAccess has all of the backup actions. SecurityAudit does not have backup:ListRestoreJobs, backup:ListRestoreTestingPlans, backup:GetRestoreTestingPlan and backup:ListRestoreTestingSelections; outside GovCloud, the run fails without any of the four. In GovCloud, see the rule for restore testing in Output; backup:ListRestoreJobs is required there too.
+
+    Commands Executed:
+    - aws sts get-caller-identity — record the account
+    - aws rds describe-db-instances — backup, replication and encryption settings of each DB instance
+    - aws s3api list-buckets — list the buckets
+    - aws s3api get-bucket-versioning (per bucket) — versioning status
+    - aws s3api get-bucket-replication (per bucket) — replication rules
+    - aws s3api get-bucket-encryption (per bucket) — default encryption
+    - aws backup list-backup-vaults — list the vaults
+    - aws backup list-recovery-points-by-backup-vault (per vault) — the recovery points in the vault
+    - aws backup list-backup-plans — list the backup plans
+    - aws backup get-backup-plan (per plan) — the rules: schedule, target vault, retention, copies and continuous backup
+    - aws backup list-backup-selections (per plan) — list the resource selections of the plan
+    - aws backup get-backup-selection (per selection) — the resources and tag conditions the plan covers
+    - aws backup list-restore-testing-plans — the restore testing plans and their schedules
+    - aws backup get-restore-testing-plan (per restore testing plan, if the list was read) — how the plan selects recovery points
+    - aws backup list-restore-testing-selections (per restore testing plan, if the list was read) — the resource type and validation window of each selection
+    - aws backup list-restore-jobs — the restore jobs created in the lookback window
+    - aws backup list-backup-jobs (per state: FAILED, ABORTED, EXPIRED, PARTIAL) — the backup jobs that did not succeed in the lookback window
+
+    Output: aws_backup_validation_<profile>_<region>.json — results has one record for each DB instance, bucket and vault. backup_plans has each plan with its Rules and Selections; a null DeleteAfterDays in a rule that was read means that the rule sets no expiry in days. restore_testing_plans has each plan with its RecoveryPointSelection and Selections. restore_testing_status tells if the list of restore testing plans was read: read, not_available or read_failed; restore_testing_error has the error text from AWS, and is null for read. AWS does not offer restore testing in GovCloud and does not document what the API answers there. Thus, in GovCloud only, an error from list-restore-testing-plans gives not_available, null plans and no failed run, unless the error is throttling, bad or expired credentials, a network problem, or a temporary AWS fault. This includes an access denied error: the fetcher cannot tell a feature that is not offered from a missing permission, so read restore_testing_error. If the call succeeds in GovCloud, the plans are read as usual. In all other partitions, each error gives read_failed and fails the run. restore_jobs has each restore job with its status, validation status and DurationSeconds (completion time minus creation time, null while the job runs) and the RestoreTestingPlanArn that started it (null if no restore testing plan did). Restore jobs do not depend on restore testing, and an ordinary restore shows in GovCloud too; only RestoreTestingPlanArn and ValidationStatus come from restore testing, and they are null for an ordinary restore. unsuccessful_backup_jobs has each failed, aborted, expired or partial job with its StatusMessage. An empty list means that AWS returned nothing; null means that the data could not be read. metadata.lookback_days is the window, and restore_jobs_since and backup_jobs_since are its start times. AWS Backup lists backup jobs of the last 30 days only, so backup_jobs_since is never earlier than that. AWS gives no limit for restore jobs, so an empty restore_jobs list for a longer window does not prove that no restore ran. metadata.partial_failure and metadata.api_failures list each failed call, except the calls per bucket: a bucket setting that could not be read shows as not enabled. Recovery point tags and restore metadata overrides are not collected.

@@ -1,6 +1,6 @@
 name: k8s_kubectl_security
-version: 0.1.0
-description: For each EKS cluster, collects pod security contexts, validating webhook configurations, and network policies. Aggregates a least-privilege summary (containers with runAsNonRoot, allowPrivilegeEscalation=false, readOnlyRootFilesystem, drop ALL capabilities, etc.).
+version: 0.2.0
+description: Shows the security settings of every pod and container in each EKS cluster, with what containers inherit from the pod, plus validating webhooks, network policies and least-privilege counts.
 category: k8s
 
 supports_targets: false
@@ -26,4 +26,17 @@ ksis:
 evidence_set:
   reference_id: EVD-KUBECTL-SECURITY
   name: Kubectl Security
-  instructions: 'Script: k8s/kubectl_security/fetcher.sh. Commands executed: kubectl get clusterroles, kubectl get clusterrolebindings, kubectl get networkpolicies'
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/k8s/kubectl_security/fetcher.sh
+
+    Access: An AWS identity with eks:ListClusters and eks:DescribeCluster, and an EKS access entry or aws-auth mapping that gives it Kubernetes RBAC to list pods, validatingwebhookconfigurations (admissionregistration.k8s.io) and networkpolicies (networking.k8s.io). It reads no Secrets and writes nothing to the cluster.
+
+    Commands Executed:
+    - aws eks list-clusters — every EKS cluster in the region
+    - aws eks update-kubeconfig — access to each cluster, in a kubeconfig that only this run uses
+    - kubectl get --raw /version — a check that each cluster answers
+    - kubectl get pods --all-namespaces -o json — the settings of every pod and of its containers, init containers and ephemeral containers (per cluster)
+    - kubectl get validatingwebhookconfigurations -A -o yaml — the admission webhooks (per cluster)
+    - kubectl get networkpolicies -A -o yaml — the network policies (per cluster)
+
+    Output: k8s_kubectl_security.json — results holds, for each cluster, the securityContext of every container and of its pod, the webhooks, the network policies and least-privilege counts; podSecurity holds one entry for each cluster with every pod's hostNetwork, hostPID, hostIPC, automountServiceAccountToken and securityContext, and every container, init container and ephemeral container with its own securityContext and its effective runAsNonRoot, runAsUser and seccompProfile; summary adds the counts of all clusters. An effective value is the container's value, else the pod's value, else null. Null means that nobody set the value, which is not the same as false: the container image then decides its user, and it can be root. In podSecurity, pods is null when the cluster's pods were not read and an empty list when the cluster has no pods; podSecurity is null when the cluster list was not read. Environment variables, commands and arguments are left out, because they can hold secrets.

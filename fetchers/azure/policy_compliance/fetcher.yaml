@@ -1,5 +1,5 @@
 name: azure_policy_compliance
-version: 0.7.0
+version: 0.7.1
 description: >-
   Shows what Azure Policy found non-compliant on the subscription and why, whether remediation tasks fixed it, and which non-compliance keeps coming back.
 category: azure
@@ -173,7 +173,7 @@ evidence_set:
   reference_id: EVD-AZURE-POLICY-COMPLIANCE
   name: Azure Policy Compliance State
   instructions: |
-    Script: azure/policy_compliance/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/policy_compliance/fetcher.py
 
     Access: Reader on the subscription.
 

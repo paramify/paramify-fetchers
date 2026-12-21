@@ -1,0 +1,23 @@
+key: sentinelone_sites_groups_inherit_policy
+name: SentinelOne Groups Inherit Site Policy
+type: AUTOMATED
+role: configuration
+statement: >-
+  Asserts that sentinelone_sites reports at least one SentinelOne group and
+  that every group inherits its site's protection policy
+  (groups_inheriting_policy equals total_groups), preventing unreviewed
+  per-group policy overrides. Does not assert the strength of the inherited
+  site policy itself (covered on EVD-S1-POLICY).
+
+regex: '"total_groups":\s*(?<total_groups>[1-9][0-9]*)[\s\S]*?"groups_inheriting_policy":\s*(?<groups_inheriting_policy>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS MATCH_GROUP[2]
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }   # total_groups
+    criteria: EQUALS
+    value: { type: MATCH_GROUP, groupNumber: 2 }            # groups_inheriting_policy
+
+evidence_sets:
+  - EVD-S1-SITE

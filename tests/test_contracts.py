@@ -26,17 +26,20 @@ import re
 from pathlib import Path
 
 import pytest
-import yaml
 from jsonschema import Draft202012Validator
 
 from framework.config_loader import discover_fetchers, discover_platforms
 from framework.contract import DEFAULT_EVIDENCE_FREQUENCY, EVIDENCE_FREQUENCIES
 from framework.runner import dependency_graph
+# The loader discovery uses: libyaml's C parser when PyYAML has it. yaml.safe_load is the pure-Python
+# parser, about ten times slower, and this module parses every fetcher.yaml several times over.
+from framework.yaml_io import load_path as load_yaml
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FETCHERS_ROOT = REPO_ROOT / "fetchers"
 COMPARATORS_ROOT = REPO_ROOT / "comparators"
 SCHEMAS_ROOT = REPO_ROOT / "framework" / "schemas"
+GITHUB_BLOB_URL = "https://github.com/paramify/paramify-fetchers/blob/main"
 
 
 def _fetcher_yamls() -> list[Path]:
@@ -90,7 +93,7 @@ def test_fetcher_yamls_discovered() -> None:
 @pytest.mark.parametrize("yaml_path", FETCHER_YAMLS, ids=_rel_ids(FETCHER_YAMLS))
 def test_fetcher_yaml_matches_schema(yaml_path: Path) -> None:
     validator = Draft202012Validator(_load_schema("fetcher_schema.json"))
-    data = yaml.safe_load(yaml_path.read_text())
+    data = load_yaml(yaml_path)
     errors = sorted(validator.iter_errors(data), key=lambda e: list(e.path))
     assert not errors, f"{yaml_path.name} violates fetcher_schema.json:\n{_format_errors(errors)}"
 
@@ -98,7 +101,7 @@ def test_fetcher_yaml_matches_schema(yaml_path: Path) -> None:
 @pytest.mark.parametrize("yaml_path", FETCHER_YAMLS, ids=_rel_ids(FETCHER_YAMLS))
 def test_fetcher_yaml_declares_its_directory_category(yaml_path: Path) -> None:
     """Without its category a fetcher gets none of the category's secrets or passthrough env under `paramify run`."""
-    declared = (yaml.safe_load(yaml_path.read_text()) or {}).get("category")
+    declared = (load_yaml(yaml_path) or {}).get("category")
     assert declared == yaml_path.parent.parent.name, (
         f"{_short(yaml_path)} declares category {declared!r}, not {yaml_path.parent.parent.name!r}"
     )
@@ -107,7 +110,7 @@ def test_fetcher_yaml_declares_its_directory_category(yaml_path: Path) -> None:
 @pytest.mark.parametrize("yaml_path", CATEGORY_YAMLS, ids=_rel_ids(CATEGORY_YAMLS))
 def test_category_yaml_matches_schema(yaml_path: Path) -> None:
     validator = Draft202012Validator(_load_schema("category_schema.json"))
-    data = yaml.safe_load(yaml_path.read_text()) or {}
+    data = load_yaml(yaml_path) or {}
     errors = sorted(validator.iter_errors(data), key=lambda e: list(e.path))
     assert not errors, f"{yaml_path.name} violates category_schema.json:\n{_format_errors(errors)}"
 
@@ -163,7 +166,7 @@ def test_template_yaml_matches_schema(yaml_path: Path) -> None:
     """Placeholders like <category>_<short_name> are fine — the schema constrains
     structure, not naming, so this catches a template with a bad block."""
     validator = Draft202012Validator(_load_schema("fetcher_schema.json"))
-    data = yaml.safe_load(yaml_path.read_text())
+    data = load_yaml(yaml_path)
     errors = sorted(validator.iter_errors(data), key=lambda e: list(e.path))
     assert not errors, f"{yaml_path} violates fetcher_schema.json:\n{_format_errors(errors)}"
 
@@ -203,15 +206,18 @@ def test_every_evidence_fetcher_has_a_frequency() -> None:
 
 
 def _script_line(yaml_path: Path, spec: dict) -> str:
-    return f"Script: {yaml_path.parent.parent.name}/{yaml_path.parent.name}/{spec['runtime']['entry']}"
+    """`Script: ` plus the entry's URL on GitHub, so a reader of the evidence set in
+    Paramify can open the code it came from."""
+    tree, category, short_name = yaml_path.parts[-4:-1]
+    return f"Script: {GITHUB_BLOB_URL}/{tree}/{category}/{short_name}/{spec['runtime']['entry']}"
 
 
 def test_instructions_open_with_the_entry_path() -> None:
-    """Instructions open with `Script: <category>/<short_name>/<entry>`, ended by a period or
-    the end of the line, so a reader can find the code."""
+    """Instructions open with `Script: <entry's GitHub URL>`, ended by a period or
+    the end of the line, so a reader can open the code."""
     bad: list[str] = []
     for yaml_path in FETCHER_YAMLS:
-        spec = yaml.safe_load(yaml_path.read_text())
+        spec = load_yaml(yaml_path)
         text = (spec.get("evidence_set") or {}).get("instructions") or ""
         expected = _script_line(yaml_path, spec)
         if text and not (text.startswith(expected + ".") or text.split("\n", 1)[0] == expected):
@@ -230,17 +236,14 @@ def test_instructions_open_with_the_entry_path() -> None:
 # tests/text_format_baseline.txt is the ceiling this list can't outgrow; never edit it.
 TEXT_FORMAT_PENDING = (
     # aws
-    "aws/access_analyzer_findings",
     "aws/acm_certificate_status",
     "aws/apigateway_tls_enforcement",
     "aws/athena_encryption_status",
     "aws/auto_scaling_high_availability",
     "aws/backup_recovery_high_availability",
-    "aws/backup_validation",
     "aws/block_storage_encryption_status",
     "aws/cloudformation_drift",
     "aws/cloudfront_distribution_security",
-    "aws/cloudtrail_configuration",
     "aws/cloudwatch_high_availability",
     "aws/codeartifact_encryption_status",
     "aws/codebuild_pipeline_config",
@@ -261,7 +264,6 @@ TEXT_FORMAT_PENDING = (
     "aws/efs_encryption_status",
     "aws/efs_high_availability",
     "aws/eks_high_availability",
-    "aws/eks_least_privilege",
     "aws/elasticache_encryption_status",
     "aws/emr_encryption_status",
     "aws/firehose_encryption_status",
@@ -275,31 +277,25 @@ TEXT_FORMAT_PENDING = (
     "aws/iam_mfa_status",
     "aws/iam_password_policy",
     "aws/iam_policies",
-    "aws/iam_roles",
-    "aws/iam_users_groups",
     "aws/inspector_ecr_findings",
     "aws/inspector_vulnerability_scanning",
     "aws/kafka_encryption_status",
     "aws/kinesis_encryption_status",
-    "aws/kms_key_rotation",
     "aws/load_balancer_encryption_status",
     "aws/load_balancer_high_availability",
     "aws/macie_data_discovery",
     "aws/memorydb_encryption_status",
     "aws/neptune_encryption_status",
     "aws/network_acls",
-    "aws/network_firewall_rules",
     "aws/network_resilience_high_availability",
     "aws/opensearch_encryption_status",
     "aws/organizations_scp",
     "aws/rds_encryption_status",
-    "aws/rds_tls_configuration",
     "aws/redshift_encryption_status",
     "aws/resource_inventory",
     "aws/route53_high_availability",
     "aws/s3_encryption_status",
     "aws/sagemaker_encryption_status",
-    "aws/secrets_manager_rotation",
     "aws/security_groups",
     "aws/securityhub_status",
     "aws/shield_dos_protection",
@@ -308,7 +304,6 @@ TEXT_FORMAT_PENDING = (
     "aws/ssm_patch_compliance",
     "aws/transfer_tls_enforcement",
     "aws/vpc_flow_logs",
-    "aws/vpc_network_segmentation",
     "aws/waf_all_rules",
     "aws/waf_dos_rules",
     # betterstack
@@ -402,7 +397,6 @@ TEXT_FORMAT_PENDING = (
     # k8s
     "k8s/eks_microservice_segmentation",
     "k8s/eks_pod_inventory",
-    "k8s/kubectl_security",
     # knowbe4
     "knowbe4/developer_specific_training",
     "knowbe4/discovery_beta",
@@ -504,6 +498,8 @@ MAX_FIELD_LINE_CHARS = 800
 FIELD_LINE = re.compile(r"^- (\S+) — \S")
 BREAKDOWN_LINE = re.compile(r"^  - \S+ \(\S.*\)$")
 COMMAND_LINE = re.compile(r"^- \S.* — \S")
+# Only fetchers/ for now: the guide also allows comparators/, which no Shared code block uses yet.
+SHARED_CODE_LINE = re.compile(r"^- https://github\.com/paramify/paramify-fetchers/blob/main/fetchers/\S+ — \S")
 
 
 CHECKED_YAMLS = [y for y in FETCHER_YAMLS if _short(y) not in TEXT_FORMAT_PENDING]
@@ -536,6 +532,10 @@ def _text_format_problems(yaml_path: Path, spec: dict) -> list[str]:
     problems += [f"summary field line has {len(ln)} characters; at most {MAX_FIELD_LINE_CHARS}: {ln[:40]!r}"
                  for ln in text.splitlines() if FIELD_LINE.match(ln) and len(ln) > MAX_FIELD_LINE_CHARS]
     blocks = [b.split("\n") for b in text.strip("\n").split("\n\n")]
+    if len(blocks) > 1 and blocks[1][0] == "Shared code:":  # optional, right after Script
+        shared = blocks.pop(1)
+        if len(shared) < 2 or any(not SHARED_CODE_LINE.match(ln) for ln in shared[1:]):
+            problems.append("each Shared code line must read '- <GitHub link to a file under fetchers/> — <what it does>'")
     labels = [b[0] for b in blocks]
     if labels[0] != _script_line(yaml_path, spec):
         problems.append(f"instructions do not open with {_script_line(yaml_path, spec)!r} on a line of its own")
@@ -585,6 +585,15 @@ def _text_format_problems(yaml_path: Path, spec: dict) -> list[str]:
 BASELINE_SHA256 = "92d09c675c741fc09b56bb09fc95c4838103d2e74c3aa46417aebbbea02442b1"
 
 
+def test_text_format_takes_an_optional_shared_code_block_after_script() -> None:
+    path = REPO_ROOT / "fetchers/azure/disk_encryption_status/fetcher.yaml"
+    spec = load_yaml(path)
+    text = spec["evidence_set"]["instructions"]
+    assert "\n\nShared code:\n" in text and not _text_format_problems(path, spec)
+    spec["evidence_set"]["instructions"] = text.replace(" — run_subscription", " run_subscription", 1)
+    assert any("Shared code line" in p for p in _text_format_problems(path, spec))
+
+
 def test_text_format_pending_names_real_fetchers_within_the_baseline() -> None:
     """Pending entries are real fetchers and only ever shrink from the frozen baseline."""
     baseline_file = Path(__file__).parent / "text_format_baseline.txt"
@@ -596,16 +605,25 @@ def test_text_format_pending_names_real_fetchers_within_the_baseline() -> None:
     assert not missing, f"no fetcher matches {sorted(missing)}"
 
 
+def test_text_format_reads_a_shared_code_block_after_script() -> None:
+    path = REPO_ROOT / "fetchers/servicenow/rro/fetcher.yaml"
+    spec = load_yaml(path)
+    text = spec["evidence_set"]["instructions"]
+    assert "\n\nShared code:\n" in text and not _text_format_problems(path, spec)
+    spec["evidence_set"]["instructions"] = text.replace(" — writes the failure reason", " writes the failure reason", 1)
+    assert any("Shared code line" in p for p in _text_format_problems(path, spec))
+
+
 @pytest.mark.parametrize("yaml_path", CHECKED_YAMLS, ids=_rel_ids(CHECKED_YAMLS))
 def test_fetcher_text_follows_the_format(yaml_path: Path) -> None:
-    spec = yaml.safe_load(yaml_path.read_text())
+    spec = load_yaml(yaml_path)
     problems = _text_format_problems(yaml_path, spec)
     assert not problems, f"{_short(yaml_path)}:\n  " + "\n  ".join(problems)
 
 
 def test_pending_fetchers_still_fail_the_format() -> None:
     """A pending fetcher whose text now passes must leave TEXT_FORMAT_PENDING."""
-    fixed = [_short(y) for y in PENDING_YAMLS if not _text_format_problems(y, yaml.safe_load(y.read_text()))]
+    fixed = [_short(y) for y in PENDING_YAMLS if not _text_format_problems(y, load_yaml(y))]
     assert not fixed, f"remove from TEXT_FORMAT_PENDING, their text now passes: {fixed}"
 
 
@@ -615,7 +633,7 @@ def _oversized(spec: dict) -> int | None:
 
 
 def test_instructions_fit_the_size_limit() -> None:
-    bad = [f"{_short(y)}: {n} characters" for y in FETCHER_YAMLS if (n := _oversized(yaml.safe_load(y.read_text())))]
+    bad = [f"{_short(y)}: {n} characters" for y in FETCHER_YAMLS if (n := _oversized(load_yaml(y)))]
     assert not bad, f"instructions over {MAX_INSTRUCTIONS_CHARS} characters:\n" + "\n".join(bad)
 
 
@@ -625,7 +643,7 @@ def test_size_limit_catches_long_instructions() -> None:
 
 
 def _documents_summary(yaml_path: Path) -> bool:
-    return "Summary fields:" in ((yaml.safe_load(yaml_path.read_text()).get("evidence_set") or {})
+    return "Summary fields:" in ((load_yaml(yaml_path).get("evidence_set") or {})
                                  .get("instructions") or "")
 
 
@@ -642,7 +660,9 @@ def _summary_checks(source: str) -> set[str]:
 def test_documented_summaries_are_checked_against_the_code() -> None:
     """Every fetcher whose instructions list summary fields has a test passing a full summary to
     assert_summary_documented("<category>/<name>", summary), unless it is on SUMMARY_DOCS_PENDING."""
-    checked = set().union(*(_summary_checks(p.read_text()) for p in (REPO_ROOT / "tests").rglob("test_*.py")))
+    # Only a file that names the fixture can call it, so parse just those: parsing every test file took seconds.
+    sources = (p.read_text() for p in (REPO_ROOT / "tests").rglob("test_*.py"))
+    checked = set().union(*(_summary_checks(s) for s in sources if "assert_summary_documented" in s))
     documented = {_short(y) for y in FETCHER_YAMLS if _documents_summary(y)}
     missing = sorted(documented - checked - set(SUMMARY_DOCS_PENDING))
     assert not missing, "no test calls assert_summary_documented for:\n" + "\n".join(missing)
@@ -686,7 +706,7 @@ def test_summary_check_catches_each_drift(change, problem, assert_summary_docume
 
 
 _ALERT_RULES_YAML = FETCHERS_ROOT / "azure" / "alert_rules" / "fetcher.yaml"
-_GOOD_TEXT = """Script: azure/alert_rules/fetcher.py
+_GOOD_TEXT = """Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/alert_rules/fetcher.py
 
 Access: Reader on the subscription.
 
@@ -717,7 +737,8 @@ _BREAKDOWN = "for each kind:\n  - metric (a metric alert rule)\n  - log (a log s
      "each summary field line"),
     ("- rules_by_kind — Number of alert rules for each kind:", "- total_rules — Number of rules for each kind:",
      None, "listed twice"),
-    ("Script: azure/alert_rules/fetcher.py", "Script: fetcher.py", None, "do not open with"),
+    ("https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/alert_rules/fetcher.py", "azure/alert_rules/fetcher.py",
+     None, "do not open with"),
     ("metric alert rules\n", "`metric` alert rules\n", None, "markdown"),
     ("Which rules exist?", "Which rules exist", None, "must start with a question"),
     ("Number of alert rules\n", "Number of alert rules" + " x" * 400 + "\n", None, "summary field line has"),

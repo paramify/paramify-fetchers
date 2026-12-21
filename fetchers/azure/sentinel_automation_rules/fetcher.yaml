@@ -1,5 +1,5 @@
 name: azure_sentinel_automation_rules
-version: 0.3.0
+version: 0.3.2
 description: >-
   Shows each Microsoft Sentinel workspace's automation rules, what triggers them, whether they are active, and what actions they take, such as running a playbook.
 category: azure
@@ -100,7 +100,7 @@ evidence_set:
   reference_id: EVD-AZURE-SENTINEL-AUTOMATION-RULES
   name: Azure Sentinel Automation Rules
   instructions: |
-    Script: azure/sentinel_automation_rules/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/sentinel_automation_rules/fetcher.py
 
     Access: Microsoft Sentinel Reader on each workspace (or Reader on the subscription).
 

@@ -1,5 +1,5 @@
 name: azure_vm_hardening_status
-version: 0.4.0
+version: 0.4.1
 description: >-
   Shows how hardened each virtual machine and scale set is: Trusted Launch, encryption at host, managed disks, SSH-key-only sign-in on Linux, guest extensions and OS patch settings.
 category: azure
@@ -99,7 +99,7 @@ evidence_set:
   reference_id: EVD-AZURE-VM-HARDENING
   name: Azure Virtual Machine Hardening
   instructions: |
-    Script: azure/vm_hardening_status/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/vm_hardening_status/fetcher.py
 
     Access: Reader on the subscription. A refused extension or scale-set instance read fails the run and leaves that machine with no extensions or instances in the counts, rather than marking it unknown.
 

@@ -102,9 +102,10 @@ from framework.issue_reports import (
     ISSUE_REPORTS_DIR,
 )
 from framework.paramify.client import ApiError
-from framework.runner.executor import is_credential_env_name, sigterm_exits
+from framework.runner.executor import sigterm_exits
 from framework.secret_resolver import (
     env_var_name,
+    is_credential_env_name,
     is_env_ref_attempt,
     is_partial_env_ref,
 )
@@ -1477,6 +1478,12 @@ def env_cmd(
 @app.command("run")
 def run_cmd(
     manifest: str = typer.Argument(..., help="Path to manifest yaml"),
+    only: Optional[List[str]] = typer.Option(
+        None, "--only",
+        help="Run only this manifest entry (entry key, or bare fetcher name for every "
+             "entry of that fetcher). Repeatable. Comparator depends_on already in the "
+             "manifest are pulled in.",
+    ),
     json_out: bool = typer.Option(False, "--json", help="Emit JSON summary"),
     print_run_dir: bool = typer.Option(
         False, "--print-run-dir",
@@ -1523,6 +1530,7 @@ def run_cmd(
                 m, root,
                 on_event=None if json_out else _human_run_printer(err=print_run_dir),
                 manifest_path=mpath,
+                only=only,
             )
     except (ValueError, RuntimeError) as e:
         if json_out:
@@ -1640,7 +1648,7 @@ def _status_cells(row: dict, online: bool, errors: Optional[dict] = None) -> Lis
         script = "?" if row["script"] is None and "scripts" in errors else _SCRIPT_LABELS.get(row["script"] or "", "-")
         cap_cell = "?" if "capabilities" in errors or sets_unknown else (str(caps) if caps else "-")
         arts = "?" if evidence_set["artifact_count"] is None else str(evidence_set["artifact_count"])
-    return [row["name"], set_cell, script, val, cap_cell, arts, "READY" if row["ready"] else ""]
+    return [row["label"], set_cell, script, val, cap_cell, arts, "READY" if row["ready"] else ""]
 
 
 def status_totals(status: dict) -> str:

@@ -1,6 +1,6 @@
 name: aws_shield_dos_protection
-version: 0.2.0
-description: Reports AWS Shield Advanced subscription status and the list of Shield-protected resources (protection id, name, resource ARN, protection ARN). No subscription is valid evidence that Shield Advanced DoS protection is not enabled.
+version: 0.3.0
+description: Reports AWS Shield Advanced subscription status, the list of Shield-protected resources (protection id, name, resource ARN, protection ARN) and the attacks Shield Advanced detected in a look-back window. No subscription is valid evidence that Shield Advanced DoS protection is not enabled.
 category: aws
 
 supports_targets: true
@@ -27,10 +27,35 @@ target_schema:
     description: Optional. AWS named profile for multi-account fanout; falls back to the ambient identity (IRSA / instance role / SSO / env) when omitted.
 secrets: []
 
+config_schema:
+  attack_lookback_days:
+    type: integer
+    default: 365
+    env: SHIELD_ATTACK_LOOKBACK_DAYS
+    description: >-
+      How many days of attack history to read, from 1 to 3650, as a base-10 whole number (08 is 8). The fetcher lists
+      the attacks that started in this window. Another value stops the run with bad_config before any call to Shield.
+
 ksis:
   - KSI-CNA-RVP
 
 evidence_set:
   reference_id: EVD-SHIELD-DOS
   name: Shield Advanced DoS Protection
-  instructions: 'Script: aws/shield_dos_protection/fetcher.sh. Commands executed: aws shield get-subscription-state, aws shield list-protections.'
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/shield_dos_protection/fetcher.sh
+
+    Access: sts:GetCallerIdentity, shield:GetSubscriptionState, shield:ListProtections and shield:ListAttacks. Read-only; the fetcher makes no write call.
+
+    Commands Executed:
+    - aws sts get-caller-identity — record the account the evidence was collected from
+    - aws shield get-subscription-state — is Shield Advanced active?
+    - aws shield list-protections — the protected resources, only when the subscription is active
+    - aws shield list-attacks --start-time FromInclusive=(window start),ToExclusive=(window end) --max-items 100 — the attacks that started in the window, page by page, only when the subscription is active
+
+    Output: aws_shield_dos_protection_<profile>.json — the subscription state, the protected resources, and attack_history. attack_history has:
+    - status — ok (the history was read), not_subscribed (Shield Advanced is not active, so there is no history; not a failure), not_read (the subscription state could not be read) or failed (list-attacks failed, or its answer could not be read)
+    - lookback_days, window_start, window_end — the window read, in UTC
+    - attacks — each attack with its attack_id, resource_arn, start_time, end_time (null while the attack continues) and attack_vectors; null unless status is ok
+    - attack_count — Number of attacks in the window; null unless status is ok
+    - ongoing_attack_count — Number of those attacks with no end time; null unless status is ok

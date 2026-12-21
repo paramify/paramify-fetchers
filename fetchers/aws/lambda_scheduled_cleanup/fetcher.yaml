@@ -47,7 +47,7 @@ evidence_set:
   reference_id: EVD-AWS-LAMBDA-SCHEDULED-CLEANUP
   name: AWS Lambda Scheduled Cleanup
   instructions: |
-    Script: aws/lambda_scheduled_cleanup/fetcher.sh
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/lambda_scheduled_cleanup/fetcher.sh
 
     Access: AmazonEventBridgeReadOnlyAccess + AWSLambda_ReadOnlyAccess or equivalent read-only permissions on the target account.
 

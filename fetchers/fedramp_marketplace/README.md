@@ -32,7 +32,8 @@ latest status change and a link to its listing at
   named in `suggested_package_ids`, never substituted), and
   a workspace element no listing matches.
 - `summary` holds the counts the validators read; `feed.feed_age_hours` is the
-  age of the older of the two status files.
+  age of the status changelog, with the older of the two timestamps used
+  when any vendor needs the legacy lookup or is unresolved.
 
 ## Matching workspace elements
 

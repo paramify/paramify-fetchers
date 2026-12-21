@@ -81,7 +81,7 @@ evidence_set:
   reference_id: EVD-GITHUB-ACTIONS-SECURITY
   name: GitHub Actions Security
   instructions: >-
-    Script: github/actions_security/fetcher.py. Organization and repository Actions policy (allowed actions, SHA pinning
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/github/actions_security/fetcher.py. Organization and repository Actions policy (allowed actions, SHA pinning
     required, workflow token default and PR approval, fork PR approval,
     retention, self-hosted runners, runner groups and the repositories each
     serves, OIDC subject claims), and per workflow file on the default

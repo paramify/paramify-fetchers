@@ -123,16 +123,16 @@
 
     "evidence_set": {
       "type": "object",
-      "description": "Paramify evidence-set identity for this fetcher (1 fetcher = 1 evidence set). Fetcher-knowledge — what this evidence is and how it's collected — so it ships with the fetcher and is the shipped default the runner carries into the envelope. Customers override reference_id per program in the uploader config; they never edit this. Do NOT add controls/solution_capabilities here — that linkage stays Paramify-side. See docs/uploader_guide.md.",
+      "description": "Paramify evidence-set identity for this fetcher (usually 1 fetcher = 1 evidence set; a fanout fetcher can give each target its own set, see reference_id). Fetcher-knowledge — what this evidence is and how it's collected — so it ships with the fetcher and is the shipped default the runner carries into the envelope. Customers override reference_id per program in the uploader config; they never edit this. Do NOT add controls/solution_capabilities here — that linkage stays Paramify-side. See docs/uploader_guide.md.",
       "required": ["reference_id", "name"],
       "properties": {
         "reference_id": {
           "type": "string",
-          "description": "Stable idempotency key the uploader get-or-creates the evidence set by (e.g. EVD-OKTA-PHISHING-MFA)."
+          "description": "Stable idempotency key the uploader get-or-creates the evidence set by (e.g. EVD-OKTA-PHISHING-MFA). A fanout fetcher can name target fields as {field} (or {a|b}, the first with a value) to give each target its own set: EVD-SERVICENOW-{name} is EVD-SERVICENOW-PRIORITY-CASES for the target named priority cases. A reference_id placeholder must name a required target field."
         },
         "name": {
           "type": "string",
-          "description": "Human-readable evidence-set display name."
+          "description": "Human-readable evidence-set display name. Can name target fields as reference_id does; the value is used as written."
         },
         "instructions": {
           "type": "string",
