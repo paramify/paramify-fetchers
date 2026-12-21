@@ -29,8 +29,6 @@ source "$(dirname "$0")/../_shared/aws.sh"
 REGION="${REGION:-us-east-1}"
 export AWS_DEFAULT_REGION="$REGION"
 
-log_info() { printf '%s INFO aws_iam_role_detail %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-
 ROLE_INPUT="${IAM_ROLE:-}"
 if [ -z "$ROLE_INPUT" ]; then
     aws_report_target_misconfigured "IAM_ROLE is not set; name the role in the manifest target (role name or role ARN)"

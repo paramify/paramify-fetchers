@@ -20,9 +20,9 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FETCHER = REPO_ROOT / "fetchers" / "aws" / "cloudtrail_configuration" / "fetcher.sh"
 
-pytestmark = pytest.mark.skipif(
+pytestmark = [pytest.mark.shell_only, pytest.mark.skipif(
     not (shutil.which("bash") and shutil.which("jq")), reason="requires bash and jq"
-)
+)]
 
 # A trail is found by its ARN from any region, and by its name only in its home region.
 # list-trails prints every page at once, as the CLI does unless a paging option limits it.

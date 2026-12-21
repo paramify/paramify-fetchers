@@ -281,7 +281,6 @@ TEXT_FORMAT_PENDING = (
     "aws/inspector_vulnerability_scanning",
     "aws/kafka_encryption_status",
     "aws/kinesis_encryption_status",
-    "aws/load_balancer_encryption_status",
     "aws/load_balancer_high_availability",
     "aws/macie_data_discovery",
     "aws/memorydb_encryption_status",
@@ -397,7 +396,6 @@ TEXT_FORMAT_PENDING = (
     # k8s
     "k8s/eks_microservice_segmentation",
     "k8s/eks_pod_inventory",
-    "k8s/kubectl_security",
     # knowbe4
     "knowbe4/developer_specific_training",
     "knowbe4/discovery_beta",
