@@ -1,6 +1,6 @@
 #!/bin/bash
-# Lists Transit Gateways, their route tables, and per-table routes (active and
-# blackhole) as evidence of network segmentation and routing configuration.
+# Lists Transit Gateways, their attachments, their route tables with each table's
+# associations and routes (active and blackhole), as evidence of network segmentation.
 # Output: $EVIDENCE_DIR/aws_transit_gateway_routes.json
 # Optional env (else the AWS CLI ambient identity/region): AWS_PROFILE, AWS_DEFAULT_REGION
 # Required tools: aws, jq
@@ -20,9 +20,6 @@ _FETCHER_TMP_JSON="$(mktemp -t aws_transit_gateway_routes.XXXXXX.json)"
 _FAILURE_LOG="$(mktemp -t aws_transit_gateway_routes_fail.XXXXXX)"
 _TGW_JSON="$(mktemp -t aws_transit_gateways.XXXXXX.json)"
 trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_TGW_JSON"' EXIT
-
-log_info()  { printf '%s INFO  aws_transit_gateway_routes %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-log_error() { printf '%s ERROR aws_transit_gateway_routes %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
 
 CALLER_IDENTITY=$(aws sts get-caller-identity --output json 2>/dev/null)
 if [ $? -ne 0 ]; then
@@ -55,17 +52,37 @@ total_routes=0
 total_blackhole=0
 total_static=0
 total_propagated=0
+total_attachments=0
+unassociated_attachments=0
+attachments_unread=false
+total_associations=0
+associations_unread=false
 
 printf '[]' > "$_TGW_JSON"
 
 while IFS= read -r tgw_id; do
     route_tables=$(aws ec2 describe-transit-gateway-route-tables \
         --filters "Name=transit-gateway-id,Values=$tgw_id" \
-        --query 'TransitGatewayRouteTables[*].{TransitGatewayRouteTableId:TransitGatewayRouteTableId,State:State,DefaultAssociationRouteTable:DefaultAssociationRouteTable,DefaultPropagationRouteTable:DefaultPropagationRouteTable}' \
+        --query 'TransitGatewayRouteTables[*].{TransitGatewayRouteTableId:TransitGatewayRouteTableId,Name:Tags[?Key==`Name`]|[0].Value,State:State,DefaultAssociationRouteTable:DefaultAssociationRouteTable,DefaultPropagationRouteTable:DefaultPropagationRouteTable}' \
         --output json 2>/dev/null)
     if [ $? -ne 0 ]; then
         echo "aws ec2 describe-transit-gateway-route-tables ($tgw_id) failed" >> "$_FAILURE_LOG"
         route_tables='[]'
+    fi
+
+    # Every attachment on this gateway, including other accounts' (ResourceOwnerId),
+    # and the route table it is associated with. Null when the call fails.
+    attachments=$(aws ec2 describe-transit-gateway-attachments \
+        --filters "Name=transit-gateway-id,Values=$tgw_id" \
+        --query 'TransitGatewayAttachments[*].{TransitGatewayAttachmentId:TransitGatewayAttachmentId,Name:Tags[?Key==`Name`]|[0].Value,ResourceOwnerId:ResourceOwnerId,ResourceType:ResourceType,ResourceId:ResourceId,State:State,AssociatedRouteTableId:Association.TransitGatewayRouteTableId,AssociationState:Association.State}' \
+        --output json 2>/dev/null)
+    if [ $? -ne 0 ]; then
+        echo "aws ec2 describe-transit-gateway-attachments ($tgw_id) failed" >> "$_FAILURE_LOG"
+        attachments='null'
+        attachments_unread=true
+    else
+        total_attachments=$((total_attachments + $(echo "$attachments" | jq 'length')))
+        unassociated_attachments=$((unassociated_attachments + $(echo "$attachments" | jq '[.[] | select(.State == "available" and .AssociatedRouteTableId == null)] | length')))
     fi
 
     rt_results='[]'
@@ -79,6 +96,18 @@ while IFS= read -r tgw_id; do
         if [ $? -ne 0 ]; then
             echo "aws ec2 search-transit-gateway-routes ($rt_id) failed" >> "$_FAILURE_LOG"
             routes_resp='{"Routes":[],"AdditionalRoutesAvailable":false}'
+        fi
+
+        associations=$(aws ec2 get-transit-gateway-route-table-associations \
+            --transit-gateway-route-table-id "$rt_id" \
+            --query 'Associations[*].{TransitGatewayAttachmentId:TransitGatewayAttachmentId,ResourceType:ResourceType,ResourceId:ResourceId,State:State}' \
+            --output json 2>/dev/null)
+        if [ $? -ne 0 ]; then
+            echo "aws ec2 get-transit-gateway-route-table-associations ($rt_id) failed" >> "$_FAILURE_LOG"
+            associations='null'
+            associations_unread=true
+        else
+            total_associations=$((total_associations + $(echo "$associations" | jq 'length')))
         fi
 
         routes=$(echo "$routes_resp" | jq '.Routes // []')
@@ -103,15 +132,18 @@ while IFS= read -r tgw_id; do
         rt_meta=$(echo "$route_tables" | jq --arg id "$rt_id" '.[] | select(.TransitGatewayRouteTableId == $id)')
         rt_obj=$(echo "$rt_meta" | jq \
             --argjson routes "$routes" \
+            --argjson associations "$associations" \
             --arg total "$rt_total" \
             --arg blackhole "$rt_blackhole" \
             --arg static "$rt_static" \
             --arg propagated "$rt_propagated" \
             --argjson truncated "$routes_truncated" \
             '. + {
+                "associations": $associations,
                 "routes_truncated": $truncated,
                 "routes": $routes,
                 "summary": {
+                    "total_associations": (if $associations == null then null else ($associations | length) end),
                     "total_routes":      ($total      | tonumber),
                     "static_routes":     ($static     | tonumber),
                     "propagated_routes": ($propagated | tonumber),
@@ -123,7 +155,7 @@ while IFS= read -r tgw_id; do
     done < <(echo "$route_tables" | jq -r '.[].TransitGatewayRouteTableId')
 
     tgw_meta=$(echo "$gateways" | jq --arg id "$tgw_id" '.[] | select(.TransitGatewayId == $id)')
-    tgw_obj=$(echo "$tgw_meta" | jq --argjson rts "$rt_results" '. + {"route_tables": $rts}')
+    tgw_obj=$(echo "$tgw_meta" | jq --argjson rts "$rt_results" --argjson atts "$attachments" '. + {"attachments": $atts, "route_tables": $rts}')
     jq --argjson tgw "$tgw_obj" '. + [$tgw]' "$_TGW_JSON" > "$_FETCHER_TMP_JSON" && mv "$_FETCHER_TMP_JSON" "$_TGW_JSON"
 done < <(echo "$gateways" | jq -r '.[].TransitGatewayId')
 
@@ -134,11 +166,19 @@ jq --slurpfile tgws "$_TGW_JSON" \
    --arg blackhole   "$total_blackhole" \
    --arg static      "$total_static" \
    --arg propagated  "$total_propagated" \
+   --arg attachments "$total_attachments" \
+   --arg unassociated "$unassociated_attachments" \
+   --argjson attachments_unread "$attachments_unread" \
+   --arg associations "$total_associations" \
+   --argjson associations_unread "$associations_unread" \
    '.results = {
        "transit_gateways": ($tgws[0] // []),
        "summary": {
          "total_gateways":     ($tgw_count   | tonumber),
+         "total_attachments":  (if $attachments_unread then null else ($attachments | tonumber) end),
+         "unassociated_attachments": (if $attachments_unread then null else ($unassociated | tonumber) end),
          "total_route_tables": ($rt_count    | tonumber),
+         "total_associations": (if $associations_unread then null else ($associations | tonumber) end),
          "total_routes":       ($route_count | tonumber),
          "static_routes":      ($static      | tonumber),
          "propagated_routes":  ($propagated  | tonumber),

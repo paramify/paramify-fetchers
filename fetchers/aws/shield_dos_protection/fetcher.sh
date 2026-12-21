@@ -36,9 +36,6 @@ _ATTACK_PAGES="$(mktemp -t aws_shield_dos_protection_attacks.XXXXXX)"
 _ATTACKS_JSON="$(mktemp -t aws_shield_dos_protection_attacklist.XXXXXX.json)"
 trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_ERR" "$_ATTACK_PAGES" "$_ATTACKS_JSON" "$_AWS_ERR_LOG"' EXIT
 
-log_info() { printf '%s INFO aws_shield_dos_protection %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-log_error() { printf '%s ERROR aws_shield_dos_protection %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-
 CALLER_IDENTITY=$(aws sts get-caller-identity --output json 2>/dev/null)
 if [ $? -ne 0 ]; then
     echo "aws sts get-caller-identity failed" >> "$_FAILURE_LOG"

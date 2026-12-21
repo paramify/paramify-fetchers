@@ -135,6 +135,8 @@ oci = ["oci"]
 qualys = ["defusedxml"]
 # tenable_vuln_scan_csv flattens the .nessus XML; parsed with entities and external references refused.
 tenable = ["defusedxml"]
+# servicenow_change_attachments reads attached Word files' XML; parsed with entities and external references refused.
+servicenow = ["defusedxml"]
 # The Inspector ECR, ECR image scanning and Config conformance pack fetchers call AWS through boto3;
 # the other AWS fetchers use the aws CLI.
 # 1.38.20 is the first botocore whose Inspector model has the image usage filters.
@@ -177,9 +179,18 @@ include = ["framework*"]
 # The default (load) hands out tests up front, and this suite's slow tests
 # (git, subprocess fetchers) cluster by file, so one worker was often left
 # with a long queue while the others sat idle. Without `-n` it does nothing.
+#
+# shell_only: the module tests shell code only (bash fetchers, jq) and runs no
+# product Python, so its result does not depend on the Python version. CI runs
+# it on the deployed Python only; the other rows pass -m "not shell_only".
+# tests/test_shell_only_marker.py checks that no marked module imports or runs
+# framework, fetcher or tool code.
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "--import-mode=importlib --dist worksteal"
+markers = [
+    "shell_only: tests shell code only and runs no product Python; CI runs it on one Python version",
+]
 
 # Lint + import order for the framework's OWN code. Ported v0.x fetchers under
 # fetchers/ are held to the schema contract (tests/test_contracts.py), not lint

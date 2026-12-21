@@ -31,9 +31,6 @@ _FS_JSON="$(mktemp -t aws_efs_high_availability_filesystems.XXXXXX)"
 _ITEMS_JSON="$(mktemp -t aws_efs_high_availability_mount_targets.XXXXXX)"
 trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_FS_JSON" "$_ITEMS_JSON"' EXIT
 
-log_info() { printf '%s INFO aws_efs_high_availability %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-log_error() { printf '%s ERROR aws_efs_high_availability %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-
 CALLER_IDENTITY=$(aws sts get-caller-identity --output json 2>/dev/null)
 caller_exit=$?
 if [ $caller_exit -ne 0 ]; then

@@ -39,6 +39,8 @@ from pathlib import Path
 
 import pytest
 
+pytestmark = pytest.mark.shell_only
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 KNOWBE4_ROOT = REPO_ROOT / "fetchers" / "knowbe4"
 

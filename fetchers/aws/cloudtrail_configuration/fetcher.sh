@@ -27,9 +27,6 @@ _CALL_ERR="$(mktemp -t aws_cloudtrail_configuration_err.XXXXXX)"
 _SELECTORS="$(mktemp -t aws_cloudtrail_configuration_selectors.XXXXXX)"
 trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_API_FAILURES" "$_CALL_ERR" "$_SELECTORS" "$_AWS_ERR_LOG"' EXIT
 
-log_info() { printf '%s INFO aws_cloudtrail_configuration %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-log_error() { printf '%s ERROR aws_cloudtrail_configuration %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-
 # record_failure <operation> <label> -- log a failed call for aws_finish, and for
 # metadata.api_failures with the error text the call left in $_CALL_ERR.
 record_failure() {
