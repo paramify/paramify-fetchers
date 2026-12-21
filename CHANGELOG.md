@@ -44,6 +44,17 @@ schemas and the `paramify` CLI — not the internal code.
   is `unsupported`, not a failure, only when the public SSM region list confirms that the region does not offer
   Direct Connect; otherwise it is a failure. Cloud WAN gateway associations and VPN concentrator attachments are
   recorded. Maps to KSI-CNA-MAT, KSI-CNA-RNT and KSI-SVC-SIN.
+- **`tenable_vuln_export` 0.2.0 (beta): Tenable VM findings from the Vuln Export API as a vulnerability assessment
+  report.** Writes one CSV row for each open or reopened finding last found in the past `last_found_days` days
+  (`TENABLE_EXPORT_LAST_FOUND_DAYS`, default 365). It needs `TENABLE_ACCESS_KEY` and `TENABLE_SECRET_KEY` for a user
+  with the Basic [16] role and Can View on the assets; a key with less access exports fewer assets without an error.
+  `api_base_url` defaults to `https://fedcloud.tenable.com`; for the commercial platform set
+  `https://cloud.tenable.com`. An export with no findings fails the run unless `allow_empty` is set.
+- **`aws_ssm_compliance_summary` 0.2.0 lists the non-compliant items.** The new `results.non_compliant_items` has each
+  failed patch, association or other compliance check, with its resource, compliance type, ID, title, severity and
+  details. The fetcher needs `ssm:ListComplianceItems` (`AmazonSSMReadOnlyAccess` has it). Without it, the list reads
+  `[]`, the other evidence is still written, and the run fails (exit 1).
+
 - **`aws_workspaces` 0.1.0 (beta): Amazon WorkSpaces directories, IP access control groups and WorkSpaces.** One
   file per region (`EVD-AWS-WORKSPACES`). Each directory has its subnets, the VPCs of those subnets, its security
   group, DNS addresses, IP groups, the device types that may connect, the creation defaults (default OU, internet
@@ -129,7 +140,7 @@ schemas and the `paramify` CLI — not the internal code.
   result would be *suspect* — a missing `read:attack_surface` scope, an ASM root field absent from the tenant
   schema, a null connection — are all recorded as api_failures by `wiz_client.graphql`, so they exit non-zero and
   `collection_succeeded` already catches them. 26 behaviour cases across four files.
-- **`crowdstrike_hosts` and `crowdstrike_host_inventory` take a `host_filter`.** Any Falcon Query
+- **`crowdstrike_hosts` 0.2.0 and `crowdstrike_host_inventory` 0.2.0 take a `host_filter`.** Any Falcon Query
   Language (FQL) expression, to collect only the hosts that match, for example by platform, host type, hostname,
   domain, tag or last seen time. The evidence records it as `filter`. Unset still collects every host. See
   `fetchers/crowdstrike/README.md` for examples.
@@ -251,6 +262,12 @@ schemas and the `paramify` CLI — not the internal code.
   turns the call off. See **Breaking** for the new `redact_ci_variables` setting, which is on by default.
 
 ### Changed
+
+- **`servicenow_cases` 0.3.0 asks the cases endpoint for at most 100 cases (`limit=100`), and fails when 100 or more
+  come back.** It makes one request and does not page, so a list of 100 may be cut off. The run then exits 1 with
+  `partial_failure` and writes no evidence file. Set `last_run` (`SERVICENOW_CASES_LAST_RUN`) to a more recent time to
+  return fewer cases. If the endpoint pages with `limit` and `offset`, use a `servicenow_scripted_rest` target named
+  `cases` with `page_size` and `records_path` instead. A response that holds no list fails with `bad_config`.
 
 - **`aws_client_vpn_endpoints` 0.2.0 summarizes the destinations each endpoint opens, and maps to KSI-CNA-RNT.**
   The endpoints move from `results` to `results.client_vpn_endpoints`, next to a new `results.summary`: endpoints and
@@ -387,11 +404,14 @@ schemas and the `paramify` CLI — not the internal code.
   and `unknown`. With `AZURE_TARGET_SUBSCRIPTION_ONLY=true` the evidence gains `results.read_scope`. A value other
   than `true` or `false`, or `true` without `AZURE_SUBSCRIPTION_ID`, now reads nothing and writes evidence with code
   `bad_config` (exit 1 as before), as on the other `run_subscription` fetchers. The credential is the az CLI login
-  that holds the target subscription, then the default chain. `.env` is read from the working directory and the repo
-  root. Each version moves because the fetcher's own files changed how it collects, and by a patch because no verdict
-  changed.
+  that holds the target subscription, then the default chain. `.env` is the nearest one at or above the script, else
+  the working directory's. Each version moves because the fetcher's own files changed how it collects, and by a
+  patch because no verdict changed.
 
 ### Fixed
+
+- **`aws_securityhub_fsbp_findings` 0.1.1 exits 0 after a good run.** It called a log function that it did not define,
+  so every successful run ended with exit 127 and was reported as failed. The evidence is unchanged.
 
 - **`aws_load_balancer_encryption_status` 0.4.1 fails the run when `describe-listeners` answers without a list of
   listeners.** The AWS CLI can exit 0 and print `null`. The load balancer was then unread, but the run succeeded. Such
@@ -645,6 +665,13 @@ schemas and the `paramify` CLI — not the internal code.
   read are `null`. A ThreatInsight answer that isn't a JSON object counts as one. A 403 still fails the run, and a
   feature Okta says isn't enabled is still absent. The failure lint baseline drops the two ThreatInsight and Behavior
   Detection handlers.
+- **The Azure and Azure DevOps runners find `.env` and read `LOG_LEVEL` as `fetcher_run` does.** `azure_rest` and
+  `devops_rest` read the `.env` in the working directory and at the repo root, after logging had started, so a
+  `LOG_LEVEL` set in `.env` didn't apply, and an unknown `LOG_LEVEL` stopped the run with a traceback before it wrote
+  evidence. They now load the nearest `.env` at or above the fetcher's script before logging starts, and the working
+  directory's only when there is none there. The search goes on above the repo root, so a git worktree inside a
+  checkout that has no `.env` of its own reads the checkout's. An unknown `LOG_LEVEL` falls back to INFO. Evidence is
+  unchanged.
 - **The 31 Azure fetchers on `azure_rest.run_subscription` check the subscription id in strict mode.** With
   `AZURE_TARGET_SUBSCRIPTION_ONLY=true`, an `AZURE_SUBSCRIPTION_ID` that isn't a GUID (a display name, a path) now
   fails the run as `bad_config` before anything is read, with one failure, `config AZURE_SUBSCRIPTION_ID`, in the
