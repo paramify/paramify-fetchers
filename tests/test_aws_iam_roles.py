@@ -18,9 +18,9 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FETCHER = REPO_ROOT / "fetchers" / "aws" / "iam_roles" / "fetcher.sh"
 
-pytestmark = pytest.mark.skipif(
+pytestmark = [pytest.mark.shell_only, pytest.mark.skipif(
     not (shutil.which("bash") and shutil.which("jq")), reason="requires bash and jq"
-)
+)]
 
 # Answers with the raw API shape and applies the name:path pairs of --query itself,
 # so a field the query does not ask for does not reach the fetcher. Each list is
