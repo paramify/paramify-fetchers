@@ -105,6 +105,8 @@ def incident(reader: IssueReader, issue: Dict[str, Any], settings: Settings, tod
 def collect(reader: IssueReader, settings: Settings) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
     queries = [{"issue_type": "incident"}] + [{"labels": label} for label in settings.labels]
     issues, truncated = reader.list_issues(queries, settings.days_back, settings.max_results)
+    # Only the incident labels: the review and action labels are on linked issues, which can be in other projects.
+    reader.check_labels(settings.labels)
     today = datetime.now(timezone.utc).date().isoformat()
     records = [incident(reader, issue, settings, today) for issue in issues]
     closed = [r for r in records if r["state"] == "closed"]

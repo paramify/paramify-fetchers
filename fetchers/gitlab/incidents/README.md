@@ -19,7 +19,7 @@ All calls work on the GitLab Free tier. See [the category README](../README.md) 
 |---|---|---|---|
 | `project_id` | `GITLAB_PROJECT_ID` | (required) | Project path, for example `group/example-project`. One project for each target. |
 | `url` | `GITLAB_URL` | (required) | GitLab instance URL. |
-| `labels` | `GITLAB_INCIDENT_LABELS` | (none) | Comma-separated labels. An issue with one or more of these labels is an incident too. |
+| `labels` | `GITLAB_INCIDENT_LABELS` | (none) | Comma-separated labels. An issue with one or more of these labels is an incident too. Each label must exist in the project or its groups. |
 | `review_label` | `GITLAB_INCIDENT_REVIEW_LABEL` | (none) | A linked issue with this label is the post-incident review. |
 | `action_label` | `GITLAB_INCIDENT_ACTION_LABEL` | (none) | Linked issues with this label are corrective actions. |
 | `severity_label_prefix` | `GITLAB_INCIDENT_SEVERITY_LABEL_PREFIX` | (none) | The start of a severity label, for example `severity::`. |
@@ -49,6 +49,7 @@ paramify manifest add-target gitlab_incidents \
 |---|---|
 | `GET /projects/:id/issues?issue_type=incident` | The incidents updated in the period. |
 | `GET /projects/:id/issues?labels=<label>` | The issues with a configured incident label. One call for each label. |
+| `GET /projects/:id/labels?include_ancestor_groups=true` | The labels of the project and its groups. The fetcher uses them to find a configured incident label that does not exist. Only when `labels` is set. |
 | `GET /projects/:id/issues/:iid/resource_label_events` | When each label on the incident was added, and by whom. Only for an incident with a label. |
 | `GET /projects/:id/issues/:iid/links` | The linked issues: state, labels, due date and close date. |
 
@@ -56,6 +57,7 @@ An issue that more than one call returns is kept one time.
 
 ## Each incident
 
+- `confidential`: `true` for a confidential incident. The fetcher keeps its title.
 - `severity`: the rest of the first label that starts with `severity_label_prefix`. Without such a label, the
   incident's own `severity` field. The value is in lower case, for example `high`. `UNKNOWN` or no value is `null`. `severity_source` is `label`, `field` or `null`.
 - `labels_added`: each label on the incident now, with the date and the user of its latest "add" event.
@@ -66,12 +68,18 @@ An issue that more than one call returns is kept one time.
 - `sections`: one entry for each configured heading, with `present`, `text`, `selected` (ticked checkboxes),
   `filled_in` and `truncated`. `filled_in` is `false` for an absent or empty section, or a placeholder such as `N/A`
   or `TBD`. The fetcher finds a section by its heading, as
-  [`gitlab_merge_request_summary`](../merge_request_summary/README.md#change-records) does.
+  [`gitlab_merge_request_summary`](../merge_request_summary/README.md#change-records) does. A task list is content:
+  its lines stay in `text`, and a task with a label makes the section filled in. A checkbox outside the section does
+  not stand in for it, so `- [x] Update the status page timeline` is not a `Timeline` section.
 - `findings`: `closed_without_review` or `open_corrective_actions_past_due`.
 - `unknown`: the lists that could not be read.
 
 When `review_label` is not set, `review_issues` and `closed_without_review` are `null`. When `action_label` is not set,
 `corrective_actions` and `open_corrective_actions_past_due` are `null`.
+
+GitLab leaves out a linked issue that the token cannot read, for example in another private project. A review there
+is not seen, so `closed_without_review` can be too high. A corrective action there is not counted, so
+`open_corrective_actions_past_due` can be too low. Give the token the Reporter role on those projects too.
 
 The fetcher does not keep the rest of the description, the description of a linked issue, or the text of comments.
 It keeps only `note_count`, the number of comments.
@@ -87,6 +95,9 @@ read them. To keep a timeline, write it in a `Timeline` section of the incident 
 - A per-incident call failed: that field is `null`, `metadata.api_failures` gives the reason, and the run exits `1`.
   The other evidence is written. When the links of an incident could not be read, `closed_without_review` and
   `open_corrective_actions_past_due` are `null`.
+- A configured incident label does not exist in the project or its groups: `metadata.api_failures` has a
+  `LabelNotFound` entry, and the run exits `1`. The other evidence is written. The fetcher does not check
+  `review_label` or `action_label`, because they are on linked issues, which can be in other projects.
 - No incidents in the period: this is a normal result. `incidents` is `[]` and the run exits `0`.
 - More incidents than `max_results`: `summary.truncated` is `true`. This is not a failure.
 

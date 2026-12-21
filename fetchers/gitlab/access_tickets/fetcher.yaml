@@ -25,15 +25,17 @@ target_schema:
       Comma-separated labels that mark an access ticket, e.g.
       "access-request,access-removal,access-review". An issue with one or more
       of these labels is an access ticket. Each ticket's kinds lists the labels
-      it has.
+      it has. A label that does not exist in the project or its groups is
+      recorded as a LabelNotFound failure, and the run exits 1.
   approval_label:
     type: string
     required: false
     env: GITLAB_ACCESS_APPROVAL_LABEL
     description: >-
-      The label that records an approval, e.g. "access-approved". The first time
-      this label was added is the approval. When unset, the approval fields are
-      null.
+      The label that records an approval, e.g. "access-approved". The add and
+      remove events of this label are replayed in order. The add that was in
+      place when the ticket closed is the approval. A remove takes back the
+      approval. When unset, the approval fields are null.
   days_back:
     type: integer
     required: false
@@ -102,11 +104,12 @@ evidence_set:
 
     Commands Executed:
     - GET /projects/:id/issues — the issues updated in the period that have a configured label, one call for each label, because GitLab returns only issues that have every label in one call
+    - GET /projects/:id/labels (include_ancestor_groups) — the labels of the project and its groups, to find a configured label that does not exist
     - GET /projects/:id/issues/:iid/resource_label_events — who added or removed each label, and when (per issue)
     - GET /projects/:id/issues/:iid/links — the linked issues, with their project, state and labels (per issue)
     - GET /projects/:id/issues/:iid/closed_by — the merge requests that close the issue (per issue)
 
-    Output: gitlab_access_tickets_<project>.json — each access ticket with its state, author, assignees, dates, who closed it, labels, label events, kinds, approval date and approver, linked issues, closing merge requests and the configured description sections, and a summary. A ticket's findings list closed_without_approval or approved_after_close; its unknown list names each check or list that could not be read. A list that could not be read is null, the run fails, and metadata.api_failures gives the reason. If the issues list could not be read, the records and the summary are null. Of the description, only the configured sections are kept, each with present, the text and the ticked checkboxes; the text of comments is not kept, only note_count.
+    Output: gitlab_access_tickets_<project>.json — each access ticket with its state, confidential, author, assignees, dates, who closed it, labels, label events, kinds, approval date and approver, self_approved, linked issues, closing merge requests and the configured description sections, and a summary. The approval is the add event of the approval label that was in place at the close, after the add and remove events are replayed in order. A ticket's findings list closed_without_approval, approved_after_close or self_approved; its unknown list names each check or list that could not be read. When a ticket has the approval label but no event adds it, its approval is unknown (approval_event_missing), not closed_without_approval. A list that could not be read is null, the run fails, and metadata.api_failures gives the reason. A configured label that does not exist is a LabelNotFound failure in metadata.api_failures, and the run fails. If the issues list could not be read, the records and the summary are null. Of the description, only the configured sections are kept, each with present, the text and the ticked checkboxes. The text keeps task-list lines. A heading or a rule in a code block does not start or end a section. The text of comments is not kept, only note_count. The title of a confidential ticket is kept; confidential is true for it.
 
     Summary fields:
 
@@ -118,8 +121,9 @@ evidence_set:
     - truncated — True if more tickets matched than max_results, so the summary counts only the max_results most recently updated tickets; false if all matching tickets were read
 
     Was each closed ticket approved before it was closed?
-    - closed_without_approval — Number of closed access tickets to which the approval label was never added; null if approval_label is not set, or if the label events of a closed ticket could not be read
-    - approved_after_close — Number of closed access tickets whose approval label was first added after the close; null if approval_label is not set, or if the label events of a closed ticket could not be read
+    - closed_without_approval — Number of closed access tickets that did not have the approval label at the close, and did not get it after the close; a label added and then removed before the close is no approval; null if approval_label is not set, or if the approval of a closed ticket is unknown (its label events could not be read, or it has the approval label but no event adds it)
+    - approved_after_close — Number of closed access tickets that did not have the approval label at the close, and have it now from an add after the close; null if approval_label is not set, or if the approval of a closed ticket is unknown
+    - self_approved — Number of access tickets, open or closed, whose approval was added by the ticket's author; null if approval_label is not set, or if the approval of a ticket is unknown
 
     How long does access work take?
     - median_days_to_close — Median of days from created to closed, for the closed access tickets; null if no ticket is closed

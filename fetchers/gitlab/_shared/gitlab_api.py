@@ -123,6 +123,7 @@ def issue_record(issue: Dict[str, Any]) -> Dict[str, Any]:
         "title": issue.get("title"),
         "state": issue.get("state"),
         "issue_type": issue.get("issue_type"),
+        "confidential": issue.get("confidential"),
         "author": username(issue.get("author")),
         "assignees": [username(a) for a in issue.get("assignees") or []],
         "created_at": issue.get("created_at"),
@@ -134,9 +135,18 @@ def issue_record(issue: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def first_add(events: List[Dict[str, Any]], label: str) -> Optional[Dict[str, Any]]:
-    """The earliest event that added `label`. `events` are in date order."""
-    return next((e for e in events if e["action"] == "add" and e["label"] and e["label"].lower() == label.lower()), None)
+def add_in_place(events: List[Dict[str, Any]], label: str) -> Optional[Dict[str, Any]]:
+    """The add event of `label` that is still in place after `events`, or None when the last one removed it.
+    `events` are in date order. A later add replaces an earlier one only after a remove."""
+    in_place: Optional[Dict[str, Any]] = None
+    for e in events:
+        if not e["label"] or e["label"].lower() != label.lower():
+            continue
+        if e["action"] == "remove":
+            in_place = None
+        elif e["action"] == "add" and in_place is None:
+            in_place = e
+    return in_place
 
 
 def labels_added(events: List[Dict[str, Any]], labels: List[str]) -> List[Dict[str, Any]]:
@@ -236,8 +246,30 @@ class IssueReader:
 
     def read_list(self, iid: Any, resource: str) -> Optional[List[Dict[str, Any]]]:
         """Every page of issues/:iid/<resource>. None, with a ledger entry, when a page can't be read."""
-        operation = f"list issue {resource}"
-        url = f"{self.project_url}/issues/{iid}/{resource}"
+        return self._read_pages(f"{self.project_url}/issues/{iid}/{resource}", f"list issue {resource}",
+                                f"#{iid}", resource)
+
+    def missing_labels(self, names: List[str]) -> Optional[List[str]]:
+        """The names in `names` that no label of the project or its groups has, without regard to case. None, with a
+        ledger entry, when the labels can't be read."""
+        labels = self._read_pages(f"{self.project_url}/labels", "list labels", "project", "labels",
+                                  {"include_ancestor_groups": "true"})
+        if labels is None:
+            return None
+        return [name for name in dict.fromkeys(names) if not has_label([label.get("name") for label in labels], name)]
+
+    def check_labels(self, names: List[str]) -> None:
+        """Records a LabelNotFound failure for each configured label that does not exist. A misspelt label matches no
+        issue, and then its count is 0 with no other sign of the mistake."""
+        missing = self.missing_labels(names) if names else []
+        for name in missing or []:
+            self.fail("check labels", "LabelNotFound",
+                      f"no label named {name!r} in the project or its groups; check the spelling")
+
+    def _read_pages(
+        self, url: str, operation: str, ref: str, resource: str, params: Optional[Dict[str, Any]] = None
+    ) -> Optional[List[Dict[str, Any]]]:
+        """Every page of a list. None, with a ledger entry, when a page can't be read."""
         items: List[Dict[str, Any]] = []
         page = 1
         while True:
@@ -245,18 +277,19 @@ class IssueReader:
                 if not self.out_of_time:  # one entry covers every read skipped from here on
                     self.out_of_time = True
                     self.fail("read issue lists", "TimeBudgetExceeded",
-                              f"stopped at #{iid} {resource} after {COLLECTION_BUDGET_SECONDS} seconds; "
+                              f"stopped at {ref} {resource} after {COLLECTION_BUDGET_SECONDS} seconds; "
                               "lower max_results or days_back")
                 return None
             if page > MAX_PAGES:
-                self.fail(operation, "PageLimitExceeded", f"#{iid} has more than {MAX_PAGES} pages of {resource}")
+                self.fail(operation, "PageLimitExceeded", f"{ref} has more than {MAX_PAGES} pages of {resource}")
                 return None
             try:
-                response = http_get(url, self.headers, {"per_page": 100, "page": page}, self.deadline)
+                response = http_get(url, self.headers, {**(params or {}), "per_page": 100, "page": page},
+                                    self.deadline)
             except requests.exceptions.RequestException as e:
-                self.fail(operation, type(e).__name__, f"#{iid}: {e}")
+                self.fail(operation, type(e).__name__, f"{ref}: {e}")
                 return None
-            body = self._list_body(response, operation, f"#{iid}")
+            body = self._list_body(response, operation, ref)
             if body is None:
                 return None
             items.extend(body)

@@ -257,3 +257,76 @@ def test_unusable_setting_is_bad_config(run, tmp_path, name):
     code, evidence, _ = run(fake, {**ENV, name: "-1"})
     assert code == 1 and evidence is None and fake.calls == []
     assert status_file(tmp_path)["code"] == "bad_config" and name in status_file(tmp_path)["error"]
+
+
+# --- task lists and code blocks in a section ------------------------------------------
+
+def sections_of(run, description, headings=None):
+    env = {**ENV, "GITLAB_INCIDENT_SECTION_HEADINGS": headings} if headings is not None else ENV
+    items = [incident(1, description=description)]
+    _, evidence, text = run(FakeGitLab(items, routes_for(items)), env)
+    return evidence["incidents"][0]["sections"], evidence["summary"], text
+
+
+def test_a_task_list_is_the_content_of_its_section(run):
+    sections, summary, _ = sections_of(run, "## Corrective actions\n- [ ] Rotate the key\n- [ ] Add an alert\n")
+    actions = sections["Corrective actions"]
+    assert actions["present"] is True and actions["filled_in"] is True
+    assert actions["text"] == "- [ ] Rotate the key\n- [ ] Add an alert" and actions["selected"] == []
+    assert summary["missing_sections"]["Corrective actions"] == 0
+
+
+def test_an_empty_task_list_is_not_content(run):
+    sections, _, _ = sections_of(run, "## Corrective actions\n- [ ]\n- [ ] TBD\n")
+    assert sections["Corrective actions"]["present"] is True and sections["Corrective actions"]["filled_in"] is False
+
+
+def test_a_checkbox_does_not_stand_in_for_a_missing_section(run):
+    sections, summary, _ = sections_of(
+        run, "## Root cause\nA disk filled.\n\n- [x] Notify impacted customers\n- [x] Update the status page timeline\n")
+    for heading in ("Impact", "Timeline"):
+        assert sections[heading]["present"] is False and sections[heading]["filled_in"] is False
+        assert sections[heading]["text"] is None and summary["missing_sections"][heading] == 1
+    # The checkboxes are in the Root cause section, so they are kept there.
+    assert sections["Root cause"]["text"] == (
+        "A disk filled.\n\n- [x] Notify impacted customers\n- [x] Update the status page timeline")
+
+
+@pytest.mark.parametrize("fence", ["```", "~~~", "````"])
+def test_a_heading_or_rule_in_a_code_block_does_not_end_the_section(run, fence):
+    description = (f"## Root cause\nThe worker hung.\n\n{fence}bash\n# restart the worker\nsystemctl restart worker\n"
+                   f"---\n## not a heading\n{fence}\n\nThe queue then drained.\n\n## Impact\nNo data lost.\n")
+    sections, _, _ = sections_of(run, description)
+    root = sections["Root cause"]
+    assert root["text"] == (f"The worker hung.\n\n{fence}bash\n# restart the worker\nsystemctl restart worker\n"
+                            f"---\n## not a heading\n{fence}\n\nThe queue then drained.")
+    assert root["truncated"] is False
+    assert sections["Impact"]["text"] == "No data lost."
+
+
+def test_a_heading_in_a_code_block_is_not_a_section(run):
+    sections, _, _ = sections_of(run, "Steps:\n\n```\n## Impact\nnone\n```\n", "Impact")
+    assert sections["Impact"]["present"] is False and sections["Impact"]["filled_in"] is False
+
+
+def test_a_configured_incident_label_that_does_not_exist_fails_the_run(run, tmp_path):
+    fake = normal_project()
+    # The review and action labels are on linked issues, which can be in other projects, so they are not checked.
+    code, evidence, _ = run(fake, {**ENV, "GITLAB_INCIDENT_LABELS": "incident,incidnet",
+                                   "GITLAB_INCIDENT_REVIEW_LABEL": "review-in-another-project"})
+    assert code == 1 and status_file(tmp_path)["code"] == "partial_failure"
+    assert [(f["operation"], f["type"]) for f in evidence["metadata"]["api_failures"]] == [
+        ("check labels", "LabelNotFound")]
+    assert "'incidnet'" in evidence["metadata"]["api_failures"][0]["message"]
+
+
+def test_without_incident_labels_no_label_list_is_read(run):
+    fake = normal_project()
+    code, _, _ = run(fake, {k: v for k, v in ENV.items() if k != "GITLAB_INCIDENT_LABELS"})
+    assert code == 0 and fake.count("labels") == 0
+
+
+def test_a_confidential_incident_says_so(run):
+    items = [{**incident(1), "confidential": True}]
+    _, evidence, _ = run(FakeGitLab(items, routes_for(items)))
+    assert evidence["incidents"][0]["confidential"] is True

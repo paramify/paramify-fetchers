@@ -273,7 +273,6 @@ github/significant_change_notifications
 github/vulnerability_disclosure
 github/workflow_runs
 gitlab/ci_cd_pipeline_config
-gitlab/merge_request_summary
 gitlab/project_summary
 gitlab/significant_change_notifications
 istio/mesh_security

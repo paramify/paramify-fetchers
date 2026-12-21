@@ -10,9 +10,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "_shared"))
 
 from gitlab_api import (  # noqa: E402
     IssueReader,
+    add_in_place,
     env_int,
     env_list,
-    first_add,
     has_label,
     issue_record,
     median_days,
@@ -49,20 +49,33 @@ def read_settings() -> Settings:
     )
 
 
-def approval(events: Optional[List[Dict[str, Any]]], closed_at: Optional[str], label: str) -> Dict[str, Any]:
-    """When the approval label was first added, by whom, and whether that was before the close. Null when no approval
-    label is set, the label events could not be read, or the ticket is still open."""
+def approval(
+    events: Optional[List[Dict[str, Any]]], closed_at: Optional[str], label: str, labels_now: List[str]
+) -> Tuple[Dict[str, Any], Optional[str]]:
+    """The approval fields and, when the approval is unknown, the reason. The add and remove events of the approval
+    label are replayed in order. The approval is the add event that was in place at the close, or now for an open
+    ticket. When the label was not in place at the close, approved_before_close is false, and approved_at is the add
+    after the close that is in place now, or null. approved_before_close is null for an open ticket. All are null
+    when no approval label is set or the label events could not be read."""
+    nulls = {"approved_at": None, "approved_by": None, "approved_before_close": None}
     if not label or events is None:
-        return {"approved_at": None, "approved_by": None, "approved_before_close": None}
-    added = first_add(events, label) or {}
-    approved_at, closed = parse_datetime(added.get("created_at")), parse_datetime(closed_at)
-    if not closed:
-        before: Optional[bool] = None
-    elif not added:
-        before = False
+        return nulls, None
+    mine = [e for e in events if e["label"] and e["label"].lower() == label.lower()]
+    now = add_in_place(mine, label)
+    if closed_at:
+        closed, dates = parse_datetime(closed_at), [parse_datetime(e["created_at"]) for e in mine]
+        if not closed or None in dates:
+            return nulls, "approval_date_not_read"
+        at_close = add_in_place([e for e, at in zip(mine, dates) if at <= closed], label)
     else:
-        before = approved_at <= closed if approved_at else None
-    return {"approved_at": added.get("created_at"), "approved_by": added.get("user"), "approved_before_close": before}
+        at_close = None
+    if not at_close and not now and has_label(labels_now, label):
+        # The ticket has the label, but no event adds it (a label renamed since, for example): when it was added, and
+        # by whom, is not known.
+        return nulls, "approval_event_missing"
+    approval_event = at_close or now or {}
+    return {"approved_at": approval_event.get("created_at"), "approved_by": approval_event.get("user"),
+            "approved_before_close": bool(at_close) if closed_at else None}, None
 
 
 def ticket(reader: IssueReader, issue: Dict[str, Any], settings: Settings) -> Dict[str, Any]:
@@ -71,22 +84,24 @@ def ticket(reader: IssueReader, issue: Dict[str, Any], settings: Settings) -> Di
     record["kinds"] = [label for label in settings.labels if has_label(record["labels"], label)]
     events = reader.label_events(iid)
     record["label_events"] = events
-    record.update(approval(events, record["closed_at"], settings.approval_label))
+    fields, approval_unknown = approval(events, record["closed_at"], settings.approval_label, record["labels"])
+    record.update(fields)
+    record["self_approved"] = (None if not settings.approval_label or events is None or approval_unknown
+                               else record["approved_by"] is not None and record["approved_by"] == record["author"])
     record["linked_issues"] = reader.linked_issues(iid)
     record["closing_merge_requests"] = reader.closing_merge_requests(iid)
     record["sections"] = read_sections(issue.get("description") or "", settings.section_headings,
                                        settings.section_max_chars)
 
     findings, unknown = [], []
-    if settings.approval_label and record["state"] == "closed":
-        if events is None:
-            unknown.append("approval_not_read")
-        elif record["approved_at"] is None:
-            findings.append("closed_without_approval")
-        elif record["approved_before_close"] is False:
-            findings.append("approved_after_close")
-        elif record["approved_before_close"] is None:
-            unknown.append("approval_date_not_read")
+    if settings.approval_label and record["state"] == "closed" and events is None:
+        unknown.append("approval_not_read")
+    elif approval_unknown:
+        unknown.append(approval_unknown)
+    elif record["state"] == "closed" and record["approved_before_close"] is False:
+        findings.append("approved_after_close" if record["approved_at"] else "closed_without_approval")
+    if record["self_approved"]:
+        findings.append("self_approved")
     for key, name in (("label_events", "label_events_not_read"), ("linked_issues", "linked_issues_not_read"),
                       ("closing_merge_requests", "closing_merge_requests_not_read")):
         if record[key] is None:
@@ -105,6 +120,7 @@ def count_finding(closed: List[Dict[str, Any]], finding: str, configured: bool) 
 def collect(reader: IssueReader, settings: Settings) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
     issues, truncated = reader.list_issues([{"labels": label} for label in settings.labels],
                                            settings.days_back, settings.max_results)
+    reader.check_labels(settings.labels + ([settings.approval_label] if settings.approval_label else []))
     records = [ticket(reader, issue, settings) for issue in issues]
     closed = [r for r in records if r["state"] == "closed"]
     configured = bool(settings.approval_label)
@@ -113,6 +129,8 @@ def collect(reader: IssueReader, settings: Settings) -> Tuple[List[Dict[str, Any
         "by_kind": {label: sum(1 for r in records if label in r["kinds"]) for label in settings.labels},
         "closed_without_approval": count_finding(closed, "closed_without_approval", configured),
         "approved_after_close": count_finding(closed, "approved_after_close", configured),
+        "self_approved": sum(1 for r in records if r["self_approved"])
+        if configured and all(r["self_approved"] is not None for r in records) else None,
         "median_days_to_close": median_days([r["days_to_close"] for r in closed]),
         "truncated": truncated,
     }

@@ -36,23 +36,28 @@ schemas and the `paramify` CLI — not the internal code.
 
 - **`gitlab_access_tickets` 0.1.0: access tickets and their approvals.** One record per issue in the project that has
   a configured access label (`EVD-GITLAB-ACCESS-TICKETS`): its state, author, assignees, dates, who closed it, labels
-  and label events, `kinds` (the access labels it has), linked issues and closing merge requests. With
-  `approval_label` set, each ticket records when that label was first added, by whom, and `approved_before_close`;
-  the summary counts `closed_without_approval` and `approved_after_close`, with `median_days_to_close`. GitLab's
-  `labels` filter needs every label it names, so the fetcher makes one list call for each label and keeps each issue
-  once. Only the configured description sections are kept; comment text is not. A per-issue list that could not be
-  read is null and the run exits 1. Needs `read_api` and the Reporter role. Maps to KSI-IAM-ELP, KSI-IAM-JIT,
-  KSI-IAM-AAM and KSI-IAM-APM.
+  and label events, `confidential`, `kinds` (the access labels it has), linked issues and closing merge requests.
+  With `approval_label` set, the fetcher replays the add and remove events of that label in order. The approval is
+  the add that was in place at the close, so a removed label takes the approval back. Each ticket records when, by
+  whom, `approved_before_close` and `self_approved` (the author added the label). A ticket that has the label but no
+  add event has an unknown approval (`approval_event_missing`). The summary counts `closed_without_approval`,
+  `approved_after_close` and `self_approved`, with `median_days_to_close`. GitLab's `labels` filter needs every
+  label it names, so the fetcher makes one list call for each label and keeps each issue once. A configured label
+  that does not exist in the project or its groups is a `LabelNotFound` failure. Only the configured description
+  sections are kept; comment text is not. A per-issue list that could not be read is null and the run exits 1. Needs
+  `read_api` and the Reporter role. Maps to KSI-IAM-ELP, KSI-IAM-JIT, KSI-IAM-AAM and KSI-IAM-APM.
 - **`gitlab_incidents` 0.1.0: incidents, their reviews and corrective actions.** One record per issue of type
   incident, or with a configured incident label (`EVD-GITLAB-INCIDENTS`): severity (from a label prefix, else the
   incident's severity field), dates, labels with the date each was added, linked issues, the linked post-incident
   review (`review_label`) and corrective actions (`action_label`) with their due dates, and the sections Root cause,
-  Timeline, Impact and Corrective actions of the description. The summary counts incidents by severity,
-  `closed_without_review`, `missing_sections` and `open_corrective_actions_past_due`. Incident timeline events are
-  GraphQL-only and are not read. Needs `read_api` and the Reporter role. Maps to KSI-INR-RIR, KSI-INR-AAR and
+  Timeline, Impact and Corrective actions of the description. A task list in a section is content, and its lines
+  stay in the text. The summary counts incidents by severity, `closed_without_review`, `missing_sections` and
+  `open_corrective_actions_past_due`. A configured incident label that does not exist is a `LabelNotFound` failure.
+  Incident timeline events are GraphQL-only and are not read. Needs `read_api` and the Reporter role. Maps to KSI-INR-RIR, KSI-INR-AAR and
   KSI-INR-RPI.
 - Both read issues through the new `fetchers/gitlab/_shared/`. `gitlab_merge_request_summary` now imports its
-  description-section parser and its rate-limited GET from there; its evidence does not change.
+  description-section parser and its rate-limited GET from there, and lists them under `Shared code:`. Its evidence
+  changes only for a code block in a description (see Fixed).
 - **`k8s_kubectl_security` 0.2.0 reads the security settings of the whole pod.** The new `podSecurity` field holds, for
   each cluster, every pod's `securityContext`, `hostNetwork`, `hostPID`, `hostIPC` and `automountServiceAccountToken`.
   It lists containers, init containers and ephemeral containers with their own `securityContext`. Each one has an
@@ -354,6 +359,13 @@ schemas and the `paramify` CLI — not the internal code.
   changed.
 
 ### Fixed
+
+- **`gitlab_merge_request_summary`: a heading or a rule in a code block no longer ends a description section.** The
+  section parser did not know code blocks. A shell comment such as `# restart the worker` between ```` ``` ```` or
+  `~~~` fences read as a heading, so the section ended there and the text after the code block was lost, with
+  `truncated: false`. A `---` line in a code block did the same. Now the parser ignores headings and rules between
+  fences, and keeps the code block as written in the text. A heading in a code block also no longer starts a section.
+  `gitlab_access_tickets` and `gitlab_incidents` use the same parser.
 
 - **`aws_eks_least_privilege`: `summary.clusters.logging_enabled` counts a cluster that logs any type.** It read only
   the first `clusterLogging` entry. EKS returns the enabled and the disabled log types as separate entries in no fixed
