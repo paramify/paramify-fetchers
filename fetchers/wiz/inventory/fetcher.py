@@ -43,6 +43,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parent / "_shared"))
 
 from wiz_client import (  # type: ignore  # noqa: E402
+    WIN_MIN_PAGE_SIZE,
     WizClient,
     WizConfigError,
     collect_guarded,
@@ -285,7 +286,9 @@ def body(client: WizClient) -> Dict[str, Any]:
 
     nodes = client.paginate("cloudResourcesV2", RESOURCES_QUERY, "cloudResourcesV2",
                             variables={"filterBy": resource_filter(types, account_ids, project_ids)},
-                            max_records=env_int("WIZ_MAX_RECORDS", 50000))
+                            max_records=env_int("WIZ_MAX_RECORDS", 50000),
+                            # WIN certification: never page below 100, even to get past a failing page.
+                            min_page_size=WIN_MIN_PAGE_SIZE)
 
     # A resource can appear twice if the estate changes while paging; the
     # later copy is newer. A node without an id cannot be inventoried, so it

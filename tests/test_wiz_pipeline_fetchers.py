@@ -8,6 +8,7 @@ guard, paging and failure tracking all run.
 from __future__ import annotations
 
 import csv
+import gzip
 import importlib.util
 import io
 import json
@@ -120,12 +121,18 @@ class FakeWiz:
         self.vuln_break_page = 0
         self.vuln_error_page = 0
         self.vuln_filters: List[Any] = []
+        self.page_sizes: List[int] = []
         self.queries: List[str] = []
         # Introspection answers: type -> field names, or None for "no such type".
         self.schema: Dict[str, Optional[List[str]]] = {
             t: sorted({name for tt, name, _ in vulns.SLA_FIELDS if tt == t}) for t in
             {t for t, _, _ in vulns.SLA_FIELDS}}
         self.introspection_error = False
+        # Managed reports: mutations seen, and the runs Wiz shows after one, in order.
+        self.mutations: List[Dict[str, Any]] = []
+        self.mutation_status = 200
+        self.runs_after_mutation: List[Optional[Dict[str, Any]]] = []
+        self._run_queue: List[Optional[Dict[str, Any]]] = []
 
     def post(self, url, data=None, json=None, headers=None, timeout=None, allow_redirects=True):
         if url == AUTH:
@@ -134,10 +141,25 @@ class FakeWiz:
             return Resp(200, {"access_token": "tok", "expires_in": 900})
         assert url == API
         q = json["query"]
-        # Read-only: every document this category sends is a query.
+        v = json.get("variables") or {}
+        assert headers["User-Agent"].startswith("WIN-Paramify-")
+        if q.lstrip().startswith("mutation"):
+            # The only mutations the client can send are its two report documents, byte for byte.
+            assert q in wiz_client.REPORT_MUTATIONS.values()
+            name = q.split("(", 1)[0].split()[-1]
+            self.mutations.append({"name": name, "variables": v})
+            if self.mutation_status != 200:
+                return Resp(self.mutation_status, {})
+            if name in self.errors:
+                return Resp(200, {"data": None, "errors": [{"message": self.errors[name]}]})
+            self._run_queue = list(self.runs_after_mutation)
+            if name == "CreateReport":
+                self.reports.append({"id": "rep-new", "name": v["input"]["name"]})
+                return Resp(200, {"data": {"createReport": {"report": {"id": "rep-new"}}}})
+            return Resp(200, {"data": {"rerunReport": {"report": {"id": v["reportId"]}}}})
+        # Everything else this category sends is a query.
         assert q.lstrip().startswith(("query ", "{ __type"))
         self.queries.append(q)
-        v = json.get("variables") or {}
         if "__type" in q:
             if self.introspection_error:
                 return Resp(200, {"data": None, "errors": [{"message": "introspection disabled"}]})
@@ -148,13 +170,21 @@ class FakeWiz:
             if op in q:
                 return Resp(200, {"data": None, "errors": [{"message": message}]})
         if "FindReports" in q:
-            nodes = [{**r, "type": {"id": "ISSUES"}} for r in self.reports if v["search"] in r["name"]]
-            return Resp(200, {"data": {"reports": {"nodes": nodes}}})
+            assert v["first"] >= 100, "WIN certification: page size of at least 100"
+            nodes = [dict(r) for r in self.reports if v["filterBy"]["search"] in r["name"]]
+            return Resp(200, {"data": {"reports": {"nodes": nodes,
+                                                   "pageInfo": {"hasNextPage": False, "endCursor": None}}}})
+        if "ReportFailedReason" in q:
+            return Resp(200, {"data": {"report": {"lastRun": {"status": "FAILED",
+                                                              "failedReason": "Reached Queue Limit"}}}})
         if "ReportDownloadUrl" in q:
             if self.report_missing:
                 return Resp(200, {"data": {"report": None}})
+            if self._run_queue:
+                self.last_run = self._run_queue.pop(0)
             return Resp(200, {"data": {"report": {"lastRun": self.last_run}}})
         if "VulnerabilityFindingsPage" in q:
+            self.page_sizes.append(v["first"])
             self.vuln_filters.append(v.get("filterBy"))
             start = int(v.get("after") or 0)
             page_no = start // v["first"] + 1
@@ -351,6 +381,240 @@ def test_issues_wrong_secret_is_an_auth_failure(fake, tmp_path, monkeypatch):
     assert issues.main() == 1
     assert status(tmp_path)["code"] == "auth_failed"
     assert "wrong" not in status(tmp_path)["error"]
+
+
+# --------------------------------------------------------------------------- wiz_issues_report, manage_report=true
+
+GZIPPED = gzip.compress(ISSUES_CSV)
+
+
+@pytest.fixture
+def managed(fake, monkeypatch):
+    monkeypatch.setenv("WIZ_MANAGE_REPORT", "true")
+    fake.download = Resp(200, content=GZIPPED)
+    return fake
+
+
+def run_at(days_ago: float) -> Dict[str, Any]:
+    return {"status": "COMPLETED", "url": DOWNLOAD, "runAt": iso(days_ago * 24)}
+
+
+def test_managed_creates_the_report_once_gzipped_and_downloads_its_first_run(managed, tmp_path):
+    managed.reports = []
+    managed.last_run = None
+    managed.runs_after_mutation = [None, {"status": "QUEUED", "url": None, "runAt": iso(0)},
+                                   {"status": "IN_PROGRESS", "url": None, "runAt": iso(0)}, run_at(0)]
+    assert issues.main() == 0, status(tmp_path)
+    assert [m["name"] for m in managed.mutations] == ["CreateReport"]
+    assert managed.mutations[0]["variables"]["input"] == {
+        "name": "Paramify-Wiz-Issues", "type": "ISSUES", "projectId": "*", "compressionMethod": "GZIP",
+        "issueParams": {"type": "DETAILED", "issueFilters": {"status": ["OPEN", "IN_PROGRESS", "RESOLVED"]}}}
+    # Decompressed: the file is Wiz's CSV, byte for byte, and no temporary file is left.
+    assert files(tmp_path) == [ISSUES_OUT]
+    assert (tmp_path / "issue-reports" / ISSUES_OUT).read_bytes() == ISSUES_CSV
+    assert "headers" not in managed.downloads[0]
+
+
+def test_managed_project_id_scopes_the_created_report(managed, tmp_path, monkeypatch):
+    managed.reports, managed.last_run, managed.runs_after_mutation = [], None, [run_at(0)]
+    monkeypatch.setenv("WIZ_PROJECT_ID", PROJECT)
+    assert issues.main() == 0
+    assert managed.mutations[0]["variables"]["input"]["projectId"] == PROJECT
+
+
+def test_managed_reuses_a_full_run_inside_the_weekly_window(managed, tmp_path):
+    managed.last_run = run_at(3)
+    assert issues.main() == 0
+    assert managed.mutations == []                      # no second full pull this week
+    assert (tmp_path / "issue-reports" / ISSUES_OUT).read_bytes() == ISSUES_CSV
+
+
+def test_managed_reruns_the_same_report_once_the_week_is_up(managed, tmp_path):
+    old = run_at(8)
+    managed.last_run = old
+    # Wiz can keep showing the old completed run for a moment after a rerun.
+    managed.runs_after_mutation = [old, {"status": "IN_PROGRESS", "url": None, "runAt": iso(0)}, run_at(0)]
+    assert issues.main() == 0
+    assert managed.mutations == [{"name": "RerunReport", "variables": {"reportId": "rep-1"}}]
+    assert len(managed.reports) == 1                    # rerun, never a second report
+    assert len(managed.downloads) == 1
+
+
+@pytest.mark.parametrize("run_status", ["FAILED", "EXPIRED"])
+def test_managed_reruns_a_failed_or_expired_run_even_inside_the_window(managed, tmp_path, run_status):
+    managed.last_run = {"status": run_status, "url": None, "runAt": iso(24)}
+    managed.runs_after_mutation = [run_at(0)]
+    assert issues.main() == 0
+    assert [m["name"] for m in managed.mutations] == ["RerunReport"]
+
+
+def test_managed_waits_for_a_run_already_in_progress_without_stacking_another(managed, tmp_path):
+    managed.last_run = {"status": "IN_PROGRESS", "url": None, "runAt": iso(0)}
+    seen = {"n": 0}
+    real = managed.post
+
+    def finishes_on_third_look(url, data=None, json=None, headers=None, timeout=None, allow_redirects=True):
+        if url == API and "ReportDownloadUrl" in json["query"]:
+            seen["n"] += 1
+            if seen["n"] == 3:
+                managed.last_run = run_at(0)
+        return real(url, data=data, json=json, headers=headers, timeout=timeout, allow_redirects=allow_redirects)
+
+    wiz_client.requests.post = finishes_on_third_look
+    assert issues.main() == 0
+    assert managed.mutations == []
+
+
+def test_managed_run_that_fails_reports_wiz_reason_and_writes_nothing(managed, tmp_path):
+    managed.last_run = run_at(9)
+    managed.runs_after_mutation = [{"status": "FAILED", "url": None, "runAt": iso(0)}]
+    assert issues.main() == 1
+    assert files(tmp_path) == [] and managed.downloads == []
+    assert "Reached Queue Limit" in status(tmp_path)["error"]
+
+
+def test_managed_run_still_generating_at_the_deadline_is_not_downloaded(managed, tmp_path, monkeypatch):
+    managed.last_run = run_at(9)
+    managed.runs_after_mutation = [{"status": "IN_PROGRESS", "url": None, "runAt": iso(0)}]
+    monkeypatch.setenv("WIZ_REPORT_WAIT_SECONDS", "0.000001")
+    assert issues.main() == 1
+    assert managed.downloads == [] and "did not finish" in status(tmp_path)["error"]
+
+
+@pytest.mark.parametrize("value", ["1", "6.9", "0", "weekly"])
+def test_managed_full_pull_more_often_than_weekly_is_refused_before_any_call(managed, tmp_path, monkeypatch, value):
+    monkeypatch.setenv("WIZ_FULL_SYNC_INTERVAL_DAYS", value)
+    assert issues.main() == 1
+    assert status(tmp_path)["code"] == "bad_config"
+    assert managed.queries == [] and managed.mutations == []
+
+
+def test_managed_longer_interval_is_allowed(managed, tmp_path, monkeypatch):
+    managed.last_run = run_at(10)
+    monkeypatch.setenv("WIZ_FULL_SYNC_INTERVAL_DAYS", "30")
+    assert issues.main() == 0
+    assert managed.mutations == []
+
+
+def test_managed_missing_create_scope_names_the_scopes(managed, tmp_path):
+    managed.reports, managed.last_run = [], None
+    managed.errors["CreateReport"] = "You are not authorized to perform this action"
+    assert issues.main() == 1
+    assert status(tmp_path)["code"] == "not_authorized"
+    assert "create:reports" in status(tmp_path)["error"] and "manage_report=false" in status(tmp_path)["error"]
+
+
+def test_managed_create_is_sent_once_even_when_wiz_answers_with_a_server_error(managed, tmp_path):
+    # A retried CreateReport could leave two reports in the customer's tenant.
+    managed.reports, managed.last_run = [], None
+    managed.mutation_status = 503
+    assert issues.main() == 1
+    assert len(managed.mutations) == 1 and files(tmp_path) == []
+
+
+def test_managed_truncated_gzip_download_leaves_no_file(managed, tmp_path):
+    managed.last_run = run_at(1)
+    managed.download = Resp(200, content=GZIPPED[:-8])
+    assert issues.main() == 1
+    assert files(tmp_path) == []
+    assert "GZIP" in status(tmp_path)["error"]
+
+
+def test_managed_report_that_is_not_gzipped_is_still_downloaded(managed, tmp_path):
+    # A report made by hand before the fetcher managed it.
+    managed.last_run = run_at(1)
+    managed.download = Resp(200, content=ISSUES_CSV)
+    assert issues.main() == 0
+    assert (tmp_path / "issue-reports" / ISSUES_OUT).read_bytes() == ISSUES_CSV
+
+
+def test_manage_report_must_be_true_or_false(fake, tmp_path, monkeypatch):
+    monkeypatch.setenv("WIZ_MANAGE_REPORT", "sometimes")
+    assert issues.main() == 1
+    assert status(tmp_path)["code"] == "bad_config" and fake.queries == []
+
+
+def test_unmanaged_report_gzipped_in_wiz_is_decompressed_too(fake, tmp_path):
+    fake.download = Resp(200, content=GZIPPED)
+    assert issues.main() == 0
+    assert (tmp_path / "issue-reports" / ISSUES_OUT).read_bytes() == ISSUES_CSV
+    assert fake.mutations == []
+
+
+# --------------------------------------------------------------------------- shared client: WIN rules
+
+def client():
+    return wiz_client.WizClient(API, AUTH, "id", "s3cret", min_interval=0)
+
+
+def test_client_sends_only_its_own_report_mutations(fake):
+    c = client()
+    with pytest.raises(ValueError):
+        c.report_mutation("DeleteReport", {"reportId": "rep-1"})
+    with pytest.raises(ValueError):
+        c.graphql("x", wiz_client.REPORT_MUTATIONS["RerunReport"], {"reportId": "rep-1"})
+    assert fake.mutations == []
+    assert set(wiz_client.REPORT_MUTATIONS) == {"CreateReport", "RerunReport"}
+
+
+def test_client_retries_a_mutation_only_when_wiz_did_not_act_on_it(fake):
+    c = client()
+    fake.mutation_status = 429                             # rate limited: not executed, safe to retry
+    assert c.report_mutation("RerunReport", {"reportId": "rep-1"}) is None
+    assert len(fake.mutations) == wiz_client.MAX_RETRIES + 1
+    fake.mutations.clear()
+    fake.mutation_status = 502                             # unknown outcome: never repeated
+    assert c.report_mutation("RerunReport", {"reportId": "rep-1"}) is None
+    assert len(fake.mutations) == 1
+
+
+def test_client_mutation_is_not_repeated_after_a_dropped_connection(fake, monkeypatch):
+    c = client()
+    c.authenticate()
+    calls = {"n": 0}
+
+    def drops(url, **kwargs):
+        calls["n"] += 1
+        raise requests.exceptions.ConnectionError("reset")
+
+    monkeypatch.setattr(wiz_client.requests, "post", drops)
+    assert c.report_mutation("CreateReport", {"input": {}}) is None
+    assert calls["n"] == 1
+
+
+def test_auth_failure_shows_wiz_own_error_but_never_the_secret(fake, tmp_path, monkeypatch):
+    real = fake.post
+
+    def refused(url, data=None, json=None, headers=None, timeout=None, allow_redirects=True):
+        if url == AUTH:
+            return Resp(401, {"error": "access_denied", "error_description": "Unauthorized",
+                              "echo": "client_secret=wrong"})
+        return real(url, data=data, json=json, headers=headers, timeout=timeout, allow_redirects=allow_redirects)
+
+    monkeypatch.setattr(wiz_client.requests, "post", refused)
+    monkeypatch.setenv("WIZ_CLIENT_SECRET", "wrong")
+    assert issues.main() == 1
+    error = status(tmp_path)["error"]
+    assert "Wiz said: access_denied: Unauthorized" in error and "wrong" not in error
+
+
+def test_auth_error_field_that_reflects_the_secret_is_dropped(fake, monkeypatch):
+    monkeypatch.setattr(wiz_client.requests, "post",
+                        lambda url, **k: Resp(401, {"error": "invalid_client", "error_description": "bad s3cret"}))
+    with pytest.raises(wiz_client.WizAuthError) as e:
+        client().authenticate()
+    assert "invalid_client" in str(e.value) and "s3cret" not in str(e.value)
+
+
+def test_paginate_never_asks_for_fewer_than_the_win_minimum(fake):
+    fake.vuln_count = 250
+    fake.vuln_error_page = 2                               # page 2 fails at every size
+    c = wiz_client.WizClient(API, AUTH, "id", "s3cret", min_interval=0, page_size=25)
+    c.paginate("vulnerabilityFindings", vulns.VULNERABILITIES_QUERY, "vulnerabilityFindings",
+               {"filterBy": {}}, min_page_size=wiz_client.WIN_MIN_PAGE_SIZE)
+    assert c.api_failures                                  # the failure is kept, not hidden by a tiny page
+    sizes = {int(q_first) for q_first in fake.page_sizes}
+    assert sizes == {100}
 
 
 # --------------------------------------------------------------------------- wiz_vulnerability_findings

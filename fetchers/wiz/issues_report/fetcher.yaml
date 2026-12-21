@@ -1,9 +1,11 @@
 name: wiz_issues_report
-version: 0.4.0
+version: 0.5.0
 description: >-
   Downloads the latest run of a Wiz Issues report as Wiz's own CSV, for a
-  Paramify CONFIGURATION assessment pipeline. Read-only: the report is created
-  and scheduled once in Wiz, and this fetcher only reads its last completed run.
+  Paramify CONFIGURATION assessment pipeline. By default it is read-only: the
+  report is created and scheduled once in Wiz, and this fetcher only reads its
+  last completed run. With manage_report it creates the report itself (GZIP)
+  and reruns it at most once a week, as Wiz integration certification requires.
   Full export every run; no delta mode.
 category: wiz
 kind: issue_report
@@ -13,7 +15,7 @@ supports_targets: false
 runtime:
   type: python
   entry: fetcher.py
-  timeout: 900
+  timeout: 1800
 
 output:
   type: csv
@@ -22,7 +24,9 @@ output:
 secrets:
   - name: client_id
     env: WIZ_CLIENT_ID
-    description: Wiz service account Client ID (Custom Integration, read:reports).
+    description: >-
+      Wiz service account Client ID (Custom Integration, read:reports; with
+      manage_report also create:reports, read:issues and read:threat_issues).
   - name: client_secret
     env: WIZ_CLIENT_SECRET
     description: Wiz service account Client Secret.
@@ -55,14 +59,51 @@ config_schema:
     required: false
     env: WIZ_REPORT_ID
     description: Download this Wiz report instead of finding one by name.
+  manage_report:
+    type: string
+    required: false
+    env: WIZ_MANAGE_REPORT
+    default: "false"
+    description: >-
+      "true" to let the fetcher own the report: it creates the report when none
+      has the name (GZIP-compressed, DETAILED, every OPEN, IN_PROGRESS and
+      RESOLVED Issue) and reruns that same report, at most once every
+      full_sync_interval_days. Needs create:reports, read:issues and
+      read:threat_issues as well as read:reports. "false" (the default) never
+      writes to Wiz and reads a report you schedule there.
+  project_id:
+    type: string
+    required: false
+    env: WIZ_PROJECT_ID
+    description: >-
+      Wiz project a report created by manage_report covers. Unset or "*" = all
+      projects. Has no effect on a report that already exists.
+  full_sync_interval_days:
+    type: string
+    required: false
+    env: WIZ_FULL_SYNC_INTERVAL_DAYS
+    default: "7"
+    description: >-
+      With manage_report, the fewest days between two reruns of the report. At
+      least 7: Wiz allows an integration one full pull a week. A run inside the
+      window downloads the last completed run again.
+  report_wait_seconds:
+    type: string
+    required: false
+    env: WIZ_REPORT_WAIT_SECONDS
+    default: "1500"
+    description: >-
+      With manage_report, how long to wait for Wiz to finish generating the
+      report before giving up. The run can be repeated: it picks the same
+      report run up again.
   max_report_age_hours:
     type: string
     required: false
     env: WIZ_MAX_REPORT_AGE_HOURS
     default: "26"
     description: >-
-      Fail if the report's last completed run is older than this. The default
-      suits a report scheduled every 24 hours.
+      Without manage_report, fail if the report's last completed run is older
+      than this. The default suits a report scheduled every 24 hours.
   min_request_interval:
     type: string
     required: false

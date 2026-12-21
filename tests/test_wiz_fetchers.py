@@ -70,6 +70,8 @@ class FakeWiz:
     def __call__(self, url: str, data: Any = None, json: Any = None, headers: Any = None, timeout: Any = None,
                  allow_redirects: Any = True):
         assert allow_redirects is False, "credentials must never follow a redirect"
+        # WIN certification: every request, the token request included, names the integration.
+        assert headers["User-Agent"].startswith("WIN-Paramify-"), "Wiz requires a WIN- User-Agent on every request"
         if url == AUTH:
             self.token_calls += 1
             if self.auth_status != 200:

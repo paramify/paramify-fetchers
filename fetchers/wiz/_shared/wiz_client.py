@@ -20,10 +20,17 @@ service account) and what was not:
              public integrations (Elastic, XSOAR, Cribl) send, and each fetcher
              keeps them minimal so a wrong guess fails loudly, not silently.
 
-Read-only by construction: this client only ever sends GraphQL *queries*. It
+Read-only by construction: ``graphql()`` only ever sends GraphQL *queries*. It
 refuses to send a document that contains a mutation (see ``_assert_read_only``),
 so a fetcher bug cannot change anything in the tenant even if the service
 account were over-scoped.
+
+One narrow exception, for Wiz Integration Network (WIN) certification: an
+integration must create and rerun its own reports instead of asking the
+customer to. ``report_mutation()`` sends one of the documents in
+``REPORT_MUTATIONS`` and nothing else. The documents live in this module, so a
+fetcher can pick one by name but cannot write a mutation of its own, and no
+other object in the tenant can be changed through this client.
 
 Collection-failure convention (same as crowdstrike/_shared/falcon_client.py):
 a failed call appends to ``api_failures`` and returns None rather than raising,
@@ -73,6 +80,11 @@ KNOWN_AUTH_URLS = {
     "https://auth.gov.wiz.io/oauth/token": "commercial-govcloud",
 }
 DEFAULT_AUDIENCE = "wiz-api"
+# Wiz Integration Network (WIN) certification requires every request to carry a
+# User-Agent of the form WIN-<partner-name>-<integration-name>/<version>. Wiz
+# attributes traffic by it, and requests without the WIN- prefix may be blocked.
+# Bump the version when the Wiz queries change (a change needs recertification).
+USER_AGENT = "WIN-Paramify-Fetchers/1.0"
 
 # Wiz's gateway cuts a request at ~120 s; stay under it so the timeout is ours.
 DEFAULT_TIMEOUT = 115
@@ -90,6 +102,27 @@ BACKOFF_BASE_SECONDS = 2
 MAX_BACKOFF_SECONDS = 60
 MAX_PAGES = 2000
 MIN_PAGE_SIZE = 10
+# WIN certification: cursor pagination with a page size of at least 100. A
+# fetcher that is part of the certified integration passes this to paginate()
+# as min_page_size, so a failing page is never retried below it.
+WIN_MIN_PAGE_SIZE = 100
+
+# The only mutations this client can send (see the module docstring). Each
+# needs the create:reports scope. Neither is retried after a network or server
+# error: the client cannot know whether Wiz acted on it, and a repeated
+# CreateReport would leave a duplicate report in the customer's tenant.
+REPORT_MUTATIONS: Dict[str, str] = {
+    "CreateReport": (
+        "mutation CreateReport($input: CreateReportInput!) {\n"
+        "  createReport(input: $input) { report { id } }\n"
+        "}"
+    ),
+    "RerunReport": (
+        "mutation RerunReport($reportId: ID!) {\n"
+        "  rerunReport(input: { id: $reportId }) { report { id } }\n"
+        "}"
+    ),
+}
 
 def _is_transient(errors: List[Any]) -> bool:
     text = " ".join(str((e or {}).get("message", e)) for e in errors).lower()
@@ -315,7 +348,7 @@ class WizClient:
                     "client_secret": self._client_secret,
                     "audience": self.audience,
                 },
-                headers={"Content-Type": "application/x-www-form-urlencoded"},
+                headers={"Content-Type": "application/x-www-form-urlencoded", "User-Agent": USER_AGENT},
                 timeout=30,
                 # A redirect would re-send the form body, secret included, to
                 # whatever host the Location header names.
@@ -325,9 +358,9 @@ class WizClient:
             raise WizAuthError(f"token request to {self.auth_url} failed: {type(e).__name__}") from e
 
         if response.status_code != 200:
-            # Never echo the body verbatim: some IdPs reflect the request.
             raise WizAuthError(
-                f"token request to {self.auth_url} returned HTTP {response.status_code}; "
+                f"token request to {self.auth_url} returned HTTP {response.status_code}"
+                f"{self._auth_error_detail(response)}; "
                 "check WIZ_CLIENT_ID / WIZ_CLIENT_SECRET and that WIZ_AUTH_URL matches the tenant"
             )
         try:
@@ -351,6 +384,32 @@ class WizClient:
         self._token_expires_at = time.monotonic() + max(expires_in - 60, 30)
         logger.info("Authenticated to %s (token valid %ss)", self.auth_url, expires_in)
 
+    def _auth_error_detail(self, response: Any) -> str:
+        """
+        Wiz's own words for a refused token request, e.g. `` (Wiz said:
+        access_denied: Unauthorized)``. WIN certification asks that the error
+        Wiz returned is shown to the person setting the integration up.
+
+        Only the two standard OAuth2 error fields are read, never the body
+        verbatim: some identity providers reflect the request, and the request
+        holds the client secret. A value that contains the secret is dropped.
+        """
+        try:
+            payload = response.json()
+        except ValueError:
+            return ""
+        if not isinstance(payload, dict):
+            return ""
+        parts = []
+        for key in ("error", "error_description"):
+            value = payload.get(key)
+            if not isinstance(value, str):
+                continue
+            text = " ".join("".join(c for c in value if c.isprintable()).split())[:200]
+            if text and self._client_secret not in text:
+                parts.append(text)
+        return f" (Wiz said: {': '.join(parts)})" if parts else ""
+
     def _headers(self) -> Dict[str, str]:
         if self._token is None or time.monotonic() >= self._token_expires_at:
             self.authenticate()
@@ -358,6 +417,7 @@ class WizClient:
             "Authorization": f"Bearer {self._token}",
             "Content-Type": "application/json",
             "Accept": "application/json",
+            "User-Agent": USER_AGENT,
         }
 
     # --- requests ---------------------------------------------------------
@@ -400,6 +460,27 @@ class WizClient:
         failure this category guards against hardest.
         """
         self._assert_read_only(query)
+        return self._execute(operation, query, variables)
+
+    def report_mutation(self, name: str, variables: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        """
+        Send one of ``REPORT_MUTATIONS`` by name. Returns ``data`` or None after
+        recording the failure, like ``graphql()``. Sent once: see the note on
+        ``REPORT_MUTATIONS`` for why a failed one is not retried.
+        """
+        document = REPORT_MUTATIONS.get(name)
+        if document is None:
+            raise ValueError(f"wiz_client sends only these mutations: {', '.join(sorted(REPORT_MUTATIONS))}")
+        return self._execute(name, document, variables, idempotent=False)
+
+    def _execute(self, operation: str, query: str, variables: Optional[Dict[str, Any]] = None,
+                 idempotent: bool = True) -> Optional[Dict[str, Any]]:
+        """
+        The request loop behind ``graphql()`` and ``report_mutation()``.
+
+        ``idempotent=False`` (a mutation) is retried only when Wiz certainly did
+        not act on it: a 429, or a 401 answered with a fresh token.
+        """
         body = {"query": query, "variables": variables or {}}
         last_response: Any = None
         last_error: Optional[str] = None
@@ -420,7 +501,7 @@ class WizClient:
             except requests.exceptions.RequestException as e:
                 # Only the type: some requests errors quote the headers, and so the token.
                 last_error, last_response = type(e).__name__, None
-                if attempt < MAX_RETRIES:
+                if idempotent and attempt < MAX_RETRIES:
                     time.sleep(self._retry_delay(None, attempt))
                     continue
                 break
@@ -431,7 +512,8 @@ class WizClient:
                 self._token = None
                 continue
 
-            if response.status_code in RETRY_STATUS and attempt < MAX_RETRIES:
+            if (response.status_code in RETRY_STATUS and attempt < MAX_RETRIES
+                    and (idempotent or response.status_code == 429)):
                 delay = self._retry_delay(response, attempt)
                 logger.warning("%s returned HTTP %s; retrying in %.1fs", operation, response.status_code, delay)
                 time.sleep(delay)
@@ -452,7 +534,8 @@ class WizClient:
                 break
 
             errors = payload.get("errors") or []
-            if errors and payload.get("data") is None and attempt < MAX_RETRIES and _is_transient(errors):
+            if (errors and payload.get("data") is None and idempotent and attempt < MAX_RETRIES
+                    and _is_transient(errors)):
                 # Wiz answers some overloaded queries with HTTP 200 and
                 # "an internal error has occurred". It is usually transient.
                 delay = self._retry_delay(None, attempt)
@@ -493,6 +576,7 @@ class WizClient:
         variables: Optional[Dict[str, Any]] = None,
         max_records: Optional[int] = None,
         fallback_queries: Optional[List[str]] = None,
+        min_page_size: int = MIN_PAGE_SIZE,
     ) -> List[Dict[str, Any]]:
         """
         Walk a Relay connection (``first``/``after`` + ``pageInfo``) and return
@@ -509,12 +593,18 @@ class WizClient:
         page goes back to the full query. Pages served by a fallback are
         counted in ``fallback_pages`` so the evidence can say which rows are
         missing detail.
+
+        ``min_page_size`` is the smallest page ever requested: the starting
+        size is raised to it, and a failing page is not retried below it. The
+        fetchers in the WIN-certified integration pass ``WIN_MIN_PAGE_SIZE``.
         """
         nodes: List[Dict[str, Any]] = []
         after: Optional[str] = None
         seen: set = set()
 
-        size = self.page_size
+        floor = max(1, min_page_size)
+        full_size = max(self.page_size, floor)
+        size = full_size
         for _ in range(MAX_PAGES):
             page_vars = dict(variables or {})
             page_vars["first"] = size
@@ -526,9 +616,9 @@ class WizClient:
                 # and succeed at a smaller one. Halve and retry the same cursor
                 # before giving up; the failure is only kept if even the
                 # smallest page fails.
-                if size > MIN_PAGE_SIZE and len(self.api_failures) > failures_before:
+                if size > floor and len(self.api_failures) > failures_before:
                     del self.api_failures[failures_before:]
-                    size = max(MIN_PAGE_SIZE, size // 2)
+                    size = max(floor, size // 2)
                     logger.warning("%s failed; retrying the same page with first=%d", operation, size)
                     continue
                 for fallback in fallback_queries or []:
@@ -544,7 +634,7 @@ class WizClient:
                     del self.api_failures[fb_before:]  # keep only the full query's failure
                 if data is None:
                     return nodes
-                size = self.page_size
+                size = full_size
             conn = data.get(root)
             if not isinstance(conn, dict):
                 # A null root is Wiz declining to answer, not an empty connection.

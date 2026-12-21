@@ -34,6 +34,17 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **Wiz: first steps toward Wiz Integration Network (WIN) certification.** Every request from the shared Wiz
+  client now carries `User-Agent: WIN-Paramify-Fetchers/1.0`, the token request included. `wiz_issues_report` 0.5.0
+  adds `manage_report`: the fetcher creates its own Issues report (GZIP) and reruns that same report, at most once
+  every `full_sync_interval_days` (7 or more), instead of reading one a person scheduled in Wiz. It is off by
+  default, so nothing changes for an existing manifest; with it on, the service account also needs
+  `create:reports`, `read:issues` and `read:threat_issues`. The client can send exactly two mutations, CreateReport
+  and RerunReport, each once: neither is repeated after a network or server error. A GZIP report download is
+  decompressed in either mode. `wiz_issues_report`, `wiz_vulnerability_findings` and `wiz_inventory` no longer
+  retry a failing page below 100 records, and a refused token request quotes Wiz's own `error` and
+  `error_description`. The lookup of a report by name now uses the documented ReportsTable query and pages it.
+
 - **`k8s_kubectl_security` 0.2.0 reads the security settings of the whole pod.** The new `podSecurity` field holds, for
   each cluster, every pod's `securityContext`, `hostNetwork`, `hostPID`, `hostIPC` and `automountServiceAccountToken`.
   It lists containers, init containers and ephemeral containers with their own `securityContext`. Each one has an

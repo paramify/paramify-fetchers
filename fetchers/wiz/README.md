@@ -5,8 +5,10 @@ Government): eleven evidence fetchers, below, one inventory for a Paramify
 inventory pipeline (see [Inventory](#inventory)), and three issue reports that
 send findings to a Paramify assessment (see [Issue reports](#issue-reports)).
 All fifteen share one GraphQL client (`_shared/wiz_client.py`) and one pair of
-secrets. None of them writes to Wiz: the client refuses to send a GraphQL
-mutation.
+secrets. None of them writes to Wiz by default: the client refuses to send a
+GraphQL mutation. The one exception is opt-in: `wiz_issues_report` with
+`manage_report` creates and reruns its own report, through the only two
+mutations the client holds (see [Wiz integration certification](#wiz-integration-certification)).
 
 | Fetcher | Evidence | Wiz scopes |
 |---|---|---|
@@ -60,15 +62,36 @@ config and the `close_cycle` warning are in
 | Fetcher | Assessment type | What it sends | Wiz scopes |
 |---|---|---|---|
 | [`wiz_stig_compliance_report`](stig_compliance_report/README.md) | CONFIGURATION | STIG control pass/fail per rule and resource, for one enabled framework | `read:security_frameworks`, `read:cloud_configuration`, `read:host_configuration` |
-| `wiz_issues_report` | CONFIGURATION | The last completed run of a Wiz Issues report, as Wiz's own CSV. The report is created and scheduled once in Wiz; the fetcher only downloads it | `read:reports` |
+| `wiz_issues_report` | CONFIGURATION | The last completed run of a Wiz Issues report, as Wiz's own CSV. By default the report is created and scheduled once in Wiz and the fetcher only downloads it. With `manage_report` the fetcher creates the report and reruns it at most weekly | `read:reports`; with `manage_report` also `create:reports`, `read:issues`, `read:threat_issues` |
 | [`wiz_vulnerability_findings`](vulnerability_findings/README.md) | VULNERABILITY | Every vulnerability finding, in the legacy Paramify column layout, plus SLA columns (internet reachability, CISA SSVC, exploitability) | `read:vulnerabilities` |
 
 ## Service account
 
 Wiz > Settings > Access Management > Service Accounts > Add Service Account,
 type **Custom Integration (GraphQL API)**, all projects, `read:` scopes only
-(the table above). Never grant `create:`, `update:`, `write:`, `delete:`,
-`admin:` or `read:all` to a fetcher account.
+(the table above). Never grant `update:`, `write:`, `delete:`, `admin:` or
+`read:all` to a fetcher account, and grant `create:reports` only to run
+`wiz_issues_report` with `manage_report`.
+
+## Wiz integration certification
+
+Wiz certifies an integration from the API traffic of its service account
+([certification process](https://docs.wiz.io/dev/certification-process),
+[sync requirements](https://docs.wiz.io/dev/limitations#sync-requirements-per-api)).
+What the category does about each rule:
+
+| Wiz rule | Here |
+|---|---|
+| A `User-Agent` of the form `WIN-<partner>-<integration>/<version>` on every request | `USER_AGENT` in `_shared/wiz_client.py`, sent on the token request and every GraphQL call |
+| Cursor pagination, at least 100 a page | `wiz_issues_report`, `wiz_vulnerability_findings` and `wiz_inventory` pass `WIN_MIN_PAGE_SIZE`, so a failing page is never retried below 100 |
+| The integration owns its reports: create once, then rerun; GZIP | `wiz_issues_report` with `manage_report` (`_shared/wiz_reports.py`) |
+| A full pull at most weekly | `full_sync_interval_days` cannot be set below 7; a run inside the window reuses the last completed run |
+| Show the error Wiz returned | A refused token request quotes Wiz's `error` and `error_description`; GraphQL errors are quoted in the failure reason |
+
+Not done yet, and needed before a certification run: an incremental (delta)
+sync for all three, the first sync of `wiz_vulnerability_findings` and
+`wiz_inventory` through a Wiz report, and a check of every selected field
+against the WIN API reference.
 
 ## Environment variables
 

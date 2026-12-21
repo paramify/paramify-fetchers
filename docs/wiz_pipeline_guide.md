@@ -20,7 +20,10 @@ all projects, `read:` scopes only
 never write to Wiz, so two things are yours to make:
 
 - an **Issues** report named `Paramify-Wiz-Issues`, covering the projects and
-  statuses to assess, on a schedule (daily, say), run once;
+  statuses to assess, on a schedule (daily, say), run once. Or let the fetcher
+  own the report: set `manage_report: "true"` on `wiz_issues_report` and add the
+  `create:reports`, `read:issues` and `read:threat_issues` scopes. It then
+  creates the report and reruns it at most once a week;
 - the STIG framework, enabled under **Policies → Frameworks**.
 
 ## 2. Build the manifest
@@ -138,7 +141,8 @@ close it ([pipelines guide, step 5](pipelines_guide.md#5-watch-jobs-and-close-cy
 |---|---|
 | A fetcher shows `[FAIL] exit=1` | Its reason is the `error` in the run's `issue-reports/_issue_reports.json`. Match it below. |
 | `auth_failed` | Check the service account's ID and secret, and set `auth_url` if your Wiz is commercial. |
-| `not_authorized` | The service account lacks that fetcher's scope ([scopes](../fetchers/wiz/README.md#issue-reports)). If `wiz_issues_report` still fails, also grant `read:issues`. |
+| `not_authorized` | The service account lacks that fetcher's scope ([scopes](../fetchers/wiz/README.md#issue-reports)). If `wiz_issues_report` still fails, also grant `read:issues`. With `manage_report`, it needs `create:reports`, `read:issues` and `read:threat_issues` too. |
+| `did not finish within … seconds` | Wiz is still generating the report. Run again to download it, or raise `report_wait_seconds`. |
 | `no Wiz report is named …`, or two are | Create or rename the report in Wiz, or set `report_id`. |
 | `… hours old (limit 26 …)` | The report's schedule lapsed. Fix it in Wiz, or raise `max_report_age_hours`. |
 | `… not COMPLETED` | The report's last run hasn't finished. Run again once it has. |
