@@ -253,9 +253,11 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Changed
 
-- **`servicenow_cases` 0.3.0 asks the cases endpoint for at most 100 cases (`limit=100`).** It makes one request and
-  does not page, so where the endpoint applies `limit`, cases after the first 100 are not in the evidence and the run
-  still succeeds.
+- **`servicenow_cases` 0.3.0 asks the cases endpoint for at most 100 cases (`limit=100`), and fails when 100 or more
+  come back.** It makes one request and does not page, so a list of 100 may be cut off. The run then exits 1 with
+  `partial_failure` and writes no evidence file. Set `last_run` (`SERVICENOW_CASES_LAST_RUN`) to a more recent time to
+  return fewer cases. If the endpoint pages with `limit` and `offset`, use a `servicenow_scripted_rest` target named
+  `cases` with `page_size` and `records_path` instead. A response that holds no list fails with `bad_config`.
 
 - **`aws_client_vpn_endpoints` 0.2.0 summarizes the destinations each endpoint opens, and maps to KSI-CNA-RNT.**
   The endpoints move from `results` to `results.client_vpn_endpoints`, next to a new `results.summary`: endpoints and

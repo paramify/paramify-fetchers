@@ -36,6 +36,8 @@ config_schema:
       Watermark timestamp (YYYY-MM-DD HH:MM:SS). When set, only cases modified
       since this time are returned. Omit for a full pull — the fetcher persists
       no watermark of its own, so an incremental pull yields partial evidence.
+      A run that gets 100 or more cases fails, because the list may be cut off;
+      a more recent time returns fewer.
 
 evidence_set:
   reference_id: EVD-SERVICENOW-CASES
@@ -44,3 +46,5 @@ evidence_set:
     Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/servicenow/cases/fetcher.py. Calls GET on the cases endpoint of a
     ServiceNow Scripted REST API with basic auth and writes the JSON
     response. An optional last_run watermark is sent as sysparm_last_run.
+    The request asks for at most 100 cases (limit=100). When 100 or more come
+    back, the list may be cut off, so the run fails and writes no evidence.
