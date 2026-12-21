@@ -190,6 +190,12 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Changed
 
+- **`aws_client_vpn_endpoints` 0.2.0 summarizes the destinations each endpoint opens, and maps to KSI-CNA-RNT.**
+  The endpoints move from `results` to `results.client_vpn_endpoints`, next to a new `results.summary`: endpoints and
+  split-tunnel endpoints, authorization rules and routes, rules and routes to any destination (`0.0.0.0/0` or `::/0`),
+  rules that authorize every group, endpoints with no authorization rules, and endpoints with a list that could not be
+  read. A count over an unread list is null, not 0; rules and routes count in every status. This replaces the
+  separate `aws_client_vpn_destination_cidr_segmentation` fetcher proposed in #691, which made the same calls.
 - **`aws_transit_gateway_routes` 0.2.0 records which route table each attachment is on.** Each gateway now lists its
   attachments (`describe-transit-gateway-attachments`): the account and resource behind each (the VPC ID for a VPC
   attachment), its Name tag and its associated route table. Each route table now has its Name tag and the attachments
