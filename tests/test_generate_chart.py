@@ -73,3 +73,13 @@ def test_validator_chart_render_is_stable_and_labelled(gc):
     assert "VALIDATOR COVERAGE OVER TIME" in first
     assert ">526</tspan>" in first and "validators" in first
     assert "Validators rise from 2 to 526" in first
+
+
+def test_chart_workflow_publishes_only_from_main():
+    # A manual run from another branch would walk that branch's history and
+    # replace the README's charts with unmerged numbers.
+    yaml = pytest.importorskip("yaml")
+    workflow = yaml.safe_load((ROOT / ".github" / "workflows" / "coverage-chart.yml").read_text())
+    job = workflow["jobs"]["chart"]
+    assert job.get("if") == "github.ref == 'refs/heads/main'"
+    assert workflow["concurrency"]["group"] == "coverage-chart"

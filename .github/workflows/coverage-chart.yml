@@ -24,8 +24,9 @@ on:
       - ".github/workflows/coverage-chart.yml"
   workflow_dispatch:
 
+# One group for every run: they all write the same charts branch.
 concurrency:
-  group: coverage-chart-${{ github.ref }}
+  group: coverage-chart
   cancel-in-progress: true
 
 # Read-only by default. Only the chart job below gets write access, because it
@@ -37,6 +38,9 @@ permissions:
 jobs:
   chart:
     name: regenerate (git history -> SVG)
+    # Charts show main only. A manual run from another branch would walk that
+    # branch's history and publish unmerged numbers to the README.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
