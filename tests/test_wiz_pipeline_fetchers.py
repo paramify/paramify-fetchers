@@ -43,6 +43,7 @@ def load(path: Path, name: str):
 issues = load(WIZ / "issues_report" / "fetcher.py", "wiz_issues_report_under_test")
 vulns = load(WIZ / "vulnerability_findings" / "fetcher.py", "wiz_vuln_findings_under_test")
 wiz_client = sys.modules["wiz_client"]
+wiz_reports = sys.modules["wiz_reports"]
 
 
 class Resp:
@@ -526,6 +527,17 @@ def test_managed_report_that_is_not_gzipped_is_still_downloaded(managed, tmp_pat
     managed.download = Resp(200, content=ISSUES_CSV)
     assert issues.main() == 0
     assert (tmp_path / "issue-reports" / ISSUES_OUT).read_bytes() == ISSUES_CSV
+
+
+@pytest.mark.parametrize("content", [GZIPPED, ISSUES_CSV], ids=["gzipped", "plain"])
+def test_managed_report_larger_than_the_cap_leaves_no_file(managed, tmp_path, monkeypatch, content):
+    # The cap holds before and after decompression, so neither form fills the disk.
+    monkeypatch.setattr(wiz_reports, "MAX_REPORT_BYTES", len(ISSUES_CSV) - 1)
+    managed.last_run = run_at(1)
+    managed.download = Resp(200, content=content)
+    assert issues.main() == 1
+    assert files(tmp_path) == []
+    assert "larger than" in status(tmp_path)["error"]
 
 
 def test_manage_report_must_be_true_or_false(fake, tmp_path, monkeypatch):

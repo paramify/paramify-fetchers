@@ -33,7 +33,6 @@ from __future__ import annotations
 
 import gzip
 import logging
-import shutil
 import time
 import zlib
 from datetime import datetime, timedelta, timezone
@@ -52,6 +51,10 @@ MIN_FULL_SYNC_DAYS = 7
 DEFAULT_WAIT_SECONDS = 1500
 POLL_SECONDS = 20
 DOWNLOAD_TIMEOUT = (10, 120)
+# Largest report file the fetcher writes, before or after GZIP decompression.
+# Wiz caps an incremental Issues report at 500,000 rows, well under this; a
+# larger file is refused rather than allowed to fill the disk.
+MAX_REPORT_BYTES = 4 * 1024 ** 3
 _GZIP_MAGIC = b"\x1f\x8b"
 
 # A run in one of these states will finish by itself; one in RERUN_STATES will not.
@@ -236,7 +239,12 @@ def check_download_url(url: str) -> None:
 def _gunzip(src: Path, dest: Path) -> None:
     try:
         with gzip.open(src, "rb") as zipped, dest.open("wb") as out:
-            shutil.copyfileobj(zipped, out, 1024 * 1024)
+            written = 0
+            while chunk := zipped.read(1024 * 1024):
+                written += len(chunk)
+                if written > MAX_REPORT_BYTES:
+                    raise ReportError(f"the report is larger than {MAX_REPORT_BYTES} bytes once decompressed")
+                out.write(chunk)
     except (OSError, EOFError, zlib.error) as e:
         # gzip.BadGzipFile is an OSError. Only the type: no path or URL in the message.
         raise ReportError(f"the report download is not a complete GZIP file ({type(e).__name__})") from e
@@ -261,8 +269,12 @@ def download_report(url: str, dest: Path) -> Tuple[int, bool]:
             if r.status_code != 200:
                 raise ReportError(f"report download failed (HTTP {r.status_code})")
             with part.open("wb") as fh:
+                written = 0
                 for chunk in r.iter_content(chunk_size=1024 * 1024):
                     if chunk:
+                        written += len(chunk)
+                        if written > MAX_REPORT_BYTES:
+                            raise ReportError(f"the report download is larger than {MAX_REPORT_BYTES} bytes")
                         fh.write(chunk)
         with part.open("rb") as fh:
             zipped = fh.read(2) == _GZIP_MAGIC

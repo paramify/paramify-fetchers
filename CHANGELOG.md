@@ -44,6 +44,7 @@ schemas and the `paramify` CLI — not the internal code.
   decompressed in either mode. `wiz_issues_report`, `wiz_vulnerability_findings` and `wiz_inventory` no longer
   retry a failing page below 100 records, and a refused token request quotes Wiz's own `error` and
   `error_description`. The lookup of a report by name now uses the documented ReportsTable query and pages it.
+  A report download larger than 4 GiB, before or after decompression, fails the run instead of filling the disk.
 
 - **`k8s_kubectl_security` 0.2.0 reads the security settings of the whole pod.** The new `podSecurity` field holds, for
   each cluster, every pod's `securityContext`, `hostNetwork`, `hostPID`, `hostIPC` and `automountServiceAccountToken`.

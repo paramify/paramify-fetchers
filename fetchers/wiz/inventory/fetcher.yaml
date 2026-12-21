@@ -58,7 +58,7 @@ config_schema:
     required: false
     env: WIZ_PAGE_SIZE
     default: 100
-    description: Records per GraphQL page (max 500).
+    description: Records per GraphQL page, 100 to 500. A smaller value is read as 100.
   max_records:
     type: integer
     required: false
