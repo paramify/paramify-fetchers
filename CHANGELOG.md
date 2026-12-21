@@ -34,6 +34,17 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **36 community validators on 17 Azure and Checkov evidence sets.** Each validator reads one or two counts from
+  the top level of the evidence `summary`, so the same key under `results` cannot satisfy it, and key order does
+  not matter. Each one fails when its field is null or absent. The checks that count "every X" also fail when
+  nothing is in scope, except the scale-set Trusted Launch check. The sets that had no validator before are Bastion
+  (`EVD-AZURE-BASTION-CONFIGURATION`), resource PIM (`EVD-AZURE-PIM-ACTIVATIONS`), Azure Firewall
+  (`EVD-AZURE-FIREWALL-CONFIGURATION`), MySQL (`EVD-AZURE-MYSQL-CONFIG`), managed disks (`EVD-AZURE-DISK-ENC`), VM
+  hardening (`EVD-AZURE-VM-HARDENING`) and Checkov Terraform (`EVD-CHECKOV-TERRAFORM`). These seven sets now also
+  list `collection_succeeded`. The other validators add checks that the existing validators on AKS, Defender for
+  Cloud vulnerabilities and plans, Entra (dormant users, authentication methods, groups, legacy authentication),
+  Key Vault rotation, Policy exemptions and Sentinel analytics rules do not make. The set-level PASS cases on those
+  sets now carry compliant values for the new fields.
 - **`k8s_kubectl_security` 0.2.0 reads the security settings of the whole pod.** The new `podSecurity` field holds, for
   each cluster, every pod's `securityContext`, `hostNetwork`, `hostPID`, `hostIPC` and `automountServiceAccountToken`.
   It lists containers, init containers and ephemeral containers with their own `securityContext`. Each one has an

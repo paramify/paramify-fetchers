@@ -1,0 +1,26 @@
+key: entra_smart_lockout_at_most_3_attempts
+name: 'Entra: Smart Lockout After 3 Failed Attempts or Fewer'
+type: AUTOMATED
+role: configuration
+source: community
+statement: >
+  Entra smart lockout locks an account after 1, 2 or 3 failed sign-in attempts, and the value comes
+  from a configured password rule directory setting rather than the default template
+  (password_settings_source is directory_setting). Fails when the threshold is above 3, null or
+  absent. Does not check whether the collection run succeeded.
+
+# Reads only the top level of the evidence summary object: each field is found by a
+# lookahead that skips strings and one level of nested objects, so the same key under
+# results, or a different key order, cannot be read by mistake.
+regex: '"summary":\s*\{(?=(?:[^{}"]|"(?:\\.|[^"\\])*"|\{(?:[^{}"]|"(?:\\.|[^"\\])*")*\})*?"lockout_threshold":\s*(?<lockout_threshold>1|2|3)(?=\s*[,}]))(?=(?:[^{}"]|"(?:\\.|[^"\\])*"|\{(?:[^{}"]|"(?:\\.|[^"\\])*")*\})*?"password_settings_source":\s*"(?<password_settings_source>[a-z_]+)"(?=\s*[,}]))'
+rules_summary: MATCH_COUNT EQUALS 1; MATCH_GROUP[2] EQUALS directory_setting
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "1" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 2 }   # password_settings_source
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "directory_setting" }
+
+evidence_sets:
+  - EVD-AZURE-ENTRA-AUTH-METHODS-POLICY
