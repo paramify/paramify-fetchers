@@ -54,3 +54,7 @@ highlights:
     detail: Needs Tenable VM API keys. Uses the FedRAMP URL unless you set api_base_url
     try: paramify describe tenable_vuln_export
     fetchers: [tenable_vuln_export]
+  - tag: fetcher
+    title: servicenow_cases fails when 100 or more cases come back
+    detail: The list may be cut off. Set a more recent SERVICENOW_CASES_LAST_RUN to return fewer
+    fetchers: [servicenow_cases]
