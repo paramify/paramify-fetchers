@@ -6,6 +6,9 @@
 #   - pod security contexts
 #   - validating webhook configurations
 #   - network policies
+#   - podSecurity: the settings of every pod and of its containers, init
+#     containers and ephemeral containers, with the value each container
+#     inherits from the pod
 # Counts least-privilege settings for every container of every pod, per
 # cluster and across all clusters.
 #
@@ -32,6 +35,10 @@ OUTPUT_JSON="$OUTPUT_DIR/k8s_kubectl_security.json"
 _WORK="$(mktemp -d -t k8s_kubectl_security.XXXXXX)"
 _CLUSTERS_NDJSON="$_WORK/clusters.ndjson"   # one result object per cluster read
 : > "$_CLUSTERS_NDJSON"
+_PODSEC_NDJSON="$_WORK/podsecurity.ndjson" # one podSecurity entry per cluster whose pods were read
+: > "$_PODSEC_NDJSON"
+_ALL_CLUSTERS="$_WORK/all_clusters.json"   # the cluster list; null until it is read
+echo null > "$_ALL_CLUSTERS"
 
 log_info() { printf '%s INFO k8s_kubectl_security %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
 
@@ -77,6 +84,53 @@ read -r -d '' CLUSTER_JQ <<'JQ'
     } }
 JQ
 
+# One cluster's podSecurity entry from `kubectl get pods -o json`. It keeps
+# only the named fields, so environment variables, commands and arguments
+# (which can hold secrets) never reach the evidence. An effective value is the
+# container's value, else the pod's value, else null; `//` would treat false
+# as unset, so first_set compares with null.
+read -r -d '' POD_SECURITY_JQ <<'JQ'
+def first_set($a; $b): if $a != null then $a else $b end;
+def container($pod; $type):
+  (.securityContext // {}) as $own
+  | { name, type: $type, image,
+      effective: {
+        runAsNonRoot: first_set($own.runAsNonRoot; $pod.runAsNonRoot),
+        runAsUser: first_set($own.runAsUser; $pod.runAsUser),
+        seccompProfile: first_set($own.seccompProfile; $pod.seccompProfile) },
+      securityContext: {
+        runAsNonRoot: $own.runAsNonRoot,
+        runAsUser: $own.runAsUser,
+        runAsGroup: $own.runAsGroup,
+        seccompProfile: $own.seccompProfile,
+        privileged: $own.privileged,
+        allowPrivilegeEscalation: $own.allowPrivilegeEscalation,
+        readOnlyRootFilesystem: $own.readOnlyRootFilesystem,
+        capabilities: { add: $own.capabilities.add, drop: $own.capabilities.drop } } };
+if (.items | type) != "array" then error("the pod list has no items") else . end
+| { clusterName: $name,
+    pods: [ .items[]
+      | (.spec.securityContext // {}) as $pod
+      | { namespace: .metadata.namespace,
+          name: .metadata.name,
+          phase: .status.phase,
+          hostNetwork: .spec.hostNetwork,
+          hostPID: .spec.hostPID,
+          hostIPC: .spec.hostIPC,
+          automountServiceAccountToken: .spec.automountServiceAccountToken,
+          securityContext: {
+            runAsNonRoot: $pod.runAsNonRoot,
+            runAsUser: $pod.runAsUser,
+            runAsGroup: $pod.runAsGroup,
+            fsGroup: $pod.fsGroup,
+            supplementalGroups: $pod.supplementalGroups,
+            seccompProfile: $pod.seccompProfile },
+          containers: (
+            [(.spec.containers // [])[] | container($pod; "container")]
+            + [(.spec.initContainers // [])[] | container($pod; "initContainer")]
+            + [(.spec.ephemeralContainers // [])[] | container($pod; "ephemeralContainer")]) } ] }
+JQ
+
 # The evidence file: every cluster read, and a summary that adds their counts.
 # Ids in the summary lists gain the cluster: cluster/namespace/pod/container.
 read -r -d '' OUTPUT_JQ <<'JQ'
@@ -89,6 +143,9 @@ read -r -d '' OUTPUT_JQ <<'JQ'
     with_entries(.key as $k | .value += $s[$k]))) as $total
 | { metadata: { region: $region, profile: $profile, datetime: $datetime },
     results: $clusters,
+    podSecurity: (if $all[0] == null then null else
+      [$all[0][] as $n | { clusterName: $n,
+        pods: (first($podsec[] | select(.clusterName == $n) | .pods) // null) }] end),
     summary: {
       least_privilege_summary: $total,
       formatted_summary: (
@@ -109,6 +166,7 @@ DATETIME="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
 
 write_output() {
     jq -n --slurpfile clusters "$_CLUSTERS_NDJSON" \
+        --slurpfile podsec "$_PODSEC_NDJSON" --slurpfile all "$_ALL_CLUSTERS" \
         --arg region "$REGION" --arg profile "$PROFILE" --arg datetime "$DATETIME" \
         "$OUTPUT_JQ" > "$_WORK/output.json" && mv "$_WORK/output.json" "$OUTPUT_JSON"
 }
@@ -121,6 +179,9 @@ if ! clusters=$(eks_list_clusters); then
     eks_report_failure "Failed to list EKS clusters" ""
     exit 1
 fi
+# From here on, a cluster that is not read shows `pods: null` in podSecurity.
+echo "$clusters" | jq -c 'if type == "array" then . else null end' > "$_ALL_CLUSTERS" 2>/dev/null \
+    || echo null > "$_ALL_CLUSTERS"
 
 any_cluster_successful=false
 error_occurred=false
@@ -140,6 +201,15 @@ while read -r cluster_name; do
         error_occurred=true
         continue
     fi
+
+    # An empty or malformed reply is a failure, not "no pods".
+    if ! jq -c --arg name "$cluster_name" "$POD_SECURITY_JQ" "$_WORK/pods.json" > "$_WORK/podsecurity.part" 2>/dev/null \
+            || [ ! -s "$_WORK/podsecurity.part" ]; then
+        eks_record_failure "$cluster_name" "pod security settings" "kubectl returned no readable pod list"
+        error_occurred=true
+        continue
+    fi
+    cat "$_WORK/podsecurity.part" >> "$_PODSEC_NDJSON"
 
     if ! kubectl get validatingwebhookconfigurations -A -o yaml > "$_WORK/webhooks.yaml" 2>/dev/null; then
         eks_record_failure "$cluster_name" "kubectl get validatingwebhookconfigurations" "$(eks_last_kubectl_error)"
