@@ -34,6 +34,15 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`aws_cloudwatch_detections` 0.1.0: the detections on the CloudTrail log groups, and where their alerts go.**
+  For each CloudWatch Logs log group that a CloudTrail trail delivers to (`EVD-AWS-CLOUDWATCH-DETECTIONS`), the
+  metric filters with their patterns and metrics, the metric and composite alarms on those metrics with their state,
+  threshold and actions (`AlarmActions`, `OKActions`, `InsufficientDataActions`), and the anomaly detectors on the
+  log group with their status and evaluation frequency. Filters with no alarm are listed in
+  `metric_filters_without_alarm`. A trail with no CloudWatch Logs log group is recorded, not failed. The
+  `extra_log_groups` setting (`CLOUDWATCH_DETECTIONS_EXTRA_LOG_GROUPS`) adds more log groups. Each log group, its
+  alarms and its anomaly detectors are read in the log group's own region, so one file per profile covers the
+  account. A list whose call failed reads null and the run exits 1. Maps to KSI-IAM-SUS.
 - **`aws_client_vpn_endpoints` 0.1.0: Client VPN associations, authorization rules and routes.** One record per
   Client VPN endpoint in the region (`EVD-AWS-CLIENT-VPN`) with its split-tunnel setting, client CIDR, authentication
   options and connection logging, the VPC and subnets it is associated with, the authorization rules that grant

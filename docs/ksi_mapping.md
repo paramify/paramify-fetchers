@@ -252,7 +252,7 @@ python tools/gen_ksi_mapping.py
 
 *Controls:* `ac-2`, `ac-2.1`, `ac-2.3`, `ac-2.13`, `ac-7`, `ps-4`, `ps-8`
 
-*11 fetchers:* [`azure_entra_conditional_access_policies`](../fetchers/azure/entra_conditional_access_policies), [`azure_entra_risky_users`](../fetchers/azure/entra_risky_users), [`azure_entra_sign_ins`](../fetchers/azure/entra_sign_ins), [`azure_sentinel_automation_rules`](../fetchers/azure/sentinel_automation_rules), [`azure_sentinel_incidents`](../fetchers/azure/sentinel_incidents), [`azure_sentinel_playbooks`](../fetchers/azure/sentinel_playbooks), [`github_audit_log`](../fetchers/github/audit_log), [`keycloak_admin_events`](../fetchers/keycloak/admin_events), [`keycloak_realm_security`](../fetchers/keycloak/realm_security), [`okta_suspicious_activity_management`](../fetchers/okta/suspicious_activity_management), [`wiz_threat_detections`](../fetchers/wiz/threat_detections)
+*12 fetchers:* [`aws_cloudwatch_detections`](../fetchers/aws/cloudwatch_detections), [`azure_entra_conditional_access_policies`](../fetchers/azure/entra_conditional_access_policies), [`azure_entra_risky_users`](../fetchers/azure/entra_risky_users), [`azure_entra_sign_ins`](../fetchers/azure/entra_sign_ins), [`azure_sentinel_automation_rules`](../fetchers/azure/sentinel_automation_rules), [`azure_sentinel_incidents`](../fetchers/azure/sentinel_incidents), [`azure_sentinel_playbooks`](../fetchers/azure/sentinel_playbooks), [`github_audit_log`](../fetchers/github/audit_log), [`keycloak_admin_events`](../fetchers/keycloak/admin_events), [`keycloak_realm_security`](../fetchers/keycloak/realm_security), [`okta_suspicious_activity_management`](../fetchers/okta/suspicious_activity_management), [`wiz_threat_detections`](../fetchers/wiz/threat_detections)
 
 ### CMT — Change Management  (3/3)
 
@@ -418,7 +418,7 @@ python tools/gen_ksi_mapping.py
 
 ## By fetcher
 
-374 of 408 fetchers carry a mapping.
+375 of 409 fetchers carry a mapping.
 
 ### alertmanager  (1)
 
@@ -426,7 +426,7 @@ python tools/gen_ksi_mapping.py
 |---|---|
 | [`alertmanager_alert_delivery`](../fetchers/alertmanager/alert_delivery) | `KSI-INR-RIR`, `KSI-MLA-OSM` |
 
-### aws  (102)
+### aws  (103)
 
 | Fetcher | Indicators |
 |---|---|
@@ -445,6 +445,7 @@ python tools/gen_ksi_mapping.py
 | [`aws_cloudformation_drift`](../fetchers/aws/cloudformation_drift) | `KSI-CMT-RMV`, `KSI-MLA-EVC`, `KSI-SVC-ACM` |
 | [`aws_cloudfront_distribution_security`](../fetchers/aws/cloudfront_distribution_security) | `KSI-CNA-RVP`, `KSI-SVC-SIN` |
 | [`aws_cloudtrail_configuration`](../fetchers/aws/cloudtrail_configuration) | `KSI-CMT-LMC`, `KSI-MLA-OSM` |
+| [`aws_cloudwatch_detections`](../fetchers/aws/cloudwatch_detections) | `KSI-IAM-SUS` |
 | [`aws_cloudwatch_high_availability`](../fetchers/aws/cloudwatch_high_availability) | `KSI-CNA-OFA`, `KSI-MLA-RVL` |
 | [`aws_codeartifact_encryption_status`](../fetchers/aws/codeartifact_encryption_status) | `KSI-SVC-SIN` |
 | [`aws_codebuild_pipeline_config`](../fetchers/aws/codebuild_pipeline_config) | `KSI-CMT-VTD` |

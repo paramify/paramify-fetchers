@@ -4,6 +4,11 @@
 version: unreleased
 highlights:
   - tag: fetcher
+    title: CloudWatch detections on the CloudTrail log groups
+    detail: Metric filters, the alarms on them and where they alert, and anomaly detectors
+    try: paramify describe aws_cloudwatch_detections
+    fetchers: [aws_cloudwatch_detections]
+  - tag: fetcher
     title: AWS Client VPN endpoints, split tunnel and authorization rules
     detail: VPC associations, who may reach each network, and the routes each endpoint pushes
     try: paramify describe aws_client_vpn_endpoints
