@@ -286,6 +286,7 @@ def test_a_reference_holding_no_patterns_shows_as_unset_and_compares_as_an_empty
 
 
 def test_dotenv_empty_or_commented_or_none_means_no_patterns_and_says_which(tmp_path, monkeypatch):
+    monkeypatch.delenv("PYTHON_DOTENV_DISABLED")
     monkeypatch.setattr(api, "_FILLED_FROM_DOTENV", {})
     for var in ("MY_PATTERNS", "OTHER_PATTERNS"):
         monkeypatch.setenv(var, "x")  # so the undo also removes what refresh_env sets below
@@ -310,6 +311,7 @@ def test_dotenv_empty_or_commented_or_none_means_no_patterns_and_says_which(tmp_
                                             (None, "unset")])
 def test_a_pattern_variable_cleared_in_dotenv_stops_applying_in_a_long_lived_process(
         tmp_path, monkeypatch, cleared, state):
+    monkeypatch.delenv("PYTHON_DOTENV_DISABLED")
     monkeypatch.setattr(api, "_FILLED_FROM_DOTENV", {})
     hold(monkeypatch, "MY_PATTERNS", None)
     env = tmp_path / ".env"
@@ -963,6 +965,7 @@ def test_the_manifest_commands_refuse_a_reference_the_run_would(m_path, args, pr
 
 
 def test_validate_reads_a_reference_kept_in_dotenv(monkeypatch, tmp_path):
+    monkeypatch.delenv("PYTHON_DOTENV_DISABLED")
     monkeypatch.setattr(api, "_FILLED_FROM_DOTENV", {})
     for var in ("AZ_EXCL", "AZ_SUB"):
         monkeypatch.setenv(var, "x")
@@ -993,6 +996,7 @@ def test_validate_reads_a_reference_kept_in_dotenv(monkeypatch, tmp_path):
 
 
 def test_every_command_that_validates_reads_a_target_variable_kept_in_dotenv(monkeypatch, tmp_path):
+    monkeypatch.delenv("PYTHON_DOTENV_DISABLED")
     from framework import update
 
     monkeypatch.setattr(api, "_FILLED_FROM_DOTENV", {})

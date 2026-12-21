@@ -1,5 +1,5 @@
 name: crowdstrike_host_inventory
-version: 0.1.0
+version: 0.2.0
 description: >-
   Lists every host that runs the CrowdStrike Falcon sensor, one record each, keyed by its Falcon host ID for a Paramify inventory pipeline.
 category: crowdstrike
