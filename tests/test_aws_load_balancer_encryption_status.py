@@ -151,3 +151,132 @@ def test_ssl_policy_is_the_tls_listener_not_the_first(tmp_path):
     assert body["summary"]["alb_encrypted"] == 2
     assert body["summary"]["nlb_total"] == 3
     assert body["summary"]["nlb_encrypted"] == 0
+
+
+CERT = "arn:aws:acm:us-gov-west-1:111122223333:certificate/example-cert"
+CERT_NLB = "arn:aws:acm:us-gov-west-1:111122223333:certificate/example-nlb-cert"
+
+RECORDING_AWS = r"""#!/usr/bin/env python3
+import json, os, sys
+args = sys.argv[1:]
+if "--query" in args:
+    with open(os.environ["FAKE_AWS_QUERIES"], "a") as f:
+        f.write(args[args.index("--query") + 1] + "\n")
+key = " ".join(args[:2])
+if "--load-balancer-arn" in args:
+    key += " " + args[args.index("--load-balancer-arn") + 1]
+responses = json.load(open(os.environ["FAKE_AWS_RESPONSES"]))
+if key not in responses:
+    sys.stderr.write("fake aws: no response for " + key + "\n")
+    sys.exit(254)
+r = responses[key]
+print(r if isinstance(r, str) else json.dumps(r))
+"""
+
+
+def _nlb_arn(name: str) -> str:
+    return f"arn:aws:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/net/{name}/abc"
+
+
+def _run(tmp_path, responses):
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    exe = bin_dir / "aws"
+    exe.write_text(RECORDING_AWS)
+    exe.chmod(0o755)
+    resp_file = tmp_path / "responses.json"
+    resp_file.write_text(json.dumps(responses))
+    queries = tmp_path / "queries.txt"
+    evidence = tmp_path / "evidence"
+    env = {k: v for k, v in os.environ.items() if not k.startswith("AWS_")} | {
+        "PATH": f"{bin_dir}:{os.environ['PATH']}",
+        "FAKE_AWS_RESPONSES": str(resp_file),
+        "FAKE_AWS_QUERIES": str(queries),
+        "EVIDENCE_DIR": str(evidence),
+        "AWS_DEFAULT_REGION": "us-gov-west-1",
+    }
+    r = subprocess.run(["bash", str(FETCHER)], cwd=tmp_path, env=env, capture_output=True, text=True)
+    (out,) = evidence.glob("*.json")
+    return r, json.loads(out.read_text()), queries.read_text() if queries.exists() else ""
+
+
+def _listener(port, protocol, policy=None, action="forward", redirect=None, cert=None, actions=None):
+    """One listener in the shape the fetcher's --query projects."""
+    return {
+        "Port": port, "Protocol": protocol, "SslPolicy": policy,
+        "Action": action, "RedirectProto": redirect,
+        "CertificateArn": cert,
+        "Actions": actions if actions is not None else [{"Type": action, "Order": 1}],
+    }
+
+
+def test_listeners_carry_certificate_and_default_actions(tmp_path, assert_summary_documented):
+    web = _arn("web")
+    auth = _arn("auth")
+    nlb = _nlb_arn("tls")
+    down = _arn("down")
+    responses = {
+        "sts get-caller-identity": {"Account": "111122223333", "Arn": "arn:aws:iam::111122223333:role/test"},
+        "elbv2 describe-load-balancers": {"LoadBalancers": [
+            {"LoadBalancerArn": web, "Type": "application"},
+            {"LoadBalancerArn": auth, "Type": "application"},
+            {"LoadBalancerArn": nlb, "Type": "network"},
+            {"LoadBalancerArn": down, "Type": "application"},
+        ]},
+        f"elbv2 describe-listeners {web}": [
+            _listener(80, "HTTP", action="redirect", redirect="HTTPS"),
+            _listener(443, "HTTPS", FIPS, cert=CERT),
+        ],
+        # The API does not promise the actions come back in run order;
+        # the fetcher sorts them by Order.
+        f"elbv2 describe-listeners {auth}": [
+            _listener(443, "HTTPS", FIPS, action="authenticate-oidc", cert=CERT, actions=[
+                {"Type": "forward", "Order": 2},
+                {"Type": "authenticate-oidc", "Order": 1},
+            ]),
+        ],
+        f"elbv2 describe-listeners {nlb}": [
+            _listener(443, "TLS", TLS13, cert=CERT_NLB),
+            _listener(22, "TCP"),
+            # A listener whose projection has no Actions key at all.
+            {"Port": 53, "Protocol": "UDP", "SslPolicy": None, "Action": None, "RedirectProto": None,
+             "CertificateArn": None, "Actions": None},
+        ],
+        # No response for {down}: the fake exits 254, as a denied call would.
+    }
+    r, body, queries = _run(tmp_path, responses)
+    assert r.returncode == 1, r.stderr  # the failed describe-listeners call is a recorded failure
+
+    # The fetcher asks the API for the default certificate and every default
+    # action with its order (the fake returns the projected shape as-is).
+    assert "CertificateArn:Certificates[0].CertificateArn" in queries
+    assert "Actions:DefaultActions[*].{Type:Type,Order:Order}" in queries
+
+    alb = {d["arn"]: d for d in body["results"]["load_balancers"]["alb"]["details"]}
+    nlbs = {d["arn"]: d for d in body["results"]["load_balancers"]["nlb"]["details"]}
+
+    http, https = alb[web]["listeners"]
+    assert list(https) == [
+        "port", "protocol", "ssl_policy", "redirects_to_https", "certificate_arn", "default_actions",
+    ]
+    assert https["certificate_arn"] == CERT
+    assert https["default_actions"] == ["forward"]
+    assert http["certificate_arn"] is None
+    assert http["default_actions"] == ["redirect"]
+    assert http["redirects_to_https"] is True
+
+    (oidc,) = alb[auth]["listeners"]
+    assert oidc["default_actions"] == ["authenticate-oidc", "forward"]
+
+    tls, tcp, udp = nlbs[nlb]["listeners"]
+    assert tls["certificate_arn"] == CERT_NLB
+    assert tls["default_actions"] == ["forward"]
+    assert tcp["certificate_arn"] is None
+    assert udp["default_actions"] is None
+
+    # A failed read leaves the whole list null, so the new fields are absent, not empty.
+    assert alb[down]["listeners"] is None
+    assert body["summary"]["alb_total"] == 3
+    assert body["summary"]["nlb_total"] == 1
+    # Every summary field is listed under "Summary fields:" in the instructions, and no other.
+    assert_summary_documented("aws/load_balancer_encryption_status", body["summary"])
