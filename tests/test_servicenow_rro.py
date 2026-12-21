@@ -163,7 +163,11 @@ def test_both_endpoints_fail(tmp_path):
     assert status["code"] == "auth_failed"
 
 
-def test_connection_error_is_target_unreachable(tmp_path):
+def test_connection_error_is_target_unreachable(tmp_path, monkeypatch):
+    # The fetcher waits 2s, then 4s, between tries; record the waits instead of
+    # sleeping through them, which took this test 6 seconds.
+    waits = []
+    monkeypatch.setattr(fetcher.time, "sleep", waits.append)
     session = FakeSession({
         "/targets": requests.ConnectionError("connection refused"),
         "/reviews": FakeResponse(body=REVIEWS_PAYLOAD),
@@ -172,6 +176,9 @@ def test_connection_error_is_target_unreachable(tmp_path):
 
     assert ok is False
     assert evidence["metadata"]["api_failures"][0]["type"] == "target_unreachable"
+    # Tried three times, backing off between tries, before giving up.
+    assert sum(c.endswith("/targets") for c in session.calls) == 3
+    assert waits == [2.0, 4.0]
 
 
 def test_redirect_is_bad_config_with_sso_hint(tmp_path):

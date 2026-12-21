@@ -50,6 +50,20 @@ schemas and the `paramify` CLI — not the internal code.
   after them, and CloudWatch metrics settings (`get-web-acl`). The summary counts ALBs, internet-facing ALBs, and ALBs with and without a Web ACL, including
   internet-facing ALBs without one. An ALB whose Web ACL could not be read reads null, not unprotected, and the run
   exits 1. An account with no ALBs succeeds with empty lists. Supports profile/region targets. Maps to KSI-CNA-RVP.
+- **`aws_inspector_findings_coverage`** (`EVD-AWS-INSPECTOR-FINDINGS-COVERAGE`) — Inspector scan coverage
+  (`list-coverage`) and ACTIVE findings (`list-findings`) for EC2 instances and ECR images as evidence, with the
+  account ID and resource ID kept on every coverage record, every finding and every vulnerable package. `packages`
+  has one row per vulnerable package on each affected resource, so OS packages (`packageManager: OS`) are tied to
+  their instance or image. Keeps every account Inspector returns, so a delegated administrator run covers member
+  accounts; `account_ids` narrows it. It reads each account's Inspector, EC2 and ECR scanning status
+  (`batch-get-account-status`), and a count that includes a resource type not `ENABLED` in every account reads null,
+  so an account where Inspector is off does not look clean. Without `account_ids`, every member of the delegated
+  administrator's organization is checked (`list-members`, which needs `inspector2:ListMembers`), including members
+  with no coverage or findings; a member that is not associated counts as not scanning. The summary counts coverage
+  by type, resources not actively scanned, findings by severity and resource type, and findings on resources missing
+  from coverage. A failed read leaves that list
+  and its counts null and exits 1. Unlike `aws_inspector_findings_report`, which writes a vulnerability-assessment
+  CSV, this writes an evidence set. Maps to KSI-SCR-MON.
 - **`servicenow_change_attachments` 0.1.0 (`EVD-SERVICENOW-CHANGE-ATTACHMENTS`): the files attached to change
   records.** Lists the attachments from the Paramify ITSM change attachments endpoint
   (`SERVICENOW_CHANGE_ATTACHMENTS_API_URL`), following `hasMore`/`nextSince`, then streams each file from
@@ -283,6 +297,8 @@ schemas and the `paramify` CLI — not the internal code.
   testing in GovCloud, so there an error from `list-restore-testing-plans`, access denied included, reads as
   `not_available` and doesn't fail the run. Throttling, bad credentials, network errors and temporary AWS faults still do. Restore jobs are
   a separate feature and stay a required read in every partition.
+- **`aws_load_balancer_encryption_status` 0.3.0 reports the TLS listener's policy.** `ssl_policy` is the port-443 HTTPS or TLS listener's policy, or the first HTTPS or TLS listener's when 443 is absent. It was the first listener in API order, so an HTTP listener listed first read `none` on a load balancer that also terminates TLS. `encrypted` is unchanged. Each detail appends `listeners`, `all_tls_policies`, and `plaintext_listeners_not_redirecting` after `ssl_policy`. Those three are null when the listener call failed. `plaintext_listeners_not_redirecting` lists the ports of HTTP, TCP, UDP, TCP_UDP and TCP_QUIC listeners that do not redirect to HTTPS. A TCP_QUIC listener's TCP half is pass-through TCP, like a TCP listener. QUIC listeners are not listed, because QUIC has TLS 1.3 built in.
+- **`aws_load_balancer_encryption_status` 0.4.0 shows each listener's certificate and default actions.** Each entry in `listeners` appends `certificate_arn` (the listener's default certificate, null when it has none) and `default_actions` (the types of the default actions, in the order they run, for example `["redirect"]` or `["authenticate-oidc", "forward"]`). `describe-listeners` returns only the default certificate, so other certificates on the listener are not shown. The fetcher makes no new API call. The evidence set instructions now list every field and the summary fields in the standard form.
 - **`aws_eks_least_privilege` 0.2.0 records the IAM roles that workloads get.** Each cluster record now also has
   `oidcIssuer`, `oidcProviderExists`, `irsaRoles` and `podIdentityRoles`. `irsaRoles` lists each IAM role whose trust
   policy allows the cluster's OIDC provider (IAM roles for service accounts, IRSA), with the service accounts in its

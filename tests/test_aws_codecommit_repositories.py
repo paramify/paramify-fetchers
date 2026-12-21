@@ -24,9 +24,9 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FETCHER = REPO_ROOT / "fetchers" / "aws" / "codecommit_repositories" / "fetcher.sh"
 
-pytestmark = pytest.mark.skipif(
+pytestmark = [pytest.mark.shell_only, pytest.mark.skipif(
     not (shutil.which("bash") and shutil.which("jq")), reason="requires bash and jq"
-)
+)]
 
 # responses: "sts get-caller-identity" -> body; "codecommit list-repositories" ->
 # body, or {"error": "<stderr>"}; "repositories" -> name -> metadata, or

@@ -34,3 +34,8 @@ highlights:
     detail: Which Application Load Balancers have a WAFv2 Web ACL, and that Web ACL's rules
     try: paramify describe aws_alb_waf_coverage
     fetchers: [aws_alb_waf_coverage]
+  - tag: fetcher
+    title: Inspector findings and coverage for EC2 and ECR as evidence
+    detail: Every finding and vulnerable package keeps its account and resource ID
+    try: paramify describe aws_inspector_findings_coverage
+    fetchers: [aws_inspector_findings_coverage]
