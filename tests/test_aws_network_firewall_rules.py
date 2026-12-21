@@ -22,9 +22,9 @@ from tests.aws_cli_fake import IDENTITY_RULE, run_fetcher
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FETCHER = REPO_ROOT / "fetchers" / "aws" / "network_firewall_rules" / "fetcher.sh"
 
-pytestmark = pytest.mark.skipif(
+pytestmark = [pytest.mark.shell_only, pytest.mark.skipif(
     not (shutil.which("bash") and shutil.which("jq")), reason="requires bash and jq"
-)
+)]
 
 # Keyed on "service operation", plus the ARN for the describe calls that take
 # one. A string response is printed as-is (the fetcher asks for --output text).

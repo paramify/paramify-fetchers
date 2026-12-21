@@ -19,10 +19,10 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FETCHER = REPO_ROOT / "fetchers" / "aws" / "alb_waf_coverage" / "fetcher.sh"
 
-pytestmark = pytest.mark.skipif(
+pytestmark = [pytest.mark.shell_only, pytest.mark.skipif(
     not (shutil.which("bash") and shutil.which("jq") and importlib.util.find_spec("jmespath")),
     reason="requires bash, jq and jmespath",
-)
+)]
 
 # Keyed by service, operation and the ALB ARN or Web ACL name the call is for.
 FAKE_AWS = r"""#!@PYTHON@
