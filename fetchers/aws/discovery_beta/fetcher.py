@@ -205,6 +205,10 @@ REGIONAL = [
                  fields=["type", "scheme"], summary=by("type", "scheme")),
     aws_resource("network_firewall", "Network Firewall", "network-firewall list-firewalls",
                  "Firewalls[].{id: FirewallName, name: FirewallName}"),
+    aws_resource("direct_connect_connection", "Direct Connect connection", "directconnect describe-connections",
+                 "connections[].{id: connectionId, name: connectionName, state: connectionState, "
+                 "bandwidth: bandwidth}",
+                 fields=["state", "bandwidth"], summary=by("state")),
     aws_resource("dns_firewall_association", "Route 53 Resolver DNS Firewall association",
                  "route53resolver list-firewall-rule-group-associations",
                  "FirewallRuleGroupAssociations[].{id: Id, name: Name, vpc: VpcId, status: Status}",

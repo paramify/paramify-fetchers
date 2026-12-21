@@ -1,0 +1,73 @@
+name: aws_direct_connect_vpn
+version: 0.1.0
+status: beta
+description: Records Direct Connect connections, LAGs, virtual interfaces and gateways, and site-to-site VPN connections with their tunnel encryption settings, in one region.
+category: aws
+
+supports_targets: true
+
+runtime:
+  type: bash
+  entry: fetcher.sh
+
+output:
+  type: json
+  path: aws_direct_connect_vpn.json
+  aggregation: per_target
+
+target_schema:
+  region:
+    type: string
+    required: false
+    env: AWS_DEFAULT_REGION
+    description: AWS region to collect from.
+  profile:
+    type: string
+    required: false
+    env: AWS_PROFILE
+    description: AWS named profile (credentials resolved from ~/.aws / SSO).
+
+secrets: []
+
+ksis:
+  - KSI-CNA-MAT
+  - KSI-CNA-RNT
+
+evidence_set:
+  reference_id: EVD-AWS-DX-VPN
+  name: AWS Direct Connect and Site-to-Site VPN
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/direct_connect_vpn/fetcher.sh
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/_shared/aws.sh — the target id in the output file name, and the AWS CLI wrapper and closing step that record why each call failed and set the exit code
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/status.sh — writes the failure reason and code for the runner
+
+    Access: Read access in the region to sts:GetCallerIdentity, ec2:DescribeVpnConnections, ec2:DescribeCustomerGateways, directconnect:DescribeConnections, directconnect:DescribeLags, directconnect:DescribeVirtualInterfaces, directconnect:DescribeDirectConnectGateways and directconnect:DescribeDirectConnectGatewayAssociations. The fetcher makes no write call. If a call fails, its list is null, the failure is listed in metadata.api_failures, and the run fails. An empty list means that the account has none of that resource in the region.
+
+    Commands Executed:
+    - aws sts get-caller-identity — the account and identity recorded with the evidence
+    - aws ec2 describe-vpn-connections — each site-to-site VPN connection, its routes, its tunnel options and the tunnel status; the query leaves out the pre-shared key and the customer gateway configuration
+    - aws ec2 describe-customer-gateways — each customer gateway, its BGP ASN, IP address, type and state
+    - aws directconnect describe-connections — each Direct Connect connection, its bandwidth, location and MACsec encryption settings, every page
+    - aws directconnect describe-lags — each link aggregation group (LAG), its member connections and MACsec encryption settings, every page
+    - aws directconnect describe-virtual-interfaces — each virtual interface, its type, VLAN, gateway and BGP peer state; the query leaves out the BGP authentication key and the router configuration, every page
+    - aws directconnect describe-direct-connect-gateways — each Direct Connect gateway, every page
+    - aws directconnect describe-direct-connect-gateway-associations (per gateway) — the virtual private gateways and transit gateways that each Direct Connect gateway is associated with, and the allowed prefixes, every page
+
+    Output: aws_direct_connect_vpn_<profile>_<region>.json — direct_connect has status, connections, lags, virtual_interfaces and gateways; site_to_site_vpn has vpn_connections and customer_gateways. A connection or LAG has encryption_mode (no_encrypt, should_encrypt or must_encrypt, or null when AWS does not return it), macsec_capable and macsec_keys, each with its CKN (the key name) and state; a connection also has port_encryption_status. A virtual interface has type (private, public or transit), state, vlan, connection_id, virtual_gateway_id, direct_connect_gateway_id, address_family and bgp_peers, each with bgp_peer_state and bgp_status. A gateway has its associations, each with the associated gateway id, type and allowed prefixes. A VPN connection has state, type, customer_gateway_id, vpn_gateway_id or transit_gateway_id, static_routes_only, routes, telemetry (the status of each tunnel) and tunnels; each tunnel has outside_ip_address, ike_versions, phase 1 and phase 2 encryption algorithms, integrity algorithms and DH group numbers, lifetimes, dpd_timeout_action, startup_action and log_enabled. A null algorithm or IKE list means that the tunnel does not set it and the AWS default set applies. A customer gateway has bgp_asn, ip_address, type and state. Direct Connect gateways are global, so each regional file shows the same gateways. Pre-shared keys, the customer gateway configuration, BGP authentication keys and MACsec CAK values are never read into the evidence. Direct Connect status is unsupported when the region has no Direct Connect endpoint but EC2 answered; its lists are then null and the run succeeds. metadata.partial_failure and metadata.api_failures list each call that failed.
+
+    Summary fields:
+
+    Could Direct Connect be read in this region?
+    - direct_connect_status — collected when every Direct Connect list was read, failed when one or more Direct Connect calls failed (that list is null), and unsupported when Direct Connect has no endpoint in this region, which is not a failure
+
+    How many of each resource are there?
+    - connections — Number of Direct Connect connections, or null when they could not be read
+    - lags — Number of link aggregation groups, or null when they could not be read
+    - virtual_interfaces — Number of virtual interfaces, or null when they could not be read
+    - direct_connect_gateways — Number of Direct Connect gateways in the account, or null when they could not be read
+    - direct_connect_gateway_associations — Number of associations across all Direct Connect gateways, or null when one or more gateways' associations could not be read
+    - vpn_connections — Number of site-to-site VPN connections, or null when they could not be read
+    - vpn_tunnels — Number of tunnels across all VPN connections, or null when the connections could not be read
+    - customer_gateways — Number of customer gateways, or null when they could not be read

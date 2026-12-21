@@ -4,6 +4,11 @@
 version: unreleased
 highlights:
   - tag: fetcher
+    title: AWS Direct Connect and site-to-site VPN encryption settings
+    detail: MACsec on connections and LAGs, VPN tunnel IKE settings, never the keys
+    try: paramify describe aws_direct_connect_vpn
+    fetchers: [aws_direct_connect_vpn]
+  - tag: fetcher
     title: AWS Client VPN endpoints, split tunnel and authorization rules
     detail: VPC associations, who may reach each network, and the routes each endpoint pushes
     try: paramify describe aws_client_vpn_endpoints
