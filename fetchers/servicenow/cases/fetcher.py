@@ -18,6 +18,7 @@ ENDPOINT = Endpoint(
     since_env="SERVICENOW_CASES_LAST_RUN",
     since_param="sysparm_last_run",
     fixed_params=(("limit", LIMIT),),
+    fail_at=LIMIT,
 )
 
 if __name__ == "__main__":
