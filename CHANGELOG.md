@@ -43,9 +43,9 @@ schemas and the `paramify` CLI — not the internal code.
   The Paramify artifact note gains `code=<commit>[+N][-dirty]`, for issue reports and `artifact_payload: payload`
   uploads too. The stamp is read from git once per run. When git can't tell, as in a container or a private copy
   with no remote on Paramify's repo, it comes from `PARAMIFY_CODE_STAMP`, which has to be updated with each upgrade;
-  `code_dirty` is still true when git sees changes. Without that variable every field is `unknown` and the run prints
-  why. A run never fails over it. Validators are unaffected: every registry validator gives the same result on its
-  cases with and without the stamp.
+  `code_dirty` is still true when git sees changes, and `unknown` when a checkout's git couldn't look. Without that
+  variable every field is `unknown` and the run prints why. A run never fails over it. Validators are unaffected: every
+  registry validator gives the same result on its cases with and without the stamp.
 - **`tenable_vuln_export` 0.2.0 (beta): Tenable VM findings from the Vuln Export API as a vulnerability assessment
   report.** Writes one CSV row for each open or reopened finding last found in the past `last_found_days` days
   (`TENABLE_EXPORT_LAST_FOUND_DAYS`, default 365). It needs `TENABLE_ACCESS_KEY` and `TENABLE_SECRET_KEY` for a user

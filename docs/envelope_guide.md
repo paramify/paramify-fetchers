@@ -128,7 +128,9 @@ in the environment that runs `paramify run`:
   `comparators/` or `framework/`, use `upstream`; with the variable, the evidence
   says `code_local_commits: 0`.
 - **Git still wins** when it can tell. When it can't, uncommitted changes it sees in
-  those folders still set `code_dirty: true`.
+  those folders still set `code_dirty: true`. If it couldn't look (git isn't
+  installed, timed out or refused the repo), `code_dirty` is `unknown`, unless the
+  variable says `true`.
 
 When the variable was used, `code` in the run's `_run_metadata.json` has
 `"source": "PARAMIFY_CODE_STAMP"`. That file is never uploaded.

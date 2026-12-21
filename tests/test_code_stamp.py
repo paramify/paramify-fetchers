@@ -483,25 +483,28 @@ def test_a_dirty_tree_stays_dirty_when_a_later_git_call_times_out(private, monke
 
 
 @pytest.mark.parametrize("said", [True, False])
-def test_git_refusing_the_repo_takes_the_variable_and_its_dirty_flag(repo, tmp_path, monkeypatch, said):
-    _refusing_git(tmp_path, monkeypatch)
-    _set(monkeypatch, code_dirty=said)
-    (repo / "framework" / "api.py").write_text("edited")
-    assert stamp(repo).fields() == {**VARIABLE, "code_dirty": said}
-
-
-def test_no_git_binary_takes_the_variable(repo, monkeypatch):
-    monkeypatch.setattr(code_stamp.shutil, "which", lambda name: None)
-    _set(monkeypatch)
-    assert stamp(repo).fields() == VARIABLE
-
-
-def test_a_slow_git_takes_the_variable(repo, monkeypatch):
+@pytest.mark.parametrize("why", ["refused", "no git", "timeout"])
+def test_a_checkout_git_never_checked_is_not_called_clean(repo, tmp_path, monkeypatch, why, said):
     def slow(*args, **kwargs):
         raise subprocess.TimeoutExpired(args[0], 5)
-    monkeypatch.setattr(code_stamp.subprocess, "run", slow)
-    _set(monkeypatch)
-    assert stamp(repo).fields() == VARIABLE
+    if why == "refused":
+        _refusing_git(tmp_path, monkeypatch)
+    elif why == "no git":
+        monkeypatch.setattr(code_stamp.shutil, "which", lambda name: None)
+    else:
+        monkeypatch.setattr(code_stamp.subprocess, "run", slow)
+    _set(monkeypatch, code_dirty=said)
+    (repo / "framework" / "api.py").write_text("edited")
+    assert stamp(repo).fields() == {**VARIABLE, "code_dirty": True if said else UNKNOWN}
+
+
+def test_an_unknown_dirty_flag_survives_an_image_build_and_a_clean_checkout(private, tmp_path, monkeypatch):
+    _set(monkeypatch, code_dirty=UNKNOWN)
+    (tmp_path / "image").mkdir()
+    assert stamp(tmp_path / "image").fields() == {**VARIABLE, "code_dirty": UNKNOWN}
+    assert stamp(private).fields() == {**VARIABLE, "code_dirty": UNKNOWN}
+    (private / "framework" / "api.py").write_text("edited")
+    assert stamp(private).fields() == {**VARIABLE, "code_dirty": True}
 
 
 def test_no_shared_history_takes_the_variable(repo, monkeypatch):

@@ -84,7 +84,8 @@ def note_token(meta: dict) -> Optional[str]:
 
 def stamp(root: Path) -> CodeStamp:
     """The stamp for the code under `root`: git's, else PARAMIFY_CODE_STAMP's, else "unknown". Never raises."""
-    dirty = False
+    # None until git status finishes: nobody has looked for changes.
+    dirty: Optional[bool] = None
     try:
         root = Path(root)
         # exists(), not is_dir(): in a worktree .git is a file.
@@ -125,14 +126,14 @@ def parse(raw: str) -> CodeStamp:
         raise ValueError("code_commit is not a 40-hex commit")
     if isinstance(n, bool) or not isinstance(n, int) or n < 0:
         raise ValueError("code_local_commits is not a count")
-    if not isinstance(dirty, bool):
+    if not isinstance(dirty, bool) and dirty != UNKNOWN:
         raise ValueError("code_dirty is not a boolean")
     if tag is not None and not (isinstance(tag, str) and tag.startswith("v") and _RELEASE_TAG.match(tag)):
         raise ValueError("code_tag is not a release tag")
     return CodeStamp(commit, n, dirty, tag)
 
 
-def _from_env(git_why: Optional[str] = None, git_dirty: bool = False) -> CodeStamp:
+def _from_env(git_why: Optional[str] = None, git_dirty: Optional[bool] = None) -> CodeStamp:
     """The variable's stamp. `git_why` is why git couldn't tell; None when there is no .git."""
     raw = os.environ.get(ENV_VAR)
     if not raw:
@@ -145,8 +146,11 @@ def _from_env(git_why: Optional[str] = None, git_dirty: bool = False) -> CodeSta
         problem = f"{ENV_VAR} is not a code stamp (nested too deeply)"
     else:
         if code.known:
-            # Changes git saw here count even when the variable says clean.
-            return replace(code, dirty=code.dirty or git_dirty, source=ENV_VAR)
+            dirty = code.dirty
+            if git_why and dirty is not True:
+                # The variable's "clean" is about another checkout; only git can say it of this one.
+                dirty = True if git_dirty else UNKNOWN if git_dirty is None else dirty
+            return replace(code, dirty=dirty, source=ENV_VAR)
         problem = f"{ENV_VAR} says unknown" if git_why else str(code.reason)
     return unknown(f"{git_why}; {problem}" if git_why else problem)
 
