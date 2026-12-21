@@ -15,6 +15,11 @@ The rule this module enforces: a failed request never ends a walk quietly.
   page reached, the pages completed and the cause). The fetcher passes the list
   to `with_paging_status`, which marks the evidence `partial_failure`, never
   `success`.
+- A 200 page whose record list is missing or null is a failed page, on either
+  rule above. An empty list is "none"; a missing list means the response didn't
+  have the shape the fetcher reads (an error body sent with a 200, a proxy page,
+  a renamed field), so it can't say "none". `records_at` reads the list, for a
+  walk's pages and for a fetcher's single reads alike.
 
 A 429 (rate limited) is retried: the helper waits for the number of seconds in
 the `X-RateLimit-Reset` header (at most `MAX_RATE_LIMIT_WAIT`), up to
@@ -24,7 +29,8 @@ A walk that ends with fewer records than the API says match is incomplete too.
 `paginate_offset` with `total_key` (the hosts API's `total_matching`) reads that
 count from every page. If the walk ends short of the count the last page gave,
 with no request error, the list comes back with `.error` set (cause `ShortWalk`),
-exactly like a failed later page. A walk that ends with more records than the
+exactly like a failed later page: it names the offset where the missing records
+begin, and counts the pages read. A walk that ends with more records than the
 count is not checked. With `dedupe_keys`, a record read twice (offset paging on
 a list that shifts between pages) is dropped first, so the check counts unique
 records and a repeat can't hide a record the walk skipped.
@@ -214,18 +220,14 @@ def walk(operation: str, fetch: PageFetch, start: Any, describe: Callable[[Any],
     return records
 
 
-def _records_at(payload: Any, key: Optional[str], required: bool = False) -> Records:
-    """The record list from a page body: `payload[key]`, or the body itself when key is None.
+def records_at(payload: Any, key: Optional[str]) -> Records:
+    """The record list from a response body: `payload[key]`, or the body itself when key is None.
 
-    A missing or null `key` reads as no records, unless `required`: then it raises ValueError, so
-    the walk treats the page as failed. An empty list is "no records"; a missing key means the
-    response didn't have the shape the fetcher reads (an error body sent with a 200, a proxy page, a
-    renamed field)."""
+    Raises ValueError, so a walk treats the page as failed, when the list is missing or null: an
+    empty list is "no records", a missing one is a response without the shape the fetcher reads."""
     found = payload if key is None else (payload.get(key) if isinstance(payload, dict) else None)
     if found is None:
-        if required:
-            raise ValueError(f"no list at {key or 'the response body'}: the key is missing or null")
-        return []
+        raise ValueError(f"no list at {key}: the key is missing or null" if key else "no list: the response body is null")
     if not isinstance(found, list):
         raise ValueError(f"expected a list at {key or 'the response body'}, got {type(found).__name__}")
     return found
@@ -258,7 +260,7 @@ def paginate_page_number(
         query = dict(params or {})
         query[size_param] = page_size
         query[number_param] = page
-        data = _records_at(request_json("GET", url, headers, params=query, timeout=timeout), records_key)
+        data = records_at(request_json("GET", url, headers, params=query, timeout=timeout), records_key)
         return data, (page + 1 if len(data) >= page_size else None)
 
     return walk(operation, fetch, 0, lambda page: f"page {page}")
@@ -273,7 +275,6 @@ def paginate_offset(
     size_param: str = "page[size]",
     offset_param: str = "page[offset]",
     records_key: Optional[str] = "data",
-    require_records_key: bool = False,
     total_key: Optional[str] = None,
     dedupe_keys: Sequence[str] = (),
     params: Optional[Dict[str, Any]] = None,
@@ -281,13 +282,12 @@ def paginate_offset(
 ) -> PagedRecords:
     """Offsets from 0, moved by the records returned. Stops on an empty or short page.
 
-    With `require_records_key`, a page whose `records_key` is missing or null is a failed page
-    (see `_records_at`). With `dedupe_keys`, a record whose identity (see `_drop_repeats`) was
-    already read is dropped once the walk ends. With `total_key`, every page must carry an integer
-    count there (a page without one is a failed page), and a walk that ends with fewer (unique)
-    records than the last page's count, with no request error, returns with `.error` set to a
-    `ShortWalk` `PagingError`."""
-    last: Dict[str, Any] = {"offset": 0, "pages": 0, "total": None}
+    With `dedupe_keys`, a record whose identity (see `_drop_repeats`) was already read is dropped
+    once the walk ends. With `total_key`, every page must carry an integer count there (a page
+    without one is a failed page), and a walk that ends with fewer (unique) records than the last
+    page's count, with no request error, returns with `.error` set to a `ShortWalk` `PagingError`
+    naming the next offset, as a failed request names the page it didn't read."""
+    last: Dict[str, Any] = {"next": 0, "pages": 0, "total": None}
 
     def describe(offset: int) -> str:
         return f"{offset_param}={offset}"
@@ -297,10 +297,10 @@ def paginate_offset(
         query[size_param] = page_size
         query[offset_param] = offset
         payload = request_json("GET", url, headers, params=query, timeout=timeout)
-        data = _records_at(payload, records_key, require_records_key)
+        data = records_at(payload, records_key)
         if total_key is not None:
             last["total"] = _count_at(payload, total_key)
-        last["offset"], last["pages"] = offset, last["pages"] + 1
+        last["next"], last["pages"] = offset + len(data), last["pages"] + 1
         return data, (offset + len(data) if len(data) >= page_size else None)
 
     records, repeats = _drop_repeats(walk(operation, fetch, 0, describe), dedupe_keys)
@@ -309,26 +309,31 @@ def paginate_offset(
         why = (f"{repeats} record(s) read twice were dropped, so the list moved between pages" if repeats
                else "a page came back short with no error")
         records.error = PagingError(
-            operation, describe(last["offset"]), last["pages"], list(records),
+            operation, describe(last["next"]), last["pages"], list(records),
             ShortWalk(f"the walk ended with {len(records)} of the {total} records {total_key} reports; {why}"),
         )
         logger.warning("%s", records.error)
     return records
 
 
+def _is_id(value: Any) -> bool:
+    """An integer or a non-empty string: a blank or a bool can't tell two records apart."""
+    return (isinstance(value, int) and not isinstance(value, bool)) or (isinstance(value, str) and value != "")
+
+
 def _drop_repeats(records: PagedRecords, keys: Sequence[str]) -> Tuple[PagedRecords, int]:
     """`records` without the later reads of a record already read, and how many were dropped.
 
-    A record's identity is its first of `keys` holding a string or an integer; a record with none is
-    always kept, since nothing shows it is a repeat. With no `keys`, nothing is dropped."""
+    A record's identity is its first of `keys` holding a non-empty string or an integer (not a bool);
+    a record with none is always kept, since nothing shows it is a repeat. With no `keys`, nothing is
+    dropped."""
     if not keys:
         return records, 0
     unique = PagedRecords()
     unique.error = records.error
     seen: set[Tuple[str, Any]] = set()
     for record in records:
-        identity = next(((k, record[k]) for k in keys
-                         if isinstance(record, dict) and isinstance(record.get(k), (str, int))), None)
+        identity = next(((k, record[k]) for k in keys if isinstance(record, dict) and _is_id(record.get(k))), None)
         if identity is not None:
             if identity in seen:
                 continue
@@ -360,7 +365,7 @@ def paginate_cursor(
             page["cursor"] = cursor
         request_body["page"] = page
         payload = request_json("POST", url, headers, body=request_body, timeout=timeout)
-        data = _records_at(payload, records_key)
+        data = records_at(payload, records_key)
         counter["page"] += 1
         after = ((payload.get("meta") or {}).get("page") or {}).get("after") if isinstance(payload, dict) else None
         return data, (after if after and data else None)

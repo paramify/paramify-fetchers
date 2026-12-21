@@ -1,5 +1,5 @@
 name: azure_sql_managed_instance_backups
-version: 0.6.0
+version: 0.6.1
 description: >-
   Shows whether each SQL Managed Instance's databases keep enough backup retention, whether backup storage and compute survive a zone or region loss, and the failovers run recently.
 category: azure

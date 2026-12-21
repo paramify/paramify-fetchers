@@ -1,5 +1,5 @@
 name: azure_postgresql_configuration
-version: 0.4.0
+version: 0.4.1
 description: >-
   Shows whether each PostgreSQL flexible server requires encrypted connections, uses Entra ID sign-in, logs activity, keeps its firewall closed, and has geo-redundant backups and a standby.
 category: azure

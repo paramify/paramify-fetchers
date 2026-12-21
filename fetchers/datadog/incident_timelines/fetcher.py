@@ -33,6 +33,7 @@ from datadog_paging import (  # noqa: E402
     PagingError,
     error_result,
     failure_result,
+    records_at,
     request_failure,
     request_json,
     with_paging_status,
@@ -80,15 +81,10 @@ def fetch_timeline_cells(
     headers: Dict[str, str],
     incident_id: str,
 ) -> List[Dict[str, Any]]:
-    """One incident's timeline cells. Raises on a failed request, so a failed
-    read never looks like an empty timeline."""
+    """One incident's timeline cells. Raises on a failed request or a response
+    with no `data` list, so a failed read never looks like an empty timeline."""
     payload = request_json("GET", f"{base_url}{TIMELINE_PATH.format(incident_id=incident_id)}", headers)
-    data = payload.get("data") if isinstance(payload, dict) else None
-    if data is None:
-        return []
-    if not isinstance(data, list):
-        raise ValueError(f"expected a list at data, got {type(data).__name__}")
-    return data
+    return records_at(payload, "data")
 
 
 def _related_id(relationships: Dict[str, Any], *keys: str) -> Optional[str]:

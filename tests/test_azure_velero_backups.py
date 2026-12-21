@@ -27,7 +27,8 @@ NOW = datetime(2026, 11, 16, 12, 0, tzinfo=timezone.utc)
 SETTINGS = {"success_window_hours": 26, "expiry_grace_hours": 24, "container_names": ["velero"], "explicit_locations": [], "restore_test_interval_days": None,
             "expected_schedules": None, "rpo_hours": None, "missed_run_lookback_days": 7,
             "retry_suffix": None, "validation_label": None}
-SUB = "/subscriptions/s1"
+SUB_ID = "00000000-0000-4000-8000-000000000001"
+SUB = f"/subscriptions/{SUB_ID}"
 ACCOUNT_ID = f"{SUB}/resourceGroups/rg1/providers/Microsoft.Storage/storageAccounts/backupsa"
 ENDPOINT = "https://backupsa.blob.core.windows.net/"
 
@@ -147,7 +148,7 @@ def _list_xml(names):
 
 
 class _Azure:
-    """requests.Session for subscription s1: one GRS account with a 'velero' container, two backups and one restore."""
+    """requests.Session for the subscription: one GRS account with a 'velero' container, two backups and one restore."""
 
     def __init__(self, blob_status=200):
         self.blob_status, self.urls, self.headers = blob_status, [], []
@@ -191,9 +192,8 @@ def azure(monkeypatch, tmp_path):
         return session
 
     monkeypatch.setattr(azure_rest, "pinned_credential", lambda sub: _Cred())
-    monkeypatch.setattr(azure_rest, "REPO_ROOT", tmp_path / "repo")
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("AZURE_SUBSCRIPTION_ID", "s1")
+    monkeypatch.setenv("AZURE_SUBSCRIPTION_ID", SUB_ID)
     monkeypatch.setenv("EVIDENCE_DIR", str(tmp_path))
     monkeypatch.setenv("FETCHER_STATUS_FILE", str(tmp_path / "status.json"))
     for env in ("AZURE_AUTHORITY_HOST", "AZURE_TENANT_ID", "AZURE_ENVIRONMENT", "AZURE_RESOURCE_EXCLUSIONS", "AZURE_TARGET_SUBSCRIPTION_ONLY",
@@ -204,7 +204,7 @@ def azure(monkeypatch, tmp_path):
 
 
 def _evidence(tmp_path):
-    [path] = tmp_path.glob("azure_velero_backups_s1.json")
+    [path] = tmp_path.glob(f"azure_velero_backups_{SUB_ID}.json")
     return json.loads(path.read_text())
 
 
@@ -280,7 +280,7 @@ def test_real_velero_objects_are_judged_as_velero_wrote_them(monkeypatch):
     session = _RealVelero()
     client = azure_rest.AzureRestClient(_Cred(), session)
     collector = sys.modules["azure_common"].Collector(vb.logger)
-    results, s = vb.collect(client, "s1", collector, now=CAPTURED)
+    results, s = vb.collect(client, SUB_ID, collector, now=CAPTURED)
     assert collector.failures == []
     # Only the two backup records and the restore results were read; tarballs, logs and other files were not.
     assert sorted(session.fetched) == ["backups/manual-1/velero-backup.json", "backups/short-lived/velero-backup.json",
@@ -367,7 +367,7 @@ def test_real_sandbox_shows_the_daily_schedule_has_not_produced_a_backup(monkeyp
     for env in (vb.CONTAINERS_ENV, vb.LOCATIONS_ENV, vb.WINDOW_ENV, vb.INTERVAL_ENV, vb.MISSED_LOOKBACK_ENV, "AZURE_TARGET_SUBSCRIPTION_ONLY", "AZURE_RESOURCE_EXCLUSIONS"):
         monkeypatch.delenv(env, raising=False)
     client = azure_rest.AzureRestClient(_Cred(), _RealVelero())
-    results, s = vb.collect(client, "s1", sys.modules["azure_common"].Collector(vb.logger), now=CAPTURED)
+    results, s = vb.collect(client, SUB_ID, sys.modules["azure_common"].Collector(vb.logger), now=CAPTURED)
     # The schedule existed in the cluster but had not run yet: storage holds only the two manual backups.
     assert (s["expected_schedules"], s["expected_schedules_without_backups"], s["expected_schedules_without_backups_names"]) == (1, 1, ["daily@backupsa/velero"])
     assert (s["missed_scheduled_runs"], s["schedules_exceeding_rpo"]) == (7, 1)

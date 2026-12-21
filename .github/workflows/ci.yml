@@ -2,16 +2,21 @@ name: CI
 
 # The public API surface — schemas + manifest + envelope + the `paramify` CLI —
 # is the contract (CLAUDE.md). These jobs gate it:
-#   changes   — reads the diff and picks the scope (tools/ci_plan.py). Every
-#               pull request runs `test` on the oldest and the deployed Python,
-#               each as two shards. One that only touches fetchers, their tests
-#               and docs also runs `tui` on the latest textual only, and
-#               the azure / oci side of `sdk` only if that side changed. Every push to main
-#               runs everything, with `test` whole on all five Pythons.
-#   test      — every fetcher.yaml / category file validates against its JSON Schema
+#   changes   — reads the diff and picks the scope (tools/ci_plan.py), for
+#               release-check. No other job waits for it: tui and sdk run the
+#               same planner as their own first step, so every job starts as
+#               soon as a runner is free. A pull request that only touches
+#               fetchers, their tests and docs runs `tui` on the latest textual
+#               only, and the azure / oci side of `sdk` only if that side changed.
+#               Every push to main runs everything.
+#   test      — every fetcher.yaml / category file validates against its JSON Schema,
+#               and the rest of the non-TUI suite. A pull request runs the deployed
+#               Python in three shards and the oldest in two; a push to main runs
+#               all five Pythons, two shards each. Only the deployed Python runs
+#               the shell_only tests (pyproject.toml), which run no product Python.
 #   sdk       — the Azure SDK operation groups the fetchers read still exist, and
 #               the OCI fetchers run against recorded responses (needs the azure
-#               and oci extras); each side only if `changes` asks for it
+#               and oci extras); each side only if the planner asks for it
 #   release-check — only on the release PR (branch release/next): the release
 #               file is complete and consistent (tools/release.py check)
 #   smoke     — the framework's own code passes ruff + mypy; the CLI discovery
@@ -20,14 +25,20 @@ name: CI
 #   tui       — the terminal UI on the lowest textual 8 with the oldest Python and
 #               the latest textual 8 with the deployed Python: pilot tests, SVG
 #               snapshots, the end-to-end demo flow, a 160x50 layout check, and a
-#               real pty launch. The only job that runs the TUI suite. The
-#               lowest row runs as four shards, latest as three.
+#               real pty launch. The only job that runs the TUI suite. Each row
+#               runs as four shards on a pull request and three on main.
 #   install   — install.sh works the way users run it; and no credentials in
 #               the tree or its full git history (gitleaks)
-# A full-scope pull request runs 14 jobs at its peak: 4 test shards, 7 tui
-# shards, smoke, install and sdk. Two of them fit at once under the
-# org's limit of 20 running jobs only because most finish early, so add a job
-# or a shard only with a reason. Short checks share a job for the same reason.
+# Runners: every job but install and changes runs on ubuntu-24.04-arm, a
+# standard 4-core runner that is free for a public repository like ubuntu-latest,
+# and about 40% faster on this suite (PR #724: a test shard took 52-59s of
+# pytest there against 84-97s on x64). install stays on x64 for the
+# gitleaks build it downloads.
+# A full-scope pull request runs 17 jobs at its peak: 5 test shards, 8 tui
+# shards, smoke, install, sdk and changes; a push to main runs 20: 10 test
+# shards and 6 tui shards. Most finish in about a minute. The org can run 20
+# jobs at once, so add a job or a shard only with a reason. Short checks share
+# a job for the same reason.
 #   ci-ok     — passes only if every job above passed or was skipped by `changes`.
 #               The one check to require in branch protection: the matrix rows
 #               come and go with the scope, so their names cannot be required.
@@ -60,8 +71,6 @@ jobs:
       azure: ${{ steps.plan.outputs.azure }}
       oci: ${{ steps.plan.outputs.oci }}
       release: ${{ steps.plan.outputs.release }}
-      test: ${{ steps.matrix.outputs.test }}
-      tui: ${{ steps.matrix.outputs.tui }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -72,82 +81,48 @@ jobs:
       - name: plan
         id: plan
         run: python3 tools/ci_plan.py --event "${{ github.event_name }}"
-      # The version lists live here, not in the planner, so the workflow still
-      # says what runs. 3.11 is the oldest Python that pyproject's
-      # requires-python allows. 3.14 is the one deploy/Dockerfile and the dev
-      # venvs run, so keep it in step with the Dockerfile's FROM and
-      # Dockerfile.wolfi's python-3.14 package.
-      #
-      # test rows: a pull request, whatever its scope, runs 3.11 and 3.14, each
-      # as TEST_SHARDS jobs of about equal recorded run time (--shard with
-      # tests/shard_durations.json). A push to main runs all five Pythons, whole,
-      # so 3.12, 3.13 and 3.15 are tested at the latest on merge. Main is not
-      # sharded: ten test jobs plus the seven tui shards and the other jobs would
-      # ask for more than the 20 jobs the org can run at once, and every open
-      # pull request would wait behind it. The 3.14 row on main records
-      # the durations again; see the test job for how to refresh the file.
-      #
-      # tui rows: the lowest textual the tui extra allows and the newest it
-      # resolves to, so a textual release that breaks the console fails here
-      # first. Each is paired with one end of the Python range, since no other
-      # job runs the TUI suite. SVGs are compared on latest only, since a textual
-      # minor can render differently. --deselect, not --ignore: an ignore does
-      # not drop a file named on the command line, and a skip would trip
-      # --fail-on-skip.
-      #
-      # Each textual row runs as several jobs, each with its share of the tests
-      # (--shard in tests/conftest.py). Whole, the suite took 7 to 8.5 minutes on
-      # latest and set the wall time of the workflow: no test is slow, there are
-      # just 360 app starts for 4 cores. lowest gets 4 shards and latest 3: on
-      # 3.11 the suite is slower even without the snapshots (about 285s of pytest
-      # over its shards, against about 235s for latest), and with 3 shards each a
-      # lowest shard was the slowest job of the run.
-      - name: matrices for the scope
-        id: matrix
-        env:
-          SCOPE: ${{ steps.plan.outputs.scope }}
-          EVENT: ${{ github.event_name }}
-          TEST_SHARDS: 2
-          TUI_SHARDS_LOWEST: 4
-          TUI_SHARDS_LATEST: 3
-        run: |
-          set -euo pipefail
-          lowest='"textual":"lowest","python-version":"3.11","pin":"textual==8.0.0","pytest-args":"--deselect tests/test_tui_snapshots.py"'
-          latest='"textual":"latest","python-version":"3.14","pin":"textual>=8,<9","pytest-args":""'
-          rows=()
-          if [ "$EVENT" = pull_request ]; then
-            for py in 3.11 3.14; do
-              for i in $(seq 1 "$TEST_SHARDS"); do
-                rows+=("{\"python-version\":\"$py\",\"shard\":\"$i/$TEST_SHARDS\",\"pytest-args\":\"--shard $i/$TEST_SHARDS --shard-durations tests/shard_durations.json\"}")
-              done
-            done
-          else
-            for py in 3.11 3.12 3.13 3.14 3.15; do
-              args=""
-              if [ "$py" = 3.14 ]; then args="--store-shard-durations tests/shard_durations.json"; fi
-              rows+=("{\"python-version\":\"$py\",\"shard\":\"\",\"pytest-args\":\"$args\"}")
-            done
-          fi
-          (IFS=,; echo "test=[${rows[*]}]") >> "$GITHUB_OUTPUT"
-          rows=()
-          add_tui() {
-            for i in $(seq 1 "$2"); do rows+=("{$1,\"shard\":\"$i\",\"shards\":\"$2\"}"); done
-          }
-          if [ "$SCOPE" != fetchers ]; then add_tui "$lowest" "$TUI_SHARDS_LOWEST"; fi
-          add_tui "$latest" "$TUI_SHARDS_LATEST"
-          (IFS=,; echo "tui=[${rows[*]}]") >> "$GITHUB_OUTPUT"
-          cat "$GITHUB_OUTPUT"
 
   test:
     name: test (py ${{ matrix.python-version }}${{ matrix.shard && format(', {0}', matrix.shard) || '' }})
-    needs: changes
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     strategy:
       fail-fast: false
       matrix:
-        # Five whole rows on main. On a pull request, the oldest and the deployed
-        # Python, each split into shards. The rows are in the `changes` job.
-        include: ${{ fromJSON(needs.changes.outputs.test) }}
+        # The rows depend only on the event, so they are written out here and the
+        # job does not wait for `changes`. 3.11 is the oldest Python that
+        # pyproject's requires-python allows. 3.14 is the one deploy/Dockerfile and
+        # the dev venvs run, so keep it in step with the Dockerfile's FROM and
+        # Dockerfile.wolfi's python-3.14 package.
+        #
+        # A pull request runs 3.14 as three shards and 3.11 as two. Only 3.14 runs
+        # the shell_only tests: they run bash fetchers against fake CLIs and no
+        # product Python, so a second Python would run the same bash again. They
+        # are about 40% of the suite's time, which is why 3.11 needs a shard less.
+        # tests/test_shell_only_marker.py keeps the marker honest.
+        #
+        # A push to main runs all five Pythons, so 3.12, 3.13 and 3.15 are tested
+        # at the latest on merge, each as two shards; the two 3.14 shards record
+        # the test durations again (see the pytest step). With the tui job's six
+        # shards on main, a push runs 20 jobs at its peak, the org's limit, for
+        # about a minute.
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[
+          {"python-version":"3.14","shard":"1/3","pytest-args":"--shard 1/3 --shard-durations tests/shard_durations.json"},
+          {"python-version":"3.14","shard":"2/3","pytest-args":"--shard 2/3 --shard-durations tests/shard_durations.json"},
+          {"python-version":"3.14","shard":"3/3","pytest-args":"--shard 3/3 --shard-durations tests/shard_durations.json"},
+          {"python-version":"3.11","shard":"1/2","pytest-args":"-m ''not shell_only'' --shard 1/2 --shard-durations tests/shard_durations.json"},
+          {"python-version":"3.11","shard":"2/2","pytest-args":"-m ''not shell_only'' --shard 2/2 --shard-durations tests/shard_durations.json"}
+          ]' || '[
+          {"python-version":"3.14","shard":"1/2","pytest-args":"--shard 1/2 --shard-durations tests/shard_durations.json --store-shard-durations shard_durations-1.json"},
+          {"python-version":"3.14","shard":"2/2","pytest-args":"--shard 2/2 --shard-durations tests/shard_durations.json --store-shard-durations shard_durations-2.json"},
+          {"python-version":"3.11","shard":"1/2","pytest-args":"-m ''not shell_only'' --shard 1/2 --shard-durations tests/shard_durations.json"},
+          {"python-version":"3.11","shard":"2/2","pytest-args":"-m ''not shell_only'' --shard 2/2 --shard-durations tests/shard_durations.json"},
+          {"python-version":"3.12","shard":"1/2","pytest-args":"-m ''not shell_only'' --shard 1/2 --shard-durations tests/shard_durations.json"},
+          {"python-version":"3.12","shard":"2/2","pytest-args":"-m ''not shell_only'' --shard 2/2 --shard-durations tests/shard_durations.json"},
+          {"python-version":"3.13","shard":"1/2","pytest-args":"-m ''not shell_only'' --shard 1/2 --shard-durations tests/shard_durations.json"},
+          {"python-version":"3.13","shard":"2/2","pytest-args":"-m ''not shell_only'' --shard 2/2 --shard-durations tests/shard_durations.json"},
+          {"python-version":"3.15","shard":"1/2","pytest-args":"-m ''not shell_only'' --shard 1/2 --shard-durations tests/shard_durations.json"},
+          {"python-version":"3.15","shard":"2/2","pytest-args":"-m ''not shell_only'' --shard 2/2 --shard-durations tests/shard_durations.json"}
+          ]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -161,6 +136,33 @@ jobs:
       # tui extra: the CLI/TUI parity test reads the TUI source, and importing
       # the CLI must stay clean with textual installed.
       - run: uv pip install --system -e ".[dev,tui]"
+      # Compiled modules from the last run on main. On a fresh checkout pytest
+      # must rewrite the asserts of every test module before it can import it,
+      # and with `-n auto` each worker did all of them at once: 10 to 20 seconds
+      # a job. The stamp step gives each source an mtime made from its content
+      # (tools/ci_stamp_sources.py), so a cached .pyc is used for an unchanged
+      # file and compiled again for a changed one. Only main saves the cache;
+      # a pull request reads the one its base branch saved.
+      - name: stamp the Python sources by content
+        run: python tools/ci_stamp_sources.py
+      - name: restore compiled modules
+        id: pyc
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: "**/__pycache__"
+          key: pyc-${{ runner.arch }}-test-py${{ matrix.python-version }}-${{ github.sha }}
+          restore-keys: pyc-${{ runner.arch }}-test-py${{ matrix.python-version }}-
+      # With nothing restored (the first run after a pytest or Python bump),
+      # rewrite each module once, the files split over one collect-only process
+      # per core, and leave the result in __pycache__ for the workers. It only
+      # warms a cache: an error here is ignored, and the pytest step collects
+      # again and reports it.
+      - name: rewrite the test modules once
+        if: steps.pyc.outputs.cache-matched-key == ''
+        run: |
+          files=$(ls tests/test_*.py | grep -v -E '^tests/(test_tui_|test_manifest_autosave\.py$|test_target_editor\.py$)')
+          per=$(( ($(wc -l <<<"$files") + $(nproc) - 1) / $(nproc) ))
+          xargs -P "$(nproc)" -n "$per" python -m pytest --collect-only -q -p no:cacheprovider <<<"$files" > /dev/null 2>&1 || true
       # Includes tests/test_contracts.py — the schema contract gate over every
       # fetcher.yaml and _categories/*.yaml. `-n auto` (pytest-xdist) spreads the
       # suite over the runner's cores: serial it took over 4 minutes. A test that
@@ -170,36 +172,23 @@ jobs:
       # the deployed Python. Here it ran five more times and took about half of
       # each row. Keep these three in step with that job's pytest step.
       #
-      # A pull request's shards are about equal in recorded run time: --shard, as
-      # in the tui job, weighted by tests/shard_durations.json (--shard-durations
-      # in tests/conftest.py). The file has each module's time and each test of
-      # 1s or more; a test it does not know counts as the mean, so it can lag
-      # behind the suite. Every shard still collects the whole suite, which sets
-      # a floor on how short a shard can be: the step below keeps that near 5
-      # seconds, against 30 without it.
+      # Shards are about equal in recorded run time: --shard, as in the tui job,
+      # weighted by tests/shard_durations.json (--shard-durations in
+      # tests/conftest.py). The file has each module's time and each test of 1s
+      # or more; a test it does not know counts as the mean, so it can lag
+      # behind the suite. Every shard still collects the whole suite.
       #
-      # The 3.14 row on main records a fresh file (--store-shard-durations) and
-      # uploads it as the `test-durations` artifact. Refresh the committed file
-      # when the shards' times drift apart, from the latest run on main (gh will
-      # not overwrite a file, hence the move):
-      #   gh run download <run-id> -n test-durations -D /tmp/durations
-      #   mv /tmp/durations/shard_durations.json tests/
-      #
-      # On a fresh checkout pytest must rewrite the asserts of every test module
-      # before it can import it, and with `-n auto` each worker does all of them
-      # at once: about three quarters of the 20 to 40 seconds a row spent before
-      # its first test. This step rewrites each module once, the files split
-      # over one collect-only process per core, and leaves the result in
-      # __pycache__ for the workers. It only warms a cache: an error here is
-      # ignored, and the pytest step collects again and reports it.
-      - name: rewrite the test modules once
-        run: |
-          files=$(ls tests/test_*.py | grep -v -E '^tests/(test_tui_|test_manifest_autosave\.py$|test_target_editor\.py$)')
-          per=$(( ($(wc -l <<<"$files") + $(nproc) - 1) / $(nproc) ))
-          xargs -P "$(nproc)" -n "$per" python -m pytest --collect-only -q -p no:cacheprovider <<<"$files" > /dev/null 2>&1 || true
+      # The 3.14 shards on main each record their own tests' times
+      # (--store-shard-durations) and upload them as `test-durations-*`
+      # artifacts. Refresh the committed file when the shards' times drift
+      # apart, from the latest run on main:
+      #   gh run download <run-id> -p 'test-durations-*' -D /tmp/durations
+      #   python tools/merge_shard_durations.py /tmp/durations/*/*.json > tests/shard_durations.json
+      # --durations: the slowest tests of the shard, at the end of the log, for
+      # the next time a shard runs long.
       - name: pytest
         run: >-
-          pytest -q -n auto
+          pytest -q -n auto --durations=20
           --ignore-glob='tests/test_tui_*.py'
           --ignore=tests/test_manifest_autosave.py --ignore=tests/test_target_editor.py
           ${{ matrix.pytest-args }}
@@ -207,31 +196,47 @@ jobs:
         if: contains(matrix.pytest-args, '--store-shard-durations')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: test-durations
-          path: tests/shard_durations.json
+          name: test-durations-${{ strategy.job-index }}
+          path: shard_durations-*.json
+      # One saver per key: the first shard, or the only row, of each Python.
+      - name: save compiled modules
+        if: ${{ !cancelled() && github.event_name == 'push' && !startsWith(matrix.shard, '2/') }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: "**/__pycache__"
+          key: pyc-${{ runner.arch }}-test-py${{ matrix.python-version }}-${{ github.sha }}
 
   sdk:
-    name: sdk (${{ needs.changes.outputs.azure == 'true' && 'azure' || '' }}${{ needs.changes.outputs.azure == 'true' && needs.changes.outputs.oci == 'true' && ' + ' || '' }}${{ needs.changes.outputs.oci == 'true' && 'oci' || '' }})
-    needs: changes
+    name: sdk (azure + oci, each if it changed)
     # The Azure and OCI checks share one job: each is short, and a pull
     # request's run has to fit beside another under the org's 20 running jobs.
-    # Each side runs only if `changes` says so. A side is skipped only for a
+    # Each side runs only if the planner says so. A side is skipped only for a
     # pull request that touches none of its fetchers, tests or docs, no shared
     # fetcher code, and nothing outside the fetcher scope. A dependency change is
     # outside it by construction (tools/ci_plan.py), so a bump like PR #59 below
     # always runs both. The two extras resolve to the same versions together as
     # apart (uv pip compile), so installing both changes neither side's check.
-    if: needs.changes.outputs.azure == 'true' || needs.changes.outputs.oci == 'true'
-    runs-on: ubuntu-latest
-    env:
-      AZURE: ${{ needs.changes.outputs.azure }}
-      OCI: ${{ needs.changes.outputs.oci }}
+    #
+    # The job plans for itself, as tui does, so it does not wait for `changes`.
+    # With neither side to run, it stops after the plan step.
+    runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          # The merge commit and its parents: the planner diffs HEAD^1..HEAD.
+          fetch-depth: 2
+      # The runner's own python3: the planner is stdlib-only. AZURE and OCI
+      # turn each side's steps on.
+      - name: plan
+        run: |
+          python3 tools/ci_plan.py --event "${{ github.event_name }}" | tee "$RUNNER_TEMP/plan"
+          sed -n 's/^azure=/AZURE=/p; s/^oci=/OCI=/p' "$RUNNER_TEMP/plan" >> "$GITHUB_ENV"
+      - if: env.AZURE == 'true' || env.OCI == 'true'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - if: env.AZURE == 'true' || env.OCI == 'true'
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
           cache-dependency-glob: pyproject.toml
@@ -244,6 +249,7 @@ jobs:
       # Azure SDK. Likewise every tests/test_oci_*.py SKIPS there: each opens
       # with pytest.importorskip("oci").
       - name: install the extras this run needs
+        if: env.AZURE == 'true' || env.OCI == 'true'
         run: |
           extras=dev
           if [ "$AZURE" = true ]; then extras+=,azure; fi
@@ -259,6 +265,11 @@ jobs:
       # No credentials and no network: azure-mgmt clients build their operation
       # groups at construction, so a fake credential is enough to introspect the
       # surface the fetchers read.
+      # A list, so the step reads only the modules that need the SDK; every
+      # other Azure test already runs in `test`. The last six were in no list
+      # until PR #724, so their 25 SDK tests skipped in `test` and ran nowhere;
+      # a test in test_ci_plan.py now fails if a module that needs the azure or
+      # msgraph SDK is missing here.
       - name: pytest (azure SDK surface and read boundaries)
         if: env.AZURE == 'true'
         run: >-
@@ -266,6 +277,12 @@ jobs:
           tests/test_azure_sdk_arm_read_boundary.py tests/test_entra_graph_source_boundary.py
           tests/test_azure_rest_read_boundary.py tests/test_azure_entra_mixed_strict_boundary.py
           tests/test_azure_network_source_boundary.py
+          tests/test_azure_run_subscription_moves.py
+          tests/test_evidence_diff_azure_graph.py
+          tests/test_azure_read_scope_shared_check.py
+          tests/test_azure_app_service_backups.py tests/test_azure_backup_restore_jobs.py
+          tests/test_azure_defender_plans.py tests/test_azure_entra_access_reviews.py
+          tests/test_azure_policy_compliance.py tests/test_azure_sql_mi_failover_history.py
       # The OCI steps run even if an Azure step failed (!cancelled()), so one
       # side's failure does not hide the other's.
       - name: assert the oci extra actually installed
@@ -290,7 +307,7 @@ jobs:
 
   smoke:
     name: lint + smoke (ruff, mypy, CLI discovery)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     # The goldens step runs real commands; a hang should not hold a runner for 6h.
     timeout-minutes: 15
     steps:
@@ -370,51 +387,105 @@ jobs:
         run: python tools/cli_goldens.py
 
   tui:
-    name: tui (textual ${{ matrix.textual }}, py ${{ matrix.python-version }}, ${{ matrix.shard }}/${{ matrix.shards }})
-    needs: changes
-    runs-on: ubuntu-latest
+    name: tui (textual ${{ matrix.textual }}, py ${{ matrix.python-version }}, ${{ matrix.shard }}/${{ github.event_name == 'pull_request' && 4 || 3 }})
+    runs-on: ubuntu-24.04-arm
+    env:
+      SHARDS: ${{ github.event_name == 'pull_request' && 4 || 3 }}
     # A wedged app or pty would otherwise hold the runner for the 6h default.
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        # Both textual rows, or only `latest` for a fetcher-only pull request: the
-        # TUI boots against the real catalog, so a fetcher can still break it.
-        # Each row is split into shards. The rows are in the `changes` job.
-        include: ${{ fromJSON(needs.changes.outputs.tui) }}
+        # The lowest textual the tui extra allows and the newest it resolves to,
+        # so a textual release that breaks the console fails here first. Each is
+        # paired with one end of the Python range, since no other job runs the
+        # TUI suite. SVGs are compared on latest only, since a textual minor can
+        # render differently. --deselect, not --ignore: an ignore does not drop a
+        # file named on the command line, and a skip would trip --fail-on-skip.
+        #
+        # Each row runs as several jobs, each with its share of the tests (--shard
+        # in tests/conftest.py): no test is slow, there are just 370 app starts
+        # for 4 cores, and whole the suite set the wall time of the workflow.
+        # Four on a pull request; three on main, whose test rows need the slots.
+        textual: [lowest, latest]
+        shard: ${{ fromJSON(github.event_name == 'pull_request' && '[1, 2, 3, 4]' || '[1, 2, 3]') }}
+        include:
+          - textual: lowest
+            python-version: "3.11"
+            pin: textual==8.0.0
+            pytest-args: --deselect tests/test_tui_snapshots.py
+          - textual: latest
+            python-version: "3.14"
+            pin: textual>=8,<9
+            pytest-args: ""
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          # The merge commit and its parents: the planner diffs HEAD^1..HEAD.
+          fetch-depth: 2
+      # Both textual rows, or only `latest` for a pull request that only touches
+      # fetchers, their tests and docs: the TUI boots against the real catalog,
+      # so a fetcher can still break it. The job plans for itself, as sdk does,
+      # so it does not wait for `changes`; a lowest shard the plan does not need
+      # stops here.
+      - name: plan
+        run: |
+          python3 tools/ci_plan.py --event "${{ github.event_name }}" | tee "$RUNNER_TEMP/plan"
+          if [ "${{ matrix.textual }}" = latest ] || grep -qx 'scope=full' "$RUNNER_TEMP/plan"; then
+            echo "RUN=true" >> "$GITHUB_ENV"
+          else
+            echo "a fetcher-only pull request: the latest textual row covers it"
+          fi
+      - if: env.RUN == 'true'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - if: env.RUN == 'true'
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
           cache-dependency-glob: pyproject.toml
           cache-suffix: tui-${{ matrix.textual }}
       # snapshots extra: pytest-textual-snapshot, kept out of dev because it caps
       # pytest below 9 (see pyproject.toml).
-      - run: uv pip install --system -e ".[dev,tui,snapshots]" "${{ matrix.pin }}"
+      - if: env.RUN == 'true'
+        run: uv pip install --system -e ".[dev,tui,snapshots]" "${{ matrix.pin }}"
       # Same guard as the sdk job: every TUI module opens with importorskip, so a
       # failed install would otherwise pass as a page of skips.
       - name: assert textual and the snapshot plugin actually installed
+        if: env.RUN == 'true'
         run: python -c "import textual, pytest_textual_snapshot; from importlib.metadata import version; print('textual', version('textual'))"
+      # Compiled modules from the last run on main, as in the test job.
+      - name: stamp the Python sources by content
+        if: env.RUN == 'true'
+        run: python tools/ci_stamp_sources.py
+      - name: restore compiled modules
+        id: pyc
+        if: env.RUN == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: "**/__pycache__"
+          key: pyc-${{ runner.arch }}-tui-${{ matrix.textual }}-${{ github.sha }}
+          restore-keys: pyc-${{ runner.arch }}-tui-${{ matrix.textual }}-
       # Pilot suites, SVG snapshots, the end-to-end demo flow, the 160x50 layout
       # check and the pty launch.
       # --fail-on-skip (tests/conftest.py) fails the job if any of them skipped.
       # `-n auto` as in the `test` job: serial, this step took 8 to 11 minutes and
       # set the wall time of the whole workflow. --shard keeps a snapshot module
       # whole in one shard, and reports the other shards' tests as deselected.
-      # As in the test job: rewrite each module once before the xdist workers start.
+      # As in the test job: with nothing restored, rewrite each module once
+      # before the xdist workers start.
       - name: rewrite the test modules once
+        if: env.RUN == 'true' && steps.pyc.outputs.cache-matched-key == ''
         run: |
           files=$(ls tests/test_tui_*.py tests/test_manifest_autosave.py tests/test_target_editor.py)
           per=$(( ($(wc -l <<<"$files") + $(nproc) - 1) / $(nproc) ))
           xargs -P "$(nproc)" -n "$per" python -m pytest --collect-only -q -p no:cacheprovider <<<"$files" > /dev/null 2>&1 || true
       - name: pytest (TUI)
+        if: env.RUN == 'true'
         run: >-
           pytest -q -rsx -n auto --fail-on-skip --snapshot-report snapshot_report.html
-          --shard ${{ matrix.shard }}/${{ matrix.shards }}
+          --shard ${{ matrix.shard }}/${{ env.SHARDS }}
           ${{ matrix.pytest-args }}
           tests/test_tui_*.py tests/test_manifest_autosave.py tests/test_target_editor.py
       # Side-by-side SVG diff of every mismatched snapshot. Refresh after an
@@ -426,6 +497,12 @@ jobs:
           name: snapshot-report-textual-${{ matrix.textual }}-shard-${{ matrix.shard }}
           path: snapshot_report.html
           if-no-files-found: ignore
+      - name: save compiled modules
+        if: ${{ !cancelled() && env.RUN == 'true' && github.event_name == 'push' && matrix.shard == 1 }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: "**/__pycache__"
+          key: pyc-${{ runner.arch }}-tui-${{ matrix.textual }}-${{ github.sha }}
 
   install:
     name: install + secrets (install.sh, gitleaks full history)
@@ -518,12 +595,14 @@ jobs:
         run: |
           set -euo pipefail
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$NEEDS"
-          # Only the SDK job and release-check may be skipped, and only when `changes` itself
-          # passed: if it failed, everything after it is skipped, not cleared.
+          # Only release-check may be skipped, and only when `changes` itself
+          # passed: if it failed, release-check is skipped, not cleared. sdk and
+          # the tui shards a scope does not need still run, and stop after their
+          # plan step, so they pass.
           jq -e '
             .changes.result == "success"
             and ([to_entries[]
-                  | select(.key != "sdk" and .key != "release-check")
+                  | select(.key != "release-check")
                   | .value.result] | all(. == "success"))
-            and ([.sdk.result, ."release-check".result] | all(. == "success" or . == "skipped"))
+            and (."release-check".result == "success" or ."release-check".result == "skipped")
           ' <<<"$NEEDS" > /dev/null || { echo "::error::a job failed, was cancelled, or did not run"; exit 1; }

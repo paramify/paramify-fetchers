@@ -1,5 +1,5 @@
 name: azure_app_gateway_waf
-version: 0.4.0
+version: 0.4.1
 description: >-
   Shows which web application firewall policy protects each Application Gateway web listener, whether it blocks attacks in Prevention mode, and how each WAF policy is configured.
 category: azure
