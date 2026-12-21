@@ -352,6 +352,14 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **`aws_load_balancer_encryption_status` 0.4.1 fails the run when `describe-listeners` answers without a list of
+  listeners.** The AWS CLI can exit 0 and print `null`. The load balancer was then unread, but the run succeeded. Such
+  an answer, or any other that isn't a list of listeners, is now a recorded failure, the same as a non-zero exit, and
+  so is a `describe-load-balancers` answer without a list of load balancers. An unread load balancer was also counted
+  as not encrypted. Its `encrypted` and `ssl_policy` are now `null` (they were `false` and `""`), like its `listeners`,
+  `all_tls_policies` and `plaintext_listeners_not_redirecting`. `alb_encrypted` and `nlb_encrypted`, in `summary` and
+  in `results.load_balancers`, are `null` when any load balancer of that type is unread, and `formatted_summary`
+  reads, for example, `ALB: unknown/4 (1 unread), NLB: 0/3`. A fully read run writes the same evidence as before.
 - **`aws_eks_least_privilege`: `summary.clusters.logging_enabled` counts a cluster that logs any type.** It read only
   the first `clusterLogging` entry. EKS returns the enabled and the disabled log types as separate entries in no fixed
   order, so a cluster that logs `api` and `audit` could count as not logging.
