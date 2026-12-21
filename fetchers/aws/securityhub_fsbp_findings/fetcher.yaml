@@ -1,5 +1,5 @@
 name: aws_securityhub_fsbp_findings
-version: 0.1.0
+version: 0.1.1
 description: Aggregates Security Hub FSBP findings at CRITICAL and HIGH severity into PASSED and FAILED counts per severity, listing the top failing controls and excluding suppressed or resolved findings.
 category: aws
 

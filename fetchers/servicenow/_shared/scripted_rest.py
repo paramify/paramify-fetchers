@@ -84,6 +84,8 @@ class Endpoint:
     """Keys from the response body to the list of records. Paged endpoints only."""
     fixed_params: tuple[tuple[str, Any], ...] = ()
     """Static query parameters appended to every request, e.g. (("limit", 100),)."""
+    fail_at: Optional[int] = None
+    """Fail the run when this many records come back, because the list may be cut off."""
 
     def __post_init__(self) -> None:
         if bool(self.since_env) != bool(self.since_param):
@@ -92,6 +94,10 @@ class Endpoint:
             raise ValueError("a paged endpoint needs records_path: the path to the records in each page")
         if self.records_path and not self.paging:
             raise ValueError("records_path is used only by a paged endpoint (page_size)")
+        if self.fail_at is not None and self.paging:
+            raise ValueError("fail_at is for an endpoint that does not page")
+        if self.fail_at is not None and self.fail_at < 1:
+            raise ValueError("fail_at must be 1 or more")
 
 
 class Abort(Exception):
@@ -119,6 +125,8 @@ def run(endpoint: Endpoint) -> int:
             body: Any = _walk(session, url, params, endpoint)
         else:
             body = get_json(session, url, params, endpoint.label)
+            if endpoint.fail_at is not None:
+                _check_not_cut_off(body, endpoint, endpoint.fail_at)
     except Abort as e:
         report_failure(e.reason, e.code)
         return 1
@@ -190,6 +198,32 @@ def _walk(session: requests.Session, url: str, params: dict[str, Any], endpoint:
         f"ServiceNow {endpoint.label} endpoint still had records after {MAX_PAGES} pages",
         "internal_error",
     )
+
+
+def _check_not_cut_off(body: Any, endpoint: Endpoint, fail_at: int) -> None:
+    sizes = _list_sizes(body)
+    if not sizes:
+        raise Abort(
+            f"ServiceNow {endpoint.label} endpoint returned no list of {endpoint.label}, "
+            "so the fetcher cannot tell whether any are missing; check the URL",
+            "bad_config",
+        )
+    if max(sizes) >= fail_at:
+        hint = f"; set a more recent {endpoint.since_env} to return fewer" if endpoint.since_env else ""
+        raise Abort(
+            f"ServiceNow {endpoint.label} endpoint returned {max(sizes)} {endpoint.label}; at {fail_at} or more "
+            f"the list may be cut off, so no evidence was written{hint}",
+            "partial_failure",
+        )
+
+
+def _list_sizes(body: Any) -> list[int]:
+    """Length of each list in the body, not looking inside the lists themselves."""
+    if isinstance(body, list):
+        return [len(body)]
+    if isinstance(body, dict):
+        return [size for value in body.values() for size in _list_sizes(value)]
+    return []
 
 
 def _dig(body: Any, path: tuple[str, ...]) -> Any:
