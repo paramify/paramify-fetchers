@@ -1,0 +1,125 @@
+name: gitlab_access_tickets
+version: 0.1.0
+status: beta
+description: Lists the GitLab issues that request, grant, remove or review access, with when each was approved and closed, and the issues and merge requests linked to it.
+category: gitlab
+
+supports_targets: true
+
+target_schema:
+  project_id:
+    type: string
+    required: true
+    env: GITLAB_PROJECT_ID
+    description: GitLab project path, e.g. "group/project"
+  url:
+    type: string
+    required: true
+    env: GITLAB_URL
+    description: GitLab instance URL
+  labels:
+    type: string
+    required: true
+    env: GITLAB_ACCESS_LABELS
+    description: >-
+      Comma-separated labels that mark an access ticket, e.g.
+      "access-request,access-removal,access-review". An issue with one or more
+      of these labels is an access ticket. Each ticket's kinds lists the labels
+      it has.
+  approval_label:
+    type: string
+    required: false
+    env: GITLAB_ACCESS_APPROVAL_LABEL
+    description: >-
+      The label that records an approval, e.g. "access-approved". The first time
+      this label was added is the approval. When unset, the approval fields are
+      null.
+  days_back:
+    type: integer
+    required: false
+    default: 90
+    env: GITLAB_ACCESS_DAYS_BACK
+    description: How many days back to read issues, by the date each issue was last updated
+  max_results:
+    type: integer
+    required: false
+    default: 200
+    env: GITLAB_ACCESS_MAX_RESULTS
+    description: >-
+      Maximum number of access tickets to read, the most recently updated
+      first. When more tickets match, summary.truncated is true.
+  section_headings:
+    type: string
+    required: false
+    env: GITLAB_ACCESS_SECTION_HEADINGS
+    description: >-
+      Comma-separated headings of the issue description to keep, e.g.
+      "Justification,Access requested". Only these sections are kept. When unset,
+      no description text is kept.
+  section_max_chars:
+    type: integer
+    required: false
+    default: 2000
+    env: GITLAB_ACCESS_SECTION_MAX_CHARS
+    description: Maximum number of characters to keep from each section. A longer section is cut and has truncated true.
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: gitlab_access_tickets.json
+  aggregation: per_target
+
+secrets:
+- name: api_token
+  env: GITLAB_API_TOKEN
+  per_target: true
+  description: >-
+    GitLab project access token with the read_api scope and the Reporter role
+    (project Settings → Access Tokens).
+
+ksis:
+  - KSI-IAM-ELP
+  - KSI-IAM-JIT
+  - KSI-IAM-AAM
+  - KSI-IAM-APM
+
+evidence_set:
+  reference_id: EVD-GITLAB-ACCESS-TICKETS
+  name: GitLab Access Tickets
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gitlab/access_tickets/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gitlab/_shared/gitlab_api.py — reads the issues and the lists of each issue, records failed reads and writes the evidence
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gitlab/_shared/gitlab_sections.py — finds each configured section of the description by its heading
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fedramp_scn.py — the Markdown helpers that the section reader uses
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: A project access token with the read_api scope and the Reporter role on the project. All calls work on the Free tier. A linked issue in a project that the token cannot read is not in the list that GitLab returns.
+
+    Commands Executed:
+    - GET /projects/:id/issues — the issues updated in the period that have a configured label, one call for each label, because GitLab returns only issues that have every label in one call
+    - GET /projects/:id/issues/:iid/resource_label_events — who added or removed each label, and when (per issue)
+    - GET /projects/:id/issues/:iid/links — the linked issues, with their project, state and labels (per issue)
+    - GET /projects/:id/issues/:iid/closed_by — the merge requests that close the issue (per issue)
+
+    Output: gitlab_access_tickets_<project>.json — each access ticket with its state, author, assignees, dates, who closed it, labels, label events, kinds, approval date and approver, linked issues, closing merge requests and the configured description sections, and a summary. A ticket's findings list closed_without_approval or approved_after_close; its unknown list names each check or list that could not be read. A list that could not be read is null, the run fails, and metadata.api_failures gives the reason. If the issues list could not be read, the records and the summary are null. Of the description, only the configured sections are kept, each with present, the text and the ticked checkboxes; the text of comments is not kept, only note_count.
+
+    Summary fields:
+
+    Which access tickets are there?
+    - total — Number of access tickets: issues updated in the period that have one or more configured labels, each counted once
+    - open — Number of access tickets whose state is opened
+    - closed — Number of access tickets whose state is closed
+    - by_kind — Number of access tickets for each configured label; a ticket with two configured labels counts under each
+    - truncated — True if more tickets matched than max_results, so the summary counts only the max_results most recently updated tickets; false if all matching tickets were read
+
+    Was each closed ticket approved before it was closed?
+    - closed_without_approval — Number of closed access tickets to which the approval label was never added; null if approval_label is not set, or if the label events of a closed ticket could not be read
+    - approved_after_close — Number of closed access tickets whose approval label was first added after the close; null if approval_label is not set, or if the label events of a closed ticket could not be read
+
+    How long does access work take?
+    - median_days_to_close — Median of days from created to closed, for the closed access tickets; null if no ticket is closed

@@ -4,5 +4,6 @@
 display_name: GitLab
 description: >-
   GitLab change-management evidence. CI/CD pipeline configuration, merge-request
-  history, project settings, and significant-change notifications. Fanned out per
+  history, project settings, significant-change notifications, access tickets
+  and incidents. Fanned out per
   project, each target carrying its own token and instance URL.
