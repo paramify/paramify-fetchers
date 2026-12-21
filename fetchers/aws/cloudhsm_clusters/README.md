@@ -46,11 +46,17 @@ CloudHSM is a failure.
 | `service_status` | `available` (the fetcher read the clusters), `unsupported` (CloudHSM is not in this region) or `read_failed`. |
 | `service_status_detail` | The message from AWS when the status is `unsupported`. Otherwise `null`. |
 | `results` | One record for each cluster, sorted by `cluster_id`. An empty list when the region has no clusters. `null` when the fetcher could not read the clusters. |
-| `results[].hsms` | Each HSM: id, Availability Zone, subnet, ENI id, ENI IPv4 and IPv6 address, state and state message. |
-| `results[].hsm_availability_zones` | The different Availability Zones of the HSMs in the cluster. |
+| `results[].hsms` | Each HSM in any state: id, Availability Zone, subnet, ENI id, ENI IPv4 and IPv6 address, state and state message. |
+| `results[].hsm_availability_zones` | The different Availability Zones of the HSMs in the state `ACTIVE`. |
 | `results[].certificates_present` | For each cluster certificate, `true` when AWS returned it. |
 | `results[].backups` | `total` (all backups), `ready` (backups in the state `READY`) and `latest` (the 10 newest backups, newest first). `null` when the fetcher could not read the backups. |
-| `summary` | `clusters`, `hsms` and `clusters_with_hsms_in_multiple_azs`. Each is `null` when the fetcher could not read the clusters. |
+| `summary` | `clusters`, `hsms` (all HSMs, in any state) and `clusters_with_hsms_in_multiple_azs` (clusters with `ACTIVE` HSMs in 2 or more Availability Zones). Each is `null` when the fetcher could not read the clusters. |
+
+Only an HSM in the state `ACTIVE` counts for `hsm_availability_zones` and
+`clusters_with_hsms_in_multiple_azs`. An HSM in another state, for example
+`DEGRADED`, `DELETE_IN_PROGRESS` or `DELETED`, does not work. Thus a cluster
+with one working HSM does not count as a cluster in 2 zones. The fetcher keeps
+every HSM in `hsms`, so a validator can see the HSMs that do not work.
 
 The fetcher does not keep the cluster certificates (`ClusterCsr`,
 `HsmCertificate`, `AwsHardwareCertificate`, `ManufacturerHardwareCertificate`,
@@ -79,7 +85,10 @@ The fetcher records `service_status: unsupported` and an empty `results` list,
 and the run succeeds, only when all of these are true:
 
 - The first `describe-clusters` call failed with `Could not connect to the
-  endpoint URL` for the `cloudhsmv2.<region>.amazonaws.com` endpoint.
+  endpoint URL` for a CloudHSM endpoint of the region. The fetcher knows the
+  standard endpoint `cloudhsmv2.<region>.amazonaws.com`, the FIPS endpoint
+  `cloudhsmv2-fips.<region>.amazonaws.com` and the dual-stack endpoints
+  `cloudhsmv2.<region>.api.aws` and `cloudhsmv2-fips.<region>.api.aws`.
 - The fetcher could read at least one of the two lists, and no list includes
   the region.
 

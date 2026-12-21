@@ -110,7 +110,8 @@ cp "$_AWS_ERR_LOG" "$_WORK/err_log_after"
 # availability decides. A connect timeout is not matched: it stays a failure.
 NO_ENDPOINT_REGION=""
 if [ $rc -eq 1 ] && [ ! -s "$_WORK/cluster_pages.jsonl" ] && grep -q 'Could not connect to the endpoint URL' "$_ERR"; then
-    NO_ENDPOINT_REGION=$(sed -n 's|.*https://cloudhsmv2\.\([a-z0-9-]*\)\.amazonaws\.com.*|\1|p' "$_ERR" | head -1)
+    # The standard, FIPS (cloudhsmv2-fips) and dual-stack (api.aws) endpoints.
+    NO_ENDPOINT_REGION=$(sed -nE 's#.*https://cloudhsmv2(-fips)?\.([a-z0-9-]+)\.(amazonaws\.com|api\.aws).*#\2#p' "$_ERR" | head -1)
 fi
 if [ -n "$NO_ENDPOINT_REGION" ] && cp "$_ERR" "$_WORK/describe_err" && not_offered_in "$NO_ENDPOINT_REGION"; then
     SERVICE_STATUS=unsupported
@@ -157,7 +158,10 @@ else
                 eni_ipv6: .EniIpV6,
                 state: .State,
                 state_message: .StateMessage}],
-            hsm_availability_zones: ([.Hsms[]?.AvailabilityZone | select(. != null)] | unique)
+            # Only a working HSM counts for the zones, so a cluster with one
+            # working HSM never reads as spread across zones.
+            hsm_availability_zones: ([.Hsms[]? | select(.State == "ACTIVE") | .AvailabilityZone
+                | select(. != null)] | unique)
         }] | sort_by(.cluster_id)' "$_WORK/cluster_pages.jsonl" > "$_WORK/clusters.json" 2>/dev/null; then
         SERVICE_STATUS=read_failed
         echo null > "$_WORK/clusters.json"

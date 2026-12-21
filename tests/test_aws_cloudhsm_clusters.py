@@ -145,6 +145,21 @@ def test_each_cluster_and_hsm_is_recorded_without_the_certificates(tmp_path, ass
     assert_summary_documented("aws/cloudhsm_clusters", run.summary)
 
 
+@pytest.mark.parametrize("state", ["CREATE_IN_PROGRESS", "DEGRADED", "DELETE_IN_PROGRESS", "DELETED"])
+def test_only_active_hsms_count_for_the_availability_zones(tmp_path, state):
+    # The second HSM, the only one in zone b, does not work. The cluster then
+    # has one working zone, but the evidence still lists both HSMs.
+    down = _hsm("hsm-bbbbbbbbbbb", f"{REGION}b", "subnet-0b") | {"State": state, "StateMessage": "HSM is down."}
+    cluster = _cluster("cluster-1a23b4cdefg", [_hsm("hsm-aaaaaaaaaaa", f"{REGION}a", "subnet-0a"), down])
+    run = _run(tmp_path, cluster_pages=[[cluster]], backup_pages=[MULTI_AZ_BACKUPS])
+    assert run.proc.returncode == 0, run.proc.stderr
+    (result,) = run.evidence["results"]
+    assert [(h["hsm_id"], h["state"]) for h in result["hsms"]] == [
+        ("hsm-aaaaaaaaaaa", "ACTIVE"), ("hsm-bbbbbbbbbbb", state)]
+    assert result["hsm_availability_zones"] == [f"{REGION}a"]
+    assert run.summary == {"clusters": 1, "hsms": 2, "clusters_with_hsms_in_multiple_azs": 0}
+
+
 def test_backups_are_counted_and_the_newest_ten_are_kept(tmp_path):
     run = _run(tmp_path)
     clusters = _by_id(run)
@@ -264,6 +279,21 @@ def test_a_region_without_cloudhsm_is_unsupported_and_not_a_failure(tmp_path, li
     assert run.evidence["results"] == []
     assert run.summary == {"clusters": 0, "hsms": 0, "clusters_with_hsms_in_multiple_azs": 0}
     assert run.metadata["partial_failure"] is False and run.metadata["api_failures"] == []
+    assert run.status is None
+
+
+@pytest.mark.parametrize("host", [
+    "cloudhsmv2-fips.{}.amazonaws.com", "cloudhsmv2.{}.api.aws", "cloudhsmv2-fips.{}.api.aws",
+], ids=["fips", "dual-stack", "fips-dual-stack"])
+def test_a_fips_or_dual_stack_endpoint_in_a_region_without_cloudhsm_is_unsupported(tmp_path, host):
+    error = f'Could not connect to the endpoint URL: "https://{host.format(NO_HSM_REGION)}/"'
+    run = _run(tmp_path, region=NO_HSM_REGION, first=[
+        {"match": ["cloudhsmv2 describe-clusters"], "error": error, "exit": 255},
+        _offered("cloudhsmv2", OFFERED), _offered("cloudhsm", [])])
+    assert run.proc.returncode == 0, run.proc.stderr
+    assert run.evidence["service_status"] == "unsupported"
+    assert run.evidence["service_status_detail"] == error
+    assert run.evidence["results"] == []
     assert run.status is None
 
 
