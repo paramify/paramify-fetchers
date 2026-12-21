@@ -1,0 +1,164 @@
+name: gitlab_build_provenance
+version: 0.1.0
+description: >-
+  Recent GitLab pipelines with their jobs and security scans, deployments with approvals, pushed images and packages
+  linked to pipelines where GitLab records it, and build attestations.
+category: gitlab
+
+supports_targets: true
+
+target_schema:
+  project_id:
+    type: string
+    required: true
+    env: GITLAB_PROJECT_ID
+    description: GitLab project path, e.g. "group/project"
+  url:
+    type: string
+    required: true
+    env: GITLAB_URL
+    description: GitLab instance URL
+  days_back:
+    type: integer
+    required: false
+    default: 30
+    env: GITLAB_PROVENANCE_DAYS_BACK
+    description: >-
+      Days to look back. Pipelines and deployments updated in this window, and
+      image tags and packages created in it, are recorded.
+  max_pipelines:
+    type: integer
+    required: false
+    default: 100
+    env: GITLAB_PROVENANCE_MAX_PIPELINES
+    description: >-
+      Maximum number of pipelines to record, newest first. Each pipeline costs
+      two or more calls (its details and its jobs). summary.pipelines_truncated
+      is true when the window holds more.
+  max_deployments:
+    type: integer
+    required: false
+    default: 100
+    env: GITLAB_PROVENANCE_MAX_DEPLOYMENTS
+    description: >-
+      Maximum number of deployments to record, most recently updated first.
+      summary.deployments_truncated is true when the window holds more.
+  max_tag_details:
+    type: integer
+    required: false
+    default: 200
+    env: GITLAB_PROVENANCE_MAX_TAG_DETAILS
+    description: >-
+      Maximum number of container image tags to read in detail, for the whole
+      project, at one call each. The tag list has no dates, so each tag must
+      be read to know if it is in the window. Tags past this limit are counted
+      in tags_not_read.
+  collect_deployment_approvals:
+    type: boolean
+    required: false
+    default: true
+    env: GITLAB_PROVENANCE_COLLECT_APPROVALS
+    description: >-
+      Read each deployment by itself to get its approvals (one call for each
+      deployment). When false, approvals_status is not_collected.
+  collect_attestations:
+    type: boolean
+    required: false
+    default: true
+    env: GITLAB_PROVENANCE_COLLECT_ATTESTATIONS
+    description: >-
+      Ask the GitLab attestations API for the attestations of each image digest
+      in the window (one call to find the API, then one call for each digest).
+      When false, attestations_available is null.
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: gitlab_build_provenance.json
+  aggregation: per_target
+
+secrets:
+- name: api_token
+  env: GITLAB_API_TOKEN
+  per_target: true
+  description: >-
+    GitLab project access token with read_api and the Reporter role
+    (project Settings → Access Tokens).
+
+ksis:
+  - KSI-CMT-VTD
+  - KSI-SCR-MIT
+  - KSI-CMT-LMC
+  - KSI-SVC-VRI
+  - KSI-SVC-EIS
+  - KSI-CMT-RMV
+  - KSI-CNA-EIS
+
+evidence_set:
+  reference_id: EVD-GITLAB-BUILD-PROVENANCE
+  name: GitLab Build Provenance
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gitlab/build_provenance/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: a project access token with the read_api scope and the Reporter role. The Reporter role is necessary to read the container registry and the package registry of a private project. Deployment approvals come only from GitLab Premium or Ultimate. The attestations API is on GitLab Ultimate 18.5 and later, is an experiment, and is behind the slsa_provenance_statement feature flag. All calls are GET calls. The fetcher does not download artifacts, images or packages.
+
+    Commands Executed:
+    - GET /projects/:id — whether the CI/CD, container registry and package registry features are on
+    - GET /projects/:id/pipelines?updated_after=... — the pipelines updated in the window, newest first, up to max_pipelines
+    - GET /projects/:id/pipelines/:pipeline_id — who started the pipeline, and when it started and finished (per pipeline)
+    - GET /projects/:id/pipelines/:pipeline_id/jobs?include_retried=false — the jobs of the pipeline and their artifact report types (per pipeline)
+    - GET /projects/:id/deployments?updated_after=...&order_by=updated_at — the deployments updated in the window, up to max_deployments
+    - GET /projects/:id/deployments/:deployment_id — the approvals and approval rules of the deployment (per deployment)
+    - GET /projects/:id/registry/repositories — the container image repositories
+    - GET /projects/:id/registry/repositories/:repository_id/tags — the tag names of each repository
+    - GET /projects/:id/registry/repositories/:repository_id/tags/:tag_name — the digest and creation time of each tag, up to max_tag_details
+    - GET /projects/:id/packages?order_by=created_at&sort=desc — the packages created in the window, with the pipeline that published each one
+    - GET /projects/:id/attestations/signing_certificates — finds if the attestations API is available; a 404 answer means that it is not
+    - GET /projects/:id/attestations/:subject_digest — the attestations of each image digest in the window, when the API is available
+
+    Output: gitlab_build_provenance_<project>.json — pipelines with ref, sha, source, status, user and times, and their jobs with stage, status, allow_failure, times, artifact report types and the security report types that a job uploads or that its name holds; deployments with environment, status, sha, ref, user, job, pipeline and approvals; container image tags created in the window with digest, the pipelines whose commit sha is the tag name, and the cosign signature, attestation and SBOM tags for the digest; packages created in the window with the pipelines that published them; and attestations_available. A null value could not be read, and metadata.api_failures gives the reason. An empty list means none. GitLab does not record which pipeline pushed an image tag, so the only link is a tag named after a commit sha. The base image digest is not recorded, because GitLab keeps it only inside job artifacts and image manifests, which the fetcher does not download. Trigger (bridge) jobs are not in the jobs list. A job whose artifacts expired lists no artifact report types. approvals_status is not_returned when GitLab returns no approval fields: on GitLab Free, and on Premium or Ultimate for an environment without approval rules.
+
+    Summary fields:
+
+    Which pipelines ran, and which jobs did they run?
+    - pipelines_total — Number of pipelines recorded in the window; null if the pipeline list could not be read
+    - pipelines_truncated — True if the window holds more pipelines than max_pipelines
+    - pipelines_by_status — Number of pipelines for each pipeline status, for example success, failed, canceled or running
+    - pipelines_by_source — Number of pipelines for each source, for example push, merge_request_event, schedule, web, api or trigger
+    - pipelines_jobs_not_read — Number of pipelines whose job list could not be read
+    - jobs_total — Number of jobs in the recorded pipelines, retried jobs not included; null if a job list could not be read
+    - scan_jobs_total — Number of jobs that uploaded a security report or whose name holds a security report type (sast, dependency_scanning, container_scanning, secret_detection, dast, api_fuzzing, coverage_fuzzing or cluster_image_scanning); null if a job list could not be read
+    - scan_jobs_by_status — Number of scan jobs for each job status, for example success, failed, skipped or manual
+    - scan_jobs_by_report_type — Number of scan jobs for each security report type
+    - pipelines_with_scan_jobs — Number of recorded pipelines with at least one scan job
+
+    Which deployments were made, and were they approved?
+    - deployments_total — Number of deployments recorded in the window; null if the deployment list could not be read
+    - deployments_truncated — True if the window holds more deployments than max_deployments
+    - deployments_by_environment — Number of deployments for each environment name, by deployment status
+    - deployments_without_job — Number of deployments that GitLab links to no job (created through the API, not by a pipeline)
+    - deployment_approvals_status — Number of deployments for each state of the approvals read:
+      - read (GitLab returned approvals or approval rules)
+      - not_returned (GitLab returned no approval fields)
+      - failed (the deployment could not be read)
+      - not_collected (collect_deployment_approvals is false)
+
+    Which images and packages were pushed, and what links them to a build?
+    - container_registry_status — read, disabled (the project has the container registry off) or failed
+    - container_repositories — Number of container image repositories; null if the list could not be read
+    - container_tags_in_window — Number of image tags created in the window; null if a tag list or a tag could not be read
+    - container_tags_not_read — Number of image tags not read because of max_tag_details
+    - container_tags_with_pipeline_by_name — Number of image tags in the window whose name is the full or 8-character commit sha of a recorded pipeline
+    - container_tags_with_cosign_attestation — Number of image tags in the window with a cosign attestation tag (sha256-<digest>.att) for their digest
+    - container_tags_with_cosign_signature — Number of image tags in the window with a cosign signature tag (sha256-<digest>.sig) for their digest
+    - container_tags_with_gitlab_attestation — Number of image tags in the window with at least one attestation in the GitLab attestations API; null if the API is not available or was not asked
+    - package_registry_status — read, disabled (the project has the package registry off) or failed
+    - packages_in_window — Number of packages created in the window; null if the package list could not be read
+    - packages_with_pipeline — Number of packages in the window that GitLab links to a pipeline. GitLab links a package only when a CI/CD job token published it
+    - attestations_api_status — read (the API is available), not_available (GitLab answered 404: the tier, version or feature flag does not have it), failed or not_collected
