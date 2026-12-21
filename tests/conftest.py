@@ -105,6 +105,15 @@ def _no_dotenv_from_the_working_tree(monkeypatch):
     monkeypatch.setattr(api, "refresh_env", refresh_env)
 
 
+@pytest.fixture(autouse=True)
+def _no_real_dotenv(monkeypatch, tmp_path_factory):
+    """No test loads a real .env: a test that needs one deletes PYTHON_DOTENV_DISABLED and writes its own."""
+    monkeypatch.setenv("PYTHON_DOTENV_DISABLED", "1")  # python-dotenv 1.2+ and api.refresh_env honour it
+    # For those, a fetcher's search starts at an empty folder, not pytest's entry, whose parents can hold a real .env.
+    entry = tmp_path_factory.getbasetemp() / "entry.py"
+    monkeypatch.setattr(sys.modules["__main__"], "__file__", str(entry), raising=False)
+
+
 # --------------------------------------------------------------------------- #
 # --fail-on-skip: the tui job's guard against a missing textual passing as skips.
 # --------------------------------------------------------------------------- #

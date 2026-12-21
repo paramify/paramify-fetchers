@@ -1,5 +1,5 @@
 name: crowdstrike_hosts
-version: 0.1.0
+version: 0.2.0
 description: >-
   Pulls the CrowdStrike Falcon managed host inventory (one record per endpoint
   with the sensor installed) and summarizes platform, OS, sensor version,
