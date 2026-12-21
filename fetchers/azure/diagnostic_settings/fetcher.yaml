@@ -1,5 +1,5 @@
 name: azure_diagnostic_settings
-version: 0.2.0
+version: 0.2.1
 description: >-
   Shows whether the subscription's Activity Log is exported by a diagnostic setting, where it goes, and whether the Administrative, Security, Alert and Policy categories are captured.
 category: azure

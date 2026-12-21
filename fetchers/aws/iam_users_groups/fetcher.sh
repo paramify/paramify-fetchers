@@ -1,6 +1,7 @@
 #!/bin/bash
-# Inventories IAM users (groups, access keys, MFA devices, login profile) and
-# IAM groups (attached policies) for access-review evidence.
+# Inventories IAM users (groups, access keys, MFA devices, login profile, and the
+# policies and permissions boundary set on the user itself) and IAM groups
+# (attached and inline policies) for access-review evidence.
 # Output: $EVIDENCE_DIR/aws_iam_users_groups.json
 # Optional env (else the AWS CLI ambient identity/region): AWS_PROFILE, AWS_DEFAULT_REGION
 # Required tools: aws, jq
@@ -73,14 +74,17 @@ if [ $groups_ec -ne 0 ]; then
     echo '[]' > "$_GROUPS_JSON"
 fi
 
-# Each user's group memberships and each group's attached policies, in one
-# paginated call instead of list-groups-for-user per user and get-group +
-# list-attached-group-policies per group. Needs iam:GetAccountAuthorizationDetails
-# (in ReadOnlyAccess and SecurityAudit). On failure both fall back to [], the
-# default the per-item calls used.
+# Each user's group memberships, own policies and permissions boundary, and each
+# group's policies, in one paginated call instead of several per user
+# and per group. The CLI returns each policy document decoded, as a JSON object.
+# Needs iam:GetAccountAuthorizationDetails
+# (in ReadOnlyAccess and SecurityAudit). On failure the memberships and the
+# group's attached policies fall back to [], the default the per-item calls used.
+# The user's own policies and the group's inline policies are null instead: []
+# means there are none.
 if [ "$(jq 'length' "$_USERS_JSON")" -gt 0 ] || [ "$(jq 'length' "$_GROUPS_JSON")" -gt 0 ]; then
     if ! aws iam get-account-authorization-details --filter User Group \
-            --query '{Users:UserDetailList[*].{UserName:UserName,GroupList:GroupList},Groups:GroupDetailList[*].{GroupName:GroupName,AttachedManagedPolicies:AttachedManagedPolicies}}' \
+            --query '{Users:UserDetailList[*].{UserName:UserName,GroupList:GroupList,AttachedManagedPolicies:AttachedManagedPolicies,UserPolicyList:UserPolicyList,PermissionsBoundary:PermissionsBoundary},Groups:GroupDetailList[*].{GroupName:GroupName,AttachedManagedPolicies:AttachedManagedPolicies,GroupPolicyList:GroupPolicyList}}' \
             --output json > "$_GAAD_JSON" 2>/dev/null; then
         echo "aws iam get-account-authorization-details (users, groups) failed" >> "$_FAILURE_LOG"
         echo '{}' > "$_GAAD_JSON"
@@ -119,23 +123,34 @@ while read -r username; do
 done < <(jq -r '.[].UserName' "$_USERS_JSON")
 
 jq --slurpfile users "$_USERS_JSON" --slurpfile groups "$_GROUPS_JSON" --slurpfile gaad "$_GAAD_JSON" --slurpfile per_user "$_PER_USER_JSON" '
-    (reduce ($gaad[0].Users // [])[] as $u ({}; .[$u.UserName] = [($u.GroupList // [])[]])) as $user_groups
-    | (reduce ($gaad[0].Groups // [])[] as $g ({}; .[$g.GroupName] = [($g.AttachedManagedPolicies // [])[] | [.PolicyName, .PolicyArn]])) as $group_policies
+    (reduce ($gaad[0].Users // [])[] as $u ({}; .[$u.UserName] = $u)) as $user_details
+    | (reduce ($gaad[0].Groups // [])[] as $g ({}; .[$g.GroupName] = $g)) as $group_details
     | .results.users += [range(0; $users[0] | length) as $i | $users[0][$i]
+        | $user_details[.UserName] as $d
         | {
             "UserName": .UserName,
             "CreateDate": .CreateDate,
             "PasswordLastUsed": .PasswordLastUsed,
-            "Groups": ($user_groups[.UserName] // []),
+            "Groups": ($d.GroupList // []),
             "AccessKeys": $per_user[3 * $i],
             "MFADevices": $per_user[3 * $i + 1],
-            "HasLoginProfile": $per_user[3 * $i + 2]
+            "HasLoginProfile": $per_user[3 * $i + 2],
+            "AttachedPolicies": (if $d == null then null
+                else [($d.AttachedManagedPolicies // [])[] | [.PolicyName, .PolicyArn]] end),
+            "InlinePolicies": (if $d == null then null
+                else [($d.UserPolicyList // [])[] | {PolicyName, PolicyDocument}] end),
+            "HasPermissionsBoundary": (if $d == null then null else $d.PermissionsBoundary != null end),
+            "PermissionsBoundary": (if $d.PermissionsBoundary == null then null
+                else {"PolicyArn": $d.PermissionsBoundary.PermissionsBoundaryArn} end)
         }]
     | .results.groups += [$groups[0][]
+        | $group_details[.GroupName] as $d
         | {
             "GroupName": .GroupName,
             "CreateDate": .CreateDate,
-            "Policies": ($group_policies[.GroupName] // [])
+            "Policies": [($d.AttachedManagedPolicies // [])[] | [.PolicyName, .PolicyArn]],
+            "InlinePolicies": (if $d == null then null
+                else [($d.GroupPolicyList // [])[] | {PolicyName, PolicyDocument}] end)
         }]
 ' "$OUTPUT_JSON" > "$_FETCHER_TMP_JSON" && mv "$_FETCHER_TMP_JSON" "$OUTPUT_JSON"
 

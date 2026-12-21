@@ -186,7 +186,7 @@ def initiate_export(api: str, headers: dict, verify, last_found_days: int) -> st
         "num_assets": 500,
         "filters": {
             "state": ["OPEN", "REOPENED"],
-            "last_found": {"lower_bound": lower_bound},
+            "last_found": lower_bound,
         },
     }
     resp = send("POST", f"{api}/vulns/export", "vuln export initiation", headers,

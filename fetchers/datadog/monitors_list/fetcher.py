@@ -9,7 +9,8 @@ Inherited rules (shared code; see each module):
   auth_failed, 403 not_authorized, 429 rate_limited (after 3 retries),
   connection error or timeout target_unreachable, anything else no code. A
   failure on a later page is partial_failure: the records read are kept and the
-  summary counts are null.
+  summary counts are null. A page whose body is null (no monitor list) is a
+  failed page, never "no monitors".
 - fetcher_run / failure_rules: exit 0 only for success or partial_or_empty with
   nothing failed; otherwise exit 1, with that code (if any) in the status file.
 """

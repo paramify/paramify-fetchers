@@ -1,5 +1,5 @@
 name: azure_ai_hub_configuration
-version: 0.3.0
+version: 0.3.1
 description: >-
   Shows how exposed each Azure AI hub, project and Machine Learning workspace is, and whether its data, endpoints, compute and connections avoid stored keys.
 category: azure

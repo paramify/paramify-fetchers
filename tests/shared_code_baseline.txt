@@ -59,8 +59,6 @@ aws/iam_role_detail
 aws/iam_roles
 aws/iam_users_groups
 aws/inspector_ecr_findings
-aws/inspector_ecr_report
-aws/inspector_findings_report
 aws/inspector_vulnerability_scanning
 aws/kafka_encryption_status
 aws/kinesis_encryption_status
@@ -133,9 +131,7 @@ azure/ddos_protection
 azure/defender_assessments
 azure/defender_plans
 azure/defender_regulatory_compliance
-azure/defender_sql_vulnerability_report
 azure/defender_vulnerability_findings
-azure/defender_vulnerability_report
 azure/devops_audit_streams
 azure/devops_identities
 azure/devops_permissions
@@ -143,7 +139,6 @@ azure/devops_pipelines
 azure/devops_service_connections
 azure/devops_work_items
 azure/diagnostic_settings
-azure/disk_encryption_status
 azure/dns_configuration
 azure/dns_resolver_policy
 azure/endpoint_availability
@@ -204,11 +199,9 @@ azure/sentinel_playbooks
 azure/service_availability
 azure/service_health_advisories
 azure/service_log_records
-azure/sql_encryption_status
 azure/sql_managed_instance_backups
 azure/sql_managed_instance_configuration
 azure/sql_managed_instance_encryption
-azure/sql_server_configuration
 azure/storage_encryption_status
 azure/velero_backups
 azure/virtual_wan_configuration
@@ -232,15 +225,11 @@ crowdstrike/host_inventory
 crowdstrike/hosts
 crowdstrike/prevention_policies
 crowdstrike/spotlight_vulnerabilities
-crowdstrike/spotlight_vulnerability_report
 crowdstrike/zero_trust_assessment
 datadog/apm_services
 datadog/incident_timelines
 datadog/incidents_list
 datadog/infra_agent_checks
-datadog/log_archives
-datadog/log_indexes
-datadog/log_pipelines
 datadog/siem_configuration
 datadog/siem_detection_rules
 datadog/siem_signals
@@ -271,9 +260,7 @@ github/actions_security
 github/audit_log
 github/branch_protection
 github/code_scanning_alerts
-github/code_scanning_report
 github/dependabot_alerts
-github/dependabot_report
 github/deployment_controls
 github/image_signing
 github/non_user_credentials
@@ -282,7 +269,6 @@ github/pull_request_checks
 github/release_integrity
 github/repository_inventory
 github/secret_scanning
-github/secret_scanning_report
 github/significant_change_notifications
 github/vulnerability_disclosure
 github/workflow_runs
@@ -344,8 +330,6 @@ paramify/vulnerability_detail_report
 qualys/host_inventory
 qualys/scan_coverage
 qualys/scan_schedules
-qualys/stig_compliance_report
-qualys/vmdr_vulnerability_findings
 qualys/vulnerability_findings
 qualys/vulnerability_remediation
 rippling/all_employees
@@ -372,8 +356,6 @@ splunk/index_activity
 splunk/index_retention
 splunk/log_source_freshness
 splunk/role_index_access
-tenable/vuln_scan
-tenable/vuln_scan_csv
 web/page_text
 web/vulnerability_disclosure
 wiz/attack_surface_findings
@@ -384,11 +366,8 @@ wiz/file_integrity_monitoring
 wiz/host_configuration_posture
 wiz/infrastructure_vulnerabilities
 wiz/inventory
-wiz/issues_report
 wiz/posture_issues
 wiz/scan_coverage
-wiz/stig_compliance_report
 wiz/tenant_security_settings
 wiz/threat_detections
-wiz/vulnerability_findings
 zendesk/help_center_section

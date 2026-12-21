@@ -17,9 +17,11 @@ from arm_rest import arm_rest_client, list_all  # noqa: E402
 from azure_common import (  # noqa: E402
     Collector,
     arm_client_kwargs,
+    bad_read_scope_exit,
     build_payload,
     classify_failure_code,
     failure_reason,
+    read_scope_ok,
     report_failure,
     resolve_subscription,
     sanitize_for_filename,
@@ -382,6 +384,8 @@ def main() -> int:
     output_dir = Path(os.environ.get("EVIDENCE_DIR", "./evidence"))
     collector = Collector(logger)
 
+    if not read_scope_ok(collector):
+        return bad_read_scope_exit(collector, output_dir, "azure_residual_resources")
     sub = resolve_subscription(collector)
     subscription_id = sub["subscription_id"]
     cred = collector.guard("azure.identity.DefaultAzureCredential", lambda: pinned_credential(subscription_id))

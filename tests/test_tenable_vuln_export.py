@@ -17,7 +17,7 @@ from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-FETCHER_PATH = Path(__file__).resolve().parent.parent / "fetcher.py"
+FETCHER_PATH = Path(__file__).resolve().parents[1] / "fetchers/tenable/vuln_export/fetcher.py"
 
 EXPORT_UUID = "test-uuid-1234"
 
@@ -182,7 +182,7 @@ def test_export_request_includes_last_found_filter():
             run_fetcher(url, d)
             body = json.loads(cls._last_export_body)
     assert "last_found" in body["filters"]
-    assert "lower_bound" in body["filters"]["last_found"]
+    assert isinstance(body["filters"]["last_found"], int)
 
 
 def test_last_found_days_env_changes_lower_bound():
@@ -191,12 +191,10 @@ def test_last_found_days_env_changes_lower_bound():
         with mock_server(handler) as (url, cls):
             run_fetcher(url, d, extra_env={"TENABLE_EXPORT_LAST_FOUND_DAYS": "30"})
             body30 = json.loads(cls._last_export_body)
-        cls._last_export_body = b""
-        cls._poll_idx = 0
         with mock_server(make_handler()) as (url2, cls2):
             run_fetcher(url2, d, extra_env={"TENABLE_EXPORT_LAST_FOUND_DAYS": "365"})
             body365 = json.loads(cls2._last_export_body)
-    assert body365["filters"]["last_found"]["lower_bound"] < body30["filters"]["last_found"]["lower_bound"]
+    assert body365["filters"]["last_found"] < body30["filters"]["last_found"]
 
 
 # ---------------------------------------------------------------------------

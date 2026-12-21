@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 import failure_lint  # noqa: E402
 
 BASELINE = Path(__file__).parent / "failure_lint_baseline.txt"
-BASELINE_SHA256 = "2a8e54fc2e0f39e8aceb596a6db965afe3536b27540ffbf7b57ce3afbcb35af7"
+BASELINE_SHA256 = "e800da90826376b8b17aed26507342f9a497a89259fdc603f3c68b4f1bff4359"
 
 
 def test_no_new_silent_request_handlers() -> None:
@@ -31,13 +31,13 @@ def test_no_new_silent_request_handlers() -> None:
     assert not new, "record the failure before leaving the handler (see tools/failure_lint.py):\n" + "\n".join(new)
 
 
-def _found(body: str, exc: str = "requests.exceptions.RequestException") -> list:
+def _found(body: str, exc: str = "requests.exceptions.RequestException", name: str = "e") -> list:
     source = (
         "def fetch(url):\n"
         "    while True:\n"
         "        try:\n"
         "            r = get(url)\n"
-        f"        except {exc} as e:\n"
+        f"        except {exc} as {name}:\n"
         + "".join(f"            {line}\n" for line in body.splitlines())
     )
     return list(failure_lint.findings_in(source, "f.py"))
@@ -54,24 +54,82 @@ def _found(body: str, exc: str = "requests.exceptions.RequestException") -> list
     "records.extend(page)\nbreak",  # named for records, but not a failure ledger
     "self.records.append(row)\nreturn []",
     "errors += 1\ncontinue",  # a count says that something failed, not what: not a record
+    "seen = self.errors.get(url)\nreturn []",  # reads on a ledger don't record
+    "failed_ids.copy()\ncontinue",
+    "if url in self.api_failures.keys():\n    logger.info('seen')\nreturn []",
+    "for k, v in api_failures.items():\n    logger.info(k)\nreturn []",
+    "n = self.failures.count(url)\nbreak",
+    "self.errors.pop(url, None)\nreturn []",
+    "result.get('errors', []).append(str(e))\nreturn []",  # a missing key appends to a throwaway list
+    "self.errors_for(url).append(str(e))\nreturn []",  # what a method returns is no ledger unless setdefault names it
+    "get_state().failures.append(url)\nreturn []",  # nor what a plain function returns
+    "self.state.copy().failures.append(str(e))\nreturn []",  # nor a chain through a copy or a default
+    "self.errors.copy().setdefault('errors', []).append(str(e))\nreturn []",
+    "result.get('meta', {}).setdefault('errors', []).append(str(e))\nreturn []",
+    "self.by_url.pop(url).failures.append(str(e))\nreturn []",
 ])
 def test_flags_a_handler_that_leaves_silently(body: str) -> None:
     assert _found(body) == ["f.py::fetch::requests.exceptions.RequestException::1"]
 
 
 @pytest.mark.parametrize("body", [
+    "detail = error.response.json().get('message')\nreturn []",
+    "if 'timeout' in str(error).lower():\n    logger.info('timed out')\nreturn []",
+    "error.errors.append(url)\nreturn []",
+    "cache[str(error)] = None\nreturn []",
+    "self.seen[error.response.status_code] = 1\nreturn []",
+    "error.failed = True\nreturn []",
+    "error['errors'].append(url)\nreturn []",
+    "cache[str(error)].append(1)\nreturn []",
+    "error.setdefault('errors', []).append(url)\nreturn []",
+    "error.state().failures.append(url)\nreturn []",
+    "vars(error)['errors'].append(url)\nreturn []",
+    "str(error).failures.append(url)\nreturn []",
+])
+def test_flags_a_handler_that_only_reads_an_exception_named_error(body: str) -> None:
+    # The exception is not a ledger, nor is what a plain function returns or what a key reads.
+    assert _found(body, name="error") == ["f.py::fetch::requests.exceptions.RequestException::1"]
+
+
+@pytest.mark.parametrize("body", [
     "api_failures.append({'operation': 'list', 'message': str(e)})\nbreak",
     "self.api_failures.append({'endpoint': url})\nreturn []",
     "errors.append(str(e))\nbreak",
+    "result.errors.append(str(e))\nbreak",
     "self.record_failure(url, e)\nreturn []",
     "report_failure(str(e), 'target_unreachable')\nreturn 1",
     "records.error = e\nbreak",
+    "result['partial_failure'] = True\nreturn []",
+    "self.errors[url] = str(e)\nbreak",
+    "self.failures[url].append(str(e))\nreturn []",
+    "self.by_target[name].failures.append(url)\ncontinue",
+    "out['failed_queries'].append(url)\ncontinue",
+    "metadata['api_failures'].append({'operation': 'list', 'message': str(e)})\nreturn []",
+    "result['errors'].append(str(e))\nreturn []",
+    "result.setdefault('errors', []).append(str(e))\nreturn []",
+    "self.state().failures.append(url)\ncontinue",
+    "result.setdefault('meta', {})['errors'].append(str(e))\nreturn []",
+    "self.errors.setdefault(url, []).append(str(e))\nreturn []",
+    "self.state().error = str(e)\nreturn []",
     "raise",
     "return error_result(str(e), now())",
     "return {'status': 'error', 'message': str(e)}",
 ])
 def test_passes_a_handler_that_records_or_raises(body: str) -> None:
     assert _found(body) == []
+
+
+@pytest.mark.parametrize("method", sorted(failure_lint._ADDS))
+def test_passes_each_method_that_adds_to_a_ledger(method: str) -> None:
+    assert _found(f"self.api_failures.{method}(url)\nreturn []") == []
+
+
+@pytest.mark.parametrize("body", [
+    "errors.append(str(error))\nbreak",
+    "self.api_failures.append({'endpoint': url, 'message': str(error)})\nreturn []",
+])
+def test_passes_a_ledger_when_the_exception_is_named_error(body: str) -> None:
+    assert _found(body, name="error") == []
 
 
 @pytest.mark.parametrize("exc", ["ValueError", "KeyError", "json.JSONDecodeError", "(OverflowError, OSError, ValueError)"])
