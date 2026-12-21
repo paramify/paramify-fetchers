@@ -49,7 +49,10 @@ def test_ssl_policy_is_the_tls_listener_not_the_first(tmp_path):
     tls_not_443 = _arn("alt")
     old_policy = _arn("legacy")
     unread = _arn("down")
-    plain_nlb = "arn:aws:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/net/plain/abc"
+    plain_nlb, quic_nlb, tcp_quic_nlb = (
+        f"arn:aws:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/net/{n}/abc"
+        for n in ("plain", "quic", "tcpquic")
+    )
     responses = {
         "sts get-caller-identity": {"Account": "111122223333", "Arn": "arn:aws:iam::111122223333:role/test"},
         "elbv2 describe-load-balancers": {"LoadBalancers": [
@@ -58,6 +61,8 @@ def test_ssl_policy_is_the_tls_listener_not_the_first(tmp_path):
             {"LoadBalancerArn": old_policy, "Type": "application"},
             {"LoadBalancerArn": unread, "Type": "application"},
             {"LoadBalancerArn": plain_nlb, "Type": "network"},
+            {"LoadBalancerArn": quic_nlb, "Type": "network"},
+            {"LoadBalancerArn": tcp_quic_nlb, "Type": "network"},
         ]},
         f"elbv2 describe-listeners {https_first_http}": [
             {"Port": 80, "Protocol": "HTTP", "SslPolicy": None, "Action": "redirect", "RedirectProto": "HTTPS"},
@@ -74,11 +79,20 @@ def test_ssl_policy_is_the_tls_listener_not_the_first(tmp_path):
         # Printed as-is. The fetcher treats a JSON null listener body as a
         # failed read without the AWS CLI itself exiting non-zero.
         f"elbv2 describe-listeners {unread}": "null",
-        # QUIC and TCP_QUIC carry TLS 1.3 end to end, so they are not plaintext.
-        f"elbv2 describe-listeners {plain_nlb}": [
-            {"Port": p, "Protocol": proto, "SslPolicy": None, "Action": "forward", "RedirectProto": None}
-            for p, proto in [(22, "TCP"), (53, "UDP"), (5060, "TCP_UDP"), (443, "QUIC"), (8443, "TCP_QUIC")]
-        ],
+        # AWS allows one QUIC or TCP_QUIC listener per NLB, and none beside UDP or
+        # TCP_UDP, so they get NLBs of their own. QUIC has TLS 1.3 built in, so it is
+        # not plaintext; TCP_QUIC's TCP half is pass-through TCP, like TCP.
+        **{
+            f"elbv2 describe-listeners {arn}": [
+                {"Port": p, "Protocol": proto, "SslPolicy": None, "Action": "forward", "RedirectProto": None}
+                for p, proto in listeners
+            ]
+            for arn, listeners in [
+                (plain_nlb, [(22, "TCP"), (53, "UDP"), (5060, "TCP_UDP")]),
+                (quic_nlb, [(443, "QUIC")]),
+                (tcp_quic_nlb, [(8443, "TCP_QUIC")]),
+            ]
+        },
     }
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
@@ -127,12 +141,13 @@ def test_ssl_policy_is_the_tls_listener_not_the_first(tmp_path):
     assert down["all_tls_policies"] is None
     assert down["plaintext_listeners_not_redirecting"] is None
 
-    plain = body["results"]["load_balancers"]["nlb"]["details"][0]
-    assert plain["plaintext_listeners_not_redirecting"] == [22, 53, 5060]
-    assert plain["encrypted"] is False
-    assert plain["all_tls_policies"] == []
+    nlbs = {d["arn"]: d for d in body["results"]["load_balancers"]["nlb"]["details"]}
+    assert nlbs[plain_nlb]["plaintext_listeners_not_redirecting"] == [22, 53, 5060]
+    assert nlbs[quic_nlb]["plaintext_listeners_not_redirecting"] == []
+    assert nlbs[tcp_quic_nlb]["plaintext_listeners_not_redirecting"] == [8443]
+    assert not any(d["encrypted"] or d["all_tls_policies"] for d in nlbs.values())
 
     assert body["summary"]["alb_total"] == 4
     assert body["summary"]["alb_encrypted"] == 2
-    assert body["summary"]["nlb_total"] == 1
+    assert body["summary"]["nlb_total"] == 3
     assert body["summary"]["nlb_encrypted"] == 0
