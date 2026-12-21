@@ -66,13 +66,29 @@ def test_trim_leading_zeros_keeps_a_later_zero(gc):
 def test_validator_chart_render_is_stable_and_labelled(gc):
     d = datetime.date
     validators = [(d(2026, 9, 3), 2), (d(2026, 11, 23), 400), (d(2026, 12, 18), 526)]
-    services = [(d(2026, 9, 3), 1), (d(2026, 12, 18), 14)]
-    first = gc.render(gc.LIGHT, validators, services, d(2026, 12, 18), gc.VALIDATOR_LABELS)
-    second = gc.render(gc.LIGHT, validators, services, d(2026, 12, 18), gc.VALIDATOR_LABELS)
+    first = gc.render(gc.LIGHT, validators, None, d(2026, 12, 18), gc.VALIDATOR_LABELS)
+    second = gc.render(gc.LIGHT, validators, None, d(2026, 12, 18), gc.VALIDATOR_LABELS)
     assert first == second
     assert "VALIDATOR COVERAGE OVER TIME" in first
     assert ">526</tspan>" in first and "validators" in first
     assert "Validators rise from 2 to 526" in first
+
+
+def test_validator_chart_shows_only_the_validator_count(gc):
+    d = datetime.date
+    validators = [(d(2026, 9, 3), 2), (d(2026, 12, 18), 526)]
+    svg = gc.render(gc.LIGHT, validators, None, d(2026, 12, 18), gc.VALIDATOR_LABELS)
+    assert "service" not in svg
+    assert svg.count("<circle") == 1  # one end dot: one panel
+
+
+def test_fetcher_chart_keeps_its_services_panel(gc):
+    d = datetime.date
+    fetchers = [(d(2026, 6, 1), 56), (d(2026, 12, 18), 406)]
+    services = [(d(2026, 6, 1), 7), (d(2026, 12, 18), 34)]
+    svg = gc.render(gc.LIGHT, fetchers, services, d(2026, 12, 18))
+    assert "services" in svg
+    assert svg.count("<circle") == 2
 
 
 def test_chart_workflow_publishes_only_from_main():

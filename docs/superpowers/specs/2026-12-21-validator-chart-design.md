@@ -14,9 +14,10 @@ too, so this change also changes where the charts go.
 
 ## Goals
 
-- A validator chart in the same style as the fetcher chart: headline totals,
-  then two stacked step panels. Validators in one panel, and services with at
-  least one validator in the other. Light and dark files.
+- A validator chart in the same style as the fetcher chart: the validator
+  total as the headline, then one step panel of the validator count. Light and
+  dark files. (Changed 2026-12-21 after review of the first draft: no services
+  panel or services total for now.)
 - Both charts stay current with no person in the loop.
 - Remove the README line about `python tools/generate_chart.py`.
 

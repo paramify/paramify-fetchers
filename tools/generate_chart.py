@@ -321,67 +321,75 @@ class ChartLabels:
     unit: str  # plural noun for the top panel, e.g. "fetchers"
     file: str  # output name without extension; the dark file adds "-dark"
     tree: str  # the tree whose last change pins the right edge
+    services: bool = True  # draw the services panel and total
 
 
 FETCHER_LABELS = ChartLabels("COVERAGE OVER TIME", "fetchers", "coverage-over-time", "fetchers/")
 VALIDATOR_LABELS = ChartLabels(
-    "VALIDATOR COVERAGE OVER TIME", "validators", "validators-over-time", "validators/"
+    "VALIDATOR COVERAGE OVER TIME",
+    "validators",
+    "validators-over-time",
+    "validators/",
+    services=False,
 )
 
 
 def render(
     theme: dict[str, str],
     counts: Series,
-    services: Series,
+    services: Series | None,
     last: dt.date,
     labels: ChartLabels = FETCHER_LABELS,
 ) -> str:
-    """The current totals as a headline, then two stacked panels sharing one time axis.
+    """The current totals as a headline, then stacked panels sharing one time axis.
 
     Small multiples rather than one plot with two y scales: 181 against 14 on a
     single pair of axes would invent a relationship between them that the data
     does not have. Month hairlines run through both panels, and the month labels
-    sit once, under the lower one.
+    sit once, under the lower one. With no `services` series the chart has one
+    taller panel and shows only the count.
     """
-    width, height = 880, 432
+    width, height = 880, (432 if services else 324)
     left, right = 48, width - 24
     first = counts[0][0]
     span = max(1, (last - first).days)
     unit = labels.unit
-    alt = (
-        f"{unit[:-1].capitalize()} and service counts over time. {unit.capitalize()} rise "
-        f"from {counts[0][1]} to {counts[-1][1]}, and services from {services[0][1]} to "
-        f"{services[-1][1]}, between {first:%B %Y} and {last:%B %Y}."
-    )
+    if services:
+        alt = (
+            f"{unit[:-1].capitalize()} and service counts over time. {unit.capitalize()} rise "
+            f"from {counts[0][1]} to {counts[-1][1]}, and services from {services[0][1]} to "
+            f"{services[-1][1]}, between {first:%B %Y} and {last:%B %Y}."
+        )
+    else:
+        alt = (
+            f"{unit[:-1].capitalize()} count over time. {unit.capitalize()} rise from "
+            f"{counts[0][1]} to {counts[-1][1]} between {first:%B %Y} and {last:%B %Y}."
+        )
 
     def x(day: dt.date) -> float:
         return left + (day - first).days / span * (right - left)
 
-    gained = (
-        f"since {first:%B %Y} · +{counts[-1][1] - counts[0][1]} {unit}, "
-        f"+{services[-1][1] - services[0][1]} services"
-    )
+    gained = f"since {first:%B %Y} · +{counts[-1][1] - counts[0][1]} {unit}"
+    totals = [(counts[-1][1], unit, theme["fetchers"])]
+    if services:
+        gained += f", +{services[-1][1] - services[0][1]} services"
+        totals.append((services[-1][1], "services", theme["services"]))
     out = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
         f'viewBox="0 0 {width} {height}" role="img" aria-label="{alt}">',
         f'<rect x="0" y="0" width="{width}" height="{height}" fill="{theme["surface"]}"/>',
         text_el(24, 22, labels.title, fill=theme["muted"], weight=600, spacing="0.08em"),
-        headline_el(
-            24,
-            72,
-            theme,
-            [
-                (counts[-1][1], unit, theme["fetchers"]),
-                (services[-1][1], "services", theme["services"]),
-            ],
-        ),
+        headline_el(24, 72, theme, totals),
         text_el(right, 72, gained, fill=theme["muted"], size=12, anchor="end"),
     ]
 
-    panels = (
-        (counts, theme["fetchers"], 108, 236, True),
-        (services, theme["services"], 268, 384, False),
-    )
+    if services:
+        panels = [
+            (counts, theme["fetchers"], 108, 236, True),
+            (services, theme["services"], 268, 384, False),
+        ]
+    else:
+        panels = [(counts, theme["fetchers"], 108, 276, True)]
     top, bottom = panels[0][2], panels[-1][3]
     ticks = month_ticks(first, last)
     for tick in ticks:
@@ -442,9 +450,13 @@ def main() -> int:
         if not counts:
             print(f"no {labels.unit} in the history — {labels.file} not written.")
             continue
-        # A category counts only while it holds one item, so services and
-        # counts turn non-zero on the same commit and both charts start there.
-        services = trim_leading_zeros(change_points([(day, len(+cats)) for day, cats in per_commit]))
+        services = None
+        if labels.services:
+            # A category counts only while it holds one item, so services and
+            # counts turn non-zero on the same commit and both start there.
+            services = trim_leading_zeros(
+                change_points([(day, len(+cats)) for day, cats in per_commit])
+            )
         charts.append((labels, counts, services, as_of(branch, history[-1][0], labels.tree)))
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
@@ -454,7 +466,8 @@ def main() -> int:
             path.write_text(render(theme, counts, services, last, labels), encoding="utf-8")
         print(
             f"{labels.file}.svg + {labels.file}-dark.svg written to {args.out_dir}: "
-            f"{counts[-1][1]} {labels.unit}, {services[-1][1]} services as of {last.isoformat()} "
+            f"{counts[-1][1]} {labels.unit}{f', {services[-1][1]} services' if services else ''} "
+            f"as of {last.isoformat()} "
             f"({len(history)} commits walked)."
         )
     return 0 if charts else 1
