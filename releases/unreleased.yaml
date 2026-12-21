@@ -8,3 +8,29 @@ highlights:
     detail: VPC associations, who may reach each network, and the routes each endpoint pushes
     try: paramify describe aws_client_vpn_endpoints
     fetchers: [aws_client_vpn_endpoints]
+  - tag: breaking
+    title: kubernetes_workload_resilience needs list on persistentvolumeclaims
+    fix: Add list on persistentvolumeclaims to the fetcher's ClusterRole
+    fetchers: [kubernetes_workload_resilience]
+  - tag: breaking
+    title: gitlab_ci_cd_pipeline_config hides CI variable values by default
+    detail: content_raw is null and each variable value in content_parsed reads "[value not shown]"
+    fix: To keep .gitlab-ci.yml as written, set GITLAB_CI_REDACT_VARIABLES=false
+    fetchers: [gitlab_ci_cd_pipeline_config]
+  - tag: fetcher
+    title: gitlab_ci_cd_pipeline_config fails if the token can't read an include
+    detail: Give the token access to the included project, or set GITLAB_CI_COLLECT_MERGED_CONFIG=false
+    fetchers: [gitlab_ci_cd_pipeline_config]
+  - tag: improved
+    title: aws_shield_dos_protection reads the Shield Advanced attack history
+    detail: Needs shield:ListAttacks on a subscribed account, or the run fails. ReadOnlyAccess has it
+    fetchers: [aws_shield_dos_protection]
+  - tag: improved
+    title: aws_eks_least_privilege records workload roles and needs new IAM actions
+    detail: Add eks:DescribePodIdentityAssociation and iam:ListOpenIDConnectProviders, ListRoles, List*RolePolicies
+    fetchers: [aws_eks_least_privilege]
+  - tag: fetcher
+    title: AWS ALB WAF coverage
+    detail: Which Application Load Balancers have a WAFv2 Web ACL, and that Web ACL's rules
+    try: paramify describe aws_alb_waf_coverage
+    fetchers: [aws_alb_waf_coverage]
