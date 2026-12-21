@@ -9,8 +9,10 @@ and `test_the_self_service_portal_url_is_read` real checks rather than
 restatements of the fixture.
 
 A failed per-endpoint call reads null, never an empty list, and the run still
-writes the evidence file. An unread endpoint list writes `results: null`, which
-no endpoint-free account can produce. No endpoints is a successful empty result.
+writes the evidence file. An unread endpoint list writes
+`results.client_vpn_endpoints: null`, which no endpoint-free account can produce.
+No endpoints is a successful empty result. results.summary counts the rules and
+routes, and a count over a list that was not read is null, not 0.
 """
 from __future__ import annotations
 
@@ -27,10 +29,10 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FETCHER = REPO_ROOT / "fetchers" / "aws" / "client_vpn_endpoints" / "fetcher.sh"
 
-pytestmark = pytest.mark.skipif(
+pytestmark = [pytest.mark.shell_only, pytest.mark.skipif(
     not (shutil.which("bash") and shutil.which("jq") and importlib.util.find_spec("jmespath")),
     reason="requires bash, jq and jmespath (jmespath ships with boto3)",
-)
+)]
 
 # Applies --query with jmespath, so the query is exercised rather than bypassed.
 # Runs under the interpreter running pytest, which is where jmespath is installed.
@@ -157,7 +159,7 @@ def _run(tmp_path: Path, responses: dict) -> tuple[subprocess.CompletedProcess, 
 def test_each_endpoint_reports_split_tunnel_associations_rules_and_routes(tmp_path):
     r, doc = _run(tmp_path, RESPONSES)
     assert r.returncode == 0, r.stderr
-    by_id = {e["Id"]: e for e in doc["results"]}
+    by_id = {e["Id"]: e for e in doc["results"]["client_vpn_endpoints"]}
 
     pre = by_id["cvpn-endpoint-pre"]
     assert pre["Name"] == "pre-vpn" and pre["SplitTunnel"] is True
@@ -187,7 +189,7 @@ def test_a_mutual_tls_endpoint_reports_its_client_root_certificate(tmp_path):
     """
     r, doc = _run(tmp_path, RESPONSES)
     assert r.returncode == 0, r.stderr
-    mtls = next(e for e in doc["results"] if e["Id"] == "cvpn-endpoint-mtls")
+    mtls = next(e for e in doc["results"]["client_vpn_endpoints"] if e["Id"] == "cvpn-endpoint-mtls")
     option = mtls["Authentication"][0]
     assert option["Type"] == "certificate-authentication"
     assert option["ClientRootCertificateChain"] == CERT_CHAIN_ARN
@@ -198,7 +200,7 @@ def test_the_self_service_portal_url_is_read(tmp_path):
     """Guards the field name: the response carries SelfServicePortalUrl, not SelfServicePortal."""
     r, doc = _run(tmp_path, RESPONSES)
     assert r.returncode == 0, r.stderr
-    by_id = {e["Id"]: e for e in doc["results"]}
+    by_id = {e["Id"]: e for e in doc["results"]["client_vpn_endpoints"]}
     assert by_id["cvpn-endpoint-pre"]["SelfServicePortalUrl"] == PORTAL_URL
     assert by_id["cvpn-endpoint-mtls"]["SelfServicePortalUrl"] is None
 
@@ -208,7 +210,10 @@ def test_no_endpoints_is_a_successful_empty_result(tmp_path):
     responses["ec2 describe-client-vpn-endpoints"] = {"ClientVpnEndpoints": []}
     r, doc = _run(tmp_path, responses)
     assert r.returncode == 0, r.stderr
-    assert doc["results"] == []
+    assert doc["results"]["client_vpn_endpoints"] == []
+    summary = doc["results"]["summary"]
+    assert summary["total_endpoints"] == 0 and summary["rules_to_any_destination"] == 0
+    assert summary["endpoints_without_authorization_rules"] == 0 and summary["endpoints_with_unread_lists"] == 0
 
 
 def test_a_failed_per_endpoint_call_reads_null_not_empty(tmp_path):
@@ -217,11 +222,15 @@ def test_a_failed_per_endpoint_call_reads_null_not_empty(tmp_path):
     r, doc = _run(tmp_path, responses)
     assert r.returncode == 1
     assert "describe-client-vpn-routes (cvpn-endpoint-pre) failed" in r.stderr
-    pre = next(e for e in doc["results"] if e["Id"] == "cvpn-endpoint-pre")
+    pre = next(e for e in doc["results"]["client_vpn_endpoints"] if e["Id"] == "cvpn-endpoint-pre")
     assert pre["Routes"] is None
     assert len(pre["AuthorizationRules"]) == 2
-    prod = next(e for e in doc["results"] if e["Id"] == "cvpn-endpoint-prod")
+    prod = next(e for e in doc["results"]["client_vpn_endpoints"] if e["Id"] == "cvpn-endpoint-prod")
     assert prod["Routes"] == []
+    summary = doc["results"]["summary"]
+    assert summary["total_routes"] is None and summary["routes_to_any_destination"] is None
+    assert summary["total_authorization_rules"] == 2 and summary["endpoints_without_authorization_rules"] == 2
+    assert summary["endpoints_with_unread_lists"] == 1
     status = json.loads((tmp_path / "status.json").read_text())
     assert status["code"] == "not_authorized" and "cvpn-endpoint-pre" in status["error"]
 
@@ -230,5 +239,49 @@ def test_a_failed_endpoint_list_does_not_look_like_no_vpn(tmp_path):
     """An unread list reads null; only an account with no endpoints reads []."""
     r, doc = _run(tmp_path, {k: v for k, v in RESPONSES.items() if k != "ec2 describe-client-vpn-endpoints"})
     assert r.returncode == 1
-    assert doc["results"] is None
+    assert doc["results"]["client_vpn_endpoints"] is None
+    assert set(doc["results"]["summary"].values()) == {None}
     assert "describe-client-vpn-endpoints failed" in r.stderr
+
+
+def test_summary_counts_what_the_endpoints_open(tmp_path, assert_summary_documented):
+    responses = json.loads(json.dumps(RESPONSES))
+    responses["ec2 describe-client-vpn-authorization-rules cvpn-endpoint-mtls"]["AuthorizationRules"] = [
+        {"DestinationCidr": "0.0.0.0/0", "AccessAll": True, "Status": {"Code": "active"}},
+        {"DestinationCidr": "::/0", "AccessAll": False, "GroupId": "group-ops", "Status": {"Code": "revoking"}},
+    ]
+    responses["ec2 describe-client-vpn-routes cvpn-endpoint-mtls"]["Routes"] = [
+        {"DestinationCidr": "0.0.0.0/0", "TargetSubnet": "subnet-b", "Origin": "add-route",
+         "Type": "Nat", "Status": {"Code": "active"}},
+    ]
+    r, doc = _run(tmp_path, responses)
+    assert r.returncode == 0, r.stderr
+    summary = doc["results"]["summary"]
+    assert summary == {
+        "total_endpoints": 3,
+        "split_tunnel_endpoints": 1,
+        "total_authorization_rules": 4,
+        "rules_to_any_destination": 2,  # a revoking rule still counts
+        "rules_authorizing_all_groups": 2,
+        "endpoints_without_authorization_rules": 1,
+        "total_routes": 2,
+        "routes_to_any_destination": 1,
+        "endpoints_with_unread_lists": 0,
+    }
+    assert_summary_documented("aws/client_vpn_endpoints", summary)
+
+
+@pytest.mark.parametrize("unread", ["authorization-rules", "target-networks"])
+def test_an_unread_list_is_not_counted_as_empty(tmp_path, unread):
+    responses = {k: v for k, v in RESPONSES.items() if k != f"ec2 describe-client-vpn-{unread} cvpn-endpoint-prod"}
+    r, doc = _run(tmp_path, responses)
+    assert r.returncode == 1
+    summary = doc["results"]["summary"]
+    assert summary["endpoints_with_unread_lists"] == 1
+    if unread == "authorization-rules":
+        # prod's rules are unknown, so whether it has none is unknown too.
+        assert summary["endpoints_without_authorization_rules"] is None
+        assert summary["rules_to_any_destination"] is None
+    else:
+        assert summary["endpoints_without_authorization_rules"] == 2
+        assert summary["total_authorization_rules"] == 2
