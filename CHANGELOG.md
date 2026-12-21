@@ -196,6 +196,12 @@ schemas and the `paramify` CLI — not the internal code.
   rules that authorize every group, endpoints with no authorization rules, and endpoints with a list that could not be
   read. A count over an unread list is null, not 0; rules and routes count in every status. This replaces the
   separate `aws_client_vpn_destination_cidr_segmentation` fetcher proposed in #691, which made the same calls.
+- **`aws_transit_gateway_routes` 0.2.0 records which route table each attachment is on.** Each gateway now lists its
+  attachments (`describe-transit-gateway-attachments`): the account and resource behind each (the VPC ID for a VPC
+  attachment), its Name tag and its associated route table. Each route table now has its Name tag and the attachments
+  associated with it (`get-transit-gateway-route-table-associations`). The summary adds `total_attachments`,
+  `unassociated_attachments` (available attachments with no route table) and `total_associations`. A failed read
+  leaves that list and its count null and fails the run. Existing fields are unchanged.
 - **`aws_network_firewall_rules` 0.3.0 records the rules, their actions and the overrides, and reads AWS-managed rule
   groups.** AWS answers `describe-rule-group` for some AWS-managed rule groups and rejects it for others with
   `InvalidRequestException`. For a rejected group, the fetcher now reads `describe-rule-group-metadata` (it needs
