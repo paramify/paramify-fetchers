@@ -34,6 +34,20 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`aws_workspaces` 0.1.0 (beta): Amazon WorkSpaces directories, IP access control groups and WorkSpaces.** One
+  file per region (`EVD-AWS-WORKSPACES`). Each directory has its subnets, the VPCs of those subnets, its security
+  group, DNS addresses, IP groups, the device types that may connect, the creation defaults (default OU, internet
+  access, custom security group, maintenance mode), the self-service permissions, SAML and certificate-based
+  authentication, and the client properties. Each IP group has its rules, and each WorkSpace has its directory, user,
+  state, bundle, subnet, volume encryption, running mode and protocols. The security group, subnet and VPC IDs let a
+  validator join `aws_security_groups` and `aws_route53_resolver_dns_security`. The WorkSpaces API does not return
+  the clipboard, file transfer and printing settings of WorkSpaces Personal (they are in Group Policy), so
+  `DataTransferSettings.Source` reads `not-available-through-api` and the values are null; a WorkSpaces Pools
+  directory gives its clipboard and printing settings. A region that does not offer WorkSpaces reads
+  `region_status: unsupported` and succeeds. A denied or failed call makes its list null and the run exits 1. The
+  registration code is not collected. Maps to KSI-CNA-RNT, KSI-IAM-ELP, KSI-IAM-JIT, KSI-INR-RIR, KSI-SVC-ASM and
+  KSI-SVC-SIN. `aws_discovery_beta` now lists WorkSpaces directories (`workspaces_directory`) per region, so
+  discovery covers the `workspaces` service this fetcher reads.
 - **`aws_route53_dnssec` 0.1.0 (beta): DNSSEC signing of public Route 53 hosted zones.** One record per public hosted
   zone (`EVD-ROUTE53-DNSSEC`) with its signing status (`serve_signature`) and each key-signing key's status, signing
   and digest algorithms, key tag, DS record and KMS key ARN. The public key is not kept. Private zones are counted

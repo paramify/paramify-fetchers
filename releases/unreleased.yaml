@@ -4,6 +4,11 @@
 version: unreleased
 highlights:
   - tag: fetcher
+    title: Amazon WorkSpaces directories, IP groups and WorkSpaces
+    detail: Device access, security groups, subnets, sign-in settings and volume encryption for each region
+    try: paramify describe aws_workspaces
+    fetchers: [aws_workspaces]
+  - tag: fetcher
     title: AWS Route 53 DNSSEC signing of public hosted zones
     detail: Signing status and key-signing keys of each public zone, with counts
     try: paramify describe aws_route53_dnssec
