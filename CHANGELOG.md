@@ -64,6 +64,16 @@ schemas and the `paramify` CLI — not the internal code.
   from coverage. A failed read leaves that list
   and its counts null and exits 1. Unlike `aws_inspector_findings_report`, which writes a vulnerability-assessment
   CSV, this writes an evidence set. Maps to KSI-SCR-MON.
+- **`servicenow_change_attachments` 0.1.0 (`EVD-SERVICENOW-CHANGE-ATTACHMENTS`): the files attached to change
+  records.** Lists the attachments from the Paramify ITSM change attachments endpoint
+  (`SERVICENOW_CHANGE_ATTACHMENTS_API_URL`), following `hasMore`/`nextSince`, then streams each file from
+  `<api_url>/<attachmentId>/content`. Each attachment records its SHA-256 hash and byte count as received, whether
+  that matches the record's `sizeBytes`, and whether its text (Word `.docx` or UTF-8) is readable. The text itself is
+  written only with `include_text` (off by default; 100,000 characters per file, 2,000,000 in all). A file over
+  `max_attachment_bytes` (default 100 MiB) is recorded as `skipped_too_large` and not read. A failed content call is
+  recorded on its attachment and the run exits 1 with `partial_failure`, or with the shared code when every call
+  failed the same way (`not_authorized` for all 403s, `bad_config` when no record has an `attachmentId`); an HTTP 401
+  fails the run with no evidence. The ServiceNow category now requires `defusedxml`.
 - **`aws_client_vpn_endpoints` 0.1.0: Client VPN associations, authorization rules and routes.** One record per
   Client VPN endpoint in the region (`EVD-AWS-CLIENT-VPN`) with its split-tunnel setting, client CIDR, authentication
   options and connection logging, the VPC and subnets it is associated with, the authorization rules that grant
