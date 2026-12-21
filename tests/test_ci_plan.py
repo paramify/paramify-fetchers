@@ -144,7 +144,10 @@ def test_other_branches_skip_release_check(head_ref):
 def _needs_azure_sdk(path) -> bool:
     """True if the module imports, importorskips or find_specs an azure or msgraph package."""
     sdk = ("azure", "msgraph")
-    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+    source = path.read_text(encoding="utf-8")
+    if "azure" not in source and "msgraph" not in source:  # parsing every module took 3s
+        return False
+    for node in ast.walk(ast.parse(source)):
         if isinstance(node, ast.Import) and any(a.name.split(".")[0] in sdk for a in node.names):
             return True
         if isinstance(node, ast.ImportFrom) and node.module and node.level == 0 and node.module.split(".")[0] in sdk:

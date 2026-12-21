@@ -30,7 +30,10 @@ RUNS_PYTHON = ("fetcher.py", '"paramify"', "'paramify'", "-m framework", '"-m", 
 
 def is_marked(path: Path) -> bool:
     """True if the module's own `pytestmark` carries shell_only."""
-    for node in ast.parse(path.read_text(encoding="utf-8")).body:
+    source = path.read_text(encoding="utf-8")
+    if "shell_only" not in source:  # most modules; parsing all of them took 2s
+        return False
+    for node in ast.parse(source).body:
         if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "pytestmark" for t in node.targets):
             return any(isinstance(n, ast.Attribute) and n.attr == "shell_only" for n in ast.walk(node.value))
     return False
