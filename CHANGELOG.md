@@ -34,7 +34,7 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
-- **`aws_cloudwatch_detections` 0.1.0: the detections on the CloudTrail log groups, and where their alerts go.**
+- **`aws_cloudwatch_detections` 0.1.0 (beta): the detections on the CloudTrail log groups, and where their alerts go.**
   For each CloudWatch Logs log group that a CloudTrail trail delivers to (`EVD-AWS-CLOUDWATCH-DETECTIONS`), the
   metric filters with their patterns and metrics, the metric and composite alarms on those metrics with their state,
   threshold and actions (`AlarmActions`, `OKActions`, `InsufficientDataActions`), and the anomaly detectors on the
@@ -45,7 +45,68 @@ schemas and the `paramify` CLI — not the internal code.
   profile covers the account. A log group is identified by region, account and name, so an organization trail's
   log group never hides a local group with the same name. A list whose call failed reads null and the run exits 1.
   When a log group is in another account, the counts and lists of filters, alarms and detectors read null, not 0.
-  Beta. Maps to KSI-IAM-SUS.
+  Maps to KSI-IAM-SUS.
+- **`aws_workspaces` 0.1.0 (beta): Amazon WorkSpaces directories, IP access control groups and WorkSpaces.** One
+  file per region (`EVD-AWS-WORKSPACES`). Each directory has its subnets, the VPCs of those subnets, its security
+  group, DNS addresses, IP groups, the device types that may connect, the creation defaults (default OU, internet
+  access, custom security group, maintenance mode), the self-service permissions, SAML and certificate-based
+  authentication, and the client properties. Each IP group has its rules, and each WorkSpace has its directory, user,
+  state, bundle, subnet, volume encryption, running mode and protocols. The security group, subnet and VPC IDs let a
+  validator join `aws_security_groups` and `aws_route53_resolver_dns_security`. The WorkSpaces API does not return
+  the clipboard, file transfer and printing settings of WorkSpaces Personal (they are in Group Policy), so
+  `DataTransferSettings.Source` reads `not-available-through-api` and the values are null; a WorkSpaces Pools
+  directory gives its clipboard and printing settings. A region that does not offer WorkSpaces reads
+  `region_status: unsupported` and succeeds. A denied or failed call makes its list null and the run exits 1. The
+  registration code is not collected. Maps to KSI-CNA-RNT, KSI-IAM-ELP, KSI-IAM-JIT, KSI-INR-RIR, KSI-SVC-ASM and
+  KSI-SVC-SIN. `aws_discovery_beta` now lists WorkSpaces directories (`workspaces_directory`) per region, so
+  discovery covers the `workspaces` service this fetcher reads.
+- **`aws_route53_dnssec` 0.1.0 (beta): DNSSEC signing of public Route 53 hosted zones.** One record per public hosted
+  zone (`EVD-ROUTE53-DNSSEC`) with its signing status (`serve_signature`) and each key-signing key's status, signing
+  and digest algorithms, key tag, DS record and KMS key ARN. The public key is not kept. Private zones are counted
+  but not read. The summary counts the public zones, the zones that sign and the zones that do not. Whether the parent
+  zone publishes the DS record is not read, because Route 53 cannot show it for an external registrar. A zone whose
+  DNSSEC call failed reads null and the run exits 1; a failed zone list makes `results` null. Route 53 is global, so
+  the file is per profile; in GovCloud, set the region to `us-gov-west-1`. Maps to KSI-SVC-SIN.
+- **`k8s_kubectl_security` 0.2.0 reads the security settings of the whole pod.** The new `podSecurity` field holds, for
+  each cluster, every pod's `securityContext`, `hostNetwork`, `hostPID`, `hostIPC` and `automountServiceAccountToken`.
+  It lists containers, init containers and ephemeral containers with their own `securityContext`. Each one has an
+  `effective` `runAsNonRoot`, `runAsUser` and `seccompProfile`: the container's value, else the pod's value, else
+  `null`. A value that nobody set stays `null`, because the image can then run as root. `pods` is `null` for a cluster
+  whose pods the fetcher could not read, and `podSecurity` is `null` when the cluster list was not read. The fetcher
+  reads the same pod list as before, so it needs no new permission, and the existing fields do not change. An empty
+  or unreadable pod list is now a failure (exit 1); before, that cluster was left out without an error. The
+  instructions are now in the standard form.
+- **`aws_alb_waf_coverage`** (`EVD-AWS-ALB-WAF-COVERAGE`) — whether each Application Load Balancer in the region has a
+  WAFv2 Web ACL attached (`get-web-acl-for-resource`), and for each attached Web ACL its default action, rules
+  (managed rule groups, rule group references, rate limits, actions and overrides), the rules each group reference
+  excludes or overrides (`ExcludedRules`, `RuleActionOverrides`), the Firewall Manager rule groups that run before and
+  after them, and CloudWatch metrics settings (`get-web-acl`). The summary counts ALBs, internet-facing ALBs, and ALBs with and without a Web ACL, including
+  internet-facing ALBs without one. An ALB whose Web ACL could not be read reads null, not unprotected, and the run
+  exits 1. An account with no ALBs succeeds with empty lists. Supports profile/region targets. Maps to KSI-CNA-RVP.
+- **`aws_inspector_findings_coverage`** (`EVD-AWS-INSPECTOR-FINDINGS-COVERAGE`) — Inspector scan coverage
+  (`list-coverage`) and ACTIVE findings (`list-findings`) for EC2 instances and ECR images as evidence, with the
+  account ID and resource ID kept on every coverage record, every finding and every vulnerable package. `packages`
+  has one row per vulnerable package on each affected resource, so OS packages (`packageManager: OS`) are tied to
+  their instance or image. Keeps every account Inspector returns, so a delegated administrator run covers member
+  accounts; `account_ids` narrows it. It reads each account's Inspector, EC2 and ECR scanning status
+  (`batch-get-account-status`), and a count that includes a resource type not `ENABLED` in every account reads null,
+  so an account where Inspector is off does not look clean. Without `account_ids`, every member of the delegated
+  administrator's organization is checked (`list-members`, which needs `inspector2:ListMembers`), including members
+  with no coverage or findings; a member that is not associated counts as not scanning. The summary counts coverage
+  by type, resources not actively scanned, findings by severity and resource type, and findings on resources missing
+  from coverage. A failed read leaves that list
+  and its counts null and exits 1. Unlike `aws_inspector_findings_report`, which writes a vulnerability-assessment
+  CSV, this writes an evidence set. Maps to KSI-SCR-MON.
+- **`servicenow_change_attachments` 0.1.0 (`EVD-SERVICENOW-CHANGE-ATTACHMENTS`): the files attached to change
+  records.** Lists the attachments from the Paramify ITSM change attachments endpoint
+  (`SERVICENOW_CHANGE_ATTACHMENTS_API_URL`), following `hasMore`/`nextSince`, then streams each file from
+  `<api_url>/<attachmentId>/content`. Each attachment records its SHA-256 hash and byte count as received, whether
+  that matches the record's `sizeBytes`, and whether its text (Word `.docx` or UTF-8) is readable. The text itself is
+  written only with `include_text` (off by default; 100,000 characters per file, 2,000,000 in all). A file over
+  `max_attachment_bytes` (default 100 MiB) is recorded as `skipped_too_large` and not read. A failed content call is
+  recorded on its attachment and the run exits 1 with `partial_failure`, or with the shared code when every call
+  failed the same way (`not_authorized` for all 403s, `bad_config` when no record has an `attachmentId`); an HTTP 401
+  fails the run with no evidence. The ServiceNow category now requires `defusedxml`.
 - **`aws_client_vpn_endpoints` 0.1.0: Client VPN associations, authorization rules and routes.** One record per
   Client VPN endpoint in the region (`EVD-AWS-CLIENT-VPN`) with its split-tunnel setting, client CIDR, authentication
   options and connection logging, the VPC and subnets it is associated with, the authorization rules that grant
@@ -193,6 +254,18 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Changed
 
+- **`aws_client_vpn_endpoints` 0.2.0 summarizes the destinations each endpoint opens, and maps to KSI-CNA-RNT.**
+  The endpoints move from `results` to `results.client_vpn_endpoints`, next to a new `results.summary`: endpoints and
+  split-tunnel endpoints, authorization rules and routes, rules and routes to any destination (`0.0.0.0/0` or `::/0`),
+  rules that authorize every group, endpoints with no authorization rules, and endpoints with a list that could not be
+  read. A count over an unread list is null, not 0; rules and routes count in every status. This replaces the
+  separate `aws_client_vpn_destination_cidr_segmentation` fetcher proposed in #691, which made the same calls.
+- **`aws_transit_gateway_routes` 0.2.0 records which route table each attachment is on.** Each gateway now lists its
+  attachments (`describe-transit-gateway-attachments`): the account and resource behind each (the VPC ID for a VPC
+  attachment), its Name tag and its associated route table. Each route table now has its Name tag and the attachments
+  associated with it (`get-transit-gateway-route-table-associations`). The summary adds `total_attachments`,
+  `unassociated_attachments` (available attachments with no route table) and `total_associations`. A failed read
+  leaves that list and its count null and fails the run. Existing fields are unchanged.
 - **`aws_network_firewall_rules` 0.3.0 records the rules, their actions and the overrides, and reads AWS-managed rule
   groups.** AWS answers `describe-rule-group` for some AWS-managed rule groups and rejects it for others with
   `InvalidRequestException`. For a rejected group, the fetcher now reads `describe-rule-group-metadata` (it needs
@@ -257,6 +330,8 @@ schemas and the `paramify` CLI — not the internal code.
   testing in GovCloud, so there an error from `list-restore-testing-plans`, access denied included, reads as
   `not_available` and doesn't fail the run. Throttling, bad credentials, network errors and temporary AWS faults still do. Restore jobs are
   a separate feature and stay a required read in every partition.
+- **`aws_load_balancer_encryption_status` 0.3.0 reports the TLS listener's policy.** `ssl_policy` is the port-443 HTTPS or TLS listener's policy, or the first HTTPS or TLS listener's when 443 is absent. It was the first listener in API order, so an HTTP listener listed first read `none` on a load balancer that also terminates TLS. `encrypted` is unchanged. Each detail appends `listeners`, `all_tls_policies`, and `plaintext_listeners_not_redirecting` after `ssl_policy`. Those three are null when the listener call failed. `plaintext_listeners_not_redirecting` lists the ports of HTTP, TCP, UDP, TCP_UDP and TCP_QUIC listeners that do not redirect to HTTPS. A TCP_QUIC listener's TCP half is pass-through TCP, like a TCP listener. QUIC listeners are not listed, because QUIC has TLS 1.3 built in.
+- **`aws_load_balancer_encryption_status` 0.4.0 shows each listener's certificate and default actions.** Each entry in `listeners` appends `certificate_arn` (the listener's default certificate, null when it has none) and `default_actions` (the types of the default actions, in the order they run, for example `["redirect"]` or `["authenticate-oidc", "forward"]`). `describe-listeners` returns only the default certificate, so other certificates on the listener are not shown. The fetcher makes no new API call. The evidence set instructions now list every field and the summary fields in the standard form.
 - **`aws_eks_least_privilege` 0.2.0 records the IAM roles that workloads get.** Each cluster record now also has
   `oidcIssuer`, `oidcProviderExists`, `irsaRoles` and `podIdentityRoles`. `irsaRoles` lists each IAM role whose trust
   policy allows the cluster's OIDC provider (IAM roles for service accounts, IRSA), with the service accounts in its
@@ -320,6 +395,14 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **`aws_load_balancer_encryption_status` 0.4.1 fails the run when `describe-listeners` answers without a list of
+  listeners.** The AWS CLI can exit 0 and print `null`. The load balancer was then unread, but the run succeeded. Such
+  an answer, or any other that isn't a list of listeners, is now a recorded failure, the same as a non-zero exit, and
+  so is a `describe-load-balancers` answer without a list of load balancers. An unread load balancer was also counted
+  as not encrypted. Its `encrypted` and `ssl_policy` are now `null` (they were `false` and `""`), like its `listeners`,
+  `all_tls_policies` and `plaintext_listeners_not_redirecting`. `alb_encrypted` and `nlb_encrypted`, in `summary` and
+  in `results.load_balancers`, are `null` when any load balancer of that type is unread, and `formatted_summary`
+  reads, for example, `ALB: unknown/4 (1 unread), NLB: 0/3`. A fully read run writes the same evidence as before.
 - **`aws_eks_least_privilege`: `summary.clusters.logging_enabled` counts a cluster that logs any type.** It read only
   the first `clusterLogging` entry. EKS returns the enabled and the disabled log types as separate entries in no fixed
   order, so a cluster that logs `api` and `audit` could count as not logging.

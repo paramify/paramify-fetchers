@@ -1,0 +1,74 @@
+name: aws_workspaces
+version: 0.1.0
+status: beta
+description: Shows each Amazon WorkSpaces directory's network placement, device access and sign-in settings, its IP access control groups, and every WorkSpace's volume encryption and running mode.
+category: aws
+
+supports_targets: true
+
+runtime:
+  type: bash
+  entry: fetcher.sh
+
+output:
+  type: json
+  path: aws_workspaces.json
+  aggregation: per_target
+
+target_schema:
+  region:
+    type: string
+    required: false
+    env: AWS_DEFAULT_REGION
+    description: AWS region to collect from.
+  profile:
+    type: string
+    required: false
+    env: AWS_PROFILE
+    description: AWS named profile (credentials resolved from ~/.aws / SSO).
+secrets: []
+
+ksis:
+  - KSI-CNA-RNT
+  - KSI-IAM-ELP
+  - KSI-IAM-JIT
+  - KSI-INR-RIR
+  - KSI-SVC-ASM
+  - KSI-SVC-SIN
+
+evidence_set:
+  reference_id: EVD-AWS-WORKSPACES
+  name: Amazon WorkSpaces Directories and WorkSpaces
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/workspaces/fetcher.sh
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/_shared/aws.sh — the target id in the output file name, and the AWS CLI wrapper and closing step that record why each call failed and set the exit code
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/status.sh — writes the failure reason and code for the runner
+
+    Access: Read access in the region to sts:GetCallerIdentity, workspaces:DescribeWorkspaceDirectories, workspaces:DescribeIpGroups, workspaces:DescribeWorkspaces, workspaces:DescribeClientProperties and ec2:DescribeSubnets. The fetcher also needs ssm:GetParametersByPath on the public parameters under /aws/service/global-infrastructure/ to show that a region does not offer WorkSpaces. The fetcher only reads. Without one of these permissions the run fails and the fields that the call feeds read null.
+
+    Commands Executed:
+    - aws sts get-caller-identity — the account and identity recorded with the evidence
+    - aws workspaces describe-workspace-directories — every WorkSpaces directory in the region, page by page
+    - aws workspaces describe-ip-groups — every IP access control group and its rules, page by page
+    - aws workspaces describe-workspaces — every WorkSpace in the region, page by page
+    - aws workspaces describe-client-properties --resource-ids (up to 25 directory IDs) — the client settings of each registered directory
+    - aws ec2 describe-subnets --filters Name=subnet-id,Values=(directory subnets) — the VPC of each directory's subnets
+    - aws ssm get-parameters-by-path --path /aws/service/global-infrastructure/services/workspaces/regions — the regions that offer WorkSpaces, only when the WorkSpaces endpoint cannot be reached
+
+    Output: aws_workspaces_<profile>_<region>.json — region_status, a summary, and the lists directories, ip_groups and workspaces. region_status is available, or unsupported when AWS does not offer WorkSpaces in the region; an unsupported region has empty lists and the run succeeds. Each directory has DirectoryId, Alias, DirectoryType, WorkspaceType, State, SubnetIds, VpcIds (the VPCs of those subnets, from ec2 describe-subnets), WorkspaceSecurityGroupId, DnsIpAddresses, CustomerUserName, IpGroupIds, WorkspaceAccessProperties (ALLOW or DENY for each device type), WorkspaceCreationProperties (DefaultOu, EnableInternetAccess, CustomSecurityGroupId, UserEnabledAsLocalAdministrator, EnableMaintenanceMode), SelfservicePermissions, SamlProperties, CertificateBasedAuthProperties and EndpointEncryptionMode as AWS returns them; a field that AWS does not return is null. The registration code is not collected. ClientProperties has ReconnectEnabled (users can save their credentials in the client) and LogUploadEnabled. ClientPropertiesStatus is read, not-registered (the directory is not REGISTERED, so the fetcher does not ask), not-returned (AWS returned nothing for the directory) or not-read (the call failed, and the run fails). DataTransferSettings gives the clipboard and printing settings. Source is streaming-properties when AWS returns them in StreamingProperties.UserSettings (WorkSpaces Pools); ENABLED or DISABLED is then the setting, and null means AWS did not return that setting. Source is not-available-through-api for WorkSpaces Personal: those settings are in Group Policy (Windows) or in the agent configuration on the WorkSpace (Linux), and the WorkSpaces API does not return them, so all values are null. FileTransfer is always null, because no WorkSpaces API returns it. Each IP group has groupId, groupName, groupDesc, userRules (ipRule and ruleDesc) and DirectoryIds (the directories that use it). Each WorkSpace has WorkspaceId, DirectoryId, UserName, State, BundleId, SubnetId, RootVolumeEncryptionEnabled, UserVolumeEncryptionEnabled, VolumeEncryptionKey, RunningMode, Protocols, ComputeTypeName and OperatingSystemName. A list whose call failed is null, not empty, and the run fails. VpcIds is an empty list when none of the subnets exists. metadata.partial_failure and metadata.api_failures list each call that failed.
+
+    Summary fields:
+
+    Which directories are there?
+    - directories — Number of WorkSpaces directories in the region; null when the directories could not be read
+    - directories_registered — Number of those directories with State REGISTERED
+    - directories_data_transfer_not_in_api — Number of directories whose clipboard, file transfer and printing settings the WorkSpaces API does not return, so they must be shown from Group Policy or the WorkSpace configuration
+    - ip_groups — Number of IP access control groups; null when they could not be read
+
+    Which WorkSpaces are there?
+    - workspaces — Number of WorkSpaces in the region; null when they could not be read
+    - workspaces_by_state — Number of WorkSpaces in each state, keyed by the state that AWS reports (for example AVAILABLE, STOPPED or SUSPENDED)
+    - workspaces_root_volume_encrypted — Number of WorkSpaces whose root volume is encrypted
+    - workspaces_user_volume_encrypted — Number of WorkSpaces whose user volume is encrypted

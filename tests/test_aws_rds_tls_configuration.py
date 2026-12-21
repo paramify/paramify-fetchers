@@ -5,7 +5,11 @@ clusters that could not be read must not look like an account with no clusters.
 """
 from __future__ import annotations
 
+import pytest
+
 from tests.aws_cli_fake import IDENTITY_RULE, run_fetcher
+
+pytestmark = pytest.mark.shell_only
 
 FETCHER = "rds_tls_configuration"
 DENIED = "An error occurred (AccessDenied) when calling the {} operation: not authorized to perform: rds:{}"
