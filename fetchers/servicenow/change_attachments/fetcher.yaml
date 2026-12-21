@@ -1,0 +1,100 @@
+name: servicenow_change_attachments
+version: 0.1.0
+description: Lists the attachments on ServiceNow change records, each with its SHA-256 hash, its size against the recorded size, and whether it was retrieved and its text readable.
+category: servicenow
+
+supports_targets: false
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: servicenow_change_attachments.json
+
+secrets:
+- name: username
+  env: SERVICENOW_USERNAME
+  description: ServiceNow username for basic auth.
+- name: password
+  env: SERVICENOW_PASSWORD
+  description: ServiceNow password for basic auth.
+- name: api_url
+  env: SERVICENOW_CHANGE_ATTACHMENTS_API_URL
+  description: >-
+    Full URL of the change attachments endpoint, including the scoped-app path,
+    because the scope prefix differs per instance. Each attachment's content is
+    read from this URL followed by /<attachmentId>/content. For example
+    https://<instance>.example.com/api/<scope>/paramify_itsm/change_attachments
+
+config_schema:
+  last_run:
+    type: string
+    required: false
+    env: SERVICENOW_CHANGE_ATTACHMENTS_LAST_RUN
+    description: >-
+      Watermark timestamp (YYYY-MM-DD HH:MM:SS). When set, only attachments
+      modified since this time are listed. Omit for a full pull; the fetcher
+      persists no watermark of its own, so an incremental pull yields partial
+      evidence.
+  include_text:
+    type: boolean
+    required: false
+    default: false
+    env: SERVICENOW_CHANGE_ATTACHMENTS_INCLUDE_TEXT
+    description: >-
+      Write each attachment's text into the evidence (a Word .docx's paragraphs
+      or a UTF-8 file, up to 100,000 characters each and 2,000,000 in all).
+      Off by default: change records can carry configuration exports, logs and
+      personal data, and the hash and size prove the file exists without its
+      content.
+  max_attachment_bytes:
+    type: integer
+    required: false
+    default: 104857600
+    env: SERVICENOW_CHANGE_ATTACHMENTS_MAX_BYTES
+    description: >-
+      Largest attachment read, in bytes (default 100 MiB). A larger one, by its
+      record's sizeBytes, the reply's Content-Length or the bytes received, is
+      recorded as skipped_too_large and not read further.
+
+evidence_set:
+  reference_id: EVD-SERVICENOW-CHANGE-ATTACHMENTS
+  name: ServiceNow Change Record Attachments
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/servicenow/change_attachments/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/servicenow/_shared/scripted_rest.py — sends the authenticated requests, retries throttled and failed calls, and checks each reply
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: A ServiceNow user with read access to the Paramify ITSM scoped app's change attachments endpoint and its content endpoint. The fetcher never creates or modifies records.
+
+    Commands Executed:
+    - GET SERVICENOW_CHANGE_ATTACHMENTS_API_URL — lists the attachments on change records, with an optional sysparm_last_run watermark; while the reply's result.hasMore is true, again with sysparm_last_run set to its result.nextSince
+    - GET SERVICENOW_CHANGE_ATTACHMENTS_API_URL/<attachmentId>/content (per attachment) — reads the attachment's file
+
+    Output: servicenow_change_attachments.json — each attachment's record as the list endpoint returned it, its attachmentId and the path it was read from (/<attachmentId>/content, relative to the endpoint URL), and its content: the file's size in bytes against the record's sizeBytes, the SHA-256 hash of the file exactly as the content endpoint sent it, and whether its text is readable (a Word .docx file's paragraphs, or a UTF-8 file; other files, such as PDFs, have none). The file's text is written only when include_text is true, cut to 100,000 characters per attachment and 2,000,000 in all. An attachment larger than max_attachment_bytes is recorded as skipped_too_large and not read. When an attachment is not retrieved, its error is recorded instead. metadata records include_text, max_attachment_bytes, the number of list pages and the endpoint's last nextSince.
+
+    Summary fields:
+
+    What attachments exist?
+    - total_attachments — Number of attachment records the change attachments endpoint returned
+    - attachments_without_id — Number of attachment records with no attachmentId, so their content was not requested
+
+    Could each attachment be read?
+    - attachments_retrieved — Number of attachments whose content was read
+    - attachments_failed — Number of attachments whose content could not be read, including those without an attachmentId
+    - attachments_skipped_too_large — Number of attachments not read because they are larger than max_attachment_bytes
+    - retrieved_percentage — Percentage of attachments whose content was read = attachments_retrieved / total_attachments × 100 (a whole number, 0–100); null when total_attachments is 0
+    - all_attachments_retrieved — True if every attachment's content was read; false if any failed or was skipped as too large; null if there are no attachments
+
+    Is the content complete and readable?
+    - attachments_size_mismatch — Number of read attachments whose size in bytes differs from the record's sizeBytes, a sign the content was cut short or altered
+    - attachments_size_unknown — Number of read attachments whose record has no sizeBytes to compare with
+    - attachments_with_text — Number of read attachments whose text could be extracted; the text itself is in the evidence only when include_text is true
+    - attachments_without_text — Number of read attachments with no extractable text, such as PDFs, images and .docx files over 20 MiB; their hash and size are still recorded
+    - attachments_empty — Number of read attachments whose content is 0 bytes
+    - attachments_text_truncated — With include_text, number of read attachments whose text was cut, at 100,000 characters or at the 2,000,000-character limit for the file; their hash and size still cover the whole file. 0 without include_text
+    - attachments_text_omitted — With include_text, number of read attachments whose readable text was left out because the evidence already held 2,000,000 characters of text. 0 without include_text

@@ -42,9 +42,6 @@ _MATCHES="$(mktemp -t aws_eks_least_privilege_matches.XXXXXX)"
 _ROLE_POLICIES="$(mktemp -t aws_eks_least_privilege_role_policies.XXXXXX)"
 trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_ISSUERS" "$_POD_ROLES" "$_POD_UNREAD" "$_PROVIDERS" "$_ROLES" "$_PAGE" "$_MATCHES" "$_ROLE_POLICIES"' EXIT
 
-log_info() { printf '%s INFO aws_eks_least_privilege %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-log_error() { printf '%s ERROR aws_eks_least_privilege %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-
 CALLER_IDENTITY=$(aws sts get-caller-identity --output json 2>/dev/null)
 if [ $? -ne 0 ]; then
     echo "aws sts get-caller-identity failed" >> "$_FAILURE_LOG"

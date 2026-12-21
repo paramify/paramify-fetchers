@@ -31,9 +31,6 @@ _FAILURE_LOG="$(mktemp -t aws_acm_certificate_status_fail.XXXXXX)"
 _ITEMS_JSON="$(mktemp -t aws_acm_certificate_status_certs.XXXXXX)"
 trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_ITEMS_JSON"' EXIT
 
-log_info() { printf '%s INFO aws_acm_certificate_status %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-log_error() { printf '%s ERROR aws_acm_certificate_status %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-
 CALLER_IDENTITY=$(aws sts get-caller-identity --output json 2>/dev/null)
 if [ $? -ne 0 ]; then
     echo "aws sts get-caller-identity failed" >> "$_FAILURE_LOG"
