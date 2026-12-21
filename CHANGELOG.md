@@ -57,8 +57,11 @@ schemas and the `paramify` CLI — not the internal code.
   their instance or image. Keeps every account Inspector returns, so a delegated administrator run covers member
   accounts; `account_ids` narrows it. It reads each account's Inspector, EC2 and ECR scanning status
   (`batch-get-account-status`), and a count that includes a resource type not `ENABLED` in every account reads null,
-  so an account where Inspector is off does not look clean. The summary counts coverage by type, resources not actively scanned, findings
-  by severity and resource type, and findings on resources missing from coverage. A failed read leaves that list
+  so an account where Inspector is off does not look clean. Without `account_ids`, every member of the delegated
+  administrator's organization is checked (`list-members`, which needs `inspector2:ListMembers`), including members
+  with no coverage or findings; a member that is not associated counts as not scanning. The summary counts coverage
+  by type, resources not actively scanned, findings by severity and resource type, and findings on resources missing
+  from coverage. A failed read leaves that list
   and its counts null and exits 1. Unlike `aws_inspector_findings_report`, which writes a vulnerability-assessment
   CSV, this writes an evidence set. Maps to KSI-SCR-MON.
 - **`aws_client_vpn_endpoints` 0.1.0: Client VPN associations, authorization rules and routes.** One record per

@@ -87,6 +87,8 @@ def responses():
             ACCOUNT: account_state(ACCOUNT), MEMBER: account_state(MEMBER),
         }},
         "sts get-caller-identity": {"Account": ACCOUNT, "Arn": f"arn:aws:iam::{ACCOUNT}:role/reader"},
+        # The caller is the delegated administrator; its one member is associated.
+        "inspector2 list-members": {"members": [{"accountId": MEMBER, "relationshipStatus": "ENABLED"}]},
         "inspector2 list-coverage": {"coveredResources": COVERAGE[:2], "nextToken": "p2"},
         "inspector2 list-coverage:p2": {"coveredResources": COVERAGE[2:]},
         "inspector2 list-findings": {"_by_type": {
@@ -268,8 +270,9 @@ def test_account_status_is_read_for_every_account_in_scope(monkeypatch, tmp_path
     # The caller, and the member account the coverage and findings name.
     assert call["params"]["accountIds"] == [ACCOUNT, MEMBER]
     assert doc["results"]["account_status"] == [
-        {"accountId": ACCOUNT, "inspector": "ENABLED", "ec2": "ENABLED", "ecr": "ENABLED"},
-        {"accountId": MEMBER, "inspector": "ENABLED", "ec2": "ENABLED", "ecr": "ENABLED"},
+        {"accountId": ACCOUNT, "inspector": "ENABLED", "ec2": "ENABLED", "ecr": "ENABLED", "relationshipStatus": None},
+        {"accountId": MEMBER, "inspector": "ENABLED", "ec2": "ENABLED", "ecr": "ENABLED",
+         "relationshipStatus": "ENABLED"},
     ]
     summary = doc["results"]["summary"]
     assert summary["scanning_enabled"] == {"AWS_EC2_INSTANCE": True, "AWS_ECR_CONTAINER_IMAGE": True}
@@ -305,7 +308,8 @@ def test_ecr_scanning_off_nulls_ecr_and_total_counts(monkeypatch, tmp_path, asse
         assert summary[key] is None, key
     # The records themselves are kept.
     assert len(doc["results"]["findings"]) == 4
-    assert {"accountId": MEMBER, "inspector": "ENABLED", "ec2": "ENABLED", "ecr": "DISABLED"} in doc["results"]["account_status"]
+    assert {"accountId": MEMBER, "inspector": "ENABLED", "ec2": "ENABLED", "ecr": "DISABLED",
+            "relationshipStatus": "ENABLED"} in doc["results"]["account_status"]
     assert_summary_documented("aws/inspector_findings_coverage", summary)
 
 
@@ -319,11 +323,13 @@ def test_inspector_off_reads_as_not_scanning_not_clean(monkeypatch, tmp_path):
     data["inspector2 batch-get-account-status"]["_by_account"] = {
         ACCOUNT: {"accountId": ACCOUNT, "state": {"status": "DISABLED"}, "resourceState": {}},
     }
+    data["inspector2 list-members"]["members"] = []  # a standalone account
     code, doc, _ = _run(monkeypatch, tmp_path, data)
     assert code == 0
     summary = doc["results"]["summary"]
     assert doc["results"]["account_status"] == [
-        {"accountId": ACCOUNT, "inspector": "DISABLED", "ec2": "DISABLED", "ecr": "DISABLED"}]
+        {"accountId": ACCOUNT, "inspector": "DISABLED", "ec2": "DISABLED", "ecr": "DISABLED",
+         "relationshipStatus": None}]
     assert summary["scanning_enabled"] == {"AWS_EC2_INSTANCE": False, "AWS_ECR_CONTAINER_IMAGE": False}
     assert summary["accounts_not_scanning"] == [ACCOUNT]
     assert summary["findings"] is None and summary["covered_resources"] is None
@@ -360,3 +366,77 @@ def test_account_status_is_asked_in_batches_of_ten(monkeypatch, tmp_path):
     calls = [c["params"]["accountIds"] for c in aws.calls if c["operation"] == "inspector2 batch-get-account-status"]
     assert [len(c) for c in calls] == [10, 4]
     assert len(doc["results"]["account_status"]) == 14
+
+
+THIRD = "777788889999"
+
+
+def _member_without_records(relationship):
+    """A delegated administrator run with a third member that has no coverage and no findings."""
+    data = responses()
+    data["inspector2 list-members"]["members"].append({"accountId": THIRD, "relationshipStatus": relationship})
+    data["inspector2 batch-get-account-status"]["_by_account"][THIRD] = account_state(
+        THIRD, "DISABLED", "DISABLED", "DISABLED")
+    return data
+
+
+def test_an_associated_member_with_inspector_off_and_no_records_is_not_clean(monkeypatch, tmp_path):
+    code, doc, aws = _run(monkeypatch, tmp_path, _member_without_records("ENABLED"))
+    assert code == 0
+    (call,) = [c for c in aws.calls if c["operation"] == "inspector2 batch-get-account-status"]
+    assert call["params"]["accountIds"] == [ACCOUNT, MEMBER, THIRD]
+    summary = doc["results"]["summary"]
+    assert summary["scanning_enabled"] == {"AWS_EC2_INSTANCE": False, "AWS_ECR_CONTAINER_IMAGE": False}
+    assert summary["accounts_not_scanning"] == [THIRD]
+    assert summary["findings"] is None and summary["covered_resources"] is None
+    assert {"accountId": THIRD, "inspector": "DISABLED", "ec2": "DISABLED", "ecr": "DISABLED",
+            "relationshipStatus": "ENABLED"} in doc["results"]["account_status"]
+
+
+@pytest.mark.parametrize("relationship", ["CREATED", "DISABLED", "REMOVED", "ACCOUNT_SUSPENDED"])
+def test_a_member_not_associated_counts_as_not_scanning(monkeypatch, tmp_path, relationship):
+    code, doc, aws = _run(monkeypatch, tmp_path, _member_without_records(relationship))
+    assert code == 0
+    # Its status cannot be read, so it is not asked about; its row says why.
+    (call,) = [c for c in aws.calls if c["operation"] == "inspector2 batch-get-account-status"]
+    assert call["params"]["accountIds"] == [ACCOUNT, MEMBER]
+    rows = {r["accountId"]: r for r in doc["results"]["account_status"]}
+    assert rows[THIRD] == {"accountId": THIRD, "inspector": None, "ec2": None, "ecr": None,
+                           "relationshipStatus": relationship}
+    summary = doc["results"]["summary"]
+    assert summary["scanning_enabled"] == {"AWS_EC2_INSTANCE": False, "AWS_ECR_CONTAINER_IMAGE": False}
+    assert summary["accounts_not_scanning"] == [THIRD]
+    assert summary["findings"] is None and summary["findings_by_severity"] is None
+
+
+def test_members_are_listed_on_every_page_associated_or_not(monkeypatch, tmp_path):
+    data = responses()
+    data["inspector2 list-members"]["nextToken"] = "m2"
+    data["inspector2 list-members:m2"] = {"members": [{"accountId": THIRD, "relationshipStatus": "ENABLED"}]}
+    data["inspector2 batch-get-account-status"]["_by_account"][THIRD] = account_state(THIRD)
+    code, doc, aws = _run(monkeypatch, tmp_path, data)
+    assert code == 0
+    member_calls = [c["params"] for c in aws.calls if c["operation"] == "inspector2 list-members"]
+    assert len(member_calls) == 2 and all(p["onlyAssociated"] is False for p in member_calls)
+    assert [r["accountId"] for r in doc["results"]["account_status"]] == [ACCOUNT, MEMBER, THIRD]
+    assert doc["results"]["summary"]["accounts_not_scanning"] == []
+
+
+def test_an_unread_member_list_nulls_every_count_and_fails(monkeypatch, tmp_path):
+    data = responses()
+    del data["inspector2 list-members"]
+    code, doc, aws = _run(monkeypatch, tmp_path, data)
+    assert code == 1
+    assert not [c for c in aws.calls if c["operation"] == "inspector2 batch-get-account-status"]
+    results = doc["results"]
+    assert results["account_status"] is None and results["summary"]["accounts_not_scanning"] is None
+    assert results["summary"]["findings"] is None and results["summary"]["covered_resources"] is None
+    assert [f["operation"] for f in doc["metadata"]["api_failures"]] == ["inspector2 list-members"]
+
+
+def test_account_ids_set_the_scope_without_listing_members(monkeypatch, tmp_path):
+    code, doc, aws = _run(monkeypatch, tmp_path, _member_without_records("CREATED"),
+                          account_ids=json.dumps([ACCOUNT, MEMBER]))
+    assert code == 0
+    assert not [c for c in aws.calls if c["operation"] == "inspector2 list-members"]
+    assert [r["relationshipStatus"] for r in doc["results"]["account_status"]] == [None, None]

@@ -171,6 +171,36 @@ def read_account_status(aws, accounts):
     return [statuses[a] for a in sorted(statuses)]
 
 
+def read_members(aws):
+    """{account ID: relationshipStatus} for every account in the delegated administrator's
+    organization, associated or not; empty for a standalone account."""
+    members = {}
+    for member in aws.pages("inspector2", "list-members", "members", onlyAssociated=False):
+        account, relationship = member.get("accountId"), member.get("relationshipStatus")
+        if not ACCOUNT_ID.fullmatch(str(account)) or not nonempty_strings(relationship):
+            raise CollectionError("Inspector returned a member without its account ID or relationship status")
+        members[account] = relationship
+    return members
+
+
+def scope_status(aws, accounts, members):
+    """account_status for the accounts asked about and every member.
+
+    A member whose relationshipStatus is ENABLED is asked about like any other account.
+    One that is not (never enabled, disassociated, suspended) has no status to read:
+    its row keeps the relationship and reads null for inspector, ec2 and ecr, so it
+    counts as not scanning.
+    """
+    not_associated = {a: r for a, r in members.items() if r != "ENABLED"}
+    asked = sorted((set(accounts) | {a for a, r in members.items() if r == "ENABLED"}) - set(not_associated))
+    rows = read_account_status(aws, asked) if asked else []
+    for row in rows:
+        row["relationshipStatus"] = members.get(row["accountId"])
+    rows += [{"accountId": a, "inspector": None, **{STATE_KEYS[t]: None for t in RESOURCE_TYPES},
+              "relationshipStatus": r} for a, r in not_associated.items()]
+    return sorted(rows, key=lambda row: row["accountId"])
+
+
 def scanning_enabled(account_status):
     """{resource type: true when every account scans it, false when any does not, null when unread}."""
     if account_status is None:
@@ -259,16 +289,26 @@ def collect(aws, account_ids):
         failed("inspector2 list-findings", exc)
         findings, packages = None, None
 
-    # Every account in scope, and any other account the lists show: one whose
-    # scanning is off has no coverage or findings, so it must be named to be checked.
+    # Every account in scope, and any other account the lists show. An account whose
+    # scanning is off has no coverage or findings, so it must be named to be checked:
+    # without account_ids, every member of the delegated administrator's organization
+    # is named too.
     in_scope = set(account_ids) if account_ids else ({account} if account else set())
     seen_accounts = {c["accountId"] for c in coverage or []} | {f["accountId"] for f in findings or []}
     account_status = None
+    members = {}
+    if in_scope and not account_ids:
+        try:
+            members = read_members(aws)
+        except Exception as exc:
+            failed("inspector2 list-members", exc)
+            # Without the member list the scope is unknown, so no status stands in for it.
+            members = None
     # Without account_ids and a caller identity there is no account to ask about; the
     # identity call has already failed the run, and the counts read null.
-    if in_scope:
+    if in_scope and members is not None:
         try:
-            account_status = read_account_status(aws, sorted(in_scope | seen_accounts))
+            account_status = scope_status(aws, in_scope | seen_accounts, members)
         except Exception as exc:
             failed("inspector2 batch-get-account-status", exc)
 
