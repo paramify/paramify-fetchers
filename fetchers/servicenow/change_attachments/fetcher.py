@@ -7,15 +7,18 @@ import hashlib
 import io
 import json
 import logging
+import lzma
 import os
+import struct
 import sys
 import zipfile
+import zlib
 from pathlib import Path
 from typing import Any, Optional
 from urllib.parse import quote
 
 import requests
-from defusedxml import DefusedXmlException, ElementTree
+from defusedxml import ElementTree
 from dotenv import load_dotenv
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "_lib"))
@@ -54,6 +57,15 @@ MAX_DOCX_XML_BYTES = 50_000_000
 MAX_TEXT_CHARS = 100_000
 MAX_TOTAL_TEXT_CHARS = 2_000_000
 
+# Everything reading a damaged .docx can raise: the zip directory and headers, the
+# inflate stream (zlib.error, EOFError when cut short), the other compression methods
+# (OSError, lzma.LZMAError; NotImplementedError and encrypted members are RuntimeError,
+# as is RecursionError) and the XML (ParseError; DefusedXmlException is a ValueError).
+DOCX_READ_ERRORS = (
+    zipfile.BadZipFile, zipfile.LargeZipFile, struct.error, zlib.error, lzma.LZMAError, EOFError, OSError,
+    KeyError, ValueError, ElementTree.ParseError, RuntimeError, MemoryError,
+)
+
 WORD_NS = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 # A text box can be stored twice, as mc:Choice and as an mc:Fallback copy for old readers.
 MC_FALLBACK = "{http://schemas.openxmlformats.org/markup-compatibility/2006}Fallback"
@@ -77,15 +89,11 @@ def main() -> int:
         content_session = requests.Session()
         content_session.auth = auth
         content_session.headers.update({"Accept": "*/*"})
-        attachments = [_attachment(content_session, url, record, max_bytes) for record in records]
+        budget = TextBudget() if include_text else None
+        attachments = [_attachment(content_session, url, record, max_bytes, budget) for record in records]
     except Abort as e:
         report_failure(e.reason, e.code)
         return 1
-
-    if include_text:
-        _add_text(attachments)
-    for a in attachments:
-        a["content"].pop("_text", None)
 
     failures = [
         {"operation": f"GET content of attachment {a['attachment_id'] or '(no id)'}",
@@ -208,7 +216,16 @@ def _attachment_id(record: Any) -> Optional[str]:
     return str(value).strip() if isinstance(value, (str, int)) and str(value).strip() else None
 
 
-def _attachment(session: requests.Session, list_url: str, record: Any, max_bytes: int) -> dict:
+class TextBudget:
+    """The characters of text still allowed in the evidence file, with include_text set."""
+
+    def __init__(self) -> None:
+        self.remaining = MAX_TOTAL_TEXT_CHARS
+
+
+def _attachment(
+    session: requests.Session, list_url: str, record: Any, max_bytes: int, budget: Optional[TextBudget]
+) -> dict:
     attachment_id = _attachment_id(record)
     entry: dict[str, Any] = {"attachment_id": attachment_id, "metadata": record}
     if attachment_id is None:
@@ -222,7 +239,7 @@ def _attachment(session: requests.Session, list_url: str, record: Any, max_bytes
         entry["content"] = _too_large(expected, max_bytes, "the record's sizeBytes")
         return entry
     try:
-        entry["content"] = _content(session, list_url + path, expected, max_bytes)
+        entry["content"] = _content(session, list_url + path, expected, max_bytes, budget)
     except Abort as e:
         # A bad credential fails every request; stop instead of recording each one.
         if e.code == "auth_failed":
@@ -231,8 +248,13 @@ def _attachment(session: requests.Session, list_url: str, record: Any, max_bytes
     return entry
 
 
-def _content(session: requests.Session, url: str, expected: Optional[int], max_bytes: int) -> dict:
-    """Hash and count the file as received, in chunks; keep only its start, to read text from."""
+def _content(
+    session: requests.Session, url: str, expected: Optional[int], max_bytes: int, budget: Optional[TextBudget]
+) -> dict:
+    """Hash and count the file as received, in chunks; keep only its start, to read text from.
+
+    The text itself is kept only with include_text (a budget), and only as much as the
+    budget allows, so no file's text outlives the read of that file."""
     resp = request(session, url, {}, "attachment content", stream=True)
     try:
         check_status(resp, "attachment content")
@@ -257,7 +279,8 @@ def _content(session: requests.Session, url: str, expected: Optional[int], max_b
         resp.close()
 
     text, source, cut = _text(bytes(start), complete=size <= MAX_TEXT_SOURCE_BYTES)
-    return {
+    del start
+    content: dict[str, Any] = {
         "status": "retrieved",
         "reply_content_type": reply_type,
         "bytes": size,
@@ -266,9 +289,22 @@ def _content(session: requests.Session, url: str, expected: Optional[int], max_b
         "sha256": digest.hexdigest(),
         "text_readable": text is not None,
         "text_source": source,
-        # Popped before the evidence is written; _add_text copies it in when include_text is set.
-        "_text": (text, cut),
     }
+    if budget is not None:
+        content.update(_kept_text(text, cut, budget))
+    return content
+
+
+def _kept_text(text: Optional[str], cut: bool, budget: TextBudget) -> dict:
+    """The text fields written with include_text, cut to MAX_TEXT_CHARS and to what is left of the budget."""
+    if text is None:
+        return {"text_omitted": False, "text_truncated": False, "text": None}
+    if budget.remaining <= 0:
+        return {"text_omitted": True, "text_truncated": False, "text": None}
+    limit = min(MAX_TEXT_CHARS, budget.remaining)
+    kept = text[:limit]
+    budget.remaining -= len(kept)
+    return {"text_omitted": False, "text_truncated": cut or len(text) > limit, "text": kept}
 
 
 def _text(data: bytes, complete: bool) -> tuple[Optional[str], Optional[str], bool]:
@@ -294,14 +330,21 @@ def _text(data: bytes, complete: bool) -> tuple[Optional[str], Optional[str], bo
 
 
 def _docx_text(data: bytes) -> Optional[str]:
+    """The paragraphs of a .docx, or None if it cannot be read. Any file a user attached
+    reaches here, so a damaged one means "no text" and never stops the run."""
     try:
-        with zipfile.ZipFile(io.BytesIO(data)) as z:
-            info = z.getinfo("word/document.xml")
-            if info.file_size > MAX_DOCX_XML_BYTES:
-                return None
-            root = ElementTree.fromstring(z.read(info))
-    except (zipfile.BadZipFile, KeyError, ElementTree.ParseError, DefusedXmlException, OSError, RuntimeError):
+        return _docx_paragraphs(data)
+    except DOCX_READ_ERRORS as e:
+        logger.debug("no text read from a .docx: %s", type(e).__name__)
         return None
+
+
+def _docx_paragraphs(data: bytes) -> Optional[str]:
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        info = z.getinfo("word/document.xml")
+        if info.file_size > MAX_DOCX_XML_BYTES:
+            return None
+        root = ElementTree.fromstring(z.read(info))
     fallbacks = {id(n) for f in root.iter(MC_FALLBACK) for n in f.iter()}
     paragraphs = []
     for p in root.iter(f"{WORD_NS}p"):
@@ -315,8 +358,14 @@ def _docx_text(data: bytes) -> Optional[str]:
 
 def _runs(node: Any, parts: list[str]) -> None:
     """The text of one paragraph, without the paragraphs nested in it (text boxes):
-    root.iter visits those on their own."""
-    for child in node:
+    root.iter visits those on their own. A loop, not recursion, so deep nesting
+    cannot exhaust the stack."""
+    stack = [iter(node)]
+    while stack:
+        child = next(stack[-1], None)
+        if child is None:
+            stack.pop()
+            continue
         tag = child.tag
         if tag == f"{WORD_NS}p" or tag == MC_FALLBACK:
             continue
@@ -326,30 +375,7 @@ def _runs(node: Any, parts: list[str]) -> None:
             parts.append("\t")
         elif tag in (f"{WORD_NS}br", f"{WORD_NS}cr"):
             parts.append("\n")
-        _runs(child, parts)
-
-
-def _add_text(attachments: list[dict]) -> None:
-    budget = MAX_TOTAL_TEXT_CHARS
-    for a in attachments:
-        content = a["content"]
-        if content["status"] != "retrieved":
-            continue
-        text, cut = content["_text"]
-        content["text_omitted"] = False
-        if text is None:
-            content["text_truncated"] = False
-            content["text"] = None
-            continue
-        if budget <= 0:
-            content["text_truncated"] = False
-            content["text_omitted"] = True
-            content["text"] = None
-            continue
-        limit = min(MAX_TEXT_CHARS, budget)
-        content["text_truncated"] = cut or len(text) > limit
-        content["text"] = text[:limit]
-        budget -= len(content["text"])
+        stack.append(iter(child))
 
 
 def _field(record: Any, names: tuple[str, ...]) -> Any:

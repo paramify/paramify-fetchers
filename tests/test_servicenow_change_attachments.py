@@ -243,6 +243,82 @@ def test_attachments_docx_with_an_entity_bomb_has_no_text(attachments):
     assert code == 0 and c["text_readable"] is False and c["bytes"] == len(data)
 
 
+def damaged_docx() -> bytes:
+    """A .docx whose compressed word/document.xml stream is corrupt: reading it raises zlib.error."""
+    import io
+    import zipfile
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("word/document.xml", "<w:document>" + "<w:p>text</w:p>" * 500 + "</w:document>")
+    data = bytearray(buf.getvalue())
+    start = 30 + len("word/document.xml")  # the first local header, then the compressed data
+    data[start:start + 8] = b"\xff" * 8
+    return bytes(data)
+
+
+def test_attachments_damaged_docx_has_no_text_and_the_run_goes_on(attachments):
+    import zlib
+    data = damaged_docx()
+    with pytest.raises(zlib.error):
+        import io
+        import zipfile
+        zipfile.ZipFile(io.BytesIO(data)).read("word/document.xml")
+    records = [{"attachmentId": "a1"}, sample_record(data, attachmentId="a2"), {"attachmentId": "a3"}]
+    code, out, _, status = attachments([ok(records), text("first"), binary(data, DOCX_TYPE), text("third")])
+    assert code == 0 and status is None
+    contents = [a["content"] for a in out["attachments"]]
+    assert [c["status"] for c in contents] == ["retrieved"] * 3
+    assert [c["text_readable"] for c in contents] == [True, False, True]
+    assert contents[1]["bytes"] == len(data)
+
+
+def test_attachments_deeply_nested_docx_is_read_without_recursion(attachments):
+    import io
+    import zipfile
+    w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    depth = 3_000
+    xml = (f'<w:document xmlns:w="{w}"><w:body><w:p>' + "<w:r>" * depth + "<w:t>deep</w:t>"
+           + "</w:r>" * depth + "</w:p></w:body></w:document>")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("word/document.xml", xml)
+    data = buf.getvalue()
+    records = [sample_record(data), {"attachmentId": "a2"}]
+    code, out, *_ = attachments([ok(records), binary(data, DOCX_TYPE), text("after")],
+                                env={"SERVICENOW_CHANGE_ATTACHMENTS_INCLUDE_TEXT": "true"})
+    assert code == 0
+    assert [a["content"]["text"] for a in out["attachments"]] == ["deep", "after"]
+
+
+def test_attachments_text_is_not_kept_in_memory_without_include_text(attachments):
+    import tracemalloc
+    mib = 1024 * 1024
+    files = 20
+    records = [{"attachmentId": f"a{i}", "contentType": "text/plain"} for i in range(files)]
+    responses = [ok(records)] + [binary(b"x" * mib, "text/plain") for _ in records]
+    tracemalloc.start()
+    try:
+        code, out, *_ = attachments(responses)
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert code == 0 and out["summary"]["attachments_with_text"] == files
+    assert not any("text" in a["content"] for a in out["attachments"])
+    # Each file's text is dropped once it is read, so the peak is a few files' worth, not all 20.
+    assert peak < 8 * mib, f"peak {peak / mib:.1f} MiB"
+
+
+def test_attachments_text_is_cut_to_the_budget_as_it_is_read(monkeypatch):
+    mod = load("change_attachments")
+    monkeypatch.setattr(mod, "MAX_TOTAL_TEXT_CHARS", 10)
+    budget = mod.TextBudget()
+    first = mod._kept_text("x" * 7, False, budget)
+    second = mod._kept_text("y" * 7, False, budget)
+    third = mod._kept_text("z", False, budget)
+    assert (first["text"], second["text"], third["text"]) == ("x" * 7, "yyy", None)
+    assert (second["text_truncated"], third["text_omitted"], budget.remaining) == (True, True, 0)
+
+
 @pytest.mark.parametrize(("body", "content_type"), [
     (b'{"status": "approved", "approver": "cab"}', "application/json"),
     (b'{"text": "only this", "other": 1}', "application/json"),
