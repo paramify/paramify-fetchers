@@ -81,7 +81,7 @@ If you have a question about this repo, ask DeepWiki. It answers in plain Englis
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/paramify/paramify-fetchers/charts/coverage-over-time-dark.svg"><img src="https://raw.githubusercontent.com/paramify/paramify-fetchers/charts/coverage-over-time.svg" alt="Coverage over time: fetcher and service counts, generated from this repo's git history" width="880"></picture>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/paramify/paramify-fetchers/charts/validators-over-time-dark.svg"><img src="https://raw.githubusercontent.com/paramify/paramify-fetchers/charts/validators-over-time.svg" alt="Validator coverage over time: validator and service counts, generated from this repo's git history" width="880"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/paramify/paramify-fetchers/charts/validators-over-time-dark.svg"><img src="https://raw.githubusercontent.com/paramify/paramify-fetchers/charts/validators-over-time.svg" alt="Validator coverage over time: the validator count, generated from this repo's git history" width="880"></picture>
 
 </div>
 
