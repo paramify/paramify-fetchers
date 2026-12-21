@@ -514,11 +514,43 @@ def test_no_shared_history_takes_the_variable(repo, monkeypatch):
     assert stamp(repo).fields() == VARIABLE
 
 
-def test_a_shallow_clone_with_no_public_branch_takes_the_variable(repo, tmp_path, monkeypatch):
-    git(repo, "tag", "v0.9.0-beta")
-    shallow = tmp_path / "shallow"
-    git(tmp_path, "clone", "-q", "--depth", "1", "--branch", "v0.9.0-beta", repo.as_uri(), str(shallow))
-    git(shallow, "remote", "set-url", "origin", PUBLIC)
+@pytest.fixture
+def shallow(repo, tmp_path) -> Path:
+    """A --depth 1 clone of the public repo at a release tag."""
+    git(repo, "tag", "v0.10.0-beta")
+    s = tmp_path / "shallow"
+    git(tmp_path, "clone", "-q", "--depth", "1", "--branch", "v0.10.0-beta", repo.as_uri(), str(s))
+    git(s, "remote", "set-url", "origin", PUBLIC)
+    return s
+
+
+def test_a_shallow_public_clone_at_a_release_beats_a_stale_variable(shallow, monkeypatch):
+    _set(monkeypatch)
+    (shallow / "framework" / "api.py").write_text("edited")
+    s = stamp(shallow)
+    assert s.fields() == {"code_commit": git(shallow, "rev-parse", "HEAD"), "code_local_commits": 0,
+                          "code_dirty": True, "code_tag": "v0.10.0-beta"}
+    assert s.source is None
+
+
+def test_a_local_commit_on_a_shallow_clone_is_never_stamped_even_with_a_release_tag(shallow, monkeypatch):
+    commit(shallow, "framework/api.py")
+    git(shallow, "tag", "v9.9.9")
+    assert not stamp(shallow).known
+    _set(monkeypatch)
+    assert stamp(shallow).fields() == VARIABLE
+
+
+def test_a_shallow_public_clone_off_a_release_takes_the_variable(shallow, monkeypatch):
+    git(shallow, "tag", "-d", "v0.10.0-beta")
+    assert not stamp(shallow).known
+    _set(monkeypatch)
+    assert stamp(shallow).fields() == VARIABLE
+
+
+def test_a_shallow_clone_with_a_private_remote_too_takes_the_variable(shallow, monkeypatch):
+    # The cut-off commit may have come from the private remote.
+    git(shallow, "remote", "add", "mine", PRIVATE)
     assert not stamp(shallow).known
     _set(monkeypatch)
     assert stamp(shallow).fields() == VARIABLE

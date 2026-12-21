@@ -124,6 +124,8 @@ in the environment that runs `paramify run`:
 
 - **Update it with every upgrade.** Nothing checks it against your code. If you
   merge a new release and leave the old value, your evidence names the old commit.
+  The same goes for a shallow clone of our public repo that isn't exactly at a
+  release tag: git can't tell there, so an old value is used.
 - **It doesn't count your own commits.** If you changed `fetchers/`,
   `comparators/` or `framework/`, use `upstream`; with the variable, the evidence
   says `code_local_commits: 0`.

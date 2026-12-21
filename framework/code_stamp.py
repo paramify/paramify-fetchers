@@ -202,8 +202,8 @@ def _from_git(run: _Run, head: Optional[str], upstream: Optional[str], dirty: bo
     if not (head and _SHA.match(head)):
         raise _Unknown("HEAD has no commit")
 
-    public = [name for name, url in _remotes(run("config", "--get-regexp", r"^remote\..*\.url$").stdout)
-              if _PUBLIC_URL.search(url)]
+    remotes = _remotes(run("config", "--get-regexp", r"^remote\..*\.url$").stdout)
+    public = [name for name, url in remotes if _PUBLIC_URL.search(url)]
     if not public:
         raise _Unknown("no remote is github.com/paramify/paramify-fetchers")
     public.sort(key=lambda name: name != "origin")
@@ -218,6 +218,10 @@ def _from_git(run: _Run, head: Optional[str], upstream: Optional[str], dirty: bo
             base = out.stdout.strip()
             break
     if base is None:
+        # A shallow clone of a release: only a fetch makes HEAD a cut-off commit, so it is not a local one.
+        tag = _release_tag(run, mirror) if len(public) == len(remotes) and _cut_off_at(run, head) else None
+        if tag:
+            return CodeStamp(head, 0, dirty, tag)
         raise _Unknown("HEAD shares no fetched history with the public repo")
 
     local = 0
@@ -227,15 +231,24 @@ def _from_git(run: _Run, head: Optional[str], upstream: Optional[str], dirty: bo
             raise _Unknown("git rev-list failed")
         local = int(count.stdout.strip())
 
-    tag = None
-    if base == head:
-        tags = run("-c", "versionsort.suffix=-", "tag", "--points-at", "HEAD", "--sort=-v:refname")
-        for name in tags.stdout.split() if tags.returncode == 0 else []:
-            match = _RELEASE_TAG.match(name)
-            if match and (name.startswith("paramify/") or not mirror):
-                tag = match.group(1)
-                break
-    return CodeStamp(base, local, dirty, tag)
+    return CodeStamp(base, local, dirty, _release_tag(run, mirror) if base == head else None)
+
+
+def _release_tag(run: _Run, mirror: bool) -> Optional[str]:
+    """The newest Paramify release tag at HEAD."""
+    tags = run("-c", "versionsort.suffix=-", "tag", "--points-at", "HEAD", "--sort=-v:refname")
+    for name in tags.stdout.split() if tags.returncode == 0 else []:
+        match = _RELEASE_TAG.match(name)
+        if match and (name.startswith("paramify/") or not mirror):
+            return match.group(1)
+    return None
+
+
+def _cut_off_at(run: _Run, head: str) -> bool:
+    """Whether a shallow fetch cut the history off at `head`."""
+    out = run("rev-parse", "--path-format=absolute", "--git-path", "shallow")
+    shallow = Path(out.stdout.strip())
+    return out.returncode == 0 and shallow.is_file() and head in shallow.read_text().split()
 
 
 def main() -> int:
