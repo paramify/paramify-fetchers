@@ -133,6 +133,7 @@ in the same change.
 | `azure-resource-id` | The Azure resource id in lowercase, because Azure resource ids are case-insensitive and Defender for Cloud, ARM and Resource Graph do not always agree on the casing. A Defender vulnerability finding carries the same lowercase id in the `Asset ID` column of `azure_defender_vulnerability_report` | `azure_asset_inventory`, `azure_defender_vulnerability_report`, `azure_defender_sql_vulnerability_report` (`Asset ID`) |
 | `wiz-resource-id` | The Wiz resource id (`cloudResourcesV2` `id`), one format on every cloud. A Wiz vulnerability finding carries the same id as `vulnerableAsset.id`, the `Asset ID` column of `wiz_vulnerability_findings` | `wiz_inventory` |
 | `qualys-host-id` | The Qualys host ID (`HOST/ID` in the host list), a number unique in one Qualys subscription. A Qualys VMDR finding carries the same ID in the `Host ID` column of `qualys_vmdr_vulnerability_findings` | `qualys_host_inventory` |
+| `tenable-asset-uuid` | The Tenable asset UUID (`asset.uuid`), a stable identifier assigned by Tenable VM to each asset. It is the `asset_uuid` column of `tenable_vuln_export` | `tenable_vuln_export` |
 | `hostname` | The host's name | no fetcher yet |
 
 ---
