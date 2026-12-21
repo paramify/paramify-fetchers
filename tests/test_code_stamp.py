@@ -356,8 +356,9 @@ def test_any_other_failure_is_unknown(repo, monkeypatch):
     assert stamp(repo).note == "code stamp unknown: the stamp could not be read (ZeroDivisionError)"
 
 
-def test_the_image_stamp_is_read_without_a_git_dir(tmp_path, monkeypatch):
-    baked = {"code_commit": "b" * 40, "code_local_commits": 2, "code_dirty": True, "code_tag": "v0.9.0"}
+@pytest.mark.parametrize("dirty", [True, False])
+def test_the_image_stamp_is_read_without_a_git_dir(tmp_path, monkeypatch, dirty):
+    baked = {"code_commit": "b" * 40, "code_local_commits": 2, "code_dirty": dirty, "code_tag": "v0.9.0"}
     monkeypatch.setenv(ENV_VAR, json.dumps(baked))
     assert stamp(tmp_path).fields() == baked
 
