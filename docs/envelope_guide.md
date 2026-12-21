@@ -94,6 +94,45 @@ envelope from step 2, because that's what the uploader sends by default
 
 ---
 
+## Stamp runs from a private copy
+
+The `code_*` keys name a commit in our public repo. Git can't find it in a
+private copy with no remote pointing there, such as a pipeline checkout of your
+own repo, so the keys say `unknown`. Fix it one of two ways.
+
+**Fetch our repo as `upstream` (better).** Run the commands in
+[step 2 of the private copy guide](private_mirror_guide.md#2-point-it-at-paramifys-repo)
+in the checkout before `paramify run`. The checkout needs its full history: in
+Azure Pipelines, set `fetchDepth: 0`. Git then works out the commit on every run
+and counts your own commits on top.
+
+**Or set `PARAMIFY_CODE_STAMP`.** Get the value from a fresh, full clone of our
+public repo at the release your copy is built on, not from your copy. The
+release has to include `framework/code_stamp.py`:
+
+```bash
+git clone --branch <release-tag> https://github.com/paramify/paramify-fetchers.git paramify-public
+python3 -I paramify-public/framework/code_stamp.py
+```
+
+It prints one line of JSON. Set that line, unchanged, as `PARAMIFY_CODE_STAMP`
+in the environment that runs `paramify run`:
+
+```json
+{"code_commit": "<40-character commit>", "code_local_commits": 0, "code_dirty": false, "code_tag": "<release-tag>"}
+```
+
+- **Update it with every upgrade.** Nothing checks it against your code. If you
+  merge a new release and leave the old value, your evidence names the old commit.
+- **It doesn't count your own commits.** If you changed `fetchers/`,
+  `comparators/` or `framework/`, use `upstream`; with the variable, the evidence
+  says `code_local_commits: 0`.
+- **Git still wins** when it can tell. When it can't, uncommitted changes it sees in
+  those folders still set `code_dirty: true`.
+
+When the variable was used, `code` in the run's `_run_metadata.json` has
+`"source": "PARAMIFY_CODE_STAMP"`. That file is never uploaded.
+
 ## Troubleshooting
 
 | Symptom | Fix |
@@ -103,7 +142,7 @@ envelope from step 2, because that's what the uploader sends by default
 | Upload says `missing/incomplete evidence_set` | The fetcher's `fetcher.yaml` has no `evidence_set` block. Add one ([`fetcher.yaml` setup](authoring_fetcher_guide.md#2-fill-in-fetcheryaml)). |
 | Upload says `not envelope-wrapped`, or the file shows `enveloped: False` | The file predates the envelope or wasn't written by the runner. Collect it again. |
 | Runner logs `cannot read as JSON` or `cannot serialize as JSON` | Check the fetcher's output and manifest target values. `NaN`, `Infinity` and `-Infinity` are not JSON numbers. The runner preserves the original file and skips wrapping it; it does not replace the value with zero or null. Other files continue through the existing per-file handling. Fix the producer or target configuration and collect again. |
-| `paramify run` prints `code stamp unknown: …`, and the `code_*` keys say `unknown` | The runner couldn't tell which code ran; the note says why. No `.git`: a container built without `PARAMIFY_CODE_STAMP`, or a copy of the code. No remote points at `github.com/paramify/paramify-fetchers`: add one ([private copies](private_mirror_guide.md) call it `upstream`) and fetch. |
+| `paramify run` prints `code stamp unknown: …`, and the `code_*` keys say `unknown` | The runner couldn't tell which code ran; the note says why. No `.git`: a container built without `PARAMIFY_CODE_STAMP`, or a copy of the code. No remote points at `github.com/paramify/paramify-fetchers`: add one and fetch, or set `PARAMIFY_CODE_STAMP` ([private copies](#stamp-runs-from-a-private-copy)). `PARAMIFY_CODE_STAMP is not a code stamp`: the variable is set but its value isn't the JSON shown there. |
 | `Got unexpected extra argument(s)` on a `run-*` path | The glob matched more than one run. Name the run directory. |
 
 **More detail:** [the schema](../framework/schemas/envelope_schema.json) ·

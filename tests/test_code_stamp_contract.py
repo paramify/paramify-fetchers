@@ -86,7 +86,9 @@ def test_every_envelope_and_sidecar_record_of_a_run_carries_the_stamp(root, monk
 
     (record,) = read_index(run_dir)["reports"]
     assert {k: record[k] for k in STAMP_KEYS} == STAMP.fields()
-    assert json.loads((run_dir / "_run_metadata.json").read_text())["code"] == STAMP.fields()
+    assert json.loads((run_dir / "_run_metadata.json").read_text())["code"] == {**STAMP.fields(), "source": ENV_VAR}
+    assert all('"source": "' + ENV_VAR not in p.read_text()
+               for p in run_dir.rglob("*") if p.is_file() and p.name != "_run_metadata.json")
     start = next(e for e in events if e["event"] == "run_start")
     assert start["code"] == STAMP.fields() and "code_note" not in start
 

@@ -12,9 +12,9 @@ import re
 import shutil
 import subprocess
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple, Union
+from typing import Callable, Dict, List, Optional, Tuple, Union
 
 ENV_VAR = "PARAMIFY_CODE_STAMP"
 UNKNOWN = "unknown"
@@ -41,6 +41,8 @@ class CodeStamp:
     tag: Optional[str] = None
     # Why it is unknown. Local only: never written to evidence.
     reason: Optional[str] = None
+    # PARAMIFY_CODE_STAMP when the stamp came from it, not from git. Local only, too.
+    source: Optional[str] = None
 
     @property
     def known(self) -> bool:
@@ -59,8 +61,9 @@ class CodeStamp:
         return out
 
     def record(self) -> Dict[str, object]:
-        """The fields plus the reason, for `_run_metadata.json`."""
-        return {**self.fields(), "reason": self.reason} if self.reason else self.fields()
+        """The fields plus the reason or the source, for `_run_metadata.json`."""
+        extra = {"reason": self.reason, "source": self.source}
+        return {**self.fields(), **{k: v for k, v in extra.items() if v}}
 
 
 def unknown(reason: str) -> CodeStamp:
@@ -80,27 +83,38 @@ def note_token(meta: dict) -> Optional[str]:
 
 
 def stamp(root: Path) -> CodeStamp:
-    """The stamp for the code under `root`. Never raises: what cannot be known is "unknown"."""
-    root = Path(root)
+    """The stamp for the code under `root`: git's, else PARAMIFY_CODE_STAMP's, else "unknown". Never raises."""
+    dirty = False
     try:
+        root = Path(root)
         # exists(), not is_dir(): in a worktree .git is a file.
         if not (root / ".git").exists():
             return _from_env()
         git = shutil.which("git")
         if git is None:
-            return unknown("git is not on PATH")
-        return _from_git(root, git)
+            raise _Unknown("git is not on PATH")
+        run = _runner(root, git)
+        head, upstream, dirty = _status(run)
+        return _from_git(run, head, upstream, dirty)
     except _Unknown as e:
-        return unknown(str(e))
+        why = str(e)
     except subprocess.TimeoutExpired:
-        return unknown(f"git took over {_TIMEOUT_SEC}s")
+        why = f"git took over {_TIMEOUT_SEC}s"
     except Exception as e:  # noqa: BLE001 - a stamp never fails the run
-        return unknown(f"the stamp could not be read ({type(e).__name__})")
+        why = f"the stamp could not be read ({type(e).__name__})"
+    try:
+        return _from_env(why, dirty)
+    except Exception:  # noqa: BLE001 - as above
+        return unknown(why)
 
 
 def parse(raw: str) -> CodeStamp:
     """A stamp from the JSON `fields()` gives, as a container image carries it."""
-    data = json.loads(raw)
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError as e:
+        # Python's own message can quote a character of the value.
+        raise ValueError(f"not JSON at character {e.pos}") from None
     if not isinstance(data, dict):
         raise ValueError("not a JSON object")
     commit = data.get("code_commit")
@@ -118,17 +132,23 @@ def parse(raw: str) -> CodeStamp:
     return CodeStamp(commit, n, dirty, tag)
 
 
-def _from_env() -> CodeStamp:
-    # Read only without a .git, so a stray variable cannot override what git says.
+def _from_env(git_why: Optional[str] = None, git_dirty: bool = False) -> CodeStamp:
+    """The variable's stamp. `git_why` is why git couldn't tell; None when there is no .git."""
     raw = os.environ.get(ENV_VAR)
     if not raw:
-        return unknown(f"no .git and no {ENV_VAR}")
+        return unknown(git_why or f"no .git and no {ENV_VAR}")
     try:
-        return parse(raw)
+        code = parse(raw)
     except ValueError as e:
-        return unknown(f"{ENV_VAR} is not a code stamp ({e})")
+        problem = f"{ENV_VAR} is not a code stamp ({e})"
     except RecursionError:
-        return unknown(f"{ENV_VAR} is not a code stamp (nested too deeply)")
+        problem = f"{ENV_VAR} is not a code stamp (nested too deeply)"
+    else:
+        if code.known:
+            # Changes git saw here count even when the variable says clean.
+            return replace(code, dirty=code.dirty or git_dirty, source=ENV_VAR)
+        problem = f"{ENV_VAR} says unknown" if git_why else str(code.reason)
+    return unknown(f"{git_why}; {problem}" if git_why else problem)
 
 
 def _remotes(config_out: str) -> List[Tuple[str, str]]:
@@ -140,17 +160,24 @@ def _remotes(config_out: str) -> List[Tuple[str, str]]:
     return pairs
 
 
-def _from_git(root: Path, git: str) -> CodeStamp:
+_Run = Callable[..., "subprocess.CompletedProcess[str]"]
+
+
+def _runner(root: Path, git: str) -> _Run:
     # A GIT_DIR or GIT_INDEX_FILE from a calling hook would point git at another repo. Nothing may prompt or fetch.
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     env.update(GIT_TERMINAL_PROMPT="0", GIT_NO_LAZY_FETCH="1")
 
-    def run(*args: str) -> subprocess.CompletedProcess:
+    def run(*args: str) -> "subprocess.CompletedProcess[str]":
         return subprocess.run(
             [git, "--no-optional-locks", "-C", str(root), *args], stdin=subprocess.DEVNULL,
             capture_output=True, text=True, timeout=_TIMEOUT_SEC, env=env, check=False,
         )
+    return run
 
+
+def _status(run: _Run) -> Tuple[Optional[str], Optional[str], bool]:
+    """HEAD's commit, the tracked branch, and whether CODE_PATHS hold changes."""
     status = run("status", "--porcelain=v2", "--branch", "--untracked-files=normal", "--", *CODE_PATHS)
     if status.returncode != 0:
         # The path git names stays out of the reason.
@@ -164,6 +191,10 @@ def _from_git(root: Path, git: str) -> CodeStamp:
             upstream = line.split(maxsplit=2)[2]
         elif line and not line.startswith("#"):
             dirty = True
+    return head, upstream, dirty
+
+
+def _from_git(run: _Run, head: Optional[str], upstream: Optional[str], dirty: bool) -> CodeStamp:
     if not (head and _SHA.match(head)):
         raise _Unknown("HEAD has no commit")
 

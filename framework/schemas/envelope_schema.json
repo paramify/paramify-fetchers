@@ -98,7 +98,7 @@
         "code_commit": {
           "type": "string",
           "pattern": "^([0-9a-f]{40}|unknown)$",
-          "description": "The newest commit of the code that ran that is on github.com/paramify/paramify-fetchers: the merge-base of HEAD with the tracked branch on that repo, else with its main. Never a commit that is only local. unknown when it cannot be told: no .git and no PARAMIFY_CODE_STAMP, no git, or no remote on that repo. See docs/envelope_guide.md."
+          "description": "The newest commit of the code that ran that is on github.com/paramify/paramify-fetchers: the merge-base of HEAD with the tracked branch on that repo, else with its main. Never a commit that is only local. When git cannot tell (no .git, no git, or no remote on that repo), PARAMIFY_CODE_STAMP gives it; without that variable it is unknown. See docs/envelope_guide.md."
         },
         "code_local_commits": {
           "description": "How many commits on top of code_commit touch fetchers/, comparators/ or framework/. unknown when code_commit is.",

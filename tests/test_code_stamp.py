@@ -29,6 +29,11 @@ GIT_ENV = {
 }
 
 
+@pytest.fixture(autouse=True)
+def _no_stamp_variable(monkeypatch):
+    monkeypatch.delenv(ENV_VAR, raising=False)
+
+
 def git(repo: Path, *args: str) -> str:
     return subprocess.run(["git", "-C", str(repo), *args], env=GIT_ENV, check=True,
                           capture_output=True, text=True).stdout.strip()
@@ -300,11 +305,10 @@ def test_no_git_and_no_stamp_variable_is_unknown(tmp_path, monkeypatch):
 
 def test_no_git_binary_is_unknown(repo, monkeypatch):
     monkeypatch.setattr(code_stamp.shutil, "which", lambda name: None)
-    monkeypatch.setenv(ENV_VAR, json.dumps(CodeStamp("a" * 40, 0, False).fields()))
     assert stamp(repo).note == "code stamp unknown: git is not on PATH"
 
 
-def test_git_refusing_the_repo_names_safe_directory_without_a_path(repo, tmp_path, monkeypatch):
+def _refusing_git(tmp_path, monkeypatch) -> None:
     real = shutil.which("git")
     wrapper = tmp_path / "bin" / "git"
     wrapper.parent.mkdir()
@@ -313,6 +317,10 @@ def test_git_refusing_the_repo_names_safe_directory_without_a_path(repo, tmp_pat
                        f'GIT_CONFIG_GLOBAL=/dev/null exec "{real}" "$@"\n')
     wrapper.chmod(0o755)
     monkeypatch.setattr(code_stamp.shutil, "which", lambda name: str(wrapper))
+
+
+def test_git_refusing_the_repo_names_safe_directory_without_a_path(repo, tmp_path, monkeypatch):
+    _refusing_git(tmp_path, monkeypatch)
     s = stamp(repo)
     assert s.note == "code stamp unknown: git refused the repo (safe.directory)"
     assert str(tmp_path) not in json.dumps(s.record())
@@ -344,7 +352,7 @@ def test_a_slow_git_is_unknown(repo, monkeypatch):
 
 
 def test_any_other_failure_is_unknown(repo, monkeypatch):
-    monkeypatch.setattr(code_stamp, "_from_git", lambda root, git: 1 / 0)
+    monkeypatch.setattr(code_stamp, "_from_git", lambda *args: 1 / 0)
     assert stamp(repo).note == "code stamp unknown: the stamp could not be read (ZeroDivisionError)"
 
 
@@ -360,7 +368,7 @@ def test_the_stamp_variable_never_overrides_git(repo, monkeypatch):
 
 
 @pytest.mark.parametrize("raw, why", [
-    ("not json", "Expecting value"),
+    ("not json", "not JSON at character 0"),
     ("[]", "not a JSON object"),
     ('{"code_commit": "abc"}', "code_commit is not a 40-hex commit"),
     ('{"code_commit": "' + "a" * 40 + '", "code_local_commits": -1, "code_dirty": false}', "not a count"),
@@ -400,6 +408,125 @@ def test_a_recursion_error_reading_the_stamp_variable_is_unknown(tmp_path, monke
 def test_an_image_built_without_a_known_stamp_is_unknown(tmp_path, monkeypatch):
     monkeypatch.setenv(ENV_VAR, json.dumps(CodeStamp().fields()))
     assert stamp(tmp_path).note == f"code stamp unknown: the image was built with an unknown {ENV_VAR}"
+
+
+# --------------------------------------------------------------------------- #
+# A .git, but git can't tell: the variable
+# --------------------------------------------------------------------------- #
+
+VARIABLE = {"code_commit": "b" * 40, "code_local_commits": 0, "code_dirty": False, "code_tag": "v0.9.0"}
+NO_REMOTE = "no remote is github.com/paramify/paramify-fetchers"
+
+
+@pytest.fixture
+def private(repo) -> Path:
+    """A checkout of a private copy: a .git, and no remote on the public repo."""
+    git(repo, "remote", "set-url", "origin", PRIVATE)
+    return repo
+
+
+def _set(monkeypatch, **changes) -> None:
+    monkeypatch.setenv(ENV_VAR, json.dumps({**VARIABLE, **changes}))
+
+
+def test_a_private_copy_with_no_public_remote_takes_the_variable(private, monkeypatch):
+    _set(monkeypatch)
+    s = stamp(private)
+    assert s.fields() == VARIABLE and s.note is None
+    assert s.record() == {**VARIABLE, "source": ENV_VAR}
+
+
+def test_a_stamp_from_git_names_no_source(repo, monkeypatch):
+    _set(monkeypatch)
+    s = stamp(repo)
+    assert s.fields()["code_commit"] == git(repo, "rev-parse", "HEAD") and "source" not in s.record()
+
+
+@pytest.mark.parametrize("value", [None, ""])
+def test_a_private_copy_without_the_variable_keeps_gits_reason(private, monkeypatch, value):
+    if value is not None:
+        monkeypatch.setenv(ENV_VAR, value)
+    assert stamp(private).record() == {**CodeStamp().fields(), "reason": NO_REMOTE}
+
+
+@pytest.mark.parametrize("raw, why", [
+    ("/home/someone/stamp.json", f"{ENV_VAR} is not a code stamp (not JSON at character 0)"),
+    (r'{"code_commit": "\q"}', f"{ENV_VAR} is not a code stamp (not JSON at character 17)"),
+    ('{"code_commit": "someorg"}', f"{ENV_VAR} is not a code stamp (code_commit is not a 40-hex commit)"),
+    (json.dumps(CodeStamp().fields()), f"{ENV_VAR} says unknown"),
+])
+def test_an_unusable_variable_gives_both_reasons_and_never_its_value(private, monkeypatch, raw, why):
+    monkeypatch.setenv(ENV_VAR, raw)
+    s = stamp(private)
+    assert s.record() == {**CodeStamp().fields(), "reason": f"{NO_REMOTE}; {why}"}
+
+
+@pytest.mark.parametrize("said", [True, False])
+def test_changes_git_sees_make_the_variables_stamp_dirty(private, monkeypatch, said):
+    _set(monkeypatch, code_dirty=said)
+    assert stamp(private).fields()["code_dirty"] is said
+    (private / "fetchers" / "new.py").write_text("new")
+    assert stamp(private).fields() == {**VARIABLE, "code_dirty": True}
+
+
+def test_a_dirty_tree_stays_dirty_when_a_later_git_call_times_out(private, monkeypatch):
+    _set(monkeypatch)
+    (private / "framework" / "api.py").write_text("edited")
+    real = subprocess.run
+
+    def slow_after_status(args, **kwargs):
+        if "status" not in args:
+            raise subprocess.TimeoutExpired(args, 5)
+        return real(args, **kwargs)
+    monkeypatch.setattr(code_stamp.subprocess, "run", slow_after_status)
+    assert stamp(private).fields() == {**VARIABLE, "code_dirty": True}
+
+
+@pytest.mark.parametrize("said", [True, False])
+def test_git_refusing_the_repo_takes_the_variable_and_its_dirty_flag(repo, tmp_path, monkeypatch, said):
+    _refusing_git(tmp_path, monkeypatch)
+    _set(monkeypatch, code_dirty=said)
+    (repo / "framework" / "api.py").write_text("edited")
+    assert stamp(repo).fields() == {**VARIABLE, "code_dirty": said}
+
+
+def test_no_git_binary_takes_the_variable(repo, monkeypatch):
+    monkeypatch.setattr(code_stamp.shutil, "which", lambda name: None)
+    _set(monkeypatch)
+    assert stamp(repo).fields() == VARIABLE
+
+
+def test_a_slow_git_takes_the_variable(repo, monkeypatch):
+    def slow(*args, **kwargs):
+        raise subprocess.TimeoutExpired(args[0], 5)
+    monkeypatch.setattr(code_stamp.subprocess, "run", slow)
+    _set(monkeypatch)
+    assert stamp(repo).fields() == VARIABLE
+
+
+def test_no_shared_history_takes_the_variable(repo, monkeypatch):
+    git(repo, "checkout", "-q", "--orphan", "other")
+    commit(repo, "framework/api.py", "other")
+    _set(monkeypatch)
+    assert stamp(repo).fields() == VARIABLE
+
+
+def test_a_shallow_clone_with_no_public_branch_takes_the_variable(repo, tmp_path, monkeypatch):
+    git(repo, "tag", "v0.9.0-beta")
+    shallow = tmp_path / "shallow"
+    git(tmp_path, "clone", "-q", "--depth", "1", "--branch", "v0.9.0-beta", repo.as_uri(), str(shallow))
+    git(shallow, "remote", "set-url", "origin", PUBLIC)
+    assert not stamp(shallow).known
+    _set(monkeypatch)
+    assert stamp(shallow).fields() == VARIABLE
+
+
+def test_a_failure_reading_the_variable_keeps_gits_reason(private, monkeypatch):
+    def broken(raw):
+        raise MemoryError
+    monkeypatch.setattr(code_stamp, "parse", broken)
+    _set(monkeypatch)
+    assert stamp(private).reason == NO_REMOTE
 
 
 # --------------------------------------------------------------------------- #
