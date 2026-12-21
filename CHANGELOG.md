@@ -34,6 +34,17 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`tenable_vuln_export` 0.2.0 (beta): Tenable VM findings from the Vuln Export API as a vulnerability assessment
+  report.** Writes one CSV row for each open or reopened finding last found in the past `last_found_days` days
+  (`TENABLE_EXPORT_LAST_FOUND_DAYS`, default 365). It needs `TENABLE_ACCESS_KEY` and `TENABLE_SECRET_KEY` for a user
+  with the Basic [16] role and Can View on the assets; a key with less access exports fewer assets without an error.
+  `api_base_url` defaults to `https://fedcloud.tenable.com`; for the commercial platform set
+  `https://cloud.tenable.com`. An export with no findings fails the run unless `allow_empty` is set.
+- **`aws_ssm_compliance_summary` 0.2.0 lists the non-compliant items.** The new `results.non_compliant_items` has each
+  failed patch, association or other compliance check, with its resource, compliance type, ID, title, severity and
+  details. The fetcher needs `ssm:ListComplianceItems` (`AmazonSSMReadOnlyAccess` has it). Without it, the list reads
+  `[]`, the other evidence is still written, and the run fails (exit 1).
+
 - **`aws_workspaces` 0.1.0 (beta): Amazon WorkSpaces directories, IP access control groups and WorkSpaces.** One
   file per region (`EVD-AWS-WORKSPACES`). Each directory has its subnets, the VPCs of those subnets, its security
   group, DNS addresses, IP groups, the device types that may connect, the creation defaults (default OU, internet
@@ -119,7 +130,7 @@ schemas and the `paramify` CLI — not the internal code.
   result would be *suspect* — a missing `read:attack_surface` scope, an ASM root field absent from the tenant
   schema, a null connection — are all recorded as api_failures by `wiz_client.graphql`, so they exit non-zero and
   `collection_succeeded` already catches them. 26 behaviour cases across four files.
-- **`crowdstrike_hosts` and `crowdstrike_host_inventory` take a `host_filter`.** Any Falcon Query
+- **`crowdstrike_hosts` 0.2.0 and `crowdstrike_host_inventory` 0.2.0 take a `host_filter`.** Any Falcon Query
   Language (FQL) expression, to collect only the hosts that match, for example by platform, host type, hostname,
   domain, tag or last seen time. The evidence records it as `filter`. Unset still collects every host. See
   `fetchers/crowdstrike/README.md` for examples.
@@ -241,6 +252,10 @@ schemas and the `paramify` CLI — not the internal code.
   turns the call off. See **Breaking** for the new `redact_ci_variables` setting, which is on by default.
 
 ### Changed
+
+- **`servicenow_cases` 0.3.0 asks the cases endpoint for at most 100 cases (`limit=100`).** It makes one request and
+  does not page, so where the endpoint applies `limit`, cases after the first 100 are not in the evidence and the run
+  still succeeds.
 
 - **`aws_client_vpn_endpoints` 0.2.0 summarizes the destinations each endpoint opens, and maps to KSI-CNA-RNT.**
   The endpoints move from `results` to `results.client_vpn_endpoints`, next to a new `results.summary`: endpoints and
@@ -382,6 +397,9 @@ schemas and the `paramify` CLI — not the internal code.
   changed.
 
 ### Fixed
+
+- **`aws_securityhub_fsbp_findings` 0.1.1 exits 0 after a good run.** It called a log function that it did not define,
+  so every successful run ended with exit 127 and was reported as failed. The evidence is unchanged.
 
 - **`aws_load_balancer_encryption_status` 0.4.1 fails the run when `describe-listeners` answers without a list of
   listeners.** The AWS CLI can exit 0 and print `null`. The load balancer was then unread, but the run succeeded. Such
