@@ -29,3 +29,8 @@ highlights:
     title: aws_eks_least_privilege records workload roles and needs new IAM actions
     detail: Add eks:DescribePodIdentityAssociation and iam:ListOpenIDConnectProviders, ListRoles, List*RolePolicies
     fetchers: [aws_eks_least_privilege]
+  - tag: fetcher
+    title: AWS ALB WAF coverage
+    detail: Which Application Load Balancers have a WAFv2 Web ACL, and that Web ACL's rules
+    try: paramify describe aws_alb_waf_coverage
+    fetchers: [aws_alb_waf_coverage]

@@ -43,6 +43,13 @@ schemas and the `paramify` CLI — not the internal code.
   reads the same pod list as before, so it needs no new permission, and the existing fields do not change. An empty
   or unreadable pod list is now a failure (exit 1); before, that cluster was left out without an error. The
   instructions are now in the standard form.
+- **`aws_alb_waf_coverage`** (`EVD-AWS-ALB-WAF-COVERAGE`) — whether each Application Load Balancer in the region has a
+  WAFv2 Web ACL attached (`get-web-acl-for-resource`), and for each attached Web ACL its default action, rules
+  (managed rule groups, rule group references, rate limits, actions and overrides), the rules each group reference
+  excludes or overrides (`ExcludedRules`, `RuleActionOverrides`), the Firewall Manager rule groups that run before and
+  after them, and CloudWatch metrics settings (`get-web-acl`). The summary counts ALBs, internet-facing ALBs, and ALBs with and without a Web ACL, including
+  internet-facing ALBs without one. An ALB whose Web ACL could not be read reads null, not unprotected, and the run
+  exits 1. An account with no ALBs succeeds with empty lists. Supports profile/region targets. Maps to KSI-CNA-RVP.
 - **`aws_client_vpn_endpoints` 0.1.0: Client VPN associations, authorization rules and routes.** One record per
   Client VPN endpoint in the region (`EVD-AWS-CLIENT-VPN`) with its split-tunnel setting, client CIDR, authentication
   options and connection logging, the VPC and subnets it is associated with, the authorization rules that grant
