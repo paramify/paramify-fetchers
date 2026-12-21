@@ -34,6 +34,15 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`k8s_kubectl_security` 0.2.0 reads the security settings of the whole pod.** The new `podSecurity` field holds, for
+  each cluster, every pod's `securityContext`, `hostNetwork`, `hostPID`, `hostIPC` and `automountServiceAccountToken`.
+  It lists containers, init containers and ephemeral containers with their own `securityContext`. Each one has an
+  `effective` `runAsNonRoot`, `runAsUser` and `seccompProfile`: the container's value, else the pod's value, else
+  `null`. A value that nobody set stays `null`, because the image can then run as root. `pods` is `null` for a cluster
+  whose pods the fetcher could not read, and `podSecurity` is `null` when the cluster list was not read. The fetcher
+  reads the same pod list as before, so it needs no new permission, and the existing fields do not change. An empty
+  or unreadable pod list is now a failure (exit 1); before, that cluster was left out without an error. The
+  instructions are now in the standard form.
 - **`aws_client_vpn_endpoints` 0.1.0: Client VPN associations, authorization rules and routes.** One record per
   Client VPN endpoint in the region (`EVD-AWS-CLIENT-VPN`) with its split-tunnel setting, client CIDR, authentication
   options and connection logging, the VPC and subnets it is associated with, the authorization rules that grant

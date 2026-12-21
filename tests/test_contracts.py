@@ -397,7 +397,6 @@ TEXT_FORMAT_PENDING = (
     # k8s
     "k8s/eks_microservice_segmentation",
     "k8s/eks_pod_inventory",
-    "k8s/kubectl_security",
     # knowbe4
     "knowbe4/developer_specific_training",
     "knowbe4/discovery_beta",
