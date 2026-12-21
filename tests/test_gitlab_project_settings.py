@@ -76,12 +76,13 @@ class Sequence:
         return self.answers.pop(0) if len(self.answers) > 1 else self.answers[0]
 
 
-def project(premium=True, access_level=40, group_level=None, builds="enabled"):
+def project(premium=True, access_level=40, group_level=None, builds="enabled", repository="enabled"):
     body = {
         "id": 1, "path_with_namespace": PROJECT, "default_branch": "main", "visibility": "private",
         "only_allow_merge_if_pipeline_succeeds": True, "allow_merge_on_skipped_pipeline": False,
         "only_allow_merge_if_all_discussions_are_resolved": True, "merge_method": "ff", "squash_option": "default_off",
         "remove_source_branch_after_merge": True, "builds_access_level": builds,
+        "repository_access_level": repository,
         "permissions": {
             "project_access": {"access_level": access_level, "notification_level": 3} if access_level else None,
             "group_access": {"access_level": group_level, "notification_level": 3} if group_level else None,
@@ -436,3 +437,111 @@ def test_missing_config_is_bad_config(run, tmp_path, monkeypatch):
     code, evidence, _ = run(routes(), env={"GITLAB_URL": ""})
     assert code == 1 and evidence is None
     assert status_file(tmp_path)["code"] == "bad_config"
+
+
+def test_approval_rules_on_a_tier_without_approvals_are_not_counted(run, assert_summary_documented):
+    # A project that moved from Premium to Free can keep its old rules, and GitLab.com can still return them.
+    free = {**FREE_REFUSALS}
+    del free["approval_rules"]
+    code, evidence, _ = run(routes(project(premium=False), approval_rules=[rule("Security", 2, branches=["main"])],
+                                   **free))
+    assert code == 0
+    assert evidence["metadata"]["tier_signals"]["merge_request_approvers"] is False
+    assert evidence["approval_rules"]["read_status"] == "not_available_on_tier"
+    assert evidence["approval_rules"]["items"] is None
+    assert "1 approval rule" in evidence["approval_rules"]["reason"]
+    assert "does not enforce" in evidence["approval_rules"]["reason"]
+    summary = evidence["summary"]
+    assert summary["approval_rules"] is None and summary["approval_rules_requiring_approvals"] is None
+    assert "approval_rules" in summary["sections_not_available"]
+    assert evidence["metadata"]["api_failures"] == []
+    assert_summary_documented("gitlab/project_settings", summary)
+
+
+def test_a_role_that_gitlab_does_not_give_is_not_known(run):
+    # A role from a group shared with the project, or an administrator token, leaves both access fields null.
+    code, evidence, _ = run(routes(project(premium=False, access_level=None, group_level=None), **FREE_REFUSALS))
+    assert code == 1
+    assert evidence["metadata"]["token_is_maintainer"] is None
+    assert "did not give the token's role" in evidence["approval_settings"]["reason"]
+    assert "below Maintainer" not in json.dumps(evidence)
+
+
+def test_the_repository_turned_off_is_not_a_failure(run):
+    refused = (403, {"message": "403 Forbidden"})
+    code, evidence, _ = run(routes(project(repository="disabled"), protected_branches=refused,
+                                   protected_environments=refused, variables=refused))
+    assert code == 0
+    assert evidence["protected_branches"]["read_status"] == "repository_disabled"
+    assert "the repository is turned off" in evidence["protected_branches"]["reason"]
+    assert evidence["ci_variables"]["read_status"] == "ci_cd_disabled"
+    summary = evidence["summary"]
+    assert summary["protected_branches"] is None and summary["default_branch_protected"] is None
+    assert summary["sections_not_available"] == ["protected_branches", "protected_environments", "ci_variables"]
+
+
+def test_a_refused_protected_branches_call_with_the_repository_on_is_a_permission_failure(run, tmp_path):
+    code, evidence, _ = run(routes(protected_branches=(403, {"message": "403 Forbidden"})))
+    assert code == 1
+    assert evidence["protected_branches"]["read_status"] == "failed"
+    assert status_file(tmp_path)["code"] == "not_authorized"
+
+
+@pytest.mark.parametrize("name", ["mai?", "[m]ain", "m[a-z]in"])
+def test_only_a_star_is_a_branch_wildcard(run, name):
+    code, evidence, _ = run(routes(protected_branches=[branch(name)]))
+    assert code == 0 and evidence["summary"]["default_branch_protected"] is False
+
+
+@pytest.mark.parametrize("name, expected", [("*", True), ("m*n", True), ("*ai*", True), ("main", True),
+                                            ("mai", False), ("main*x", False)])
+def test_branch_matches(name, expected):
+    assert ps.branch_matches(name, "main") is expected
+
+
+class Clock:
+    """time.monotonic and time.sleep for a run. Each GitLab call takes `per_call` seconds."""
+
+    def __init__(self, monkeypatch, per_call=0.0):
+        self.now, self.per_call, self.waits = 1000.0, per_call, []
+        monkeypatch.setattr(ps.time, "monotonic", lambda: self.now)
+        monkeypatch.setattr(ps.time, "sleep", self.sleep)
+        get = FakeGitLab.get
+
+        def timed_get(fake, *args, **kwargs):
+            self.now += self.per_call
+            return get(fake, *args, **kwargs)
+        monkeypatch.setattr(FakeGitLab, "get", timed_get)
+
+    def sleep(self, seconds):
+        self.waits.append(seconds)
+        self.now += seconds
+
+
+def test_no_call_starts_after_the_run_deadline(run, monkeypatch, tmp_path):
+    Clock(monkeypatch, per_call=ps.COLLECTION_BUDGET_SECONDS / 4)
+    code, evidence, fake = run(routes())
+    assert code == 1
+    assert [path for path, _ in fake.calls] == [
+        PROJECT, f"{PROJECT}/protected_branches", f"{PROJECT}/approvals", f"{PROJECT}/approval_rules"]
+    assert evidence["approval_rules"]["read_status"] == "read"
+    for name in ("merge_request_approval_setting", "protected_environments", "ci_variables"):
+        assert evidence[name]["read_status"] == "failed"
+        assert f"after {ps.COLLECTION_BUDGET_SECONDS} seconds" in evidence[name]["reason"]
+    (failure,) = evidence["metadata"]["api_failures"]  # one entry covers every call that was not made
+    assert failure["type"] == "TimeBudgetExceeded" and failure["operation"] == "get merge request approval setting"
+    assert status_file(tmp_path)["code"] == "partial_failure"
+
+
+def test_rate_limit_waits_share_one_deadline(run, monkeypatch, tmp_path):
+    clock = Clock(monkeypatch)
+    limited = (429, {"message": "429"}, {"Retry-After": "200"})
+    code, evidence, _ = run(routes(protected_branches=Sequence(limited, (200, [branch("main")])),
+                                   approval_rules=Sequence(limited, (200, [])),
+                                   variables=Sequence(limited, (200, [variable("A", SECRET)]))))
+    # Two waits of 200 seconds end before the 480-second deadline. A third would end after it, so it is not taken.
+    assert clock.waits == [200.0, 200.0]
+    assert evidence["protected_branches"]["read_status"] == "read"
+    assert evidence["approval_rules"]["read_status"] == "read"
+    assert evidence["ci_variables"]["read_status"] == "failed"
+    assert code == 1 and status_file(tmp_path)["code"] == "rate_limited"

@@ -42,8 +42,9 @@ schemas and the `paramify` CLI — not the internal code.
   the name and flags of each CI/CD variable. Variable values and descriptions are never kept. Summary counts, no
   verdicts. GitLab answers 403 or 404 both for a Premium feature on the Free tier and for a token without the role,
   so the fetcher reads `not_available_on_tier` only when the project's own answer shows that the tier lacks the
-  feature and the token is a Maintainer; any other refusal fails the run. Needs a `read_api` token with the
-  Maintainer role. Maps to KSI-CMT-VTD, KSI-CMT-LMC, KSI-IAM-JIT, KSI-PIY-RSD, KSI-IAM-SNU and KSI-SVC-ASM.
+  feature and the token is a Maintainer; any other refusal fails the run. Approval rules that GitLab returns on a
+  tier without approvals also read `not_available_on_tier` and are not counted, because that tier does not enforce
+  them. All calls share one 480-second deadline. Needs a `read_api` token with the Maintainer role. Maps to KSI-CMT-VTD, KSI-CMT-LMC, KSI-IAM-JIT, KSI-PIY-RSD, KSI-IAM-SNU and KSI-SVC-ASM.
 - **`aws_client_vpn_endpoints` 0.1.0: Client VPN associations, authorization rules and routes.** One record per
   Client VPN endpoint in the region (`EVD-AWS-CLIENT-VPN`) with its split-tunnel setting, client CIDR, authentication
   options and connection logging, the VPC and subnets it is associated with, the authorization rules that grant

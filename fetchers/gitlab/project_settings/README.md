@@ -68,15 +68,21 @@ role. The status code alone does not tell them apart. The fetcher uses two more 
 | yes | yes | `failed`: check the token's scope. A 404 on `merge_request_approval_setting` reads `not_in_this_gitlab_version`. |
 | no | no, or not known | `failed`: the fetcher cannot tell which. The reason says so. |
 
-A group shared with a group, or an administrator token, does not show in `permissions`. Then the fetcher cannot tell,
-and a refused Premium call fails the run. Use a project access token to prevent this.
+A role from a group shared with the project, or an administrator token, does not show in `permissions`. Both fields
+are then null, and `metadata.token_is_maintainer` is null. The fetcher cannot tell, and a refused Premium call fails
+the run. Use a project access token to prevent this.
 
 GitLab answers 403 for CI/CD variables and protected environments when CI/CD or the repository is off for the
 project, whatever the role. If `builds_access_level` or `repository_access_level` is `disabled` and GitLab refuses
-one of these calls, its section reads `ci_cd_disabled`. This is a normal result.
+one of these calls, its section reads `ci_cd_disabled`. In the same way, if `repository_access_level` is `disabled`
+and GitLab refuses the protected branches call, `protected_branches` reads `repository_disabled`. These are normal
+results.
 
 On GitLab.com, the approval rules call checks the instance license, not the project's tier. A Free project on
-GitLab.com can therefore read `approval_rules` while other Premium sections read `not_available_on_tier`.
+GitLab.com can therefore return approval rules. A project that moved from Premium to Free also keeps its old rules.
+The Free tier does not enforce them. When `metadata.tier_signals.merge_request_approvers` is false, `approval_rules`
+reads `not_available_on_tier` and its items are null, even if GitLab returned rules. The reason gives the number of
+rules that GitLab returned.
 
 ## Output
 
@@ -84,11 +90,15 @@ GitLab.com can therefore read `approval_rules` while other Premium sections read
 `approval_settings`, `approval_rules`, `merge_request_approval_setting`, `protected_environments` and `ci_variables`.
 Each section has `read_status`, `reason`, and `items` (a list) or `settings` (an object).
 
-- `read_status` is `read`, `failed`, `not_available_on_tier`, `not_in_this_gitlab_version` or `ci_cd_disabled`.
+- `read_status` is `read`, `failed`, `not_available_on_tier`, `not_in_this_gitlab_version`, `ci_cd_disabled` or
+  `repository_disabled`.
 - Only `read` has data. Each other status has `items` or `settings` null.
 - An empty list is a normal result: the project has none.
 - A `failed` section is also in `metadata.api_failures`, and the run exits 1. The fetcher still writes the sections
   that it could read.
+- The fetcher starts no call and no rate limit wait after 480 seconds, because the runner stops a fetcher at 600
+  seconds. Each call that it did not make reads `failed`. One `TimeBudgetExceeded` entry in `metadata.api_failures`
+  covers all of them.
 
 Example record from `approval_rules.items`:
 
@@ -122,3 +132,8 @@ A count is null when its section is not `read`. The `fetcher.yaml` instructions 
   `environment_scope`. It does not keep `value` or `description`. When the variables call fails, the reason has only
   the status code, not GitLab's answer.
 - Only the project's own CI/CD variables are read. Group and instance variables are not.
+- Only the project's own protected environments are read. A group can also protect an environment tier, such as
+  production. The project call does not return that rule, so `protected_environments` can be 0 when the group
+  protects production.
+- In a protected branch name, GitLab reads only `*` as a wildcard. `default_branch_protected` does the same: `?` and
+  `[ ]` are plain characters.

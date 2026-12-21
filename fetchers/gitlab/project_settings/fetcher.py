@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """GitLab project settings that control a change: merge checks, protected branches, approvals, environments, CI/CD variables."""
 
-import fnmatch
 import json
 import logging
 import os
@@ -22,8 +21,9 @@ from fetcher_status import report_failure  # noqa: E402
 
 logger = logging.getLogger("gitlab_project_settings")
 
+# The runner kills a fetcher at 600 seconds and its evidence is lost, so no call or wait starts after this.
+COLLECTION_BUDGET_SECONDS = 480
 RATE_LIMIT_RETRIES = 3
-MAX_RATE_LIMIT_WAIT_SECONDS = 120
 MAX_PAGES = 50
 PER_PAGE = 100
 MAINTAINER = 40
@@ -49,6 +49,11 @@ VARIABLE_FIELDS = ("key", "variable_type", "protected", "masked", "hidden", "raw
 TIER_SIGNALS = {
     "merge_request_approvers": "approvals_before_merge",
     "protected_environments": "allow_pipeline_trigger_approve_deployment",
+}
+# The project access levels that GitLab's policy checks before it answers a call that needs the feature.
+NEEDED_ACCESS_LEVELS = {
+    "ci_cd": ("builds_access_level", "repository_access_level"),
+    "repository": ("repository_access_level",),
 }
 STATUS_CODES = {401: "auth_failed", 403: "not_authorized", 404: "not_authorized", 429: "rate_limited"}
 
@@ -76,22 +81,28 @@ class Refused(Exception):
         self.status = status
 
 
+class OutOfTime(Exception):
+    """The run's deadline passed before this call. The ledger has one entry for all such calls."""
+
+
 class Client:
-    """GETs against one project, with a ledger of the calls that failed."""
+    """GETs against one project, with a ledger of the calls that failed. No call or wait starts after the deadline,
+    COLLECTION_BUDGET_SECONDS after the client is made."""
 
     def __init__(self, gitlab_url: str, token: str, project_id: str) -> None:
         self.base = f"{gitlab_url.rstrip('/')}/api/v4/projects/{quote(project_id, safe='')}"
         self.headers = {"PRIVATE-TOKEN": token}
         self.failures: List[Dict[str, Any]] = []
         self.codes: List[Optional[str]] = []
+        self.deadline = time.monotonic() + COLLECTION_BUDGET_SECONDS
+        self.out_of_time: Optional[str] = None
 
     def fail(self, operation: str, kind: str, message: str, code: Optional[str]) -> None:
         self.failures.append({"operation": operation, "type": kind, "message": message})
         self.codes.append(code)
 
     def request(self, url: str, params: Optional[Dict[str, Any]]) -> requests.Response:
-        """GET, waiting out a 429 for at most MAX_RATE_LIMIT_WAIT_SECONDS in all. The last 429 is returned."""
-        waited = 0.0
+        """GET, waiting out a 429 while the wait ends before the deadline. The last 429 is returned."""
         for attempt in range(RATE_LIMIT_RETRIES + 1):
             response = requests.get(url, headers=self.headers, params=params, timeout=30)
             if response.status_code != 429 or attempt == RATE_LIMIT_RETRIES:
@@ -100,8 +111,7 @@ class Client:
                 wait = max(0.0, float(response.headers.get("Retry-After", "")))
             except ValueError:
                 wait = 5.0 * 2 ** attempt
-            waited += wait
-            if waited > MAX_RATE_LIMIT_WAIT_SECONDS:
+            if time.monotonic() + wait >= self.deadline:
                 break
             logger.warning("GitLab rate limit reached; retrying in %.0fs", wait)
             time.sleep(wait)
@@ -116,6 +126,12 @@ class Client:
         items: List[Any] = []
         page = 1
         while True:
+            if time.monotonic() >= self.deadline:
+                if self.out_of_time is None:  # one ledger entry covers every call skipped from here on
+                    self.out_of_time = f"stopped before {operation} after {COLLECTION_BUDGET_SECONDS} seconds; " \
+                                       "the later calls were not made"
+                    self.fail(operation, "TimeBudgetExceeded", self.out_of_time, "partial_failure")
+                raise OutOfTime(self.out_of_time)
             if page > MAX_PAGES:
                 self.fail(operation, "PageLimitExceeded", f"more than {MAX_PAGES} pages of {PER_PAGE}", "partial_failure")
                 return None
@@ -213,14 +229,14 @@ def describe_approval_setting(answer: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def token_is_maintainer(project: Optional[Dict[str, Any]]) -> Optional[bool]:
-    """True if the token's project or group role is Maintainer or higher, False if lower or not a member, None if
-    GitLab did not say."""
+    """True if the token's project or group role is Maintainer or higher, False if lower, None if GitLab did not say.
+    Both roles are null for a role from a group shared with the project, and for an administrator: then None."""
     permissions = (project or {}).get("permissions")
     if not isinstance(permissions, dict):
         return None
     levels = [(permissions.get(k) or {}).get("access_level") for k in ("project_access", "group_access")]
     levels = [lv for lv in levels if isinstance(lv, int)]
-    return bool(levels) and max(levels) >= MAINTAINER
+    return max(levels) >= MAINTAINER if levels else None
 
 
 def tier_signals(project: Optional[Dict[str, Any]]) -> Dict[str, Optional[bool]]:
@@ -241,11 +257,11 @@ class Collector:
         self.maintainer = token_is_maintainer(project)
         self.signals = tier_signals(project)
 
-    def ci_cd_disabled(self) -> bool:
-        """GitLab's project policy refuses CI/CD variables and protected environments when jobs or the repository
-        are turned off."""
+    def turned_off(self, access_levels: Tuple[str, ...]) -> bool:
+        """True if one of the project's named access levels is "disabled". GitLab's project policy then refuses
+        the calls that need the feature, for every role."""
         project = self.project or {}
-        return "disabled" in (project.get("builds_access_level"), project.get("repository_access_level"))
+        return "disabled" in tuple(project.get(name) for name in access_levels)
 
     def refused(self, operation: str, status: int, feature: str, tier: str, key: str,
                 missing_in_old_versions: bool) -> Dict[str, Any]:
@@ -275,14 +291,19 @@ class Collector:
 
     def read(self, path: str, operation: str, describe: Any, quote_body: bool = True, feature: Optional[str] = None,
              tier: str = "", paged: bool = True, missing_in_old_versions: bool = False,
-             needs_ci_cd: bool = False) -> Dict[str, Any]:
+             needs: Optional[str] = None) -> Dict[str, Any]:
+        """`needs` is "ci_cd" or "repository": a refusal while that project feature is turned off is a normal
+        result."""
         key = "items" if paged else "settings"
         try:
             answer = self.client.get(path, operation, quote_body=quote_body,
-                                     refusable=feature is not None or needs_ci_cd, paged=paged)
+                                     refusable=feature is not None or needs is not None, paged=paged)
+        except OutOfTime as stopped:
+            return section("failed", key=key, reason=str(stopped))
         except Refused as refusal:
-            if needs_ci_cd and self.ci_cd_disabled():
-                return section("ci_cd_disabled", key=key, reason=f"GitLab answered {refusal.status}; CI/CD is "
+            if needs and self.turned_off(NEEDED_ACCESS_LEVELS[needs]):
+                what = "CI/CD or the repository" if needs == "ci_cd" else "the repository"
+                return section(f"{needs}_disabled", key=key, reason=f"GitLab answered {refusal.status}; {what} is "
                                "turned off for the project, and GitLab then refuses this call for every role")
             if feature is None:
                 message = f"{refusal.status}: the token lacks permission; it needs the Maintainer role"
@@ -299,11 +320,16 @@ def count(items: Optional[List[Dict[str, Any]]], test: Any) -> Optional[int]:
     return None if items is None else sum(1 for item in items if test(item))
 
 
+def branch_matches(pattern: str, branch: str) -> bool:
+    """GitLab reads only * as a wildcard in a protected branch name. ? and [ ] are plain characters."""
+    return re.fullmatch(".*".join(re.escape(part) for part in pattern.split("*")), branch, re.DOTALL) is not None
+
+
 def default_branch_protected(default_branch: Any, branches: Optional[List[Dict[str, Any]]]) -> Optional[bool]:
     """True if a protected branch name, or its * wildcard, matches the default branch."""
     if branches is None or not isinstance(default_branch, str):
         return None
-    return any(isinstance(b["name"], str) and fnmatch.fnmatchcase(default_branch, b["name"]) for b in branches)
+    return any(isinstance(b["name"], str) and branch_matches(b["name"], default_branch) for b in branches)
 
 
 def needs_approval(environment: Dict[str, Any]) -> bool:
@@ -340,13 +366,17 @@ def summarize(evidence: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def collect(client: Client) -> Dict[str, Any]:
-    project = client.get("", "get project")
+    try:
+        project = client.get("", "get project")
+    except OutOfTime:
+        project = None
     collector = Collector(client, project)
     merge_settings = section("read", pick(project, MERGE_SETTING_FIELDS), key="settings") if project else section(
         "failed", key="settings", reason=client.failures[-1]["message"])
     evidence = {
         "merge_settings": merge_settings,
-        "protected_branches": collector.read("protected_branches", "list protected branches", describe_branch),
+        "protected_branches": collector.read("protected_branches", "list protected branches", describe_branch,
+                                             needs="repository"),
         "approval_settings": collector.read(
             "approvals", "get approval settings", lambda a: pick(a, APPROVAL_SETTING_FIELDS),
             feature="merge_request_approvers", tier="Premium", paged=False),
@@ -357,11 +387,19 @@ def collect(client: Client) -> Dict[str, Any]:
             feature="merge_request_approvers", tier="Premium", paged=False, missing_in_old_versions=True),
         "protected_environments": collector.read(
             "protected_environments", "list protected environments", describe_environment,
-            feature="protected_environments", tier="Premium", needs_ci_cd=True),
+            feature="protected_environments", tier="Premium", needs="ci_cd"),
         "ci_variables": collector.read(
             "variables", "list CI/CD variables", lambda v: pick(v, VARIABLE_FIELDS), quote_body=False,
-            needs_ci_cd=True),
+            needs="ci_cd"),
     }
+    rules = evidence["approval_rules"]
+    if collector.signals["merge_request_approvers"] is False and rules["read_status"] == "read":
+        # GitLab.com checks the instance license for this call, and a project that moved from Premium to Free keeps
+        # its old rules. The tier does not enforce them, so they must not count as approvals.
+        found = len(rules["items"])
+        evidence["approval_rules"] = section("not_available_on_tier", reason=f"GitLab returned {found} approval "
+                                             f"rule{'' if found == 1 else 's'}, but the project's tier does not "
+                                             "have merge_request_approvers (Premium), so it does not enforce them")
     evidence["tier_signals"] = collector.signals
     evidence["token_is_maintainer"] = collector.maintainer
     return evidence

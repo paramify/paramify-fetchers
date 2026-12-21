@@ -53,7 +53,7 @@ evidence_set:
     Shared code:
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
 
-    Access: a project access token with the read_api scope and the Maintainer role. The CI/CD variables, protected environments and merge request approval setting calls need the Maintainer role. Approvals, approval rules, the merge request approval setting and protected environments need the Premium or Ultimate tier. When CI/CD or the repository is turned off for the project, GitLab refuses the CI/CD variables and protected environments calls for every role.
+    Access: a project access token with the read_api scope and the Maintainer role. The CI/CD variables, protected environments and merge request approval setting calls need the Maintainer role. Approvals, approval rules, the merge request approval setting and protected environments need the Premium or Ultimate tier. When CI/CD or the repository is turned off for the project, GitLab refuses the CI/CD variables and protected environments calls for every role. When the repository is turned off, GitLab also refuses the protected branches call.
 
     Commands Executed:
     - GET /projects/:id — the merge checks, the default branch, the visibility, the token's role and which licensed features the tier has
@@ -64,7 +64,7 @@ evidence_set:
     - GET /projects/:id/protected_environments — each protected environment with who can deploy and the approvals it needs
     - GET /projects/:id/variables — the name and flags of each CI/CD variable
 
-    Output: gitlab_project_settings_<project>.json — one section for each call after the first, plus merge_settings, each with read_status, reason, and items (a list) or settings (an object). read_status is read, failed, not_available_on_tier, not_in_this_gitlab_version or ci_cd_disabled. Only read has data; the others have items or settings null, and a failed section is also in metadata.api_failures and fails the run. An empty list is a normal result: the project has none. GitLab answers 403 or 404 both when the tier does not have a feature and when the token lacks the role. The fetcher reads not_available_on_tier only when the project answer does not have the tier's key for the feature (approvals_before_merge for approvals, allow_pipeline_trigger_approve_deployment for protected environments) and the token has the Maintainer role. Otherwise a refused call is failed, and the reason says which case it can be. ci_cd_disabled means that CI/CD or the repository is turned off for the project and GitLab refused the call. metadata.tier_signals and metadata.token_is_maintainer record these facts. For a CI/CD variable, only key, variable_type, protected, masked, hidden, raw and environment_scope are kept. The value and the description are never kept. merge_requests_author_approval true means that the author can approve. Approvers are user names, and groups are full paths. A field that GitLab does not return on this tier or version is null, for example unprotect_access_levels and user_id on the Free tier, or hidden before GitLab 17.4.
+    Output: gitlab_project_settings_<project>.json — one section for each call after the first, plus merge_settings, each with read_status, reason, and items (a list) or settings (an object). read_status is read, failed, not_available_on_tier, not_in_this_gitlab_version, ci_cd_disabled or repository_disabled. Only read has data; the others have items or settings null, and a failed section is also in metadata.api_failures and fails the run. An empty list is a normal result: the project has none. GitLab answers 403 or 404 both when the tier does not have a feature and when the token lacks the role. The fetcher reads not_available_on_tier only when the project answer does not have the tier's key for the feature (approvals_before_merge for approvals, allow_pipeline_trigger_approve_deployment for protected environments) and the token has the Maintainer role. Otherwise a refused call is failed, and the reason says which case it can be. ci_cd_disabled means that CI/CD or the repository is turned off for the project and GitLab refused the call. repository_disabled means the same for the protected branches call when the repository is turned off. When the tier does not have merge_request_approvers, approval_rules reads not_available_on_tier and its items are null, even if GitLab returned rules: GitLab.com can return them for a Free project, and a project that moved from Premium to Free keeps its old rules, but the tier does not enforce them. The reason gives the number of rules that GitLab returned. metadata.tier_signals and metadata.token_is_maintainer record these facts. metadata.token_is_maintainer is null when GitLab does not give the token's role, for example for a role from a shared group or an administrator token. The fetcher starts no call after 480 seconds; each call that it did not make reads failed, and one TimeBudgetExceeded entry in metadata.api_failures covers them. Only the project's own protected environments and CI/CD variables are read. A protected environment or a CI/CD variable set on a group is not in the evidence, so protected_environments can be 0 when a group protects production. For a CI/CD variable, only key, variable_type, protected, masked, hidden, raw and environment_scope are kept. The value and the description are never kept. merge_requests_author_approval true means that the author can approve. Approvers are user names, and groups are full paths. A field that GitLab does not return on this tier or version is null, for example unprotect_access_levels and user_id on the Free tier, or hidden before GitLab 17.4.
 
     Summary fields:
 
@@ -72,11 +72,11 @@ evidence_set:
     - protected_branches — Number of protected branch rules; null if the list could not be read
     - protected_branches_allowing_force_push — Number of protected branch rules with allow_force_push true
     - protected_branches_requiring_code_owner_approval — Number of protected branch rules with code_owner_approval_required true
-    - default_branch_protected — True if a protected branch name or wildcard matches the default branch; false if none does; null if either could not be read
+    - default_branch_protected — True if a protected branch name or wildcard matches the default branch; false if none does; null if either could not be read. As in GitLab, only * is a wildcard
 
     Which approval rules apply?
-    - approval_rules — Number of approval rules; null if they could not be read or the tier does not have them
-    - approval_rules_requiring_approvals — Number of approval rules with approvals_required above 0
+    - approval_rules — Number of approval rules; null if they could not be read or the tier does not have merge_request_approvers
+    - approval_rules_requiring_approvals — Number of approval rules with approvals_required above 0; null when approval_rules is null
 
     Which environments are protected?
     - protected_environments — Number of protected environments; null if they could not be read or the tier does not have them
@@ -89,5 +89,5 @@ evidence_set:
     - ci_variables_hidden — Number of CI/CD variables with hidden true
 
     Which sections were not read?
-    - sections_not_available — List of the sections that the tier, the GitLab version or the CI/CD setting does not have
+    - sections_not_available — List of the sections that the tier, the GitLab version, the CI/CD setting or the repository setting does not have
     - sections_failed — List of the sections that could not be read
