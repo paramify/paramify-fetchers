@@ -43,7 +43,8 @@ key in AWS Secrets Manager. The evidence does not keep the ARN of that secret.
         "directconnect:DescribeLags",
         "directconnect:DescribeVirtualInterfaces",
         "directconnect:DescribeDirectConnectGateways",
-        "directconnect:DescribeDirectConnectGatewayAssociations"
+        "directconnect:DescribeDirectConnectGatewayAssociations",
+        "ssm:GetParametersByPath"
       ],
       "Resource": "*"
     }
@@ -54,20 +55,38 @@ key in AWS Secrets Manager. The evidence does not keep the ARN of that secret.
 The AWS managed policies `ReadOnlyAccess` and `SecurityAudit` include these
 actions.
 
+The fetcher calls `ssm:GetParametersByPath` only when it cannot reach the
+Direct Connect endpoint. The call reads the public list of regions that offer
+Direct Connect. Without it, a region that does not offer Direct Connect fails
+the run instead of reading `unsupported`.
+
 ## Results
 
 | Situation | What the evidence shows | Exit |
 |---|---|---|
 | The region has none of a resource | That list is `[]` and its count is `0`. | 0 |
 | A call fails (denied, throttled, a page fails) | That list is `null`, its count is `null`, and the call is in `metadata.api_failures`. The other lists are still written. | 1 |
-| Direct Connect has no endpoint in the region, and EC2 answered | `direct_connect.status` is `unsupported`. The Direct Connect lists and counts are `null`. The VPN lists are read as usual. | 0 |
-| Neither Direct Connect nor EC2 can be reached | `direct_connect.status` is `failed`. This is a network problem, not a region without Direct Connect. | 1 |
+| The Direct Connect endpoint cannot be reached, and the public SSM region list does not name the region | `direct_connect.status` is `unsupported`. The Direct Connect lists and counts are `null`. The VPN lists are read as usual. | 0 |
+| The Direct Connect endpoint cannot be reached, and the region list names the region or cannot be read | `direct_connect.status` is `failed`. A proxy, a DNS rule or a private network can block the endpoint. | 1 |
 
 `direct_connect.status` is `collected`, `failed` or `unsupported`. A validator
 must not read a `null` list as "none".
 
 A tunnel that does not set its algorithms or IKE versions shows `null` for
 those lists. Then AWS permits its default set of values for that tunnel.
+
+The lists and counts include resources in every state that AWS returns. AWS
+returns deleted VPN connections, customer gateways and Direct Connect
+resources for some time. Use the `state` field of each record to leave them
+out.
+
+## Attachments
+
+- A Direct Connect gateway association to a Cloud WAN core network has
+  `associated_core_network_id` and `associated_core_network_owner_account`.
+  Its `associated_gateway_*` fields are `null`.
+- A VPN connection on a VPN concentrator has `vpn_concentrator_id`. Its
+  `vpn_gateway_id` and `transit_gateway_id` are `null`.
 
 ## Scope
 

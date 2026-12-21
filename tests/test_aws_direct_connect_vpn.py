@@ -31,7 +31,7 @@ pytestmark = pytest.mark.skipif(
 )
 
 # Rules are keyed "<service> <operation>", plus " <gateway id>" for the
-# associations call. A rule is {"body": ...}, {"pages": [...]} or {"error": "..."};
+# associations call and " <path>" for the SSM call. A rule is {"body": ...}, {"pages": [...]} or {"error": "..."};
 # a page given as a string is that page's error. A key with no rule is refused.
 FAKE_AWS = r"""#!@PYTHON@
 import json, os, sys
@@ -41,6 +41,8 @@ with open(os.environ["FAKE_AWS_CALLS"], "a") as f:
 key = " ".join(args[:2])
 if "--direct-connect-gateway-id" in args:
     key += " " + args[args.index("--direct-connect-gateway-id") + 1]
+if "--path" in args:
+    key += " " + args[args.index("--path") + 1]
 rules = json.load(open(os.environ["FAKE_AWS_RESPONSES"]))
 if key not in rules:
     sys.stderr.write("An error occurred (AccessDeniedException) when calling the operation: "
@@ -225,7 +227,7 @@ class Run:
         self.vpn = self.doc["site_to_site_vpn"]
 
 
-def _run(tmp_path: Path, responses: dict, *, ignore_query: bool = False) -> Run:
+def _run(tmp_path: Path, responses: dict, *, ignore_query: bool = False, region: str = "us-gov-west-1") -> Run:
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(exist_ok=True)
     exe = bin_dir / "aws"
@@ -245,7 +247,7 @@ def _run(tmp_path: Path, responses: dict, *, ignore_query: bool = False) -> Run:
         "FAKE_AWS_STDOUT": str(stdout),
         "EVIDENCE_DIR": str(evidence),
         "FETCHER_STATUS_FILE": str(status),
-        "AWS_DEFAULT_REGION": "us-gov-west-1",
+        "AWS_DEFAULT_REGION": region,
     }
     if ignore_query or not HAS_JMESPATH:
         env["FAKE_AWS_IGNORE_QUERY"] = "1"
@@ -287,13 +289,14 @@ def test_records_direct_connect_and_vpn_settings(tmp_path):
         "association_id": "example-assoc-1", "association_state": "associated",
         "associated_gateway_id": "tgw-0example1", "associated_gateway_type": "transitGateway",
         "associated_gateway_region": "us-gov-west-1", "associated_gateway_owner_account": "111111111111",
+        "associated_core_network_id": None, "associated_core_network_owner_account": None,
         "allowed_prefixes": ["10.0.0.0/16"],
     }]
 
     (vpn,) = run.vpn["vpn_connections"]
     assert vpn["name"] == "example-site-a" and vpn["state"] == "available" and vpn["type"] == "ipsec.1"
     assert vpn["customer_gateway_id"] == "cgw-0example1" and vpn["transit_gateway_id"] == "tgw-0example1"
-    assert vpn["vpn_gateway_id"] is None
+    assert vpn["vpn_gateway_id"] is None and vpn["vpn_concentrator_id"] is None
     assert vpn["static_routes_only"] is True
     assert vpn["pre_shared_key_in_secrets_manager"] is True
     assert vpn["routes"] == [{"destination_cidr_block": "10.20.0.0/16", "source": "Static", "state": "available"}]
@@ -430,11 +433,50 @@ def test_a_failed_later_page_fails_the_whole_list(tmp_path):
     assert run.status["code"] == "rate_limited"
 
 
-def test_a_region_without_direct_connect_is_unsupported_not_failed(tmp_path):
+def test_cloud_wan_and_concentrator_attachments_are_recorded(tmp_path):
+    """A gateway association to a Cloud WAN core network, and a VPN connection on a VPN concentrator."""
     responses = _responses()
-    responses["directconnect describe-connections"] = {
-        "error": 'Could not connect to the endpoint URL: "https://directconnect.us-gov-west-1.amazonaws.com/"'}
+    responses["directconnect describe-direct-connect-gateway-associations dxgw-example1"] = {"body": {
+        "directConnectGatewayAssociations": [{
+            "directConnectGatewayId": "dxgw-example1", "associationState": "associated",
+            "associationId": "example-assoc-cwan",
+            "associatedCoreNetwork": {"id": "core-network-0example1", "ownerAccount": "222222222222",
+                                      "attachmentId": "attachment-0example1"},
+            "allowedPrefixesToDirectConnectGateway": []}]}}
+    responses["ec2 describe-vpn-connections"] = {"body": {"VpnConnections": [
+        {k: v for k, v in VPN_CONNECTION.items() if k != "TransitGatewayId"} | {"VpnConcentratorId": "vcn-0example1"}]}}
     run = _run(tmp_path, responses)
+    assert run.proc.returncode == 0, run.proc.stderr
+    (assoc,) = run.dx["gateways"][0]["associations"]
+    assert assoc["associated_core_network_id"] == "core-network-0example1"
+    assert assoc["associated_core_network_owner_account"] == "222222222222"
+    assert assoc["associated_gateway_id"] is None and assoc["associated_gateway_type"] is None
+    (vpn,) = run.vpn["vpn_connections"]
+    assert vpn["vpn_concentrator_id"] == "vcn-0example1"
+    assert vpn["transit_gateway_id"] is None and vpn["vpn_gateway_id"] is None
+
+
+DX_REGIONS = "ssm get-parameters-by-path /aws/service/global-infrastructure/services/directconnect/regions"
+OFFERED = ["us-gov-west-1", "us-gov-east-1", "us-east-1"]
+
+
+def _offered(regions) -> dict:
+    """The answer of the public SSM parameter that lists the regions that offer Direct Connect."""
+    return {"body": {"Parameters": [
+        {"Name": f"/aws/service/global-infrastructure/services/directconnect/regions/{r}", "Value": r}
+        for r in regions]}}
+
+
+def _no_endpoint(region: str) -> dict:
+    return {"error": f'Could not connect to the endpoint URL: "https://directconnect.{region}.amazonaws.com/"'}
+
+
+def test_a_region_without_direct_connect_is_unsupported_not_failed(tmp_path):
+    """The public SSM region list confirms that the region does not offer Direct Connect."""
+    responses = _responses()
+    responses["directconnect describe-connections"] = _no_endpoint("us-example-1")
+    responses[DX_REGIONS] = _offered(OFFERED)
+    run = _run(tmp_path, responses, region="us-example-1")
     assert run.proc.returncode == 0, run.proc.stderr
     assert run.summary["direct_connect_status"] == "unsupported" and run.dx["status"] == "unsupported"
     assert run.dx["connections"] is None and run.summary["connections"] is None
@@ -442,6 +484,47 @@ def test_a_region_without_direct_connect_is_unsupported_not_failed(tmp_path):
     assert run.summary["vpn_connections"] == 1, "the VPN half is still read"
     assert not any(c[0] == "directconnect" and c[1] != "describe-connections" for c in run.calls)
     assert run.status is None
+    # The shared error log is restored with cp, not `head -n <count>`, which fails on macOS for 0.
+    assert "head:" not in run.proc.stderr
+
+
+def test_an_unsupported_region_keeps_the_cause_of_another_failure(tmp_path):
+    """The endpoint error leaves the shared error log, so it does not become the cause of the EC2 failure."""
+    responses = _responses()
+    responses["ec2 describe-customer-gateways"] = {
+        "error": "An error occurred (UnauthorizedOperation) when calling the DescribeCustomerGateways "
+                 "operation: You are not authorized to perform this operation."}
+    responses["directconnect describe-connections"] = _no_endpoint("us-example-1")
+    responses[DX_REGIONS] = _offered(OFFERED)
+    run = _run(tmp_path, responses, region="us-example-1")
+    assert run.proc.returncode == 1
+    assert run.summary["direct_connect_status"] == "unsupported"
+    assert [f["operation"] for f in run.metadata["api_failures"]] == ["ec2:DescribeCustomerGateways"]
+    assert run.status["code"] == "not_authorized"
+    assert "directconnect." not in run.status["error"]
+
+
+@pytest.mark.parametrize("regions", [
+    _offered(OFFERED),
+    # The region list could not be read, or came back empty: "not offered" is not confirmed.
+    {"error": "An error occurred (AccessDeniedException) when calling the GetParametersByPath operation: "
+              "User is not authorized to perform: ssm:GetParametersByPath"},
+    _offered([]),
+], ids=["region-offers-direct-connect", "region-list-denied", "region-list-empty"])
+def test_a_blocked_direct_connect_endpoint_is_a_failure(tmp_path, regions):
+    """A proxy or DNS rule can block the Direct Connect endpoint while EC2 answers."""
+    responses = _responses()
+    responses["directconnect describe-connections"] = _no_endpoint("us-east-1")
+    responses[DX_REGIONS] = regions
+    run = _run(tmp_path, responses, region="us-east-1")
+    assert run.proc.returncode == 1
+    assert run.summary["direct_connect_status"] == "failed"
+    assert run.dx["connections"] is None
+    assert [f["operation"] for f in run.metadata["api_failures"]] == ["directconnect:DescribeConnections"]
+    assert run.metadata["api_failures"][0]["type"] == "target_unreachable"
+    assert run.summary["vpn_connections"] == 1
+    # The region list is not the cause, so its own error does not change the code.
+    assert run.status["code"] == "target_unreachable"
 
 
 def test_an_unreachable_region_is_a_failure_not_unsupported(tmp_path):

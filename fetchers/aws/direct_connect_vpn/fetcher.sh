@@ -62,9 +62,23 @@ collect_pages() {
     jq -s --arg k "$key" '[.[] | (.[$k] // [])[]]' "$pages" > "$out"
 }
 
-# A Direct Connect endpoint that does not exist in this region or partition.
-dx_unsupported() {
+# The Direct Connect endpoint could not be reached, or AWS says it has none here.
+# A proxy or DNS rule that blocks only this endpoint gives the same text, so
+# this alone is not "unsupported": dx_not_offered must confirm it.
+dx_no_endpoint() {
     grep -qiE 'Could not connect to the endpoint URL: "?https?://directconnect\.|not (currently )?(supported|available) in (this|the) region|UnsupportedOperation|UnknownEndpoint' "$1"
+}
+
+# dx_not_offered <region> -- true only when the public SSM list of the regions
+# that offer Direct Connect was read, is not empty, and does not name <region>.
+dx_not_offered() {
+    local regions
+    [ -n "$1" ] || return 1
+    regions=$(aws ssm get-parameters-by-path \
+        --path /aws/service/global-infrastructure/services/directconnect/regions \
+        --output json 2>/dev/null) || return 1
+    printf '%s' "$regions" | jq -e '[.Parameters[]?.Value] | length > 0' >/dev/null 2>&1 || return 1
+    ! printf '%s' "$regions" | jq -e --arg r "$1" '[.Parameters[]?.Value] | index($r) != null' >/dev/null 2>&1
 }
 
 CALLER_IDENTITY=$(aws sts get-caller-identity --output json 2>"$_ERR")
@@ -81,7 +95,7 @@ DATETIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
 VPN_QUERY='{VpnConnections: VpnConnections[].{
   VpnConnectionId: VpnConnectionId, State: State, Type: Type, Category: Category,
   CustomerGatewayId: CustomerGatewayId, VpnGatewayId: VpnGatewayId,
-  TransitGatewayId: TransitGatewayId, CoreNetworkArn: CoreNetworkArn,
+  TransitGatewayId: TransitGatewayId, VpnConcentratorId: VpnConcentratorId, CoreNetworkArn: CoreNetworkArn,
   GatewayAssociationState: GatewayAssociationState, PreSharedKeyArn: PreSharedKeyArn,
   Tags: Tags, Routes: Routes, VgwTelemetry: VgwTelemetry,
   Options: Options.{
@@ -119,10 +133,8 @@ VIF_QUERY='{nextToken: nextToken, virtualInterfaces: virtualInterfaces[].{
     asnLong: asnLong, bgpPeerState: bgpPeerState, bgpStatus: bgpStatus}}}'
 
 # Site-to-site VPN. Both lists are one call each; EC2 does not page them.
-EC2_REACHED=false
 if aws ec2 describe-vpn-connections --query "$VPN_QUERY" --output json > "$_TMP/vpn_raw.json" 2>"$_ERR" \
    && jq -e 'type == "object"' "$_TMP/vpn_raw.json" >/dev/null 2>&1; then
-    EC2_REACHED=true
     jq '.VpnConnections // []' "$_TMP/vpn_raw.json" > "$_TMP/vpn.json"
 else
     [ -s "$_ERR" ] || echo "the response was not a JSON object" > "$_ERR"
@@ -133,7 +145,6 @@ rm -f "$_TMP/vpn_raw.json"
 
 if aws ec2 describe-customer-gateways --output json > "$_TMP/cgw_raw.json" 2>"$_ERR" \
    && jq -e 'type == "object"' "$_TMP/cgw_raw.json" >/dev/null 2>&1; then
-    EC2_REACHED=true
     jq '.CustomerGateways // []' "$_TMP/cgw_raw.json" > "$_TMP/cgw.json"
 else
     [ -s "$_ERR" ] || echo "the response was not a JSON object" > "$_ERR"
@@ -147,16 +158,24 @@ DX_STATUS=collected
 for f in connections lags vifs gateways; do echo null > "$_TMP/dx_$f.json"; done
 : > "$_TMP/dx_assoc.jsonl"
 
-err_lines=$(wc -l < "$_AWS_ERR_LOG" | tr -d ' ')
+cp "$_AWS_ERR_LOG" "$_TMP/err_log"
 if ! collect_pages "$_TMP/dx_connections.json" connections directconnect describe-connections; then
-    if [ "$EC2_REACHED" = true ] && dx_unsupported "$_ERR"; then
-        # EC2 answered in this region, so the network is fine: Direct Connect is
-        # not offered here. That is a fact about the region, not a failure.
+    cp "$_AWS_ERR_LOG" "$_TMP/err_log_after"
+    cp "$_ERR" "$_TMP/dx_err"
+    # The endpoint URL names the region the CLI used, also for an ambient region.
+    endpoint_region=$(sed -n 's#.*https://directconnect\(-fips\)\{0,1\}\.\([a-z0-9-]*\)\.amazonaws.*#\2#p' "$_TMP/dx_err" | head -1)
+    if dx_no_endpoint "$_TMP/dx_err" && dx_not_offered "${endpoint_region:-$REGION}"; then
+        # AWS's published region list confirms it: Direct Connect is not offered
+        # here. That is a fact about the region, not a failure.
         DX_STATUS=unsupported
-        head -n "$err_lines" "$_AWS_ERR_LOG" > "$_TMP/errlog" && cat "$_TMP/errlog" > "$_AWS_ERR_LOG"
-        log_info "Direct Connect is not available in region ${REGION:-(ambient)}; its lists are not read"
+        # Out of the shared error log too, or it would name the cause of another failure.
+        cp "$_TMP/err_log" "$_AWS_ERR_LOG"
+        log_info "Direct Connect is not offered in region ${endpoint_region:-$REGION}; its lists are not read"
     else
         DX_STATUS=failed
+        # The region list lookup is not the cause, so its errors leave the shared log.
+        cp "$_TMP/err_log_after" "$_AWS_ERR_LOG"
+        cp "$_TMP/dx_err" "$_ERR"
         record_failure "directconnect:DescribeConnections" "aws directconnect describe-connections failed"
     fi
 fi
@@ -243,11 +262,14 @@ jq -n \
             associated_gateway_type: .associatedGateway.type,
             associated_gateway_region: (.associatedGateway.region // .virtualGatewayRegion),
             associated_gateway_owner_account: (.associatedGateway.ownerAccount // .virtualGatewayOwnerAccount),
+            associated_core_network_id: .associatedCoreNetwork.id,
+            associated_core_network_owner_account: .associatedCoreNetwork.ownerAccount,
             allowed_prefixes: [(.allowedPrefixesToDirectConnectGateway // [])[].cidr]})))}))) as $gateways
     | ($vpn[0] | maybe(map(.Options as $o | {
         vpn_connection_id: .VpnConnectionId, name: tag_name, state: .State, type: .Type,
         category: .Category, customer_gateway_id: .CustomerGatewayId,
         vpn_gateway_id: .VpnGatewayId, transit_gateway_id: .TransitGatewayId,
+        vpn_concentrator_id: .VpnConcentratorId,
         core_network_arn: .CoreNetworkArn, gateway_association_state: .GatewayAssociationState,
         pre_shared_key_in_secrets_manager: (.PreSharedKeyArn != null),
         static_routes_only: $o.StaticRoutesOnly, enable_acceleration: $o.EnableAcceleration,
