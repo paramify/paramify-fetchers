@@ -32,9 +32,6 @@ _HC_JSON="$(mktemp -t aws_route53_high_availability_health_checks.XXXXXX)"
 _ITEMS_JSON="$(mktemp -t aws_route53_high_availability_statuses.XXXXXX)"
 trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_HC_JSON" "$_ITEMS_JSON"' EXIT
 
-log_info() { printf '%s INFO aws_route53_high_availability %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-log_error() { printf '%s ERROR aws_route53_high_availability %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-
 CALLER_IDENTITY=$(aws sts get-caller-identity --output json 2>/dev/null)
 if [ $? -ne 0 ]; then
     echo "aws sts get-caller-identity failed" >> "$_FAILURE_LOG"

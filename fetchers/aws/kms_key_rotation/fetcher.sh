@@ -45,9 +45,6 @@ _KEY_RESPONSES="$(mktemp -t aws_kms_key_rotation_responses.XXXXXX.json)"
 _CONFIG_JSON="$(mktemp -t aws_kms_key_rotation_config.XXXXXX.json)"
 trap 'rm -f "$_FAILURE_LOG" "$_CALL_ERR" "$_API_FAILURES" "$_AWS_ERR_LOG" "$_KEY_IDS" "$_KEY_ERRORS" "$_KEY_RESPONSES" "$_CONFIG_JSON"' EXIT
 
-log_info() { printf '%s INFO aws_kms_key_rotation %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-log_error() { printf '%s ERROR aws_kms_key_rotation %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-
 # key_call_error <label> -- one-line reason for a failed per-key call, read from
 # $_CALL_ERR. Prefers the AWS error code botocore names ("AccessDeniedException")
 # and falls back to the trimmed stderr, so the note on the key says what the API
