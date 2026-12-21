@@ -4,6 +4,11 @@
 version: unreleased
 highlights:
   - tag: fetcher
+    title: AWS CloudHSM clusters, HSMs per Availability Zone and backups
+    detail: Cluster state, FIPS mode, network and backup settings, and the newest backups
+    try: paramify describe aws_cloudhsm_clusters
+    fetchers: [aws_cloudhsm_clusters]
+  - tag: fetcher
     title: AWS Client VPN endpoints, split tunnel and authorization rules
     detail: VPC associations, who may reach each network, and the routes each endpoint pushes
     try: paramify describe aws_client_vpn_endpoints
