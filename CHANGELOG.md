@@ -21,9 +21,28 @@ schemas and the `paramify` CLI — not the internal code.
   mount it and the pod that owns it. Secrets and ConfigMaps appear by name only, and an unfamiliar volume type is listed
   as `unknown`. Seven new summary fields name the workloads that keep data, including
   `workloads_with_inline_csi_volumes`, and the claims that nothing uses. The existing fields do not change.
+- **`gitlab_ci_cd_pipeline_config` 0.2.0 hides the variable values of `.gitlab-ci.yml` by default.** The new
+  `redact_ci_variables` setting (`GITLAB_CI_REDACT_VARIABLES`) defaults to `true`. `content_raw` is now `null`, with
+  `content_raw_status: withheld_by_setting`, and in `content_parsed` each variable value and each variable option is
+  `[value not shown]`. This covers the top-level `variables:` and `services:`, and the `variables:` of each job,
+  hidden job, `default:`, `workflow:`, rule and service. Any other string or number in `content_parsed` that equals a
+  hidden value is hidden too, which catches values that a YAML anchor copies, and the URLs under `include:` lose their
+  user name, password and query. The names and the `analysis` do not change. `metadata.ci_variables_redacted` says
+  whether the values were hidden. Migration: a validator that reads `content_raw`, or a variable value in
+  `content_parsed`, gets `null` or `[value not shown]`. To keep the file as written, set
+  `GITLAB_CI_REDACT_VARIABLES=false`.
 
 ### Added
 
+- **`k8s_kubectl_security` 0.2.0 reads the security settings of the whole pod.** The new `podSecurity` field holds, for
+  each cluster, every pod's `securityContext`, `hostNetwork`, `hostPID`, `hostIPC` and `automountServiceAccountToken`.
+  It lists containers, init containers and ephemeral containers with their own `securityContext`. Each one has an
+  `effective` `runAsNonRoot`, `runAsUser` and `seccompProfile`: the container's value, else the pod's value, else
+  `null`. A value that nobody set stays `null`, because the image can then run as root. `pods` is `null` for a cluster
+  whose pods the fetcher could not read, and `podSecurity` is `null` when the cluster list was not read. The fetcher
+  reads the same pod list as before, so it needs no new permission, and the existing fields do not change. An empty
+  or unreadable pod list is now a failure (exit 1); before, that cluster was left out without an error. The
+  instructions are now in the standard form.
 - **`aws_alb_waf_coverage`** (`EVD-AWS-ALB-WAF-COVERAGE`) — whether each Application Load Balancer in the region has a
   WAFv2 Web ACL attached (`get-web-acl-for-resource`), and for each attached Web ACL its default action, rules
   (managed rule groups, rule group references, rate limits, actions and overrides), the rules each group reference
@@ -59,6 +78,15 @@ schemas and the `paramify` CLI — not the internal code.
   Language (FQL) expression, to collect only the hosts that match, for example by platform, host type, hostname,
   domain, tag or last seen time. The evidence records it as `filter`. Unset still collects every host. See
   `fetchers/crowdstrike/README.md` for examples.
+- **`aws_shield_dos_protection` 0.3.0 records the Shield Advanced attack history.** The new
+  `results.attack_history` lists the attacks that started in a look-back window, each with its `attack_id`,
+  `resource_arn`, `start_time`, `end_time` (`null` while the attack continues) and `attack_vectors`, and counts them in
+  `attack_count` and `ongoing_attack_count`. The window is set with `attack_lookback_days`
+  (`SHIELD_ATTACK_LOOKBACK_DAYS`, 1 to 3650, default 365, read in base 10). `attack_history.status` is `ok`, `not_subscribed` (Shield
+  Advanced is not active, which is not a failure), `not_read` (the subscription state could not be read) or `failed`;
+  `attacks` and the counts are `null` unless it is `ok`. An answer that cannot be read also gives `failed`, and the run fails. Existing fields are unchanged. The fetcher now needs
+  `shield:ListAttacks`. Without it, `attack_history` is `failed`, the other evidence is still written, and the run
+  fails (exit 1).
 - **`sentinelone_sites`: SentinelOne sites and their groups.** Reads `/web/api/v2.1/sites` and `/web/api/v2.1/groups`
   and writes each site with its license, data retention settings and groups, to the evidence set `EVD-S1-SITE`. The
   summary counts the groups that inherit their site's policy and the ones that override it. Both endpoints return a
@@ -141,9 +169,46 @@ schemas and the `paramify` CLI — not the internal code.
   fails. The existing entries do not change.
   The fetcher now also needs `ec2:DescribeRouteTables`, `ec2:DescribeInternetGateways` and `ec2:DescribeNatGateways`;
   without them, the run fails and keeps the other evidence.
+- **`gitlab_merge_request_summary` 0.2.0 records the change record of each merge request.** New fields: the issues it
+  closes and the issues it only mentions, the date and user of each label, the date of each approval and its source, and
+  the configured sections of the description (change classification, security impact analysis, emergency change and its
+  justification). `change_records` lists the merged merge requests that lack each part, with two lists for emergency
+  changes: no approval after the merge, and no approval at all. The fetcher keeps no description text unless you set a
+  heading. This adds 2 to 4 calls for each merge request, and `collect_change_records: false`
+  turns them off. A failed read gives `null`, an entry in `metadata.api_failures` and exit 1, and the other evidence is
+  still written. All calls now wait for `Retry-After` on a 429.
+- **`gitlab_project_summary` 0.2.0 records which build inputs are pinned.** The new `pinned_inputs` has the image, tag
+  and digest of each image in a FROM line, `COPY --from` or `RUN --mount=...,from=`, the dependency lock files by
+  ecosystem with the manifests that have none beside them, and for each Terraform directory its `required_version`,
+  `required_providers` and whether `.terraform.lock.hcl` exists. A reference to a build stage is not counted as an
+  image. `resolved_from_arg_default` marks an image that comes from an ARG default, which `--build-arg` can replace. Only
+  a full `sha256`, `sha384` or `sha512` digest pins an image. `Dockerfile-dev` and `Dockerfile_prod` are read too, and
+  files in `vendor` are ignored like `node_modules`. A 429 answer on the file list now waits and tries again. No other file content is kept. The fetcher reads at most 200 files (`max_content_files`; `0` turns this off) of
+  at most 512 KiB, and records when a limit was reached. A failed read gives `null`, an entry in `metadata.api_failures`
+  and exit 1, and the other evidence is still written. Existing fields are unchanged.
+- **`gitlab_ci_cd_pipeline_config` 0.2.0 records the merged configuration, so jobs from `include:` are visible.** The new
+  `merged_config` comes from the project CI lint API: validity and errors, each included file with its source, each
+  job with its stage, `when`, `allow_failure`, environment, image and rules, and `ref_sent`, the branch sent to the
+  lint call. It keeps variable names but no values, and no scripts or merged YAML. A `read_api` token with the Reporter
+  role is sufficient. If the lint call is refused, or GitLab could not read an include (a project the token cannot
+  read, or a remote file that answered with an error or timed out), `merged_config.read_status` is `failed`, the
+  reason is in `metadata.api_failures` and the run exits 1 with the other evidence complete; `collect_merged_config: false`
+  turns the call off. See **Breaking** for the new `redact_ci_variables` setting, which is on by default.
 
 ### Changed
 
+- **`aws_client_vpn_endpoints` 0.2.0 summarizes the destinations each endpoint opens, and maps to KSI-CNA-RNT.**
+  The endpoints move from `results` to `results.client_vpn_endpoints`, next to a new `results.summary`: endpoints and
+  split-tunnel endpoints, authorization rules and routes, rules and routes to any destination (`0.0.0.0/0` or `::/0`),
+  rules that authorize every group, endpoints with no authorization rules, and endpoints with a list that could not be
+  read. A count over an unread list is null, not 0; rules and routes count in every status. This replaces the
+  separate `aws_client_vpn_destination_cidr_segmentation` fetcher proposed in #691, which made the same calls.
+- **`aws_transit_gateway_routes` 0.2.0 records which route table each attachment is on.** Each gateway now lists its
+  attachments (`describe-transit-gateway-attachments`): the account and resource behind each (the VPC ID for a VPC
+  attachment), its Name tag and its associated route table. Each route table now has its Name tag and the attachments
+  associated with it (`get-transit-gateway-route-table-associations`). The summary adds `total_attachments`,
+  `unassociated_attachments` (available attachments with no route table) and `total_associations`. A failed read
+  leaves that list and its count null and fails the run. Existing fields are unchanged.
 - **`aws_network_firewall_rules` 0.3.0 records the rules, their actions and the overrides, and reads AWS-managed rule
   groups.** AWS answers `describe-rule-group` for some AWS-managed rule groups and rejects it for others with
   `InvalidRequestException`. For a rejected group, the fetcher now reads `describe-rule-group-metadata` (it needs
@@ -161,6 +226,18 @@ schemas and the `paramify` CLI — not the internal code.
   named firewall. For a firewall attached to a transit gateway, `FirewallEndpoints` is `null`, `FirewallEndpointsReason`
   is `transit-gateway-attachment`, and `TransitGatewayId` and `TransitGatewayAttachment` give the gateway and the
   attachment status.
+- **`gitlab_merge_request_summary` 0.2.0 no longer reads a failed call as "none".** Before, a failed approvals,
+  discussions or changes call was silent and read as no approvals, no discussions or no changed files. Now each failed
+  call is recorded in `metadata.api_failures` and the run fails (exit 1), with the other evidence written. When the
+  approvals call fails, that merge request's `approvals` fields, `has_approvals` and `approved_before_merge` are
+  `null`, and it counts in neither `approval_rate` nor `compliance_rate`. When every approvals call fails, both rates
+  are `null`. The discussions are now read page by page, so `discussions.count` is no longer capped at 20. A 403 or 404
+  on `approval_state`, which GitLab Free refuses, is not a failure.
+- **`gitlab_ci_cd_pipeline_config` 0.2.0 can fail where 0.1.0 passed.** It now reads the merged configuration by
+  default. If `.gitlab-ci.yml` includes a file or component from another private project that the token cannot read,
+  the run now exits 1 as `partial_failure`, because the merged view is incomplete. Fix: give the token access to the
+  included project (for example, use a group access token), or set `collect_merged_config: false`
+  (`GITLAB_CI_COLLECT_MERGED_CONFIG=false`).
 - **`aws_iam_users_groups` 0.3.0 keeps the policies set on the user itself and each group's inline policies.** Each user gains `AttachedPolicies` (the
   name and ARN of each managed policy attached to the user), `InlinePolicies` (`PolicyName` and the full
   `PolicyDocument`), `HasPermissionsBoundary`, and `PermissionsBoundary` (the `PolicyArn` of the boundary, or `null`).
@@ -196,6 +273,35 @@ schemas and the `paramify` CLI — not the internal code.
   testing in GovCloud, so there an error from `list-restore-testing-plans`, access denied included, reads as
   `not_available` and doesn't fail the run. Throttling, bad credentials, network errors and temporary AWS faults still do. Restore jobs are
   a separate feature and stay a required read in every partition.
+- **`aws_eks_least_privilege` 0.2.0 records the IAM roles that workloads get.** Each cluster record now also has
+  `oidcIssuer`, `oidcProviderExists`, `irsaRoles` and `podIdentityRoles`. `irsaRoles` lists each IAM role whose trust
+  policy allows the cluster's OIDC provider (IAM roles for service accounts, IRSA), with the service accounts in its
+  `sub` conditions as written, flags for a wildcard and for a missing `sub` or `aud` condition, and the ARNs and names
+  of its policies, never the policy documents. Only `StringEquals`, `StringEqualsIgnoreCase` and `StringLike` (also
+  with `ForAnyValue:`, `ForAllValues:` or `IfExists`) restrict a service account; a `StringNotLike`, `Null` or `Bool`
+  condition on `sub` counts as no condition, and `*` and `?` are wildcards only under `StringLike`.
+  `podIdentityRoles` gives each pod-identity association its role, its `targetRoleArn` when the association reaches a
+  role in another account, and the policy names of the role when it is in this account. The summary adds
+  `clusters_without_oidc_provider`, `irsa_roles`, `irsa_roles_with_wildcard_service_account`,
+  `irsa_roles_without_sub_condition`, `pod_identity_roles` and `pod_identity_target_roles`. These fields show which
+  service accounts may assume each role, not which pods run as them. The fields that were there before are unchanged.
+  The fetcher now needs `eks:DescribePodIdentityAssociation`, `iam:ListOpenIDConnectProviders`, `iam:ListRoles`,
+  `iam:ListAttachedRolePolicies` and `iam:ListRolePolicies`. Without one of them, or when a trust policy cannot be
+  read, the fields that come from it are `null`, the other evidence is still written, and the run fails (exit 1).
+- **`aws_eks_least_privilege`: `summary.clusters.pod_identities` is `null` when the pod-identity associations of a
+  cluster could not be read.** It read `0`, which looked like "no associations". The run already failed in that case.
+- **`openscap_benchmark_results` 0.2.0 reads the result files from GitLab CI job artifacts.** Set
+  `OPENSCAP_GITLAB_URL`, `OPENSCAP_GITLAB_PROJECT`, `OPENSCAP_GITLAB_JOB` and the new optional `openscap` category
+  secret `OPENSCAP_GITLAB_TOKEN` (a `read_api` token with the Reporter role), and optionally `OPENSCAP_GITLAB_REF`
+  (default: the project's default branch). The fetcher finds the newest successful run of the job on the ref in the
+  project's jobs list (up to 1,000 jobs), so a scan job that runs on a schedule is found after later pipelines, and
+  downloads that run's artifacts archive. It reads the same XCCDF and ARF files from it. `summary.results_source` is then
+  `gitlab_job_artifacts`, and `metadata.gitlab_job` holds the project, job and ref, and the job ID, pipeline ID, commit
+  and finish time of the run it read. A project that is not found, no successful run of the job, and expired artifacts
+  each fail the run with `bad_config` and a message that names the cause; an unreachable host is `target_unreachable`.
+  A URL with a user name or password is refused. The container and directory sources and every existing field are
+  unchanged. Set only one of the three sources. For every source, a gzipped result file that decompresses past 256 MiB
+  now fails as unreadable, instead of being decompressed in full.
 - **`okta_passwordless_authentication` 0.3.0 reads active users' factors with a small worker pool.** Up to
   `factor_read_workers` reads run at once (default 4, 1 to 16; `OKTA_FACTOR_READ_WORKERS` when run directly), so a
   large tenant can finish inside the factor read budget. The reads share one rate limiter. A 429 still gets one retry
@@ -230,6 +336,9 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **`aws_eks_least_privilege`: `summary.clusters.logging_enabled` counts a cluster that logs any type.** It read only
+  the first `clusterLogging` entry. EKS returns the enabled and the disabled log types as separate entries in no fixed
+  order, so a cluster that logs `api` and `audit` could count as not logging.
 - **`wiz_attack_surface_findings` 0.1.1 no longer reports an undateable finding as one inside its remediation
   window.** `slim()` reads `firstSeenAt` or `createdAt`; with neither available `age_days` was `None`, and
   `summarize()` compared `(age_days or 0) > window`, so a finding nobody could date never counted as past its

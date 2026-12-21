@@ -264,7 +264,6 @@ TEXT_FORMAT_PENDING = (
     "aws/efs_encryption_status",
     "aws/efs_high_availability",
     "aws/eks_high_availability",
-    "aws/eks_least_privilege",
     "aws/elasticache_encryption_status",
     "aws/emr_encryption_status",
     "aws/firehose_encryption_status",
@@ -398,7 +397,6 @@ TEXT_FORMAT_PENDING = (
     # k8s
     "k8s/eks_microservice_segmentation",
     "k8s/eks_pod_inventory",
-    "k8s/kubectl_security",
     # knowbe4
     "knowbe4/developer_specific_training",
     "knowbe4/discovery_beta",
