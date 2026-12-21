@@ -9,6 +9,16 @@ highlights:
     try: paramify describe gitlab_access_tickets
     fetchers: [gitlab_access_tickets, gitlab_incidents]
   - tag: fetcher
+    title: Amazon WorkSpaces directories, IP groups and WorkSpaces
+    detail: Device access, security groups, subnets, sign-in settings and volume encryption for each region
+    try: paramify describe aws_workspaces
+    fetchers: [aws_workspaces]
+  - tag: fetcher
+    title: AWS Route 53 DNSSEC signing of public hosted zones
+    detail: Signing status and key-signing keys of each public zone, with counts
+    try: paramify describe aws_route53_dnssec
+    fetchers: [aws_route53_dnssec]
+  - tag: fetcher
     title: AWS Client VPN endpoints, split tunnel and authorization rules
     detail: VPC associations, who may reach each network, and the routes each endpoint pushes
     try: paramify describe aws_client_vpn_endpoints
@@ -39,3 +49,8 @@ highlights:
     detail: Which Application Load Balancers have a WAFv2 Web ACL, and that Web ACL's rules
     try: paramify describe aws_alb_waf_coverage
     fetchers: [aws_alb_waf_coverage]
+  - tag: fetcher
+    title: Inspector findings and coverage for EC2 and ECR as evidence
+    detail: Every finding and vulnerable package keeps its account and resource ID
+    try: paramify describe aws_inspector_findings_coverage
+    fetchers: [aws_inspector_findings_coverage]
