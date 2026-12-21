@@ -34,6 +34,13 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`aws_route53_dnssec` 0.1.0 (beta): DNSSEC signing of public Route 53 hosted zones.** One record per public hosted
+  zone (`EVD-ROUTE53-DNSSEC`) with its signing status (`serve_signature`) and each key-signing key's status, signing
+  and digest algorithms, key tag, DS record and KMS key ARN. The public key is not kept. Private zones are counted
+  but not read. The summary counts the public zones, the zones that sign and the zones that do not. Whether the parent
+  zone publishes the DS record is not read, because Route 53 cannot show it for an external registrar. A zone whose
+  DNSSEC call failed reads null and the run exits 1; a failed zone list makes `results` null. Route 53 is global, so
+  the file is per profile; in GovCloud, set the region to `us-gov-west-1`. Maps to KSI-SVC-SIN.
 - **`k8s_kubectl_security` 0.2.0 reads the security settings of the whole pod.** The new `podSecurity` field holds, for
   each cluster, every pod's `securityContext`, `hostNetwork`, `hostPID`, `hostIPC` and `automountServiceAccountToken`.
   It lists containers, init containers and ephemeral containers with their own `securityContext`. Each one has an
