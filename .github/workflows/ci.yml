@@ -12,8 +12,8 @@ name: CI
 #   test      — every fetcher.yaml / category file validates against its JSON Schema,
 #               and the rest of the non-TUI suite. A pull request runs the deployed
 #               Python in three shards and the oldest in two; a push to main runs
-#               all five Pythons. Only the deployed Python runs the shell_only
-#               tests (pyproject.toml), which run no product Python.
+#               all five Pythons, two shards each. Only the deployed Python runs
+#               the shell_only tests (pyproject.toml), which run no product Python.
 #   sdk       — the Azure SDK operation groups the fetchers read still exist, and
 #               the OCI fetchers run against recorded responses (needs the azure
 #               and oci extras); each side only if the planner asks for it
@@ -26,7 +26,7 @@ name: CI
 #               the latest textual 8 with the deployed Python: pilot tests, SVG
 #               snapshots, the end-to-end demo flow, a 160x50 layout check, and a
 #               real pty launch. The only job that runs the TUI suite. Each row
-#               runs as four shards.
+#               runs as four shards on a pull request and three on main.
 #   install   — install.sh works the way users run it; and no credentials in
 #               the tree or its full git history (gitleaks)
 # Runners: every job but install and changes runs on ubuntu-24.04-arm, a
@@ -35,9 +35,10 @@ name: CI
 # pytest there against 84-97s on x64). install stays on x64 for the
 # gitleaks build it downloads.
 # A full-scope pull request runs 17 jobs at its peak: 5 test shards, 8 tui
-# shards, smoke, install, sdk and changes; most finish in about a minute. The
-# org can run 20 jobs at once, so add a job or a shard only with a reason.
-# Short checks share a job for the same reason.
+# shards, smoke, install, sdk and changes; a push to main runs 20: 10 test
+# shards and 6 tui shards. Most finish in about a minute. The org can run 20
+# jobs at once, so add a job or a shard only with a reason. Short checks share
+# a job for the same reason.
 #   ci-ok     — passes only if every job above passed or was skipped by `changes`.
 #               The one check to require in branch protection: the matrix rows
 #               come and go with the scope, so their names cannot be required.
@@ -100,8 +101,10 @@ jobs:
         # tests/test_shell_only_marker.py keeps the marker honest.
         #
         # A push to main runs all five Pythons, so 3.12, 3.13 and 3.15 are tested
-        # at the latest on merge; only 3.14 is sharded, and its two shards record
-        # the test durations again (see the pytest step).
+        # at the latest on merge, each as two shards; the two 3.14 shards record
+        # the test durations again (see the pytest step). With the tui job's six
+        # shards on main, a push runs 20 jobs at its peak, the org's limit, for
+        # about a minute.
         include: ${{ fromJSON(github.event_name == 'TEMP-main-layout' && '[
           {"python-version":"3.14","shard":"1/3","pytest-args":"--shard 1/3 --shard-durations tests/shard_durations.json"},
           {"python-version":"3.14","shard":"2/3","pytest-args":"--shard 2/3 --shard-durations tests/shard_durations.json"},
@@ -111,10 +114,14 @@ jobs:
           ]' || '[
           {"python-version":"3.14","shard":"1/2","pytest-args":"--shard 1/2 --shard-durations tests/shard_durations.json --store-shard-durations shard_durations-1.json"},
           {"python-version":"3.14","shard":"2/2","pytest-args":"--shard 2/2 --shard-durations tests/shard_durations.json --store-shard-durations shard_durations-2.json"},
-          {"python-version":"3.11","shard":"","pytest-args":"-m ''not shell_only''"},
-          {"python-version":"3.12","shard":"","pytest-args":"-m ''not shell_only''"},
-          {"python-version":"3.13","shard":"","pytest-args":"-m ''not shell_only''"},
-          {"python-version":"3.15","shard":"","pytest-args":"-m ''not shell_only''"}
+          {"python-version":"3.11","shard":"1/2","pytest-args":"-m ''not shell_only'' --shard 1/2 --shard-durations tests/shard_durations.json"},
+          {"python-version":"3.11","shard":"2/2","pytest-args":"-m ''not shell_only'' --shard 2/2 --shard-durations tests/shard_durations.json"},
+          {"python-version":"3.12","shard":"1/2","pytest-args":"-m ''not shell_only'' --shard 1/2 --shard-durations tests/shard_durations.json"},
+          {"python-version":"3.12","shard":"2/2","pytest-args":"-m ''not shell_only'' --shard 2/2 --shard-durations tests/shard_durations.json"},
+          {"python-version":"3.13","shard":"1/2","pytest-args":"-m ''not shell_only'' --shard 1/2 --shard-durations tests/shard_durations.json"},
+          {"python-version":"3.13","shard":"2/2","pytest-args":"-m ''not shell_only'' --shard 2/2 --shard-durations tests/shard_durations.json"},
+          {"python-version":"3.15","shard":"1/2","pytest-args":"-m ''not shell_only'' --shard 1/2 --shard-durations tests/shard_durations.json"},
+          {"python-version":"3.15","shard":"2/2","pytest-args":"-m ''not shell_only'' --shard 2/2 --shard-durations tests/shard_durations.json"}
           ]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -380,8 +387,10 @@ jobs:
         run: python tools/cli_goldens.py
 
   tui:
-    name: tui (textual ${{ matrix.textual }}, py ${{ matrix.python-version }}, ${{ matrix.shard }}/4)
+    name: tui (textual ${{ matrix.textual }}, py ${{ matrix.python-version }}, ${{ matrix.shard }}/${{ github.event_name == 'pull_request' && 4 || 3 }})
     runs-on: ubuntu-24.04-arm
+    env:
+      SHARDS: ${{ github.event_name == 'pull_request' && 4 || 3 }}
     # A wedged app or pty would otherwise hold the runner for the 6h default.
     timeout-minutes: 15
     strategy:
@@ -394,11 +403,12 @@ jobs:
         # render differently. --deselect, not --ignore: an ignore does not drop a
         # file named on the command line, and a skip would trip --fail-on-skip.
         #
-        # Each row runs as four jobs, each with its share of the tests (--shard
+        # Each row runs as several jobs, each with its share of the tests (--shard
         # in tests/conftest.py): no test is slow, there are just 370 app starts
         # for 4 cores, and whole the suite set the wall time of the workflow.
+        # Four on a pull request; three on main, whose test rows need the slots.
         textual: [lowest, latest]
-        shard: [1, 2, 3, 4]
+        shard: ${{ fromJSON(github.event_name == 'pull_request' && '[1, 2, 3, 4]' || '[1, 2, 3]') }}
         include:
           - textual: lowest
             python-version: "3.11"
@@ -475,7 +485,7 @@ jobs:
         if: env.RUN == 'true'
         run: >-
           pytest -q -rsx -n auto --fail-on-skip --snapshot-report snapshot_report.html
-          --shard ${{ matrix.shard }}/4
+          --shard ${{ matrix.shard }}/${{ env.SHARDS }}
           ${{ matrix.pytest-args }}
           tests/test_tui_*.py tests/test_manifest_autosave.py tests/test_target_editor.py
       # Side-by-side SVG diff of every mismatched snapshot. Refresh after an
