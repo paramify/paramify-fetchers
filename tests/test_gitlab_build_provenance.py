@@ -226,7 +226,7 @@ def test_records_provenance(run, assert_summary_documented, tmp_path):
         "deployments_without_job": 1,
         "deployment_approvals_status": {"read": 1, "not_returned": 1, "failed": 0, "not_collected": 0},
         "container_registry_status": "read", "container_repositories": 1, "container_tags_in_window": 1,
-        "container_tags_not_read": 0, "container_tags_with_pipeline_by_name": 1,
+        "container_tags_not_read": 0, "container_tags_date_unknown": 0, "container_tags_with_pipeline_by_name": 1,
         "container_tags_with_cosign_attestation": 1, "container_tags_with_cosign_signature": 1,
         "container_tags_with_gitlab_attestation": 1,
         "package_registry_status": "read", "packages_in_window": 2, "packages_with_pipeline": 1,
@@ -245,9 +245,10 @@ def test_none_found_and_features_off(run):
     assert evidence["pipelines"] == [] and evidence["deployments"] == []
     assert evidence["container_registry"] == {"status": "disabled", "repositories": []}
     assert evidence["packages"] == {"status": "disabled", "items": []}
-    # The signing certificates call answers 404: GitLab has no attestations API here.
-    assert evidence["attestations_available"] is False
-    assert evidence["attestations"]["status"] == "not_available"
+    # The signing certificates call answers 404 and no digest is in the window: GitLab 18.5 to 19.5 has the
+    # attestations list without this call, so the fetcher cannot tell if the API is there.
+    assert evidence["attestations_available"] is None
+    assert evidence["attestations"]["status"] == "not_confirmed"
     assert fake.count("/registry/repositories") == 0 and fake.count("/packages") == 0
     summary = evidence["summary"]
     assert summary["pipelines_total"] == 0 and summary["scan_jobs_total"] == 0
@@ -299,7 +300,8 @@ def test_unauthorized_token(run, tmp_path):
 
 def test_reads_every_page_and_marks_truncation(run):
     many = [pipeline(1000 - i) for i in range(130)]
-    routes = {"": PROJECT, "/pipelines": many, "/deployments": [], "/registry/repositories": [], "/packages": []}
+    routes = {"": PROJECT, "/pipelines": by_source(many, []), "/deployments": [], "/registry/repositories": [],
+              "/packages": []}
     for p in many:
         routes[f"/pipelines/{p['id']}"] = {**p, "user": {"username": "example-user"}}
         routes[f"/pipelines/{p['id']}/jobs"] = []
@@ -309,7 +311,7 @@ def test_reads_every_page_and_marks_truncation(run):
     assert code == 0
     assert evidence["summary"]["pipelines_total"] == 130 and evidence["summary"]["pipelines_truncated"] is False
     assert evidence["summary"]["jobs_total"] == 150
-    assert fake.count("/pipelines") == 2 and fake.count("/pipelines/1000/jobs") == 2
+    assert fake.count("/pipelines") == 3 and fake.count("/pipelines/1000/jobs") == 2
 
     code, evidence, fake = run(routes, env={"GITLAB_PROVENANCE_MAX_PIPELINES": "110"})
     assert code == 0
@@ -326,6 +328,7 @@ def test_tag_detail_limit_is_counted(run):
     (repo,) = evidence["container_registry"]["repositories"]
     assert (repo["tags_listed"], repo["tags_not_read"], len(repo["tags"])) == (2, 1, 1)
     assert evidence["summary"]["container_tags_not_read"] == 1
+    assert evidence["summary"]["container_tags_in_window"] is None
     assert evidence["summary"]["deployment_approvals_status"]["not_collected"] == 2
     assert evidence["attestations_available"] is None
     assert fake.count("/deployments/31") == 0 and fake.count("/attestations/signing_certificates") == 0
@@ -335,3 +338,143 @@ def test_bad_config(run, tmp_path):
     code, evidence, _ = run({}, env={"GITLAB_PROVENANCE_DAYS_BACK": "zero"})
     assert code == 1 and evidence is None
     assert status_file(tmp_path)["code"] == "bad_config"
+
+
+def by_source(parents, children):
+    """A /pipelines route: GitLab leaves child pipelines out unless source=parent_pipeline is sent."""
+    return lambda params: children if params.get("source") == "parent_pipeline" else parents
+
+
+def test_child_pipelines_are_read(run):
+    routes = full_routes()
+    child = pipeline(12, source="parent_pipeline")
+    routes["/pipelines"] = by_source([pipeline(11), pipeline(10, status="failed", sha="f" * 40)], [child])
+    routes["/pipelines/12"] = {**child, "user": {"username": "example-user"}}
+    routes["/pipelines/12/jobs"] = [job(301, "container_scanning", artifacts=("container_scanning",))]
+    routes["/pipelines/11/jobs"] = [job(101, "build-image", stage="build")]
+    routes["/pipelines/10/jobs"] = []
+    code, evidence, fake = run(routes)
+    assert code == 0, evidence["metadata"]["api_failures"]
+    assert [p["id"] for p in evidence["pipelines"]] == [12, 11, 10]
+    summary = evidence["summary"]
+    assert summary["pipelines_by_source"] == {"parent_pipeline": 1, "push": 2}
+    assert summary["scan_jobs_total"] == 1 and summary["pipelines_with_scan_jobs"] == 1
+    sources = [p.get("source") for path, p in fake.calls if path == "/pipelines"]
+    assert sources == [None, "parent_pipeline"]
+
+    # Both lists share max_pipelines, newest first.
+    code, evidence, _ = run(routes, env={"GITLAB_PROVENANCE_MAX_PIPELINES": "2"})
+    assert code == 0
+    assert [p["id"] for p in evidence["pipelines"]] == [12, 11]
+    assert evidence["summary"]["pipelines_truncated"] is True
+
+
+def test_failed_child_pipeline_list_nulls_the_pipelines(run):
+    routes = full_routes()
+    parents = routes["/pipelines"]
+    routes["/pipelines"] = lambda params: (500, {"message": "boom"}) \
+        if params.get("source") == "parent_pipeline" else parents
+    code, evidence, _ = run(routes)
+    assert code == 1
+    assert evidence["pipelines"] is None
+    assert evidence["summary"]["pipelines_total"] is None and evidence["summary"]["scan_jobs_total"] is None
+    assert evidence["summary"]["pipelines_truncated"] is None
+
+
+def test_unread_tags_null_the_tag_counts(run):
+    """The tag list is in name order, so a tag past max_tag_details can be in the window."""
+    routes = full_routes()
+    names = [f"a-old-{i:03d}" for i in range(3)] + ["z-new"]
+    routes["/registry/repositories/3/tags"] = [{"name": n} for n in names]
+    for n in names[:3]:
+        routes[f"/registry/repositories/3/tags/{n}"] = {"name": n, "digest": f"sha256:{OLD_DIGEST_HEX}",
+                                                         "created_at": ago(90)}
+    routes["/registry/repositories/3/tags/z-new"] = {"name": "z-new", "digest": f"sha256:{DIGEST_HEX}",
+                                                      "created_at": ago(1)}
+    code, evidence, _ = run(routes, env={"GITLAB_PROVENANCE_MAX_TAG_DETAILS": "3"})
+    assert code == 0
+    summary = evidence["summary"]
+    assert summary["container_tags_not_read"] == 1
+    for key in ("container_tags_in_window", "container_tags_with_pipeline_by_name",
+                "container_tags_with_cosign_attestation", "container_tags_with_cosign_signature",
+                "container_tags_with_gitlab_attestation", "container_tags_date_unknown"):
+        assert summary[key] is None, key
+
+    code, evidence, _ = run(routes, env={"GITLAB_PROVENANCE_MAX_TAG_DETAILS": "4"})
+    assert evidence["summary"]["container_tags_in_window"] == 1
+
+
+def test_tag_without_a_date_is_counted_apart(run):
+    """A multi-arch image index has no config, so GitLab gives its tag no created_at."""
+    routes = full_routes()
+    routes["/registry/repositories/3/tags"].append({"name": "multiarch"})
+    routes["/registry/repositories/3/tags/multiarch"] = {"name": "multiarch", "digest": "sha256:" + "c" * 64,
+                                                         "created_at": None}
+    code, evidence, fake = run(routes)
+    assert code == 0, evidence["metadata"]["api_failures"]
+    (repo,) = evidence["container_registry"]["repositories"]
+    assert [t["name"] for t in repo["tags"]] == [SHA[:8]]
+    assert repo["tags_date_unknown"] == 1
+    summary = evidence["summary"]
+    assert summary["container_tags_in_window"] == 1 and summary["container_tags_date_unknown"] == 1
+    assert fake.count("/attestations/" + "c" * 64) == 0
+
+
+def test_failed_attestation_lookup_nulls_the_count(run, tmp_path):
+    routes = full_routes()
+    routes[f"/attestations/{DIGEST_HEX}"] = (500, {"message": "boom"})
+    code, evidence, _ = run(routes)
+    assert code == 1
+    (tag,) = evidence["container_registry"]["repositories"][0]["tags"]
+    assert tag["gitlab_attestations"]["status"] == "failed"
+    assert evidence["summary"]["container_tags_with_gitlab_attestation"] is None
+
+
+def test_attestations_found_when_certificates_call_is_missing(run):
+    """GitLab 18.5 to 19.5 has the attestations list but not the signing certificates call (19.6)."""
+    routes = full_routes()
+    del routes["/attestations/signing_certificates"]
+    code, evidence, _ = run(routes)
+    assert code == 0, evidence["metadata"]["api_failures"]
+    assert evidence["attestations_available"] is True
+    assert evidence["attestations"]["status"] == "read"
+    assert evidence["summary"]["container_tags_with_gitlab_attestation"] == 1
+
+
+def test_every_attestation_call_missing_is_unknown(run):
+    routes = full_routes()
+    del routes["/attestations/signing_certificates"]
+    del routes[f"/attestations/{DIGEST_HEX}"]
+    code, evidence, _ = run(routes)
+    assert code == 0, evidence["metadata"]["api_failures"]
+    assert evidence["attestations_available"] is None
+    assert evidence["attestations"]["status"] == "not_confirmed"
+    (tag,) = evidence["container_registry"]["repositories"][0]["tags"]
+    assert tag["gitlab_attestations"]["status"] == "not_found" and tag["gitlab_attestations"]["count"] is None
+    assert evidence["summary"]["container_tags_with_gitlab_attestation"] is None
+
+
+def test_attestations_read_every_page_once_per_digest(run):
+    routes = full_routes()
+    routes["/registry/repositories/3/tags"].append({"name": "latest"})
+    routes["/registry/repositories/3/tags/latest"] = {"name": "latest", "digest": f"sha256:{DIGEST_HEX}",
+                                                      "created_at": ago(2)}
+    routes[f"/attestations/{DIGEST_HEX}"] = [
+        {"id": i, "build_id": 101, "predicate_type": "https://slsa.dev/provenance/v1"} for i in range(130)]
+    code, evidence, fake = run(routes)
+    assert code == 0, evidence["metadata"]["api_failures"]
+    tags = evidence["container_registry"]["repositories"][0]["tags"]
+    assert [t["gitlab_attestations"]["count"] for t in tags] == [130, 130]
+    assert fake.count(f"/attestations/{DIGEST_HEX}") == 2  # two pages, one digest
+    assert evidence["attestations"]["digests_checked"] == 1
+    assert evidence["summary"]["container_tags_with_gitlab_attestation"] == 2
+
+
+def test_truncated_flags_are_null_when_the_list_failed(run):
+    routes = full_routes()
+    routes["/pipelines"] = (500, {"message": "boom"})
+    routes["/deployments"] = (500, {"message": "boom"})
+    code, evidence, _ = run(routes)
+    assert code == 1
+    assert evidence["summary"]["pipelines_truncated"] is None
+    assert evidence["summary"]["deployments_truncated"] is None

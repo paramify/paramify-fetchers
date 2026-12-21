@@ -40,9 +40,12 @@ schemas and the `paramify` CLI — not the internal code.
   `allow_failure` and the security report types that a job uploads or that its name holds. It records the
   deployments (up to `max_deployments`) with environment, job, pipeline and approvals, the container image tags and
   packages created in the window, and the cosign tags and GitLab attestations for each image digest.
-  `attestations_available` is `false` when GitLab has no attestations API (Ultimate 18.5 and later, behind a feature
-  flag). GitLab does not record which pipeline pushed an image tag, so the only link is a tag named after a commit
-  sha. The base image digest is not recorded, because the fetcher does not download artifacts. Counts only, no
+  Child pipelines come from a second list call with `source=parent_pipeline` and share `max_pipelines`.
+  `attestations_available` is `true` when the GitLab attestations API answers (Ultimate 18.5 and later, behind a
+  feature flag), and `null` when every call answers 404. The `container_tags_` counts are `null` when
+  `max_tag_details` left tags unread, and a tag with no creation time (a multi-arch image index) is counted in
+  `container_tags_date_unknown`. GitLab does not record which pipeline pushed an image tag, so the only link is a tag
+  named after a commit sha. The base image digest is not recorded, because the fetcher does not download artifacts. Counts only, no
   verdicts. A call that fails makes its field null and the run exits 1. Needs `read_api` and the Reporter role. Maps
   to KSI-CMT-VTD, KSI-SCR-MIT, KSI-CMT-LMC, KSI-SVC-VRI, KSI-SVC-EIS, KSI-CMT-RMV and KSI-CNA-EIS.
 - **`aws_client_vpn_endpoints` 0.1.0: Client VPN associations, authorization rules and routes.** One record per

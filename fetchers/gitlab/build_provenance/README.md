@@ -31,13 +31,17 @@ the same `project_id`, `url` and `api_token` as the other GitLab fetchers. See
 
 - `days_back` sets the window. The fetcher records the pipelines and deployments that were updated in the window
   (`updated_after`), and the image tags and packages that were created in it.
-- `max_pipelines` limits the pipelines, newest first. Each pipeline costs two calls or more: its details and its
-  job list. `summary.pipelines_truncated` is `true` when the window holds more pipelines.
+- `max_pipelines` limits the pipelines, newest first. GitLab leaves child pipelines out of the pipeline list. The
+  fetcher lists them in a second call with `source=parent_pipeline`, and the two lists share the limit. Each
+  pipeline costs two calls or more: its details and its job list. `summary.pipelines_truncated` is `true` when the
+  window holds more pipelines.
 - `max_deployments` limits the deployments, most recently updated first. `summary.deployments_truncated` is `true`
   when the window holds more.
 - `max_tag_details` limits the tag detail calls for the whole project. The tag list has no dates and no digests, so
   the fetcher must read each tag to know if it is in the window. Tags past the limit are counted in `tags_not_read`.
-  The tag list is in name order, so the limit does not keep the newest tags first.
+  The tag list is in name order, so the limit does not keep the newest tags first. A tag that was not read can be in
+  the window, so the `container_tags_` counts in the summary are `null` when `tags_not_read` is more than 0. Increase
+  `max_tag_details` to get the counts.
 
 The fetcher stops making calls 480 seconds after it starts. Then it records a `TimeBudgetExceeded` failure and
 writes the evidence that it has. It obeys `Retry-After` on a 429 answer.
@@ -67,6 +71,9 @@ Top-level keys: `metadata`, `project_id`, `window`, `settings`, `project_feature
   `approvals_status`, `approvals` and `approval_rules`.
 - `container_registry.repositories`: each repository with its tag counts, and `tags`, which lists each image tag
   created in the window with `digest`, `created_at`, `pipeline_ids_by_tag_name`, `cosign` and `gitlab_attestations`.
+  A tag with no `created_at` is counted in `tags_date_unknown` and is not in `tags`. GitLab takes the date from the
+  image config, and a multi-arch image index has no config. Docker Buildx makes an index for multi-arch images and
+  for images with provenance, so these tags usually have no date.
 - `packages.items`: each package created in the window with `name`, `version`, `package_type` and `pipelines`.
 - `summary`: counts. The evidence set instructions in `fetcher.yaml` define each one.
 
@@ -97,15 +104,22 @@ no report.
 The fetcher looks for attestations in two places. It reads no bundle or signature, and it does not verify one.
 
 1. **GitLab attestations API.** The fetcher calls `GET /projects/:id/attestations/signing_certificates` one time.
-   A 404 answer means that this GitLab has no attestations API (the tier, the version or the feature flag). Then
-   `attestations_available` is `false`. A 200 answer makes it `true`, and the fetcher calls
-   `GET /projects/:id/attestations/:subject_digest` for each image digest in the window. A 404 for one digest is
-   recorded as `not_found` with a count of 0. Any other error answer to either call is a failure. When the first
-   call fails, `attestations_available` is `null`.
+   Then it calls `GET /projects/:id/attestations/:subject_digest` for each image digest in the window. It reads
+   every page, and it makes one lookup for each digest, also when many tags have the same digest.
+   - The attestations list came in GitLab 18.5, and the signing certificates call came in 19.6. Thus a 404 from the
+     signing certificates call alone does not prove that the API is missing.
+   - When one of the calls answers 200, `attestations_available` is `true`. A 404 for one digest is then recorded
+     as `not_found` with a count of 0.
+   - When every call answers 404, the fetcher cannot tell if the API is missing (the tier, the version or the
+     feature flag) or if no digest has attestations. Then `attestations_available` is `null`,
+     `attestations.status` is `not_confirmed`, and each count is `null`.
+   - Any other error answer is a failure. When a digest lookup fails, `container_tags_with_gitlab_attestation` is
+     `null`.
 2. **cosign tags.** cosign keeps a signature, an attestation or an SBOM for an image as a tag named
    `sha256-<digest>.sig`, `.att` or `.sbom` in the same repository. The fetcher finds these tags in the tag list. It
    does not read their details. `cosign` on each image tag lists the kinds found for its digest. cosign can also keep
-   these as OCI referrers, which have no tag. The fetcher cannot see referrers.
+   these as OCI referrers, which have no tag, and cosign 3 does this by default. The fetcher cannot see referrers.
+   Thus a cosign count of 0 does not prove that an image is unsigned.
 
 The GitLab Runner can write SLSA provenance (`artifacts-metadata.json`) into the job artifacts. The fetcher does not
 download artifacts, so it does not read this file.
@@ -114,8 +128,9 @@ download artifacts, so it does not read this file.
 
 - **Base image digest.** GitLab keeps the base image digest only inside the job artifacts (for example, the container
   scanning report) and inside the image manifest. The fetcher does not download either, so it does not record it.
-- **Trigger (bridge) jobs.** The job list does not include them. Their downstream pipelines are in `pipelines` with
-  the source `parent_pipeline` or `pipeline`.
+- **Trigger (bridge) jobs.** The job list does not include them. A child pipeline is in `pipelines` with the source
+  `parent_pipeline`, from the second pipeline list call. A multi-project downstream pipeline runs in a different
+  project, so this run does not record it. Run the fetcher on that project too.
 - **Package files.** The fetcher does not read package files, so it does not look up attestations for packages.
 - **Text and secrets.** The fetcher keeps no job log, CI/CD variable, approval comment or token.
 
@@ -124,6 +139,7 @@ download artifacts, so it does not read this file.
 A call that fails is recorded in `metadata.api_failures` as `{operation, type, message}`, and the run exits 1. The
 fields that the call fills are `null`. An empty list means that GitLab has none.
 
+- `summary.pipelines_truncated` and `summary.deployments_truncated` are `null` when the list could not be read.
 - `container_registry.status` and `packages.status` are `disabled` when the project has the feature off. Then the
   list is empty, and the fetcher makes no call. When the feature is on, a 403 is a failure. GitLab can also answer
   403 when the instance has the registry off, and the project settings do not show this.

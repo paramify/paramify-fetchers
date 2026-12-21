@@ -208,11 +208,20 @@ def job_record(job: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def collect_pipelines(gl: GitLab, since: str, settings: Settings) -> Tuple[Optional[List[Dict[str, Any]]], bool]:
-    listed, more = gl.pages("list pipelines", "/pipelines", {"updated_after": since, "order_by": "id", "sort": "desc"},
-                            limit=settings.max_pipelines)
-    if listed is None:
-        return None, False
+def collect_pipelines(gl: GitLab, since: str,
+                      settings: Settings) -> Tuple[Optional[List[Dict[str, Any]]], Optional[bool]]:
+    """GitLab leaves child pipelines out of the list unless source=parent_pipeline is sent, so the fetcher lists them
+    in a second call. The two lists share max_pipelines, newest first."""
+    params = {"updated_after": since, "order_by": "id", "sort": "desc"}
+    listed, more = gl.pages("list pipelines", "/pipelines", params, limit=settings.max_pipelines)
+    children, children_more = gl.pages("list child pipelines", "/pipelines", {**params, "source": "parent_pipeline"},
+                                       limit=settings.max_pipelines)
+    if listed is None or children is None:
+        return None, None
+    joined = sorted({p.get("id"): p for p in listed + children}.values(), key=lambda p: p.get("id") or 0,
+                    reverse=True)
+    more = more or children_more or len(joined) > settings.max_pipelines
+    listed = joined[:settings.max_pipelines]
     records = []
     for p in listed:
         pid = p.get("id")
@@ -272,13 +281,14 @@ def read_approvals(gl: GitLab, deployment: Dict[str, Any], settings: Settings) -
     }
 
 
-def collect_deployments(gl: GitLab, since: str, settings: Settings) -> Tuple[Optional[List[Dict[str, Any]]], bool]:
+def collect_deployments(gl: GitLab, since: str,
+                        settings: Settings) -> Tuple[Optional[List[Dict[str, Any]]], Optional[bool]]:
     # GitLab answers 400 when updated_after is sent without order_by=updated_at.
     listed, more = gl.pages("list deployments", "/deployments",
                             {"updated_after": since, "order_by": "updated_at", "sort": "desc"},
                             limit=settings.max_deployments)
     if listed is None:
-        return None, False
+        return None, None
     records = []
     for d in listed:
         job = d.get("deployable") if isinstance(d.get("deployable"), dict) else None
@@ -323,8 +333,8 @@ def collect_registry(gl: GitLab, project: Optional[Dict[str, Any]], start: datet
         record: Dict[str, Any] = {
             "id": rid, "name": repo.get("name"), "path": repo.get("path"), "location": repo.get("location"),
             "created_at": repo.get("created_at"), "tags_status": "read" if tags is not None else "failed",
-            "tags_listed": None, "tags_before_window": None, "tags_not_read": None, "tags_detail_failed": None,
-            "cosign_tags": None, "tags": None,
+            "tags_listed": None, "tags_before_window": None, "tags_date_unknown": None, "tags_not_read": None,
+            "tags_detail_failed": None, "cosign_tags": None, "tags": None,
         }
         if tags is None:
             records.append(record)
@@ -337,14 +347,18 @@ def collect_registry(gl: GitLab, project: Optional[Dict[str, Any]], start: datet
                 cosign.setdefault(f"sha256:{match.group(1)}", []).append(match.group(2))
             else:
                 images.append(t)
-        in_window, before, failed = [], 0, 0
+        in_window, before, undated, failed = [], 0, 0, 0
         for t in images[:budget]:
             detail = gl.get("get container tag", f"/registry/repositories/{rid}/tags/{quote(t.get('name') or '', safe='')}")
             if detail is None:
                 failed += 1
                 continue
+            # A multi-arch image index has no config, so GitLab gives its tag no created_at: counted apart.
             created = parse_datetime(detail.get("created_at"))
-            if created is not None and created < start:
+            if created is None:
+                undated += 1
+                continue
+            if created < start:
                 before += 1
                 continue
             name, digest = detail.get("name"), detail.get("digest")
@@ -359,7 +373,8 @@ def collect_registry(gl: GitLab, project: Optional[Dict[str, Any]], start: datet
         not_read = max(0, len(images) - budget)
         budget = max(0, budget - len(images))
         record.update({
-            "tags_listed": len(images), "tags_before_window": before, "tags_not_read": not_read,
+            "tags_listed": len(images), "tags_before_window": before, "tags_date_unknown": undated,
+            "tags_not_read": not_read,
             "tags_detail_failed": failed, "cosign_tags": sum(len(v) for v in cosign.values()), "tags": in_window,
         })
         records.append(record)
@@ -394,46 +409,76 @@ def collect_packages(gl: GitLab, project: Optional[Dict[str, Any]], start: datet
     return {"status": "read", "items": items}
 
 
+def list_attestations(gl: GitLab, hex_digest: str) -> Tuple[str, Optional[List[Dict[str, Any]]]]:
+    """(status, attestations) for one digest: read, not_found (404) or failed. Every page is read."""
+    path = f"/attestations/{hex_digest}"
+    items: List[Dict[str, Any]] = []
+    page = 1
+    while page <= MAX_PAGES:
+        code, body, headers = gl.request("list attestations", path, {"per_page": PER_PAGE, "page": page},
+                                         allow=(404,))
+        if code == 404:
+            if page == 1:
+                return "not_found", []
+            gl.fail("list attestations", "NotFound", f"project{path}: page {page} answered 404")
+            return "failed", None
+        if not isinstance(body, list):
+            if body is not None:
+                gl.fail("list attestations", "TypeError", f"project{path}: expected a list")
+            return "failed", None
+        items.extend(a for a in body if isinstance(a, dict))
+        next_page = headers.get("X-Next-Page") or headers.get("x-next-page")
+        if not next_page:
+            return "read", items
+        page = int(next_page)
+    gl.fail("list attestations", "PageLimitExceeded", f"project{path}: more than {MAX_PAGES} pages")
+    return "failed", None
+
+
 def collect_attestations(gl: GitLab, registry: Dict[str, Any], settings: Settings,
                          job_to_pipeline: Dict[Any, Any]) -> Dict[str, Any]:
-    """GitLab's attestations API (Ultimate, experiment, behind a feature flag). The signing certificates call decides
-    whether the API answers at all: 404 means this instance, tier or version does not have it."""
+    """GitLab's attestations API (Ultimate, experiment, behind a feature flag). The attestations list came in 18.5 and
+    the signing certificates call in 19.6, so a 404 from the certificates call alone does not prove that the API is
+    missing. The fetcher then asks for each digest too. The API is available when one call answers 200, and unknown
+    (not_confirmed) when every call answers 404."""
     if not settings.collect_attestations:
         return {"status": "not_collected", "api_available": None, "digests_checked": None}
     status, _, _ = gl.request("probe attestations API", "/attestations/signing_certificates",
                               {"per_page": 1}, allow=(404,))
-    if status == 404:
-        return {"status": "not_available", "api_available": False, "digests_checked": 0}
-    if status != 200:
+    if status not in (200, 404):
         return {"status": "failed", "api_available": None, "digests_checked": None}
-    checked = 0
+    available = status == 200
+    results: Dict[str, Dict[str, Any]] = {}  # one call for each digest, shared by every tag of that digest
+    tagged = []
     for repo in registry.get("repositories") or []:
         for tag in repo.get("tags") or []:
             digest = tag.get("digest") or ""
             if not digest.startswith("sha256:"):
                 tag["gitlab_attestations"] = None
                 continue
-            checked += 1
-            code, body, _ = gl.request("list attestations", f"/attestations/{digest.split(':', 1)[1]}", allow=(404,))
-            if code == 404:
-                tag["gitlab_attestations"] = {"status": "not_found", "count": 0, "predicate_types": [],
-                                              "job_ids": [], "pipeline_ids": []}
-            elif not isinstance(body, list):
-                if body is not None:
-                    gl.fail("list attestations", "TypeError", f"{digest}: expected a list")
-                tag["gitlab_attestations"] = {"status": "failed", "count": None, "predicate_types": None,
-                                              "job_ids": None, "pipeline_ids": None}
-            else:
-                jobs = sorted({a.get("build_id") for a in body if isinstance(a, dict) and a.get("build_id")})
-                tag["gitlab_attestations"] = {
-                    "status": "read",
-                    "count": len(body),
-                    "predicate_types": sorted({a.get("predicate_type") for a in body
-                                               if isinstance(a, dict) and a.get("predicate_type")}),
+            if digest not in results:
+                found, body = list_attestations(gl, digest.split(":", 1)[1])
+                available = available or found == "read"
+                jobs = None if body is None else sorted({a.get("build_id") for a in body if a.get("build_id")})
+                results[digest] = {
+                    "status": found,
+                    "count": None if body is None else len(body),
+                    "predicate_types": None if body is None else sorted(
+                        {a.get("predicate_type") for a in body if a.get("predicate_type")}),
                     "job_ids": jobs,
-                    "pipeline_ids": sorted({job_to_pipeline[j] for j in jobs if j in job_to_pipeline}),
+                    "pipeline_ids": None if jobs is None else sorted(
+                        {job_to_pipeline[j] for j in jobs if j in job_to_pipeline}),
                 }
-    return {"status": "read", "api_available": True, "digests_checked": checked}
+            tagged.append((tag, digest))
+    if not available:
+        # Every call answered 404: this GitLab may have no attestations API, so a 404 does not mean "none".
+        for result in results.values():
+            if result["status"] == "not_found":
+                result.update(count=None, predicate_types=None, job_ids=None, pipeline_ids=None)
+    for tag, digest in tagged:
+        tag["gitlab_attestations"] = dict(results[digest])
+    return {"status": "read" if available else "not_confirmed", "api_available": True if available else None,
+            "digests_checked": len(results)}
 
 
 def count(values: List[Any]) -> Dict[str, int]:
@@ -450,7 +495,8 @@ def summarize(pipelines, pipelines_more, deployments, deployments_more, registry
     repos = registry["repositories"]
     # A tag whose detail call failed may be in the window, so the tag counts are null then.
     lists_known = repos is not None and all(r["tags"] is not None for r in repos)
-    tags_known = lists_known and all(r["tags_detail_failed"] == 0 for r in repos)
+    # A tag past max_tag_details is not read either, and the tag list is in name order, so it may be new.
+    tags_known = lists_known and all(r["tags_detail_failed"] == 0 and r["tags_not_read"] == 0 for r in repos)
     tags = [t for r in repos or [] for t in r["tags"] or []]
     items = packages["items"]
     approval_states = ("read", "not_returned", "failed", "not_collected")
@@ -481,8 +527,11 @@ def summarize(pipelines, pipelines_more, deployments, deployments_more, registry
         if tags_known else None,
         "container_tags_with_cosign_attestation": sum(1 for t in tags if "att" in t["cosign"]) if tags_known else None,
         "container_tags_with_cosign_signature": sum(1 for t in tags if "sig" in t["cosign"]) if tags_known else None,
-        "container_tags_with_gitlab_attestation": None if not tags_known or attestations["status"] != "read" else
-        sum(1 for t in tags if (t.get("gitlab_attestations") or {}).get("count")),
+        "container_tags_date_unknown": sum(r["tags_date_unknown"] for r in repos) if tags_known else None,
+        "container_tags_with_gitlab_attestation": sum(1 for t in tags if (t.get("gitlab_attestations") or {})
+                                                      .get("count"))
+        if tags_known and attestations["status"] == "read" and not any(
+            (t.get("gitlab_attestations") or {}).get("status") == "failed" for t in tags) else None,
         "package_registry_status": packages["status"],
         "packages_in_window": None if items is None else len(items),
         "packages_with_pipeline": None if items is None else sum(1 for p in items if p["pipelines"]),
