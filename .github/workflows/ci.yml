@@ -177,9 +177,11 @@ jobs:
       # apart, from the latest run on main:
       #   gh run download <run-id> -p 'test-durations-*' -D /tmp/durations
       #   python tools/merge_shard_durations.py /tmp/durations/*/*.json > tests/shard_durations.json
+      # --durations: the slowest tests of the shard, at the end of the log, for
+      # the next time a shard runs long.
       - name: pytest
         run: >-
-          pytest -q -n auto
+          pytest -q -n auto --durations=20
           --ignore-glob='tests/test_tui_*.py'
           --ignore=tests/test_manifest_autosave.py --ignore=tests/test_target_editor.py
           ${{ matrix.pytest-args }}
