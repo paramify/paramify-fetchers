@@ -387,10 +387,10 @@ jobs:
         run: python tools/cli_goldens.py
 
   tui:
-    name: tui (textual ${{ matrix.textual }}, py ${{ matrix.python-version }}, ${{ matrix.shard }}/${{ github.event_name == 'pull_request' && 4 || 3 }})
+    name: tui (textual ${{ matrix.textual }}, py ${{ matrix.python-version }}, ${{ matrix.shard }}/${{ github.event_name == 'TEMP-main-layout' && 4 || 3 }})
     runs-on: ubuntu-24.04-arm
     env:
-      SHARDS: ${{ github.event_name == 'pull_request' && 4 || 3 }}
+      SHARDS: ${{ github.event_name == 'TEMP-main-layout' && 4 || 3 }}
     # A wedged app or pty would otherwise hold the runner for the 6h default.
     timeout-minutes: 15
     strategy:
@@ -408,7 +408,7 @@ jobs:
         # for 4 cores, and whole the suite set the wall time of the workflow.
         # Four on a pull request; three on main, whose test rows need the slots.
         textual: [lowest, latest]
-        shard: ${{ fromJSON(github.event_name == 'pull_request' && '[1, 2, 3, 4]' || '[1, 2, 3]') }}
+        shard: ${{ fromJSON(github.event_name == 'TEMP-main-layout' && '[1, 2, 3, 4]' || '[1, 2, 3]') }}
         include:
           - textual: lowest
             python-version: "3.11"
