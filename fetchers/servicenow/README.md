@@ -86,6 +86,16 @@ If an endpoint uses a different service account, add a second
 |---|---|---|
 | `last_run` | No | Watermark timestamp in `YYYY-MM-DD HH:MM:SS` format, sent as `sysparm_last_run`. When set, the API returns only cases modified since that time. Omit for a full pull. |
 
+The fetcher makes one request, with `limit=100`. When 100 or more cases come
+back, the list may be cut off, so the run fails and writes no evidence. Then do
+one of these:
+
+- Set `last_run` to a more recent time, so that fewer than 100 cases come back.
+  Cases last modified before that time are then not in the evidence.
+- If your endpoint pages with `limit` and `offset`, use a
+  `servicenow_scripted_rest` target named `cases` with `page_size` and
+  `records_path`. It uses the same evidence set.
+
 ### `servicenow_changes`
 
 | Variable | Required | Description |
@@ -167,6 +177,8 @@ file when:
 | A 200 response that is not JSON, for example a login or hibernation page | `bad_config` |
 | A 200 response with `result.status` other than `success` | none |
 | `servicenow_scripted_rest` only: no target `name`, or `page_size` and `records_path` not set together | `bad_config` |
+| `servicenow_cases` only: 100 or more cases came back, so the list may be cut off | `partial_failure` |
+| `servicenow_cases` only: the response holds no list, so the cases cannot be counted | `bad_config` |
 | The evidence file cannot be written | `internal_error` |
 
 `servicenow_change_attachments` lists the attachments, following `result.hasMore` with

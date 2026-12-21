@@ -604,7 +604,6 @@ class FakeAdoSession:
 def ado(fakes, monkeypatch, tmp_path):
     session = FakeAdoSession()
     monkeypatch.setattr("requests.Session", lambda: session)
-    monkeypatch.setattr(devops_rest, "REPO_ROOT", tmp_path / "repo")
     monkeypatch.setattr(devops_rest.time, "sleep", lambda s: None)
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("AZURE_DEVOPS_ORG_URL", f"https://dev.azure.com/{ORG}")

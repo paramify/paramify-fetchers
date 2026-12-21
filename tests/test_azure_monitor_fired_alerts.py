@@ -556,7 +556,6 @@ def arm(monkeypatch, tmp_path):
         return session
 
     monkeypatch.setattr(azure_rest, "pinned_credential", lambda sub: _Cred())
-    monkeypatch.setattr(azure_rest, "REPO_ROOT", tmp_path / "repo")
     monkeypatch.setattr(fa, "provider_registration_status", lambda collector, sub, cred, ns: azure_common.REGISTERED)
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("AZURE_SUBSCRIPTION_ID", "s1")
