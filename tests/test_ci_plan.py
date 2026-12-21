@@ -7,6 +7,7 @@ direction: anything that is not plainly fetcher work runs everything.
 
 from __future__ import annotations
 
+import ast
 import importlib.util
 import re
 from pathlib import Path
@@ -138,3 +139,33 @@ def test_release_branch_turns_on_release_check():
 def test_other_branches_skip_release_check(head_ref):
     assert ci_plan.plan("pull_request", FETCHER_PR, head_ref)["release"] == "false"
     assert ci_plan.plan("push", None, head_ref)["release"] == "false"
+
+
+def _needs_azure_sdk(path) -> bool:
+    """True if the module imports, importorskips or find_specs an azure or msgraph package."""
+    sdk = ("azure", "msgraph")
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Import) and any(a.name.split(".")[0] in sdk for a in node.names):
+            return True
+        if isinstance(node, ast.ImportFrom) and node.module and node.level == 0 and node.module.split(".")[0] in sdk:
+            return True
+        if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                and node.func.attr in ("importorskip", "find_spec", "import_module")
+                and node.args and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str)
+                and node.args[0].value.split(".")[0] in sdk):
+            return True
+    return False
+
+
+def test_every_module_that_needs_the_azure_sdk_runs_in_the_sdk_job():
+    """The test job has no azure extra, so such a module skips there; the sdk job's list is the only place it runs.
+
+    Six modules were once in no list: 25 tests that skipped in `test` and ran nowhere.
+    """
+    workflow = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text()
+    azure_step = workflow.split("- name: pytest (azure SDK surface and read boundaries)")[1].split("- name: assert the oci extra")[0]
+    listed = set(re.findall(r"tests/test_\w+\.py", azure_step))
+    needing = {p.relative_to(REPO_ROOT).as_posix() for p in REPO_ROOT.glob("tests/test_*.py")
+               if not p.name.startswith("test_oci_") and _needs_azure_sdk(p)}
+    assert needing, "the check found no module that needs the azure SDK"
+    assert sorted(needing - listed) == []

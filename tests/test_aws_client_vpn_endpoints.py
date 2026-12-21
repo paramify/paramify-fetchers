@@ -27,10 +27,10 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FETCHER = REPO_ROOT / "fetchers" / "aws" / "client_vpn_endpoints" / "fetcher.sh"
 
-pytestmark = pytest.mark.skipif(
+pytestmark = [pytest.mark.shell_only, pytest.mark.skipif(
     not (shutil.which("bash") and shutil.which("jq") and importlib.util.find_spec("jmespath")),
     reason="requires bash, jq and jmespath (jmespath ships with boto3)",
-)
+)]
 
 # Applies --query with jmespath, so the query is exercised rather than bypassed.
 # Runs under the interpreter running pytest, which is where jmespath is installed.
