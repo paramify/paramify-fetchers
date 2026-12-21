@@ -72,7 +72,8 @@ fi
 #                 also terminates TLS.
 #   listeners, all_tls_policies, plaintext_listeners_not_redirecting are
 #                 appended after ssl_policy. null when the call failed.
-#                 Plaintext is HTTP, TCP, UDP and TCP_UDP; QUIC and TCP_QUIC carry TLS 1.3.
+#                 Plaintext is HTTP, TCP, UDP, TCP_UDP and TCP_QUIC (its TCP half is
+#                 pass-through TCP). QUIC is left out: it has TLS 1.3 built in.
 #   Each listener also has certificate_arn (the listener's default
 #                 certificate; describe-listeners returns only the default one,
 #                 null when the listener has none) and default_actions (the
@@ -113,7 +114,7 @@ jq --slurpfile stream "$_LISTENERS_JSON" '
         all_tls_policies: (if .listeners == null then null else
             [tls_listeners[].SslPolicy | select(. != null)] | unique end),
         plaintext_listeners_not_redirecting: (if .listeners == null then null else
-            [.listeners[] | select(.Protocol | IN("HTTP", "TCP", "UDP", "TCP_UDP"))
+            [.listeners[] | select(.Protocol | IN("HTTP", "TCP", "UDP", "TCP_UDP", "TCP_QUIC"))
               | select(.Action != "redirect" or .RedirectProto != "HTTPS") | .Port] end)
       }];
       details("application") as $alb | details("network") as $nlb
