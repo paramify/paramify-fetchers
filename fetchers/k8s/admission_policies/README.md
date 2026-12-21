@@ -6,6 +6,9 @@ Pod Security Admission labels:
 - Native ValidatingAdmissionPolicy and ValidatingAdmissionPolicyBinding (`admissionregistration.k8s.io`, v1, else
   v1beta1).
 - Kyverno ClusterPolicy, Policy and PolicyException (`kyverno.io`).
+- Kyverno CEL policies (`policies.kyverno.io`): ValidatingPolicy, NamespacedValidatingPolicy, ImageValidatingPolicy,
+  NamespacedImageValidatingPolicy and PolicyException. Kyverno deprecates ClusterPolicy and Policy in favor of these
+  types.
 - OPA Gatekeeper ConstraintTemplates (`templates.gatekeeper.sh`) and every constraint of each kind that they create
   (`constraints.gatekeeper.sh`).
 - The `pod-security.kubernetes.io/enforce`, `audit` and `warn` labels, and their versions, on each namespace.
@@ -22,6 +25,10 @@ AWS IAM: `eks:ListClusters` and `eks:DescribeCluster`.
 Kubernetes RBAC: give the identity this ClusterRole. It allows `list` on the policy objects and namespaces, and
 `get` on the API discovery URLs. The fetcher does not read Secrets or ConfigMaps, and it makes no write call.
 
+The fetcher does not copy Kyverno `generate` or `mutate` rules, because they can hold a Secret or an environment
+value. For those rules, the evidence has only the name and type. The fetcher also removes `context` entries from the
+raw `validate` and `verifyImages` rules, because an API call there can have request headers.
+
 ```yaml
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
@@ -32,6 +39,10 @@ rules:
   verbs: [list]
 - apiGroups: [kyverno.io]
   resources: [clusterpolicies, policies, policyexceptions]
+  verbs: [list]
+- apiGroups: [policies.kyverno.io]
+  resources: [validatingpolicies, namespacedvalidatingpolicies, imagevalidatingpolicies,
+              namespacedimagevalidatingpolicies, policyexceptions]
   verbs: [list]
 - apiGroups: [templates.gatekeeper.sh]
   resources: [constrainttemplates]
@@ -56,6 +67,11 @@ the cluster does not serve.
 The fetcher uses API discovery to find each engine. When the cluster does not serve the API of an engine, the engine
 block has `installed: false`, empty lists and counts of 0. That is a normal result, and the run does not fail.
 
+The Kyverno block has two flags. `installed` tells if the cluster serves ClusterPolicy (`kyverno.io`).
+`cel_policies_served` tells if the cluster serves ValidatingPolicy or ImageValidatingPolicy (`policies.kyverno.io`).
+The fetcher reads each CEL kind at the version that the server prefers. A kind that the server does not serve (for
+example, the namespaced kinds on an older Kyverno) gives an empty list.
+
 When a read fails (for example, RBAC does not allow the list), the field that the read fills is `null`, the failure is
 in `metadata.api_failures`, and the run exits non-zero. The other reads continue, and the evidence file is written.
 
@@ -67,25 +83,35 @@ in `metadata.api_failures`, and the run exits non-zero. The other reads continue
 | A list failed | that list and its count `null`, run fails |
 | One Gatekeeper constraint kind failed | `constraints: null`, run fails |
 
-A cluster that the fetcher cannot reach is named in `summary.clusters_unreadable`. Its data is not in the counts.
+A cluster that the fetcher cannot reach is named in `summary.clusters_unreadable`. A cluster whose API responses the
+fetcher cannot process is also named there, and the run fails. Its data is not in the counts.
+
+When no cluster was read because of a failure (for example, `eks:ListClusters` was denied), every summary count is
+`null`, not 0.
 
 ## Allowed registries are best effort
 
-Each ValidatingAdmissionPolicy, Kyverno policy and Gatekeeper constraint has an `allowed_registries` list. The list
-is **best effort**. The fetcher copies registry strings from the policy as the policy writes them. It does not
+Each ValidatingAdmissionPolicy, Kyverno policy, Kyverno ValidatingPolicy and Gatekeeper constraint has an
+`allowed_registries` list. The list is **best effort**. An empty list does not prove that the policy allows all
+registries. A registry in the list is copied from the policy text, and the fetcher does not prove that the policy
+allows it. The fetcher copies registry strings from the policy as the policy writes them. It does not
 normalize them to host names. It finds them in these places:
 
-- Kyverno `validate` rules: the `image` values in `pattern`, `anyPattern` and `foreach`, split at `|`. Negations
-  (`!…`) and values that name no registry (such as `*:*`) are left out. Also the values of conditions on an image or
-  registry variable with a `NotIn`-style operator (`AnyNotIn`, `AllNotIn`, `NotIn`, `NotEquals`).
-- Kyverno `validate.cel` and ValidatingAdmissionPolicy CEL expressions that mention `image`: the argument of
-  `startsWith` or `matches` that is not negated, string lists used with `in`, `exists` or `all`, and the string
-  literals of a variable that such an expression uses.
+- Kyverno `validate` rules: the values of `image` and `=(image)` keys in `pattern`, `anyPattern` and `foreach`, split
+  at `|` (OR) and `&` (AND). Negations (`!…`) and values that name no registry (such as `*:*`) are left out. A
+  conditional `(image)` or global `<(image)` anchor selects the images that the rest of the pattern checks. It does
+  not allow or block a registry, so its value is in `image_patterns` only. Also the values of conditions on an image
+  or registry variable with a `NotIn`-style operator (`AnyNotIn`, `AllNotIn`, `NotIn`, `NotEquals`).
+- Kyverno `validate.cel`, Kyverno ValidatingPolicy and ValidatingAdmissionPolicy CEL expressions that mention
+  `image`: the argument of `startsWith`, string lists used with `in`, `exists` or `all`, and the string literals of a
+  variable that such an expression uses. A `matches` pattern counts only when it starts with a host name and has a
+  `/`. An expression with a negated call or group (`!…`, but not `!=`) gives no registries, because its literals can
+  name the registries that it blocks.
 - Gatekeeper constraint parameters whose key mentions repos, registries or images (for example, `repos` of
   `K8sAllowedRepos`). A constraint whose kind mentions disallow, block or deny gives no allowed registries.
 
-`verifyImages` rules check image signatures. They do not block other registries, so their `image_references` are not
-copied to `allowed_registries`.
+`verifyImages` rules and ImageValidatingPolicies check image signatures. They do not block other registries, so their
+image references are not copied to `allowed_registries`.
 
 The fetcher does not read params resources or ConfigMaps. When a policy gets its registries from `paramKind` or
 `paramRef`, the list is empty. Each record keeps its source (the raw Kyverno rule, the CEL expressions and variables,
@@ -104,10 +130,11 @@ its own default:
 
 ## Limits
 
-- Kyverno 1.14 and later also have CEL policy types in `policies.kyverno.io`. The fetcher does not read them.
+- The fetcher does not read Kyverno MutatingPolicy, GeneratingPolicy or DeletingPolicy.
 - ValidatingAdmissionPolicy v1alpha1 is not read.
-- `gatekeeper_total_violations` uses `status.totalViolations` from the last Gatekeeper audit. A constraint with no
-  audit status adds 0.
+- `gatekeeper_total_violations` uses `status.totalViolations` from the last Gatekeeper audit. The audit writes this
+  value also when it is 0. A constraint without it was not audited, so the total is `null`, and
+  `constraints_not_audited` counts these constraints.
 
 ## Run it
 

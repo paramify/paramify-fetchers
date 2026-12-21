@@ -172,6 +172,49 @@ collect_kyverno() {
     esac
 }
 
+# kyv_cel_list <cluster> <resource> <out-file> -- one kind of policies.kyverno.io,
+# at the version that the server prefers. [] when the server does not serve the
+# kind. Returns the version_serving code; KCEL_LAST_VERSION holds the version.
+kyv_cel_list() {
+    local cluster="$1" resource="$2" out="$3" g=policies.kyverno.io rc
+    KCEL_LAST_VERSION="$(version_serving "$g" "$resource")"; rc=$?
+    case $rc in
+        0) read_list "$cluster" "list $g/$KCEL_LAST_VERSION $resource" \
+               "/apis/$g/$KCEL_LAST_VERSION/$resource" "$out" ;;
+        1) record_read_failure "$cluster" "discover $g $resource" ;;
+        2) echo '[]' > "$out" ;;
+    esac
+    return $rc
+}
+
+# Kyverno's CEL policy types (policies.kyverno.io): ValidatingPolicy and
+# ImageValidatingPolicy, their namespaced kinds, and the PolicyExceptions for
+# them. Kyverno deprecates ClusterPolicy and Policy in favor of these types.
+collect_kyverno_cel() {
+    local cluster="$1" g=policies.kyverno.io rc vp ivp f
+    KCEL_SERVED=null KCEL_VERSION=""
+    for f in vpol nvpol ivpol nivpol exc; do echo null > "$_C/kcel_$f.json"; done
+    discover_group "$g"; rc=$?
+    case $rc in
+        1) record_read_failure "$cluster" "discover $g"; return ;;
+        2) KCEL_SERVED=false
+           for f in vpol nvpol ivpol nivpol exc; do echo '[]' > "$_C/kcel_$f.json"; done
+           return ;;
+    esac
+    kyv_cel_list "$cluster" validatingpolicies "$_C/kcel_vpol.json"; vp=$?
+    [ $vp -eq 0 ] && KCEL_VERSION="$g/$KCEL_LAST_VERSION"
+    kyv_cel_list "$cluster" imagevalidatingpolicies "$_C/kcel_ivpol.json"; ivp=$?
+    [ $ivp -eq 0 ] && [ -z "$KCEL_VERSION" ] && KCEL_VERSION="$g/$KCEL_LAST_VERSION"
+    kyv_cel_list "$cluster" namespacedvalidatingpolicies "$_C/kcel_nvpol.json"
+    kyv_cel_list "$cluster" namespacedimagevalidatingpolicies "$_C/kcel_nivpol.json"
+    kyv_cel_list "$cluster" policyexceptions "$_C/kcel_exc.json"
+    if [ $vp -eq 0 ] || [ $ivp -eq 0 ]; then
+        KCEL_SERVED=true
+    elif [ $vp -eq 2 ] && [ $ivp -eq 2 ]; then
+        KCEL_SERVED=false
+    fi
+}
+
 collect_gatekeeper() {
     local cluster="$1" g=templates.gatekeeper.sh cg=constraints.gatekeeper.sh ver cver rc plural kind failed=false
     GK_INSTALLED=null GK_VERSION=""
@@ -228,23 +271,52 @@ collect_namespaces() {
 # One cluster's result. Registry extraction is best-effort; each record keeps
 # the raw rule, expression or parameters it came from.
 read -r -d '' CLUSTER_JQ <<'JQ'
-def registry_like: type == "string" and (test("\\s") | not) and (test("/") or (split(":")[0] | test("\\.")));
+def registry_like:
+  type == "string" and length > 0 and (test("\\s") | not) and (test("/") or (split(":")[0] | test("\\.")));
 def lits: [scan("['\"]([^'\"]*)['\"]") | .[0] | select(length > 0)];
-# Allowed registry literals in a CEL expression that mentions image: the
-# argument of startsWith/matches (not negated), and string lists used with in,
-# exists or all.
+# CEL text without its string literals: a "!" in a literal is not an operator.
+def cel_code: gsub("'(\\\\.|[^'\\\\])*'|\"(\\\\.|[^\"\\\\])*\""; "");
+# A negated call or group ("!" that is not part of "!="). Its literals can name
+# what is blocked, so the expression gives no allowed registries.
+def cel_negated: cel_code | test("!(?!=)");
+# A matches() pattern names a registry only when it starts with a host name
+# and has a "/" (".+:.+" checks a tag, not a registry).
+def host_pattern: sub("^\\^"; "") | gsub("\\\\"; "") | test("^[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+(:[0-9]+)?/");
+# Allowed registry literals in a CEL expression that mentions image and has no
+# negation: the argument of startsWith, a host pattern in matches, and string
+# lists used with in, exists or all.
 def cel_registries:
-  if test("image"; "i") | not then [] else
-    [ scan("(!?)[\\w.\\[\\]()]*\\.(?:startsWith|matches)\\(\\s*['\"]([^'\"]+)['\"]") | select((.[0] // "") == "") | .[1] ]
+  if (test("image"; "i") | not) or cel_negated then [] else
+    [ scan("\\.startsWith\\(\\s*['\"]([^'\"]+)['\"]") | .[0] ]
+    + [ scan("\\.matches\\(\\s*['\"]([^'\"]+)['\"]") | .[0] | select(host_pattern) ]
     + [ scan("\\bin\\s*(\\[[^\\]]*\\])") | .[0] | lits[] ]
     + [ scan("(\\[[^\\]]*\\])\\s*\\.\\s*(?:exists|all)\\(") | .[0] | lits[] ]
   end;
-def strip_anchor: sub("^[=X^+<]\\("; "") | sub("\\)$"; "");
-def split_alts: split("|") | map(gsub("^\\s+|\\s+$"; "")) | map(select(length > 0));
-# Kyverno validate block: every image pattern, as written.
+# The allowed registries of a ValidatingAdmissionPolicy or a Kyverno
+# ValidatingPolicy: from its expressions, and from the literals of a variable
+# that a non-negated image expression uses.
+def cel_spec_registries:
+  ([.spec.validations[]?.expression, .spec.variables[]?.expression] | map(strings)) as $exprs
+  | ([$exprs[] | select(test("image"; "i") and (cel_negated | not))]) as $image_exprs
+  | ([$exprs[] | cel_registries[]]
+     + [.spec.variables[]? | select(.name as $n | any($image_exprs[]; contains("variables." + $n)))
+        | .expression | strings | lits[]])
+    | map(select(registry_like)) | unique;
+# Kyverno pattern operators: "|" is OR and "&" is AND. Each part is one pattern.
+def split_alts: [splits("[|&]")] | map(gsub("^\\s+|\\s+$"; "")) | map(select(length > 0));
+# Kyverno validate block: every image pattern, as written, under any anchor.
 def kyv_image_patterns:
-  [ paths(type == "string") as $p | select(($p[-1] | type) == "string" and ($p[-1] | strip_anchor) == "image")
+  [ paths(type == "string") as $p
+    | select(($p[-1] | type) == "string" and ($p[-1] | test("^([=X^+<]?\\()?image\\)?$")))
     | getpath($p) ];
+# The image patterns that an image must match: a plain image key or an equality
+# anchor =(image). A conditional (image) or global <(image) anchor only selects
+# the images that the rest of the pattern checks, so it allows nothing.
+def kyv_allow_patterns:
+  [ paths(type == "string") as $p | select(($p[-1] | type) == "string" and ($p[-1] | IN("image", "=(image)")))
+    | getpath($p) ];
+# A Kyverno context entry can make an API call with request headers.
+def no_context: walk(if type == "object" and (.context | type) == "array" then del(.context) else . end);
 # Kyverno conditions on an image or registry variable; NotIn-style operators
 # list what is allowed.
 def kyv_conditions:
@@ -256,6 +328,7 @@ def kyv_rule:
   (if .validate then "validate" elif .mutate then "mutate" elif .generate then "generate"
    elif .verifyImages then "verifyImages" else null end) as $type
   | (if $type == "validate" then (.validate | kyv_image_patterns) else [] end) as $pats
+  | (if $type == "validate" then (.validate | kyv_allow_patterns) else [] end) as $allow
   | (if $type == "validate" then (.validate | kyv_conditions) else [] end) as $conds
   | (if $type == "validate" then [.validate.cel.expressions[]?.expression | strings | cel_registries[]] else [] end) as $cel
   | { name: .name,
@@ -267,10 +340,12 @@ def kyv_rule:
                          then [.verifyImages[]? | ((.imageReferences // [])[]), (.image // empty)] | unique
                          else [] end),
       image_patterns: (($pats + [$conds[].values[]]) | unique),
-      allowed_registries: (([$pats[] | split_alts[] | select(startswith("!") | not)]
+      allowed_registries: (([$allow[] | split_alts[] | select(startswith("!") | not)]
                             + [$conds[] | select(.allow) | .values[]] + $cel)
                            | map(select(registry_like)) | unique),
-      raw: . };
+      # generate and mutate rules can hold a whole Secret or an environment
+      # value, so only their name and type are kept.
+      raw: (if $type == "validate" or $type == "verifyImages" then no_context else null end) };
 def kyv_policy($kind):
   ([.spec.rules[]? | kyv_rule]) as $rules
   | { name: .metadata.name,
@@ -282,21 +357,48 @@ def kyv_policy($kind):
       background: .spec.background,
       rules: $rules,
       allowed_registries: ([$rules[].allowed_registries[]] | unique) };
+def cel_validations: [.spec.validations[]? | {expression, message, message_expression: .messageExpression, reason}];
 def vap_policy:
-  ([.spec.validations[]?.expression, .spec.variables[]?.expression] | map(strings)) as $exprs
-  | ([$exprs[] | select(test("image"; "i"))]) as $image_exprs
-  | { name: .metadata.name,
+  { name: .metadata.name,
       failure_policy: .spec.failurePolicy,
       match_constraints: .spec.matchConstraints,
       match_conditions: .spec.matchConditions,
       param_kind: .spec.paramKind,
       variables: .spec.variables,
-      validations: [.spec.validations[]? | {expression, message, message_expression: .messageExpression, reason}],
+      validations: cel_validations,
       audit_annotations: .spec.auditAnnotations,
-      allowed_registries: (([$exprs[] | cel_registries[]]
-                            + [.spec.variables[]? | select(.name as $n | any($image_exprs[]; contains("variables." + $n)))
-                               | .expression | strings | lits[]])
-                           | map(select(registry_like)) | unique) };
+      allowed_registries: cel_spec_registries };
+def kyv_validating_policy($kind):
+  { name: .metadata.name,
+    namespace: .metadata.namespace,
+    kind: $kind,
+    validation_actions: .spec.validationActions,
+    failure_policy: .spec.failurePolicy,
+    evaluation: .spec.evaluation,
+    match_constraints: .spec.matchConstraints,
+    match_conditions: .spec.matchConditions,
+    variables: .spec.variables,
+    validations: cel_validations,
+    audit_annotations: .spec.auditAnnotations,
+    allowed_registries: cel_spec_registries };
+# An image policy checks signatures and attestations of the images that
+# matchImageReferences selects. It does not block other registries, so it has
+# no allowed_registries. Its credentials (Secret names) are not copied.
+def kyv_image_policy($kind):
+  { name: .metadata.name,
+    namespace: .metadata.namespace,
+    kind: $kind,
+    validation_actions: .spec.validationActions,
+    failure_policy: .spec.failurePolicy,
+    evaluation: .spec.evaluation,
+    match_constraints: .spec.matchConstraints,
+    match_conditions: .spec.matchConditions,
+    match_image_references: .spec.matchImageReferences,
+    images: .spec.images,
+    attestors: .spec.attestors,
+    attestations: .spec.attestations,
+    validation_configurations: .spec.validationConfigurations,
+    validations: cel_validations };
 def vap_binding:
   { name: .metadata.name,
     policy_name: .spec.policyName,
@@ -330,6 +432,7 @@ def psa_namespace:
 def maplist(f): if . == null then null else map(f) end;
 def count: if . == null then null else length end;
 def with_registries: if . == null then null else map(select(.allowed_registries | length > 0)) | length end;
+def both($a; $b): if $a == null or $b == null then null else $a + $b end;
 
 ($vap_p[0] | maplist(vap_policy)) as $vp
 | ($vap_b[0] | maplist(vap_binding)) as $vb
@@ -337,6 +440,13 @@ def with_registries: if . == null then null else map(select(.allowed_registries 
 | ($kyv_p[0] | maplist(kyv_policy("Policy"))) as $kp
 | ($kyv_e[0] | maplist({ name: .metadata.name, namespace: .metadata.namespace, exceptions: .spec.exceptions,
                          match: .spec.match, conditions: .spec.conditions, background: .spec.background })) as $ke
+| both($kcel_vp[0] | maplist(kyv_validating_policy("ValidatingPolicy"));
+       $kcel_nvp[0] | maplist(kyv_validating_policy("NamespacedValidatingPolicy"))) as $kvp
+| both($kcel_ivp[0] | maplist(kyv_image_policy("ImageValidatingPolicy"));
+       $kcel_nivp[0] | maplist(kyv_image_policy("NamespacedImageValidatingPolicy"))) as $kivp
+| ($kcel_e[0] | maplist({ name: .metadata.name, namespace: .metadata.namespace, policy_refs: .spec.policyRefs,
+                          match_conditions: .spec.matchConditions, images: .spec.images,
+                          expires_at: .spec.expiresAt })) as $kce
 | ($gk_t[0] | maplist({ name: .metadata.name, kind: .spec.crd.spec.names.kind,
                         targets: [.spec.targets[]?.target], created: .status.created })) as $gt
 | ($gk_c[0] | maplist(gk_constraint) | if . == null then null else sort_by(.kind, .name) end) as $gc
@@ -354,14 +464,25 @@ def with_registries: if . == null then null else map(select(.allowed_registries 
       policy_exceptions_served: $kyv_exc,
       cluster_policies: $kcp, policies: $kp, policy_exceptions: $ke,
       cluster_policy_count: ($kcp | count), policy_count: ($kp | count), policy_exception_count: ($ke | count),
+      cel_policies_served: $kcel_served,
+      cel_api_version: (if $kcel_version == "" then null else $kcel_version end),
+      validating_policies: $kvp, image_validating_policies: $kivp, cel_policy_exceptions: $kce,
+      validating_policy_count: ($kvp | count), image_validating_policy_count: ($kivp | count),
+      cel_policy_exception_count: ($kce | count),
       policies_with_allowed_registries:
-        (if $kcp == null or $kp == null then null else ($kcp | with_registries) + ($kp | with_registries) end) },
+        (if $kcp == null or $kp == null or $kvp == null then null
+         else ($kcp | with_registries) + ($kp | with_registries) + ($kvp | with_registries) end) },
     gatekeeper: {
       installed: $gk_installed,
       api_version: (if $gk_version == "" then null else $gk_version end),
       constraint_templates: $gt, constraints: $gc,
       constraint_template_count: ($gt | count), constraint_count: ($gc | count),
-      total_violations: (if $gc == null then null else ([$gc[].total_violations | numbers] | add // 0) end),
+      # Gatekeeper's audit writes totalViolations also when it is 0, so a
+      # constraint without it was not audited and the total is unknown.
+      total_violations: (if $gc == null or any($gc[]; .total_violations | type != "number") then null
+                         else ([$gc[].total_violations] | add // 0) end),
+      constraints_not_audited:
+        (if $gc == null then null else [$gc[] | select(.total_violations | type != "number")] | length end),
       constraints_with_allowed_registries: ($gc | with_registries) },
     pod_security_admission: {
       namespaces: $nss,
@@ -372,10 +493,12 @@ def with_registries: if . == null then null else map(select(.allowed_registries 
 JQ
 
 # The evidence file: every cluster read, and a summary that adds their counts.
-# A count is null when any cluster's value is null (could not be read).
+# A count is null when any cluster's value is null (could not be read), and
+# when no cluster was read because of a failure.
 read -r -d '' OUTPUT_JQ <<'JQ'
-def total(f): if any(.[]; f == null) then null else (map(f) | add // 0) end;
-def installed(f): if any(.[]; f == null) then null else map(select(f == true)) | length end;
+(($clusters | length) == 0 and ($failures | length) > 0) as $unknown
+| def total(f): if $unknown or any(.[]; f == null) then null else (map(f) | add // 0) end;
+  def installed(f): if $unknown or any(.[]; f == null) then null else map(select(f == true)) | length end;
 { metadata: {
     region: $region, profile: $profile, datetime: $datetime,
     partial_failure: ($failures | length > 0), api_failures: $failures },
@@ -384,15 +507,20 @@ def installed(f): if any(.[]; f == null) then null else map(select(f == true)) |
     clusters_unreadable: $unreadable,
     vap_clusters: installed(.validating_admission_policy.installed),
     kyverno_clusters: installed(.kyverno.installed),
+    kyverno_cel_clusters: installed(.kyverno.cel_policies_served),
     gatekeeper_clusters: installed(.gatekeeper.installed),
     validating_admission_policies: total(.validating_admission_policy.policy_count),
     validating_admission_policy_bindings: total(.validating_admission_policy.binding_count),
     kyverno_cluster_policies: total(.kyverno.cluster_policy_count),
     kyverno_policies: total(.kyverno.policy_count),
     kyverno_policy_exceptions: total(.kyverno.policy_exception_count),
+    kyverno_validating_policies: total(.kyverno.validating_policy_count),
+    kyverno_image_validating_policies: total(.kyverno.image_validating_policy_count),
+    kyverno_cel_policy_exceptions: total(.kyverno.cel_policy_exception_count),
     gatekeeper_constraint_templates: total(.gatekeeper.constraint_template_count),
     gatekeeper_constraints: total(.gatekeeper.constraint_count),
     gatekeeper_total_violations: total(.gatekeeper.total_violations),
+    gatekeeper_constraints_not_audited: total(.gatekeeper.constraints_not_audited),
     policies_with_allowed_registries: total(
       if .validating_admission_policy.policies_with_allowed_registries == null
          or .kyverno.policies_with_allowed_registries == null
@@ -401,7 +529,7 @@ def installed(f): if any(.[]; f == null) then null else map(select(f == true)) |
            + .kyverno.policies_with_allowed_registries + .gatekeeper.constraints_with_allowed_registries end),
     namespaces: total(.pod_security_admission.namespace_count),
     namespaces_by_enforce_level: (
-      if any(.[]; .pod_security_admission.namespaces_by_enforce_level == null) then null else
+      if $unknown or any(.[]; .pod_security_admission.namespaces_by_enforce_level == null) then null else
         reduce (.[].pod_security_admission.namespaces_by_enforce_level | to_entries[]) as $e
           ({privileged: 0, baseline: 0, restricted: 0, unset: 0}; .[$e.key] += $e.value) end) }),
   results: $clusters }
@@ -448,6 +576,7 @@ while read -r cluster_name; do
     mkdir -p "$_C/disc"
     collect_vap "$cluster_name"
     collect_kyverno "$cluster_name"
+    collect_kyverno_cel "$cluster_name"
     collect_gatekeeper "$cluster_name"
     collect_namespaces "$cluster_name"
 
@@ -458,10 +587,17 @@ while read -r cluster_name; do
             --argjson kyv_exc "$KYV_EXCEPTIONS_SERVED" \
             --slurpfile kyv_cp "$_C/kyv_cluster_policies.json" --slurpfile kyv_p "$_C/kyv_policies.json" \
             --slurpfile kyv_e "$_C/kyv_exceptions.json" \
+            --argjson kcel_served "$KCEL_SERVED" --arg kcel_version "$KCEL_VERSION" \
+            --slurpfile kcel_vp "$_C/kcel_vpol.json" --slurpfile kcel_nvp "$_C/kcel_nvpol.json" \
+            --slurpfile kcel_ivp "$_C/kcel_ivpol.json" --slurpfile kcel_nivp "$_C/kcel_nivpol.json" \
+            --slurpfile kcel_e "$_C/kcel_exc.json" \
             --argjson gk_installed "$GK_INSTALLED" --arg gk_version "$GK_VERSION" \
             --slurpfile gk_t "$_C/gk_templates.json" --slurpfile gk_c "$_C/gk_constraints.json" \
             --slurpfile ns "$_C/namespaces.json" \
             "$CLUSTER_JQ" >> "$_CLUSTERS_NDJSON"; then
+        # The cluster's data is lost, so name it with the clusters that could
+        # not be reached.
+        jq -cn --arg c "$cluster_name" '$c' >> "$_UNREADABLE"
         record_read_failure "$cluster_name" "admission policy summary" "jq could not process the API responses"
         continue
     fi

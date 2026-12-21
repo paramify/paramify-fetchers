@@ -168,10 +168,14 @@ def namespace(name, **labels):
                                                   for k, v in labels.items()}}}
 
 
+KCEL = "policies.kyverno.io"
+
+
 def cluster_api(*, vap=None, vap_version="v1", kyverno=None, exceptions=True, gatekeeper=None,
-                namespaces=None):
+                namespaces=None, kyverno_cel=None):
     """vap: (policies, bindings); kyverno: (clusterpolicies, policies, exceptions);
-    gatekeeper: (templates, {plural: (kind, constraints)})."""
+    gatekeeper: (templates, {plural: (kind, constraints)}); kyverno_cel: {plural: list body} served
+    in policies.kyverno.io/v1 (a plural that is not a key is not served)."""
     ar = "admissionregistration.k8s.io"
     vap_res = ["validatingadmissionpolicies", "validatingadmissionpolicies/status", "validatingadmissionpolicybindings"]
     webhooks = ["validatingwebhookconfigurations", "mutatingwebhookconfigurations"]
@@ -206,6 +210,11 @@ def cluster_api(*, vap=None, vap_version="v1", kyverno=None, exceptions=True, ga
                 {p: k for p, (k, _) in kinds.items()})
             for plural, (_kind, body) in kinds.items():
                 r[f"/apis/constraints.gatekeeper.sh/v1beta1/{plural}"] = body
+    if kyverno_cel is not None:
+        r[f"/apis/{KCEL}"] = group(KCEL, ["v1"])
+        r[f"/apis/{KCEL}/v1"] = resources(f"{KCEL}/v1", ["mutatingpolicies"] + list(kyverno_cel))
+        for plural, body in kyverno_cel.items():
+            r[f"/apis/{KCEL}/v1/{plural}"] = body
     r["/api/v1/namespaces"] = namespaces if namespaces is not None else items(namespace("default"))
     return r
 
@@ -654,3 +663,331 @@ def test_a_large_cluster_is_not_passed_through_argv(tmp_path, fakes):
 
     assert run.proc.returncode == 0, run.proc.stderr
     assert run.summary["namespaces"] == 3000
+
+
+# --------------------------------------------------------------------------- #
+# No secret value in the evidence
+# --------------------------------------------------------------------------- #
+
+FAKE_SECRET = "fake-secret-value-for-tests"
+FAKE_TOKEN = "fake-env-token-for-tests"
+FAKE_HEADER = "fake-api-call-header-for-tests"
+
+KYVERNO_WITH_SECRETS = {
+    "metadata": {"name": "rules-with-values"},
+    "spec": {"rules": [
+        {"name": "make-pull-secret", "match": {"any": [{"resources": {"kinds": ["Namespace"]}}]},
+         "generate": {"apiVersion": "v1", "kind": "Secret", "name": "regcred", "namespace": "{{request.object.metadata.name}}",
+                      "data": {"type": "Opaque", "stringData": {"password": FAKE_SECRET}}}},
+        {"name": "add-token", "match": {"any": [{"resources": {"kinds": ["Pod"]}}]},
+         "mutate": {"patchStrategicMerge": {"spec": {"containers": [
+             {"(name)": "*", "env": [{"name": "API_TOKEN", "value": FAKE_TOKEN}]}]}}}},
+        {"name": "check-with-lookup", "match": {"any": [{"resources": {"kinds": ["Pod"]}}]},
+         "context": [{"name": "allowed", "apiCall": {"method": "GET", "service": {
+             "url": "https://policy.example.com/allowed",
+             "headers": [{"key": "Authorization", "value": f"Bearer {FAKE_HEADER}"}]}}}],
+         "validate": {"message": "registry not allowed",
+                      "foreach": [{"list": "request.object.spec.containers",
+                                   "context": [{"name": "inner", "apiCall": {"service": {
+                                       "url": "https://policy.example.com/inner",
+                                       "headers": [{"key": "X-Key", "value": FAKE_HEADER}]}}}],
+                                   "pattern": {"image": "registry.example.com/*"}}]}},
+    ]},
+}
+
+
+def test_generate_mutate_and_context_values_are_not_copied(tmp_path, fakes):
+    run = run_fetcher(tmp_path, fakes, {"c1": cluster_api(kyverno=(items(KYVERNO_WITH_SECRETS), items(), items()))})
+
+    assert run.proc.returncode == 0, run.proc.stderr
+    text = (tmp_path / "evidence" / "k8s_admission_policies.json").read_text()
+    for value in (FAKE_SECRET, FAKE_TOKEN, FAKE_HEADER):
+        assert value not in text, f"{value} reached the evidence"
+    (cp,) = run.cluster()["kyverno"]["cluster_policies"]
+    rules = {r["name"]: r for r in cp["rules"]}
+    assert rules["make-pull-secret"]["type"] == "generate" and rules["make-pull-secret"]["raw"] is None
+    assert rules["add-token"]["type"] == "mutate" and rules["add-token"]["raw"] is None
+    lookup = rules["check-with-lookup"]
+    assert "context" not in lookup["raw"]
+    assert "context" not in lookup["raw"]["validate"]["foreach"][0]
+    assert lookup["raw"]["validate"]["foreach"][0]["pattern"] == {"image": "registry.example.com/*"}
+    assert lookup["allowed_registries"] == ["registry.example.com/*"]
+
+
+# --------------------------------------------------------------------------- #
+# allowed_registries does not list a registry that the policy blocks
+# --------------------------------------------------------------------------- #
+
+def vap_with(name, expression):
+    return {"metadata": {"name": name}, "spec": {"validations": [{"expression": expression}]}}
+
+
+def test_negated_cel_and_non_registry_patterns_give_no_registries(tmp_path, fakes):
+    policies = items(
+        vap_with("negated-call", "!object.spec.containers.exists(c, c.image.startsWith('docker.io/'))"),
+        vap_with("negated-group",
+                 "object.spec.containers.all(c, !(c.image.startsWith('a.example/') || c.image.startsWith('b.example/')))"),
+        vap_with("tag-pattern", "object.spec.containers.all(c, c.image.matches('.+:.+'))"),
+        vap_with("negated-variable", "!variables.blocked.exists(r, object.spec.containers[0].image.startsWith(r))")
+        | {"spec": {"variables": [{"name": "blocked", "expression": "['quay.io/']"}],
+                    "validations": [{"expression": "!variables.blocked.exists(r, "
+                                                   "object.spec.containers[0].image.startsWith(r))"}]}},
+        vap_with("not-equal-is-not-negation",
+                 "object.spec.containers.all(c, c.image != '' && c.image.startsWith('registry.example.com/'))"),
+        vap_with("host-regex", "object.spec.containers.all(c, c.image.matches('^registry\\\\.example\\\\.com/.+'))"),
+    )
+    run = run_fetcher(tmp_path, fakes, {"c1": cluster_api(vap=(policies, items()))})
+
+    assert run.proc.returncode == 0, run.proc.stderr
+    got = {p["name"]: p["allowed_registries"] for p in run.cluster()["validating_admission_policy"]["policies"]}
+    assert got == {
+        "negated-call": [], "negated-group": [], "tag-pattern": [], "negated-variable": [],
+        "not-equal-is-not-negation": ["registry.example.com/"],
+        "host-regex": ["^registry\\\\.example\\\\.com/.+"],
+    }
+    assert run.cluster()["validating_admission_policy"]["policies_with_allowed_registries"] == 2
+
+
+def test_kyverno_and_patterns_and_conditional_anchors(tmp_path, fakes):
+    policy = {"metadata": {"name": "patterns"}, "spec": {"rules": [
+        {"name": "and-pattern", "validate": {"pattern": {"spec": {"containers": [
+            {"image": "registry.example.com/* & !*:latest"}]}}}},
+        {"name": "equality-anchor", "validate": {"pattern": {"spec": {"containers": [
+            {"=(image)": "mirror.example.com/*"}]}}}},
+        {"name": "conditional-anchor", "validate": {"pattern": {"spec": {"containers": [
+            {"(image)": "docker.io/*", "securityContext": {"privileged": False}}]}}}},
+        {"name": "global-anchor", "validate": {"pattern": {"spec": {"containers": [
+            {"<(image)": "quay.io/*", "imagePullPolicy": "Always"}]}}}},
+    ]}}
+    run = run_fetcher(tmp_path, fakes, {"c1": cluster_api(kyverno=(items(policy), items(), items()))})
+
+    assert run.proc.returncode == 0, run.proc.stderr
+    rules = {r["name"]: r for r in run.cluster()["kyverno"]["cluster_policies"][0]["rules"]}
+    assert rules["and-pattern"]["allowed_registries"] == ["registry.example.com/*"]
+    assert rules["equality-anchor"]["allowed_registries"] == ["mirror.example.com/*"]
+    # A conditional or global anchor selects the images that the rest of the pattern checks. It allows nothing.
+    assert rules["conditional-anchor"]["image_patterns"] == ["docker.io/*"]
+    assert rules["conditional-anchor"]["allowed_registries"] == []
+    assert rules["global-anchor"]["image_patterns"] == ["quay.io/*"]
+    assert rules["global-anchor"]["allowed_registries"] == []
+
+
+# --------------------------------------------------------------------------- #
+# One bad value does not remove a cluster
+# --------------------------------------------------------------------------- #
+
+def test_an_empty_string_value_keeps_the_cluster(tmp_path, fakes):
+    constraint = {"metadata": {"name": "digest"}, "spec": {"parameters": {"imageDigest": "", "repos": [""]}},
+                  "status": {"totalViolations": 0}}
+    policy = {"metadata": {"name": "digest-check"}, "spec": {"rules": [
+        {"name": "digest", "validate": {"deny": {"conditions": {"any": [
+            {"key": "{{ images.containers.*.digest }}", "operator": "NotEquals", "value": ""}]}}}}]}}
+    api = cluster_api(kyverno=(items(policy), items(), items()),
+                      gatekeeper=(GK_TEMPLATES, {"k8sallowedrepos": ("K8sAllowedRepos", items(constraint))}))
+
+    run = run_fetcher(tmp_path, fakes, {"c1": api, "c2": full_cluster()}, FAKE_CLUSTERS='["c1", "c2"]')
+
+    assert run.proc.returncode == 0, run.proc.stderr
+    assert [c["cluster"] for c in run.evidence["results"]] == ["c1", "c2"]
+    assert run.cluster("c1")["gatekeeper"]["constraints"][0]["allowed_registries"] == []
+    assert run.summary["clusters"] == 2 and run.summary["clusters_unreadable"] == []
+
+
+def test_a_cluster_that_jq_cannot_process_is_named_unreadable(tmp_path, fakes):
+    broken = cluster_api(namespaces=items({"metadata": {"name": "odd", "labels": "not-an-object"}}))
+
+    run = run_fetcher(tmp_path, fakes, {"c1": broken, "c2": full_cluster()}, FAKE_CLUSTERS='["c1", "c2"]')
+
+    assert run.proc.returncode == 1
+    assert [c["cluster"] for c in run.evidence["results"]] == ["c2"]
+    assert run.summary["clusters"] == 1 and run.summary["clusters_unreadable"] == ["c1"]
+    assert run.metadata["api_failures"][0]["operation"] == "admission policy summary (cluster c1)"
+
+
+# --------------------------------------------------------------------------- #
+# An unknown count is null, not 0
+# --------------------------------------------------------------------------- #
+
+COUNT_FIELDS = ["vap_clusters", "kyverno_clusters", "kyverno_cel_clusters", "gatekeeper_clusters",
+                "validating_admission_policies", "kyverno_cluster_policies", "kyverno_validating_policies",
+                "gatekeeper_constraints", "gatekeeper_total_violations", "gatekeeper_constraints_not_audited",
+                "policies_with_allowed_registries", "namespaces", "namespaces_by_enforce_level"]
+
+
+def test_counts_are_null_when_list_clusters_fails(tmp_path, fakes):
+    run = run_fetcher(tmp_path, fakes, {}, FAKE_LIST_ERR="Unable to locate credentials.")
+
+    assert run.proc.returncode == 1
+    assert run.summary["clusters"] == 0
+    assert {f: run.summary[f] for f in COUNT_FIELDS} == dict.fromkeys(COUNT_FIELDS)
+
+
+def test_counts_are_null_when_no_cluster_is_reachable(tmp_path, fakes):
+    routes = {"bad": {"/version": {"__error__": "error: You must be logged in to the server (Unauthorized)"}}}
+
+    run = run_fetcher(tmp_path, fakes, routes, FAKE_CLUSTERS='["bad"]')
+
+    assert run.proc.returncode == 1
+    assert run.summary["clusters_unreadable"] == ["bad"]
+    assert {f: run.summary[f] for f in COUNT_FIELDS} == dict.fromkeys(COUNT_FIELDS)
+
+
+def test_a_constraint_with_no_audit_result_makes_total_violations_null(tmp_path, fakes):
+    not_audited = {"metadata": {"name": "new-constraint"}, "spec": {"parameters": {"repos": ["registry.example.com/"]}}}
+    api = cluster_api(gatekeeper=(GK_TEMPLATES, {
+        "k8sallowedrepos": ("K8sAllowedRepos", items(GK_ALLOWED, not_audited)),
+        "k8sdisallowedrepos": ("K8sDisallowedRepos", items(GK_DISALLOWED))}))
+
+    run = run_fetcher(tmp_path, fakes, {"c1": api})
+
+    assert run.proc.returncode == 0, run.proc.stderr
+    gk = run.cluster()["gatekeeper"]
+    cons = {x["name"]: x for x in gk["constraints"]}
+    assert cons["new-constraint"]["total_violations"] is None
+    assert gk["total_violations"] is None, "an absent totalViolations means the audit did not run"
+    assert gk["constraints_not_audited"] == 1
+    assert run.summary["gatekeeper_total_violations"] is None
+    assert run.summary["gatekeeper_constraints_not_audited"] == 1
+
+
+# --------------------------------------------------------------------------- #
+# Kyverno CEL policies (policies.kyverno.io)
+# --------------------------------------------------------------------------- #
+
+KCEL_VPOL = {
+    "metadata": {"name": "allowed-registries"},
+    "spec": {"validationActions": ["Deny"], "failurePolicy": "Fail",
+             "evaluation": {"background": {"enabled": True}},
+             "matchConstraints": {"resourceRules": [{"apiGroups": [""], "apiVersions": ["v1"],
+                                                     "operations": ["CREATE"], "resources": ["pods"]}]},
+             "validations": [{"expression": "object.spec.containers.all(c, c.image.startsWith('registry.example.com/'))",
+                              "message": "images must come from registry.example.com"}]},
+}
+KCEL_NVPOL = {
+    "metadata": {"name": "team-labels", "namespace": "example-app"},
+    "spec": {"validationActions": ["Audit"],
+             "validations": [{"expression": "has(object.metadata.labels.team)"}]},
+}
+KCEL_IVPOL = {
+    "metadata": {"name": "verify-signatures"},
+    "spec": {"validationActions": ["Deny"],
+             "matchImageReferences": [{"glob": "registry.example.com/*"}],
+             "attestors": [{"name": "example", "cosign": {"keyless": {"identities": [
+                 {"issuer": "https://token.example.com", "subject": "https://example.com/*"}]}}}],
+             "credentials": {"secrets": ["regcred"]},
+             "validations": [{"expression": "images.containers.map(i, verifyImageSignatures(i, [attestors.example])).all(e, e > 0)"}]},
+}
+KCEL_NIVPOL = {
+    "metadata": {"name": "verify-team-images", "namespace": "example-app"},
+    "spec": {"validationActions": ["Audit"], "matchImageReferences": [{"glob": "ghcr.io/example/*"}]},
+}
+KCEL_EXC = {
+    "metadata": {"name": "tools-exception", "namespace": "kyverno"},
+    "spec": {"policyRefs": [{"name": "allowed-registries", "kind": "ValidatingPolicy"}],
+             "matchConditions": [{"name": "tools", "expression": "object.metadata.namespace == 'example-tools'"}]},
+}
+
+
+def kyverno_cel_routes(**overrides):
+    routes = {"validatingpolicies": items(KCEL_VPOL), "namespacedvalidatingpolicies": items(KCEL_NVPOL),
+              "imagevalidatingpolicies": items(KCEL_IVPOL),
+              "namespacedimagevalidatingpolicies": items(KCEL_NIVPOL), "policyexceptions": items(KCEL_EXC)}
+    routes.update(overrides)
+    return {k: v for k, v in routes.items() if v is not None}
+
+
+def test_kyverno_cel_policies_are_listed(tmp_path, fakes):
+    api = full_cluster() | {k: v for k, v in cluster_api(kyverno_cel=kyverno_cel_routes()).items() if KCEL in k}
+
+    run = run_fetcher(tmp_path, fakes, {"c1": api})
+
+    assert run.proc.returncode == 0, run.proc.stderr
+    kyv = run.cluster()["kyverno"]
+    assert kyv["cel_policies_served"] is True
+    assert kyv["cel_api_version"] == "policies.kyverno.io/v1"
+    vps = {(p["kind"], p["name"]): p for p in kyv["validating_policies"]}
+    assert set(vps) == {("ValidatingPolicy", "allowed-registries"), ("NamespacedValidatingPolicy", "team-labels")}
+    vp = vps[("ValidatingPolicy", "allowed-registries")]
+    assert vp["validation_actions"] == ["Deny"] and vp["failure_policy"] == "Fail"
+    assert vp["evaluation"] == {"background": {"enabled": True}}
+    assert vp["validations"][0]["message"] == "images must come from registry.example.com"
+    assert vp["allowed_registries"] == ["registry.example.com/"]
+    assert vps[("NamespacedValidatingPolicy", "team-labels")]["namespace"] == "example-app"
+    ivps = {(p["kind"], p["name"]): p for p in kyv["image_validating_policies"]}
+    assert set(ivps) == {("ImageValidatingPolicy", "verify-signatures"),
+                         ("NamespacedImageValidatingPolicy", "verify-team-images")}
+    ivp = ivps[("ImageValidatingPolicy", "verify-signatures")]
+    assert ivp["match_image_references"] == [{"glob": "registry.example.com/*"}]
+    assert ivp["attestors"][0]["name"] == "example"
+    assert "credentials" not in ivp
+    (exc,) = kyv["cel_policy_exceptions"]
+    assert exc["policy_refs"] == [{"name": "allowed-registries", "kind": "ValidatingPolicy"}]
+    assert (kyv["validating_policy_count"], kyv["image_validating_policy_count"],
+            kyv["cel_policy_exception_count"]) == (2, 2, 1)
+    # The legacy ClusterPolicy (2 registry sources: rules) and the ValidatingPolicy with a registry.
+    assert kyv["policies_with_allowed_registries"] == 2
+    s = run.summary
+    assert s["kyverno_cel_clusters"] == 1
+    assert (s["kyverno_validating_policies"], s["kyverno_image_validating_policies"],
+            s["kyverno_cel_policy_exceptions"]) == (2, 2, 1)
+    assert s["policies_with_allowed_registries"] == 4
+    assert any(f"/apis/{KCEL}/v1/namespacedvalidatingpolicies?limit=500" in line for line in run.calls)
+
+
+def test_kyverno_cel_not_served_is_not_a_failure(tmp_path, fakes):
+    run = run_fetcher(tmp_path, fakes, {"c1": full_cluster()})
+
+    assert run.proc.returncode == 0, run.proc.stderr
+    kyv = run.cluster()["kyverno"]
+    assert kyv["cel_policies_served"] is False and kyv["cel_api_version"] is None
+    assert kyv["validating_policies"] == [] and kyv["image_validating_policies"] == []
+    assert kyv["cel_policy_exceptions"] == [] and kyv["validating_policy_count"] == 0
+    assert run.summary["kyverno_cel_clusters"] == 0 and run.summary["kyverno_validating_policies"] == 0
+
+
+def test_kyverno_cel_only_cluster_scoped_kinds(tmp_path, fakes):
+    """An older Kyverno serves ValidatingPolicy but not the namespaced kinds."""
+    api = cluster_api(kyverno_cel=kyverno_cel_routes(namespacedvalidatingpolicies=None,
+                                                     namespacedimagevalidatingpolicies=None, policyexceptions=None))
+
+    run = run_fetcher(tmp_path, fakes, {"c1": api})
+
+    assert run.proc.returncode == 0, run.proc.stderr
+    kyv = run.cluster()["kyverno"]
+    assert kyv["installed"] is False, "the legacy kyverno.io API is not served"
+    assert kyv["cel_policies_served"] is True
+    assert [p["name"] for p in kyv["validating_policies"]] == ["allowed-registries"]
+    assert [p["name"] for p in kyv["image_validating_policies"]] == ["verify-signatures"]
+    assert kyv["cel_policy_exceptions"] == []
+    assert kyv["policies_with_allowed_registries"] == 1
+
+
+def test_a_denied_kyverno_cel_list_is_null_and_fails_the_run(tmp_path, fakes):
+    api = cluster_api(kyverno_cel=kyverno_cel_routes(namespacedvalidatingpolicies={"__error__": (
+        'Error from server (Forbidden): namespacedvalidatingpolicies.policies.kyverno.io is forbidden')}))
+
+    run = run_fetcher(tmp_path, fakes, {"c1": api})
+
+    assert run.proc.returncode == 1
+    kyv = run.cluster()["kyverno"]
+    assert kyv["cel_policies_served"] is True
+    assert kyv["validating_policies"] is None and kyv["validating_policy_count"] is None
+    assert kyv["policies_with_allowed_registries"] is None
+    assert kyv["image_validating_policy_count"] == 2
+    assert run.summary["kyverno_validating_policies"] is None
+    assert run.metadata["api_failures"][0]["operation"] == \
+        f"list {KCEL}/v1 namespacedvalidatingpolicies (cluster c1)"
+
+
+def test_a_failed_kyverno_cel_discovery_is_null(tmp_path, fakes):
+    api = full_cluster()
+    api[f"/apis/{KCEL}"] = {"__error__": "Error from server (InternalError): an error on the server"}
+
+    run = run_fetcher(tmp_path, fakes, {"c1": api})
+
+    assert run.proc.returncode == 1
+    kyv = run.cluster()["kyverno"]
+    assert kyv["installed"] is True and kyv["cluster_policy_count"] == 1
+    assert kyv["cel_policies_served"] is None
+    assert kyv["validating_policies"] is None and kyv["image_validating_policies"] is None
+    assert run.summary["kyverno_cel_clusters"] is None
