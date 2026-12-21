@@ -47,9 +47,6 @@ _EFFECTIVE_JSON="$(mktemp -t aws_organizations_scp_effective.XXXXXX)"
 _CACHE_DIR="$(mktemp -d -t aws_organizations_scp_cache.XXXXXX)"
 trap 'rm -rf "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_ORG_JSON" "$_ITEMS_JSON" "$_TARGETS_JSON" "$_SUMMARIES_JSON" "$_CALL_ERR" "$_EFFECTIVE_JSON" "$_CACHE_DIR"' EXIT
 
-log_info() { printf '%s INFO aws_organizations_scp %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-log_error() { printf '%s ERROR aws_organizations_scp %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-
 # Read status vocabulary, shared with the discovery documents (PR #142):
 #   ok          read in full
 #   not_enabled the platform said there is nothing to read (no Organization)
