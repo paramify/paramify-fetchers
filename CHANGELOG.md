@@ -40,9 +40,12 @@ schemas and the `paramify` CLI — not the internal code.
   threshold and actions (`AlarmActions`, `OKActions`, `InsufficientDataActions`), and the anomaly detectors on the
   log group with their status and evaluation frequency. Filters with no alarm are listed in
   `metric_filters_without_alarm`. A trail with no CloudWatch Logs log group is recorded, not failed. The
-  `extra_log_groups` setting (`CLOUDWATCH_DETECTIONS_EXTRA_LOG_GROUPS`) adds more log groups. Each log group, its
-  alarms and its anomaly detectors are read in the log group's own region, so one file per profile covers the
-  account. A list whose call failed reads null and the run exits 1. Maps to KSI-IAM-SUS.
+  `extra_log_groups` setting (`CLOUDWATCH_DETECTIONS_EXTRA_LOG_GROUPS`) adds more log groups, each given as an ARN.
+  Each log group, its alarms and its anomaly detectors are read in the log group's own region, so one file per
+  profile covers the account. A log group is identified by region, account and name, so an organization trail's
+  log group never hides a local group with the same name. A list whose call failed reads null and the run exits 1.
+  When a log group is in another account, the counts and lists of filters, alarms and detectors read null, not 0.
+  Beta. Maps to KSI-IAM-SUS.
 - **`aws_client_vpn_endpoints` 0.1.0: Client VPN associations, authorization rules and routes.** One record per
   Client VPN endpoint in the region (`EVD-AWS-CLIENT-VPN`) with its split-tunnel setting, client CIDR, authentication
   options and connection logging, the VPC and subnets it is associated with, the authorization rules that grant

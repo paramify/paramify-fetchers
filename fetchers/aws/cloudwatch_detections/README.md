@@ -41,7 +41,7 @@ All calls are read-only.
 
 | Field | Env | Default | Notes |
 |---|---|---|---|
-| `extra_log_groups` | `CLOUDWATCH_DETECTIONS_EXTRA_LOG_GROUPS` | (empty) | Comma-separated log groups to read in addition to the CloudTrail log groups. Give a log group ARN, or a name. The fetcher reads a name in the target's region. A name without a region stops the run with `bad_config`. |
+| `extra_log_groups` | `CLOUDWATCH_DETECTIONS_EXTRA_LOG_GROUPS` | (empty) | Comma-separated log groups to read in addition to the CloudTrail log groups. Give each log group as an ARN. A name without an ARN stops the run with `bad_config`, because the evidence file name has no region. |
 
 ## Regions
 
@@ -55,13 +55,19 @@ must be in the same region as its metric. Thus one run covers the account. The
 evidence file is named per profile with no region:
 `aws_cloudwatch_detections_<profile>.json`.
 
+The fetcher identifies a log group by its region, account and name. A member
+account can see an organization trail and also have its own trail. If both
+trails deliver to a log group with the same name, the evidence has two records.
+The fetcher reads the group in this account.
+
 ## How alarms are matched
 
 - A metric alarm matches a metric filter when the alarm uses the filter's
   metric namespace and metric name in the same region. A metric in a metric
   math alarm also matches. Dimensions are recorded, but are not compared.
 - A composite alarm is included when its alarm rule names a matched metric
-  alarm by name or ARN. The fetcher follows one level of composite alarms.
+  alarm by name or ARN. A quoted name in the rule can hold spaces and
+  parentheses. The fetcher follows one level of composite alarms.
 - `alarms_with_actions` counts the alarms that have `actions_enabled` true and
   at least one alarm action.
 
@@ -71,9 +77,9 @@ evidence file is named per profile with no region:
 |---|---|
 | Trail with no CloudWatch Logs log group | `delivers_to_cloudwatch_logs: false`, and the trail is in `trails_without_cloudwatch_logs`. This is a fact, not a failure. |
 | Log group does not exist | `status: not_found`, `metric_filters: []`. |
-| Log group in another account (an organization trail seen from a member account) | `status: other_account`, `metric_filters: null`. The fetcher does not read it, and the run does not fail. |
+| Log group in another account (an organization trail seen from a member account) | `status: other_account`, `metric_filters: null`. The fetcher does not read it, and the run does not fail. The summary counts of metric filters, alarms and anomaly detectors are `null`, and so are `results.alarms`, `results.anomaly_detectors` and `results.metric_filters_without_alarm`. |
 | Metric filter with no alarm | `alarm_names: []`, and the filter is in `metric_filters_without_alarm`. |
-| A call failed | The field it fills is `null`, not empty. `metadata.api_failures` records the call, and the run exits 1. Summary counts that need the data are `null`. |
+| A call failed | The field it fills is `null`, not empty. `metadata.api_failures` records the call, and the run exits 1. Summary counts that need the data are `null`. Each list in `results` is `null` when its summary count is `null`. `results.trails` is the exception: it lists a trail that `get-trail` could not read, with `read: false`. |
 
 ## Run it
 

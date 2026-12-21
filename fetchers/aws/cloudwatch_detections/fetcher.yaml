@@ -2,6 +2,7 @@ name: aws_cloudwatch_detections
 version: 0.1.0
 description: Shows the metric filters and anomaly detectors on the CloudWatch log groups that CloudTrail delivers to, the alarms on those filters, and where each alarm sends alerts.
 category: aws
+status: beta
 
 supports_targets: true
 
@@ -23,8 +24,7 @@ target_schema:
       AWS region the trail calls are made from. The fetcher reads each log
       group, its alarms and its anomaly detectors in the region of that log
       group, so the evidence file is named per profile and one run covers the
-      account. A log group in extra_log_groups that is given by name is read in
-      this region.
+      account.
   profile:
     type: string
     required: false
@@ -41,8 +41,8 @@ config_schema:
     description: >-
       Comma-separated log groups to read in addition to the CloudTrail log
       groups, for example a log group that a SIEM forwarder writes to. Give
-      each as a log group ARN, or as a name that is read in the target's
-      region.
+      each as a log group ARN. A name without an ARN stops the run with
+      bad_config, because the evidence file name has no region.
 
 ksis:
   - KSI-IAM-SUS
@@ -67,7 +67,7 @@ evidence_set:
     - aws cloudwatch describe-alarms (per region) — the metric alarms and composite alarms, to find the alarms on the filters' metrics
     - aws logs list-log-anomaly-detectors (per region) — the anomaly detectors, to find the detectors that cover the log groups
 
-    Output: aws_cloudwatch_detections_<profile>.json — the trails, the log groups they deliver to, each log group's metric filters, the alarms on the filters' metrics with their actions, and the anomaly detectors on the log groups. results.trails has one record per trail. delivers_to_cloudwatch_logs is false for a trail with no CloudWatch Logs log group; that is a fact, not a failure, and results.trails_without_cloudwatch_logs lists those trails. A trail whose get-trail call failed has read false and null fields. results.log_groups has one record per log group, from the trails and from the extra_log_groups setting. status is read; not_found (the log group does not exist, so metric_filters is an empty list); other_account (the log group is in another account, for example an organization trail seen from a member account, so it is not read and its lists are null); or failed (the call failed and metric_filters is null). Each metric filter has its filter_name, filter_pattern, the metric_namespace, metric_name and metric_value of each metric transformation, and alarm_names. alarm_names lists the metric alarms on the filter's metric in the same region, matched on namespace and metric name, including a metric in a metric math alarm. It is an empty list when no alarm uses the metric, and null when the alarms of that region could not be read. results.alarms has one record per alarm on a filter's metric: its state_value, threshold, comparison_operator, actions_enabled, and alarm_actions, ok_actions and insufficient_data_actions (the SNS topic and other action ARNs). A composite alarm is included when its alarm_rule names one of those metric alarms. results.anomaly_detectors has each anomaly detector that covers one of the log groups, with its status and evaluation_frequency. results.metric_filters_without_alarm lists each filter that no alarm uses. A list whose call failed is null, not empty. metadata.partial_failure and metadata.api_failures list each call that failed.
+    Output: aws_cloudwatch_detections_<profile>.json — the trails, the log groups they deliver to, each log group's metric filters, the alarms on the filters' metrics with their actions, and the anomaly detectors on the log groups. results.trails has one record per trail. delivers_to_cloudwatch_logs is false for a trail with no CloudWatch Logs log group; that is a fact, not a failure, and results.trails_without_cloudwatch_logs lists those trails. A trail whose get-trail call failed has read false and null fields. results.log_groups has one record per log group, from the trails and from the extra_log_groups setting. A log group is identified by its region, account and name, so a group in this account and a group with the same name in another account are two records. status is read; not_found (the log group does not exist, so metric_filters is an empty list); other_account (the log group is in another account, for example an organization trail seen from a member account, so it is not read, its lists are null, and the summary counts of metric filters, alarms and anomaly detectors are null); or failed (the call failed and metric_filters is null). Each metric filter has its filter_name, filter_pattern, the metric_namespace, metric_name and metric_value of each metric transformation, and alarm_names. alarm_names lists the metric alarms on the filter's metric in the same region, matched on namespace and metric name, including a metric in a metric math alarm. It is an empty list when no alarm uses the metric, and null when the alarms of that region could not be read. results.alarms has one record per alarm on a filter's metric: its state_value, threshold, comparison_operator, actions_enabled, and alarm_actions, ok_actions and insufficient_data_actions (the SNS topic and other action ARNs). matched_metric_filters gives the log_group_name, account_id and filter_name of each filter that the alarm matches. A composite alarm is included when its alarm_rule names one of those metric alarms; a quoted name can hold spaces and parentheses. results.anomaly_detectors has each anomaly detector that covers one of the log groups, with its status and evaluation_frequency. results.metric_filters_without_alarm lists each filter that no alarm uses. A list whose call failed is null, not empty. Each list in results is null when its summary count is null, except results.trails, which lists a trail that could not be read with read false. metadata.partial_failure and metadata.api_failures list each call that failed.
 
     Summary fields:
 
@@ -82,9 +82,9 @@ evidence_set:
     - log_groups_in_other_account — Number of log groups in another account, which are not read; null if a trail could not be read
 
     Which detections exist, and do alerts go somewhere?
-    - metric_filters — Number of metric filters on the log groups; null if a trail or a log group could not be read
-    - metric_filters_with_alarm — Number of metric filters whose metric has at least one alarm; null if a trail, a log group or the alarms could not be read
-    - metric_filters_without_alarm — Number of metric filters whose metric has no alarm; null if a trail, a log group or the alarms could not be read
-    - alarms — Number of metric alarms on a filter's metric plus composite alarms that name one of them; null if a trail, a log group or the alarms could not be read
-    - alarms_with_actions — Number of alarms in alarms with actions_enabled true and at least one alarm action; null if a trail, a log group or the alarms could not be read
-    - anomaly_detectors — Number of anomaly detectors that cover at least one of the log groups; null if a trail or the anomaly detectors could not be read
+    - metric_filters — Number of metric filters on the log groups; null if a trail or a log group could not be read, or if a log group is in another account
+    - metric_filters_with_alarm — Number of metric filters whose metric has at least one alarm; null if a trail, a log group or the alarms could not be read, or if a log group is in another account
+    - metric_filters_without_alarm — Number of metric filters whose metric has no alarm; null if a trail, a log group or the alarms could not be read, or if a log group is in another account
+    - alarms — Number of metric alarms on a filter's metric plus composite alarms that name one of them; null if a trail, a log group or the alarms could not be read, or if a log group is in another account
+    - alarms_with_actions — Number of alarms in alarms with actions_enabled true and at least one alarm action; null if a trail, a log group or the alarms could not be read, or if a log group is in another account
+    - anomaly_detectors — Number of anomaly detectors that cover at least one of the log groups; null if a trail or the anomaly detectors could not be read, or if a log group is in another account

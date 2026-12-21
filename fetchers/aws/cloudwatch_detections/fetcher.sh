@@ -79,10 +79,11 @@ paged() {
 EXTRA_LOG_GROUPS=$(jq -Rcn --arg raw "${CLOUDWATCH_DETECTIONS_EXTRA_LOG_GROUPS:-}" \
     '$raw | split(",") | map(sub("^ +";"") | sub(" +$";"")) | map(select(length > 0))')
 
-# A log group given by name is read in the run's region, so a name needs one.
-if [ -z "$REGION" ] && printf '%s' "$EXTRA_LOG_GROUPS" | jq -e 'any(.[]; startswith("arn:") | not)' >/dev/null; then
-    log_error "extra_log_groups names a log group without its ARN, and AWS_DEFAULT_REGION is not set"
-    aws_report_target_misconfigured "extra_log_groups names a log group without its ARN; set the target's region or give the ARN"
+# An extra log group must be an ARN. The ARN gives the region and the account, so the
+# evidence does not depend on the target's region, and one file per profile stays true.
+if printf '%s' "$EXTRA_LOG_GROUPS" | jq -e 'any(.[]; startswith("arn:") | not)' >/dev/null; then
+    log_error "extra_log_groups names a log group without its ARN"
+    aws_report_target_misconfigured "extra_log_groups names a log group without its ARN; give each log group as an ARN"
     exit 1
 fi
 
@@ -114,9 +115,9 @@ else
 fi
 
 # One record per log group, from the trails and from extra_log_groups. A group is keyed
-# by region and name, so two trails that deliver to one group give one record.
-jq -cn --slurpfile trails "$_TMP/trails.jsonl" --argjson extras "$EXTRA_LOG_GROUPS" \
-    --arg region "$REGION" --arg account "$ACCOUNT_ID" '
+# by region, account and name, so two trails that deliver to one group give one record,
+# and an organization trail's group never hides a local group with the same name.
+jq -cn --slurpfile trails "$_TMP/trails.jsonl" --argjson extras "$EXTRA_LOG_GROUPS" '
     def parse: capture("^arn:[^:]+:logs:(?<region>[^:]+):(?<account>[^:]*):log-group:(?<name>.+?)(:\\*)?$");
     def from_arn($arn): ([$arn | parse] | first) as $p
         | if $p == null then {log_group_name: null, log_group_arn: $arn, region: null, account_id: null}
@@ -124,10 +125,8 @@ jq -cn --slurpfile trails "$_TMP/trails.jsonl" --argjson extras "$EXTRA_LOG_GROU
                 region: $p.region, account_id: $p.account} end;
     [ ($trails[] | select((._unread | not) and ((.CloudWatchLogsLogGroupArn // "") != ""))
         | from_arn(.CloudWatchLogsLogGroupArn) + {trail: .TrailARN, extra: false}),
-      ($extras[] | if startswith("arn:") then from_arn(.)
-                   else {log_group_name: ., log_group_arn: null, region: $region, account_id: $account} end
-        | . + {trail: null, extra: true}) ]
-    | group_by(if .log_group_name == null then [.log_group_arn] else [.region, .log_group_name] end)
+      ($extras[] | from_arn(.) + {trail: null, extra: true}) ]
+    | group_by(if .log_group_name == null then [.log_group_arn] else [.region, .account_id, .log_group_name] end)
     | .[] | {
         log_group_name: .[0].log_group_name,
         log_group_arn: (map(.log_group_arn // empty) | first // null),
@@ -216,10 +215,15 @@ if ! jq -n \
   --rawfile detector_failed "$_TMP/detector_failed_regions" \
   --slurpfile failures "$_API_FAILURES" '
     def lines: split("\n") | map(select(length > 0));
-    def key: capture("^arn:[^:]+:logs:(?<region>[^:]+):[^:]*:log-group:(?<name>.+?)(:\\*)?$") | "\(.region)|\(.name)";
+    def key: capture("^arn:[^:]+:logs:(?<region>[^:]+):(?<account>[^:]*):log-group:(?<name>.+?)(:\\*)?$")
+        | "\(.region)|\(.account)|\(.name)";
+    def group_key: "\(.region)|\(.account_id)|\(.log_group_name)";
     def alarm_metrics: [{ns: .Namespace, name: .MetricName}, (.Metrics[]?.MetricStat.Metric? | {ns: .Namespace, name: .MetricName})]
         | map(select(.name != null));
-    def rule_refs: [(.AlarmRule // "") | scan("(?:ALARM|OK|INSUFFICIENT_DATA)\\(\\s*\"?([^\"()]+?)\"?\\s*\\)") | .[0]];
+    # A quoted alarm name runs to the closing quote, so it can hold spaces and parentheses.
+    def rule_refs: [(.AlarmRule // "")
+        | scan("(?:ALARM|OK|INSUFFICIENT_DATA)\\s*\\(\\s*(?:\"([^\"]*)\"|([^\\s()\"]+))\\s*\\)")
+        | .[0] // .[1]];
     def actions: {
         actions_enabled: .ActionsEnabled,
         alarm_actions: (.AlarmActions // []),
@@ -240,16 +244,19 @@ if ! jq -n \
         is_organization_trail: (if ._unread then null else (.IsOrganizationTrail // false) end)
       }] as $trail_records
     | ($listed and all($trail_records[]; .read)) as $trails_complete
-    | ($trails_complete and all($groups[]; .status != "failed")) as $filters_complete
+    # A group in another account is not read, so the counts that need its filters or its
+    # detectors are null, as for a failed group.
+    | ($trails_complete and all($groups[]; .status == "read" or .status == "not_found")) as $filters_complete
     | ($alarm_failed | length == 0) as $alarms_complete
-    | ($detector_failed | length == 0) as $detectors_complete
+    | ($trails_complete and ($detector_failed | length == 0)
+        and all($groups[]; .status != "other_account" and .region != null)) as $detectors_complete
     | [$groups[] | select(.status == "read") | . as $g | .metric_filters[] | {
-        region: $g.region, log_group_name: $g.log_group_name, filter_name,
+        region: $g.region, account_id: $g.account_id, log_group_name: $g.log_group_name, filter_name,
         metrics: [.metric_transformations[] | {ns: .metric_namespace, name: .metric_name}]
       }] as $filters
     | [$alarms[] | select(._type == "MetricAlarm") | . as $a | alarm_metrics as $m
         | [$filters[] | select(.region == $a._region and any(.metrics[]; . as $fm | any($m[]; . == $fm)))
-            | {log_group_name, filter_name}] as $hits
+            | {log_group_name, account_id, filter_name}] as $hits
         | select($hits | length > 0)
         | {
             alarm_name: .AlarmName, alarm_arn: .AlarmArn, alarm_type: "MetricAlarm", region: ._region,
@@ -272,27 +279,28 @@ if ! jq -n \
           } + actions + {matched_alarms: $hits}] as $composite_alarms
     | ($metric_alarms + $composite_alarms | sort_by(.region, .alarm_name)) as $matched_alarms
     | [$detectors[] | . as $d | [.logGroupArnList[]? | key] as $keys
-        | [$groups[] | . as $g | select($g.region == $d._region and $g.status != "other_account"
-            and any($keys[]; . == "\($g.region)|\($g.log_group_name)")) | $g.log_group_name] as $covered
+        | [$groups[] | select(.region == $d._region and .status != "other_account"
+            and (group_key as $gk | any($keys[]; . == $gk)))] as $covered
         | select($covered | length > 0)
         | {
             detector_name: .detectorName, detector_arn: .anomalyDetectorArn, region: ._region,
             status: .anomalyDetectorStatus, evaluation_frequency: .evaluationFrequency,
             filter_pattern: .filterPattern, anomaly_visibility_time_days: .anomalyVisibilityTime,
-            log_group_arns: (.logGroupArnList // []), covered_log_groups: $covered
+            log_group_arns: (.logGroupArnList // []), covered_log_groups: [$covered[].log_group_name],
+            _covered: [$covered[] | group_key]
           }] as $matched_detectors
-    | [$groups[] | . as $g | . + {
+    | [$groups[] | . as $g | group_key as $gk | . + {
         metric_filters: (if .metric_filters == null then null else [.metric_filters[] | . as $f | . + {
             alarm_names: (if any($alarm_failed[]; . == $g.region) then null else
                 [$metric_alarms[] | select(.region == $g.region and any(.matched_metric_filters[];
-                    .log_group_name == $g.log_group_name and .filter_name == $f.filter_name)) | .alarm_name] end)
+                    .log_group_name == $g.log_group_name and .account_id == $g.account_id
+                    and .filter_name == $f.filter_name)) | .alarm_name] end)
         }] end),
         anomaly_detector_names: (
             if .status == "other_account" or .region == null then null
             elif .status == "not_found" then []
             elif any($detector_failed[]; . == $g.region) then null
-            else [$matched_detectors[] | select(.region == $g.region and any(.covered_log_groups[]; . == $g.log_group_name))
-                  | .detector_name] end)
+            else [$matched_detectors[] | select(any(._covered[]; . == $gk)) | .detector_name] end)
       }] as $group_records
     | [$group_records[] | . as $g | (.metric_filters // [])[] | select(.alarm_names == [])
         | {log_group_name: $g.log_group_name, region: $g.region, filter_name}] as $without_alarm
@@ -320,16 +328,21 @@ if ! jq -n \
             alarms_with_actions: (if $filters_complete and $alarms_complete
                 then ([$matched_alarms[] | select(.actions_enabled == true and (.alarm_actions | length > 0))] | length)
                 else null end),
-            anomaly_detectors: (if $trails_complete and $detectors_complete then ($matched_detectors | length) else null end)
+            anomaly_detectors: (if $detectors_complete then ($matched_detectors | length) else null end)
         },
+        # Each list uses the same check as its summary count. results.trails needs only
+        # list-trails: a trail that get-trail could not read is in it with read false.
         results: {
             trails: (if $listed then ($trail_records | sort_by(.trail_arn)) else null end),
-            trails_without_cloudwatch_logs: (if $listed then [$trail_records[] | select(.delivers_to_cloudwatch_logs == false)
+            trails_without_cloudwatch_logs: (if $trails_complete then [$trail_records[]
+                | select(.delivers_to_cloudwatch_logs == false)
                 | {trail_name, trail_arn, home_region}] | sort_by(.trail_arn) else null end),
-            log_groups: ($group_records | sort_by(.region, .log_group_name)),
-            alarms: (if $alarms_complete then $matched_alarms else null end),
-            anomaly_detectors: (if $detectors_complete then ($matched_detectors | sort_by(.region, .detector_name)) else null end),
-            metric_filters_without_alarm: (if $alarms_complete then $without_alarm else null end)
+            log_groups: (if $trails_complete then ($group_records | sort_by(.region, .log_group_name, .account_id))
+                else null end),
+            alarms: (if $filters_complete and $alarms_complete then $matched_alarms else null end),
+            anomaly_detectors: (if $detectors_complete
+                then ($matched_detectors | map(del(._covered)) | sort_by(.region, .detector_name)) else null end),
+            metric_filters_without_alarm: (if $filters_complete and $alarms_complete then $without_alarm else null end)
         }
     }' > "$_TMP/out.json"; then
     log_error "Failed to render the evidence JSON"

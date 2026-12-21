@@ -149,7 +149,8 @@ def test_detections_on_the_trail_log_group_and_where_alerts_go(tmp_path):
     assert metric["alarm_actions"] == [TOPIC] and metric["actions_enabled"] is True
     assert metric["threshold"] == 1.0 and metric["comparison_operator"] == "GreaterThanOrEqualToThreshold"
     assert metric["state_value"] == "OK"
-    assert metric["matched_metric_filters"] == [{"log_group_name": AUDIT, "filter_name": "root-login"}]
+    assert metric["matched_metric_filters"] == [
+        {"log_group_name": AUDIT, "account_id": ACCOUNT, "filter_name": "root-login"}]
     assert alarms["security-rollup"]["matched_alarms"] == ["root-login-alarm"]
 
     (detector,) = run.evidence["results"]["anomaly_detectors"]
@@ -225,7 +226,11 @@ def test_denied_metric_filters_leave_the_group_null_and_fail_the_run(tmp_path):
     group = _group(run, AUDIT)
     assert group["status"] == "failed" and group["metric_filters"] is None
     assert run.summary["metric_filters"] is None and run.summary["alarms"] is None
+    assert run.summary["metric_filters_without_alarm"] is None
     assert run.summary["log_groups"] == 1
+    results = run.evidence["results"]
+    assert results["alarms"] is None, "the alarms cannot be matched to filters that were not read"
+    assert results["metric_filters_without_alarm"] is None
     assert run.metadata["api_failures"][0]["operation"] == "logs:DescribeMetricFilters"
     assert run.status["code"] == "not_authorized"
 
@@ -248,6 +253,12 @@ def test_denied_list_trails_fails_rather_than_reporting_no_trails(tmp_path):
     assert run.evidence["results"]["trails"] is None
     assert run.evidence["results"]["trails_without_cloudwatch_logs"] is None
     assert run.summary["trails"] is None and run.summary["log_groups"] is None
+    results = run.evidence["results"]
+    assert results["log_groups"] is None, "unread is not 'no log groups'"
+    assert results["alarms"] is None and results["anomaly_detectors"] is None
+    assert results["metric_filters_without_alarm"] is None
+    assert run.summary["metric_filters"] is None and run.summary["alarms"] is None
+    assert run.summary["anomaly_detectors"] is None
     assert run.status["code"] == "not_authorized"
 
 
@@ -259,6 +270,10 @@ def test_an_unreadable_trail_is_recorded_and_fails_the_run(tmp_path):
     (record,) = run.evidence["results"]["trails"]
     assert record["read"] is False and record["delivers_to_cloudwatch_logs"] is None
     assert run.summary["trails"] is None
+    results = run.evidence["results"]
+    assert results["trails_without_cloudwatch_logs"] is None and results["log_groups"] is None
+    assert results["alarms"] is None and results["anomaly_detectors"] is None
+    assert results["metric_filters_without_alarm"] is None
 
 
 def test_every_page_is_read(tmp_path):
@@ -341,10 +356,29 @@ def test_a_missing_log_group_and_an_other_account_group_are_facts(tmp_path):
     assert org["status"] == "other_account" and org["metric_filters"] is None
     assert run.summary["log_groups_not_found"] == 1 and run.summary["log_groups_in_other_account"] == 1
     assert not run.called("--log-group-name example-org-logs")
+    for count in ("metric_filters", "metric_filters_with_alarm", "metric_filters_without_alarm",
+                  "alarms", "alarms_with_actions", "anomaly_detectors"):
+        assert run.summary[count] is None, f"{count}: the other account's group was not read"
+    results = run.evidence["results"]
+    assert results["alarms"] is None and results["anomaly_detectors"] is None
+    assert results["metric_filters_without_alarm"] is None
+    assert len(results["log_groups"]) == 2, "the groups themselves are still listed"
 
 
-def test_extra_log_groups_by_name_and_arn(tmp_path):
-    env = {"CLOUDWATCH_DETECTIONS_EXTRA_LOG_GROUPS": f" example-siem , {_group_arn(AUDIT)} "}
+def test_a_member_account_with_only_an_organization_trail_reads_nothing_and_says_so(tmp_path):
+    run = run_fetcher(FETCHER, tmp_path, _rules(
+        [_trail("example-org", log_group="cloudtrail", account=OTHER, org=True)]))
+    assert run.proc.returncode == 0, run.proc.stderr
+    assert run.summary["log_groups"] == 1 and run.summary["log_groups_in_other_account"] == 1
+    assert run.summary["metric_filters"] is None and run.summary["alarms"] is None
+    assert run.summary["anomaly_detectors"] is None
+    results = run.evidence["results"]
+    assert results["alarms"] is None and results["anomaly_detectors"] is None
+    assert results["metric_filters_without_alarm"] is None
+
+
+def test_extra_log_groups_by_arn(tmp_path):
+    env = {"CLOUDWATCH_DETECTIONS_EXTRA_LOG_GROUPS": f" {_group_arn('example-siem')} , {_group_arn(AUDIT)} "}
     run = run_fetcher(FETCHER, tmp_path, _rules(
         [_trail("example-audit", log_group=AUDIT)],
         filters={AUDIT: [], "example-siem": [_filter("guardduty", "GuardDutyHigh")]},
@@ -356,12 +390,14 @@ def test_extra_log_groups_by_name_and_arn(tmp_path):
     siem = _group(run, "example-siem")
     assert siem["from_config"] is True and siem["region"] == WEST and siem["delivered_by_trails"] == []
     assert _filters(run, "example-siem")["guardduty"]["alarm_names"] == ["guardduty-alarm"]
-    assert run.metadata["extra_log_groups"] == ["example-siem", _group_arn(AUDIT)]
+    assert run.metadata["extra_log_groups"] == [_group_arn("example-siem"), _group_arn(AUDIT)]
 
 
-def test_an_extra_log_group_name_needs_a_region(tmp_path):
-    run = run_fetcher(FETCHER, tmp_path, _rules([]), region="", expect_evidence=False,
-                      env={"CLOUDWATCH_DETECTIONS_EXTRA_LOG_GROUPS": "example-siem"})
+@pytest.mark.parametrize("region", ["", WEST])
+def test_an_extra_log_group_needs_its_arn(tmp_path, region):
+    """A name would be read in the target's region, but the file name has no region: two targets would clash."""
+    run = run_fetcher(FETCHER, tmp_path, _rules([]), region=region, expect_evidence=False,
+                      env={"CLOUDWATCH_DETECTIONS_EXTRA_LOG_GROUPS": f"example-siem, {_group_arn(AUDIT)}"})
     assert run.proc.returncode == 1
     assert run.status["code"] == "bad_config"
     assert not run.calls
@@ -369,3 +405,46 @@ def test_an_extra_log_group_name_needs_a_region(tmp_path):
 
 def test_summary_fields_match_the_instructions(tmp_path, assert_summary_documented):
     assert_summary_documented("aws/cloudwatch_detections", _normal(tmp_path).summary)
+
+
+OTHER = "222222222222"
+
+
+def _groups(run, name):
+    return {g["account_id"]: g for g in run.evidence["results"]["log_groups"] if g["log_group_name"] == name}
+
+
+@pytest.mark.parametrize("org_first", [True, False], ids=["org-trail-first", "local-trail-first"])
+def test_a_local_group_with_the_name_of_an_other_account_group_is_still_read(tmp_path, org_first):
+    """A member account sees an organization trail and has its own trail; both groups are named `cloudtrail`."""
+    org = _trail("example-org", log_group="cloudtrail", account=OTHER, org=True)
+    local = _trail("example-local", log_group="cloudtrail")
+    trails = [org, local] if org_first else [local, org]
+    run = run_fetcher(FETCHER, tmp_path, _rules(
+        trails, filters={"cloudtrail": [_filter("root-login", "RootLogin")]},
+        alarms={WEST: [_alarm("root-login-alarm", "RootLogin")]},
+        detectors={WEST: [_detector("audit-anomalies", ["cloudtrail"])]}))
+    assert run.proc.returncode == 0, run.proc.stderr
+    groups = _groups(run, "cloudtrail")
+    assert set(groups) == {ACCOUNT, OTHER}, "one record per account, not one per region and name"
+    mine, theirs = groups[ACCOUNT], groups[OTHER]
+    assert mine["status"] == "read" and mine["delivered_by_trails"] == [local["TrailARN"]]
+    assert theirs["status"] == "other_account" and theirs["delivered_by_trails"] == [org["TrailARN"]]
+    assert [f["alarm_names"] for f in mine["metric_filters"]] == [["root-login-alarm"]]
+    assert mine["anomaly_detector_names"] == ["audit-anomalies"]
+    assert theirs["metric_filters"] is None and theirs["anomaly_detector_names"] is None
+    assert run.summary["log_groups"] == 2 and run.summary["log_groups_in_other_account"] == 1
+    assert run.summary["metric_filters"] is None, "the other account's group was not read"
+    assert sum("describe-metric-filters --log-group-name cloudtrail " in c for c in run.calls) == 1
+
+
+def test_a_composite_alarm_rule_with_parentheses_in_a_quoted_name(tmp_path):
+    run = run_fetcher(FETCHER, tmp_path, _rules(
+        [_trail("example-audit", log_group=AUDIT)], filters={AUDIT: [_filter("root-login", "RootLogin")]},
+        alarms={WEST: [_alarm("root-login (prod)", "RootLogin", actions=())]},
+        composites={WEST: [_composite("security-rollup", 'ALARM("root-login (prod)") OR ALARM(other)')]},
+        detectors={WEST: []}))
+    assert run.proc.returncode == 0, run.proc.stderr
+    alarms = {a["alarm_name"]: a for a in run.evidence["results"]["alarms"]}
+    assert alarms["security-rollup"]["matched_alarms"] == ["root-login (prod)"]
+    assert run.summary["alarms_with_actions"] == 1, "the composite sends to SNS"
