@@ -1,5 +1,5 @@
 name: azure_vm_hardening_status
-version: 0.4.0
+version: 0.4.1
 description: >-
   Shows how hardened each virtual machine and scale set is: Trusted Launch, encryption at host, managed disks, SSH-key-only sign-in on Linux, guest extensions and OS patch settings.
 category: azure

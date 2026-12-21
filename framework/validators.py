@@ -100,11 +100,11 @@ def pipeline_reference_ids(fetchers: Dict[str, Fetcher]) -> Set[str]:
 
 
 def pipeline_conflicts(validators: Iterable[Validator], fetchers: Dict[str, Fetcher]) -> List[str]:
-    """One message per (validator, pipeline set): a validator on a pipeline set means the batch never approves."""
+    """One message per (validator, pipeline set): the registry does not attach validators to a pipeline set."""
     pipeline = pipeline_reference_ids(fetchers)
     return [
-        f"validator {v.key} targets pipeline evidence set {ref}: a failing validator means the batch will "
-        f"never approve, so the pipeline never runs (remove {ref} from its evidence_sets)"
+        f"validator {v.key} targets pipeline evidence set {ref}: registry validators are not associated "
+        f"with a pipeline set (remove {ref} from its evidence_sets)"
         for v in validators for ref in v.evidence_sets if ref in pipeline
     ]
 

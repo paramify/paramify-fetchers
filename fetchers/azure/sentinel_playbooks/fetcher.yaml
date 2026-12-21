@@ -1,5 +1,5 @@
 name: azure_sentinel_playbooks
-version: 0.3.1
+version: 0.3.2
 description: >-
   Shows which Logic Apps Microsoft Sentinel runs as playbooks, what they do to accounts, devices and people, whether an active automation rule runs them, and how their recent runs ended.
 category: azure

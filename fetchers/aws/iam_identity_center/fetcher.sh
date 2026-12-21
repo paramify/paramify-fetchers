@@ -1,6 +1,6 @@
 #!/bin/bash
 # Collects federated identity providers (SAML/OIDC IAM providers) and IAM
-# Identity Center configuration (instances, identity providers, permission sets).
+# Identity Center configuration (instances and permission sets).
 # Output: $EVIDENCE_DIR/aws_iam_identity_center.json
 # Optional env (else the AWS CLI ambient identity/region): AWS_PROFILE, AWS_DEFAULT_REGION
 # Required tools: aws, jq
@@ -25,9 +25,6 @@ _FETCHER_TMP_JSON="$(mktemp -t aws_iam_identity_center.XXXXXX.json)"
 _FAILURE_LOG="$(mktemp -t aws_iam_identity_center_fail.XXXXXX)"
 trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG"' EXIT
 
-log_info() { printf '%s INFO aws_iam_identity_center %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-log_error() { printf '%s ERROR aws_iam_identity_center %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-
 CALLER_IDENTITY=$(aws sts get-caller-identity --output json 2>/dev/null)
 if [ $? -ne 0 ]; then
     echo "aws sts get-caller-identity failed" >> "$_FAILURE_LOG"
@@ -40,7 +37,7 @@ DATETIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
 jq -n \
   --arg profile "$PROFILE" --arg region "$REGION" --arg datetime "$DATETIME" \
   --arg account_id "$ACCOUNT_ID" --arg arn "$ARN" \
-  '{"metadata": {"profile": $profile, "region": $region, "datetime": $datetime, "account_id": $account_id, "arn": $arn}, "results": {"iam_providers": {"saml": [], "oidc": []}, "identity_center": {"instances": [], "identity_providers": [], "permission_sets": []}}}' \
+  '{"metadata": {"profile": $profile, "region": $region, "datetime": $datetime, "account_id": $account_id, "arn": $arn}, "results": {"iam_providers": {"saml": [], "oidc": []}, "identity_center": {"instances": [], "permission_sets": []}}}' \
   > "$OUTPUT_JSON"
 
 # --- per-script data collection (ported from upstream) ---
@@ -112,24 +109,6 @@ else
         # Add instance to results
         jq --argjson instance "$instance" '.results.identity_center.instances += [$instance]' "$OUTPUT_JSON" > "$_FETCHER_TMP_JSON" && mv "$_FETCHER_TMP_JSON" "$OUTPUT_JSON"
 
-        # Get Identity Providers for this instance
-        identity_providers=$(aws sso-admin list-identity-providers --instance-arn "$instance_arn" --query 'IdentityProviders[*]' --output json 2>/dev/null)
-        if [ $? -ne 0 ]; then
-            echo "aws sso-admin list-identity-providers ($instance_id) failed" >> "$_FAILURE_LOG"
-            identity_providers='[]'
-        fi
-
-        echo "$identity_providers" | jq -c '.[]' | while read -r provider; do
-            provider_id=$(echo "$provider" | jq -r '.IdentityProviderId')
-
-            if [ "$provider_id" = "null" ] || [ -z "$provider_id" ]; then
-                log_info "Provider found without ID - checking next provider"
-                continue
-            fi
-
-            jq --argjson provider "$provider" '.results.identity_center.identity_providers += [$provider]' "$OUTPUT_JSON" > "$_FETCHER_TMP_JSON" && mv "$_FETCHER_TMP_JSON" "$OUTPUT_JSON"
-        done
-
         # Get Permission Sets for this instance
         permission_sets=$(aws sso-admin list-permission-sets --instance-arn "$instance_arn" --query 'PermissionSets[*]' --output json 2>/dev/null)
         if [ $? -ne 0 ]; then
@@ -137,7 +116,7 @@ else
             permission_sets='[]'
         fi
 
-        echo "$permission_sets" | jq -c '.[]' | while read -r permission_set_arn; do
+        echo "$permission_sets" | jq -r '.[]' | while read -r permission_set_arn; do
             if [ "$permission_set_arn" = "null" ] || [ -z "$permission_set_arn" ]; then
                 log_info "Permission set found without ARN - checking next permission set"
                 continue

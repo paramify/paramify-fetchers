@@ -9,10 +9,16 @@ be scripted.
 
 A run counts only if it really ran: its output ends in the fake's `EXIT ...` line. A refused run, a run
 that ended without that line (it crashed, or the fake couldn't start, such as one without its SDK, even
-after printing something else), a request the fake doesn't serve (`UNMODELED n` in that line), a run that
-reached no request where it should have (`NOT_REACHED`), more than one evidence file, and a fetcher
-missing at both refs (a mistyped name) each read the same at base and head, so any of them prints NOT
-COUNTED and fails the check.
+after printing something else), a run that took over 120 seconds (it's stopped, with any process it started),
+a request the fake doesn't serve (`UNMODELED n` in that line), a run that reached no request where it should
+have (`NOT_REACHED`), more than one evidence file, and a fetcher missing at both refs (a mistyped name) each
+read the same at base and head, so any of them prints NOT COUNTED and fails the check. The other runs still go
+ahead. The counters are read from the end of the line, so an exit message that holds `UNMODELED 0` can't stand
+in for them, and an EXIT line that doesn't end in them doesn't count either.
+
+POSIX only: each run gets its own session, and a timeout, Ctrl-C, SIGTERM or a closed terminal (SIGHUP) kills
+that session whole (`os.killpg`), with any process the fetcher started. A signal ignored when the check starts
+(SIGHUP under `nohup`) stays ignored.
 
 Usage: python tools/evidence_diff.py --base origin/main datadog/agent_hosts datadog/containers
        python tools/evidence_diff.py --base origin/main --scenario happy --scenario list_403 azure/disk_encryption_status
@@ -21,7 +27,7 @@ Fakes: Datadog (tools/evidence_diff_datadog.py), Azure Resource Manager (tools/e
 and the paths the okta_iam_core fetchers read (tools/evidence_diff_okta.py); each lists its scenarios.
 A fake may also name opt-in scenarios that run only with --scenario (Azure's `sandbox`, a read-only run
 against a real subscription), scenarios that run only for the fetchers they change (APPLIES), env vars
-passed through to it, and keys to mask.
+passed through to it, keys to mask, and keys to read as their offset from the run's own clock stamp.
 A sandbox run's output can name real resources: keep it out of PR descriptions and comments (the repo is public).
 
 What it can't see:
@@ -32,28 +38,32 @@ What it can't see:
 - Request counts and retry waits: printed after each run, never compared. When base
   and head differ, an `(info)` line under the run says so. The fake answers sleeps at
   once, so a change to how long a 429 waits prints no change.
+- A clock stamp: `retrieved_at` and a fake's volatile keys read `<time>`. A window's ends read as their offset
+  from the run's own stamp, to the hour, so a window off by days shows and one off by minutes doesn't.
 - Anything the fake doesn't model: other endpoints, other status codes, other
   headers, slow responses.
 
-A run that takes over 120 seconds, or an evidence file that isn't JSON, stops the tool with a
-traceback rather than a verdict.
+An evidence file that isn't JSON stops the tool with a traceback rather than a verdict.
 """
 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import importlib.metadata
 import importlib.util
 import io
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import tarfile
 import tempfile
+from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import yaml
 
@@ -62,6 +72,7 @@ REPO = TOOLS.parent
 
 
 VOLATILE = {"retrieved_at"}
+DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
 class Fake:
@@ -77,6 +88,8 @@ class Fake:
         self.pass_env = getattr(module, "PASS_ENV", [])
         self.required_env = getattr(module, "REQUIRED_ENV", [])  # for its opt-in scenarios
         self.volatile = frozenset(VOLATILE | set(getattr(module, "VOLATILE", ())))
+        self.shifts = frozenset(getattr(module, "SHIFTS", ()))  # read as offsets from the run's CLOCK stamp
+        self.clock = tuple(getattr(module, "CLOCK", ()))
         self.applies = getattr(module, "APPLIES", {})  # scenario -> the fetchers it changes; others run for all
 
     def runs(self, fetcher: str, asked: Optional[List[str]]) -> List[str]:
@@ -87,15 +100,56 @@ class Fake:
 
 FAKES = {category: Fake(TOOLS / f"evidence_diff_{category}.py") for category in ("datadog", "azure", "okta")}
 ABSENT = "ABSENT (no fetcher.yaml)"
+# What a fake prints after the exit code, then run()'s FILES, at the very end of the line.
+COUNTERS = re.compile(r" REQUESTS (?P<REQUESTS>\d+) WAITED (?P<WAITED>\S+) UNMODELED (?P<UNMODELED>\d+)"
+                      r"(?P<NOT_REACHED> NOT_REACHED)?(?: FILES (?P<FILES>\d+))?\Z")
 SHOWN = 10  # changes printed per run; the count covers all of them
+TIMEOUT = 120  # seconds a run may take
 
 
-def mask(obj: Any, volatile: frozenset = frozenset(VOLATILE)) -> Any:
+def instant(value: Any) -> Optional[datetime]:
+    """An ISO 8601 timestamp as an aware datetime (UTC if it names no zone); None for anything else, a date included."""
+    if not isinstance(value, str) or DATE.fullmatch(value):
+        return None
+    try:
+        when = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    return when if when.tzinfo else when.replace(tzinfo=timezone.utc)
+
+
+def mask(obj: Any, volatile: frozenset = frozenset(VOLATILE), shifts: frozenset = frozenset(),
+         clock: Optional[datetime] = None) -> Any:
+    """`volatile` keys read `<time>`; `shifts` keys read as their offset from `clock` to the hour (`<clock -7d 00h>`),
+    so a run a second later reads the same and a window that moved doesn't. A date with no time is kept as it is."""
     if isinstance(obj, dict):
-        return {k: ("<time>" if k in volatile else mask(v, volatile)) for k, v in obj.items()}
+        return {k: _masked(k, v, volatile, shifts, clock) for k, v in obj.items()}
     if isinstance(obj, list):
-        return [mask(v, volatile) for v in obj]
+        return [mask(v, volatile, shifts, clock) for v in obj]
     return obj
+
+
+def _masked(key: str, value: Any, volatile: frozenset, shifts: frozenset, clock: Optional[datetime]) -> Any:
+    if key in volatile | shifts and isinstance(value, str) and DATE.fullmatch(value):
+        return value
+    if key in shifts:
+        when = instant(value)
+        if when is None or clock is None:
+            return value
+        hours = round((when - clock).total_seconds() / 3600)
+        days, rest = divmod(abs(hours), 24)
+        return f"<clock {'-' if hours < 0 else '+'}{days}d {rest:02d}h>"
+    if key in volatile:
+        return "<time>"
+    return mask(value, volatile, shifts, clock)
+
+
+def mask_evidence(evidence: Any, fake: Fake) -> Any:
+    """`mask` with a fake's keys, offsets measured from the evidence's own clock stamp (the fake's CLOCK path)."""
+    clock = evidence
+    for key in fake.clock:
+        clock = clock.get(key) if isinstance(clock, dict) else None
+    return mask(evidence, fake.volatile, fake.shifts, instant(clock))
 
 
 def evidence_files(out: Path, declared: str) -> List[Path]:
@@ -106,30 +160,42 @@ def evidence_files(out: Path, declared: str) -> List[Path]:
     return sorted(out.glob(f"{Path(declared).stem}_*{Path(declared).suffix}"))
 
 
+def counters(tail: str) -> Tuple[str, Dict[str, str]]:
+    """A run's exit (`EXIT 0`) and the counters after it, read from the end of its last line; none when it doesn't
+    end in them."""
+    found = COUNTERS.search(tail)
+    if found is None:
+        return tail, {}
+    return tail[:found.start()], {k: v for k, v in found.groupdict().items() if v is not None}
+
+
 def not_run(tail: str) -> Optional[str]:
     """Why a run doesn't count, or None."""
     if tail.startswith("REFUSED"):
         return "refused"
     if tail.startswith("CRASHED"):
         return "crashed"
-    if tail != ABSENT and not tail.startswith("EXIT "):
+    if tail.startswith("TIMED OUT"):
+        return "timed out"
+    if tail == ABSENT:
+        return None
+    if not tail.startswith("EXIT "):
         return "ended without an EXIT line"
-    if re.search(r"\bNOT_REACHED\b", tail):
+    found = counters(tail)[1]
+    if not found:
+        return "ended without the fake's counters"
+    if "NOT_REACHED" in found:
         return "no request reached the fake"
-    unmodeled = re.search(r"\bUNMODELED (\d+)", tail)
-    if unmodeled and int(unmodeled.group(1)):
-        return f"{unmodeled.group(1)} request(s) the fake doesn't serve"
-    files = re.search(r"\bFILES (\d+)", tail)
-    return f"{files.group(1)} evidence files, and the check compares one" if files else None
+    if int(found.get("UNMODELED", 0)):
+        return f"{found['UNMODELED']} request(s) the fake doesn't serve"
+    return f"{found['FILES']} evidence files, and the check compares one" if "FILES" in found else None
 
 
 def cost(base_tail: str, head_tail: str) -> Optional[str]:
     """The requests and waits that differ between two runs (`requests 4 -> 3, waited 0s -> 2s`), or None."""
-    moved = []
-    for word in ("REQUESTS", "WAITED"):
-        base, head = (re.search(rf"\b{word} (\S+)", tail) for tail in (base_tail, head_tail))
-        if base and head and base.group(1) != head.group(1):
-            moved.append(f"{word.lower()} {base.group(1)} -> {head.group(1)}")
+    base, head = counters(base_tail)[1], counters(head_tail)[1]
+    moved = [f"{word.lower()} {base[word]} -> {head[word]}" for word in ("REQUESTS", "WAITED")
+             if word in base and word in head and base[word] != head[word]]
     return ", ".join(moved) or None
 
 
@@ -206,17 +272,36 @@ def run(tree: Path, fetcher: str, scenario: str) -> Tuple[str, Optional[Any], Op
         env = {"PATH": os.environ.get("PATH", ""), "HOME": out, "EVIDENCE_DIR": out,
                "FETCHER_STATUS_FILE": f"{out}/status.json", "LOG_LEVEL": "CRITICAL", "PYTHON_DOTENV_DISABLED": "1",
                **{k: os.environ[k] for k in fake.pass_env if k in os.environ}}
-        proc = subprocess.run([sys.executable, "-I", str(fake.path), str(folder / spec["runtime"]["entry"]), scenario],
-                              env=env, cwd=out, capture_output=True, text=True, timeout=120)
-        crash = (proc.stderr.strip().splitlines() or ["?"])[-1]
-        tail = proc.stdout.strip().splitlines()[-1] if proc.stdout.strip() else f"CRASHED ({crash})"
+        argv = [sys.executable, "-I", str(fake.path), str(folder / spec["runtime"]["entry"]), scenario]
+        with subprocess.Popen(argv, env=env, cwd=out, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                              start_new_session=True) as proc:
+            try:
+                stdout, stderr = proc.communicate(timeout=TIMEOUT)
+            except BaseException as exc:  # a timeout, or a signal to the check (see exit_on_signals) the session doesn't get
+                with contextlib.suppress(ProcessLookupError, PermissionError):  # the group may be gone already
+                    os.killpg(proc.pid, signal.SIGKILL)  # the whole session: a process the fetcher started too
+                proc.wait()
+                if not isinstance(exc, subprocess.TimeoutExpired):
+                    raise
+                return f"TIMED OUT (over {TIMEOUT:g}s)", None, None
+        crash = (stderr.strip().splitlines() or ["?"])[-1]
+        tail = stdout.strip().splitlines()[-1] if stdout.strip() else f"CRASHED ({crash})"
         files = evidence_files(Path(out), spec["output"]["path"])
         if len(files) > 1:
             tail += f" FILES {len(files)}"
-        evidence = mask(json.loads(files[0].read_text()), fake.volatile) if len(files) == 1 else None
+        evidence = mask_evidence(json.loads(files[0].read_text()), fake) if len(files) == 1 else None
         status_path = Path(out) / "status.json"
         status = json.loads(status_path.read_text()) if status_path.exists() else None
         return tail, evidence, status
+
+
+def exit_on_signals() -> None:
+    """SIGTERM and SIGHUP (a closed terminal) raise SystemExit, as Ctrl-C raises KeyboardInterrupt, so run() stops the
+    run's session on the way out. One already ignored when the check starts (`nohup`) stays ignored, as Python leaves
+    an ignored SIGINT."""
+    for sig in (signal.SIGTERM, signal.SIGHUP):
+        if signal.getsignal(sig) is not signal.SIG_IGN:
+            signal.signal(sig, lambda signum, frame: sys.exit(128 + signum))
 
 
 def main(argv: List[str]) -> int:
@@ -279,10 +364,11 @@ def compare(base: Tuple[str, Any, Any], head: Tuple[str, Any, Any]) -> List[str]
     (t1, e1, s1), (t2, e2, s2) = base, head
     if ABSENT in (t1, t2):
         return [] if t1 == t2 else [f"fetcher: {t1}  ->  {t2}"]
-    exit1, exit2 = t1.split(" REQUESTS")[0], t2.split(" REQUESTS")[0]
+    exit1, exit2 = counters(t1)[0], counters(t2)[0]
     return diff(e1, e2) + ([f"run: {exit1}  ->  {exit2}"] if exit1 != exit2 else []) \
         + ([f"status file: {s1}  ->  {s2}"] if s1 != s2 else [])
 
 
 if __name__ == "__main__":
+    exit_on_signals()
     sys.exit(main(sys.argv[1:]))

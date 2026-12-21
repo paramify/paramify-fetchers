@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -564,6 +565,9 @@ def _finish(logger: logging.Logger, collector: Collector, output_dir: Path, file
 
 Collect = Callable[[AzureRestClient, str, Collector], tuple]
 
+# What Azure shows as a subscription id; checked only in strict mode, where reads are held to it.
+_SUBSCRIPTION_GUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.IGNORECASE)
+
 
 def run_subscription(*, fetcher: str, logger: logging.Logger, collect: Collect, session: Any = None) -> int:
     """Resolve the subscription, run `collect(client, subscription_id, collector) -> (results, summary)`, write evidence."""
@@ -572,7 +576,10 @@ def run_subscription(*, fetcher: str, logger: logging.Logger, collect: Collect, 
     try:
         scope = target_subscription_scope()
     except ValueError as exc:
-        return _bad_read_scope(fetcher, logger, collector, output_dir, exc)
+        return _bad_read_scope(fetcher, logger, collector, output_dir, "AZURE_TARGET_SUBSCRIPTION_ONLY", exc)
+    if scope is not None and not _SUBSCRIPTION_GUID.fullmatch(scope):
+        return _bad_read_scope(fetcher, logger, collector, output_dir, "AZURE_SUBSCRIPTION_ID", ValueError(
+            "expected a subscription id (a GUID, 8-4-4-4-12 hex digits) with AZURE_TARGET_SUBSCRIPTION_ONLY=true"))
     sub = resolve_subscription(collector)
     subscription_id = sub["subscription_id"]
     cred = collector.guard("azure.identity.DefaultAzureCredential", lambda: pinned_credential(subscription_id))
@@ -604,12 +611,12 @@ def run_subscription(*, fetcher: str, logger: logging.Logger, collect: Collect, 
     return _finish(logger, collector, output_dir, f"{fetcher}_{sanitize_for_filename(subscription_id or 'unknown')}.json", evidence)
 
 
-def _bad_read_scope(fetcher: str, logger: logging.Logger, collector: Collector, output_dir: Path, exc: ValueError) -> int:
-    """A bad AZURE_TARGET_SUBSCRIPTION_ONLY fails the run as bad_config. Strict reads may have been meant, so nothing
-    is read, not even the ambient subscription list."""
-    raw = os.environ.get("AZURE_TARGET_SUBSCRIPTION_ONLY")
-    collector.record("config AZURE_TARGET_SUBSCRIPTION_ONLY",
-                     ValueError(f"invalid setting AZURE_TARGET_SUBSCRIPTION_ONLY={raw!r}: {exc}"))
+def _bad_read_scope(fetcher: str, logger: logging.Logger, collector: Collector, output_dir: Path, setting: str,
+                    exc: ValueError) -> int:
+    """A bad AZURE_TARGET_SUBSCRIPTION_ONLY, or a strict-mode AZURE_SUBSCRIPTION_ID that isn't a GUID, fails the run as
+    bad_config. Strict reads may have been meant, so nothing is read, not even the ambient subscription list."""
+    raw = os.environ.get(setting)
+    collector.record(f"config {setting}", ValueError(f"invalid setting {setting}={raw!r}: {exc}"))
     subscription_id = (os.environ.get("AZURE_SUBSCRIPTION_ID") or "").strip() or None
     evidence = build_payload(
         subscription_id=subscription_id,
