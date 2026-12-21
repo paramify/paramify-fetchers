@@ -455,6 +455,54 @@ def test_attachments_failed_content_is_recorded_and_fails_the_run(attachments):
     assert out["summary"]["all_attachments_retrieved"] is False
 
 
+class BrokenBody(FakeResponse):
+    """An error reply whose connection closes before the body is complete."""
+
+    def __init__(self, status: int):
+        self.status_code = status
+        self.headers = {"Content-Type": "text/html"}
+
+    @property
+    def text(self):
+        raise requests.exceptions.ChunkedEncodingError("Connection broken: IncompleteRead")
+
+    @property
+    def content(self):
+        raise requests.exceptions.ChunkedEncodingError("Connection broken: IncompleteRead")
+
+    def iter_content(self, chunk_size=1):
+        raise requests.exceptions.ChunkedEncodingError("Connection broken: IncompleteRead")
+
+
+@pytest.mark.parametrize("status", [404, 500])
+def test_attachments_error_reply_with_a_broken_body_fails_only_that_attachment(attachments, status):
+    records = [{"attachmentId": "a1"}, {"attachmentId": "a2"}, {"attachmentId": "a3"}]
+    # A 500 is retried, so it comes back MAX_RETRIES + 1 times before check_status reads it.
+    broken = [BrokenBody(status) for _ in range(1 if status == 404 else scripted_rest.MAX_RETRIES + 1)]
+    code, out, _, status_file = attachments([ok(records), text("first"), *broken, text("third")])
+    assert code == 1 and status_file["code"] == "partial_failure"
+    contents = [a["content"] for a in out["attachments"]]
+    assert [c["status"] for c in contents] == ["retrieved", "failed", "retrieved"]
+    assert contents[1]["error_code"] == "target_unreachable"
+    assert f"HTTP {status}" in contents[1]["error"] and "ChunkedEncodingError" in contents[1]["error"]
+
+
+def test_attachments_docx_with_an_unknown_xml_encoding_has_no_text(attachments):
+    import io
+    import zipfile
+    mod = load("change_attachments")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("word/document.xml", '<?xml version="1.0" encoding="foo"?><w:document/>')
+    data = buf.getvalue()
+    with pytest.raises(LookupError):
+        mod._docx_paragraphs(data)
+    records = [sample_record(data, attachmentId="a1"), {"attachmentId": "a2"}]
+    code, out, _, status = attachments([ok(records), binary(data, DOCX_TYPE), text("after")])
+    assert code == 0 and status is None
+    assert [a["content"]["text_readable"] for a in out["attachments"]] == [False, True]
+
+
 def test_attachments_without_any_id_is_bad_config(attachments):
     code, out, calls, status = attachments([ok([{"file_name": "a.txt"}])])
     assert code == 1 and len(calls) == 1

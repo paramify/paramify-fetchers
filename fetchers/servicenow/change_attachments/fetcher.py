@@ -60,10 +60,11 @@ MAX_TOTAL_TEXT_CHARS = 2_000_000
 # Everything reading a damaged .docx can raise: the zip directory and headers, the
 # inflate stream (zlib.error, EOFError when cut short), the other compression methods
 # (OSError, lzma.LZMAError; NotImplementedError and encrypted members are RuntimeError,
-# as is RecursionError) and the XML (ParseError; DefusedXmlException is a ValueError).
+# as is RecursionError), a missing member (KeyError) and the XML (ParseError; an unknown
+# encoding in the XML declaration is a LookupError; DefusedXmlException is a ValueError).
 DOCX_READ_ERRORS = (
     zipfile.BadZipFile, zipfile.LargeZipFile, struct.error, zlib.error, lzma.LZMAError, EOFError, OSError,
-    KeyError, ValueError, ElementTree.ParseError, RuntimeError, MemoryError,
+    LookupError, ValueError, ElementTree.ParseError, RuntimeError, MemoryError,
 )
 
 WORD_NS = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
@@ -257,7 +258,16 @@ def _content(
     budget allows, so no file's text outlives the read of that file."""
     resp = request(session, url, {}, "attachment content", stream=True)
     try:
-        check_status(resp, "attachment content")
+        try:
+            check_status(resp, "attachment content")
+        except requests.RequestException as e:
+            # With stream=True, check_status reads an error reply's body here; a
+            # connection that drops mid-body fails this attachment, not the run.
+            raise Abort(
+                f"attachment content returned HTTP {resp.status_code}, and its body could not be read "
+                f"({type(e).__name__})",
+                "target_unreachable",
+            ) from None
         reply_type = resp.headers.get("Content-Type")
         declared = _int(resp.headers.get("Content-Length"))
         if declared is not None and declared > max_bytes:
