@@ -37,17 +37,17 @@ jq -n \
   > "$OUTPUT_JSON"
 
 # FSBP findings are produced by the Security Hub service itself (ProductName=Security Hub).
-# Filter to ACTIVE, non-suppressed/resolved, CRITICAL and HIGH severity only.
-# WorkflowStatus NEW+NOTIFIED excludes SUPPRESSED and RESOLVED — suppressed findings
-# are intentional risk acceptances and resolved findings are fixed; neither belongs
-# in a pass/fail count of open controls.
-FILTERS='{"ProductName":[{"Value":"Security Hub","Comparison":"EQUALS"}],"SeverityLabel":[{"Value":"CRITICAL","Comparison":"EQUALS"},{"Value":"HIGH","Comparison":"EQUALS"}],"RecordState":[{"Value":"ACTIVE","Comparison":"EQUALS"}],"WorkflowStatus":[{"Value":"NEW","Comparison":"EQUALS"},{"Value":"NOTIFIED","Comparison":"EQUALS"}]}'
+# Filter to ACTIVE findings at CRITICAL and HIGH severity, in every workflow status.
+# Security Hub sets a passing control finding to RESOLVED, so filtering on WorkflowStatus
+# would drop most PASSED findings. Each finding is counted by its ComplianceStatus;
+# SUPPRESSED findings (accepted risks) are counted on their own, not as failed or passed.
+FILTERS='{"ProductName":[{"Value":"Security Hub","Comparison":"EQUALS"}],"SeverityLabel":[{"Value":"CRITICAL","Comparison":"EQUALS"},{"Value":"HIGH","Comparison":"EQUALS"}],"RecordState":[{"Value":"ACTIVE","Comparison":"EQUALS"}]}'
 
 _FINDINGS_ERR="$(mktemp -t aws_securityhub_fsbp_findings_err.XXXXXX)"
 findings=$(aws securityhub get-findings \
     --filters "$FILTERS" \
     --page-size 100 \
-    --query 'Findings[*].{Severity:Severity.Label,Compliance:Compliance.Status,Generator:GeneratorId}' \
+    --query 'Findings[*].{Severity:Severity.Label,Compliance:Compliance.Status,Generator:GeneratorId,Workflow:Workflow.Status}' \
     --output json 2>"$_FINDINGS_ERR")
 findings_ec=$?
 
@@ -66,21 +66,27 @@ fi
 rm -f "$_FINDINGS_ERR"
 
 # Aggregate findings by severity and compliance status, and collect top failing controls.
+# Every finding lands in exactly one bucket: suppressed, or else failed, passed or other.
 jq -n \
   --argjson findings "$findings" \
   --argjson hub_enabled "$hub_enabled" \
-  '{
+  'def suppressed: .Workflow == "SUPPRESSED";
+   def count(f): $findings | map(select(f)) | length;
+   {
     hub_enabled: $hub_enabled,
     summary: {
-      critical_failed:  ($findings | map(select(.Severity=="CRITICAL" and .Compliance=="FAILED")) | length),
-      critical_passed:  ($findings | map(select(.Severity=="CRITICAL" and .Compliance=="PASSED")) | length),
-      critical_other:   ($findings | map(select(.Severity=="CRITICAL" and .Compliance!="FAILED" and .Compliance!="PASSED")) | length),
-      high_failed:      ($findings | map(select(.Severity=="HIGH"     and .Compliance=="FAILED")) | length),
-      high_passed:      ($findings | map(select(.Severity=="HIGH"     and .Compliance=="PASSED")) | length),
-      high_other:       ($findings | map(select(.Severity=="HIGH"     and .Compliance!="FAILED" and .Compliance!="PASSED")) | length),
-      total_failed:     ($findings | map(select(.Compliance=="FAILED")) | length),
-      total_passed:     ($findings | map(select(.Compliance=="PASSED")) | length),
-      total_findings:   ($findings | length)
+      critical_failed:     count(.Severity=="CRITICAL" and (suppressed|not) and .Compliance=="FAILED"),
+      critical_passed:     count(.Severity=="CRITICAL" and (suppressed|not) and .Compliance=="PASSED"),
+      critical_other:      count(.Severity=="CRITICAL" and (suppressed|not) and .Compliance!="FAILED" and .Compliance!="PASSED"),
+      critical_suppressed: count(.Severity=="CRITICAL" and suppressed),
+      high_failed:         count(.Severity=="HIGH"     and (suppressed|not) and .Compliance=="FAILED"),
+      high_passed:         count(.Severity=="HIGH"     and (suppressed|not) and .Compliance=="PASSED"),
+      high_other:          count(.Severity=="HIGH"     and (suppressed|not) and .Compliance!="FAILED" and .Compliance!="PASSED"),
+      high_suppressed:     count(.Severity=="HIGH"     and suppressed),
+      total_failed:        count((suppressed|not) and .Compliance=="FAILED"),
+      total_passed:        count((suppressed|not) and .Compliance=="PASSED"),
+      total_suppressed:    count(suppressed),
+      total_findings:      ($findings | length)
     },
     top_failing_controls: (
       $findings
@@ -90,8 +96,10 @@ jq -n \
           control_id: (.[0].Generator | split("/") | last),
           generator_id: .[0].Generator,
           severity: .[0].Severity,
-          failed_count: length
+          failed_count: (map(select(suppressed|not)) | length),
+          suppressed_count: (map(select(suppressed)) | length)
         })
+      | map(select(.failed_count > 0))
       | sort_by(-.failed_count)
       | .[0:20]
     )

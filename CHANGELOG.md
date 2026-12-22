@@ -265,6 +265,13 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Changed
 
+- **`aws_securityhub_fsbp_findings` 0.2.0 counts resolved findings, and counts suppressed findings on their own.**
+  It used to read only findings in the `NEW` or `NOTIFIED` workflow status. Security Hub sets a passing control finding
+  to `RESOLVED`, so most passing findings were missing from the PASSED counts. Each active finding is now counted by
+  its compliance status whatever its workflow status, so `*_passed` and `*_failed` can go up. Suppressed findings
+  (accepted risks) are not failed or passed: they are counted in the new `critical_suppressed`, `high_suppressed` and
+  `total_suppressed`, and `total_findings` includes them. Each entry in `top_failing_controls` gains
+  `suppressed_count`, and a control whose only failing findings are suppressed is no longer listed.
 - **A pipeline upload no longer refuses an evidence set that has validators.** The batch is created and takes the entry's `approval`. The default is `SUBMISSION`, so the batch approves on submit and the pipeline runs. `SUBMISSION_WITH_PASSING_VALIDATORS` still holds the batch until its validators pass. The plan warns about the validators: they can FAIL on a large pipeline file, and when they hold the batch, the plan says the pipeline runs only if they pass. `paramify validate` still refuses a registry validator aimed at a pipeline set.
 - **`servicenow_cases` 0.3.0 asks the cases endpoint for at most 100 cases (`limit=100`), and fails when 100 or more
   come back.** It makes one request and does not page, so a list of 100 may be cut off. The run then exits 1 with

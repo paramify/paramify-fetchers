@@ -1,6 +1,6 @@
 name: aws_securityhub_fsbp_findings
-version: 0.1.1
-description: Aggregates Security Hub FSBP findings at CRITICAL and HIGH severity into PASSED and FAILED counts per severity, listing the top failing controls and excluding suppressed or resolved findings.
+version: 0.2.0
+description: Aggregates Security Hub FSBP findings at CRITICAL and HIGH severity into PASSED and FAILED counts per severity, listing the top failing controls and counting suppressed findings on their own.
 category: aws
 
 supports_targets: true
@@ -42,6 +42,6 @@ evidence_set:
 
     Commands Executed:
     - STS GetCallerIdentity — record the account and identity collected from
-    - SecurityHub GetFindings (paginated) — FSBP findings filtered to ProductName=Security Hub, SeverityLabel=CRITICAL or HIGH, RecordState=ACTIVE, WorkflowStatus=NEW or NOTIFIED; returns Severity, ComplianceStatus, and GeneratorId per finding
+    - SecurityHub GetFindings (paginated) — FSBP findings filtered to ProductName=Security Hub, SeverityLabel=CRITICAL or HIGH, RecordState=ACTIVE, in every workflow status; returns Severity, ComplianceStatus, GeneratorId, and WorkflowStatus per finding
 
-    Output: aws_securityhub_fsbp_findings_<profile|ambient>[_<region>].json — PASSED and FAILED counts for CRITICAL and HIGH severity FSBP controls, plus the top 20 failing controls by failed-finding count. Suppressed (WorkflowStatus=SUPPRESSED) and resolved findings are excluded from all counts.
+    Output: aws_securityhub_fsbp_findings_<profile|ambient>[_<region>].json — PASSED and FAILED counts for CRITICAL and HIGH severity FSBP controls, plus the top 20 failing controls by failed-finding count. Findings are counted by ComplianceStatus whatever their workflow status, so resolved findings that pass count as PASSED. Suppressed findings (WorkflowStatus=SUPPRESSED, accepted risks) are counted only in critical_suppressed, high_suppressed and total_suppressed, and each top failing control gives its suppressed_count.
