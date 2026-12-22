@@ -117,8 +117,7 @@ make_paginated_api_call() {
         fi
         count=$(printf '%s' "$response" | jq 'length')
         [ "$count" -eq 0 ] && break
-        all_results=$(jq -s '.[0] + .[1]' \
-            <(printf '%s' "$all_results") <(printf '%s' "$response"))
+        all_results=$(printf '%s\n%s' "$all_results" "$response" | jq -s '.[0] + .[1]')
         page=$((page + 1))
     done
     if [ "$page" -gt "$_MAX_PAGES" ]; then

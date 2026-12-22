@@ -45,7 +45,8 @@ _SUMMARIES_JSON="$(mktemp -t aws_organizations_scp_summaries.XXXXXX)"
 _CALL_ERR="$(mktemp -t aws_organizations_scp_err.XXXXXX)"
 _EFFECTIVE_JSON="$(mktemp -t aws_organizations_scp_effective.XXXXXX)"
 _CACHE_DIR="$(mktemp -d -t aws_organizations_scp_cache.XXXXXX)"
-trap 'rm -rf "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_ORG_JSON" "$_ITEMS_JSON" "$_TARGETS_JSON" "$_SUMMARIES_JSON" "$_CALL_ERR" "$_EFFECTIVE_JSON" "$_CACHE_DIR"' EXIT
+_POLICY_IDS="$(mktemp -t aws_organizations_scp_policy_ids.XXXXXX)"
+trap 'rm -rf "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_ORG_JSON" "$_ITEMS_JSON" "$_TARGETS_JSON" "$_SUMMARIES_JSON" "$_CALL_ERR" "$_EFFECTIVE_JSON" "$_CACHE_DIR" "$_POLICY_IDS"' EXIT
 
 # Read status vocabulary, shared with the discovery documents (PR #142):
 #   ok          read in full
@@ -155,6 +156,7 @@ else
     # SCP (no batch form). Responses are appended raw, in list order, and every
     # SCP is built in the one jq pass below -- not a jq process and a re-parse of
     # the whole organization record per SCP.
+    echo "$policies" | jq -r '.[] | .[0]' > "$_POLICY_IDS" 2>/dev/null
     while read -r policy_id; do
         policy_doc=$(aws organizations describe-policy --policy-id "$policy_id" --query 'Policy' --output json 2>"$_CALL_ERR")
         if [ $? -ne 0 ]; then
@@ -172,7 +174,7 @@ else
 
         printf '%s\n' "$policy_doc" >> "$_ITEMS_JSON"
         printf '%s\n' "$targets" >> "$_TARGETS_JSON"
-    done < <(echo "$policies" | jq -r '.[] | .[0]' 2>/dev/null)
+    done < "$_POLICY_IDS"
     printf '%s' "$policies" > "$_SUMMARIES_JSON"
 fi
 

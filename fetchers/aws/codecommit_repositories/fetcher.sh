@@ -16,7 +16,9 @@ _FAILURE_LOG="$(mktemp -t aws_codecommit_repositories_fail.XXXXXX)"
 _API_FAILURES="$(mktemp -t aws_codecommit_repositories_apifail.XXXXXX)"
 _ERR="$(mktemp -t aws_codecommit_repositories_err.XXXXXX)"
 _BATCHES="$(mktemp -t aws_codecommit_repositories_batches.XXXXXX)"
-trap 'rm -f "$_FAILURE_LOG" "$_API_FAILURES" "$_ERR" "$_BATCHES" "$_AWS_ERR_LOG"' EXIT
+_NAME_BATCHES="$(mktemp -t aws_codecommit_repositories_name_batches.XXXXXX)"
+_BATCH_ERRORS="$(mktemp -t aws_codecommit_repositories_batch_errors.XXXXXX)"
+trap 'rm -f "$_FAILURE_LOG" "$_API_FAILURES" "$_ERR" "$_BATCHES" "$_AWS_ERR_LOG" "$_NAME_BATCHES" "$_BATCH_ERRORS"' EXIT
 
 # record_failure <operation> <label> -- log the call for aws_finish and keep
 # {operation, type, message} for the evidence file's metadata.api_failures.
@@ -57,6 +59,7 @@ else
     # batch-get-repositories takes up to 25 names per call. Each line written to
     # $_BATCHES is either the call's response, or the names of a batch whose call
     # failed with the classified error, so every listed repository gets a row.
+    printf '%s' "$repo_names" | jq -r '. as $a | range(0; $a | length; 25) | $a[.:.+25] | join(" ")' > "$_NAME_BATCHES"
     while read -r batch; do
         [ -z "$batch" ] && continue
         # shellcheck disable=SC2086  # repository names cannot contain spaces
@@ -72,11 +75,12 @@ else
         printf '%s' "$resp" | jq -c '.' >> "$_BATCHES"
         # A repository the call could read no details for (for example, its KMS
         # key is disabled or not accessible) fails the run like a failed call.
+        printf '%s' "$resp" | jq -r '.errors[]? | [.repositoryName // .repositoryId, .errorCode, (.errorMessage // "")] | @tsv' > "$_BATCH_ERRORS"
         while IFS=$'\t' read -r name code msg; do
             printf '%s: %s\n' "$code" "$msg" > "$_ERR"
             record_failure "codecommit:BatchGetRepositories" "aws codecommit batch-get-repositories could not read $name ($code)"
-        done < <(printf '%s' "$resp" | jq -r '.errors[]? | [.repositoryName // .repositoryId, .errorCode, (.errorMessage // "")] | @tsv')
-    done < <(printf '%s' "$repo_names" | jq -r '. as $a | range(0; $a | length; 25) | $a[.:.+25] | join(" ")')
+        done < "$_BATCH_ERRORS"
+    done < "$_NAME_BATCHES"
 fi
 
 # One row per listed repository, in list order. A repository whose details

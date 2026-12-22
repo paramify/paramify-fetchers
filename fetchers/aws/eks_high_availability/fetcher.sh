@@ -23,7 +23,8 @@ _TARGET_ID="$(aws_target_id "$REGION")"
 OUTPUT_JSON="$OUTPUT_DIR/aws_eks_high_availability_${_TARGET_ID}.json"
 _FETCHER_TMP_JSON="$(mktemp -t aws_eks_high_availability.XXXXXX.json)"
 _FAILURE_LOG="$(mktemp -t aws_eks_high_availability_fail.XXXXXX)"
-trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG"' EXIT
+_CLUSTER_NAMES="$(mktemp -t aws_eks_high_availability_cluster_names.XXXXXX)"
+trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_CLUSTER_NAMES"' EXIT
 
 CALLER_IDENTITY=$(aws sts get-caller-identity --output json 2>/dev/null)
 if [ $? -ne 0 ]; then
@@ -51,6 +52,7 @@ if [ $ec -ne 0 ]; then
     echo "aws eks list-clusters failed (exit=$ec)" >> "$_FAILURE_LOG"
 elif [ "$(echo "$clusters" | jq -r 'length')" -gt 0 ]; then
     # Process each cluster
+    echo "$clusters" | jq -r '.[]' > "$_CLUSTER_NAMES"
     while read -r cluster_name; do
         if [ -n "$cluster_name" ]; then
             log_info "Processing cluster: $cluster_name"
@@ -109,7 +111,7 @@ elif [ "$(echo "$clusters" | jq -r 'length')" -gt 0 ]; then
                 fi
             fi
         fi
-    done < <(echo "$clusters" | jq -r '.[]')
+    done < "$_CLUSTER_NAMES"
 else
     log_info "No EKS clusters found in the account"
 fi

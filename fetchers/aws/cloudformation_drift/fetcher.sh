@@ -65,9 +65,11 @@ stacks="${stacks:-[]}"
 # processes and rewrite the output file for every stack.
 _STACKS_JSON="$(mktemp -t aws_cloudformation_drift_stacks.XXXXXX.json)"
 _TP_JSON="$(mktemp -t aws_cloudformation_drift_tp.XXXXXX.json)"
-trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_STACKS_JSON" "$_TP_JSON"' EXIT
+_STACK_NAMES="$(mktemp -t aws_cloudformation_drift_stack_names.XXXXXX)"
+trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_STACKS_JSON" "$_TP_JSON" "$_STACK_NAMES"' EXIT
 printf '%s' "$stacks" > "$_STACKS_JSON"
 
+jq -r '.[]?.StackName' "$_STACKS_JSON" > "$_STACK_NAMES" 2>/dev/null
 while read -r stack_name; do
     # Per-stack describe to obtain EnableTerminationProtection (absent in the list form).
     term_protection=$(aws cloudformation describe-stacks \
@@ -82,7 +84,7 @@ while read -r stack_name; do
     term_protection="${term_protection:-null}"
 
     printf '%s\n' "$term_protection" >> "$_TP_JSON"
-done < <(jq -r '.[]?.StackName' "$_STACKS_JSON" 2>/dev/null)
+done < "$_STACK_NAMES"
 
 jq --slurpfile stacks "$_STACKS_JSON" --slurpfile tp "$_TP_JSON" '
     .results += [($stacks[0] // []) | to_entries[] | .value + {"EnableTerminationProtection": $tp[.key]}]

@@ -19,7 +19,8 @@ _API_FAILURES="$(mktemp -t aws_s3_bpa_apifail.XXXXXX)"
 _ERR="$(mktemp -t aws_s3_bpa_err.XXXXXX)"
 _BUCKETS="$(mktemp -t aws_s3_bpa_buckets.XXXXXX)"
 _RENDER="$(mktemp -t aws_s3_bpa_render.XXXXXX)"
-trap 'rm -f "$_FAILURE_LOG" "$_API_FAILURES" "$_ERR" "$_BUCKETS" "$_RENDER" "$_AWS_ERR_LOG"' EXIT
+_BUCKET_NAMES="$(mktemp -t aws_s3_bpa_bucket_names.XXXXXX)"
+trap 'rm -f "$_FAILURE_LOG" "$_API_FAILURES" "$_ERR" "$_BUCKETS" "$_RENDER" "$_AWS_ERR_LOG" "$_BUCKET_NAMES"' EXIT
 
 record_failure() {
     local msg
@@ -69,6 +70,7 @@ else
     bucket_names=$(printf '%s' "$resp" | jq -c '[.Buckets[]?.Name | select(. != null and . != "")]')
 fi
 
+printf '%s' "$bucket_names" | jq -r '.[]' > "$_BUCKET_NAMES"
 while read -r bucket; do
     [ -z "$bucket" ] && continue
     bpa='null'
@@ -110,7 +112,7 @@ while read -r bucket; do
         bucket_bpa_configured: $configured,
         bucket_bpa_readable: $readable,
         policy_is_public: $public}' >> "$_BUCKETS"
-done < <(printf '%s' "$bucket_names" | jq -r '.[]')
+done < "$_BUCKET_NAMES"
 
 jq -n \
   --arg profile "$PROFILE" --arg region "$REGION" --arg datetime "$DATETIME" \

@@ -83,7 +83,9 @@ fi
 #   alb/nlb encrypted counts are null when any load balancer of that type is
 #                 unread: its encryption is unknown, not false.
 _LISTENERS_JSON="$(mktemp -t aws_load_balancer_encryption_status_listeners.XXXXXX.json)"
-trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_LISTENERS_JSON"' EXIT
+_LB_LIST="$(mktemp -t aws_load_balancer_encryption_status_lb_list.XXXXXX)"
+trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_LISTENERS_JSON" "$_LB_LIST"' EXIT
+echo "$load_balancers" | jq -r '.LoadBalancers[] | [.LoadBalancerArn, .Type] | @tsv' > "$_LB_LIST"
 while IFS=$'\t' read -r arn type; do
     [[ "$type" == "application" || "$type" == "network" ]] || continue
     listeners=$(aws elbv2 describe-listeners --load-balancer-arn "$arn" \
@@ -98,7 +100,7 @@ while IFS=$'\t' read -r arn type; do
         listeners='null'
     fi
     printf '{"arn":"%s","type":"%s"}\n%s\n' "$arn" "$type" "$listeners" >> "$_LISTENERS_JSON"
-done < <(echo "$load_balancers" | jq -r '.LoadBalancers[] | [.LoadBalancerArn, .Type] | @tsv')
+done < "$_LB_LIST"
 
 jq --slurpfile stream "$_LISTENERS_JSON" '
     [range(0; $stream | length; 2) as $i | $stream[$i] + {listeners: $stream[$i + 1]}] as $lbs

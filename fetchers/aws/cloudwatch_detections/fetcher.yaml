@@ -1,5 +1,5 @@
 name: aws_cloudwatch_detections
-version: 0.1.0
+version: 0.1.1
 description: Shows the metric filters and anomaly detectors on the CloudWatch log groups that CloudTrail delivers to, the alarms on those filters, and where each alarm sends alerts.
 category: aws
 status: beta

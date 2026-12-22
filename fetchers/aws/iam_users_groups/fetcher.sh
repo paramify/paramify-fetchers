@@ -49,7 +49,8 @@ _USERS_JSON="$(mktemp -t aws_iam_users_groups_users.XXXXXX.json)"
 _GROUPS_JSON="$(mktemp -t aws_iam_users_groups_groups.XXXXXX.json)"
 _GAAD_JSON="$(mktemp -t aws_iam_users_groups_gaad.XXXXXX.json)"
 _PER_USER_JSON="$(mktemp -t aws_iam_users_groups_per_user.XXXXXX.json)"
-trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_USERS_JSON" "$_GROUPS_JSON" "$_GAAD_JSON" "$_PER_USER_JSON"' EXIT
+_USER_NAMES="$(mktemp -t aws_iam_users_groups_user_names.XXXXXX)"
+trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_USERS_JSON" "$_GROUPS_JSON" "$_GAAD_JSON" "$_PER_USER_JSON" "$_USER_NAMES"' EXIT
 
 # Get all IAM users. list-users carries every field get-user was read for.
 log_info "Retrieving IAM users"
@@ -94,6 +95,7 @@ fi
 # current (the credential report can be four hours old), so they stay one call
 # each per user. Their raw responses are appended in a fixed order and joined
 # in one jq pass below -- no jq process or output rewrite per user.
+jq -r '.[].UserName' "$_USERS_JSON" > "$_USER_NAMES"
 while read -r username; do
     [ -z "$username" ] && continue
 
@@ -117,7 +119,7 @@ while read -r username; do
     fi
 
     printf '%s\n%s\n%s\n' "$access_keys" "$mfa_devices" "$has_login_profile" >> "$_PER_USER_JSON"
-done < <(jq -r '.[].UserName' "$_USERS_JSON")
+done < "$_USER_NAMES"
 
 jq --slurpfile users "$_USERS_JSON" --slurpfile groups "$_GROUPS_JSON" --slurpfile gaad "$_GAAD_JSON" --slurpfile per_user "$_PER_USER_JSON" '
     (reduce ($gaad[0].Users // [])[] as $u ({}; .[$u.UserName] = $u)) as $user_details

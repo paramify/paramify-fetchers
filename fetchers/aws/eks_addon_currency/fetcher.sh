@@ -18,7 +18,10 @@ _ERR="$(mktemp -t aws_eks_addon_currency_err.XXXXXX)"
 _INSTALLED="$(mktemp -t aws_eks_addon_currency_installed.XXXXXX)"
 _AVAILABLE="$(mktemp -t aws_eks_addon_currency_available.XXXXXX)"
 _RENDER="$(mktemp -t aws_eks_addon_currency_render.XXXXXX)"
-trap 'rm -f "$_FAILURE_LOG" "$_API_FAILURES" "$_ERR" "$_INSTALLED" "$_AVAILABLE" "$_RENDER" "$_AWS_ERR_LOG"' EXIT
+_CLUSTER_NAMES="$(mktemp -t aws_eks_addon_currency_cluster_names.XXXXXX)"
+_ADDON_NAMES="$(mktemp -t aws_eks_addon_currency_addon_names.XXXXXX)"
+_VERSION_ADDON_PAIRS="$(mktemp -t aws_eks_addon_currency_version_addon_pairs.XXXXXX)"
+trap 'rm -f "$_FAILURE_LOG" "$_API_FAILURES" "$_ERR" "$_INSTALLED" "$_AVAILABLE" "$_RENDER" "$_AWS_ERR_LOG" "$_CLUSTER_NAMES" "$_ADDON_NAMES" "$_VERSION_ADDON_PAIRS"' EXIT
 
 record_failure() {
     local msg
@@ -54,6 +57,7 @@ else
     cluster_names=$(printf '%s' "$resp" | jq -c '[.clusters[]? | select(. != null and . != "")]')
 fi
 
+printf '%s' "$cluster_names" | jq -r '.[]' > "$_CLUSTER_NAMES"
 while read -r cluster; do
     [ -z "$cluster" ] && continue
     k8s_version=""
@@ -71,6 +75,7 @@ while read -r cluster; do
         log_error "Failed to list add-ons on cluster $cluster"
         continue
     fi
+    printf '%s' "$resp" | jq -r '.addons[]? | select(. != null and . != "")' > "$_ADDON_NAMES"
     while read -r addon; do
         [ -z "$addon" ] && continue
         detail=$(aws eks describe-addon --cluster-name "$cluster" --addon-name "$addon" --output json 2>"$_ERR")
@@ -86,11 +91,13 @@ while read -r cluster; do
             observed: (.addon.addonVersion // null),
             addon_status: (.addon.status // null),
             last_modified_at: (.addon.modifiedAt // null)}' >> "$_INSTALLED"
-    done < <(printf '%s' "$resp" | jq -r '.addons[]? | select(. != null and . != "")')
-done < <(printf '%s' "$cluster_names" | jq -r '.[]')
+    done < "$_ADDON_NAMES"
+done < "$_CLUSTER_NAMES"
 
 # One version lookup per distinct Kubernetes version and add-on pair: two
 # clusters on the same version running the same add-on share one answer.
+printf '%s' "$(cat "$_INSTALLED")" | jq -rs \
+    '[.[] | select(.kubernetes_version != null) | {kubernetes_version, addon}] | unique[] | [.kubernetes_version, .addon] | @tsv' > "$_VERSION_ADDON_PAIRS"
 while IFS=$'\t' read -r k8s addon; do
     [ -z "$k8s" ] || [ -z "$addon" ] && continue
     resp=$(aws eks describe-addon-versions --kubernetes-version "$k8s" --addon-name "$addon" --output json 2>"$_ERR")
@@ -107,8 +114,7 @@ while IFS=$'\t' read -r k8s addon; do
                         version: .addonVersion,
                         is_default: ([.compatibilities[]? | select(.defaultVersion == true)] | length > 0)}]
                      end)}' >> "$_AVAILABLE"
-done < <(printf '%s' "$(cat "$_INSTALLED")" | jq -rs \
-    '[.[] | select(.kubernetes_version != null) | {kubernetes_version, addon}] | unique[] | [.kubernetes_version, .addon] | @tsv')
+done < "$_VERSION_ADDON_PAIRS"
 
 # Versions compare as a semantic version plus the eksbuild number, each part
 # numeric: as text, v1.14.7-eksbuild.4 sorts after v1.14.7-eksbuild.35.
