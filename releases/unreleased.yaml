@@ -8,6 +8,10 @@ highlights:
     detail: Pipelines, scan jobs, deployments with approvals, pushed images and packages, attestations
     try: paramify describe gitlab_build_provenance
     fetchers: [gitlab_build_provenance]
+    title: CloudWatch detections on the CloudTrail log groups
+    detail: Metric filters, the alarms on them and where they alert, and anomaly detectors
+    try: paramify describe aws_cloudwatch_detections
+    fetchers: [aws_cloudwatch_detections]
   - tag: fetcher
     title: Amazon WorkSpaces directories, IP groups and WorkSpaces
     detail: Device access, security groups, subnets, sign-in settings and volume encryption for each region
