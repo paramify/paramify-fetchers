@@ -2,4 +2,9 @@
 # Add a row in the pull request that makes the change, and only when it breaks
 # something or is worth announcing. Format and rules: releases/README.md.
 version: unreleased
-highlights: []
+highlights:
+  - tag: fetcher
+    title: AWS Direct Connect and site-to-site VPN encryption settings
+    detail: MACsec on connections and LAGs, VPN tunnel IKE settings, never the keys
+    try: paramify describe aws_direct_connect_vpn
+    fetchers: [aws_direct_connect_vpn]

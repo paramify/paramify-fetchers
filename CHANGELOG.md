@@ -10,6 +10,19 @@ schemas and the `paramify` CLI — not the internal code.
 
 ## [Unreleased]
 
+### Added
+
+- **`aws_direct_connect_vpn` 0.1.0 (beta): Direct Connect and site-to-site VPN in one region.** One file per region
+  (`EVD-AWS-DX-VPN`) with each Direct Connect connection and LAG and its MACsec encryption mode, port encryption
+  status and key states, each virtual interface with its type, VLAN, gateways and BGP peer state, each Direct Connect
+  gateway with its associations, and each VPN connection with its routes, per-tunnel IKE and phase 1 and 2 settings,
+  logging and tunnel status, plus customer gateways and a count of each. The pre-shared key, the customer gateway
+  configuration and the BGP authentication key are left out by the CLI query and again by the jq step. A failed call
+  reads null and the run exits 1; none configured is an empty list. A Direct Connect endpoint that cannot be reached
+  is `unsupported`, not a failure, only when the public SSM region list confirms that the region does not offer
+  Direct Connect; otherwise it is a failure. Cloud WAN gateway associations and VPN concentrator attachments are
+  recorded. Maps to KSI-CNA-MAT, KSI-CNA-RNT and KSI-SVC-SIN.
+
 ## [0.11.0-beta] - 2026-12-22
 ### Breaking
 
