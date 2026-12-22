@@ -16,12 +16,12 @@ schemas and the `paramify` CLI — not the internal code.
   issue-report record in `_issue_reports.json`, and `_run_metadata.json` with `code_commit`, the newest commit of
   the code that is on github.com/paramify/paramify-fetchers (never a local-only commit); `code_local_commits`, how
   many local commits on top touch `fetchers/`, `comparators/` or `framework/`; `code_dirty`, whether those folders
-  held uncommitted changes; and `code_tag`, only on an exact release. The Paramify artifact note gains
+  held uncommitted changes or files not in git; and `code_tag`, only on an exact release. The Paramify artifact note gains
   `code=<commit>[+N][-dirty]`. `install.sh` and `paramify update` work the stamp out from git and store it in
   `framework/_code_stamp.json`, which git ignores; a container or a pipeline can pass it in `PARAMIFY_CODE_STAMP`.
   The runner never calls git. It checks a fingerprint of those folders instead: when the code has changed since it
-  was stamped (a manual `git pull`, a local commit, an edited fetcher), `code_commit` is `unknown` and `code_dirty`
-  is `true`. With no stamp every field is `unknown`. Either way the run prints why and goes on. After the update that
+  was stamped (a manual `git pull`, a local commit, an edited fetcher), or another clone's `paramify` ran it,
+  `code_commit` is `unknown` and `code_dirty` is `true`. With no stamp every field is `unknown`. Either way the run prints why and goes on. After the update that
   brings this in, run `paramify update` once more to write the first stamp.
 - **`gitlab_access_tickets` 0.1.0: access tickets and their approvals.** One record per issue in the project that has
   a configured access label (`EVD-GITLAB-ACCESS-TICKETS`): its state, author, assignees, dates, who closed it, labels

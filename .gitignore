@@ -30,7 +30,7 @@ venv/
 .onboarding/
 
 # --- The code stamp: written by install.sh and `paramify update` ---
-framework/_code_stamp.json
+framework/_code_stamp.json*
 
 # --- Generated collect output (runner writes evidence/run-<timestamp>/) ---
 /evidence/

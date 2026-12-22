@@ -482,6 +482,7 @@ def test_every_move_and_a_current_clone_are_stamped(main_repo, stubs, monkeypatc
     _commit(tmp_path / "upstream", {"framework/code_stamp.py": script, ".gitignore": ignore}, "the stamp")
     assert _run("--yes", "--json")[0].exit_code == 0
     first = _sha(main_repo)
+    monkeypatch.setattr(code_stamp, "_RUNNING", main_repo.resolve())
     assert _stamp(main_repo)["code_commit"] == first and code_stamp.stamp(main_repo).commit == first
 
     _commit(tmp_path / "upstream", {"fetchers/demo/alpha/fetch.py": "# v4\n"}, "demo_alpha: v4")
@@ -496,9 +497,28 @@ def test_every_move_and_a_current_clone_are_stamped(main_repo, stubs, monkeypatc
     assert code_stamp.stamp(main_repo).commit == _sha(main_repo) != first
 
 
-def test_a_stamp_that_cannot_be_written_does_not_fail_the_update(main_repo, stubs, tmp_path):
-    _commit(tmp_path / "upstream", {"framework/code_stamp.py": "raise SystemExit(1)\n"}, "broken")
+def test_an_update_to_a_release_is_stamped(repo, stubs, tmp_path):
+    script = (REPO_ROOT / "framework" / "code_stamp.py").read_text()
+    _commit(tmp_path / "upstream", {"framework/code_stamp.py": script}, "the stamp")
+    _git(tmp_path / "upstream", "tag", "v0.4.0-beta")
     assert _run("--yes", "--json")[0].exit_code == 0
+    # Its origin is not the public repo, so the stamp says unknown; that it was written is the point.
+    assert _head_tag(repo) == "v0.4.0-beta" and _stamp(repo)["code_commit"] == "unknown"
+
+
+@pytest.mark.parametrize("failure", [None, OSError("no"), subprocess.TimeoutExpired("x", 1)])
+def test_a_stamp_that_cannot_be_written_does_not_fail_the_update(main_repo, stubs, tmp_path, monkeypatch, failure):
+    _commit(tmp_path / "upstream", {"framework/code_stamp.py": "raise SystemExit(1)\n"}, "broken")
+    real, tried = subprocess.run, []
+
+    def run(cmd, *args, **kwargs):
+        if "--write" in cmd:
+            tried.append(cmd)
+            if failure:
+                raise failure
+        return real(cmd, *args, **kwargs)
+    monkeypatch.setattr(up.subprocess, "run", run)
+    assert _run("--yes", "--json")[0].exit_code == 0 and tried
 
 
 def test_json_without_yes_plans_but_does_not_switch(main_repo, stubs):

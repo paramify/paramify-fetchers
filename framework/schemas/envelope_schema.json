@@ -105,7 +105,7 @@
           "oneOf": [{ "type": "integer", "minimum": 0 }, { "const": "unknown" }]
         },
         "code_dirty": {
-          "description": "With a known code_commit: true when fetchers/, comparators/ or framework/ held uncommitted changes or untracked files that are not ignored when the code was stamped. With code_commit unknown: true when those folders have changed since the stamp, else unknown.",
+          "description": "With a known code_commit: true when fetchers/, comparators/ or framework/ held uncommitted changes or files that are not in git, ignored ones included, when the code was stamped. With code_commit unknown: true when those folders have changed since the stamp, or when the framework that ran is not the one in this clone; else unknown.",
           "oneOf": [{ "type": "boolean" }, { "const": "unknown" }]
         },
         "code_tag": {

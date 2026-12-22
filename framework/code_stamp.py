@@ -24,6 +24,12 @@ UNKNOWN = "unknown"
 # Only these count for the fingerprint, dirty files and local commits.
 CODE_PATHS = ("fetchers", "comparators", "framework")
 _WRITE = "`python3 framework/code_stamp.py --write`"
+# Names that are never code, at any depth. Discovery skips them too, and .dockerignore must drop no other code file.
+_LITTER = {"__pycache__", ".git", ".DS_Store", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".terraform",
+           "secrets.json"}
+# The clone this process's framework comes from.
+_RUNNING = Path(__file__).resolve().parent.parent
+_loaded: Optional[str] = None
 
 _PUBLIC_URL = re.compile(r"(?:^|[@/])github\.com[:/]paramify/paramify-fetchers(?:\.git)?/?\Z", re.IGNORECASE)
 # Paramify's own forms only, so a tag a user made (v1.0.0-ourbuild) never reaches the evidence.
@@ -108,6 +114,9 @@ def stamp(root: Path) -> CodeStamp:
                            else f"{STAMP_FILE} says unknown; {_WRITE} says why")
         if fingerprint(root) != code.fingerprint:
             return CodeStamp(dirty=True, reason=f"the code has changed since it was stamped; {_WRITE} stamps it again")
+        if _runs_other_code(Path(root)):
+            return CodeStamp(dirty=True, reason="the running paramify is not this clone's code; "
+                                                "restart it, or run this clone's .venv/bin/paramify")
         return code
     except Exception as e:  # noqa: BLE001 - a stamp never fails the run
         return unknown(f"the stamp could not be read ({type(e).__name__})")
@@ -140,10 +149,29 @@ def parse(raw: str) -> CodeStamp:
     return CodeStamp(commit, n, dirty, tag, fingerprint=code)
 
 
-def fingerprint(root: Path) -> str:
+def remember_loaded() -> None:
+    """Called when a process that outlives an update starts (the TUI): what its framework was then."""
+    global _loaded
+    try:
+        _loaded = fingerprint(_RUNNING, ("framework",))
+    except OSError:
+        _loaded = UNKNOWN
+
+
+def _runs_other_code(root: Path) -> bool:
+    if _loaded is None and (root / "framework").resolve() == _RUNNING / "framework":
+        return False
+    return (_loaded or fingerprint(_RUNNING, ("framework",))) != fingerprint(root, ("framework",))
+
+
+def is_litter(name: str) -> bool:
+    return name in _LITTER or name.startswith(".env")
+
+
+def fingerprint(root: Path, tops: Tuple[str, ...] = CODE_PATHS) -> str:
     """A sha256 over the path and content of every code file, the same on any OS and in any folder."""
     total = hashlib.sha256()
-    for name, path in sorted(_code_files(Path(root))):
+    for name, path in sorted(_code_files(Path(root), tops)):
         with open(path, "rb") as f:
             # A Windows checkout may hold CRLF.
             content = hashlib.sha256(f.read().replace(b"\r\n", b"\n")).hexdigest()
@@ -151,29 +179,31 @@ def fingerprint(root: Path) -> str:
     return total.hexdigest()
 
 
-def _code_files(root: Path) -> Iterator[Tuple[str, str]]:
-    """(path under `root` with /, path to open) of each file that is code: no caches, dotfiles or local secrets."""
-    linked = set()
-    for top in CODE_PATHS:
+def _code_files(root: Path, tops: Tuple[str, ...] = CODE_PATHS) -> Iterator[Tuple[str, str]]:
+    """(path under `root` with /, path to open) of each file that can run or that a run reads."""
+    for top in tops:
+        above: Dict[str, frozenset] = {}
         # A fetcher folder may be a symlink; the runner follows it too.
         for folder, dirs, files in os.walk(root / top, followlinks=True):
+            linked = above.pop(folder, frozenset())
             keep = []
             for d in sorted(dirs):
                 path = os.path.join(folder, d)
-                if d.startswith(".") or d == "__pycache__":
+                if is_litter(d):
                     continue
+                inside = linked
                 if os.path.islink(path):
                     real = os.path.realpath(path)
-                    if real in linked:
+                    if real in linked:  # a loop
                         continue
-                    linked.add(real)
+                    inside = linked | {real}
+                above[path] = inside
                 keep.append(d)
             dirs[:] = keep
             rel = os.path.relpath(folder, root).replace(os.sep, "/")
             for f in files:
                 name, path = f"{rel}/{f}", os.path.join(folder, f)
-                # .dockerignore keeps secrets.json out of an image, so it can't count.
-                if f.startswith(".") or f.endswith((".pyc", ".pyo")) or f == "secrets.json" or name == STAMP_FILE:
+                if is_litter(f) or name in (STAMP_FILE, STAMP_FILE + ".tmp"):
                     continue
                 if os.path.isfile(path):
                     yield name, path
@@ -190,18 +220,31 @@ def compute(root: Path) -> CodeStamp:
         # exists(), not is_dir(): in a worktree .git is a file.
         if not (root / ".git").exists():
             raise _Unknown("no .git")
-        return replace(_from_git(_runner(root)), fingerprint=fingerprint(root))
+        # Before git looks, so an edit made in between reads as changed.
+        code = fingerprint(root)
+        run = _runner(root)
+        made = _from_git(run)
+        return replace(made, dirty=made.dirty or _has_untracked_code(run, root), fingerprint=code)
     except _Unknown as e:
         return unknown(str(e))
     except Exception as e:  # noqa: BLE001 - a stamp never fails an install or an update
         return unknown(f"git could not be read ({type(e).__name__})")
 
 
+def _has_untracked_code(run: _Run, root: Path) -> bool:
+    """Whether a file that counts isn't in git: ignored, or behind a symlink. `git status` shows neither."""
+    tracked = set(run("ls-files", "-z", "--", *CODE_PATHS).stdout.split("\0"))
+    base = os.path.realpath(root)
+    return any(name not in tracked
+               or os.path.relpath(os.path.realpath(path), base).replace(os.sep, "/") not in tracked
+               for name, path in _code_files(root))
+
+
 def write(root: Path) -> CodeStamp:
     """Compute the stamp and store it for the runs that follow."""
     code = compute(root)
     path = Path(root) / STAMP_FILE
-    tmp = path.with_name(f".{path.name}.tmp")
+    tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(code.stored() + "\n", encoding="utf-8")
     os.replace(tmp, path)
     return code
@@ -276,7 +319,8 @@ def _from_git(run: _Run) -> CodeStamp:
         count = run("rev-list", "--count", f"{base}..HEAD", "--", *CODE_PATHS)
         if count.returncode != 0 or not count.stdout.strip().isdigit():
             raise _Unknown("git rev-list failed")
-        local = int(count.stdout.strip())
+        # `merge -s ours` takes a release's history without its code, and rev-list counts nothing.
+        local = int(count.stdout.strip()) or int(run("diff", "--quiet", base, "HEAD", "--", *CODE_PATHS).returncode != 0)
 
     return CodeStamp(base, local, dirty, _release_tag(run, mirror) if base == head else None)
 

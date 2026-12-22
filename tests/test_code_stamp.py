@@ -6,6 +6,7 @@ stamp() is what a run calls: it reads what was stored and never git.
 
 from __future__ import annotations
 
+import fnmatch
 import json
 import os
 import shutil
@@ -27,6 +28,7 @@ from framework.code_stamp import (
     stamp,
     write,
 )
+from framework.config_loader import _fetcher_dirs
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PUBLIC = "https://github.com/paramify/paramify-fetchers.git"
@@ -73,10 +75,13 @@ def _template(tmp_path_factory) -> Path:
 
 
 @pytest.fixture
-def repo(_template, tmp_path) -> Path:
+def repo(_template, tmp_path, monkeypatch) -> Path:
     """A clone on main whose origin is the public repo, level with origin/main."""
     r = tmp_path / "repo"
     shutil.copytree(_template, r, symlinks=True)
+    # As if this clone's own `paramify` runs; test_code_stamp_contract.py runs the real one.
+    monkeypatch.setattr(code_stamp, "_RUNNING", r.resolve())
+    monkeypatch.setattr(code_stamp, "_loaded", None)
     return r
 
 
@@ -122,12 +127,55 @@ def test_an_edited_comparator_is_dirty(repo):
     assert fields(repo)["code_dirty"] is True
 
 
-def test_an_ignored_file_is_not_dirty(repo):
-    commit(repo, ".gitignore", "fetchers/demo/*\n")
-    publish(repo, "origin", "main")
-    (repo / "fetchers" / "demo").mkdir()
-    (repo / "fetchers" / "demo" / "local.py").write_text("ignored")
+@pytest.mark.parametrize("where", [".gitignore", ".git/info/exclude"])
+def test_an_ignored_fetcher_is_dirty(repo, where):
+    (repo / where).write_text("fetchers/acme/\n.gitignore\n")
     assert fields(repo)["code_dirty"] is False
+    (repo / "fetchers" / "acme" / "own").mkdir(parents=True)
+    (repo / "fetchers" / "acme" / "own" / "fetcher.py").write_text("ignored")
+    assert git(repo, "status", "--porcelain") == "" and fields(repo)["code_dirty"] is True
+
+
+@pytest.mark.parametrize("path", ["fetchers/cat/mine", "fetchers/cat/f/lib.sh"])
+def test_a_committed_symlink_to_code_outside_git_is_dirty(repo, tmp_path, path):
+    target = tmp_path / "elsewhere"
+    if path.endswith("mine"):
+        target.mkdir()
+        (target / "fetcher.py").write_text("1")
+    else:
+        target.write_text("1")
+    (repo / path).symlink_to(target)
+    git(repo, "add", "-A")
+    git(repo, "commit", "-qm", "link")
+    publish(repo, "origin", "main")
+    assert git(repo, "status", "--porcelain") == "" and fields(repo)["code_dirty"] is True
+
+
+def test_a_clone_that_was_only_used_stamps_clean(repo):
+    for name in (".gitignore", ".dockerignore"):
+        shutil.copy(REPO_ROOT / name, repo)
+    git(repo, "add", "-A")
+    git(repo, "commit", "-qm", "ignore files")
+    publish(repo, "origin", "main")
+    for path in (".venv/bin/python", "evidence/run-1/x.json", ".env", ".paramify/state.json", "manifests/mine.yaml",
+                 "x.egg-info/PKG-INFO", ".pytest_cache/x", "framework/__pycache__/api.cpython-312.pyc",
+                 "fetchers/cat/f/__pycache__/x.pyc", "fetchers/cat/f/.env", "fetchers/cat/f/.DS_Store",
+                 "framework/.mypy_cache/x.json", "framework/_code_stamp.json.tmp"):
+        (repo / path).parent.mkdir(parents=True, exist_ok=True)
+        (repo / path).write_text("x")
+    write(repo)
+    assert write(repo).fields()["code_dirty"] is False
+    assert git(repo, "status", "--porcelain") == "" and stamp(repo).known
+
+
+def test_a_release_merged_without_its_code_is_not_clean(repo):
+    base = git(repo, "rev-parse", "HEAD")
+    git(repo, "checkout", "-q", "-b", "release")
+    release = commit(repo, "framework/api.py")
+    publish(repo, "origin", "main")
+    git(repo, "checkout", "-q", "-b", "mine", base)
+    git(repo, "merge", "-q", "-s", "ours", "-m", "ours", release)
+    assert fields(repo) == {"code_commit": release, "code_local_commits": 1, "code_dirty": False}
 
 
 def test_changes_outside_the_code_paths_are_not_dirty(repo):
@@ -361,13 +409,20 @@ def test_writing_the_stamp_leaves_the_clone_clean_and_the_stamp_valid(repo):
     assert stamp(repo).fields()["code_dirty"] is False
 
 
+def _hidden_fetcher(r):
+    (r / "fetchers/.mine/own").mkdir(parents=True)
+    (r / "fetchers/.mine/own/fetcher.py").write_text("new")
+
+
+def _dotfile(r): (r / "fetchers/cat/f/.helper.sh").write_text("new")
+def _loose_pyc(r): (r / "fetchers/cat/f/json.pyc").write_text("new")
 def _edit(r): (r / "fetchers/cat/f/fetcher.py").write_text("edited")
 def _add(r): (r / "comparators/c/helper.py").write_text("new")
 def _delete(r): (r / "framework/api.py").unlink()
 def _rename(r): (r / "framework/api.py").rename(r / "framework/api2.py")
 
 
-@pytest.mark.parametrize("change", [_edit, _add, _delete, _rename])
+@pytest.mark.parametrize("change", [_edit, _add, _delete, _rename, _hidden_fetcher, _dotfile, _loose_pyc])
 def test_changed_code_is_said_to_have_changed_and_never_names_the_old_commit(stamped, change):
     before = stamp(stamped).commit
     change(stamped)
@@ -386,9 +441,10 @@ def test_a_pull_or_a_local_commit_after_the_stamp_is_a_change(repo):
 
 
 @pytest.mark.parametrize("path", [
-    "framework/__pycache__/api.cpython-312.pyc.140", "fetchers/cat/f/__pycache__/x.pyc", "fetchers/cat/f/old.pyc",
+    "framework/__pycache__/api.cpython-312.pyc.140", "fetchers/cat/f/__pycache__/x.pyc", "framework/_code_stamp.json.tmp",
     "evidence/run-1/good.json", "manifest.yaml", "docs/notes.md", "fetchers/cat/f/.env", "framework/.DS_Store",
-    "fetchers/cat/f/secrets.json", "framework/.mypy_cache/x.json"])
+    "fetchers/cat/f/.env.local",
+    "fetchers/cat/f/secrets.json", "framework/.mypy_cache/x.json", "fetchers/cat/f/.terraform/providers/x"])
 def test_what_is_not_code_does_not_count(stamped, path):
     (stamped / path).parent.mkdir(parents=True, exist_ok=True)
     (stamped / path).write_text("written by a run or a tool")
@@ -418,6 +474,64 @@ def test_a_linked_fetcher_folder_counts_and_a_loop_ends(stamped, tmp_path):
     assert fingerprint(stamped) != before
 
 
+def test_a_linked_file_and_a_second_link_to_one_folder_count(stamped, tmp_path):
+    (tmp_path / "lib.sh").write_text("1")
+    (tmp_path / "mine").mkdir()
+    (tmp_path / "mine/fetcher.py").write_text("1")
+    seen = [fingerprint(stamped)]
+    for step in (lambda: (stamped / "fetchers/cat/f/lib.sh").symlink_to(tmp_path / "lib.sh"),
+                 lambda: (tmp_path / "lib.sh").write_text("2"),
+                 lambda: (stamped / "fetchers/cat/a").symlink_to(tmp_path / "mine"),
+                 lambda: (stamped / "fetchers/cat/b").symlink_to(tmp_path / "mine")):
+        step()
+        seen.append(fingerprint(stamped))
+    assert len(set(seen)) == 5
+
+
+def test_discovery_runs_nothing_the_fingerprint_skips(tmp_path):
+    names = [".mine", "own", "_shared", *code_stamp._LITTER, ".env", ".env.d"]
+    for name in names:
+        for path in (f"fetchers/{name}/x/fetcher.yaml", f"fetchers/cat/{name}/fetcher.yaml"):
+            (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
+            (tmp_path / path).write_text("x")
+    run = {(d / "fetcher.yaml").relative_to(tmp_path).as_posix() for d in _fetcher_dirs(tmp_path / "fetchers")}
+    assert run == {f"fetchers/{a}/{b}/fetcher.yaml" for a, b in
+                   ((".mine", "x"), ("own", "x"), ("cat", ".mine"), ("cat", "own"))}
+    assert run <= {name for name, _ in code_stamp._code_files(tmp_path)}
+
+
+def test_dockerignore_drops_only_files_that_do_not_count():
+    lines = (REPO_ROOT / ".dockerignore").read_text().splitlines()
+    patterns = [p.strip() for p in lines if p.strip() and not p.startswith("#")]
+    anywhere = {p[3:] for p in patterns if p.startswith("**/")}
+    assert anywhere == {"__pycache__", ".env*", "secrets.json"}
+    assert all(code_stamp.is_litter(name.replace("*", ".local")) for name in anywhere)
+    # Any other pattern matches at the root only.
+    assert not [p for p in patterns if not p.startswith("**/") and ("**" in p or "!" in p
+                or any(fnmatch.fnmatch(top, p.strip("/").split("/")[0]) for top in code_stamp.CODE_PATHS))]
+
+
+def test_another_clones_paramify_reads_as_changed(stamped, tmp_path, monkeypatch):
+    other = tmp_path / "other"
+    shutil.copytree(stamped, other)
+    monkeypatch.setattr(code_stamp, "_RUNNING", other.resolve())
+    assert stamp(stamped).known, "the same code from another folder"
+    (other / "framework/api.py").write_text("edited")
+    s = stamp(stamped)
+    assert s.fields() == CHANGED_FIELDS and "is not this clone's code" in s.note and str(tmp_path) not in s.note
+
+
+def test_a_tui_open_since_before_an_update_reads_as_changed(repo):
+    code_stamp.remember_loaded()
+    write(repo)
+    assert stamp(repo).known
+    commit(repo, "framework/api.py")
+    write(repo)
+    assert stamp(repo).fields() == CHANGED_FIELDS
+    code_stamp.remember_loaded()
+    assert stamp(repo).known
+
+
 def test_no_stamp_is_unknown(tmp_path):
     s = stamp(tmp_path)
     assert s.fields() == UNKNOWN_FIELDS and s.record()["reason"].startswith(f"no {ENV_VAR} and no {STAMP_FILE}")
@@ -432,7 +546,7 @@ def test_a_stamp_git_could_not_make_is_unknown(repo):
 
 @pytest.mark.parametrize("failure", [OSError, MemoryError])
 def test_any_failure_is_unknown(stamped, monkeypatch, failure):
-    def broken(root):
+    def broken(*args):
         raise failure("/some/path")
     monkeypatch.setattr(code_stamp, "fingerprint", broken)
     s = stamp(stamped)

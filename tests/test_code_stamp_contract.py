@@ -5,13 +5,14 @@ from __future__ import annotations
 import importlib.util
 import json
 import re
+import shutil
 from dataclasses import replace
 from pathlib import Path
 
 import pytest
 from jsonschema import Draft202012Validator
 
-from framework import api
+from framework import api, code_stamp
 from framework.code_stamp import ENV_VAR, UNKNOWN, CodeStamp, fingerprint
 from framework.contract import Fetcher, InvocationResult
 from framework.envelope import build_metadata, wrap_outputs
@@ -50,9 +51,10 @@ def _fetcher(root: Path, name: str, kind: str, output: str, script: str) -> None
 @pytest.fixture
 def root(tmp_path, monkeypatch) -> Path:
     """A root with no .git: an evidence fetcher, a failing one, an inventory and an issue report."""
-    (tmp_path / "framework" / "schemas").mkdir(parents=True)
-    for src in (REPO_ROOT / "framework" / "schemas").glob("*.json"):
-        (tmp_path / "framework" / "schemas" / src.name).write_bytes(src.read_bytes())
+    # A copy: the code that runs has to be the root's own, or the stamp says changed.
+    shutil.copytree(REPO_ROOT / "framework", tmp_path / "framework",
+                    ignore=shutil.ignore_patterns("__pycache__", "_code_stamp.json*"))
+    monkeypatch.setattr(code_stamp, "_loaded", None)
     _fetcher(tmp_path, "good", "evidence", "good.json", '{"results": []}')
     _fetcher(tmp_path, "broken", "evidence", "broken.json", '{"results": []}')
     _fetcher(tmp_path, "assets", "inventory", "assets.json", '{"assets": []}')
@@ -93,22 +95,26 @@ def test_every_envelope_and_sidecar_record_of_a_run_carries_the_stamp(root, monk
     assert start["code"] == STAMP.fields() and "code_note" not in start
 
 
-@pytest.mark.parametrize("changed", [False, True])
+@pytest.mark.parametrize("changed", [None, "fetchers/testcat/good/notes.md", "framework/envelope.py"])
 def test_an_unknown_stamp_is_noted_and_its_reason_stays_out_of_the_evidence(root, monkeypatch, changed):
     monkeypatch.delenv(ENV_VAR, raising=False)
     if changed:
+        if "envelope" in changed:
+            (root / changed).write_text("# this clone's, not the one that runs")
         stored = replace(STAMP, fingerprint=fingerprint(root)).stored()
         (root / "framework" / "_code_stamp.json").write_text(stored)
-        (root / "fetchers" / "testcat" / "good" / "notes.md").write_text("new")
+        if "envelope" not in changed:
+            (root / changed).write_text("new")
     run_dir, envelopes, events = _run(root)
 
     unknown = {"code_commit": UNKNOWN, "code_local_commits": UNKNOWN, "code_dirty": True if changed else UNKNOWN}
+    said = ("no PARAMIFY" if not changed else "is not this clone's" if "envelope" in changed else "has changed since")
     for env in envelopes.values():
         assert not list(SCHEMA.iter_errors(env))
         assert {k: env["metadata"][k] for k in STAMP_KEYS} == unknown
     code = json.loads((run_dir / "_run_metadata.json").read_text())["code"]
     reason = code.pop("reason")
-    assert code == unknown and ("has changed since" in reason) == changed
+    assert code == unknown and said in reason
     assert all(reason not in p.read_text() for p in run_dir.rglob("*") if p.is_file() and p.name != "_run_metadata.json")
     assert [e.get("code_note") for e in events if e["event"] == "run_start"] == [f"code stamp unknown: {reason}"]
 

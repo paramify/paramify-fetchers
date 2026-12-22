@@ -49,7 +49,7 @@ The keys worth checking:
 | `inputs` | On a [comparator](comparators_guide.md#6-read-the-verdicts) only: the files from this run it compared |
 | `config_patterns` | Only when the fetcher received a [pattern list](config_injection_guide.md#5-leave-resources-out-of-scope): each pattern, its reason, and whether the entry, the platform, the field's default or an `${env:VAR}` reference (`env`) set it |
 | `config_patterns_unread` | Only when a pattern list's [`${env:VAR}` reference](config_injection_guide.md#6-keep-identifying-values-out-of-the-manifest) held no patterns: per field, `unset`, `empty` or `none` (no patterns on purpose). The fetcher got an empty list |
-| `code_commit`, `code_local_commits`, `code_dirty` | Which code ran: the newest commit under it that is on [github.com/paramify/paramify-fetchers](https://github.com/paramify/paramify-fetchers), how many local commits on top touch `fetchers/`, `comparators/` or `framework/`, and whether those folders held uncommitted or untracked files. `code_tag` is added on an exact release. The artifact's note carries the same as `code=<commit>[+N][-dirty]`. When the code has changed since it was stamped, `code_commit` is `unknown` and `code_dirty` is `true` ([code stamp](#stamp-your-runs-with-the-code-that-ran)) |
+| `code_commit`, `code_local_commits`, `code_dirty` | Which code ran: the newest commit under it that is on [github.com/paramify/paramify-fetchers](https://github.com/paramify/paramify-fetchers), how many local commits on top touch `fetchers/`, `comparators/` or `framework/`, and whether those folders held uncommitted changes or files not in git, ignored ones included. `code_tag` is added on an exact release. The artifact's note carries the same as `code=<commit>[+N][-dirty]`. When the code has changed since it was stamped, `code_commit` is `unknown` and `code_dirty` is `true` ([code stamp](#stamp-your-runs-with-the-code-that-ran)) |
 
 ## 3. Spot a failed collection
 
@@ -104,7 +104,7 @@ reads the stored stamp and checks a fingerprint of `fetchers/`, `comparators/` a
 | The code | `code_commit` | `code_local_commits` | `code_dirty` | Note |
 |---|---|---|---|---|
 | Same as when it was stamped | the commit | a count | `true` or `false` | `code=<commit>[+N][-dirty]` |
-| Changed since | `unknown` | `unknown` | `true` | `code=unknown-dirty` |
+| Changed since, or run by another clone's `paramify` | `unknown` | `unknown` | `true` | `code=unknown-dirty` |
 | Never stamped, or the stamp can't be read | `unknown` | `unknown` | `unknown` | `code=unknown` |
 
 **After you change the code yourself** (a `git pull`, a commit, an edited
