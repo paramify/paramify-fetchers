@@ -1,0 +1,21 @@
+validator: azure_defender_servers_plan_enabled
+cases:
+  - name: compliant
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"enabled_plans": ["Arm", "KeyVaults", "VirtualMachines"], "items": []}, "summary": {"collection_complete": true, "enabled_plans": ["Arm", "KeyVaults", "VirtualMachines"], "scope_notes": {"source": "resource_graph", "pages": 1}}}}'
+
+  - name: compliant_keys_reordered
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"enabled_plans": ["Arm", "KeyVaults", "VirtualMachines"], "items": []}, "summary": {"scope_notes": {"source": "resource_graph", "pages": 1}, "enabled_plans": ["Arm", "KeyVaults", "VirtualMachines"], "collection_complete": true}}}'
+
+  - name: servers_off
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"enabled_plans": ["Arm", "KeyVaults"], "items": []}, "summary": {"collection_complete": true, "enabled_plans": ["Arm", "KeyVaults"], "scope_notes": {"source": "resource_graph", "pages": 1}}}}'
+
+  - name: empty
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"enabled_plans": [], "items": []}, "summary": {"collection_complete": true, "enabled_plans": [], "scope_notes": {"source": "resource_graph", "pages": 1}}}}'
+
+  - name: key_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"items": []}, "summary": {"collection_complete": true, "enabled_plans_v2": ["Arm", "KeyVaults", "VirtualMachines"], "scope_notes": {"source": "resource_graph", "pages": 1}}}}'

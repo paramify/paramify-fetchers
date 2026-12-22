@@ -12,6 +12,18 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **42 community validators on 18 Azure, Checkov and Istio evidence sets.** Each one fails when a field it reads is null
+  or absent. The checks that count "every X" also fail when nothing is in scope, except the scale-set Trusted Launch
+  and Policy exemptions checks. The PIM and Entra role-assignable group checks also pass when there is nothing to
+  count. The sets that had no validator before are Bastion (`EVD-AZURE-BASTION-CONFIGURATION`), resource PIM
+  (`EVD-AZURE-PIM-ACTIVATIONS`), Azure Firewall (`EVD-AZURE-FIREWALL-CONFIGURATION`), MySQL (`EVD-AZURE-MYSQL-CONFIG`),
+  managed disks (`EVD-AZURE-DISK-ENC`), VM hardening (`EVD-AZURE-VM-HARDENING`), Checkov Terraform
+  (`EVD-CHECKOV-TERRAFORM`) and Istio encryption coverage (`EVD-ISTIO-ENCRYPTION-COVERAGE`: STRICT namespace defaults
+  and workload policies, no unapproved workload outside the mesh or weakened port, gateways on TLS 1.3 that redirect
+  HTTP). These eight sets now also list `collection_succeeded`. The other validators add checks that the existing
+  validators on AKS, Defender for Cloud vulnerabilities and plans, Entra (dormant users, authentication methods,
+  groups, legacy authentication), Key Vault rotation, Policy exemptions and Sentinel analytics rules do not make. On
+  Entra groups, a new integrity check fails when the members of a hidden-membership group could not be read.
 - **`gitlab_access_tickets` 0.1.0: access tickets and their approvals.** One record per issue in the project that has
   a configured access label (`EVD-GITLAB-ACCESS-TICKETS`): its state, author, assignees, dates, who closed it, labels
   and label events, `confidential`, `kinds` (the access labels it has), linked issues and closing merge requests.

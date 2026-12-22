@@ -1,0 +1,21 @@
+validator: entra_auth_methods_phishing_resistant_enabled
+cases:
+  - name: compliant
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"phishing_resistant_method_enabled": true, "items": []}, "summary": {"collection_complete": true, "weak_method_enabled": false, "phishing_resistant_method_enabled": true, "scope_notes": {"source": "resource_graph", "pages": 1}}}}'
+
+  - name: compliant_keys_reordered
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"phishing_resistant_method_enabled": true, "items": []}, "summary": {"scope_notes": {"source": "resource_graph", "pages": 1}, "phishing_resistant_method_enabled": true, "weak_method_enabled": false, "collection_complete": true}}}'
+
+  - name: disabled
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"phishing_resistant_method_enabled": false, "items": []}, "summary": {"collection_complete": true, "weak_method_enabled": false, "phishing_resistant_method_enabled": false, "scope_notes": {"source": "resource_graph", "pages": 1}}}}'
+
+  - name: unread
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"phishing_resistant_method_enabled": null, "items": []}, "summary": {"collection_complete": true, "weak_method_enabled": false, "phishing_resistant_method_enabled": null, "scope_notes": {"source": "resource_graph", "pages": 1}}}}'
+
+  - name: key_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"items": []}, "summary": {"collection_complete": true, "weak_method_enabled": false, "phishing_resistant_method_enabled_v2": true, "scope_notes": {"source": "resource_graph", "pages": 1}}}}'
