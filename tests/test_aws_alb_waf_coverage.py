@@ -240,6 +240,8 @@ def test_an_unread_web_acl_listing_is_null_not_unconfirmed(tmp_path):
     summary = doc["results"]["summary"]
     assert summary["internet_facing_albs_confirmed_both_ways"] is None
     assert summary["all_internet_facing_albs_confirmed_both_ways"] is None
+    assert summary["albs_not_listed_by_their_web_acl"] is None
+    assert summary["web_acl_listings_not_matched"] is None
     assert summary["web_acl_listings_unread"] == 1
     assert "list-resources-for-web-acl (edge-acl) failed" in r.stderr
 
@@ -253,7 +255,7 @@ def test_no_albs_is_a_successful_empty_result(tmp_path):
     assert r.returncode == 0, r.stderr
     assert doc["results"]["load_balancers"] == [] and doc["results"]["web_acls"] == []
     assert doc["results"]["summary"]["internet_facing_albs_without_web_acl"] == 0
-    assert doc["results"]["summary"]["all_internet_facing_albs_confirmed_both_ways"] is True
+    assert doc["results"]["summary"]["all_internet_facing_albs_confirmed_both_ways"] is None
 
 
 def test_an_unread_association_is_null_not_unprotected(tmp_path):
@@ -267,8 +269,34 @@ def test_an_unread_association_is_null_not_unprotected(tmp_path):
     assert summary["albs_without_web_acl"] is None
     assert summary["internet_facing_albs_without_web_acl"] is None
     assert summary["albs_unread"] == 1
+    assert summary["albs_not_listed_by_their_web_acl"] is None
+    assert summary["web_acl_listings_not_matched"] is None
     status = json.loads((tmp_path / "status.json").read_text())
     assert status["code"] == "not_authorized" and "public-bare" in status["error"]
+
+
+def test_an_unread_association_its_web_acl_lists_is_not_a_mismatch(tmp_path):
+    responses = {k: v for k, v in _all_public_protected().items()
+                 if k != f"wafv2 get-web-acl-for-resource {_alb_arn('public-bare')}"}
+    r, doc = _run(tmp_path, responses)
+    assert r.returncode == 1
+    summary = doc["results"]["summary"]
+    assert summary["web_acl_listings_not_matched"] is None
+    assert summary["albs_not_listed_by_their_web_acl"] is None
+
+
+def test_only_internal_albs_confirm_nothing(tmp_path):
+    responses = {
+        "sts get-caller-identity": RESPONSES["sts get-caller-identity"],
+        "elbv2 describe-load-balancers": {"LoadBalancers": [_lb("internal-app", "internal")]},
+        f"wafv2 get-web-acl-for-resource {_alb_arn('internal-app')}": {},
+    }
+    r, doc = _run(tmp_path, responses)
+    assert r.returncode == 0, r.stderr
+    summary = doc["results"]["summary"]
+    assert summary["internet_facing_albs"] == 0
+    assert summary["internet_facing_albs_confirmed_both_ways"] == 0
+    assert summary["all_internet_facing_albs_confirmed_both_ways"] is None
 
 
 def test_an_unread_web_acl_is_kept_with_null_details(tmp_path):

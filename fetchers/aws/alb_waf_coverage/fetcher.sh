@@ -181,10 +181,13 @@ if ! jq -n \
             total_web_acls: ($acls[0] | length),
             albs_confirmed_both_ways: count2($lbs),
             internet_facing_albs_confirmed_both_ways: count2($public),
+            # null, not true, when there is no internet-facing ALB to confirm.
             all_internet_facing_albs_confirmed_both_ways:
-              (count2($public) as $n | if $n == null then null else $n == ($public | length) end),
-            albs_not_listed_by_their_web_acl: ([$lbs[] | select(.ListedByWebAcl == false)] | length),
-            web_acl_listings_not_matched: ($one_sided | length),
+              (count2($public) as $n | if $n == null or ($public | length) == 0 then null else $n == ($public | length) end),
+            # Both null when any ALB is unread from either side: an unread list is not an empty one.
+            albs_not_listed_by_their_web_acl:
+              (if count2($lbs) == null then null else [$lbs[] | select(.ListedByWebAcl == false)] | length end),
+            web_acl_listings_not_matched: (if count2($lbs) == null then null else $one_sided | length end),
             web_acl_listings_unread: ([$acls[0][] | select(.ARN as $acl | $listed | has($acl) | not)] | length)
           } end)
       }

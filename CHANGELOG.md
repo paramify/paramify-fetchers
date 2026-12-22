@@ -88,9 +88,11 @@ schemas and the `paramify` CLI — not the internal code.
 - **`aws_alb_waf_coverage` 0.2.0 confirms each ALB's Web ACL from both sides.** For each attached Web ACL it also
   calls `list-resources-for-web-acl`, so each ALB's new `ListedByWebAcl` says whether its Web ACL lists it back, and
   each Web ACL gains `LoadBalancers`, the ALBs it lists. New summary fields count the ALBs and internet-facing ALBs
-  confirmed both ways, and `all_internet_facing_albs_confirmed_both_ways` is true when every internet-facing ALB is.
+  confirmed both ways, and `all_internet_facing_albs_confirmed_both_ways` is true when every internet-facing ALB is
+  (`null` when the region has no internet-facing ALB, so an empty or wrong region does not pass).
   The fetcher needs `wafv2:ListResourcesForWebACL` (`AWSWAFReadOnlyAccess` has it). Without it, those fields read
-  `null` and the run fails (exit 1). The existing fields do not change.
+  `null` and the run fails (exit 1); so do the one-sided counts `albs_not_listed_by_their_web_acl` and
+  `web_acl_listings_not_matched` when any ALB is unread from either side. The existing fields do not change.
 
 ### Fixed
 
