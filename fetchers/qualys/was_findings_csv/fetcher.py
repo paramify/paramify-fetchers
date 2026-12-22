@@ -193,7 +193,7 @@ def row(finding: dict) -> dict[str, str]:
 def warn_empty(rows: list[dict[str, str]], column: str, source: str) -> None:
     causes = Counter(cells[source] for cells in rows if not cells[column])
     if causes:
-        logging.warning("%s is empty for %d findings, because the download's value is not known for %s", column,
+        logging.warning("%s is empty for %d finding(s), because the download's value is not known for %s", column,
                         causes.total(), ", ".join(f"{source} {value} ({n})" if value else f"no {source} ({n})" for value, n in sorted(causes.items())))
 
 

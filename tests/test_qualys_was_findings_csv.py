@@ -384,8 +384,8 @@ def test_empty_criticality_and_is_found_are_counted_in_one_warning_each(tmp_path
         collected(tmp_path, monkeypatch, finding(1, severity="4"), finding(2, severity="4", status="PROTECTED"),
                   finding(3, status="PROTECTED"), finding(4, status=None), finding(5, status="PAUSED"), finding(6))
     assert [r.getMessage() for r in caplog.records] == [
-        "Criticality is empty for 2 findings, because the download's value is not known for Severity 4 (2)",
-        "Is Found is empty for 4 findings, because the download's value is not known for no Status (1), "
+        "Criticality is empty for 2 finding(s), because the download's value is not known for Severity 4 (2)",
+        "Is Found is empty for 4 finding(s), because the download's value is not known for no Status (1), "
         "Status PAUSED (1), Status PROTECTED (2)"]
 
 
