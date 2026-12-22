@@ -1,6 +1,6 @@
 # GitLab
 
-GitLab fetchers pull CI/CD pipeline configuration, merge request summaries, and project summaries from the GitLab REST API. Each fetcher runs once per project — the runner fans out across the projects listed as targets in the manifest.
+GitLab fetchers pull CI/CD pipeline configuration, merge request summaries, project summaries, and build provenance (pipelines, jobs, deployments, pushed images and packages, and attestations) from the GitLab REST API. Each fetcher runs once per project — the runner fans out across the projects listed as targets in the manifest.
 
 ## Environment variables
 
