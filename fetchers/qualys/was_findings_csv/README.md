@@ -25,7 +25,7 @@ This is an API-built report, not a Qualys download, and line 2 of the file says 
 | `Group`, `Group Title` | The finding's group, see below |
 | `Severity` | `severity`, 1 to 5 |
 | `Original Severity` | `originalSeverity`, or `severity` when nobody edited it |
-| `Criticality` | From `severity`: 1 and 2 `LOW`, 3 `MEDIUM`, 5 `HIGH`. Empty for 4, because no download seen so far has one |
+| `Criticality` | From `severity`: 1 and 2 `LOW`, 3 `MEDIUM`, 5 `HIGH`. Empty for 4, because no download seen so far has one; the log says how many |
 | `Is Found` | From `status`: `true` for `NEW`, `ACTIVE` and `REOPENED`, `false` for `FIXED`. Empty for `PROTECTED`, for the same reason |
 | `Is Ignored` | `isIgnored`: `true` or `false` |
 | `Fixed Date` | `fixedDate`, only when `Status` is `FIXED` |
@@ -73,7 +73,8 @@ finding by mistake. A finding with no group has both columns empty, as in the do
 
 A run makes one call for each different QID on top of the search, one second apart by default. They count toward the
 subscription's API limit. The API user needs the WAS module and the API Access permission.
-Each imported finding also costs one call, so a few thousand of them can pass the 3,600-second timeout.
+Each imported finding also costs one call. When these calls would take longer than the run's timeout, the run stops
+before the first one as `bad_config` and says which settings to change.
 
 The platform's host limits (`host_ids`, `asset_group_ids`, `include_tags`, `exclude_tags`) do not apply to web
 applications, and the run fails when one is set. Set each to `""` on this entry, as

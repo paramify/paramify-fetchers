@@ -251,6 +251,33 @@ def test_a_failed_group_read_fails_the_run_and_writes_nothing(tmp_path, monkeypa
     assert len(session.got) == len(answers)
 
 
+def test_the_time_limit_is_the_timeout_in_the_contract():
+    assert yaml.safe_load((QUALYS / "was_findings_csv/fetcher.yaml").read_text())["runtime"]["timeout"] == wc.TIMEOUT
+
+
+@pytest.mark.parametrize("interval,reads", [("1", 6), ("2", 3), ("3", 2)])
+def test_group_reads_that_cannot_finish_in_time_are_refused_before_the_first(tmp_path, monkeypatch, interval, reads):
+    monkeypatch.setattr(wc, "TIMEOUT", 6)
+    session = Qualys([finding(i, 0, findingType="BURP") for i in range(1, reads + 1)])
+    status = run_main(tmp_path, monkeypatch, session, QUALYS_MIN_REQUEST_INTERVAL=interval)
+    assert status["code"] == "bad_config" and session.got == []
+    assert f"the group of {reads} findings takes at least 6 seconds with min_request_interval {interval}," in status["error"]
+    settings = yaml.safe_load((QUALYS / "was_findings_csv/fetcher.yaml").read_text())["config_schema"]
+    platform = yaml.safe_load((ROOT / "fetchers/_categories/qualys.yaml").read_text())["config_schema"]
+    for name in ("statuses", "finding_types", "webapp_tag_ids", "min_request_interval"):
+        assert name in status["error"] and name in {**settings, **platform}
+
+
+@pytest.mark.parametrize("interval,findings", [
+    ("1", [finding(i, 0, findingType="BURP") for i in range(1, 6)]), ("0", [finding(i, 0) for i in range(1, 9)]),
+    ("1", [finding(i) for i in range(1, 9)])])
+def test_group_reads_that_fit_in_the_time_go_ahead(tmp_path, monkeypatch, interval, findings):
+    monkeypatch.setattr(wc, "TIMEOUT", 6)
+    session = Qualys(findings, {i: "XSS" for i in range(1, 9)})
+    assert run_main(tmp_path, monkeypatch, session, QUALYS_MIN_REQUEST_INTERVAL=interval) is None
+    assert len(rows(tmp_path)) == len(findings)
+
+
 def test_a_rate_limited_group_read_is_retried_after_the_wait_qualys_asks_for(tmp_path, monkeypatch):
     sleeps = []
     session = Qualys([finding()], gets=[Resp(429, headers={"Retry-After": "17"})])
@@ -350,6 +377,22 @@ def test_criticality_follows_the_severity_and_is_empty_for_4(severity, written):
                                             ("PROTECTED", ""), (None, "")])
 def test_is_found_follows_the_status_and_is_empty_for_protected(status, written):
     assert wc.row(finding(status=status))["Is Found"] == written
+
+
+def test_empty_criticality_and_is_found_are_counted_in_one_warning_each(tmp_path, monkeypatch, caplog):
+    with caplog.at_level(logging.WARNING):
+        collected(tmp_path, monkeypatch, finding(1, severity="4"), finding(2, severity="4", status="PROTECTED"),
+                  finding(3, status="PROTECTED"), finding(4, status=None), finding(5, status="PAUSED"), finding(6))
+    assert [r.getMessage() for r in caplog.records] == [
+        "Criticality is empty for 2 findings, because the download's value is not known for Severity 4 (2)",
+        "Is Found is empty for 4 findings, because the download's value is not known for no Status (1), "
+        "Status PAUSED (1), Status PROTECTED (2)"]
+
+
+def test_no_warning_when_every_criticality_and_is_found_is_known(tmp_path, monkeypatch, caplog):
+    with caplog.at_level(logging.WARNING):
+        collected(tmp_path, monkeypatch, finding(1), finding(2, severity="5", status="NEW"))
+    assert caplog.records == []
 
 
 def test_empty_read_writes_a_header_only_when_allowed(tmp_path, monkeypatch):

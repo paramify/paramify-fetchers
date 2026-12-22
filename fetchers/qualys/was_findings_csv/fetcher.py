@@ -6,6 +6,7 @@ from __future__ import annotations
 import logging
 import re
 import sys
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -15,6 +16,7 @@ from qualys_report_client import env_bool  # noqa: E402
 from qualys_was import GET_ONE, Query, WasClient, publish, refuse_empty, run  # noqa: E402
 
 OUTPUT = "qualys_was_findings_csv.csv"
+TIMEOUT = 3600  # runtime.timeout in fetcher.yaml; a test keeps them equal
 
 COLUMNS = [
     "Status", "QID", "Finding Type", "Name/Title", "Group", "Last Detected", "Age", "Severity", "Web Application",
@@ -93,6 +95,12 @@ def read_groups(client: WasClient, findings: list[dict]) -> dict[str, str]:
     samples: dict[str, dict] = {}
     for finding in findings:
         samples.setdefault(group_key(finding), finding)
+    seconds = len(samples) * client.interval
+    if seconds >= TIMEOUT:
+        raise QualysError(f"Reading the group of {len(samples)} findings takes at least {seconds} seconds with "
+                          f"min_request_interval {client.interval}, and a run is stopped after {TIMEOUT}; select fewer "
+                          "findings with statuses, finding_types or webapp_tag_ids, or lower min_request_interval",
+                          "bad_config")
     logging.info("Reading the group of %d findings, one for each QID", len(samples))
     groups = {}
     for key, sample in samples.items():
@@ -182,6 +190,13 @@ def row(finding: dict) -> dict[str, str]:
     return cells
 
 
+def warn_empty(rows: list[dict[str, str]], column: str, source: str) -> None:
+    causes = Counter(cells[source] for cells in rows if not cells[column])
+    if causes:
+        logging.warning("%s is empty for %d findings, because the download's value is not known for %s", column,
+                        causes.total(), ", ".join(f"{source} {value} ({n})" if value else f"no {source} ({n})" for value, n in sorted(causes.items())))
+
+
 def refuse_undated_fixes(findings: list[dict]) -> None:
     undated = [str(f["id"]) for f in findings if text(f, "status") == "FIXED" and not text(f, "fixedDate")]
     if undated:
@@ -221,6 +236,8 @@ def write_report(dest: Path, items: list[dict], read: int, query: Query, client:
     findings = [item["Finding"] for item in items]
     refuse_undated_fixes(findings)
     rows = [row(finding) for finding in findings]
+    warn_empty(rows, "Criticality", "Severity")
+    warn_empty(rows, "Is Found", "Status")
     groups = read_groups(client, findings)
     for finding, cells in zip(findings, rows):
         code = groups[group_key(finding)]

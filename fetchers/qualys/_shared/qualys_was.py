@@ -13,7 +13,6 @@ from pathlib import Path
 from typing import Callable
 
 import requests
-
 from qualys_client import QualysError, normalize_api_url
 from qualys_report_client import env_bool, env_int, report_failure
 

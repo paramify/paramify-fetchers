@@ -16,9 +16,11 @@ schemas and the `paramify` CLI — not the internal code.
   assessment that already has an intake preset for the CSV people download from Qualys by hand: 11 lines, the header on
   line 12, and the same 50 columns. It reads the same findings as `qualys_was_findings`, with the same settings and
   checks. The search does not return a finding's group, so the fetcher reads one finding for each QID to fill `Group`
-  and `Group Title`; a group that cannot be read fails the run. Dates are in UTC. `Fixed Date` is filled for fixed
-  findings only, and a fixed finding with no date fails the run. 20 columns stay empty and are listed in the README.
-  Finding names are written exactly as Qualys gives them, with no guard against spreadsheet formulas.
+  and `Group Title`. A group that cannot be read fails the run, and a run that needs more of these calls than its
+  timeout allows stops before the first one. Dates are in UTC. `Fixed Date` is filled for fixed findings only, and a
+  fixed finding with no date fails the run. 20 columns stay empty and are listed in the README. `Criticality` is empty
+  for severity 4 and `Is Found` for `PROTECTED`, with a warning in the log. Finding names are written exactly as Qualys
+  gives them, with no guard against spreadsheet formulas.
 - `qualys_was_findings` now reads through the new `fetchers/qualys/_shared/qualys_was.py`. Its requests and its report
   are unchanged.
 - **42 community validators on 18 Azure, Checkov and Istio evidence sets.** Each one fails when a field it reads is null
