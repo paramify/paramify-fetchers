@@ -10,86 +10,73 @@ highlights:
   try: paramify describe aws_client_vpn_endpoints
   fetchers:
   - aws_client_vpn_endpoints
-  draft: true
 - tag: breaking
   title: kubernetes_workload_resilience needs list on persistentvolumeclaims
   fix: Add list on persistentvolumeclaims to the fetcher's ClusterRole
   fetchers:
   - kubernetes_workload_resilience
-  draft: true
 - tag: breaking
   title: gitlab_ci_cd_pipeline_config hides CI variable values by default
   detail: content_raw is null and each variable value in content_parsed reads "[value not shown]"
   fix: To keep .gitlab-ci.yml as written, set GITLAB_CI_REDACT_VARIABLES=false
   fetchers:
   - gitlab_ci_cd_pipeline_config
-  draft: true
 - tag: fetcher
   title: gitlab_ci_cd_pipeline_config fails if the token can't read an include
   detail: Give the token access to the included project, or set GITLAB_CI_COLLECT_MERGED_CONFIG=false
   fetchers:
   - gitlab_ci_cd_pipeline_config
-  draft: true
 - tag: improved
   title: aws_shield_dos_protection reads the Shield Advanced attack history
   detail: Needs shield:ListAttacks on a subscribed account, or the run fails. ReadOnlyAccess has it
   fetchers:
   - aws_shield_dos_protection
-  draft: true
 - tag: improved
   title: aws_eks_least_privilege records workload roles and needs new IAM actions
   detail: Add eks:DescribePodIdentityAssociation and iam:ListOpenIDConnectProviders, ListRoles, List*RolePolicies
   fetchers:
   - aws_eks_least_privilege
-  draft: true
 - tag: fetcher
   title: AWS ALB WAF coverage
   detail: Which Application Load Balancers have a WAFv2 Web ACL, and that Web ACL's rules
   try: paramify describe aws_alb_waf_coverage
   fetchers:
   - aws_alb_waf_coverage
-  draft: true
 - tag: fetcher
   title: Inspector findings and coverage for EC2 and ECR as evidence
   detail: Every finding and vulnerable package keeps its account and resource ID
   try: paramify describe aws_inspector_findings_coverage
   fetchers:
   - aws_inspector_findings_coverage
-  draft: true
 - tag: fetcher
   title: AWS Route 53 DNSSEC signing of public hosted zones
   detail: Signing status and key-signing keys of each public zone, with counts
   try: paramify describe aws_route53_dnssec
   fetchers:
   - aws_route53_dnssec
-  draft: true
 - tag: fetcher
   title: Amazon WorkSpaces directories, IP groups and WorkSpaces
   detail: Device access, security groups, subnets, sign-in settings and volume encryption for each region
   try: paramify describe aws_workspaces
   fetchers:
   - aws_workspaces
-  draft: true
 - tag: fetcher
   title: Tenable VM findings export for a vulnerability assessment
   detail: Needs Tenable VM API keys. Uses the FedRAMP URL unless you set api_base_url
   try: paramify describe tenable_vuln_export
   fetchers:
   - tenable_vuln_export
-  draft: true
 - tag: fetcher
   title: servicenow_cases fails when 100 or more cases come back
   detail: The list may be cut off. Set a more recent SERVICENOW_CASES_LAST_RUN to return fewer
   fetchers:
   - servicenow_cases
-  draft: true
 - tag: fetcher
   title: CloudWatch detections on the CloudTrail log groups
   detail: Metric filters, the alarms on them and where they alert, and anomaly detectors
   try: paramify describe aws_cloudwatch_detections
   fetchers:
   - aws_cloudwatch_detections
-  draft: true
 - tag: improved
   title: Twelve AWS fetchers read more and need new read permissions
   detail: Without one, the run fails but keeps the other evidence; the CHANGELOG lists each permission
@@ -106,15 +93,12 @@ highlights:
   - aws_shield_dos_protection
   - aws_ssm_compliance_summary
   - aws_vpc_network_segmentation
-  draft: true
 - tag: cli
   title: paramify run --only runs just the manifest entries you name
   detail: Repeat it for more than one entry; settings and secrets still come from the manifest
-  draft: true
 - tag: fix
   title: paramify upload delivers a pipeline file to a set that has validators
   detail: Such an upload was refused; a stack with one team-owned channel per team now works too
-  draft: true
 - tag: fetcher
   title: SentinelOne sites and policies, Qualys WAS and ServiceNow attachments
   detail: Also paramify_validator_results, the results of the validators that carry a tag you name
@@ -125,645 +109,484 @@ highlights:
   - sentinelone_policies
   - sentinelone_sites
   - servicenow_change_attachments
-  draft: true
 fetchers:
 - name: aws_access_analyzer_findings
   version: 0.3.0
   note: Reads unused-access analyzers and their findings; needs access-analyzer:GetAnalyzer when one exists
-  draft: true
 - name: aws_alb_waf_coverage
   version: 0.1.0
   note: New. Which Application Load Balancers have a WAFv2 Web ACL, and that Web ACL's rules
-  draft: true
 - name: aws_backup_validation
   version: 0.3.0
   note: Adds backup plans, restore tests and job history; SecurityAudit lacks some of the new permissions
-  draft: true
 - name: aws_client_vpn_endpoints
   version: 0.2.0
   note: New. Client VPN network associations, authorization rules and pushed routes, with a summary
-  draft: true
 - name: aws_cloudtrail_configuration
   version: 0.2.0
   note: read_write_type is now correct (it always read All); needs cloudtrail:GetEventSelectors
-  draft: true
 - name: aws_cloudwatch_detections
   version: 0.1.0
   note: New (beta). Metric filters, alarms and anomaly detectors on the CloudTrail log groups
-  draft: true
 - name: aws_ec2_instance_inventory
   version: 0.2.0
   note: Adds the AMI, boot mode, TPM support and metadata options of each instance; needs ec2:DescribeImages
-  draft: true
 - name: aws_eks_least_privilege
   version: 0.2.0
   note: Records the IAM roles that workloads get (IRSA and Pod Identity); needs new eks and iam read permissions
-  draft: true
 - name: aws_iam_identity_center
   version: 0.2.0
   note: Reads permission sets, which were always empty; no longer fails on a command the AWS CLI does not have
-  draft: true
 - name: aws_iam_roles
   version: 0.3.0
   note: Keeps each role's inline policies and permissions boundary; no new permission
-  draft: true
 - name: aws_iam_users_groups
   version: 0.3.0
   note: Keeps policies set on the user itself, and each group's inline policies; no new permission
-  draft: true
 - name: aws_inspector_findings_coverage
   version: 0.1.0
   note: New. Inspector coverage and active findings for EC2 and ECR, with account and resource IDs
-  draft: true
 - name: aws_kms_key_rotation
   version: 0.3.0
   note: Shows where key material is held and any scheduled deletion; needs kms:DescribeCustomKeyStores
-  draft: true
 - name: aws_load_balancer_encryption_status
   version: 0.4.1
   note: Reports the TLS listener's policy and each listener's certificate; an unread load balancer is null
-  draft: true
 - name: aws_network_firewall_rules
   version: 0.3.0
   note: Records the rules, actions and overrides; needs network-firewall:DescribeRuleGroupMetadata
-  draft: true
 - name: aws_rds_tls_configuration
   version: 0.3.0
   note: Reports IAM database authentication for each instance and cluster; needs rds:DescribeDBClusters
-  draft: true
 - name: aws_route53_dnssec
   version: 0.1.0
   note: New (beta). DNSSEC signing status and key-signing keys of each public hosted zone
-  draft: true
 - name: aws_secrets_manager_rotation
   version: 0.3.0
   note: Adds each secret's resource policy and owning service; needs secretsmanager:GetResourcePolicy
-  draft: true
 - name: aws_securityhub_fsbp_findings
   version: 0.1.1
   note: A good run now exits 0; every good run ended with exit 127 and was reported as failed
-  draft: true
 - name: aws_shield_dos_protection
   version: 0.3.0
   note: Records the Shield Advanced attack history; a subscribed account needs shield:ListAttacks
-  draft: true
 - name: aws_ssm_compliance_summary
   version: 0.2.0
   note: Lists each non-compliant patch, association or other check; needs ssm:ListComplianceItems
-  draft: true
 - name: aws_transit_gateway_routes
   version: 0.2.0
   note: Records each attachment, the account and resource behind it, and the route table it is on
-  draft: true
 - name: aws_vpc_network_segmentation
   version: 0.3.0
   note: Records routes, internet gateways and NAT gateways; needs three new ec2:Describe permissions
-  draft: true
 - name: aws_workspaces
   version: 0.1.0
   note: New (beta). WorkSpaces directories, IP access control groups and WorkSpaces, for each region
-  draft: true
 - name: azure_activity_log_alerts
   version: 0.6.2
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_ai_hub_configuration
   version: 0.3.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_ai_services_configuration
   version: 0.3.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_aks_cluster_configuration
   version: 0.8.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_aks_workload_security
   version: 0.2.2
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY, or a bad subscription ID with it on, now fails as bad_config
-  draft: true
 - name: azure_alert_rules
   version: 0.5.3
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_api_management_configuration
   version: 0.3.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_app_gateway_backend_tls
   version: 0.3.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_app_gateway_tls_listeners
   version: 0.4.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_app_gateway_waf
   version: 0.4.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_app_service_backups
   version: 0.4.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_app_service_configuration
   version: 0.6.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_app_service_deployments
   version: 0.4.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_app_service_plans
   version: 0.4.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_asset_inventory
   version: 0.1.2
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_attack_simulation_training
   version: 0.1.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now writes evidence and fails as bad_config, not a traceback
-  draft: true
 - name: azure_backup_recovery_status
   version: 0.5.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_backup_vault_protection
   version: 0.2.2
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY, or a bad subscription ID with it on, now fails as bad_config
-  draft: true
 - name: azure_bastion_configuration
   version: 0.3.2
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY, or a bad subscription ID with it on, now fails as bad_config
-  draft: true
 - name: azure_change_provenance
   version: 0.4.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_container_registry_configuration
   version: 0.3.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_container_workloads_configuration
   version: 0.3.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_cosmosdb_configuration
   version: 0.3.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_data_services_configuration
   version: 0.4.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_databricks_workspace_configuration
   version: 0.3.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_ddos_protection
   version: 0.3.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_defender_assessments
   version: 0.5.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_defender_plans
   version: 0.3.2
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_defender_regulatory_compliance
   version: 0.1.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_defender_sql_vulnerability_report
   version: 0.3.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_defender_vulnerability_findings
   version: 0.2.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_defender_vulnerability_report
   version: 0.1.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_diagnostic_settings
   version: 0.2.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_disk_encryption_status
   version: 0.4.2
   note: A run with no subscription or credential writes empty results, not zeros; a bad scope is bad_config
-  draft: true
 - name: azure_dns_configuration
   version: 0.7.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_dns_resolver_policy
   version: 0.2.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_endpoint_availability
   version: 0.3.2
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY, or a bad subscription ID with it on, now fails as bad_config
-  draft: true
 - name: azure_entra_diagnostic_settings
   version: 0.1.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now writes evidence and fails as bad_config, not a traceback
-  draft: true
 - name: azure_entra_dormant_identities
   version: 0.3.2
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY, or a bad subscription ID with it on, now fails as bad_config
-  draft: true
 - name: azure_entra_emergency_accounts
   version: 0.2.2
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY, or a bad subscription ID with it on, now fails as bad_config
-  draft: true
 - name: azure_entra_risky_users
   version: 0.3.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now writes evidence and fails as bad_config, not a traceback
-  draft: true
 - name: azure_entra_sign_in_logs
   version: 0.4.2
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY, or a bad subscription ID with it on, now fails as bad_config
-  draft: true
 - name: azure_entra_sign_ins
   version: 0.1.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_firewall_configuration
   version: 0.2.2
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY, or a bad subscription ID with it on, now fails as bad_config
-  draft: true
 - name: azure_flexible_server_backups
   version: 0.2.2
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY, or a bad subscription ID with it on, now fails as bad_config
-  draft: true
 - name: azure_front_door_origins
   version: 0.9.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_front_door_tls
   version: 0.7.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_front_door_waf_coverage
   version: 0.7.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_front_door_waf_policies
   version: 0.3.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_function_app_configuration
   version: 0.3.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_key_vault_configuration
   version: 0.6.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_key_vault_key_rotation
   version: 0.7.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_log_analytics_deletion_rights
   version: 0.3.2
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY, or a bad subscription ID with it on, now fails as bad_config
-  draft: true
 - name: azure_log_analytics_query_audit
   version: 0.3.2
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY, or a bad subscription ID with it on, now fails as bad_config
-  draft: true
 - name: azure_log_analytics_workspaces
   version: 0.5.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_log_storage_immutability
   version: 0.3.2
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY, or a bad subscription ID with it on, now fails as bad_config
-  draft: true
 - name: azure_managed_identity_configuration
   version: 0.4.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_managed_redis_configuration
   version: 0.4.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_monitor_fired_alerts
   version: 0.3.2
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY, or a bad subscription ID with it on, now fails as bad_config
-  draft: true
 - name: azure_mysql_configuration
   version: 0.4.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_network_flow_logs
   version: 0.4.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_network_security_groups
   version: 0.7.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_network_traffic_activity
   version: 0.1.2
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY, or a bad subscription ID with it on, now fails as bad_config
-  draft: true
 - name: azure_pim_activations
   version: 0.1.2
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY, or a bad subscription ID with it on, now fails as bad_config
-  draft: true
 - name: azure_policy_assignments
   version: 0.5.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_policy_compliance
   version: 0.7.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_postgresql_configuration
   version: 0.4.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_private_dns_zone_configuration
   version: 0.5.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_private_endpoint_configuration
   version: 0.4.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_rbac_custom_roles
   version: 0.4.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_rbac_role_assignments
   version: 0.5.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_redis_cache_configuration
   version: 0.4.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_residual_resources
   version: 0.4.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_resource_diagnostic_settings
   version: 0.7.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_resource_inventory
   version: 0.6.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_resource_locks
   version: 0.2.2
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY, or a bad subscription ID with it on, now fails as bad_config
-  draft: true
 - name: azure_security_spend
   version: 0.1.2
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY, or a bad subscription ID with it on, now fails as bad_config
-  draft: true
 - name: azure_sentinel_analytics_rules
   version: 0.6.2
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY, or a bad subscription ID with it on, now fails as bad_config
-  draft: true
 - name: azure_sentinel_automation_rules
   version: 0.3.2
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY, or a bad subscription ID with it on, now fails as bad_config
-  draft: true
 - name: azure_sentinel_data_sources
   version: 0.5.2
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY, or a bad subscription ID with it on, now fails as bad_config
-  draft: true
 - name: azure_sentinel_incidents
   version: 0.4.3
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY, or a bad subscription ID with it on, now fails as bad_config
-  draft: true
 - name: azure_sentinel_playbooks
   version: 0.3.2
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY, or a bad subscription ID with it on, now fails as bad_config
-  draft: true
 - name: azure_service_availability
   version: 0.2.2
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY, or a bad subscription ID with it on, now fails as bad_config
-  draft: true
 - name: azure_service_health_advisories
   version: 0.2.2
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY, or a bad subscription ID with it on, now fails as bad_config
-  draft: true
 - name: azure_service_log_records
   version: 0.3.2
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY, or a bad subscription ID with it on, now fails as bad_config
-  draft: true
 - name: azure_sql_encryption_status
   version: 0.3.2
   note: A run with no subscription or credential writes empty results, not zeros; a bad scope is bad_config
-  draft: true
 - name: azure_sql_managed_instance_backups
   version: 0.6.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_sql_managed_instance_configuration
   version: 0.6.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_sql_managed_instance_encryption
   version: 0.5.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_sql_server_configuration
   version: 0.3.2
   note: A run with no subscription or credential writes empty results, not zeros; a bad scope is bad_config
-  draft: true
 - name: azure_storage_encryption_status
   version: 0.6.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_velero_backups
   version: 0.3.2
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY, or a bad subscription ID with it on, now fails as bad_config
-  draft: true
 - name: azure_virtual_wan_configuration
   version: 0.3.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_vm_hardening_status
   version: 0.4.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_vnet_egress_routing
   version: 0.4.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_vpn_gateway_configuration
   version: 0.4.1
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY now fails the run as bad_config, and nothing is read
-  draft: true
 - name: azure_waf_ddos_activity
   version: 0.2.2
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY, or a bad subscription ID with it on, now fails as bad_config
-  draft: true
 - name: azure_zone_redundancy
   version: 0.2.2
   note: A bad AZURE_TARGET_SUBSCRIPTION_ONLY, or a bad subscription ID with it on, now fails as bad_config
-  draft: true
 - name: crowdstrike_host_inventory
   version: 0.2.0
   note: Set host_filter, an FQL expression, to collect only the hosts that match
-  draft: true
 - name: crowdstrike_hosts
   version: 0.2.0
   note: Set host_filter, an FQL expression, to collect only the hosts that match
-  draft: true
 - name: datadog_agent_hosts
   version: 0.4.2
   note: Reads each host once and checks the total; a list that ends short now fails the run
-  draft: true
 - name: datadog_apm_services
   version: 0.2.0
   note: A response with no record list now fails the run instead of reading as "none found"
-  draft: true
 - name: datadog_incident_timelines
   version: 0.3.0
   note: A response with no record list now fails the run instead of reading as "none found"
-  draft: true
 - name: datadog_incidents_list
   version: 0.3.0
   note: A response with no record list now fails the run instead of reading as "none found"
-  draft: true
 - name: datadog_infra_agent_checks
   version: 0.4.1
   note: Reads each host once and checks the total; a list that ends short now fails the run
-  draft: true
 - name: datadog_log_archives
   version: 0.2.0
   note: A response with no record list now fails the run instead of reading as "none found"
-  draft: true
 - name: datadog_log_indexes
   version: 0.3.0
   note: A response with no record list now fails the run instead of reading as "none found"
-  draft: true
 - name: datadog_log_pipelines
   version: 0.3.0
   note: Reads the enabled and read-only state of each pipeline; every pipeline was counted as disabled
-  draft: true
 - name: datadog_monitors_list
   version: 0.2.0
   note: A response with no record list now fails the run instead of reading as "none found"
-  draft: true
 - name: datadog_siem_configuration
   version: 0.3.0
   note: A response with no record list now fails the run instead of reading as "none found"
-  draft: true
 - name: datadog_siem_detection_rules
   version: 0.3.0
   note: A response with no record list now fails the run instead of reading as "none found"
-  draft: true
 - name: datadog_siem_signals
   version: 0.3.0
   note: A response with no record list now fails the run instead of reading as "none found"
-  draft: true
 - name: gitlab_build_provenance
   version: 0.1.0
-  note: how a GitLab project builds and releases software
-  draft: true
+  note: New (beta). A GitLab project's recent pipelines, deployments, pushed images and build attestations
 - name: gitlab_ci_cd_pipeline_config
   version: 0.2.0
   note: 'Hides CI variable values by default, and records the merged configuration with jobs from include:'
-  draft: true
 - name: gitlab_merge_request_summary
   version: 0.2.0
   note: Records linked issues, labels and approval dates; a failed read now fails the run, not "none"
-  draft: true
 - name: gitlab_project_summary
   version: 0.2.0
   note: 'Records which build inputs are pinned: image digests, lock files and Terraform versions'
-  draft: true
 - name: k8s_eks_microservice_segmentation
   version: 0.1.1
   note: Says why a cluster failed, and no longer changes your current kubectl context
-  draft: true
 - name: k8s_eks_pod_inventory
   version: 0.1.1
   note: Says why a cluster failed, and no longer changes your current kubectl context
-  draft: true
 - name: k8s_kubectl_security
   version: 0.2.0
   note: Now works (every cluster failed before), and reads the security settings of the whole pod
-  draft: true
 - name: kubernetes_workload_resilience
   version: 0.2.0
   note: Shows where workloads keep data; needs list on persistentvolumeclaims in the ClusterRole
-  draft: true
 - name: okta_automated_account_management
   version: 0.3.0
   note: An unexpected error now fails the run with null counts, not "none"; a bad setting reports bad_config
-  draft: true
 - name: okta_just_in_time_authorization
   version: 0.3.0
   note: An unexpected error now fails the run with null counts, not "none"; a bad setting reports bad_config
-  draft: true
 - name: okta_least_privilege
   version: 0.3.0
   note: An unexpected error now fails the run with null counts, not "none"; a bad setting reports bad_config
-  draft: true
 - name: okta_non_user_accounts_authentication
   version: 0.3.0
   note: An unexpected error now fails the run with null counts, not "none"; a bad setting reports bad_config
-  draft: true
 - name: okta_passwordless_authentication
   version: 0.5.0
   note: Reads factors faster on large tenants; a failed read is unknown, not "no security key"
-  draft: true
 - name: okta_phishing_resistant_mfa
   version: 0.3.1
   note: A failed factor read is unknown, not "none"; one-time passcodes and pending keys no longer count
-  draft: true
 - name: okta_suspicious_activity_management
   version: 0.3.1
   note: A failed or unexpected read is null and fails the run, not "none" or "not configured"
-  draft: true
 - name: openscap_benchmark_results
   version: 0.2.0
   note: Can read result files from GitLab CI job artifacts; set OPENSCAP_GITLAB_URL, _PROJECT, _JOB and _TOKEN
-  draft: true
 - name: paramify_validator_results
   version: 0.1.0
   note: New. The results of every validator with the custom tag you name in PARAMIFY_VALIDATOR_TAG
-  draft: true
 - name: qualys_was_findings
   version: 0.1.0
   note: New. Qualys Web Application Scanning findings for a vulnerability assessment
-  draft: true
 - name: sentinelone_policies
   version: 0.1.0
   note: New. The protection and agent upgrade policies of each account, site and group
-  draft: true
 - name: sentinelone_sites
   version: 0.1.0
   note: New. Each SentinelOne site with its license, data retention settings and groups
-  draft: true
 - name: servicenow_cases
   version: 0.3.0
   note: Asks for at most 100 cases, and fails if 100 or more come back; set a later SERVICENOW_CASES_LAST_RUN
-  draft: true
 - name: servicenow_change_attachments
   version: 0.1.0
   note: New. The files attached to change records, each with its SHA-256 hash and size
-  draft: true
 - name: tenable_vuln_export
   version: 0.2.0
   note: New (beta). Tenable VM findings as a vulnerability assessment CSV; needs Tenable VM API keys
-  draft: true
 - name: wiz_attack_surface_findings
   version: 0.1.1
   note: Counts a finding with no date separately, not as inside its remediation window
-  draft: true
