@@ -5,9 +5,10 @@ role: configuration
 source: community
 statement: >
   Every virtual machine uses Trusted Launch (Secure Boot and vTPM), so the boot chain is verified
-  before the operating system starts (trusted_launch_vms equals total_virtual_machines). Fails when
-  no virtual machine is in scope, or when either count is null or absent. Does not check whether the
-  collection run succeeded.
+  before the operating system starts (trusted_launch_vms equals total_virtual_machines). A
+  Confidential VM counts as a failure, because the count includes only the TrustedLaunch security
+  type. Fails when no virtual machine is in scope, or when either count is null or absent. Does
+  not check whether the collection run succeeded.
 
 # Reads only the top level of the evidence summary object: each field is found by a
 # lookahead that skips strings and one level of nested objects, so the same key under

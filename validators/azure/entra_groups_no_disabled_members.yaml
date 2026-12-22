@@ -5,7 +5,9 @@ role: configuration
 source: community
 statement: >
   No collected group still lists a disabled user as a member (groups_with_disabled_user_members is
-  0). Fails when the count is null or absent. Does not check whether the collection run succeeded.
+  0). Hidden-membership groups that came back with no members are left out of the count;
+  entra_groups_hidden_membership_read fails when there are any. Fails when the count is null or
+  absent. Does not check whether the collection run succeeded.
 
 # Reads only the top level of the evidence summary object: each field is found by a
 # lookahead that skips strings and one level of nested objects, so the same key under

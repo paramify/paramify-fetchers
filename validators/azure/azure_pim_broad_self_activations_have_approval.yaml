@@ -7,8 +7,9 @@ statement: >
   No retained self-activation request for Owner, Contributor, User Access Administrator or Role
   Based Access Control Administrator lacks an approval reference
   (over_broad_activations_without_approval is 0). Requests count whatever their outcome, including
-  denied and pending ones. Fails when Privileged Identity Management is not available (pim_available
-  is not true), or the count is null or absent. Does not check whether the collection run succeeded.
+  denied and pending ones. Passes when there are no such requests. Fails when Privileged Identity
+  Management is not available (pim_available is not true), or the count is null or absent. Does
+  not check whether the collection run succeeded.
 
 # Reads only the top level of the evidence summary object: each field is found by a
 # lookahead that skips strings and one level of nested objects, so the same key under

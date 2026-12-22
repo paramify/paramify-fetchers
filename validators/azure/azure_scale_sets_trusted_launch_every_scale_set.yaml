@@ -5,8 +5,10 @@ role: configuration
 source: community
 statement: >
   Every virtual machine scale set, including AKS node pools, uses Trusted Launch (Secure Boot and
-  vTPM) (trusted_launch_scale_sets equals total_scale_sets). Passes when there are none. Fails when
-  either count is null or absent. Does not check whether the collection run succeeded.
+  vTPM) (trusted_launch_scale_sets equals total_scale_sets). A Confidential VM scale set counts as
+  a failure, because the count includes only the TrustedLaunch security type. Passes when there
+  are none. Fails when either count is null or absent. Does not check whether the collection run
+  succeeded.
 
 # Reads only the top level of the evidence summary object: each field is found by a
 # lookahead that skips strings and one level of nested objects, so the same key under

@@ -4,14 +4,16 @@ type: AUTOMATED
 role: configuration
 source: community
 statement: >
-  Checkov ran at least one check against the Terraform or OpenTofu source and none failed
-  (failed_checks is 0). Fails when total_checks is 0, or either count is null or absent. Skipped
-  checks are not counted. Does not check whether the collection run succeeded.
+  At least one Checkov check passed against the Terraform or OpenTofu source and none failed
+  (failed_checks is 0). Fails when passed_checks is 0, which includes a run where every check was
+  skipped, or when either count is null or absent. Skipped checks, including those that
+  skip_resources moves out of the failed count, do not fail it. Does not check whether the
+  collection run succeeded.
 
 # Reads only the top level of the evidence summary object: each field is found by a
 # lookahead that skips strings and one level of nested objects, so the same key under
 # results, or a different key order, cannot be read by mistake.
-regex: '"summary":\s*\{(?=(?:[^{}"]|"(?:\\.|[^"\\])*"|\{(?:[^{}"]|"(?:\\.|[^"\\])*")*\})*?"total_checks":\s*(?<total_checks>[1-9]\d*)(?=\s*[,}]))(?=(?:[^{}"]|"(?:\\.|[^"\\])*"|\{(?:[^{}"]|"(?:\\.|[^"\\])*")*\})*?"failed_checks":\s*(?<failed_checks>\d+)(?=\s*[,}]))'
+regex: '"summary":\s*\{(?=(?:[^{}"]|"(?:\\.|[^"\\])*"|\{(?:[^{}"]|"(?:\\.|[^"\\])*")*\})*?"passed_checks":\s*(?<passed_checks>[1-9]\d*)(?=\s*[,}]))(?=(?:[^{}"]|"(?:\\.|[^"\\])*"|\{(?:[^{}"]|"(?:\\.|[^"\\])*")*\})*?"failed_checks":\s*(?<failed_checks>\d+)(?=\s*[,}]))'
 rules_summary: MATCH_COUNT EQUALS 1; MATCH_GROUP[2] EQUALS 0
 validation_rules:
   - regexOperation: { type: MATCH_COUNT }

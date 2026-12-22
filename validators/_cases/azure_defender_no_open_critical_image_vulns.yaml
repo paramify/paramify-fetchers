@@ -14,7 +14,7 @@ cases:
 
   - name: no_results
     expect: FAIL
-    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"findings_source_present": false, "images_with_open_critical": 0, "images_scanned": 0, "items": []}, "summary": {"collection_complete": true, "open_findings_by_severity": {"critical": 0, "high": 2}, "findings_source_present": false, "images_with_open_critical": 0, "images_scanned": 4, "scope_notes": {"source": "resource_graph", "pages": 1}}}}'
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"findings_source_present": false, "images_with_open_critical": 0, "images_scanned": 0, "items": []}, "summary": {"collection_complete": true, "open_findings_by_severity": {"critical": 0, "high": 2}, "findings_source_present": false, "images_with_open_critical": 0, "images_scanned": 0, "scope_notes": {"source": "resource_graph", "pages": 1}}}}'
 
   - name: count_unread
     expect: FAIL
@@ -23,3 +23,7 @@ cases:
   - name: key_renamed
     expect: FAIL
     artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"findings_source_present": true, "images_scanned": 0, "items": []}, "summary": {"collection_complete": true, "open_findings_by_severity": {"critical": 0, "high": 2}, "findings_source_present": true, "images_with_open_critical_v2": 0, "images_scanned": 4, "scope_notes": {"source": "resource_graph", "pages": 1}}}}'
+
+  - name: none_scanned_other_type_has_findings
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"findings_source_present": true, "images_with_open_critical": 0, "images_scanned": 0, "items": []}, "summary": {"collection_complete": true, "open_findings_by_severity": {"critical": 0, "high": 2}, "findings_source_present": true, "images_with_open_critical": 0, "images_scanned": 0, "scope_notes": {"source": "resource_graph", "pages": 1}, "servers_scanned": 4}}}'

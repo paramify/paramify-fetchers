@@ -14,7 +14,7 @@ cases:
 
   - name: no_checks_ran
     expect: FAIL
-    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"total_checks": 0, "failed_checks": 0, "passed_checks": 0, "skipped_checks": 0, "items": []}, "summary": {"collection_complete": true, "parsing_errors": 0, "resource_count": 40, "total_checks": 0, "failed_checks": 0, "passed_checks": 118, "skipped_checks": 2, "scope_notes": {"source": "resource_graph", "pages": 1}}}}'
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"total_checks": 0, "failed_checks": 0, "passed_checks": 0, "skipped_checks": 0, "items": []}, "summary": {"collection_complete": true, "parsing_errors": 0, "resource_count": 40, "total_checks": 0, "failed_checks": 0, "passed_checks": 0, "skipped_checks": 0, "scope_notes": {"source": "resource_graph", "pages": 1}}}}'
 
   - name: count_unread
     expect: FAIL
@@ -23,3 +23,7 @@ cases:
   - name: key_renamed
     expect: FAIL
     artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"total_checks": 0, "passed_checks": 0, "skipped_checks": 0, "items": []}, "summary": {"collection_complete": true, "parsing_errors": 0, "resource_count": 40, "total_checks": 120, "failed_checks_v2": 0, "passed_checks": 118, "skipped_checks": 2, "scope_notes": {"source": "resource_graph", "pages": 1}}}}'
+
+  - name: every_check_skipped
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"total_checks": 0, "failed_checks": 0, "passed_checks": 0, "skipped_checks": 0, "items": []}, "summary": {"collection_complete": true, "parsing_errors": 0, "resource_count": 40, "total_checks": 12, "failed_checks": 0, "passed_checks": 0, "skipped_checks": 12, "scope_notes": {"source": "resource_graph", "pages": 1}}}}'

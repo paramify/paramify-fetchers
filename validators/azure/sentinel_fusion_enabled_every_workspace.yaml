@@ -5,9 +5,10 @@ role: configuration
 source: community
 statement: >
   Every collected Microsoft Sentinel workspace has the Fusion multistage attack detection rule
-  enabled (workspaces_with_fusion_enabled equals workspaces_collected). Fails when no Sentinel
-  workspace is in scope, or when either count is null or absent. Does not check whether the
-  collection run succeeded.
+  enabled (workspaces_with_fusion_enabled equals workspaces_collected). Microsoft turns Fusion off
+  in a workspace that is onboarded to the Defender portal, so this check cannot pass there; do not
+  use it for those workspaces. Fails when no Sentinel workspace is in scope, or when either count
+  is null or absent. Does not check whether the collection run succeeded.
 
 # Reads only the top level of the evidence summary object: each field is found by a
 # lookahead that skips strings and one level of nested objects, so the same key under

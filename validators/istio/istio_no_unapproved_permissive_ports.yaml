@@ -5,10 +5,9 @@ role: configuration
 source: community
 statement: >
   No PeerAuthentication sets a port to a mode weaker than STRICT, except ports under an exception
-  configured for the fetcher (unapproved_port_count is 0). The count is null when the mTLS policies
-  could not be read (unapproved_port_count is 0). Fails when no namespace is in scope
-  (expected_namespaces is 0), or when the count is null or absent. Does not check whether the
-  collection run succeeded.
+  configured for the fetcher (unapproved_port_count is 0). Fails when no namespace is in scope
+  (expected_namespaces is 0), or when the count is absent or null, which it is when the mTLS
+  policies could not be read. Does not check whether the collection run succeeded.
 
 # Reads only the top level of the evidence summary object: each field is found by a
 # lookahead that skips strings and one level of nested objects, so the same key under

@@ -4,10 +4,11 @@ type: AUTOMATED
 role: configuration
 source: community
 statement: >
-  Entra smart lockout locks an account after 1, 2 or 3 failed sign-in attempts, and the value comes
-  from a configured password rule directory setting rather than the default template
-  (password_settings_source is directory_setting). Fails when the threshold is above 3, null or
-  absent. Does not check whether the collection run succeeded.
+  Entra smart lockout locks an account after 1, 2 or 3 failed sign-in attempts, and the value
+  comes from a configured password rule directory setting rather than the default template
+  (password_settings_source is directory_setting). The limit of 3 comes from the DISA Microsoft
+  Entra ID STIG (V-270208, NIST 800-53 AC-7). Fails when the threshold is above 3, null or absent.
+  Does not check whether the collection run succeeded.
 
 # Reads only the top level of the evidence summary object: each field is found by a
 # lookahead that skips strings and one level of nested objects, so the same key under

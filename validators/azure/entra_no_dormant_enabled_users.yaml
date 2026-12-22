@@ -4,10 +4,10 @@ type: AUTOMATED
 role: configuration
 source: community
 statement: >
-  No enabled user has gone without a sign-in for longer than the dormancy threshold
-  (dormant_after_days, 90 by default). The count is null when sign-in activity could not be read
-  (dormant_users is 0). Fails when no enabled user is in scope (enabled_users is 0), or when the
-  count is null or absent. Does not check whether the collection run succeeded.
+  No enabled user has gone without a sign-in for longer than the dormancy threshold,
+  dormant_after_days, 90 by default (dormant_users is 0). Fails when no enabled user is in scope
+  (enabled_users is 0), or when the count is absent or null, which it is when sign-in activity
+  could not be read. Does not check whether the collection run succeeded.
 
 # Reads only the top level of the evidence summary object: each field is found by a
 # lookahead that skips strings and one level of nested objects, so the same key under
