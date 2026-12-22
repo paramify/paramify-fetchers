@@ -10,6 +10,20 @@ schemas and the `paramify` CLI — not the internal code.
 
 ## [Unreleased]
 
+### Added
+
+- **`aws_direct_connect_vpn` 0.1.0 (beta): Direct Connect and site-to-site VPN in one region.** One file per region
+  (`EVD-AWS-DX-VPN`) with each Direct Connect connection and LAG and its MACsec encryption mode, port encryption
+  status and key states, each virtual interface with its type, VLAN, gateways and BGP peer state, each Direct Connect
+  gateway with its associations, and each VPN connection with its routes, per-tunnel IKE and phase 1 and 2 settings,
+  logging and tunnel status, plus customer gateways and a count of each. The pre-shared key, the customer gateway
+  configuration and the BGP authentication key are left out by the CLI query and again by the jq step. A failed call
+  reads null and the run exits 1; none configured is an empty list. A Direct Connect endpoint that cannot be reached
+  is `unsupported`, not a failure, only when the public SSM region list confirms that the region does not offer
+  Direct Connect; otherwise it is a failure. Cloud WAN gateway associations and VPN concentrator attachments are
+  recorded. Maps to KSI-CNA-MAT, KSI-CNA-RNT and KSI-SVC-SIN.
+
+## [0.11.0-beta] - 2026-12-22
 ### Breaking
 
 - **`kubernetes_workload_resilience` 0.2.0 needs `list` on `persistentvolumeclaims`, and shows where workloads keep
@@ -34,16 +48,6 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
-- **`aws_direct_connect_vpn` 0.1.0 (beta): Direct Connect and site-to-site VPN in one region.** One file per region
-  (`EVD-AWS-DX-VPN`) with each Direct Connect connection and LAG and its MACsec encryption mode, port encryption
-  status and key states, each virtual interface with its type, VLAN, gateways and BGP peer state, each Direct Connect
-  gateway with its associations, and each VPN connection with its routes, per-tunnel IKE and phase 1 and 2 settings,
-  logging and tunnel status, plus customer gateways and a count of each. The pre-shared key, the customer gateway
-  configuration and the BGP authentication key are left out by the CLI query and again by the jq step. A failed call
-  reads null and the run exits 1; none configured is an empty list. A Direct Connect endpoint that cannot be reached
-  is `unsupported`, not a failure, only when the public SSM region list confirms that the region does not offer
-  Direct Connect; otherwise it is a failure. Cloud WAN gateway associations and VPN concentrator attachments are
-  recorded. Maps to KSI-CNA-MAT, KSI-CNA-RNT and KSI-SVC-SIN.
 - **`gitlab_build_provenance` 0.1.0 (beta): how a GitLab project builds and releases software.** One file per project
   (`EVD-GITLAB-BUILD-PROVENANCE`) for a look-back window (`days_back`, default 30). It records the pipelines (up to
   `max_pipelines`, default 100) with ref, sha, source, status and user, and their jobs with stage, status,
@@ -7979,7 +7983,8 @@ change before 1.0 (see [`docs/versioning.md`](https://github.com/paramify/parami
 - TUI restyled — border titles, status pills, denser controls, and hatched empty
   states.
 
-[Unreleased]: https://github.com/paramify/paramify-fetchers/compare/v0.10.0-beta...HEAD
+[Unreleased]: https://github.com/paramify/paramify-fetchers/compare/v0.11.0-beta...HEAD
+[0.11.0-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.10.0-beta...v0.11.0-beta
 [0.10.0-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.9.0-beta...v0.10.0-beta
 [0.9.0-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.8.0-beta...v0.9.0-beta
 [0.8.0-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.7.0-beta...v0.8.0-beta
