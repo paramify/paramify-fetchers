@@ -400,6 +400,26 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **38 bash fetchers no longer need `/dev/fd`, so they collect all their evidence on a runner without it, such as AWS
+  Lambda.** They read lists through process substitution (`done < <(cmd)` or `jq --slurpfile x <(cmd)`), which needs
+  `/dev/fd`. Without `/dev/fd`, the redirect failed with `/dev/fd/63: No such file or directory`. The loop then ran 0
+  times, the fetcher recorded no failure, and the run exited 0 with evidence that was not complete. For example,
+  `aws_cloudtrail_configuration` read no trails and reported `no_trails_logging`. The fetchers now write each list to a
+  temp file and read the loop from that file. Where `/dev/fd` exists, the evidence is unchanged. A test now fails when a
+  fetcher shell script uses process substitution. The new versions: `aws_access_analyzer_findings` 0.3.1,
+  `aws_alb_waf_coverage` 0.1.1, `aws_apigateway_tls_enforcement` 0.2.1, `aws_backup_validation` 0.3.1,
+  `aws_cloudformation_drift` 0.2.1, `aws_cloudfront_distribution_security` 0.2.1, `aws_cloudtrail_configuration` 0.2.1,
+  `aws_codebuild_pipeline_config` 0.2.2, `aws_codecommit_repositories` 0.1.1, `aws_dlm_lifecycle_policies` 0.2.1,
+  `aws_ec2_instance_inventory` 0.2.1, `aws_efs_high_availability` 0.2.1, `aws_eks_addon_currency` 0.1.1,
+  `aws_eks_cluster_version_support` 0.1.1, `aws_eks_high_availability` 0.1.1, `aws_eks_least_privilege` 0.2.1,
+  `aws_eks_node_ami_currency` 0.1.1, `aws_guard_duty` 0.2.1, `aws_guard_duty_findings` 0.2.1, `aws_iam_role_detail`
+  0.1.1, `aws_iam_users_groups` 0.3.1, `aws_load_balancer_encryption_status` 0.4.2,
+  `aws_load_balancer_high_availability` 0.2.1, `aws_opensearch_encryption_status` 0.2.2, `aws_organizations_scp` 0.3.1,
+  `aws_rds_pending_maintenance` 0.1.1, `aws_redshift_encryption_status` 0.2.1, `aws_route53_dnssec` 0.1.1,
+  `aws_route53_high_availability` 0.2.1, `aws_s3_public_access_block` 0.1.1, `aws_transit_gateway_routes` 0.2.1,
+  `k8s_eks_microservice_segmentation` 0.1.2, `k8s_eks_pod_inventory` 0.1.2, `k8s_kubectl_security` 0.2.1,
+  `knowbe4_developer_specific_training` 0.1.1, `knowbe4_high_risk_training` 0.1.1, `knowbe4_module_based_summary` 0.1.1
+  and `knowbe4_security_awareness_training` 0.1.1.
 - **`aws_securityhub_fsbp_findings` 0.1.1 exits 0 after a good run.** It called a log function that it did not define,
   so every successful run ended with exit 127 and was reported as failed. The evidence is unchanged.
 

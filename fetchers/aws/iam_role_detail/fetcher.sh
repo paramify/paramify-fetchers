@@ -56,8 +56,10 @@ _ROLE_ERR="$(mktemp -t aws_iam_role_detail_roleerr.XXXXXX)"
 _ATTACHED_STREAM="$(mktemp -t aws_iam_role_detail_attached.XXXXXX.json)"
 _INLINE_STREAM="$(mktemp -t aws_iam_role_detail_inline.XXXXXX.json)"
 _NAME_LIST="$(mktemp -t aws_iam_role_detail_names.XXXXXX)"
+_ATTACHED_ARNS="$(mktemp -t aws_iam_role_detail_attached_arns.XXXXXX)"
+_INLINE_NAMES="$(mktemp -t aws_iam_role_detail_inline_names.XXXXXX)"
 trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_ROLE_ERR" \
-      "$_ATTACHED_STREAM" "$_INLINE_STREAM" "$_NAME_LIST"' EXIT
+      "$_ATTACHED_STREAM" "$_INLINE_STREAM" "$_NAME_LIST" "$_ATTACHED_ARNS" "$_INLINE_NAMES"' EXIT
 
 CALLER_IDENTITY=$(aws sts get-caller-identity --output json 2>/dev/null)
 if [ $? -ne 0 ]; then
@@ -145,10 +147,11 @@ attached_read=true
 : > "$_ATTACHED_STREAM"
 if aws iam list-attached-role-policies --role-name "$ROLE_NAME" \
        --query 'AttachedPolicies[*].PolicyArn' --output json > "$_NAME_LIST" 2>/dev/null; then
+    jq -r '.[]?' "$_NAME_LIST" > "$_ATTACHED_ARNS"
     while IFS= read -r policy_arn; do
         [ -n "$policy_arn" ] || continue
         managed_policy_json "$policy_arn" >> "$_ATTACHED_STREAM"
-    done < <(jq -r '.[]?' "$_NAME_LIST")
+    done < "$_ATTACHED_ARNS"
 else
     attached_read=false
     record_failure "aws iam list-attached-role-policies ($ROLE_NAME)" "AwsCliError" "could not list the managed policies attached to $ROLE_NAME"
@@ -158,6 +161,7 @@ inline_read=true
 : > "$_INLINE_STREAM"
 if aws iam list-role-policies --role-name "$ROLE_NAME" \
        --query 'PolicyNames' --output json > "$_NAME_LIST" 2>/dev/null; then
+    jq -r '.[]?' "$_NAME_LIST" > "$_INLINE_NAMES"
     while IFS= read -r policy_name; do
         [ -n "$policy_name" ] || continue
         doc='null'
@@ -170,7 +174,7 @@ if aws iam list-role-policies --role-name "$ROLE_NAME" \
         jq -n --arg name "$policy_name" --argjson doc "$doc" \
            '{"PolicyName": $name, "PolicyDocument": $doc, "Resolved": ($doc != null)}' \
            >> "$_INLINE_STREAM"
-    done < <(jq -r '.[]?' "$_NAME_LIST")
+    done < "$_INLINE_NAMES"
 else
     inline_read=false
     record_failure "aws iam list-role-policies ($ROLE_NAME)" "AwsCliError" "could not list the inline policies on $ROLE_NAME"

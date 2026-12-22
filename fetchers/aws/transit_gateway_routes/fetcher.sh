@@ -19,7 +19,9 @@ OUTPUT_JSON="$OUTPUT_DIR/aws_transit_gateway_routes_${_TARGET_ID}.json"
 _FETCHER_TMP_JSON="$(mktemp -t aws_transit_gateway_routes.XXXXXX.json)"
 _FAILURE_LOG="$(mktemp -t aws_transit_gateway_routes_fail.XXXXXX)"
 _TGW_JSON="$(mktemp -t aws_transit_gateways.XXXXXX.json)"
-trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_TGW_JSON"' EXIT
+_TGW_IDS="$(mktemp -t aws_transit_gateway_routes_tgw_ids.XXXXXX)"
+_ROUTE_TABLE_IDS="$(mktemp -t aws_transit_gateway_routes_route_table_ids.XXXXXX)"
+trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_TGW_JSON" "$_TGW_IDS" "$_ROUTE_TABLE_IDS"' EXIT
 
 CALLER_IDENTITY=$(aws sts get-caller-identity --output json 2>/dev/null)
 if [ $? -ne 0 ]; then
@@ -60,6 +62,7 @@ associations_unread=false
 
 printf '[]' > "$_TGW_JSON"
 
+echo "$gateways" | jq -r '.[].TransitGatewayId' > "$_TGW_IDS"
 while IFS= read -r tgw_id; do
     route_tables=$(aws ec2 describe-transit-gateway-route-tables \
         --filters "Name=transit-gateway-id,Values=$tgw_id" \
@@ -86,6 +89,7 @@ while IFS= read -r tgw_id; do
     fi
 
     rt_results='[]'
+    echo "$route_tables" | jq -r '.[].TransitGatewayRouteTableId' > "$_ROUTE_TABLE_IDS"
     while IFS= read -r rt_id; do
         # search-transit-gateway-routes requires --filters; fetch active and blackhole
         # routes. AdditionalRoutesAvailable=true means results are truncated at 1000.
@@ -152,12 +156,12 @@ while IFS= read -r tgw_id; do
             }')
 
         rt_results=$(echo "$rt_results" | jq --argjson rt "$rt_obj" '. + [$rt]')
-    done < <(echo "$route_tables" | jq -r '.[].TransitGatewayRouteTableId')
+    done < "$_ROUTE_TABLE_IDS"
 
     tgw_meta=$(echo "$gateways" | jq --arg id "$tgw_id" '.[] | select(.TransitGatewayId == $id)')
     tgw_obj=$(echo "$tgw_meta" | jq --argjson rts "$rt_results" --argjson atts "$attachments" '. + {"attachments": $atts, "route_tables": $rts}')
     jq --argjson tgw "$tgw_obj" '. + [$tgw]' "$_TGW_JSON" > "$_FETCHER_TMP_JSON" && mv "$_FETCHER_TMP_JSON" "$_TGW_JSON"
-done < <(echo "$gateways" | jq -r '.[].TransitGatewayId')
+done < "$_TGW_IDS"
 
 jq --slurpfile tgws "$_TGW_JSON" \
    --arg tgw_count   "$tgw_count" \

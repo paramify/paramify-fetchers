@@ -1,5 +1,5 @@
 name: aws_transit_gateway_routes
-version: 0.2.0
+version: 0.2.1
 description: Lists Transit Gateways with their attachments, each route table's associations and routes, static versus propagated split, and blackhole routes as evidence of network segmentation.
 category: aws
 

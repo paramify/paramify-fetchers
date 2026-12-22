@@ -1,5 +1,5 @@
 name: aws_ec2_instance_inventory
-version: 0.2.0
+version: 0.2.1
 description: Lists EC2 instances in the target region with their state, type, platform, network, boot and metadata service configuration, and the AMI that each one was launched from.
 category: aws
 

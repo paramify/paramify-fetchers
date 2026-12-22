@@ -1,5 +1,5 @@
 name: aws_iam_users_groups
-version: 0.3.0
+version: 0.3.1
 description: Lists IAM users with their groups, access keys, MFA devices, login profile, direct policies and permissions boundary, and IAM groups with their attached and inline policies.
 category: aws
 

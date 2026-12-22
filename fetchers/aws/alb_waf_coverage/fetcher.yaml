@@ -1,5 +1,5 @@
 name: aws_alb_waf_coverage
-version: 0.1.0
+version: 0.1.1
 description: Shows which Application Load Balancers have a WAFv2 Web ACL attached, and each attached Web ACL's default action and rules.
 category: aws
 

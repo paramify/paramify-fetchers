@@ -1,5 +1,5 @@
 name: aws_load_balancer_high_availability
-version: 0.2.0
+version: 0.2.1
 description: Lists ELBv2 load balancers (ALB, NLB) and per-LB target groups, attributes, and availability zones (HA evidence).
 category: aws
 

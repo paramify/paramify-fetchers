@@ -1,5 +1,5 @@
 name: aws_load_balancer_encryption_status
-version: 0.4.1
+version: 0.4.2
 description: Reports whether each application and network load balancer enforces in-transit encryption, with every listener's port, protocol, TLS policy, default certificate and default actions.
 category: aws
 
