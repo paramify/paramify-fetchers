@@ -1,4 +1,4 @@
-"""aws_alb_waf_coverage reports which ALBs have a WAFv2 Web ACL, and each attached Web ACL's rules.
+"""aws_alb_waf_coverage reports which ALBs have a WAFv2 Web ACL, from both sides, and each attached Web ACL's rules.
 
 The fetcher runs against a fake `aws` on PATH that answers with raw ELBv2 and
 WAFv2 responses and applies the fetcher's own `--query` with jmespath, so a
@@ -31,11 +31,13 @@ import jmespath
 
 args = sys.argv[1:]
 key = " ".join(args[:2])
-for flag in ("--resource-arn", "--name"):
+for flag in ("--resource-arn", "--name", "--web-acl-arn"):
     if flag in args:
         key += " " + args[args.index(flag) + 1]
 if key.startswith("wafv2 get-web-acl ") and args[args.index("--scope") + 1] != "REGIONAL":
     sys.exit("wrong scope")
+if key.startswith("wafv2 list-resources-for-web-acl ") and args[args.index("--resource-type") + 1] != "APPLICATION_LOAD_BALANCER":
+    sys.exit("wrong resource type")
 
 responses = json.load(open(os.environ["FAKE_AWS_RESPONSES"]))
 if key not in responses:
@@ -105,7 +107,9 @@ RESPONSES = {
     f"wafv2 get-web-acl-for-resource {_alb_arn('public-bare')}": {},
     f"wafv2 get-web-acl-for-resource {_alb_arn('internal-app')}": {},
     "wafv2 get-web-acl edge-acl": {"WebACL": WEB_ACL, "LockToken": "t"},
+    f"wafv2 list-resources-for-web-acl {ACL_ARN}": {"ResourceArns": [_alb_arn("public-web"), _alb_arn("public-api")]},
 }
+LISTED = f"wafv2 list-resources-for-web-acl {ACL_ARN}"
 
 
 def _run(tmp_path: Path, responses: dict) -> tuple[subprocess.CompletedProcess, dict]:
@@ -138,10 +142,11 @@ def test_each_alb_says_whether_it_has_a_web_acl(tmp_path):
     assert by_name["public-web"] == {
         "LoadBalancerArn": _alb_arn("public-web"), "Name": "public-web", "Scheme": "internet-facing",
         "State": "active", "VpcId": "vpc-1", "DNSName": "public-web.elb.amazonaws.com",
-        "HasWebAcl": True, "WebAclArn": ACL_ARN, "WebAclName": "edge-acl",
+        "HasWebAcl": True, "WebAclArn": ACL_ARN, "WebAclName": "edge-acl", "ListedByWebAcl": True,
     }
     assert by_name["public-bare"]["HasWebAcl"] is False
     assert by_name["public-bare"]["WebAclArn"] is None
+    assert by_name["public-bare"]["ListedByWebAcl"] is None
 
 
 def test_a_shared_web_acl_is_read_once_with_its_rules(tmp_path):
@@ -173,7 +178,70 @@ def test_summary_counts_coverage(tmp_path):
         "internet_facing_albs_without_web_acl": 1,
         "albs_unread": 0,
         "total_web_acls": 1,
+        "albs_confirmed_both_ways": 2,
+        "internet_facing_albs_confirmed_both_ways": 2,
+        "all_internet_facing_albs_confirmed_both_ways": False,
+        "albs_not_listed_by_their_web_acl": 0,
+        "web_acl_listings_not_matched": 0,
+        "web_acl_listings_unread": 0,
     }
+
+
+def _all_public_protected() -> dict:
+    return RESPONSES | {
+        f"wafv2 get-web-acl-for-resource {_alb_arn('public-bare')}": {"WebACL": WEB_ACL},
+        LISTED: {"ResourceArns": [_alb_arn(n) for n in ("public-web", "public-api", "public-bare")]},
+    }
+
+
+def test_every_internet_facing_alb_is_confirmed_from_both_sides(tmp_path):
+    r, doc = _run(tmp_path, _all_public_protected())
+    assert r.returncode == 0, r.stderr
+    summary = doc["results"]["summary"]
+    assert summary["internet_facing_albs"] == 3
+    assert summary["internet_facing_albs_confirmed_both_ways"] == 3
+    assert summary["all_internet_facing_albs_confirmed_both_ways"] is True
+    (acl,) = doc["results"]["web_acls"]
+    assert acl["LoadBalancers"] == [
+        {"LoadBalancerArn": _alb_arn(n), "Name": n, "Scheme": "internet-facing"}
+        for n in ("public-web", "public-api", "public-bare")
+    ]
+
+
+def test_an_alb_its_web_acl_does_not_list_is_not_confirmed(tmp_path):
+    responses = _all_public_protected() | {LISTED: {"ResourceArns": [_alb_arn("public-web"), _alb_arn("public-api")]}}
+    r, doc = _run(tmp_path, responses)
+    assert r.returncode == 0, r.stderr
+    by_name = {lb["Name"]: lb for lb in doc["results"]["load_balancers"]}
+    assert by_name["public-bare"]["HasWebAcl"] is True and by_name["public-bare"]["ListedByWebAcl"] is False
+    summary = doc["results"]["summary"]
+    assert summary["internet_facing_albs_confirmed_both_ways"] == 2
+    assert summary["all_internet_facing_albs_confirmed_both_ways"] is False
+    assert summary["albs_not_listed_by_their_web_acl"] == 1
+
+
+def test_a_listing_the_alb_side_does_not_report_is_counted(tmp_path):
+    responses = RESPONSES | {LISTED: {"ResourceArns": [_alb_arn(n) for n in ("public-web", "public-api", "internal-app")]}}
+    r, doc = _run(tmp_path, responses)
+    assert r.returncode == 0, r.stderr
+    summary = doc["results"]["summary"]
+    assert summary["web_acl_listings_not_matched"] == 1
+    assert summary["albs_confirmed_both_ways"] == 2
+    listed = {lb["Name"] for lb in doc["results"]["web_acls"][0]["LoadBalancers"]}
+    assert listed == {"public-web", "public-api", "internal-app"}
+
+
+def test_an_unread_web_acl_listing_is_null_not_unconfirmed(tmp_path):
+    responses = {k: v for k, v in _all_public_protected().items() if k != LISTED}
+    r, doc = _run(tmp_path, responses)
+    assert r.returncode == 1
+    assert all(lb["ListedByWebAcl"] is None for lb in doc["results"]["load_balancers"])
+    assert doc["results"]["web_acls"][0]["LoadBalancers"] is None
+    summary = doc["results"]["summary"]
+    assert summary["internet_facing_albs_confirmed_both_ways"] is None
+    assert summary["all_internet_facing_albs_confirmed_both_ways"] is None
+    assert summary["web_acl_listings_unread"] == 1
+    assert "list-resources-for-web-acl (edge-acl) failed" in r.stderr
 
 
 def test_no_albs_is_a_successful_empty_result(tmp_path):
@@ -185,6 +253,7 @@ def test_no_albs_is_a_successful_empty_result(tmp_path):
     assert r.returncode == 0, r.stderr
     assert doc["results"]["load_balancers"] == [] and doc["results"]["web_acls"] == []
     assert doc["results"]["summary"]["internet_facing_albs_without_web_acl"] == 0
+    assert doc["results"]["summary"]["all_internet_facing_albs_confirmed_both_ways"] is True
 
 
 def test_an_unread_association_is_null_not_unprotected(tmp_path):
@@ -218,6 +287,7 @@ def test_a_failed_load_balancer_list_does_not_look_like_no_albs(tmp_path):
     assert r.returncode == 1
     assert doc["results"]["load_balancers"] is None and doc["results"]["web_acls"] is None
     assert doc["results"]["summary"]["total_albs"] is None
+    assert doc["results"]["summary"]["all_internet_facing_albs_confirmed_both_ways"] is None
     assert "describe-load-balancers failed" in r.stderr
 
 

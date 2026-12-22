@@ -83,6 +83,15 @@ schemas and the `paramify` CLI — not the internal code.
   Direct Connect; otherwise it is a failure. Cloud WAN gateway associations and VPN concentrator attachments are
   recorded. Maps to KSI-CNA-MAT, KSI-CNA-RNT and KSI-SVC-SIN.
 
+### Changed
+
+- **`aws_alb_waf_coverage` 0.2.0 confirms each ALB's Web ACL from both sides.** For each attached Web ACL it also
+  calls `list-resources-for-web-acl`, so each ALB's new `ListedByWebAcl` says whether its Web ACL lists it back, and
+  each Web ACL gains `LoadBalancers`, the ALBs it lists. New summary fields count the ALBs and internet-facing ALBs
+  confirmed both ways, and `all_internet_facing_albs_confirmed_both_ways` is true when every internet-facing ALB is.
+  The fetcher needs `wafv2:ListResourcesForWebACL` (`AWSWAFReadOnlyAccess` has it). Without it, those fields read
+  `null` and the run fails (exit 1). The existing fields do not change.
+
 ### Fixed
 
 - **39 bash fetchers no longer need `/dev/fd`, so they collect all their evidence on a runner without it, such as AWS
