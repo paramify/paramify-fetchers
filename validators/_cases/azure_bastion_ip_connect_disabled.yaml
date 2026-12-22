@@ -1,0 +1,25 @@
+validator: azure_bastion_ip_connect_disabled
+cases:
+  - name: compliant
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"bastion_hosts_with_ip_connect": 0, "bastion_hosts": 0, "items": []}, "summary": {"collection_complete": true, "bastion_hosts_with_ip_connect": 0, "bastion_hosts": 3, "scope_notes": {"source": "resource_graph", "pages": 1}}}}'
+
+  - name: compliant_keys_reordered
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"bastion_hosts": 0, "bastion_hosts_with_ip_connect": 0, "items": []}, "summary": {"scope_notes": {"source": "resource_graph", "pages": 1}, "bastion_hosts": 3, "bastion_hosts_with_ip_connect": 0, "collection_complete": true}}}'
+
+  - name: violation
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"bastion_hosts_with_ip_connect": 0, "bastion_hosts": 0, "items": []}, "summary": {"collection_complete": true, "bastion_hosts_with_ip_connect": 1, "bastion_hosts": 3, "scope_notes": {"source": "resource_graph", "pages": 1}}}}'
+
+  - name: none_in_scope
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"bastion_hosts_with_ip_connect": 0, "bastion_hosts": 0, "items": []}, "summary": {"collection_complete": true, "bastion_hosts_with_ip_connect": 0, "bastion_hosts": 0, "scope_notes": {"source": "resource_graph", "pages": 1}}}}'
+
+  - name: count_unread
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"bastion_hosts_with_ip_connect": null, "bastion_hosts": 0, "items": []}, "summary": {"collection_complete": true, "bastion_hosts_with_ip_connect": null, "bastion_hosts": 3, "scope_notes": {"source": "resource_graph", "pages": 1}}}}'
+
+  - name: key_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"bastion_hosts": 0, "items": []}, "summary": {"collection_complete": true, "bastion_hosts_with_ip_connect_v2": 0, "bastion_hosts": 3, "scope_notes": {"source": "resource_graph", "pages": 1}}}}'
