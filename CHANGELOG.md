@@ -12,6 +12,18 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`gitlab_project_settings` 0.1.0: the settings that control how a change reaches a GitLab project's default branch
+  and environments.** One record per project (`EVD-GITLAB-PROJECT-SETTINGS`) with the merge checks (pipeline must
+  succeed, discussions resolved, merge method, squash option), each protected branch with who can push, merge and
+  unprotect, the approval settings and approval rules with approver user names, group paths and branches, the merge
+  request approval setting with its group locks, each protected environment with its deployers and approvals, and
+  the name and flags of each CI/CD variable. Variable values and descriptions are never kept. Summary counts, no
+  verdicts. GitLab answers 403 or 404 both for a Premium feature on the Free tier and for a token without the role,
+  so the fetcher reads `not_available_on_tier` only when the project's own answer shows that the tier lacks the
+  feature and the token is a Maintainer; any other refusal fails the run. Approval rules that GitLab returns on a
+  tier without approvals also read `not_available_on_tier` and are not counted, because that tier does not enforce
+  them. All calls share one 480-second deadline. Needs a `read_api` token with the Maintainer role. Maps to
+  KSI-CMT-VTD, KSI-CMT-LMC, KSI-IAM-JIT, KSI-PIY-RSD, KSI-IAM-SNU and KSI-SVC-ASM.
 - **`aws_cloudhsm_clusters` 0.1.0 (beta): CloudHSM clusters, their HSMs and their backups.** One record per CloudHSM
   cluster in the region (`EVD-AWS-CLOUDHSM-CLUSTERS`) with its state, mode (FIPS or NON_FIPS), VPC, subnet mapping,
   security group, network type, backup policy and retention, source backup, and each HSM with its Availability Zone,

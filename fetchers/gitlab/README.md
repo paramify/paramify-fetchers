@@ -1,6 +1,6 @@
 # GitLab
 
-GitLab fetchers pull CI/CD pipeline configuration, merge request summaries, project summaries, and build provenance (pipelines, jobs, deployments, pushed images and packages, and attestations) from the GitLab REST API. Each fetcher runs once per project — the runner fans out across the projects listed as targets in the manifest.
+GitLab fetchers pull CI/CD pipeline configuration, merge request summaries, project summaries, project settings, and build provenance (pipelines, jobs, deployments, pushed images and packages, and attestations) from the GitLab REST API. Each fetcher runs once per project — the runner fans out across the projects listed as targets in the manifest.
 
 ## Environment variables
 
@@ -28,7 +28,9 @@ For a personal access token (if project tokens are unavailable): **Profile → A
 ## Required permissions
 
 - **Scopes:** `read_api`, `read_repository`
-- **Project role:** Reporter or higher
+- **Project role:** Reporter or higher. `gitlab_project_settings` needs **Maintainer**, because GitLab gives CI/CD
+  variables, protected environments and the merge request approval setting only to a Maintainer. See
+  [`project_settings/README.md`](project_settings/README.md#token).
 
 ## Wiring into a manifest
 

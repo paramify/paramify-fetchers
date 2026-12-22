@@ -4,6 +4,11 @@
 version: unreleased
 highlights:
   - tag: fetcher
+    title: GitLab project settings, protected branches and approval rules
+    detail: Merge checks, environments and CI/CD variable flags, never values. Needs Maintainer
+    try: paramify describe gitlab_project_settings
+    fetchers: [gitlab_project_settings]
+  - tag: fetcher
     title: AWS CloudHSM clusters, HSMs per Availability Zone and backups
     detail: Cluster state, FIPS mode, network and backup settings, and the newest backups
     try: paramify describe aws_cloudhsm_clusters
