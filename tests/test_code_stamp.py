@@ -168,6 +168,13 @@ def test_a_clone_that_was_only_used_stamps_clean(repo):
     assert git(repo, "status", "--porcelain") == "" and stamp(repo).known
 
 
+@pytest.mark.parametrize("path", ["secrets.json", ".fetcher.py.swo", ".vscode/settings.json"])
+def test_an_untracked_file_that_does_not_count_is_not_dirty(repo, path):
+    (repo / "fetchers/cat/f" / path).parent.mkdir(exist_ok=True)
+    (repo / "fetchers/cat/f" / path).write_text("x")
+    assert git(repo, "status", "--porcelain") != "" and fields(repo)["code_dirty"] is False
+
+
 def test_a_release_merged_without_its_code_is_not_clean(repo):
     base = git(repo, "rev-parse", "HEAD")
     git(repo, "checkout", "-q", "-b", "release")
@@ -445,7 +452,9 @@ def test_a_pull_or_a_local_commit_after_the_stamp_is_a_change(repo):
     "framework/__pycache__/api.cpython-312.pyc.140", "fetchers/cat/f/__pycache__/x.pyc", "framework/_code_stamp.json.tmp",
     "evidence/run-1/good.json", "manifest.yaml", "docs/notes.md", "fetchers/cat/f/.env", "framework/.DS_Store",
     "fetchers/cat/f/.env.local",
-    "fetchers/cat/f/secrets.json", "framework/.mypy_cache/x.json", "fetchers/cat/f/.terraform/providers/x"])
+    "fetchers/cat/f/secrets.json", "framework/.mypy_cache/x.json", "fetchers/cat/f/.terraform/providers/x",
+    "fetchers/cat/f/.fetcher.py.swp", "fetchers/cat/f/.fetcher.py.swo", "framework/.api.py.swx",
+    "fetchers/cat/f/.vscode/settings.json", "fetchers/.idea/workspace.xml"])
 def test_what_is_not_code_does_not_count(stamped, path):
     (stamped / path).parent.mkdir(parents=True, exist_ok=True)
     (stamped / path).write_text("written by a run or a tool")

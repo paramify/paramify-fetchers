@@ -26,7 +26,7 @@ CODE_PATHS = ("fetchers", "comparators", "framework")
 _WRITE = "`python3 framework/code_stamp.py --write`"
 # Names that are never code, at any depth. Discovery skips them too, and .dockerignore must drop no other code file.
 _LITTER = {"__pycache__", ".git", ".DS_Store", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".terraform",
-           "secrets.json"}
+           ".idea", ".vscode", "secrets.json"}
 # The clone this process's framework comes from.
 _RUNNING = Path(__file__).resolve().parent.parent
 _loaded: Optional[str] = None
@@ -165,7 +165,7 @@ def _runs_other_code(root: Path) -> bool:
 
 
 def is_litter(name: str) -> bool:
-    return name in _LITTER or name.startswith(".env")
+    return name in _LITTER or name.startswith(".env") or (name[0] == "." and name.endswith((".swp", ".swo", ".swx")))
 
 
 def fingerprint(root: Path, tops: Tuple[str, ...] = CODE_PATHS) -> str:
@@ -232,7 +232,7 @@ def compute(root: Path) -> CodeStamp:
 
 
 def _has_untracked_code(run: _Run, root: Path) -> bool:
-    """Whether a file that counts isn't in git: ignored, or behind a symlink. `git status` shows neither."""
+    """Whether a file that counts isn't in git: new, ignored, or behind a symlink."""
     tracked = set(run("ls-files", "-z", "--", *CODE_PATHS).stdout.split("\0"))
     base = os.path.realpath(root)
     return any(name not in tracked
@@ -276,8 +276,8 @@ def _runner(root: Path) -> _Run:
 
 
 def _status(run: _Run) -> Tuple[Optional[str], Optional[str], bool]:
-    """HEAD's commit, the tracked branch, and whether CODE_PATHS hold changes."""
-    status = run("status", "--porcelain=v2", "--branch", "--untracked-files=normal", "--", *CODE_PATHS)
+    """HEAD's commit, the tracked branch, and whether tracked files in CODE_PATHS changed."""
+    status = run("status", "--porcelain=v2", "--branch", "--untracked-files=no", "--", *CODE_PATHS)
     if status.returncode != 0:
         raise _Unknown("git status failed")
     head, upstream, dirty = None, None, False
