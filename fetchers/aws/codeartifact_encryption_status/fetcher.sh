@@ -28,9 +28,6 @@ OUTPUT_JSON="$OUTPUT_DIR/aws_codeartifact_encryption_status_${_TARGET_ID}.json"
 _FETCHER_TMP_JSON="$(mktemp -t aws_codeartifact_encryption_status.XXXXXX.json)"
 _FAILURE_LOG="$(mktemp -t aws_codeartifact_encryption_status_fail.XXXXXX)"
 
-log_info() { printf '%s INFO aws_codeartifact_encryption_status %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-log_error() { printf '%s ERROR aws_codeartifact_encryption_status %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-
 _ERR="$(mktemp -t aws_codeartifact_encryption_status_err.XXXXXX)"
 trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_ERR" "$_AWS_ERR_LOG"' EXIT
 

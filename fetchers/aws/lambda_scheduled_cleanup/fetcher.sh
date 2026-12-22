@@ -31,9 +31,6 @@ if [ -z "$RULE_NAME" ] || [ -z "$FUNCTION_NAME" ]; then
     aws_finish
 fi
 
-log_info()  { printf '%s INFO  aws_lambda_scheduled_cleanup %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-log_error() { printf '%s ERROR aws_lambda_scheduled_cleanup %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-
 CALLER_IDENTITY=$(aws sts get-caller-identity --output json 2>/dev/null)
 if [ $? -ne 0 ]; then
     echo "aws sts get-caller-identity failed" >> "$_FAILURE_LOG"

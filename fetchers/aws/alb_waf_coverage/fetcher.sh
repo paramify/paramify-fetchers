@@ -18,9 +18,6 @@ _FAILURE_LOG="$_TMP/failures"
 : > "$_FAILURE_LOG"
 trap 'rm -rf "$_TMP" "$_AWS_ERR_LOG"' EXIT
 
-log_info()  { printf '%s INFO  aws_alb_waf_coverage %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-log_error() { printf '%s ERROR aws_alb_waf_coverage %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-
 fail() {
     echo "$1" >> "$_FAILURE_LOG"
     log_error "$1"

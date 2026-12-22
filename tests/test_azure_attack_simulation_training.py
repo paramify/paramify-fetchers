@@ -151,7 +151,6 @@ class FakeCred:
 def graph(monkeypatch, tmp_path):
     fake = FakeGraph(tenant_routes())
     monkeypatch.setattr(azure_rest, "pinned_credential", lambda sub: FakeCred())
-    monkeypatch.setattr(azure_rest, "REPO_ROOT", tmp_path / "repo")
     monkeypatch.setattr(azure_rest.time, "sleep", lambda s: None)
     monkeypatch.setattr("requests.Session", lambda: fake)
     monkeypatch.setenv("AZURE_TENANT_ID", TENANT)

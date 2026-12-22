@@ -246,7 +246,6 @@ class FakeCred:
 def azure(monkeypatch, tmp_path):
     fake = FakeAzure()
     monkeypatch.setattr(azure_rest, "pinned_credential", lambda sub: FakeCred())
-    monkeypatch.setattr(azure_rest, "REPO_ROOT", tmp_path / "repo")
     fake.sleeps = []
     monkeypatch.setattr(azure_rest.time, "sleep", fake.sleeps.append)
     monkeypatch.setattr("requests.Session", lambda: fake)
@@ -2568,6 +2567,7 @@ def test_week_starts_are_sundays():
 
 
 def test_dotenv_in_the_working_folder_is_read(azure, tmp_path, monkeypatch):
+    monkeypatch.delenv("PYTHON_DOTENV_DISABLED")
     run_dir = tmp_path / "client"
     run_dir.mkdir()
     (run_dir / ".env").write_text("SENTINEL_WORKSPACES=law-typo\n")

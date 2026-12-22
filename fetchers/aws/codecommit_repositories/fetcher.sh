@@ -18,9 +18,6 @@ _ERR="$(mktemp -t aws_codecommit_repositories_err.XXXXXX)"
 _BATCHES="$(mktemp -t aws_codecommit_repositories_batches.XXXXXX)"
 trap 'rm -f "$_FAILURE_LOG" "$_API_FAILURES" "$_ERR" "$_BATCHES" "$_AWS_ERR_LOG"' EXIT
 
-log_info() { printf '%s INFO aws_codecommit_repositories %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-log_error() { printf '%s ERROR aws_codecommit_repositories %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-
 # record_failure <operation> <label> -- log the call for aws_finish and keep
 # {operation, type, message} for the evidence file's metadata.api_failures.
 record_failure() {
