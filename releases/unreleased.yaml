@@ -9,6 +9,31 @@ highlights:
     try: paramify describe gitlab_access_tickets
     fetchers: [gitlab_access_tickets, gitlab_incidents]
   - tag: fetcher
+    title: GitLab project settings, protected branches and approval rules
+    detail: Merge checks, environments and CI/CD variable flags, never values. Needs Maintainer
+    try: paramify describe gitlab_project_settings
+    fetchers: [gitlab_project_settings]
+  - tag: fetcher
+    title: AWS CloudHSM clusters, HSMs per Availability Zone and backups
+    detail: Cluster state, FIPS mode, network and backup settings, and the newest backups
+    try: paramify describe aws_cloudhsm_clusters
+    fetchers: [aws_cloudhsm_clusters]
+  - tag: fetcher
+    title: AWS Direct Connect and site-to-site VPN encryption settings
+    detail: MACsec on connections and LAGs, VPN tunnel IKE settings, never the keys
+    try: paramify describe aws_direct_connect_vpn
+    fetchers: [aws_direct_connect_vpn]
+  - tag: fetcher
+    title: GitLab build provenance for each project
+    detail: Pipelines, scan jobs, deployments with approvals, pushed images and packages, attestations
+    try: paramify describe gitlab_build_provenance
+    fetchers: [gitlab_build_provenance]
+  - tag: fetcher
+    title: CloudWatch detections on the CloudTrail log groups
+    detail: Metric filters, the alarms on them and where they alert, and anomaly detectors
+    try: paramify describe aws_cloudwatch_detections
+    fetchers: [aws_cloudwatch_detections]
+  - tag: fetcher
     title: Amazon WorkSpaces directories, IP groups and WorkSpaces
     detail: Device access, security groups, subnets, sign-in settings and volume encryption for each region
     try: paramify describe aws_workspaces
