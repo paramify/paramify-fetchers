@@ -4,6 +4,11 @@
 version: unreleased
 highlights:
   - tag: fetcher
+    title: GitLab access tickets and incidents
+    detail: Access approvals before close, and incident reviews, corrective actions and sections
+    try: paramify describe gitlab_access_tickets
+    fetchers: [gitlab_access_tickets, gitlab_incidents]
+  - tag: fetcher
     title: GitLab project settings, protected branches and approval rules
     detail: Merge checks, environments and CI/CD variable flags, never values. Needs Maintainer
     try: paramify describe gitlab_project_settings
