@@ -143,9 +143,11 @@ USER 65532:65532
 
 # The code stamp: which commit the evidence says ran (framework/code_stamp.py).
 # The image has no .git, so the build passes the host clone's stamp in. Without
-# it the image still builds, the RUN warns, and every run says it's unknown.
+# it, runs read the stamp stored in the clone (framework/_code_stamp.json, copied
+# in above). If there is none, or it was made for other code, the RUN warns and
+# every run says it's unknown.
 # Last, so a new stamp doesn't rebuild the layers above.
-ARG PARAMIFY_CODE_STAMP='{"code_commit": "unknown", "code_local_commits": "unknown", "code_dirty": "unknown"}'
+ARG PARAMIFY_CODE_STAMP=""
 ENV PARAMIFY_CODE_STAMP="${PARAMIFY_CODE_STAMP}"
 RUN python -I -B framework/code_stamp.py
 

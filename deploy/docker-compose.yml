@@ -23,7 +23,7 @@ x-collector: &collector
     context: ..                 # repo root — the image COPYs the project
     dockerfile: deploy/${PARAMIFY_DOCKERFILE:-Dockerfile}
     # The code stamp, taken from the shell (see "2. Build" in deploy/README.md).
-    # When it isn't set, the image's default applies: the stamp is unknown.
+    # When it isn't set, the image reads the stamp stored in the clone, if it has one.
     args:
       - PARAMIFY_CODE_STAMP
   image: paramify-fetchers:beta

@@ -27,8 +27,9 @@ schemas and the `paramify` CLI — not the internal code.
   `PARAMIFY_CODE_STAMP` build argument and keep it in the image, and `deploy/docker-compose.yml` passes it from the
   shell. Build with `PARAMIFY_CODE_STAMP="$(python3 -I framework/code_stamp.py)" docker compose -f
   deploy/docker-compose.yml build`; the host needs `python3`, not the virtualenv. `paramify update` prints that
-  command when it says to rebuild the image. An image built without it still builds and works: the build prints a
-  warning, and each run says the stamp is unknown.
+  command when it says to rebuild the image. An image built without it uses the stamp that `install.sh` or
+  `paramify update` stored in the clone. If there is none, or the code has changed since, the image still works: the
+  build prints a warning, and each run says the stamp is unknown.
 - **`qualys_was_findings_csv` 0.1.0: Qualys WAS findings in the layout of the Detections list download.** For an
   assessment that already has an intake preset for the CSV people download from Qualys by hand: 11 lines, the header on
   line 12, and the same 50 columns. It reads the same findings as `qualys_was_findings`, with the same settings and

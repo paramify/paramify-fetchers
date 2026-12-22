@@ -90,11 +90,14 @@ github.com/paramify/paramify-fetchers, the count of local commits on top, and
 whether `fetchers/`, `comparators/` or `framework/` have changes you haven't
 committed. Every envelope the image writes carries it (`code_commit` in the
 [envelope guide](../docs/envelope_guide.md)). The host needs `python3`, but not
-the project's virtualenv. Built without the stamp, the image still works, the build
-prints a warning, and each run says `code stamp unknown: the image was built
-with an unknown PARAMIFY_CODE_STAMP`. Rebuild after each pull or commit, so the
-stamp matches the code. Don't put `PARAMIFY_CODE_STAMP` in `deploy/.env`: compose
-would use it for every build and every run, and it would go stale.
+the project's virtualenv.
+
+Without that line, the image uses the stamp that `install.sh` or `paramify update`
+last stored in your clone, if the code hasn't changed since. If there is no stamp or
+the code has changed, the image still works, the build prints a warning, and each run
+says `code stamp unknown` and why. Rebuild after each pull or commit, so the stamp
+matches the code. Don't put `PARAMIFY_CODE_STAMP` in `deploy/.env`: compose would use
+it for every build and every run, and it would go stale.
 
 First build pulls `aws-cli`, `kubectl`, and (by default) `checkov`, so it takes a
 few minutes. For a faster local image without the checkov scanners:
@@ -290,7 +293,7 @@ You don't SSH in — use Docker:
 | `secret … must be a flat JSON object` | The secret isn't `{"VAR":"value", …}` — fix its shape |
 | Fetcher exits with "missing secret" | A `${env:VAR}` in the manifest has no matching key in the secret — align the names |
 | Evidence not on host | Run from the repo root so `./evidence` maps correctly |
-| `code stamp unknown: the image was built with an unknown PARAMIFY_CODE_STAMP` | The image was built without the stamp. Rebuild with the command in [2. Build](#2-build) |
+| `code stamp unknown: …` | The image was built without a stamp, or with one made for other code; the note says which. Rebuild with the command in [2. Build](#2-build) |
 | `unzip` / `bad CRC` during image build (aws-cli step) | Corrupted download of the ~50MB AWS CLI zip — common on fresh Docker Desktop installs. Retry the build; if it persists, `docker builder prune -f` then rebuild. The Dockerfile retries and tests the zip before installing. |
 
 ## Running this in production
