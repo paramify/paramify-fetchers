@@ -9,6 +9,16 @@ highlights:
     try: paramify describe aws_direct_connect_vpn
     fetchers: [aws_direct_connect_vpn]
   - tag: fetcher
+    title: GitLab build provenance for each project
+    detail: Pipelines, scan jobs, deployments with approvals, pushed images and packages, attestations
+    try: paramify describe gitlab_build_provenance
+    fetchers: [gitlab_build_provenance]
+  - tag: fetcher
+    title: CloudWatch detections on the CloudTrail log groups
+    detail: Metric filters, the alarms on them and where they alert, and anomaly detectors
+    try: paramify describe aws_cloudwatch_detections
+    fetchers: [aws_cloudwatch_detections]
+  - tag: fetcher
     title: Amazon WorkSpaces directories, IP groups and WorkSpaces
     detail: Device access, security groups, subnets, sign-in settings and volume encryption for each region
     try: paramify describe aws_workspaces
