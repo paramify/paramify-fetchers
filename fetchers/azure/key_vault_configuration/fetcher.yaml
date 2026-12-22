@@ -1,5 +1,5 @@
 name: azure_key_vault_configuration
-version: 0.6.0
+version: 0.6.1
 description: >-
   Shows how each key vault grants access, whether deleted vaults and secrets can be recovered, how it's exposed to the network, and whether its audit events are logged.
 category: azure

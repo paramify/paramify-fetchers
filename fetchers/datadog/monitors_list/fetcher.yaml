@@ -1,5 +1,5 @@
 name: datadog_monitors_list
-version: 0.1.2
+version: 0.2.0
 description: Retrieves Datadog monitor configurations to prove persistent alerting is defined for infrastructure and security events.
 category: datadog
 
@@ -47,4 +47,4 @@ evidence_set:
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/failure_rules.py — when a result counts as failed
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
 
-    Calls GET /api/v1/monitor with pagination. Extracts monitor name, type, overall_state, the full query and message, the @-notification targets in the message, and thresholds, notify_no_data and no_data_timeframe from options. Writes JSON monitor list.
+    Calls GET /api/v1/monitor with pagination. Extracts monitor name, type, overall_state, the full query and message, the @-notification targets in the message, and thresholds, notify_no_data and no_data_timeframe from options. Writes JSON monitor list. A page whose body is null fails the run (status partial_failure after the first page); it is never read as "no monitors".

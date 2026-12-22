@@ -1,5 +1,5 @@
 name: azure_mysql_configuration
-version: 0.4.0
+version: 0.4.1
 description: >-
   Shows whether each MySQL flexible server requires encrypted connections, accepts only current TLS versions, logs connections, blocks public access, and has geo-redundant backups and a standby.
 category: azure

@@ -1,0 +1,25 @@
+validator: azure_pim_admin_assignments_have_end_date
+cases:
+  - name: compliant
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"pim_available": true, "admin_assign_requests_without_expiration": 0, "items": []}, "summary": {"collection_complete": true, "requests_total": 9, "self_activations": 7, "pim_available": true, "admin_assign_requests_without_expiration": 0, "scope_notes": {"source": "resource_graph", "pages": 1}}}}'
+
+  - name: compliant_keys_reordered
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"admin_assign_requests_without_expiration": 0, "pim_available": true, "items": []}, "summary": {"scope_notes": {"source": "resource_graph", "pages": 1}, "admin_assign_requests_without_expiration": 0, "pim_available": true, "self_activations": 7, "requests_total": 9, "collection_complete": true}}}'
+
+  - name: violation
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"pim_available": true, "admin_assign_requests_without_expiration": 0, "items": []}, "summary": {"collection_complete": true, "requests_total": 9, "self_activations": 7, "pim_available": true, "admin_assign_requests_without_expiration": 2, "scope_notes": {"source": "resource_graph", "pages": 1}}}}'
+
+  - name: pim_unavailable
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"pim_available": false, "admin_assign_requests_without_expiration": 0, "items": []}, "summary": {"collection_complete": true, "requests_total": 9, "self_activations": 7, "pim_available": false, "admin_assign_requests_without_expiration": 0, "scope_notes": {"source": "resource_graph", "pages": 1}}}}'
+
+  - name: count_unread
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"pim_available": true, "admin_assign_requests_without_expiration": null, "items": []}, "summary": {"collection_complete": true, "requests_total": 9, "self_activations": 7, "pim_available": true, "admin_assign_requests_without_expiration": null, "scope_notes": {"source": "resource_graph", "pages": 1}}}}'
+
+  - name: key_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"pim_available": true, "items": []}, "summary": {"collection_complete": true, "requests_total": 9, "self_activations": 7, "pim_available": true, "admin_assign_requests_without_expiration_v2": 0, "scope_notes": {"source": "resource_graph", "pages": 1}}}}'

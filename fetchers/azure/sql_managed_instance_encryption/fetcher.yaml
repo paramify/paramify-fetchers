@@ -1,5 +1,5 @@
 name: azure_sql_managed_instance_encryption
-version: 0.5.0
+version: 0.5.1
 description: >-
   Shows whether each SQL Managed Instance's encryption protector is a customer-managed key with auto-rotation, and whether transparent data encryption is on for every user database.
 category: azure

@@ -1,5 +1,5 @@
 name: azure_residual_resources
-version: 0.4.0
+version: 0.4.1
 description: >-
   Lists resources left behind after changes, such as unattached disks and unused identities, and role assignments whose principal no longer exists in Entra ID.
 category: azure

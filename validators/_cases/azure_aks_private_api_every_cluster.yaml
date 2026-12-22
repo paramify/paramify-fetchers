@@ -1,0 +1,25 @@
+validator: azure_aks_private_api_every_cluster
+cases:
+  - name: compliant
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"private_clusters": 0, "total_clusters": 0, "items": []}, "summary": {"collection_complete": true, "private_clusters": 3, "total_clusters": 3, "scope_notes": {"source": "resource_graph", "pages": 1}}}}'
+
+  - name: compliant_keys_reordered
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"total_clusters": 0, "private_clusters": 0, "items": []}, "summary": {"scope_notes": {"source": "resource_graph", "pages": 1}, "total_clusters": 3, "private_clusters": 3, "collection_complete": true}}}'
+
+  - name: one_cluster_not_compliant
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"private_clusters": 0, "total_clusters": 0, "items": []}, "summary": {"collection_complete": true, "private_clusters": 2, "total_clusters": 3, "scope_notes": {"source": "resource_graph", "pages": 1}}}}'
+
+  - name: none_in_scope
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"private_clusters": 0, "total_clusters": 0, "items": []}, "summary": {"collection_complete": true, "private_clusters": 0, "total_clusters": 0, "scope_notes": {"source": "resource_graph", "pages": 1}}}}'
+
+  - name: counts_unread
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"private_clusters": null, "total_clusters": null, "items": []}, "summary": {"collection_complete": true, "private_clusters": null, "total_clusters": null, "scope_notes": {"source": "resource_graph", "pages": 1}}}}'
+
+  - name: key_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"total_clusters": 0, "items": []}, "summary": {"collection_complete": true, "private_clusters_v2": 3, "total_clusters": 3, "scope_notes": {"source": "resource_graph", "pages": 1}}}}'

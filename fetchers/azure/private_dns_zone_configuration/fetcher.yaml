@@ -1,5 +1,5 @@
 name: azure_private_dns_zone_configuration
-version: 0.5.0
+version: 0.5.1
 description: >-
   Shows each private DNS zone's virtual network links and records, and whether every private-link A record resolves to a live private endpoint that serves its name.
 category: azure

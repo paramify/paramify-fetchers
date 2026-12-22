@@ -172,6 +172,9 @@ paramify validate manifests/<your manifest>.yaml
 ```
 </details>
 
+Then [stamp the code](envelope_guide.md#stamp-your-runs-with-the-code-that-ran), so
+your evidence names the new release.
+
 Set what it names as the entry says
 ([manifest commands](cli_guide.md#building-a-manifest)), then validate again.
 

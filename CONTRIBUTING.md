@@ -80,29 +80,36 @@ python tools/evidence_diff.py --base origin/main datadog/agent_hosts
 
 A refactor should print `same evidence, same exit` for every run; a fix should
 print only the changes it means to make. `NOT COUNTED` means a run didn't really
-run (it crashed, made a request the fake doesn't serve, or the fetcher name is
-at neither ref), so it proves nothing. The tool exits 0 only when every run is
-counted and unchanged. The Datadog and Azure fakes each list their scenarios;
-`--scenario <name>` runs only the ones you name. The Azure fake needs the
-`azure` extra (`pip install -e '.[azure]'`) and refuses to run without it.
-Azure's `sandbox` scenario reads a real subscription; never paste its output
+run (it crashed, took over 120 seconds, made a request the fake doesn't serve, or
+the fetcher name is at neither ref), so it proves nothing. The tool exits 0 only
+when every run is counted and unchanged. The Datadog and Azure fakes each list
+their scenarios; `--scenario <name>` runs only the ones you name. The Azure fake
+needs the `azure` extra (`pip install -e '.[azure]'`) and refuses to run without
+it. Azure's `sandbox` scenario reads a real subscription; never paste its output
 into a PR, since it can name real resources.
 
-### Test shards on a pull request
+### Test shards and Python versions
 
-On a pull request, CI runs the `test` job on Python 3.11 and 3.14 only. Each
-Python runs as two shards. On `main`, the job runs on all five Pythons and
-does not use shards. The shards get about the same total run time. The run
-times come from `tests/shard_durations.json`, which has the time of each test
-module and of each test that takes 1 second or more.
+On a pull request, CI runs the `test` job on Python 3.14 as three shards and
+on Python 3.11 as two shards. On `main`, the job runs on all five Pythons, as
+two shards each. The shards get about the same total run time. The run times
+come from `tests/shard_durations.json`, which has the time of each test module
+and of each test that takes 1 second or more.
 
-The 3.14 job on `main` records new run times and uploads them as the
-`test-durations` artifact. When the shard times are very different, refresh
+Some test modules have the `shell_only` marker. These modules test bash
+fetchers and jq filters, and they run no product Python. Only Python 3.14 runs
+them, because a different Python version cannot change their result. The other
+Python versions use `-m 'not shell_only'`. `tests/test_shell_only_marker.py`
+makes sure that a marked module does not import or run framework, fetcher or
+tool code. Do not add the marker to a module that imports product Python.
+
+The two 3.14 shards on `main` record new run times. They upload them as the
+`test-durations-*` artifacts. When the shard times are very different, refresh
 the file from the latest run on `main`:
 
 ```bash
-gh run download <run-id> -n test-durations -D /tmp/durations
-mv /tmp/durations/shard_durations.json tests/
+gh run download <run-id> -p 'test-durations-*' -D /tmp/durations
+python tools/merge_shard_durations.py /tmp/durations/*/*.json > tests/shard_durations.json
 ```
 
 To run one shard locally, for example the second of two, use the same

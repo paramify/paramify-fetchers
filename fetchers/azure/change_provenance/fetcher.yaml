@@ -1,5 +1,5 @@
 name: azure_change_provenance
-version: 0.4.0
+version: 0.4.1
 description: >-
   Labels each change to the subscription over up to 14 days by origin, such as pipeline, deployment, a person's deployment or direct edit, with some settings' values before and after.
 category: azure

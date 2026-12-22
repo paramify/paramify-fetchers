@@ -17,10 +17,8 @@ _API_FAILURES="$(mktemp -t aws_rds_pending_maintenance_apifail.XXXXXX)"
 _ERR="$(mktemp -t aws_rds_pending_maintenance_err.XXXXXX)"
 _TARGETS="$(mktemp -t aws_rds_pending_maintenance_targets.XXXXXX)"
 _RENDER="$(mktemp -t aws_rds_pending_maintenance_render.XXXXXX)"
-trap 'rm -f "$_FAILURE_LOG" "$_API_FAILURES" "$_ERR" "$_TARGETS" "$_RENDER" "$_AWS_ERR_LOG"' EXIT
-
-log_info() { printf '%s INFO aws_rds_pending_maintenance %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-log_error() { printf '%s ERROR aws_rds_pending_maintenance %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
+_ENGINE_VERSIONS="$(mktemp -t aws_rds_pending_maintenance_engine_versions.XXXXXX)"
+trap 'rm -f "$_FAILURE_LOG" "$_API_FAILURES" "$_ERR" "$_TARGETS" "$_RENDER" "$_AWS_ERR_LOG" "$_ENGINE_VERSIONS"' EXIT
 
 record_failure() {
     local msg
@@ -81,6 +79,7 @@ ROWS=$(jq -cn --argjson instances "$instances" --argjson clusters "$clusters" '
 
 # One lookup per distinct engine/version pair, not one per resource: an Aurora
 # cluster and its member instances all report the same version.
+printf '%s' "$ROWS" | jq -r '[.[] | select(.engine != null and .observed != null) | {engine, observed}] | unique[] | [.engine, .observed] | @tsv' > "$_ENGINE_VERSIONS"
 while IFS=$'\t' read -r engine version; do
     [ -z "$engine" ] || [ -z "$version" ] && continue
     resp=$(aws rds describe-db-engine-versions --engine "$engine" --engine-version "$version" --output json 2>"$_ERR")
@@ -99,7 +98,7 @@ while IFS=$'\t' read -r engine version; do
           targets: (if (($resp.DBEngineVersions // []) | length) == 0 then null
                     else [$resp.DBEngineVersions[] | .ValidUpgradeTarget[]?] end),
           error: null}' >> "$_TARGETS"
-done < <(printf '%s' "$ROWS" | jq -r '[.[] | select(.engine != null and .observed != null) | {engine, observed}] | unique[] | [.engine, .observed] | @tsv')
+done < "$_ENGINE_VERSIONS"
 
 pending='[]'
 resp=$(aws rds describe-pending-maintenance-actions --output json 2>"$_ERR")

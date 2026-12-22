@@ -1,5 +1,5 @@
 name: azure_service_log_records
-version: 0.3.1
+version: 0.3.2
 description: >-
   Shows whether App Service HTTP logs and SQL Managed Instance audit events actually reach Log Analytics, with their retention, the principals that connect and the services each app calls.
 category: azure

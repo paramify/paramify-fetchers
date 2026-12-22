@@ -236,17 +236,14 @@ def test_instructions_open_with_the_entry_path() -> None:
 # tests/text_format_baseline.txt is the ceiling this list can't outgrow; never edit it.
 TEXT_FORMAT_PENDING = (
     # aws
-    "aws/access_analyzer_findings",
     "aws/acm_certificate_status",
     "aws/apigateway_tls_enforcement",
     "aws/athena_encryption_status",
     "aws/auto_scaling_high_availability",
     "aws/backup_recovery_high_availability",
-    "aws/backup_validation",
     "aws/block_storage_encryption_status",
     "aws/cloudformation_drift",
     "aws/cloudfront_distribution_security",
-    "aws/cloudtrail_configuration",
     "aws/cloudwatch_high_availability",
     "aws/codeartifact_encryption_status",
     "aws/codebuild_pipeline_config",
@@ -267,7 +264,6 @@ TEXT_FORMAT_PENDING = (
     "aws/efs_encryption_status",
     "aws/efs_high_availability",
     "aws/eks_high_availability",
-    "aws/eks_least_privilege",
     "aws/elasticache_encryption_status",
     "aws/emr_encryption_status",
     "aws/firehose_encryption_status",
@@ -281,31 +277,24 @@ TEXT_FORMAT_PENDING = (
     "aws/iam_mfa_status",
     "aws/iam_password_policy",
     "aws/iam_policies",
-    "aws/iam_roles",
-    "aws/iam_users_groups",
     "aws/inspector_ecr_findings",
     "aws/inspector_vulnerability_scanning",
     "aws/kafka_encryption_status",
     "aws/kinesis_encryption_status",
-    "aws/kms_key_rotation",
-    "aws/load_balancer_encryption_status",
     "aws/load_balancer_high_availability",
     "aws/macie_data_discovery",
     "aws/memorydb_encryption_status",
     "aws/neptune_encryption_status",
     "aws/network_acls",
-    "aws/network_firewall_rules",
     "aws/network_resilience_high_availability",
     "aws/opensearch_encryption_status",
     "aws/organizations_scp",
     "aws/rds_encryption_status",
-    "aws/rds_tls_configuration",
     "aws/redshift_encryption_status",
     "aws/resource_inventory",
     "aws/route53_high_availability",
     "aws/s3_encryption_status",
     "aws/sagemaker_encryption_status",
-    "aws/secrets_manager_rotation",
     "aws/security_groups",
     "aws/securityhub_status",
     "aws/shield_dos_protection",
@@ -314,7 +303,6 @@ TEXT_FORMAT_PENDING = (
     "aws/ssm_patch_compliance",
     "aws/transfer_tls_enforcement",
     "aws/vpc_flow_logs",
-    "aws/vpc_network_segmentation",
     "aws/waf_all_rules",
     "aws/waf_dos_rules",
     # betterstack
@@ -408,7 +396,6 @@ TEXT_FORMAT_PENDING = (
     # k8s
     "k8s/eks_microservice_segmentation",
     "k8s/eks_pod_inventory",
-    "k8s/kubectl_security",
     # knowbe4
     "knowbe4/developer_specific_training",
     "knowbe4/discovery_beta",
@@ -595,6 +582,15 @@ def _text_format_problems(yaml_path: Path, spec: dict) -> list[str]:
 
 
 BASELINE_SHA256 = "92d09c675c741fc09b56bb09fc95c4838103d2e74c3aa46417aebbbea02442b1"
+
+
+def test_text_format_takes_an_optional_shared_code_block_after_script() -> None:
+    path = REPO_ROOT / "fetchers/azure/disk_encryption_status/fetcher.yaml"
+    spec = load_yaml(path)
+    text = spec["evidence_set"]["instructions"]
+    assert "\n\nShared code:\n" in text and not _text_format_problems(path, spec)
+    spec["evidence_set"]["instructions"] = text.replace(" — run_subscription", " run_subscription", 1)
+    assert any("Shared code line" in p for p in _text_format_problems(path, spec))
 
 
 def test_text_format_pending_names_real_fetchers_within_the_baseline() -> None:
