@@ -386,7 +386,7 @@ def test_a_pull_or_a_local_commit_after_the_stamp_is_a_change(repo):
 
 
 @pytest.mark.parametrize("path", [
-    "framework/__pycache__/api.cpython-312.pyc", "fetchers/cat/f/__pycache__/x.pyc", "fetchers/cat/f/old.pyc",
+    "framework/__pycache__/api.cpython-312.pyc.140", "fetchers/cat/f/__pycache__/x.pyc", "fetchers/cat/f/old.pyc",
     "evidence/run-1/good.json", "manifest.yaml", "docs/notes.md", "fetchers/cat/f/.env", "framework/.DS_Store",
     "fetchers/cat/f/secrets.json", "framework/.mypy_cache/x.json"])
 def test_what_is_not_code_does_not_count(stamped, path):
