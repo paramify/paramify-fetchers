@@ -4,6 +4,10 @@
 version: unreleased
 highlights:
   - tag: fetcher
+    title: GitLab build provenance for each project
+    detail: Pipelines, scan jobs, deployments with approvals, pushed images and packages, attestations
+    try: paramify describe gitlab_build_provenance
+    fetchers: [gitlab_build_provenance]
     title: CloudWatch detections on the CloudTrail log groups
     detail: Metric filters, the alarms on them and where they alert, and anomaly detectors
     try: paramify describe aws_cloudwatch_detections

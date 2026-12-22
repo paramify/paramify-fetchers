@@ -34,6 +34,20 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`gitlab_build_provenance` 0.1.0 (beta): how a GitLab project builds and releases software.** One file per project
+  (`EVD-GITLAB-BUILD-PROVENANCE`) for a look-back window (`days_back`, default 30). It records the pipelines (up to
+  `max_pipelines`, default 100) with ref, sha, source, status and user, and their jobs with stage, status,
+  `allow_failure` and the security report types that a job uploads or that its name holds. It records the
+  deployments (up to `max_deployments`) with environment, job, pipeline and approvals, the container image tags and
+  packages created in the window, and the cosign tags and GitLab attestations for each image digest.
+  Child pipelines come from a second list call with `source=parent_pipeline` and share `max_pipelines`.
+  `attestations_available` is `true` when the GitLab attestations API answers (Ultimate 18.5 and later, behind a
+  feature flag), and `null` when every call answers 404. The `container_tags_` counts are `null` when
+  `max_tag_details` left tags unread, and a tag with no creation time (a multi-arch image index) is counted in
+  `container_tags_date_unknown`. GitLab does not record which pipeline pushed an image tag, so the only link is a tag
+  named after a commit sha. The base image digest is not recorded, because the fetcher does not download artifacts.
+  Counts only, no verdicts. A call that fails makes its field null and the run exits 1. Needs `read_api` and the
+  Reporter role. Maps to KSI-CMT-VTD, KSI-SCR-MIT, KSI-CMT-LMC, KSI-SVC-VRI, KSI-SVC-EIS, KSI-CMT-RMV and KSI-CNA-EIS.
 - **`aws_cloudwatch_detections` 0.1.0 (beta): the detections on the CloudTrail log groups, and where their alerts go.**
   For each CloudWatch Logs log group that a CloudTrail trail delivers to (`EVD-AWS-CLOUDWATCH-DETECTIONS`), the
   metric filters with their patterns and metrics, the metric and composite alarms on those metrics with their state,
