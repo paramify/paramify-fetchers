@@ -34,6 +34,18 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`aws_cloudwatch_detections` 0.1.0 (beta): the detections on the CloudTrail log groups, and where their alerts go.**
+  For each CloudWatch Logs log group that a CloudTrail trail delivers to (`EVD-AWS-CLOUDWATCH-DETECTIONS`), the
+  metric filters with their patterns and metrics, the metric and composite alarms on those metrics with their state,
+  threshold and actions (`AlarmActions`, `OKActions`, `InsufficientDataActions`), and the anomaly detectors on the
+  log group with their status and evaluation frequency. Filters with no alarm are listed in
+  `metric_filters_without_alarm`. A trail with no CloudWatch Logs log group is recorded, not failed. The
+  `extra_log_groups` setting (`CLOUDWATCH_DETECTIONS_EXTRA_LOG_GROUPS`) adds more log groups, each given as an ARN.
+  Each log group, its alarms and its anomaly detectors are read in the log group's own region, so one file per
+  profile covers the account. A log group is identified by region, account and name, so an organization trail's
+  log group never hides a local group with the same name. A list whose call failed reads null and the run exits 1.
+  When a log group is in another account, the counts and lists of filters, alarms and detectors read null, not 0.
+  Maps to KSI-IAM-SUS.
 - **`tenable_vuln_export` 0.2.0 (beta): Tenable VM findings from the Vuln Export API as a vulnerability assessment
   report.** Writes one CSV row for each open or reopened finding last found in the past `last_found_days` days
   (`TENABLE_EXPORT_LAST_FOUND_DAYS`, default 365). It needs `TENABLE_ACCESS_KEY` and `TENABLE_SECRET_KEY` for a user
