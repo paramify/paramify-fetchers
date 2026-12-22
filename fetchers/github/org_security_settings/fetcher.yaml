@@ -1,5 +1,5 @@
 name: github_org_security_settings
-version: 0.3.0
+version: 0.4.0
 description: >-
   An organization's security settings: whether two-factor authentication is
   required and which members lack it, default member permissions, what the
