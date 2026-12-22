@@ -1,0 +1,108 @@
+name: zendesk_help_center_category
+version: 0.1.0
+description: >-
+  Lists the public articles across all sections of one Zendesk Help Center
+  category through the Help Center API without credentials and reports
+  publication freshness.
+
+category: zendesk
+
+supports_targets: true
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: zendesk_help_center_category.json
+  aggregation: per_target
+
+target_schema:
+  name:
+    type: string
+    required: true
+    env: ZENDESK_TARGET_NAME
+    description: >-
+      Label for this category, used as the discriminator in the evidence
+      filename (sanitized to [A-Za-z0-9_-]).
+  category_url:
+    type: string
+    required: true
+    env: ZENDESK_CATEGORY_URL
+    description: >-
+      The category's Help Center URL, e.g.
+      https://support.example.com/hc/en-us/categories/123456789-Release-Notes.
+      The host, locale, and category id are read from it. A bare category id
+      also works, together with base_url.
+  base_url:
+    type: string
+    required: false
+    env: ZENDESK_BASE_URL
+    description: >-
+      Help Center origin, e.g. https://support.example.com. Used only when
+      category_url is a bare category id.
+  locale:
+    type: string
+    required: false
+    env: ZENDESK_LOCALE
+    description: >-
+      Help Center locale, e.g. en-us. Used only when category_url is a bare
+      category id; defaults to en-us.
+  verify_ssl:
+    type: boolean
+    required: false
+    default: true
+    env: ZENDESK_VERIFY_SSL
+    description: Verify TLS certificates. Defaults to true and should stay true.
+
+config_schema:
+  freshness_window_days:
+    type: integer
+    required: false
+    default: 30
+    env: ZENDESK_FRESHNESS_WINDOW_DAYS
+    description: >-
+      Window in days used to count recently created and updated articles in the
+      category. Must be a positive integer.
+
+secrets: []
+
+ksis:
+  - KSI-CMT-LMC
+
+evidence_set:
+  reference_id: EVD-ZENDESK-HELP-CENTER-CATEGORY
+  name: Zendesk Help Center Category Articles
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/zendesk/help_center_category/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/html_text.py — converts article HTML bodies to plain text
+
+    Access: None (anonymous GET requests; only public Help Center content is visible).
+
+    Commands Executed:
+    - GET /api/v2/help_center/<locale>/categories/<id>.json — category metadata
+    - GET /api/v2/help_center/<locale>/categories/<id>/sections.json?per_page=100 (next_page pagination) — all sections inside the category
+    - GET /api/v2/help_center/<locale>/categories/<id>/articles.json?per_page=100&sort_by=created_at&sort_order=desc (next_page pagination) — all public articles across every section in the category
+
+    Output: zendesk_help_center_category.json (one file per target) — category metadata, section list, newest article metadata, full list of public articles (with dates, SHA-256 of plain text, and plain text), and freshness summary counts. Fails on any API error or when the collected article count differs from the API's reported count. Does not prove that documentation updates are accurate or complete, or that every product change has a matching release note.
+
+    Summary fields:
+
+    What freshness window is applied?
+    - freshness_window_days — Configured window in days from ZENDESK_FRESHNESS_WINDOW_DAYS (default 30)
+
+    How many sections and articles are in the category?
+    - section_count — Number of public sections in the category; null if collection failed
+    - article_count — Number of public non-draft articles collected across all sections; null if collection failed
+    - reported_count — Total article count reported by the Zendesk Help Center API; null if collection failed
+    - all_user_segments_everyone — True when every collected non-draft article has user_segment_id null (visible to everyone); null if empty or failed
+
+    How recently were articles published or updated?
+    - articles_created_in_window — Number of non-draft articles created within freshness_window_days of collection; null if collection failed
+    - articles_updated_in_window — Number of non-draft articles updated within freshness_window_days of collection; null if collection failed
+    - days_since_last_created — Whole days elapsed between the newest non-draft article's created_at timestamp and collected_at; null if empty or failed
+    - days_since_last_update — Whole days elapsed between the newest non-draft article's updated_at timestamp and collected_at; null if empty or failed
