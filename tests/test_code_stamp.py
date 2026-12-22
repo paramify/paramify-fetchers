@@ -174,6 +174,7 @@ def test_a_release_merged_without_its_code_is_not_clean(repo):
     release = commit(repo, "framework/api.py")
     publish(repo, "origin", "main")
     git(repo, "checkout", "-q", "-b", "mine", base)
+    commit(repo, "manifest.yaml")
     git(repo, "merge", "-q", "-s", "ours", "-m", "ours", release)
     assert fields(repo) == {"code_commit": release, "code_local_commits": 1, "code_dirty": False}
 
