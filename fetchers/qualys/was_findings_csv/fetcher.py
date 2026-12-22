@@ -109,9 +109,10 @@ def read_groups(client: WasClient, findings: list[dict]) -> dict[str, str]:
     unknown = sorted({code for code in groups.values() if code and code.replace("-", "_") not in GROUPS})
     if unknown:
         logging.warning("Unknown WAS finding groups, written as their codes: %s", ", ".join(unknown))
+    qids = [key for key in groups if key.startswith("QID")]
+    if len(qids) > 1 and not any(groups[key] for key in qids):
+        raise QualysError(f"Qualys gave no group for any of {len(qids)} QIDs, so ignore rules on Group would miss them")
     without = [key for key, code in groups.items() if not code]
-    if len(groups) > 1 and sum(key.startswith("QID") for key in without) == len(groups):
-        raise QualysError(f"Qualys gave no group for any of {len(groups)} QIDs, so ignore rules on Group would miss them")
     if without:
         logging.warning("Qualys gives no group for %d of %d QIDs, so Group stays empty: %s", len(without), len(groups),
                         ", ".join(without[:10]))

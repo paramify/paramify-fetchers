@@ -73,6 +73,7 @@ finding by mistake. A finding with no group has both columns empty, as in the do
 
 A run makes one call for each different QID on top of the search, one second apart by default. They count toward the
 subscription's API limit. The API user needs the WAS module and the API Access permission.
+Each imported finding also costs one call, so a few thousand of them can pass the 3,600-second timeout.
 
 The platform's host limits (`host_ids`, `asset_group_ids`, `include_tags`, `exclude_tags`) do not apply to web
 applications, and the run fails when one is set. Set each to `""` on this entry, as

@@ -25,6 +25,16 @@ wc = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(wc)
 
 BASE = "https://qualysapi.qualys.com"
+# The download's 50 columns, written out so a change to COLUMNS cannot change them too.
+HEADER = (
+    "Status,QID,Finding Type,Name/Title,Group,Last Detected,Age,Severity,Web Application,URL,QDS,"
+    "Time to remediate,Application Type,CISA Known Exploits,CISA KEV Due Date,CISA KEV Added Date,Comment,"
+    "Criticality,Customer ID,CVE IDs,CWE IDs,First Detection Date,Fixed Date,Group Title,ID,Ignored By,"
+    "Ignored Comment,Ignored Date,Ignored Reactivate Date,Ignored Reason,Is Found,Is Ignored,"
+    "Last Tested Date,OWASP Top Ten,OWASP API Top Ten,Parameter,Parameter Type,Reference Number,"
+    "Retest Status,Serial Number,Code,Original Severity,Times Detected,Type Detected,Updated,Update Reason,"
+    "UUID,History ID,Endpoint ID,Is Custom Vulnerability"
+)
 
 
 def finding(fid=1, qid=150001, **fields):
@@ -130,16 +140,14 @@ def test_layout_is_eleven_lines_then_the_header_on_line_twelve(tmp_path, monkeyp
     raw = (tmp_path / "out" / wc.OUTPUT).read_bytes()
     assert not raw.startswith(b"\xef\xbb\xbf") and b"\r" not in raw and raw.endswith(b"\n")
     lines = raw.decode().split("\n")
-    assert lines[11] == ",".join(wc.COLUMNS)
+    assert lines[11] == HEADER
     assert all(line.strip() and "," not in line and '"' not in line for line in lines[:11])
     assert len(lines) == 11 + 1 + 2 + 1
 
 
 def test_the_fifty_columns_are_in_the_download_order():
+    assert wc.COLUMNS == HEADER.split(",")
     assert len(wc.COLUMNS) == len(set(wc.COLUMNS)) == 50
-    assert wc.COLUMNS[:9] == ["Status", "QID", "Finding Type", "Name/Title", "Group", "Last Detected", "Age",
-                              "Severity", "Web Application"]
-    assert wc.COLUMNS[-1] == "Is Custom Vulnerability"
     assert {*wc.VALUES, *wc.DATES} < set(wc.COLUMNS)
 
 
@@ -193,6 +201,13 @@ def test_imported_findings_are_read_one_by_one_because_they_share_qid_0(tmp_path
     assert [r["Group Title"] for r in rows(tmp_path)] == ["XSS", "SQL", "INFO", "PATH"]
 
 
+def test_qualys_findings_with_qid_0_are_read_one_by_one_too(tmp_path, monkeypatch):
+    session = Qualys([finding(1, 0), finding(2, 0), finding(3, None)], {1: "XSS", 2: "SQL", 3: "INFO"})
+    assert run_main(tmp_path, monkeypatch, session) is None
+    assert session.got == [1, 2, 3]
+    assert [r["Group Title"] for r in rows(tmp_path)] == ["XSS", "SQL", "INFO"]
+
+
 def test_an_unknown_group_is_written_as_its_code_with_a_warning(tmp_path, monkeypatch, caplog):
     with caplog.at_level(logging.WARNING):
         row, = collected(tmp_path, monkeypatch, finding(), groups={150001: "SSN-US"})
@@ -210,6 +225,13 @@ def test_a_qid_without_a_group_stays_empty_with_a_warning(tmp_path, monkeypatch,
 
 def test_no_group_on_any_qid_fails(tmp_path, monkeypatch):
     status = run_main(tmp_path, monkeypatch, Qualys([finding(1), finding(2, 150002)], {}))
+    assert status["code"] == "partial_failure" and "no group for any of 2 QIDs" in status["error"]
+
+
+@pytest.mark.parametrize("groups", [{}, {3: "XSS"}])
+def test_an_imported_finding_does_not_hide_that_no_qid_has_a_group(tmp_path, monkeypatch, groups):
+    session = Qualys([finding(1), finding(2, 150002), finding(3, 0, findingType="BURP")], groups)
+    status = run_main(tmp_path, monkeypatch, session)
     assert status["code"] == "partial_failure" and "no group for any of 2 QIDs" in status["error"]
 
 
