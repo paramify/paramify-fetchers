@@ -1,6 +1,6 @@
 # GitLab
 
-GitLab fetchers pull CI/CD pipeline configuration, merge request summaries, project summaries, and build provenance (pipelines, jobs, deployments, pushed images and packages, and attestations) from the GitLab REST API. Each fetcher runs once per project — the runner fans out across the projects listed as targets in the manifest.
+GitLab fetchers pull CI/CD pipeline configuration, merge request summaries, project summaries, project settings, build provenance (pipelines, jobs, deployments, pushed images and packages, and attestations), significant change notifications, access tickets ([`gitlab_access_tickets`](access_tickets/README.md)) and incidents ([`gitlab_incidents`](incidents/README.md)) from the GitLab REST API. Each fetcher runs once per project — the runner fans out across the projects listed as targets in the manifest.
 
 ## Environment variables
 
@@ -28,7 +28,9 @@ For a personal access token (if project tokens are unavailable): **Profile → A
 ## Required permissions
 
 - **Scopes:** `read_api`, `read_repository`
-- **Project role:** Reporter or higher
+- **Project role:** Reporter or higher. `gitlab_project_settings` needs **Maintainer**, because GitLab gives CI/CD
+  variables, protected environments and the merge request approval setting only to a Maintainer. See
+  [`project_settings/README.md`](project_settings/README.md#token).
 
 ## Wiring into a manifest
 
@@ -71,4 +73,5 @@ curl -s -H "PRIVATE-TOKEN: $GITLAB_API_TOKEN" \
 ## Notes
 
 - GitLab fetchers paginate via `per_page` + `page` and make multiple requests for large projects or MR sets.
+- `gitlab_access_tickets` and `gitlab_incidents` need only `read_api` and the Reporter role. They read issues through `_shared/gitlab_api.py`.
 - Checkov fetchers use a separate token (`GIT_CLONE_TOKEN`) for git clone access — see [`../checkov/README.md`](../checkov/README.md).
