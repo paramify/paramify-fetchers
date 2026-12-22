@@ -1,5 +1,5 @@
 name: azure_network_security_groups
-version: 0.7.0
+version: 0.7.1
 description: >-
   Shows which security group rules expose admin ports or allow Internet egress, which subnets and network interfaces sit behind a group, and whether subnets are separated from each other.
 category: azure

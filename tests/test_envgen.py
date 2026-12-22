@@ -371,6 +371,7 @@ def test_platform_config_references_and_passthrough_are_included():
 # --------------------------------------------------------------------------- #
 
 def test_refresh_env_fills_unset_and_empty_but_never_overrides_an_export(tmp_path, monkeypatch):
+    monkeypatch.delenv("PYTHON_DOTENV_DISABLED")
     import os
 
     (tmp_path / ".env").write_text("A_UNSET=from-file\nB_EMPTY=from-file\nC_SET=from-file\nD_BLANK_IN_FILE=\n")
@@ -397,6 +398,7 @@ def _linked_root(tmp_path):
 
 def test_run_reads_values_filled_into_env_since_startup(tmp_path, monkeypatch):
     """api.run fills unset or empty variables from <root>/.env before resolving ${env:...}."""
+    monkeypatch.delenv("PYTHON_DOTENV_DISABLED")
     import os
 
     from framework.runner import executor
@@ -422,6 +424,8 @@ def test_run_reads_values_filled_into_env_since_startup(tmp_path, monkeypatch):
 
 
 def test_doctor_counts_a_value_kept_only_in_dotenv(tmp_path, monkeypatch):
+    monkeypatch.delenv("PYTHON_DOTENV_DISABLED")
+    monkeypatch.setattr(api, "load_dotenv", lambda *a, **k: False)  # upload_readiness's own load finds the checkout's
     monkeypatch.delenv("OKTA_API_TOKEN", raising=False)
     monkeypatch.setenv("OKTA_ORG_URL", "")
     root = _linked_root(tmp_path)
@@ -443,6 +447,7 @@ def test_refresh_env_honours_python_dotenv_disabled(tmp_path, monkeypatch):
 
 
 def test_a_value_rotated_in_dotenv_reaches_the_next_run_but_an_export_still_wins(tmp_path, monkeypatch):
+    monkeypatch.delenv("PYTHON_DOTENV_DISABLED")
     monkeypatch.setattr(api, "_FILLED_FROM_DOTENV", {})
     monkeypatch.setenv("EXPORTED_TOKEN", "from-shell")
     os.environ.pop("ROTATED_TOKEN", None)

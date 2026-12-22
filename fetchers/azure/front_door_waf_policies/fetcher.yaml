@@ -1,5 +1,5 @@
 name: azure_front_door_waf_policies
-version: 0.3.0
+version: 0.3.1
 description: >-
   Shows each Front Door Standard and Premium WAF policy's mode and managed rules, whether it blocks attacks and why not, and whether a Front Door security policy uses it.
 category: azure

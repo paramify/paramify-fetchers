@@ -48,7 +48,6 @@ def _env(monkeypatch, tmp_path, patterns, *clear):
 def _arm(monkeypatch, tmp_path, client):
     monkeypatch.setattr(azure_rest, "AzureRestClient", lambda cred, session=None: client)
     monkeypatch.setattr(azure_rest, "pinned_credential", lambda sub: object())
-    monkeypatch.setattr(azure_rest, "REPO_ROOT", tmp_path / "repo")
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("AZURE_SUBSCRIPTION_ID", "s1")
 

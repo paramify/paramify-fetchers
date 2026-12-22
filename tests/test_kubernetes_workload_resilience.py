@@ -5,7 +5,8 @@ budget, no readiness probe and one unready pod, one scaled to zero, one held at 
 workloads. IDs are placeholders. The capture had no controllers running, so the pods' owner references and the
 ReplicaSet list were added by hand, in the shape the API returns them.
 
-The small clusters further down are built in code, one per review case: shared budgets, owners, zones, autoscalers.
+The small clusters further down are built in code, one per review case: shared budgets, owners, zones, autoscalers,
+volumes and claims. The captured cluster had no PersistentVolumeClaims, so its claim list is empty.
 """
 
 import importlib.util
@@ -66,7 +67,7 @@ class _Api:
             raise unreachable(what)
         if what in self.refused:
             raise ApiError(403)
-        body = {"items": self.data.get(what, []), "metadata": {}} if self.data is not None else fx(what)
+        body = {"items": self.data.get(what, []), "metadata": {}} if self.data is not None else fx(what) if (FIXTURES / f"{what}.json").exists() else {"items": [], "metadata": {}}
         if not self.page_size:
             return body
         start = int(cont or 0)
@@ -93,6 +94,9 @@ class _Api:
 
     def list_node(self, limit=None, _continue=None, _request_timeout=None):
         return self._list("nodes", _continue, _request_timeout)
+
+    def list_persistent_volume_claim_for_all_namespaces(self, limit=None, _continue=None, _request_timeout=None):
+        return self._list("persistentvolumeclaims", _continue, _request_timeout)
 
 
 def _collect(excluded=EXCLUDED, **kw):
@@ -221,8 +225,8 @@ def test_nodes_without_zone_labels_leave_placement_unknown_not_passed():
 def test_refused_workload_lists_leave_every_workload_field_null():
     ev, _, _ = _collect(refused={"statefulsets"})
     s = ev["summary"]
-    assert all(s[k] is None for k in s if k not in ("zones", "nodes_without_zone"))
-    assert s["zones"] == 3
+    assert all(s[k] is None for k in s if k not in ("zones", "nodes_without_zone", "persistent_volume_claims"))
+    assert (s["zones"], s["persistent_volume_claims"]) == (3, 0)
 
 
 def test_no_excluded_namespaces_includes_system_workloads():
@@ -400,3 +404,217 @@ def test_an_autoscaler_applies_only_to_a_target_in_the_apps_group(api_version, a
     hpa = _hpa("a", 5, api_version)
     s, by = _cluster(d, r, p, hpas=[hpa])
     assert (by["ns/Deployment/a"]["autoscaled"], by["ns/Deployment/a"]["effective_min_replicas"]) == ((True, 5) if applies else (False, 3))
+
+
+# --- volumes and claims ---
+
+def _with_storage(workload, volumes=(), containers=(), init=(), templates=()):
+    spec = workload["spec"]
+    spec["template"]["spec"].update({"volumes": list(volumes), "containers": list(containers) or [{"name": "app"}], "initContainers": list(init)})
+    if templates:
+        spec["volumeClaimTemplates"] = list(templates)
+    return workload
+
+
+def _claim_body(size="10Gi", storage_class="fast"):
+    return {"accessModes": ["ReadWriteOnce"], "storageClassName": storage_class, "volumeMode": "Filesystem", "resources": {"requests": {"storage": size}}}
+
+
+def _pvc(name, ns="ns", phase="Bound", owner_pod=None):
+    refs = [{"apiVersion": "v1", "kind": "Pod", "name": owner_pod, "uid": "pod-uid", "controller": True}] if owner_pod else []
+    bound = phase == "Bound"
+    return {"metadata": {"name": name, "namespace": ns, "ownerReferences": refs},
+            "spec": {**_claim_body(), **({"volumeName": f"pv-{name}"} if bound else {})},
+            "status": {"phase": phase, **({"capacity": {"storage": "12Gi"}} if bound else {})}}
+
+
+def _storage(deployments=(), statefulsets=(), claims=(), excluded=(), pods=(), **kw):
+    data = {"deployments": list(deployments), "statefulsets": list(statefulsets), "persistentvolumeclaims": list(claims), "pods": list(pods)}
+    ev, reader, api = _collect(excluded=set(excluded), data=data, **kw)
+    return ev, {w["workload"]: w for w in ev["results"]["workloads"] or []}, reader, api
+
+
+def test_each_volume_type_keeps_its_own_settings():
+    volumes = [
+        {"name": "data", "persistentVolumeClaim": {"claimName": "shared", "readOnly": True}},
+        {"name": "host", "hostPath": {"path": "/var/log", "type": ""}},
+        {"name": "ram", "emptyDir": {"medium": "Memory", "sizeLimit": "64Mi"}},
+        {"name": "scratch", "emptyDir": {}},
+        {"name": "settings", "configMap": {"name": "example-settings"}},
+        {"name": "key", "secret": {"secretName": "example-key"}},
+        {"name": "token", "projected": {"sources": [{"serviceAccountToken": {"path": "t"}}, {"secret": {"name": "example-tls"}}, {}]}},
+        {"name": "inline", "csi": {"driver": "csi.example.com", "volumeAttributes": {"note": "example-attribute"}}},
+        {"name": "temp", "ephemeral": {"volumeClaimTemplate": {"spec": _claim_body("5Gi")}}},
+        {"name": "share", "nfs": {"server": "nfs.example.com", "path": "/export"}},
+        {"name": "disk", "iscsi": {"targetPortal": "192.0.2.1", "readOnly": True}},
+    ]
+    ev, by, _, _ = _storage([_with_storage(_deployment("a", 1, {"app": "a"}), volumes)])
+    got = {v.pop("name"): v for v in by["ns/Deployment/a"]["volumes"]}
+    assert all(v.pop("mounts") == [] for v in got.values())
+    asks = {"storage_class": "fast", "access_modes": ["ReadWriteOnce"], "volume_mode": "Filesystem"}
+    assert got == {
+        "data": {"type": "persistentVolumeClaim", "claim_name": "shared"},
+        "host": {"type": "hostPath", "path": "/var/log", "host_path_type": None},
+        "ram": {"type": "emptyDir", "medium": "Memory", "size_limit": "64Mi"},
+        "scratch": {"type": "emptyDir", "medium": None, "size_limit": None},
+        "settings": {"type": "configMap", "config_map_name": "example-settings"},
+        "key": {"type": "secret", "secret_name": "example-key"},
+        "token": {"type": "projected", "sources": [{"type": "serviceAccountToken", "name": None}, {"type": "secret", "name": "example-tls"},
+                                                   {"type": "unknown", "name": None}]},
+        "inline": {"type": "csi", "driver": "csi.example.com"},
+        "temp": {"type": "ephemeral", "requested_size": "5Gi", **asks},
+        "share": {"type": "nfs", "server": "nfs.example.com", "path": "/export"},
+        "disk": {"type": "iscsi"},
+    }
+    assert "example-attribute" not in json.dumps(ev)
+    s = ev["summary"]
+    assert (s["workloads_with_persistent_volume_claims"], s["workloads_with_host_path_volumes"], s["workloads_with_direct_storage_volumes"],
+            s["workloads_with_unknown_volume_types"]) == (["ns/Deployment/a"], ["ns/Deployment/a"], ["ns/Deployment/a"], [])
+
+
+@pytest.mark.parametrize("volume", [{"name": "new"}, {"name": "new", "futureType": {"size": "1Gi"}}])
+def test_an_unknown_volume_type_is_listed_as_unknown(volume):
+    """The Kubernetes client drops a type it doesn't know, which leaves only the name."""
+    app = {"name": "app", "volumeMounts": [{"name": "new", "mountPath": "/new"}]}
+    ev, by, _, _ = _storage([_with_storage(_deployment("a", 1, {"app": "a"}), [volume], [app])])
+    [v] = by["ns/Deployment/a"]["volumes"]
+    assert (v["name"], v["type"], [m["mount_path"] for m in v["mounts"]]) == ("new", "unknown", ["/new"])
+    assert ev["summary"]["workloads_with_unknown_volume_types"] == ["ns/Deployment/a"]
+
+
+def test_mounts_say_where_and_whether_they_are_read_only():
+    volumes = [{"name": "data", "persistentVolumeClaim": {"claimName": "c"}}, {"name": "archive", "persistentVolumeClaim": {"claimName": "d", "readOnly": True}},
+               {"name": "settings", "configMap": {"name": "s"}}, {"name": "raw", "persistentVolumeClaim": {"claimName": "r"}}]
+    app = {"name": "app", "volumeDevices": [{"name": "raw", "devicePath": "/dev/xvda"}], "volumeMounts": [
+        {"name": "data", "mountPath": "/data", "readOnly": True}, {"name": "data", "mountPath": "/data/rw", "subPath": "rw"},
+        {"name": "archive", "mountPath": "/archive"}, {"name": "settings", "mountPath": "/etc/app"}]}
+    setup = {"name": "setup", "volumeMounts": [{"name": "data", "mountPath": "/init"}]}
+    _, by, _, _ = _storage([_with_storage(_deployment("a", 1, {"app": "a"}), volumes, [app], [setup])])
+    mounts = {v["name"]: [(m["container"], m["container_type"], m["mount_path"], m["sub_path"], m["device_path"], m["read_only"]) for m in v["mounts"]]
+              for v in by["ns/Deployment/a"]["volumes"]}
+    assert mounts == {
+        "data": [("setup", "initContainer", "/init", None, None, False), ("app", "container", "/data", None, None, True),
+                 ("app", "container", "/data/rw", "rw", None, False)],
+        "archive": [("app", "container", "/archive", None, None, True)],  # the volume itself is read-only
+        "settings": [("app", "container", "/etc/app", None, None, True)],  # Kubernetes mounts a ConfigMap read-only
+        "raw": [("app", "container", None, None, "/dev/xvda", False)],
+    }
+
+
+def _database(replicas=2, ns="ns"):
+    db = _deployment("db", replicas, {"app": "db"}, ns)
+    app = {"name": "app", "volumeMounts": [{"name": "data", "mountPath": "/var/lib/db"}]}
+    return _with_storage(db, [], [app], templates=[{"metadata": {"name": "data"}, "spec": _claim_body("20Gi")}])
+
+
+def test_claim_templates_are_matched_to_the_claims_they_made():
+    reports = _with_storage(_deployment("reports", 1, {"app": "reports"}), [{"name": "out", "persistentVolumeClaim": {"claimName": "shared"}}])
+    claims = [_pvc("data-db-0"), _pvc("data-db-1"), _pvc("data-db-old"), _pvc("shared"), _pvc("shared", ns="other"),
+              _pvc("job-scratch", owner_pod="job"), _pvc("waiting", phase="Pending")]
+    ev, by, _, _ = _storage([reports], [_database(replicas=0)], claims)
+    [template] = by["ns/StatefulSet/db"]["volume_claim_templates"]
+    assert (template["name"], template["storage_class"], template["requested_size"], template["mounts"][0]["mount_path"]) == ("data", "fast", "20Gi", "/var/lib/db")
+    assert by["ns/Deployment/reports"]["volume_claim_templates"] == []
+    got = {c["claim"]: c for c in ev["results"]["persistent_volume_claims"]}
+    assert got["ns/data-db-0"] == {
+        "claim": "ns/data-db-0", "storage_class": "fast", "requested_size": "10Gi", "access_modes": ["ReadWriteOnce"], "volume_mode": "Filesystem",
+        "capacity": "12Gi", "volume_name": "pv-data-db-0", "phase": "Bound", "owner_pod": None, "workloads": ["ns/StatefulSet/db"],
+        "pods": []}
+    assert (got["ns/waiting"]["phase"], got["ns/waiting"]["volume_name"], got["ns/waiting"]["capacity"]) == ("Pending", None, None)
+    assert got["ns/shared"]["workloads"] == ["ns/Deployment/reports"]
+    # A claim that a pod owns has no workload, but it is read: [] and the pod, not null.
+    assert (got["ns/job-scratch"]["owner_pod"], got["ns/job-scratch"]["workloads"]) == ("job", [])
+    s = ev["summary"]
+    # A StatefulSet at zero replicas still holds its data.
+    assert s["workloads_with_persistent_volume_claims"] == ["ns/Deployment/reports", "ns/StatefulSet/db"]
+    assert s["persistent_volume_claims"] == 7
+    assert s["persistent_volume_claims_without_workload"] == ["ns/data-db-old", "ns/waiting", "other/shared"]
+
+
+def test_a_claim_template_replaces_a_pod_volume_of_the_same_name():
+    db = _database()
+    db["spec"]["template"]["spec"]["volumes"] = [{"name": "data", "emptyDir": {}}]
+    _, by, _, _ = _storage(statefulsets=[db])
+    w = by["ns/StatefulSet/db"]
+    assert (w["volumes"][0]["mounts"], len(w["volume_claim_templates"][0]["mounts"])) == ([], 1)
+
+
+def test_claims_in_excluded_namespaces_are_left_out_and_claims_are_read_page_by_page():
+    claims = [_pvc(f"c{i}") for i in range(5)] + [_pvc("system", ns="kube-system")]
+    ev, _, _, api = _storage(claims=claims, excluded=["kube-system"], page_size=2)
+    assert [c["claim"] for c in ev["results"]["persistent_volume_claims"]] == [f"ns/c{i}" for i in range(5)]
+    assert [c for w, c in api.calls if w == "persistentvolumeclaims"] == [None, "2", "4"]
+
+
+def test_refused_claims_are_recorded_and_leave_the_other_evidence_whole(monkeypatch, tmp_path):
+    full, _, _ = _collect()
+    monkeypatch.setenv("EVIDENCE_DIR", str(tmp_path))
+    monkeypatch.setenv("FETCHER_STATUS_FILE", str(tmp_path / "status.json"))
+    monkeypatch.setenv("KUBERNETES_EXCLUDED_NAMESPACES", ",".join(EXCLUDED))
+    monkeypatch.delenv("KUBERNETES_ZONE_LABEL", raising=False)
+    api = _Api(refused={"persistentvolumeclaims"})
+    monkeypatch.setattr(wr, "clients", lambda context: (api, api, api, api))
+    assert wr.main() == 1
+    ev = json.loads((tmp_path / "kubernetes_workload_resilience.json").read_text())
+    claim_fields = {"persistent_volume_claims", "persistent_volume_claims_without_workload"}
+    assert ev["results"]["persistent_volume_claims"] is None and all(ev["summary"][k] is None for k in claim_fields)
+    assert ev["results"]["workloads"] == full["results"]["workloads"]
+    assert {k: v for k, v in ev["summary"].items() if k not in claim_fields} == {k: v for k, v in full["summary"].items() if k not in claim_fields}
+    assert ev["metadata"]["api_failures"] == [{"operation": "persistentvolumeclaims", "type": "HTTP 403",
+                                               "message": "needs: list persistentvolumeclaims (cluster-wide)"}]
+    assert json.loads((tmp_path / "status.json").read_text())["code"] == "not_authorized"
+
+
+def test_refused_workloads_leave_the_claims_readable_with_unknown_workloads():
+    ev, _, _, _ = _storage(claims=[_pvc("c")], refused={"statefulsets"})
+    [c] = ev["results"]["persistent_volume_claims"]
+    assert (c["claim"], c["workloads"]) == ("ns/c", None)
+    assert ev["summary"]["persistent_volume_claims"] == 1 and ev["summary"]["persistent_volume_claims_without_workload"] is None
+
+
+def test_an_inline_csi_volume_is_listed_with_its_driver():
+    """An inline CSI volume can mount an existing share whose data outlives the pod, so it gets its own list."""
+    share = {"name": "data", "csi": {"driver": "file.csi.azure.com", "volumeAttributes": {"shareName": "data"}}}
+    app = {"name": "app", "volumeMounts": [{"name": "data", "mountPath": "/data"}]}
+    ev, by, _, _ = _storage([_with_storage(_deployment("a", 1, {"app": "a"}), [share], [app]),
+                             _with_storage(_deployment("b", 1, {"app": "b"}), [{"name": "tmp", "emptyDir": {}}])])
+    [v] = by["ns/Deployment/a"]["volumes"]
+    assert (v["type"], v["driver"], v["mounts"][0]["mount_path"]) == ("csi", "file.csi.azure.com", "/data")
+    assert ev["summary"]["workloads_with_inline_csi_volumes"] == ["ns/Deployment/a"]
+
+
+def _claim_pod(name, claim, ns="ns"):
+    pod = _pod(name, {"app": name}, "n1", owner=("DaemonSet", "agent"), ns=ns)
+    pod["spec"]["volumes"] = [{"name": "data", "persistentVolumeClaim": {"claimName": claim}}, {"name": "tmp", "emptyDir": {}}]
+    return pod
+
+
+def test_a_claim_that_a_pod_mounts_names_the_pod_and_is_not_without_workload():
+    """A DaemonSet, a Job or an operator mounts a claim through its pods, which no Deployment or StatefulSet names."""
+    claims = [_pvc("agent-data"), _pvc("left-over"), _pvc("agent-data", ns="other")]
+    pods = [_claim_pod("agent-1", "agent-data"), _claim_pod("agent-2", "agent-data"), _claim_pod("agent-3", "agent-data", ns="third")]
+    ev, _, _, _ = _storage(claims=claims, pods=pods)
+    got = {c["claim"]: c for c in ev["results"]["persistent_volume_claims"]}
+    assert (got["ns/agent-data"]["workloads"], got["ns/agent-data"]["pods"]) == ([], ["ns/agent-1", "ns/agent-2"])
+    assert got["ns/left-over"]["pods"] == [] and got["other/agent-data"]["pods"] == []
+    assert ev["summary"]["persistent_volume_claims_without_workload"] == ["ns/left-over", "other/agent-data"]
+
+
+def test_refused_pods_leave_the_mounting_pods_and_the_unused_claims_unknown():
+    ev, _, _, _ = _storage(claims=[_pvc("c")], refused={"pods"})
+    [c] = ev["results"]["persistent_volume_claims"]
+    assert (c["workloads"], c["pods"]) == ([], None)
+    assert ev["summary"]["persistent_volume_claims"] == 1 and ev["summary"]["persistent_volume_claims_without_workload"] is None
+
+
+def test_a_volume_that_a_claim_template_replaces_is_not_counted_in_the_storage_lists():
+    """The pods get the claim, not the pod volume of the same name."""
+    db = _database()
+    db["spec"]["template"]["spec"]["volumes"] = [{"name": "data", "hostPath": {"path": "/srv"}}, {"name": "logs", "hostPath": {"path": "/var/log"}}]
+    plain = _database()
+    plain["metadata"]["name"] = "cache"
+    plain["spec"]["template"]["spec"]["volumes"] = [{"name": "data", "hostPath": {"path": "/srv"}}]
+    ev, _, _, _ = _storage(statefulsets=[db, plain])
+    s = ev["summary"]
+    assert s["workloads_with_host_path_volumes"] == ["ns/StatefulSet/db"]
+    assert s["workloads_with_persistent_volume_claims"] == ["ns/StatefulSet/cache", "ns/StatefulSet/db"]

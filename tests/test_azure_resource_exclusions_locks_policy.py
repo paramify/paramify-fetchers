@@ -75,7 +75,6 @@ def run_locks(monkeypatch, tmp_path, patterns):
     monkeypatch.setattr("requests.Session", _LocksArm)
     monkeypatch.setattr(azure_rest, "pinned_credential", lambda sub: type("C", (), {
         "get_token": lambda s, *a: namedtuple("T", "token expires_on")("tok", 9_999_999_999)})())
-    monkeypatch.setattr(azure_rest, "REPO_ROOT", tmp_path / "repo")
     monkeypatch.chdir(tmp_path)
     for env, value in (("AZURE_SUBSCRIPTION_ID", "s1"), ("EVIDENCE_DIR", str(tmp_path)),
                        ("FETCHER_STATUS_FILE", str(tmp_path / "status.json"))):

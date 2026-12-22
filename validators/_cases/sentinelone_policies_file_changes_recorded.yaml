@@ -1,0 +1,23 @@
+validator: sentinelone_policies_file_changes_recorded
+cases:
+  - name: all_groups_record_file_changes
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"total_groups":2,"groups_recording_file_changes":2}}}'
+  - name: one_group_not_recording
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"total_groups":2,"groups_recording_file_changes":1}}}'
+  - name: zero_groups_empty_population
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"total_groups":0,"groups_recording_file_changes":0}}}'
+  - name: key_renamed_upstream
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"total_groups":2,"groups_fim_on":2}}}'
+  - name: null_counts_failed_read
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"total_groups":null,"groups_recording_file_changes":null}}}'
+  - name: scaled_10x_compliant
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"total_groups":20,"groups_recording_file_changes":20}}}'
+  - name: scaled_10x_one_noncompliant
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"total_groups":20,"groups_recording_file_changes":19}}}'
