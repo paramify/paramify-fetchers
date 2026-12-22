@@ -1,7 +1,5 @@
 name: qualys_was_findings_csv
 version: 0.1.0
-# Not yet run against a live Qualys subscription; remove once proven.
-status: beta
 description: >-
   Writes the Qualys WAS findings the API user can see, open vulnerabilities by default,
   as a CSV that an intake preset for the Detections list download can read.

@@ -12,7 +12,7 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
-- **`qualys_was_findings_csv` 0.1.0 (beta): Qualys WAS findings in the layout of the Detections list download.** For an
+- **`qualys_was_findings_csv` 0.1.0: Qualys WAS findings in the layout of the Detections list download.** For an
   assessment that already has an intake preset for the CSV people download from Qualys by hand: 11 lines, the header on
   line 12, and the same 50 columns. It reads the same findings as `qualys_was_findings`, with the same settings and
   checks. The search does not return a finding's group, so the fetcher reads one finding for each QID to fill `Group`
