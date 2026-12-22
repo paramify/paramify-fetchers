@@ -47,9 +47,6 @@ _ERR="$(mktemp -t aws_backup_validation_err.XXXXXX)"
 _WORK="$(mktemp -d -t aws_backup_validation_work.XXXXXX)"
 trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_S3_NAMES" "$_S3_RESPONSES" "$_VAULT_RESPONSES" "$_API_FAILURES" "$_ERR"; rm -rf "$_WORK"' EXIT
 
-log_info() { printf '%s INFO aws_backup_validation %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-log_error() { printf '%s ERROR aws_backup_validation %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-
 # error_text -- what the last call left in $_ERR, on one line.
 error_text() { tr '\n\r\t' '   ' < "$_ERR" | tr -s ' ' | sed 's/^ //; s/ $//' | cut -c1-500; }
 

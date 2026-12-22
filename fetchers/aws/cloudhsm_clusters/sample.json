@@ -1,0 +1,136 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "aws_cloudhsm_clusters",
+  "fetcher_version": "0.1.0",
+  "source": "synthetic",
+  "captured_on": "2026-12-21",
+  "reviewed": false,
+  "collections": [
+    {
+      "path": "results[]",
+      "records": 3,
+      "fields": {
+        "cluster_id": 3,
+        "state": 3,
+        "state_message": 3,
+        "hsm_type": 3,
+        "mode": 2,
+        "vpc_id": 3,
+        "subnet_mapping": 3,
+        "security_group": 3,
+        "network_type": 3,
+        "create_timestamp": 3,
+        "backup_policy": 3,
+        "backup_retention_policy": 3,
+        "source_backup_id": 1,
+        "certificates_present": 3,
+        "hsms": 2,
+        "hsm_availability_zones": 2,
+        "backups": 3
+      }
+    },
+    {
+      "path": "results[].hsms[]",
+      "records": 3,
+      "fields": {
+        "hsm_id": 3,
+        "availability_zone": 3,
+        "subnet_id": 3,
+        "eni_id": 3,
+        "eni_ip": 3,
+        "eni_ipv6": 0,
+        "state": 3,
+        "state_message": 3
+      }
+    },
+    {
+      "path": "results[].backups.latest[]",
+      "records": 12,
+      "fields": {
+        "backup_id": 12,
+        "backup_state": 12,
+        "create_timestamp": 12,
+        "never_expires": 12,
+        "delete_timestamp": 1
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "profile": "example-profile",
+      "region": "us-gov-west-1",
+      "datetime": "2026-12-21T00:00:00Z",
+      "account_id": "111111111111",
+      "arn": "arn:aws-us-gov:sts::111111111111:assumed-role/ExampleReadOnly/user1@example.com",
+      "partial_failure": false,
+      "api_failures": []
+    },
+    "service_status": "available",
+    "service_status_detail": null,
+    "backups_per_cluster_limit": 10,
+    "summary": {
+      "clusters": 3,
+      "hsms": 3,
+      "clusters_with_hsms_in_multiple_azs": 1
+    },
+    "results": [
+      {
+        "cluster_id": "cluster-1a23b4cdefg",
+        "state": "ACTIVE",
+        "state_message": "Cluster is active.",
+        "hsm_type": "hsm2m.medium",
+        "mode": "FIPS",
+        "vpc_id": "vpc-0example",
+        "subnet_mapping": {
+          "us-gov-west-1a": "subnet-0a",
+          "us-gov-west-1b": "subnet-0b"
+        },
+        "security_group": "sg-0example",
+        "network_type": "IPV4",
+        "create_timestamp": "2026-01-02T03:04:05.123000-07:00",
+        "backup_policy": "DEFAULT",
+        "backup_retention_policy": {
+          "type": "DAYS",
+          "value": "90"
+        },
+        "source_backup_id": null,
+        "certificates_present": {
+          "cluster_csr": true,
+          "hsm_certificate": true,
+          "aws_hardware_certificate": true,
+          "manufacturer_hardware_certificate": true,
+          "cluster_certificate": false
+        },
+        "hsms": [
+          {
+            "hsm_id": "hsm-aaaaaaaaaaa",
+            "availability_zone": "us-gov-west-1a",
+            "subnet_id": "subnet-0a",
+            "eni_id": "eni-hsm-aaaaaaaaaaa",
+            "eni_ip": "10.0.0.10",
+            "eni_ipv6": null,
+            "state": "ACTIVE",
+            "state_message": "HSM created."
+          }
+        ],
+        "hsm_availability_zones": [
+          "us-gov-west-1a",
+          "us-gov-west-1b"
+        ],
+        "backups": {
+          "total": 12,
+          "ready": 12,
+          "latest": [
+            {
+              "backup_id": "backup-00000000012",
+              "backup_state": "READY",
+              "create_timestamp": "2026-12-12T12:00:00.500+00:00",
+              "never_expires": false,
+              "delete_timestamp": null
+            }
+          ]
+        }
+      }
+    ]
+  }
+}
