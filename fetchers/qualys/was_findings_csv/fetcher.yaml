@@ -1,0 +1,65 @@
+name: qualys_was_findings_csv
+version: 0.1.0
+# Not yet run against a live Qualys subscription; remove once proven.
+status: beta
+description: >-
+  Writes the Qualys WAS findings the API user can see, open vulnerabilities by default,
+  as a CSV that an intake preset for the Detections list download can read.
+category: qualys
+kind: issue_report
+
+supports_targets: false
+
+runtime:
+  type: python
+  entry: fetcher.py
+  timeout: 3600
+
+output:
+  type: csv
+  path: qualys_was_findings_csv.csv
+
+secrets: []
+
+config_schema:
+  statuses:
+    type: string
+    required: false
+    env: QUALYS_WAS_STATUSES
+    default: NEW,ACTIVE,REOPENED,PROTECTED
+    description: >-
+      Comma-separated finding statuses to send. The default sends open findings
+      only, so a fixed finding leaves the report and the cycle close resolves
+      its issue. With FIXED, the Fixed Date column holds the date Qualys gives,
+      and the run fails if a fixed finding has none.
+  finding_types:
+    type: string
+    required: false
+    env: QUALYS_WAS_FINDING_TYPES
+    default: VULNERABILITY
+    description: >-
+      Comma-separated finding types: VULNERABILITY, SENSITIVE_CONTENT,
+      INFORMATION_GATHERED.
+  include_ignored:
+    type: boolean
+    required: false
+    env: QUALYS_WAS_INCLUDE_IGNORED
+    default: true
+    description: >-
+      Keep findings marked ignored in Qualys (false positive, risk accepted, not
+      applicable), with Is Ignored set to true so a preset rule can skip them.
+      Leaving them out lets the cycle close resolve their issues.
+  webapp_tag_ids:
+    type: string
+    required: false
+    env: QUALYS_WAS_TAG_IDS
+    description: >-
+      Optional comma-separated Qualys tag IDs; only web applications with one of
+      these tags are read. Unset reads every web application in the user's scope.
+      The platform's host limits (host_ids, asset_group_ids, include_tags,
+      exclude_tags) do not apply to web applications; the run fails if one is set.
+      To keep them for the other Qualys fetchers, set each to "" on this entry.
+
+issue_report:
+  assessment_type: VULNERABILITY
+  title: Qualys WAS Findings (CSV)

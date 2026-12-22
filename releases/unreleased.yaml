@@ -3,6 +3,11 @@
 # something or is worth announcing. Format and rules: releases/README.md.
 version: unreleased
 highlights:
+  - tag: fetcher
+    title: Qualys web app findings as the CSV you download by hand
+    detail: Same columns as the Detections list, so an existing intake preset reads it
+    try: paramify describe qualys_was_findings_csv
+    fetchers: [qualys_was_findings_csv]
   - tag: fix
     title: Bash fetchers collect all evidence on runners without /dev/fd
     detail: On AWS Lambda, 39 AWS, k8s and KnowBe4 fetchers read empty lists and still exited 0
