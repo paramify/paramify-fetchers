@@ -4,6 +4,11 @@
 version: unreleased
 highlights:
   - tag: fetcher
+    title: AWS CloudHSM clusters, HSMs per Availability Zone and backups
+    detail: Cluster state, FIPS mode, network and backup settings, and the newest backups
+    try: paramify describe aws_cloudhsm_clusters
+    fetchers: [aws_cloudhsm_clusters]
+  - tag: fetcher
     title: AWS Direct Connect and site-to-site VPN encryption settings
     detail: MACsec on connections and LAGs, VPN tunnel IKE settings, never the keys
     try: paramify describe aws_direct_connect_vpn

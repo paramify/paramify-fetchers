@@ -12,6 +12,18 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`aws_cloudhsm_clusters` 0.1.0 (beta): CloudHSM clusters, their HSMs and their backups.** One record per CloudHSM
+  cluster in the region (`EVD-AWS-CLOUDHSM-CLUSTERS`) with its state, mode (FIPS or NON_FIPS), VPC, subnet mapping,
+  security group, network type, backup policy and retention, source backup, and each HSM with its Availability Zone,
+  subnet and ENI. Each cluster also has its backup count, its `READY` backup count and its 10 newest backups. The
+  summary counts clusters, HSMs and clusters with `ACTIVE` HSMs in 2 or more Availability Zones. An HSM that is not
+  `ACTIVE` stays in `hsms`, but its zone does not count. `cluster_id` is kept as AWS returns it, so a validator can
+  join it to `cloud_hsm_cluster_id` in `aws_kms_key_rotation`. The cluster certificates and the PRECO password are not
+  kept. A region where AWS does not offer CloudHSM (by AWS's published region list, read only when the standard, FIPS
+  or dual-stack endpoint cannot be reached) records `service_status: unsupported` and succeeds. A region with no
+  clusters succeeds with an empty result. A list whose call failed reads null and the run exits 1. Needs
+  `cloudhsm:DescribeClusters` and `cloudhsm:DescribeBackups` (optional `ssm:GetParametersByPath`).
+  `aws_discovery_beta` now lists CloudHSM clusters too. Supports profile/region targets. Maps to KSI-SVC-ASM.
 - **`aws_direct_connect_vpn` 0.1.0 (beta): Direct Connect and site-to-site VPN in one region.** One file per region
   (`EVD-AWS-DX-VPN`) with each Direct Connect connection and LAG and its MACsec encryption mode, port encryption
   status and key states, each virtual interface with its type, VLAN, gateways and BGP peer state, each Direct Connect
