@@ -31,7 +31,7 @@ TIMESTAMP = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\
 ASCTIME = re.compile(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2},\d{3}")
 _DURATION = re.compile(r"duration=\d+(?:\.\d+)?s")
 _RUN_LINE = re.compile(r"^Run \S+ → (.+)$", re.MULTILINE)
-# Printed only where the checkout has no public history, such as CI's shallow merge commit.
+# Printed where the checkout was never stamped, such as in CI, or has changed since.
 _CODE_STAMP_NOTE = re.compile(r"^  NOTE  code stamp unknown: .*\n", re.MULTILINE)
 
 

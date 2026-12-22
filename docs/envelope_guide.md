@@ -49,7 +49,7 @@ The keys worth checking:
 | `inputs` | On a [comparator](comparators_guide.md#6-read-the-verdicts) only: the files from this run it compared |
 | `config_patterns` | Only when the fetcher received a [pattern list](config_injection_guide.md#5-leave-resources-out-of-scope): each pattern, its reason, and whether the entry, the platform, the field's default or an `${env:VAR}` reference (`env`) set it |
 | `config_patterns_unread` | Only when a pattern list's [`${env:VAR}` reference](config_injection_guide.md#6-keep-identifying-values-out-of-the-manifest) held no patterns: per field, `unset`, `empty` or `none` (no patterns on purpose). The fetcher got an empty list |
-| `code_commit`, `code_local_commits`, `code_dirty` | Which code ran: the newest commit under it that is on [github.com/paramify/paramify-fetchers](https://github.com/paramify/paramify-fetchers), how many local commits on top touch `fetchers/`, `comparators/` or `framework/`, and whether those folders held uncommitted or untracked files. `code_tag` is added when the run was exactly a release. The artifact's note carries the same as `code=<commit>[+N][-dirty]`. Each is `unknown` when the runner can't tell |
+| `code_commit`, `code_local_commits`, `code_dirty` | Which code ran: the newest commit under it that is on [github.com/paramify/paramify-fetchers](https://github.com/paramify/paramify-fetchers), how many local commits on top touch `fetchers/`, `comparators/` or `framework/`, and whether those folders held uncommitted or untracked files. `code_tag` is added on an exact release. The artifact's note carries the same as `code=<commit>[+N][-dirty]`. When the code has changed since it was stamped, `code_commit` is `unknown` and `code_dirty` is `true` ([code stamp](#stamp-your-runs-with-the-code-that-ran)) |
 
 ## 3. Spot a failed collection
 
@@ -94,48 +94,36 @@ envelope from step 2, because that's what the uploader sends by default
 
 ---
 
-## Stamp runs from a private copy
+## Stamp your runs with the code that ran
 
-The `code_*` keys name a commit in our public repo. Git can't find it in a
-private copy with no remote pointing there, such as a pipeline checkout of your
-own repo, so the keys say `unknown`. Fix it one of two ways.
+`install.sh` and `paramify update` work out the `code_*` keys from git and store
+them in `framework/_code_stamp.json`, which git ignores. A run never calls git. It
+reads the stored stamp and checks a fingerprint of `fetchers/`, `comparators/` and
+`framework/` against it:
 
-**Fetch our repo as `upstream` (better).** Run the commands in
-[step 2 of the private copy guide](private_mirror_guide.md#2-point-it-at-paramifys-repo)
-in the checkout before `paramify run`. The checkout needs its full history: in
-Azure Pipelines, set `fetchDepth: 0`. Git then works out the commit on every run
-and counts your own commits on top.
+| The code | `code_commit` | `code_local_commits` | `code_dirty` | Note |
+|---|---|---|---|---|
+| Same as when it was stamped | the commit | a count | `true` or `false` | `code=<commit>[+N][-dirty]` |
+| Changed since | `unknown` | `unknown` | `true` | `code=unknown-dirty` |
+| Never stamped, or the stamp can't be read | `unknown` | `unknown` | `unknown` | `code=unknown` |
 
-**Or set `PARAMIFY_CODE_STAMP`.** Get the value from a fresh, full clone of our
-public repo at the release your copy is built on, not from your copy. The
-release has to include `framework/code_stamp.py`:
+**After you change the code yourself** (a `git pull`, a commit, an edited
+fetcher), stamp it again:
 
 ```bash
-git clone --branch <release-tag> https://github.com/paramify/paramify-fetchers.git paramify-public
-python3 -I paramify-public/framework/code_stamp.py
+python3 framework/code_stamp.py --write
 ```
 
-It prints one line of JSON. Set that line, unchanged, as `PARAMIFY_CODE_STAMP`
-in the environment that runs `paramify run`:
+**In a pipeline that checks out a private copy**, run that command after the
+checkout and before `paramify run`. Git needs our repo as `upstream`
+([step 2 of the private copy guide](private_mirror_guide.md#2-point-it-at-paramifys-repo))
+and the full history (in Azure Pipelines, `fetchDepth: 0`). Your own commits are
+counted, never named.
 
-```json
-{"code_commit": "<40-character commit>", "code_local_commits": 0, "code_dirty": false, "code_tag": "<release-tag>"}
-```
-
-- **Update it with every upgrade.** Nothing checks it against your code. If you
-  merge a new release and leave the old value, your evidence names the old commit.
-  The same goes for a shallow clone of our public repo that isn't exactly at a
-  release tag: git can't tell there, so an old value is used.
-- **It doesn't count your own commits.** If you changed `fetchers/`,
-  `comparators/` or `framework/`, use `upstream`; with the variable, the evidence
-  says `code_local_commits: 0`.
-- **Git still wins** when it can tell. When it can't, uncommitted changes it sees in
-  those folders still set `code_dirty: true`. If it couldn't look (git isn't
-  installed, timed out or refused the repo), `code_dirty` is `unknown`, unless the
-  variable says `true`.
-
-When the variable was used, `code` in the run's `_run_metadata.json` has
-`"source": "PARAMIFY_CODE_STAMP"`. That file is never uploaded.
+**Where there is no git**, set `PARAMIFY_CODE_STAMP` to the line that
+`python3 -I framework/code_stamp.py` prints in the clone the code came from. It
+wins over the file, and it's checked against the code in the same way, so a value
+left over from an older release reads as changed.
 
 ## Troubleshooting
 
@@ -146,7 +134,7 @@ When the variable was used, `code` in the run's `_run_metadata.json` has
 | Upload says `missing/incomplete evidence_set` | The fetcher's `fetcher.yaml` has no `evidence_set` block. Add one ([`fetcher.yaml` setup](authoring_fetcher_guide.md#2-fill-in-fetcheryaml)). |
 | Upload says `not envelope-wrapped`, or the file shows `enveloped: False` | The file predates the envelope or wasn't written by the runner. Collect it again. |
 | Runner logs `cannot read as JSON` or `cannot serialize as JSON` | Check the fetcher's output and manifest target values. `NaN`, `Infinity` and `-Infinity` are not JSON numbers. The runner preserves the original file and skips wrapping it; it does not replace the value with zero or null. Other files continue through the existing per-file handling. Fix the producer or target configuration and collect again. |
-| `paramify run` prints `code stamp unknown: …`, and the `code_*` keys say `unknown` | The runner couldn't tell which code ran; the note says why. No `.git`: a container built without `PARAMIFY_CODE_STAMP`, or a copy of the code. No remote points at `github.com/paramify/paramify-fetchers`: add one and fetch, or set `PARAMIFY_CODE_STAMP` ([private copies](#stamp-runs-from-a-private-copy)). `PARAMIFY_CODE_STAMP is not a code stamp`: the variable is set but its value isn't the JSON shown there. |
+| `paramify run` prints `code stamp unknown: …`, and `code_commit` says `unknown` | The note says why. `the code has changed since it was stamped`, or no stamp yet: [stamp it again](#stamp-your-runs-with-the-code-that-ran). In a container, rebuild the image with `PARAMIFY_CODE_STAMP`. If `python3 framework/code_stamp.py --write` warns that no remote is `github.com/paramify/paramify-fetchers`, add ours as `upstream` and fetch. |
 | `Got unexpected extra argument(s)` on a `run-*` path | The glob matched more than one run. Name the run directory. |
 
 **More detail:** [the schema](../framework/schemas/envelope_schema.json) ·

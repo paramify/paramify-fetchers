@@ -1816,7 +1816,7 @@ def run(
     run_id = f"{datetime.now(timezone.utc):%Y-%m-%dT%H-%M-%SZ}-{secrets.token_hex(2)}"
     run_dir = parsed.output_dir.resolve() / f"run-{run_id}"
     run_dir.mkdir(parents=True, exist_ok=False)
-    # Once per run: every envelope and sidecar record of the run carries the same stamp.
+    # Read once per run: every envelope and sidecar record of the run carries the same stamp.
     code = code_stamp(root)
     # Keys come from full-manifest order; dependency_graph.order only reorders the same objects.
     keys = {id(e): full_keys[id(e)] for e in parsed.entries}

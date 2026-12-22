@@ -581,12 +581,10 @@ def _offline(mp: pytest.MonkeyPatch) -> None:
         mp.setenv(name, offline[name])
 
 
-DEMO_CODE_STAMP = '{"code_commit": "0123456789abcdef0123456789abcdef01234567", "code_local_commits": 0, "code_dirty": false}'
-
-
 @pytest.fixture(scope="session")
 def _demo_template(tmp_path_factory):
     from framework import api
+    from framework.code_stamp import CodeStamp, fingerprint
 
     root = tmp_path_factory.mktemp("demo-root")
     no_cache = shutil.ignore_patterns("__pycache__")
@@ -603,8 +601,9 @@ def _demo_template(tmp_path_factory):
     events: list = []
     with pytest.MonkeyPatch.context() as mp:
         _offline(mp)
-        # The root has no .git: a pinned stamp keeps the replayed run free of the "unknown" note.
-        mp.setenv("PARAMIFY_CODE_STAMP", DEMO_CODE_STAMP)
+        # A stamp keeps the replayed run free of the "unknown" note.
+        code = CodeStamp("0123456789abcdef0123456789abcdef01234567", 0, False, fingerprint=fingerprint(root))
+        mp.setenv("PARAMIFY_CODE_STAMP", code.stored())
         mp.chdir(root)
         summary = api.run(api.read_manifest(manifest), root, on_event=events.append, manifest_path=manifest)
     if not summary.get("ok"):

@@ -16,14 +16,13 @@ schemas and the `paramify` CLI — not the internal code.
   issue-report record in `_issue_reports.json`, and `_run_metadata.json` with `code_commit`, the newest commit of
   the code that is on github.com/paramify/paramify-fetchers (never a local-only commit); `code_local_commits`, how
   many local commits on top touch `fetchers/`, `comparators/` or `framework/`; `code_dirty`, whether those folders
-  hold uncommitted changes or untracked files that aren't ignored; and `code_tag`, only when HEAD is exactly a
-  release tag. A private copy that tracks Paramify's repo as `upstream` stamps the public commit it is built on.
-  The Paramify artifact note gains `code=<commit>[+N][-dirty]`, for issue reports and `artifact_payload: payload`
-  uploads too. The stamp is read from git once per run. When git can't tell, as in a container or a private copy
-  with no remote on Paramify's repo, it comes from `PARAMIFY_CODE_STAMP`, which has to be updated with each upgrade;
-  `code_dirty` is still true when git sees changes, and `unknown` when a checkout's git couldn't look. Without that
-  variable every field is `unknown` and the run prints why. A run never fails over it. Validators are unaffected: every
-  registry validator gives the same result on its cases with and without the stamp.
+  held uncommitted changes; and `code_tag`, only on an exact release. The Paramify artifact note gains
+  `code=<commit>[+N][-dirty]`. `install.sh` and `paramify update` work the stamp out from git and store it in
+  `framework/_code_stamp.json`, which git ignores; a container or a pipeline can pass it in `PARAMIFY_CODE_STAMP`.
+  The runner never calls git. It checks a fingerprint of those folders instead: when the code has changed since it
+  was stamped (a manual `git pull`, a local commit, an edited fetcher), `code_commit` is `unknown` and `code_dirty`
+  is `true`. With no stamp every field is `unknown`. Either way the run prints why and goes on. After the update that
+  brings this in, run `paramify update` once more to write the first stamp.
 - **`gitlab_access_tickets` 0.1.0: access tickets and their approvals.** One record per issue in the project that has
   a configured access label (`EVD-GITLAB-ACCESS-TICKETS`): its state, author, assignees, dates, who closed it, labels
   and label events, `confidential`, `kinds` (the access labels it has), linked issues and closing merge requests.

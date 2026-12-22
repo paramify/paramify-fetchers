@@ -5,13 +5,14 @@ from __future__ import annotations
 import importlib.util
 import json
 import re
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 from jsonschema import Draft202012Validator
 
 from framework import api
-from framework.code_stamp import ENV_VAR, UNKNOWN, CodeStamp
+from framework.code_stamp import ENV_VAR, UNKNOWN, CodeStamp, fingerprint
 from framework.contract import Fetcher, InvocationResult
 from framework.envelope import build_metadata, wrap_outputs
 from framework.issue_reports import build_record, read_index
@@ -71,7 +72,7 @@ def _run(root: Path):
 
 
 def test_every_envelope_and_sidecar_record_of_a_run_carries_the_stamp(root, monkeypatch):
-    monkeypatch.setenv(ENV_VAR, json.dumps(STAMP.fields()))
+    monkeypatch.setenv(ENV_VAR, replace(STAMP, fingerprint=fingerprint(root)).stored())
     run_dir, envelopes, events = _run(root)
 
     assert set(envelopes) == {"good.json", "broken.json", "assets.json"}
@@ -86,24 +87,29 @@ def test_every_envelope_and_sidecar_record_of_a_run_carries_the_stamp(root, monk
 
     (record,) = read_index(run_dir)["reports"]
     assert {k: record[k] for k in STAMP_KEYS} == STAMP.fields()
-    assert json.loads((run_dir / "_run_metadata.json").read_text())["code"] == {**STAMP.fields(), "source": ENV_VAR}
-    assert all('"source": "' + ENV_VAR not in p.read_text()
-               for p in run_dir.rglob("*") if p.is_file() and p.name != "_run_metadata.json")
+    assert json.loads((run_dir / "_run_metadata.json").read_text())["code"] == STAMP.fields()
+    assert all("fingerprint" not in p.read_text() for p in run_dir.rglob("*") if p.is_file())
     start = next(e for e in events if e["event"] == "run_start")
     assert start["code"] == STAMP.fields() and "code_note" not in start
 
 
-def test_an_unknown_stamp_is_noted_and_its_reason_stays_out_of_the_evidence(root, monkeypatch):
+@pytest.mark.parametrize("changed", [False, True])
+def test_an_unknown_stamp_is_noted_and_its_reason_stays_out_of_the_evidence(root, monkeypatch, changed):
     monkeypatch.delenv(ENV_VAR, raising=False)
+    if changed:
+        stored = replace(STAMP, fingerprint=fingerprint(root)).stored()
+        (root / "framework" / "_code_stamp.json").write_text(stored)
+        (root / "fetchers" / "testcat" / "good" / "notes.md").write_text("new")
     run_dir, envelopes, events = _run(root)
 
-    reason = f"no .git and no {ENV_VAR}"
-    unknown = {"code_commit": UNKNOWN, "code_local_commits": UNKNOWN, "code_dirty": UNKNOWN}
+    unknown = {"code_commit": UNKNOWN, "code_local_commits": UNKNOWN, "code_dirty": True if changed else UNKNOWN}
     for env in envelopes.values():
         assert not list(SCHEMA.iter_errors(env))
         assert {k: env["metadata"][k] for k in STAMP_KEYS} == unknown
+    code = json.loads((run_dir / "_run_metadata.json").read_text())["code"]
+    reason = code.pop("reason")
+    assert code == unknown and ("has changed since" in reason) == changed
     assert all(reason not in p.read_text() for p in run_dir.rglob("*") if p.is_file() and p.name != "_run_metadata.json")
-    assert json.loads((run_dir / "_run_metadata.json").read_text())["code"] == {**unknown, "reason": reason}
     assert [e.get("code_note") for e in events if e["event"] == "run_start"] == [f"code stamp unknown: {reason}"]
 
 

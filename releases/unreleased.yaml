@@ -40,3 +40,7 @@ highlights:
     detail: MACsec on connections and LAGs, VPN tunnel IKE settings, never the keys
     try: paramify describe aws_direct_connect_vpn
     fetchers: [aws_direct_connect_vpn]
+  - tag: new
+    title: Evidence records which code collected it
+    detail: Run paramify update once more after this one to write the first code stamp
+    try: paramify update

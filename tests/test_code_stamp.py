@@ -1,6 +1,7 @@
 """The code stamp's values, from real temp git repos: framework/code_stamp.py.
 
-No fetch: a remote is its URL plus refs/remotes/<name>/* set by hand, which is all the stamp reads.
+compute() reads git. No fetch: a remote is its URL plus refs/remotes/<name>/* set by hand, which is all it reads.
+stamp() is what a run calls: it reads what was stored and never git.
 """
 
 from __future__ import annotations
@@ -15,7 +16,17 @@ from pathlib import Path
 import pytest
 
 from framework import code_stamp
-from framework.code_stamp import ENV_VAR, UNKNOWN, CodeStamp, note_token, stamp
+from framework.code_stamp import (
+    ENV_VAR,
+    STAMP_FILE,
+    UNKNOWN,
+    CodeStamp,
+    compute,
+    fingerprint,
+    note_token,
+    stamp,
+    write,
+)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PUBLIC = "https://github.com/paramify/paramify-fetchers.git"
@@ -74,13 +85,13 @@ def publish(repo: Path, remote: str, branch: str, rev: str = "HEAD") -> None:
 
 
 def fields(repo: Path) -> dict:
-    s = stamp(repo)
+    s = compute(repo)
     assert s.reason is None, s.reason
     return s.fields()
 
 
 # --------------------------------------------------------------------------- #
-# From git
+# Making the stamp, from git
 # --------------------------------------------------------------------------- #
 
 def test_a_clean_clone_stamps_head(repo):
@@ -173,7 +184,7 @@ def test_a_private_mirror_stamps_the_public_base_and_counts_its_own_commits(repo
     publish(repo, "origin", "main")
     git(repo, "branch", "-q", "--set-upstream-to=origin/main")
 
-    s = stamp(repo)
+    s = compute(repo)
     assert s.fields() == {"code_commit": public_base, "code_local_commits": 2, "code_dirty": False}
     written = json.dumps(s.fields())
     assert not any(sha in written for sha in private), "a private commit reached the stamp"
@@ -191,7 +202,7 @@ def test_a_mirror_ahead_of_the_last_fetch_counts_unfetched_public_commits_as_loc
                                  "https://gitlab.com/paramify/paramify-fetchers.git"])
 def test_no_public_remote_is_unknown(repo, url):
     git(repo, "remote", "set-url", "origin", url)
-    s = stamp(repo)
+    s = compute(repo)
     assert s.fields() == {"code_commit": UNKNOWN, "code_local_commits": UNKNOWN, "code_dirty": UNKNOWN}
     assert s.note == "code stamp unknown: no remote is github.com/paramify/paramify-fetchers"
 
@@ -207,14 +218,14 @@ def test_public_remote_url_forms(repo, url):
 def test_a_public_remote_never_fetched_is_unknown(repo):
     git(repo, "update-ref", "-d", "refs/remotes/origin/main")
     git(repo, "branch", "-q", "--unset-upstream")
-    assert stamp(repo).note == "code stamp unknown: HEAD shares no fetched history with the public repo"
+    assert compute(repo).note == "code stamp unknown: HEAD shares no fetched history with the public repo"
 
 
 def test_history_unrelated_to_the_public_main_is_unknown(repo):
     """What a shallow clone cut above the public main looks like: no merge-base."""
     git(repo, "checkout", "-q", "--orphan", "other")
     commit(repo, "framework/api.py", "other")
-    assert not stamp(repo).known
+    assert not compute(repo).known
 
 
 def test_a_release_tag_at_head_is_recorded(repo):
@@ -287,43 +298,8 @@ def test_git_never_writes_the_index(repo):
     index = repo / ".git" / "index"
     before = index.stat().st_mtime_ns
     (repo / "framework" / "api.py").touch()
-    stamp(repo)
+    compute(repo)
     assert index.stat().st_mtime_ns == before
-
-
-# --------------------------------------------------------------------------- #
-# Without git
-# --------------------------------------------------------------------------- #
-
-def test_no_git_and_no_stamp_variable_is_unknown(tmp_path, monkeypatch):
-    monkeypatch.delenv(ENV_VAR, raising=False)
-    s = stamp(tmp_path)
-    assert s.fields() == {"code_commit": UNKNOWN, "code_local_commits": UNKNOWN, "code_dirty": UNKNOWN}
-    assert s.note == f"code stamp unknown: no .git and no {ENV_VAR}"
-    assert s.record()["reason"] == f"no .git and no {ENV_VAR}"
-
-
-def test_no_git_binary_is_unknown(repo, monkeypatch):
-    monkeypatch.setattr(code_stamp.shutil, "which", lambda name: None)
-    assert stamp(repo).note == "code stamp unknown: git is not on PATH"
-
-
-def _refusing_git(tmp_path, monkeypatch) -> None:
-    real = shutil.which("git")
-    wrapper = tmp_path / "bin" / "git"
-    wrapper.parent.mkdir()
-    # No system or global config: a CI runner's safe.directory there would let git through.
-    wrapper.write_text('#!/bin/sh\nGIT_TEST_ASSUME_DIFFERENT_OWNER=1 GIT_CONFIG_NOSYSTEM=1 '
-                       f'GIT_CONFIG_GLOBAL=/dev/null exec "{real}" "$@"\n')
-    wrapper.chmod(0o755)
-    monkeypatch.setattr(code_stamp.shutil, "which", lambda name: str(wrapper))
-
-
-def test_git_refusing_the_repo_names_safe_directory_without_a_path(repo, tmp_path, monkeypatch):
-    _refusing_git(tmp_path, monkeypatch)
-    s = stamp(repo)
-    assert s.note == "code stamp unknown: git refused the repo (safe.directory)"
-    assert str(tmp_path) not in json.dumps(s.record())
 
 
 def test_git_never_prompts_or_fetches(repo, monkeypatch):
@@ -334,256 +310,220 @@ def test_git_never_prompts_or_fetches(repo, monkeypatch):
         seen.append(kwargs)
         return real(*args, **kwargs)
     monkeypatch.setattr(code_stamp.subprocess, "run", spy)
-    assert stamp(repo).known
+    assert compute(repo).known
     assert seen and all(k["stdin"] is subprocess.DEVNULL and k["env"]["GIT_TERMINAL_PROMPT"] == "0"
                         and k["env"]["GIT_NO_LAZY_FETCH"] == "1" for k in seen)
 
 
-def test_a_broken_git_dir_is_unknown_not_an_error(tmp_path):
+def test_a_copy_git_cannot_read_is_unknown_without_a_path(tmp_path, repo, monkeypatch):
+    assert compute(tmp_path).reason == "no .git"
     (tmp_path / ".git").write_text("gitdir: /nowhere\n")
-    assert stamp(tmp_path).note == "code stamp unknown: git status failed"
-
-
-def test_a_slow_git_is_unknown(repo, monkeypatch):
-    def slow(*args, **kwargs):
-        raise subprocess.TimeoutExpired(args[0], 5)
-    monkeypatch.setattr(code_stamp.subprocess, "run", slow)
-    assert stamp(repo).note == "code stamp unknown: git took over 5s"
-
-
-def test_any_other_failure_is_unknown(repo, monkeypatch):
-    monkeypatch.setattr(code_stamp, "_from_git", lambda *args: 1 / 0)
-    assert stamp(repo).note == "code stamp unknown: the stamp could not be read (ZeroDivisionError)"
-
-
-@pytest.mark.parametrize("dirty", [True, False])
-def test_the_image_stamp_is_read_without_a_git_dir(tmp_path, monkeypatch, dirty):
-    baked = {"code_commit": "b" * 40, "code_local_commits": 2, "code_dirty": dirty, "code_tag": "v0.9.0"}
-    monkeypatch.setenv(ENV_VAR, json.dumps(baked))
-    assert stamp(tmp_path).fields() == baked
-
-
-def test_the_stamp_variable_never_overrides_git(repo, monkeypatch):
-    monkeypatch.setenv(ENV_VAR, json.dumps({"code_commit": "b" * 40, "code_local_commits": 0, "code_dirty": False}))
-    assert fields(repo)["code_commit"] == git(repo, "rev-parse", "HEAD")
-
-
-@pytest.mark.parametrize("raw, why", [
-    ("not json", "not JSON at character 0"),
-    ("[]", "not a JSON object"),
-    ('{"code_commit": "abc"}', "code_commit is not a 40-hex commit"),
-    ('{"code_commit": "' + "a" * 40 + '", "code_local_commits": -1, "code_dirty": false}', "not a count"),
-    ('{"code_commit": "' + "a" * 40 + '", "code_local_commits": true, "code_dirty": false}', "not a count"),
-    ('{"code_commit": "' + "a" * 40 + '", "code_local_commits": 0, "code_dirty": "no"}', "not a boolean"),
-    ('{"code_commit": "' + "a" * 40 + '", "code_local_commits": 0, "code_dirty": false, "code_tag": "x"}',
-     "not a release tag"),
-    ('{"code_commit": "' + "a" * 40 + '", "code_local_commits": 0, "code_dirty": false, '
-     '"code_tag": "v0.10.0-acmecorp"}', "not a release tag"),
-    # A trailing newline passes a `$` anchor; the stamp must refuse it.
-    (json.dumps({"code_commit": "a" * 40 + "\n", "code_local_commits": 0, "code_dirty": False}),
-     "code_commit is not a 40-hex commit"),
-    (json.dumps({"code_commit": "a" * 40, "code_local_commits": 0, "code_dirty": False, "code_tag": "v1.2.3\n"}),
-     "not a release tag"),
-])
-def test_a_malformed_stamp_variable_is_unknown(tmp_path, monkeypatch, raw, why):
-    monkeypatch.setenv(ENV_VAR, raw)
-    s = stamp(tmp_path)
-    assert not s.known and s.reason.startswith(f"{ENV_VAR} is not a code stamp") and why in s.reason
-
-
-@pytest.mark.parametrize("raw", ["[" * 100_000 + "]" * 100_000, '{"a":' * 100_000 + "1" + "}" * 100_000])
-def test_a_deeply_nested_stamp_variable_is_unknown(tmp_path, monkeypatch, raw):
-    # Older Pythons raise RecursionError decoding this; newer ones decode it. Either way it's unknown.
-    monkeypatch.setenv(ENV_VAR, raw)
-    assert not stamp(tmp_path).known
-
-
-def test_a_recursion_error_reading_the_stamp_variable_is_unknown(tmp_path, monkeypatch):
-    def too_deep(*args, **kwargs):
-        raise RecursionError("maximum recursion depth exceeded")
-    monkeypatch.setenv(ENV_VAR, "[]")
-    monkeypatch.setattr(code_stamp.json, "loads", too_deep)
-    assert stamp(tmp_path).note == f"code stamp unknown: {ENV_VAR} is not a code stamp (nested too deeply)"
-
-
-def test_an_image_built_without_a_known_stamp_is_unknown(tmp_path, monkeypatch):
-    monkeypatch.setenv(ENV_VAR, json.dumps(CodeStamp().fields()))
-    assert stamp(tmp_path).note == f"code stamp unknown: the image was built with an unknown {ENV_VAR}"
+    assert compute(tmp_path).reason == "git status failed"
+    monkeypatch.setenv("PATH", "")
+    assert compute(repo).reason == "git could not be read (FileNotFoundError)"
 
 
 # --------------------------------------------------------------------------- #
-# A .git, but git can't tell: the variable
+# What a run reads
 # --------------------------------------------------------------------------- #
 
-VARIABLE = {"code_commit": "b" * 40, "code_local_commits": 0, "code_dirty": False, "code_tag": "v0.9.0"}
-NO_REMOTE = "no remote is github.com/paramify/paramify-fetchers"
+UNKNOWN_FIELDS = {"code_commit": UNKNOWN, "code_local_commits": UNKNOWN, "code_dirty": UNKNOWN}
+CHANGED_FIELDS = {**UNKNOWN_FIELDS, "code_dirty": True}
 
 
 @pytest.fixture
-def private(repo) -> Path:
-    """A checkout of a private copy: a .git, and no remote on the public repo."""
-    git(repo, "remote", "set-url", "origin", PRIVATE)
+def stamped(repo, monkeypatch) -> Path:
+    """A stamped clone, on a machine where git can't be run."""
+    commit(repo, ".gitignore", STAMP_FILE + "\n")
+    publish(repo, "origin", "main")
+    assert write(repo).known
+
+    def no_git(*args, **kwargs):
+        raise AssertionError("a run called a program")
+    monkeypatch.setattr(code_stamp.subprocess, "run", no_git)
     return repo
 
 
-def _set(monkeypatch, **changes) -> None:
-    monkeypatch.setenv(ENV_VAR, json.dumps({**VARIABLE, **changes}))
+def test_a_run_reads_the_stored_stamp_without_git(stamped, monkeypatch):
+    head = (stamped / ".git/refs/heads/main").read_text().strip()
+    monkeypatch.setenv("PATH", "")
+    s = stamp(stamped)
+    assert s.fields() == {"code_commit": head, "code_local_commits": 0, "code_dirty": False} and s.note is None
+    assert "fingerprint" not in s.record()
 
 
-def test_a_private_copy_with_no_public_remote_takes_the_variable(private, monkeypatch):
-    _set(monkeypatch)
-    s = stamp(private)
-    assert s.fields() == VARIABLE and s.note is None
-    assert s.record() == {**VARIABLE, "source": ENV_VAR}
+def test_writing_the_stamp_leaves_the_clone_clean_and_the_stamp_valid(repo):
+    commit(repo, ".gitignore", STAMP_FILE + "\n")
+    publish(repo, "origin", "main")
+    write(repo)
+    write(repo)
+    assert git(repo, "status", "--porcelain") == ""
+    assert stamp(repo).fields()["code_dirty"] is False
 
 
-def test_a_stamp_from_git_names_no_source(repo, monkeypatch):
-    _set(monkeypatch)
+def _edit(r): (r / "fetchers/cat/f/fetcher.py").write_text("edited")
+def _add(r): (r / "comparators/c/helper.py").write_text("new")
+def _delete(r): (r / "framework/api.py").unlink()
+def _rename(r): (r / "framework/api.py").rename(r / "framework/api2.py")
+
+
+@pytest.mark.parametrize("change", [_edit, _add, _delete, _rename])
+def test_changed_code_is_said_to_have_changed_and_never_names_the_old_commit(stamped, change):
+    before = stamp(stamped).commit
+    change(stamped)
+    s = stamp(stamped)
+    assert s.fields() == CHANGED_FIELDS
+    assert "the code has changed since it was stamped" in s.note
+    assert before not in json.dumps(s.record())
+
+
+def test_a_pull_or_a_local_commit_after_the_stamp_is_a_change(repo):
+    write(repo)
+    commit(repo, "fetchers/cat/f/fetcher.py")
+    assert stamp(repo).fields() == CHANGED_FIELDS
+    write(repo)
+    assert stamp(repo).fields()["code_local_commits"] == 1
+
+
+@pytest.mark.parametrize("path", [
+    "framework/__pycache__/api.cpython-312.pyc", "fetchers/cat/f/__pycache__/x.pyc", "fetchers/cat/f/old.pyc",
+    "evidence/run-1/good.json", "manifest.yaml", "docs/notes.md", "fetchers/cat/f/.env", "framework/.DS_Store",
+    "fetchers/cat/f/secrets.json", "framework/.mypy_cache/x.json"])
+def test_what_is_not_code_does_not_count(stamped, path):
+    (stamped / path).parent.mkdir(parents=True, exist_ok=True)
+    (stamped / path).write_text("written by a run or a tool")
+    assert stamp(stamped).known
+
+
+def test_the_fingerprint_is_the_same_in_another_folder_order_and_line_ending(tmp_path):
+    files = {"fetchers/a/f.py": b"1\n2\n", "fetchers/a-b/f.py": b"3\n", "framework/x.py": b"4\n"}
+    for folder, names, end in (("one", list(files), b"\n"), ("two", list(files)[::-1], b"\r\n")):
+        for name in names:
+            f = tmp_path / folder / name
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_bytes(files[name].replace(b"\n", end))
+    # The value itself, so an OS that orders or names files another way fails here.
+    assert fingerprint(tmp_path / "one") == fingerprint(tmp_path / "two") == (
+        "589dbdb5bbd31ccf4eadbfd45e2fb95bea5e64b375294a6489865b7e8468c34d")
+
+
+def test_a_linked_fetcher_folder_counts_and_a_loop_ends(stamped, tmp_path):
+    mine = tmp_path / "mine"
+    mine.mkdir()
+    (mine / "fetcher.py").write_text("1")
+    (mine / "loop").symlink_to(mine, target_is_directory=True)
+    (stamped / "fetchers/cat/mine").symlink_to(mine, target_is_directory=True)
+    before = fingerprint(stamped)
+    (mine / "fetcher.py").write_text("2")
+    assert fingerprint(stamped) != before
+
+
+def test_no_stamp_is_unknown(tmp_path):
+    s = stamp(tmp_path)
+    assert s.fields() == UNKNOWN_FIELDS and s.record()["reason"].startswith(f"no {ENV_VAR} and no {STAMP_FILE}")
+
+
+def test_a_stamp_git_could_not_make_is_unknown(repo):
+    git(repo, "remote", "remove", "origin")
+    write(repo)
     s = stamp(repo)
-    assert s.fields()["code_commit"] == git(repo, "rev-parse", "HEAD") and "source" not in s.record()
+    assert s.fields() == UNKNOWN_FIELDS and s.reason.startswith(f"{STAMP_FILE} says unknown")
 
 
-@pytest.mark.parametrize("value", [None, ""])
-def test_a_private_copy_without_the_variable_keeps_gits_reason(private, monkeypatch, value):
-    if value is not None:
-        monkeypatch.setenv(ENV_VAR, value)
-    assert stamp(private).record() == {**CodeStamp().fields(), "reason": NO_REMOTE}
+@pytest.mark.parametrize("failure", [OSError, MemoryError])
+def test_any_failure_is_unknown(stamped, monkeypatch, failure):
+    def broken(root):
+        raise failure("/some/path")
+    monkeypatch.setattr(code_stamp, "fingerprint", broken)
+    s = stamp(stamped)
+    assert s.fields() == UNKNOWN_FIELDS and s.reason == f"the stamp could not be read ({failure.__name__})"
 
 
+GOOD = {"code_commit": "b" * 40, "code_local_commits": 0, "code_dirty": False, "fingerprint": "c" * 64}
+
+
+@pytest.mark.parametrize("where", [ENV_VAR, STAMP_FILE])
 @pytest.mark.parametrize("raw, why", [
-    ("/home/someone/stamp.json", f"{ENV_VAR} is not a code stamp (not JSON at character 0)"),
-    (r'{"code_commit": "\q"}', f"{ENV_VAR} is not a code stamp (not JSON at character 17)"),
-    ('{"code_commit": "someorg"}', f"{ENV_VAR} is not a code stamp (code_commit is not a 40-hex commit)"),
-    (json.dumps(CodeStamp().fields()), f"{ENV_VAR} says unknown"),
+    ("/home/someone/stamp.json", "not JSON at character 0"),
+    (r'{"code_commit": "\q"}', "not JSON at character 17"),
+    ("[]", "not a JSON object"),
+    (json.dumps({**GOOD, "code_commit": "someorg"}), "code_commit is not a 40-hex commit"),
+    # A trailing newline passes a `$` anchor; the stamp must refuse it.
+    (json.dumps({**GOOD, "code_commit": "a" * 40 + "\n"}), "code_commit is not a 40-hex commit"),
+    (json.dumps({**GOOD, "code_local_commits": -1}), "code_local_commits is not a count"),
+    (json.dumps({**GOOD, "code_local_commits": True}), "code_local_commits is not a count"),
+    (json.dumps({**GOOD, "code_dirty": "no"}), "code_dirty is not a boolean"),
+    (json.dumps({**GOOD, "code_tag": "v0.10.0-acmecorp"}), "code_tag is not a release tag"),
+    (json.dumps({**GOOD, "code_tag": "v1.2.3\n"}), "code_tag is not a release tag"),
+    (json.dumps({**GOOD, "fingerprint": None}), "fingerprint is not a sha256"),
 ])
-def test_an_unusable_variable_gives_both_reasons_and_never_its_value(private, monkeypatch, raw, why):
-    monkeypatch.setenv(ENV_VAR, raw)
-    s = stamp(private)
-    assert s.record() == {**CodeStamp().fields(), "reason": f"{NO_REMOTE}; {why}"}
-
-
-@pytest.mark.parametrize("said", [True, False])
-def test_changes_git_sees_make_the_variables_stamp_dirty(private, monkeypatch, said):
-    _set(monkeypatch, code_dirty=said)
-    assert stamp(private).fields()["code_dirty"] is said
-    (private / "fetchers" / "new.py").write_text("new")
-    assert stamp(private).fields() == {**VARIABLE, "code_dirty": True}
-
-
-def test_a_dirty_tree_stays_dirty_when_a_later_git_call_times_out(private, monkeypatch):
-    _set(monkeypatch)
-    (private / "framework" / "api.py").write_text("edited")
-    real = subprocess.run
-
-    def slow_after_status(args, **kwargs):
-        if "status" not in args:
-            raise subprocess.TimeoutExpired(args, 5)
-        return real(args, **kwargs)
-    monkeypatch.setattr(code_stamp.subprocess, "run", slow_after_status)
-    assert stamp(private).fields() == {**VARIABLE, "code_dirty": True}
-
-
-@pytest.mark.parametrize("said", [True, False])
-@pytest.mark.parametrize("why", ["refused", "no git", "timeout"])
-def test_a_checkout_git_never_checked_is_not_called_clean(repo, tmp_path, monkeypatch, why, said):
-    def slow(*args, **kwargs):
-        raise subprocess.TimeoutExpired(args[0], 5)
-    if why == "refused":
-        _refusing_git(tmp_path, monkeypatch)
-    elif why == "no git":
-        monkeypatch.setattr(code_stamp.shutil, "which", lambda name: None)
+def test_a_damaged_stamp_is_unknown_and_never_quoted(stamped, monkeypatch, where, raw, why):
+    if where == ENV_VAR:
+        monkeypatch.setenv(ENV_VAR, raw)
     else:
-        monkeypatch.setattr(code_stamp.subprocess, "run", slow)
-    _set(monkeypatch, code_dirty=said)
-    (repo / "framework" / "api.py").write_text("edited")
-    assert stamp(repo).fields() == {**VARIABLE, "code_dirty": True if said else UNKNOWN}
+        (stamped / STAMP_FILE).write_text(raw)
+    assert stamp(stamped).record() == {**UNKNOWN_FIELDS, "reason": f"{where} is not a code stamp ({why})"}
 
 
-def test_an_unknown_dirty_flag_survives_an_image_build_and_a_clean_checkout(private, tmp_path, monkeypatch):
-    _set(monkeypatch, code_dirty=UNKNOWN)
-    (tmp_path / "image").mkdir()
-    assert stamp(tmp_path / "image").fields() == {**VARIABLE, "code_dirty": UNKNOWN}
-    assert stamp(private).fields() == {**VARIABLE, "code_dirty": UNKNOWN}
-    (private / "framework" / "api.py").write_text("edited")
-    assert stamp(private).fields() == {**VARIABLE, "code_dirty": True}
+def test_a_stamp_file_that_is_not_text_is_unknown(stamped):
+    (stamped / STAMP_FILE).write_bytes(b"\xff\xfe")
+    assert stamp(stamped).fields() == UNKNOWN_FIELDS
 
 
-def test_no_shared_history_takes_the_variable(repo, monkeypatch):
-    git(repo, "checkout", "-q", "--orphan", "other")
-    commit(repo, "framework/api.py", "other")
-    _set(monkeypatch)
-    assert stamp(repo).fields() == VARIABLE
-
-
-@pytest.fixture
-def shallow(repo, tmp_path) -> Path:
-    """A --depth 1 clone of the public repo at a release tag."""
-    git(repo, "tag", "v0.10.0-beta")
-    s = tmp_path / "shallow"
-    git(tmp_path, "clone", "-q", "--depth", "1", "--branch", "v0.10.0-beta", repo.as_uri(), str(s))
-    git(s, "remote", "set-url", "origin", PUBLIC)
-    return s
-
-
-def test_a_shallow_public_clone_at_a_release_beats_a_stale_variable(shallow, monkeypatch):
-    _set(monkeypatch)
-    (shallow / "framework" / "api.py").write_text("edited")
-    s = stamp(shallow)
-    assert s.fields() == {"code_commit": git(shallow, "rev-parse", "HEAD"), "code_local_commits": 0,
-                          "code_dirty": True, "code_tag": "v0.10.0-beta"}
-    assert s.source is None
-
-
-def test_a_local_commit_on_a_shallow_clone_is_never_stamped_even_with_a_release_tag(shallow, monkeypatch):
-    commit(shallow, "framework/api.py")
-    git(shallow, "tag", "v9.9.9")
-    assert not stamp(shallow).known
-    _set(monkeypatch)
-    assert stamp(shallow).fields() == VARIABLE
-
-
-def test_a_shallow_public_clone_off_a_release_takes_the_variable(shallow, monkeypatch):
-    git(shallow, "tag", "-d", "v0.10.0-beta")
-    assert not stamp(shallow).known
-    _set(monkeypatch)
-    assert stamp(shallow).fields() == VARIABLE
-
-
-def test_a_shallow_clone_with_a_private_remote_too_takes_the_variable(shallow, monkeypatch):
-    # The cut-off commit may have come from the private remote.
-    git(shallow, "remote", "add", "mine", PRIVATE)
-    assert not stamp(shallow).known
-    _set(monkeypatch)
-    assert stamp(shallow).fields() == VARIABLE
-
-
-def test_a_failure_reading_the_variable_keeps_gits_reason(private, monkeypatch):
-    def broken(raw):
-        raise MemoryError
-    monkeypatch.setattr(code_stamp, "parse", broken)
-    _set(monkeypatch)
-    assert stamp(private).reason == NO_REMOTE
+def test_a_deeply_nested_stamp_is_unknown(tmp_path, monkeypatch):
+    # Older Pythons raise RecursionError decoding this; newer ones decode it. Either way it's unknown.
+    monkeypatch.setenv(ENV_VAR, "[" * 100_000 + "]" * 100_000)
+    assert not stamp(tmp_path).known
 
 
 # --------------------------------------------------------------------------- #
-# The note token and the build command
+# PARAMIFY_CODE_STAMP: a container image
 # --------------------------------------------------------------------------- #
+
+def test_the_variable_wins_over_the_file(stamped, monkeypatch):
+    image = CodeStamp("b" * 40, 2, True, "v0.9.0", fingerprint=fingerprint(stamped))
+    monkeypatch.setenv(ENV_VAR, image.stored())
+    assert stamp(stamped).fields() == {"code_commit": "b" * 40, "code_local_commits": 2, "code_dirty": True,
+                                       "code_tag": "v0.9.0"}
+
+
+def test_a_variable_left_over_from_other_code_reads_as_changed(stamped, monkeypatch):
+    monkeypatch.setenv(ENV_VAR, json.dumps(GOOD))
+    assert stamp(stamped).fields() == CHANGED_FIELDS
+
+
+def test_an_image_built_without_a_stamp_is_unknown(tmp_path, monkeypatch):
+    monkeypatch.setenv(ENV_VAR, json.dumps(UNKNOWN_FIELDS))
+    assert stamp(tmp_path).note == f"code stamp unknown: the image was built with an unknown {ENV_VAR}"
+
+
+def test_the_script_prints_the_clones_stamp_for_an_image_that_then_reads_it(repo, tmp_path):
+    shutil.copy(REPO_ROOT / "framework" / "code_stamp.py", repo / "framework")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-qm", "script")
+    publish(repo, "origin", "main")
+
+    def script(root, *args, **env):
+        return subprocess.run([sys.executable, "-I", "-B", str(root / "framework/code_stamp.py"), *args],
+                              env={**GIT_ENV, **env}, capture_output=True, text=True, check=True)
+    printed = script(repo).stdout.strip()
+    assert not (repo / STAMP_FILE).exists() and json.loads(printed)["code_commit"] == git(repo, "rev-parse", "HEAD")
+    image = tmp_path / "image"
+    shutil.copytree(repo, image, ignore=shutil.ignore_patterns(".git"))
+    baked = script(image, **{ENV_VAR: printed})
+    assert baked.stderr == "" and json.loads(baked.stdout) == json.loads(printed)
+    assert "code stamp unknown: no PARAMIFY_CODE_STAMP" in script(image).stderr
+    script(repo, "--write")
+    assert (repo / STAMP_FILE).read_text().strip() == printed
+
 
 @pytest.mark.parametrize("meta, token", [
     ({"code_commit": "a" * 40, "code_local_commits": 0, "code_dirty": False}, "code=" + "a" * 40),
     ({"code_commit": "a" * 40, "code_local_commits": 3, "code_dirty": False}, "code=" + "a" * 40 + "+3"),
     ({"code_commit": "a" * 40, "code_local_commits": 3, "code_dirty": True}, "code=" + "a" * 40 + "+3-dirty"),
-    ({"code_commit": "a" * 40, "code_local_commits": 0, "code_dirty": True}, "code=" + "a" * 40 + "-dirty"),
-    ({"code_commit": UNKNOWN, "code_local_commits": UNKNOWN, "code_dirty": UNKNOWN}, "code=unknown"),
+    (UNKNOWN_FIELDS, "code=unknown"),
+    (CHANGED_FIELDS, "code=unknown-dirty"),
     ({"fetcher_name": "from a run before the stamp"}, None),
 ])
 def test_note_token(meta, token):
     assert note_token(meta) == token
-
-
-def test_the_build_command_prints_the_stamp_as_json():
-    out = subprocess.run([sys.executable, "-I", str(REPO_ROOT / "framework" / "code_stamp.py")],
-                         capture_output=True, text=True, check=True)
-    printed = json.loads(out.stdout)
-    assert set(printed) >= {"code_commit", "code_local_commits", "code_dirty"}
-    assert ("warning: code stamp unknown" in out.stderr) == (printed["code_commit"] == UNKNOWN)
