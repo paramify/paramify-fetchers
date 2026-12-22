@@ -150,7 +150,7 @@ def test_a_row_holds_the_api_values_and_leaves_the_rest_empty(tmp_path, monkeypa
         "Group": "Cross-Site Scripting", "Group Title": "XSS", "Last Detected": "01 Jul 2025 12:05 AM GMT",
         "Severity": "3", "Web Application": "Example App", "URL": "https://app.example.com/5", "QDS": "40",
         "First Detection Date": "04 Jun 2025 01:18 PM GMT", "ID": "5", "Is Ignored": "false",
-        "Last Tested Date": "02 Jul 2025 12:00 PM GMT", "Original Severity": "3", "Parameter": "q",
+        "Last Tested Date": "02 Jul 2025 12:00 PM GMT", "Original Severity": "3", "Parameter": "q", "Criticality": "MEDIUM", "Is Found": "true",
         "CWE IDs": "CWE-79,CWE-88", "OWASP Top Ten": "Injection", "Times Detected": "4",
         "Type Detected": "CONFIRMED_VULNERABILITY", "Updated": "03 Jul 2025 11:59 PM GMT",
         "UUID": "00000000-0000-0000-0000-000000000005",
@@ -317,6 +317,17 @@ def test_original_severity_is_the_edited_one_or_the_severity(tmp_path, monkeypat
     edited, plain = collected(tmp_path, monkeypatch, finding(1, severity="2", originalSeverity="5"), finding(2, severity="2"))
     assert (edited["Severity"], edited["Original Severity"]) == ("2", "5")
     assert (plain["Severity"], plain["Original Severity"]) == ("2", "2")
+
+
+@pytest.mark.parametrize("severity,written", [("1", "LOW"), ("2", "LOW"), ("3", "MEDIUM"), ("4", ""), ("5", "HIGH")])
+def test_criticality_follows_the_severity_and_is_empty_for_4(severity, written):
+    assert wc.row(finding(severity=severity))["Criticality"] == written
+
+
+@pytest.mark.parametrize("status,written", [("NEW", "true"), ("ACTIVE", "true"), ("REOPENED", "true"), ("FIXED", "false"),
+                                            ("PROTECTED", ""), (None, "")])
+def test_is_found_follows_the_status_and_is_empty_for_protected(status, written):
+    assert wc.row(finding(status=status))["Is Found"] == written
 
 
 def test_empty_read_writes_a_header_only_when_allowed(tmp_path, monkeypatch):

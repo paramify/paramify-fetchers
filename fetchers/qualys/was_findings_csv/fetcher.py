@@ -44,6 +44,9 @@ GROUPS = {
     "IG_DIAG": ("Scan Diagnostics", "DIAG"),
     "IG_WEAK": ("Security Weaknesses", "WEAK"),
 }
+# Severity 4 and PROTECTED are left out: no download seen so far has them.
+CRITICALITY = {"1": "LOW", "2": "LOW", "3": "MEDIUM", "5": "HIGH"}
+IS_FOUND = {"NEW": "true", "ACTIVE": "true", "REOPENED": "true", "FIXED": "false"}
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
 
@@ -173,6 +176,8 @@ def row(finding: dict) -> dict[str, str]:
     cells["Original Severity"] = text(finding, "originalSeverity") or cells["Severity"]
     cells["CWE IDs"], cells["OWASP Top Ten"] = cwe_ids(finding), owasp_name(finding)
     cells["Ignored By"] = ignored_by(finding)
+    cells["Criticality"] = CRITICALITY.get(cells["Severity"], "")
+    cells["Is Found"] = IS_FOUND.get(cells["Status"], "")
     return cells
 
 

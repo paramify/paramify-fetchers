@@ -25,6 +25,8 @@ This is an API-built report, not a Qualys download, and line 2 of the file says 
 | `Group`, `Group Title` | The finding's group, see below |
 | `Severity` | `severity`, 1 to 5 |
 | `Original Severity` | `originalSeverity`, or `severity` when nobody edited it |
+| `Criticality` | From `severity`: 1 and 2 `LOW`, 3 `MEDIUM`, 5 `HIGH`. Empty for 4, because no download seen so far has one |
+| `Is Found` | From `status`: `true` for `NEW`, `ACTIVE` and `REOPENED`, `false` for `FIXED`. Empty for `PROTECTED`, for the same reason |
 | `Is Ignored` | `isIgnored`: `true` or `false` |
 | `Fixed Date` | `fixedDate`, only when `Status` is `FIXED` |
 | `Status`, `QID`, `Finding Type`, `URL`, `QDS`, `Parameter`, `Times Detected`, `UUID` | `status`, `qid`, `findingType`, `url`, `detectionScore`, `param`, `timesDetected`, `uniqueId` |
@@ -37,9 +39,9 @@ This is an API-built report, not a Qualys download, and line 2 of the file says 
 Dates are in the download's form but always in UTC: `04 Jun 2025 01:18 PM GMT`. The download uses the time zone of the
 person who made it, such as `GMT-4`.
 
-**These 22 columns are always empty**, because the findings search does not return them in a form the download is known
+**These 20 columns are always empty**, because the findings search does not return them in a form the download is known
 to use: `Age`, `Time to remediate`, `Application Type`, `CISA Known Exploits`, `CISA KEV Due Date`,
-`CISA KEV Added Date`, `Comment`, `Criticality`, `Customer ID`, `CVE IDs`, `Ignored Reactivate Date`, `Is Found`,
+`CISA KEV Added Date`, `Comment`, `Customer ID`, `CVE IDs`, `Ignored Reactivate Date`,
 `OWASP API Top Ten`, `Parameter Type`, `Reference Number`, `Retest Status`, `Serial Number`, `Code`, `Update Reason`,
 `History ID`, `Endpoint ID` and `Is Custom Vulnerability`. A preset that reads one of them gets nothing.
 

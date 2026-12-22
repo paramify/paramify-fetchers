@@ -17,7 +17,7 @@ schemas and the `paramify` CLI — not the internal code.
   line 12, and the same 50 columns. It reads the same findings as `qualys_was_findings`, with the same settings and
   checks. The search does not return a finding's group, so the fetcher reads one finding for each QID to fill `Group`
   and `Group Title`; a group that cannot be read fails the run. Dates are in UTC. `Fixed Date` is filled for fixed
-  findings only, and a fixed finding with no date fails the run. 22 columns stay empty and are listed in the README.
+  findings only, and a fixed finding with no date fails the run. 20 columns stay empty and are listed in the README.
   Finding names are written exactly as Qualys gives them, with no guard against spreadsheet formulas.
 - `qualys_was_findings` now reads through the new `fetchers/qualys/_shared/qualys_was.py`. Its requests and its report
   are unchanged.
