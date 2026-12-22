@@ -10,28 +10,6 @@ schemas and the `paramify` CLI — not the internal code.
 
 ## [Unreleased]
 
-### Breaking
-
-- **`kubernetes_workload_resilience` 0.2.0 needs `list` on `persistentvolumeclaims`, and shows where workloads keep
-  data.** Add `list` on `persistentvolumeclaims` to the fetcher's ClusterRole before you upgrade (see
-  `fetchers/kubernetes/README.md`). Without it, the claim fields are `null` and the run fails as `not_authorized`, but
-  the other evidence is still written. Each workload lists its `volumes` by type, its `volume_claim_templates`
-  (StatefulSets), and where each one is mounted and whether the mount is read-only. `results.persistent_volume_claims`
-  lists each claim's storage class, size, access modes, bound volume, phase, the workloads that name it, the pods that
-  mount it and the pod that owns it. Secrets and ConfigMaps appear by name only, and an unfamiliar volume type is listed
-  as `unknown`. Seven new summary fields name the workloads that keep data, including
-  `workloads_with_inline_csi_volumes`, and the claims that nothing uses. The existing fields do not change.
-- **`gitlab_ci_cd_pipeline_config` 0.2.0 hides the variable values of `.gitlab-ci.yml` by default.** The new
-  `redact_ci_variables` setting (`GITLAB_CI_REDACT_VARIABLES`) defaults to `true`. `content_raw` is now `null`, with
-  `content_raw_status: withheld_by_setting`, and in `content_parsed` each variable value and each variable option is
-  `[value not shown]`. This covers the top-level `variables:` and `services:`, and the `variables:` of each job,
-  hidden job, `default:`, `workflow:`, rule and service. Any other string or number in `content_parsed` that equals a
-  hidden value is hidden too, which catches values that a YAML anchor copies, and the URLs under `include:` lose their
-  user name, password and query. The names and the `analysis` do not change. `metadata.ci_variables_redacted` says
-  whether the values were hidden. Migration: a validator that reads `content_raw`, or a variable value in
-  `content_parsed`, gets `null` or `[value not shown]`. To keep the file as written, set
-  `GITLAB_CI_REDACT_VARIABLES=false`.
-
 ### Added
 
 - **`aws_cloudhsm_clusters` 0.1.0 (beta): CloudHSM clusters, their HSMs and their backups.** One record per CloudHSM
@@ -56,6 +34,32 @@ schemas and the `paramify` CLI — not the internal code.
   is `unsupported`, not a failure, only when the public SSM region list confirms that the region does not offer
   Direct Connect; otherwise it is a failure. Cloud WAN gateway associations and VPN concentrator attachments are
   recorded. Maps to KSI-CNA-MAT, KSI-CNA-RNT and KSI-SVC-SIN.
+
+## [0.11.0-beta] - 2026-12-22
+### Breaking
+
+- **`kubernetes_workload_resilience` 0.2.0 needs `list` on `persistentvolumeclaims`, and shows where workloads keep
+  data.** Add `list` on `persistentvolumeclaims` to the fetcher's ClusterRole before you upgrade (see
+  `fetchers/kubernetes/README.md`). Without it, the claim fields are `null` and the run fails as `not_authorized`, but
+  the other evidence is still written. Each workload lists its `volumes` by type, its `volume_claim_templates`
+  (StatefulSets), and where each one is mounted and whether the mount is read-only. `results.persistent_volume_claims`
+  lists each claim's storage class, size, access modes, bound volume, phase, the workloads that name it, the pods that
+  mount it and the pod that owns it. Secrets and ConfigMaps appear by name only, and an unfamiliar volume type is listed
+  as `unknown`. Seven new summary fields name the workloads that keep data, including
+  `workloads_with_inline_csi_volumes`, and the claims that nothing uses. The existing fields do not change.
+- **`gitlab_ci_cd_pipeline_config` 0.2.0 hides the variable values of `.gitlab-ci.yml` by default.** The new
+  `redact_ci_variables` setting (`GITLAB_CI_REDACT_VARIABLES`) defaults to `true`. `content_raw` is now `null`, with
+  `content_raw_status: withheld_by_setting`, and in `content_parsed` each variable value and each variable option is
+  `[value not shown]`. This covers the top-level `variables:` and `services:`, and the `variables:` of each job,
+  hidden job, `default:`, `workflow:`, rule and service. Any other string or number in `content_parsed` that equals a
+  hidden value is hidden too, which catches values that a YAML anchor copies, and the URLs under `include:` lose their
+  user name, password and query. The names and the `analysis` do not change. `metadata.ci_variables_redacted` says
+  whether the values were hidden. Migration: a validator that reads `content_raw`, or a variable value in
+  `content_parsed`, gets `null` or `[value not shown]`. To keep the file as written, set
+  `GITLAB_CI_REDACT_VARIABLES=false`.
+
+### Added
+
 - **`gitlab_build_provenance` 0.1.0 (beta): how a GitLab project builds and releases software.** One file per project
   (`EVD-GITLAB-BUILD-PROVENANCE`) for a look-back window (`days_back`, default 30). It records the pipelines (up to
   `max_pipelines`, default 100) with ref, sha, source, status and user, and their jobs with stage, status,
@@ -7991,7 +7995,8 @@ change before 1.0 (see [`docs/versioning.md`](https://github.com/paramify/parami
 - TUI restyled — border titles, status pills, denser controls, and hatched empty
   states.
 
-[Unreleased]: https://github.com/paramify/paramify-fetchers/compare/v0.10.0-beta...HEAD
+[Unreleased]: https://github.com/paramify/paramify-fetchers/compare/v0.11.0-beta...HEAD
+[0.11.0-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.10.0-beta...v0.11.0-beta
 [0.10.0-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.9.0-beta...v0.10.0-beta
 [0.9.0-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.8.0-beta...v0.9.0-beta
 [0.8.0-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.7.0-beta...v0.8.0-beta
