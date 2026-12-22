@@ -30,7 +30,8 @@ _FETCHER_TMP_JSON="$(mktemp -t aws_route53_high_availability.XXXXXX.json)"
 _FAILURE_LOG="$(mktemp -t aws_route53_high_availability_fail.XXXXXX)"
 _HC_JSON="$(mktemp -t aws_route53_high_availability_health_checks.XXXXXX)"
 _ITEMS_JSON="$(mktemp -t aws_route53_high_availability_statuses.XXXXXX)"
-trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_HC_JSON" "$_ITEMS_JSON"' EXIT
+_HC_IDS="$(mktemp -t aws_route53_high_availability_hc_ids.XXXXXX)"
+trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_HC_JSON" "$_ITEMS_JSON" "$_HC_IDS"' EXIT
 
 CALLER_IDENTITY=$(aws sts get-caller-identity --output json 2>/dev/null)
 if [ $? -ne 0 ]; then
@@ -58,6 +59,7 @@ else
     # health check in the one jq pass below -- not a jq process and an output
     # rewrite per check.
     printf '%s' "$health_checks" > "$_HC_JSON"
+    jq -r '.[] | .Id' "$_HC_JSON" > "$_HC_IDS" 2>/dev/null
     while read -r hc_id; do
         hc_status=$(aws route53 get-health-check-status --health-check-id "$hc_id" --query 'HealthCheckObservations[*]' --output json 2>/dev/null)
         status_exit=$?
@@ -68,7 +70,7 @@ else
         # Empty output could not be read as JSON, which dropped the check.
         [ -n "$hc_status" ] || hc_status='{"__skipped__": true}'
         printf '%s\n' "$hc_status" >> "$_ITEMS_JSON"
-    done < <(jq -r '.[] | .Id' "$_HC_JSON" 2>/dev/null)
+    done < "$_HC_IDS"
 
     jq --slurpfile hcs "$_HC_JSON" --slurpfile statuses "$_ITEMS_JSON" '
         .results += [range(0; $statuses | length) as $i | $statuses[$i] as $s

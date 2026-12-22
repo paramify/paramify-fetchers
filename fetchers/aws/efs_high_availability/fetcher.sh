@@ -29,7 +29,8 @@ _FETCHER_TMP_JSON="$(mktemp -t aws_efs_high_availability.XXXXXX.json)"
 _FAILURE_LOG="$(mktemp -t aws_efs_high_availability_fail.XXXXXX)"
 _FS_JSON="$(mktemp -t aws_efs_high_availability_filesystems.XXXXXX)"
 _ITEMS_JSON="$(mktemp -t aws_efs_high_availability_mount_targets.XXXXXX)"
-trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_FS_JSON" "$_ITEMS_JSON"' EXIT
+_FS_IDS="$(mktemp -t aws_efs_high_availability_fs_ids.XXXXXX)"
+trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_FS_JSON" "$_ITEMS_JSON" "$_FS_IDS"' EXIT
 
 CALLER_IDENTITY=$(aws sts get-caller-identity --output json 2>/dev/null)
 caller_exit=$?
@@ -69,6 +70,7 @@ else
     # zipped with its file system in the one jq pass below -- not a jq process
     # and an output rewrite per file system.
     printf '%s' "$efs_filesystems" > "$_FS_JSON"
+    jq -r '.[] | .FileSystemId' "$_FS_JSON" > "$_FS_IDS" 2>/dev/null
     while read -r fs_id; do
         mount_targets=$(aws efs describe-mount-targets --file-system-id "$fs_id" --query 'MountTargets[*]' --output json 2>/dev/null)
         mt_exit=$?
@@ -79,7 +81,7 @@ else
         # Empty output could not be read as JSON, which dropped the file system.
         [ -n "$mount_targets" ] || mount_targets='{"__skipped__": true}'
         printf '%s\n' "$mount_targets" >> "$_ITEMS_JSON"
-    done < <(jq -r '.[] | .FileSystemId' "$_FS_JSON" 2>/dev/null)
+    done < "$_FS_IDS"
 
     jq --slurpfile fss "$_FS_JSON" --slurpfile targets "$_ITEMS_JSON" '
         .results += [range(0; $targets | length) as $i | $targets[$i] as $t

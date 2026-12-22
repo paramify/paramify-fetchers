@@ -30,6 +30,7 @@ _ERR="$_TMP/err"
 _PAGES="$_TMP/pages"
 _ZONES="$_TMP/zones"
 _RENDER="$_TMP/render"
+_ZONE_IDS="$_TMP/zone_ids"
 : > "$_FAILURE_LOG"; : > "$_API_FAILURES"; : > "$_PAGES"; : > "$_ZONES"
 trap 'rm -rf "$_TMP" "$_AWS_ERR_LOG"' EXIT
 
@@ -82,6 +83,8 @@ while :; do
 done
 
 if [ "$zones_ok" = true ]; then
+    jq -r '.HostedZones[]? | select((.Config.PrivateZone // false) | not)
+           | .Id | sub("^/hostedzone/"; "")' "$_PAGES" > "$_ZONE_IDS"
     while read -r zone_id; do
         [ -z "$zone_id" ] && continue
         resp=$(aws route53 get-dnssec --hosted-zone-id "$zone_id" --output json 2>"$_ERR")
@@ -110,8 +113,7 @@ if [ "$zones_ok" = true ]; then
                 kms_arn: .KmsArn,
                 created_date: .CreatedDate,
                 last_modified_date: .LastModifiedDate}] end)}' >> "$_ZONES"
-    done < <(jq -r '.HostedZones[]? | select((.Config.PrivateZone // false) | not)
-                    | .Id | sub("^/hostedzone/"; "")' "$_PAGES")
+    done < "$_ZONE_IDS"
 fi
 
 jq -n \

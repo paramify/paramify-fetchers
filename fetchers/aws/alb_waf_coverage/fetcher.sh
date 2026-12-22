@@ -97,6 +97,7 @@ _WEB_ACL_QUERY='WebACL.{
 
 # One get-web-acl per distinct Web ACL; a failed read keeps the ACL with null details.
 echo '[]' > "$_TMP/acls.json"
+jq -r '[.[] | select(. != null)] | unique_by(.ARN) | .[] | [.Name, .Id, .ARN] | @tsv' "$_TMP/assoc.json" > "$_TMP/web_acls.tsv"
 while IFS=$'\t' read -r acl_name acl_id acl_arn; do
     [ -n "$acl_arn" ] || continue
     if aws wafv2 get-web-acl --name "$acl_name" --scope REGIONAL --id "$acl_id" \
@@ -112,7 +113,7 @@ while IFS=$'\t' read -r acl_name acl_id acl_arn; do
                    PostProcessFirewallManagerRuleGroups: null}]' "$_TMP/acls.json" > "$_TMP/new" \
             && mv "$_TMP/new" "$_TMP/acls.json"
     fi
-done < <(jq -r '[.[] | select(. != null)] | unique_by(.ARN) | .[] | [.Name, .Id, .ARN] | @tsv' "$_TMP/assoc.json")
+done < "$_TMP/web_acls.tsv"
 
 if ! jq -n \
   --arg profile "$PROFILE" --arg region "$REGION" --arg datetime "$DATETIME" \

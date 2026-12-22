@@ -89,7 +89,8 @@ CRITERIA="$(jq -n --argjson since "$SINCE_EPOCH_MS" '{"Criterion":{"updatedAt":{
 # silently dropped.
 _FINDING_IDS="$(mktemp -t aws_guard_duty_findings_ids.XXXXXX)"
 _FINDINGS_STREAM="$(mktemp -t aws_guard_duty_findings_chunks.XXXXXX.json)"
-trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_FINDING_IDS" "$_FINDINGS_STREAM"' EXIT
+_PAGE_LINES="$(mktemp -t aws_guard_duty_findings_page.XXXXXX)"
+trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_FINDING_IDS" "$_FINDINGS_STREAM" "$_PAGE_LINES"' EXIT
 
 echo "$detectors" | jq -r '.[]' | while read -r detector_id; do
     [ -z "$detector_id" ] && continue
@@ -120,8 +121,8 @@ echo "$detectors" | jq -r '.[]' | while read -r detector_id; do
         fi
 
         # One jq per page: the first line is the next token, the rest are ids.
-        { IFS= read -r next_token; cat >> "$_FINDING_IDS"; } \
-            < <(printf '%s' "$page_result" | jq -r '(.NextToken // ""), (.FindingIds // [])[]')
+        printf '%s' "$page_result" | jq -r '(.NextToken // ""), (.FindingIds // [])[]' > "$_PAGE_LINES"
+        { IFS= read -r next_token; cat >> "$_FINDING_IDS"; } < "$_PAGE_LINES"
         page=$((page + 1))
 
         [ -z "$next_token" ] && break

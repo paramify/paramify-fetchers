@@ -46,7 +46,8 @@ jq -n \
   > "$OUTPUT_JSON"
 
 _DOMAINS_JSON="$(mktemp -t aws_opensearch_encryption_status_domains.XXXXXX.json)"
-trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_DOMAINS_JSON"' EXIT
+_DOMAIN_BATCHES="$(mktemp -t aws_opensearch_encryption_status_domain_batches.XXXXXX)"
+trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_DOMAINS_JSON" "$_DOMAIN_BATCHES"' EXIT
 
 domains=$(aws opensearch list-domain-names --query 'DomainNames[*].DomainName' --output json 2>/dev/null)
 list_exit=$?
@@ -57,13 +58,14 @@ else
     # describe-domains takes up to five names per call, so domains are described
     # in batches rather than one describe-domain process each. A failed batch
     # skips its domains, as a failed describe-domain skipped one.
+    printf '%s' "$domains" | jq -r '[.[]?] | . as $a | range(0; $a | length; 5) | $a[.:.+5] | join(" ")' > "$_DOMAIN_BATCHES"
     while read -r batch; do
         [ -z "$batch" ] && continue
         # shellcheck disable=SC2086  # batch is space-separated domain names (no spaces allowed in them)
         if ! aws opensearch describe-domains --domain-names $batch --query 'DomainStatusList' --output json >> "$_DOMAINS_JSON" 2>/dev/null; then
             echo "aws opensearch describe-domains ($batch) failed" >> "$_FAILURE_LOG"
         fi
-    done < <(printf '%s' "$domains" | jq -r '[.[]?] | . as $a | range(0; $a | length; 5) | $a[.:.+5] | join(" ")')
+    done < "$_DOMAIN_BATCHES"
 
     # Rows follow list-domain-names order, whatever order each batch came back in.
     printf '%s' "$domains" | jq --slurpfile names /dev/stdin --slurpfile batches "$_DOMAINS_JSON" '

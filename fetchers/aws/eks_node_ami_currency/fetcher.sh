@@ -18,7 +18,10 @@ _ERR="$(mktemp -t aws_eks_node_ami_err.XXXXXX)"
 _NODEGROUPS="$(mktemp -t aws_eks_node_ami_ng.XXXXXX)"
 _PARAMS="$(mktemp -t aws_eks_node_ami_params.XXXXXX)"
 _RENDER="$(mktemp -t aws_eks_node_ami_render.XXXXXX)"
-trap 'rm -f "$_FAILURE_LOG" "$_API_FAILURES" "$_ERR" "$_NODEGROUPS" "$_PARAMS" "$_RENDER" "$_AWS_ERR_LOG"' EXIT
+_CLUSTER_NAMES="$(mktemp -t aws_eks_node_ami_cluster_names.XXXXXX)"
+_NODEGROUP_NAMES="$(mktemp -t aws_eks_node_ami_nodegroup_names.XXXXXX)"
+_PARAMETER_NAMES="$(mktemp -t aws_eks_node_ami_parameter_names.XXXXXX)"
+trap 'rm -f "$_FAILURE_LOG" "$_API_FAILURES" "$_ERR" "$_NODEGROUPS" "$_PARAMS" "$_RENDER" "$_AWS_ERR_LOG" "$_CLUSTER_NAMES" "$_NODEGROUP_NAMES" "$_PARAMETER_NAMES"' EXIT
 
 record_failure() {
     local msg
@@ -76,6 +79,7 @@ else
     cluster_names=$(printf '%s' "$resp" | jq -c '[.clusters[]? | select(. != null and . != "")]')
 fi
 
+printf '%s' "$cluster_names" | jq -r '.[]' > "$_CLUSTER_NAMES"
 while read -r cluster; do
     [ -z "$cluster" ] && continue
     resp=$(aws eks list-nodegroups --cluster-name "$cluster" --output json 2>"$_ERR")
@@ -84,6 +88,7 @@ while read -r cluster; do
         log_error "Failed to list node groups on cluster $cluster"
         continue
     fi
+    printf '%s' "$resp" | jq -r '.nodegroups[]? | select(. != null and . != "")' > "$_NODEGROUP_NAMES"
     while read -r nodegroup; do
         [ -z "$nodegroup" ] && continue
         detail=$(aws eks describe-nodegroup --cluster-name "$cluster" --nodegroup-name "$nodegroup" --output json 2>"$_ERR")
@@ -102,11 +107,12 @@ while read -r cluster; do
             | {cluster: $cluster, nodegroup: $nodegroup, ami_type: $ami, kubernetes_version: $k8s,
                observed: ($n.releaseVersion // null), nodegroup_status: ($n.status // null),
                last_modified_at: ($n.modifiedAt // null), parameter_name: $param}' >> "$_NODEGROUPS"
-    done < <(printf '%s' "$resp" | jq -r '.nodegroups[]? | select(. != null and . != "")')
-done < <(printf '%s' "$cluster_names" | jq -r '.[]')
+    done < "$_NODEGROUP_NAMES"
+done < "$_CLUSTER_NAMES"
 
 # One SSM read per distinct parameter: node groups across clusters routinely
 # share an AMI type and Kubernetes version.
+jq -rs '[.[] | .parameter_name | select(. != null)] | unique[]' "$_NODEGROUPS" > "$_PARAMETER_NAMES"
 while read -r parameter; do
     [ -z "$parameter" ] && continue
     resp=$(aws ssm get-parameter --name "$parameter" --output json 2>"$_ERR")
@@ -123,7 +129,7 @@ while read -r parameter; do
     printf '%s' "$resp" | jq -c --arg p "$parameter" '{
         parameter_name: $p, value: (.Parameter.Value // null),
         last_modified: (.Parameter.LastModifiedDate // null), not_found: false}' >> "$_PARAMS"
-done < <(jq -rs '[.[] | .parameter_name | select(. != null)] | unique[]' "$_NODEGROUPS")
+done < "$_PARAMETER_NAMES"
 
 # Release versions carry two shapes. Bottlerocket's 1.37.0-6a2d0e4e ends in a
 # build hash, so two builds of one release must compare equal; AL2023's

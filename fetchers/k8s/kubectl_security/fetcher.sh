@@ -38,6 +38,7 @@ _CLUSTERS_NDJSON="$_WORK/clusters.ndjson"   # one result object per cluster read
 _PODSEC_NDJSON="$_WORK/podsecurity.ndjson" # one podSecurity entry per cluster whose pods were read
 : > "$_PODSEC_NDJSON"
 _ALL_CLUSTERS="$_WORK/all_clusters.json"   # the cluster list; null until it is read
+_CLUSTER_NAMES="$_WORK/cluster_names"
 echo null > "$_ALL_CLUSTERS"
 
 log_info() { printf '%s INFO k8s_kubectl_security %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
@@ -186,6 +187,7 @@ echo "$clusters" | jq -c 'if type == "array" then . else null end' > "$_ALL_CLUS
 any_cluster_successful=false
 error_occurred=false
 
+echo "$clusters" | jq -r '.[]' > "$_CLUSTER_NAMES"
 while read -r cluster_name; do
     log_info "Processing cluster $cluster_name"
 
@@ -233,7 +235,7 @@ while read -r cluster_name; do
     fi
 
     any_cluster_successful=true
-done < <(echo "$clusters" | jq -r '.[]')
+done < "$_CLUSTER_NAMES"
 
 # The clusters that worked are kept even when another one failed.
 if ! write_output; then

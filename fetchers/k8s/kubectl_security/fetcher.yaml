@@ -1,5 +1,5 @@
 name: k8s_kubectl_security
-version: 0.2.0
+version: 0.2.1
 description: Shows the security settings of every pod and container in each EKS cluster, with what containers inherit from the pod, plus validating webhooks, network policies and least-privilege counts.
 category: k8s
 

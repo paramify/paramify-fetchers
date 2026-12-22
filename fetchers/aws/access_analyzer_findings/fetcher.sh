@@ -28,7 +28,8 @@ OUTPUT_JSON="$OUTPUT_DIR/aws_access_analyzer_findings_${_TARGET_ID}.json"
 _FETCHER_TMP_JSON="$(mktemp -t aws_access_analyzer_findings.XXXXXX.json)"
 _FAILURE_LOG="$(mktemp -t aws_access_analyzer_findings_fail.XXXXXX)"
 _ANALYZER_STREAM="$(mktemp -t aws_access_analyzer_findings_stream.XXXXXX.json)"
-trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_ANALYZER_STREAM"' EXIT
+_ANALYZER_LIST="$(mktemp -t aws_access_analyzer_findings_analyzer_list.XXXXXX)"
+trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_ANALYZER_STREAM" "$_ANALYZER_LIST"' EXIT
 
 CALLER_IDENTITY=$(aws sts get-caller-identity --output json 2>/dev/null)
 if [ $? -ne 0 ]; then
@@ -118,6 +119,7 @@ unused_access_json() {
 #
 # `findings` holds external-access findings only, so it is [] for every other
 # analyzer. findings_status says whether the analyzer's findings were read.
+echo "$analyzers" | jq -c '.[]' > "$_ANALYZER_LIST"
 while read -r analyzer; do
     [ -z "$analyzer" ] && continue
     analyzer_arn=$(echo "$analyzer" | jq -r '.arn')
@@ -165,7 +167,7 @@ while read -r analyzer; do
 
     printf '%s\n%s\n{"access_type":"%s","findings_status":"%s"}\n%s\n' \
         "$analyzer" "$findings" "$access_type" "$findings_status" "$unused" >> "$_ANALYZER_STREAM"
-done < <(echo "$analyzers" | jq -c '.[]')
+done < "$_ANALYZER_LIST"
 
 jq --slurpfile stream "$_ANALYZER_STREAM" --argjson analyzers_read "$analyzers_read" '
     .results += [range(0; ($stream | length) / 4) as $i
