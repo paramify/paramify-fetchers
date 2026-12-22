@@ -1,0 +1,449 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "aws_direct_connect_vpn",
+  "fetcher_version": "0.1.0",
+  "source": "synthetic",
+  "captured_on": "2026-12-21",
+  "reviewed": false,
+  "collections": [
+    {
+      "path": "direct_connect.connections[]",
+      "records": 2,
+      "fields": {
+        "connection_id": 2,
+        "name": 2,
+        "state": 2,
+        "location": 2,
+        "region": 2,
+        "bandwidth": 2,
+        "lag_id": 0,
+        "partner_name": 0,
+        "provider_name": 0,
+        "owner_account": 2,
+        "has_logical_redundancy": 2,
+        "encryption_mode": 2,
+        "macsec_capable": 2,
+        "port_encryption_status": 2,
+        "macsec_keys": 1
+      }
+    },
+    {
+      "path": "direct_connect.connections[].macsec_keys[]",
+      "records": 1,
+      "fields": {
+        "ckn": 1,
+        "state": 1,
+        "start_on": 1
+      }
+    },
+    {
+      "path": "direct_connect.lags[]",
+      "records": 1,
+      "fields": {
+        "lag_id": 1,
+        "name": 1,
+        "state": 1,
+        "location": 1,
+        "region": 1,
+        "connections_bandwidth": 1,
+        "number_of_connections": 1,
+        "minimum_links": 1,
+        "owner_account": 1,
+        "has_logical_redundancy": 0,
+        "connection_ids": 1,
+        "encryption_mode": 1,
+        "macsec_capable": 1,
+        "macsec_keys": 1
+      }
+    },
+    {
+      "path": "direct_connect.lags[].macsec_keys[]",
+      "records": 1,
+      "fields": {
+        "ckn": 1,
+        "state": 1,
+        "start_on": 1
+      }
+    },
+    {
+      "path": "direct_connect.virtual_interfaces[]",
+      "records": 1,
+      "fields": {
+        "virtual_interface_id": 1,
+        "name": 1,
+        "type": 1,
+        "state": 1,
+        "vlan": 1,
+        "connection_id": 1,
+        "virtual_gateway_id": 0,
+        "direct_connect_gateway_id": 1,
+        "address_family": 1,
+        "asn": 1,
+        "amazon_side_asn": 1,
+        "mtu": 1,
+        "jumbo_frame_capable": 1,
+        "site_link_enabled": 1,
+        "region": 1,
+        "location": 1,
+        "owner_account": 1,
+        "route_filter_prefixes": 0,
+        "bgp_peers": 1
+      }
+    },
+    {
+      "path": "direct_connect.virtual_interfaces[].bgp_peers[]",
+      "records": 1,
+      "fields": {
+        "bgp_peer_id": 1,
+        "address_family": 1,
+        "asn": 1,
+        "bgp_peer_state": 1,
+        "bgp_status": 1
+      }
+    },
+    {
+      "path": "direct_connect.gateways[]",
+      "records": 1,
+      "fields": {
+        "direct_connect_gateway_id": 1,
+        "name": 1,
+        "state": 1,
+        "amazon_side_asn": 1,
+        "owner_account": 1,
+        "associations": 1
+      }
+    },
+    {
+      "path": "direct_connect.gateways[].associations[]",
+      "records": 2,
+      "fields": {
+        "association_id": 2,
+        "association_state": 2,
+        "associated_gateway_id": 1,
+        "associated_gateway_type": 1,
+        "associated_gateway_region": 1,
+        "associated_gateway_owner_account": 1,
+        "associated_core_network_id": 1,
+        "associated_core_network_owner_account": 1,
+        "allowed_prefixes": 2
+      }
+    },
+    {
+      "path": "site_to_site_vpn.vpn_connections[]",
+      "records": 2,
+      "fields": {
+        "vpn_connection_id": 2,
+        "name": 1,
+        "state": 2,
+        "type": 2,
+        "category": 2,
+        "customer_gateway_id": 2,
+        "vpn_gateway_id": 0,
+        "transit_gateway_id": 1,
+        "vpn_concentrator_id": 1,
+        "core_network_arn": 0,
+        "gateway_association_state": 0,
+        "pre_shared_key_in_secrets_manager": 2,
+        "static_routes_only": 2,
+        "enable_acceleration": 2,
+        "local_ipv4_network_cidr": 0,
+        "remote_ipv4_network_cidr": 0,
+        "local_ipv6_network_cidr": 0,
+        "remote_ipv6_network_cidr": 0,
+        "outside_ip_address_type": 2,
+        "tunnel_inside_ip_version": 2,
+        "routes": 2,
+        "tunnels": 2,
+        "telemetry": 2
+      }
+    },
+    {
+      "path": "site_to_site_vpn.vpn_connections[].routes[]",
+      "records": 2,
+      "fields": {
+        "destination_cidr_block": 2,
+        "source": 2,
+        "state": 2
+      }
+    },
+    {
+      "path": "site_to_site_vpn.vpn_connections[].tunnels[]",
+      "records": 4,
+      "fields": {
+        "outside_ip_address": 4,
+        "tunnel_inside_cidr": 4,
+        "tunnel_inside_ipv6_cidr": 0,
+        "ike_versions": 2,
+        "phase1_encryption_algorithms": 2,
+        "phase2_encryption_algorithms": 2,
+        "phase1_integrity_algorithms": 2,
+        "phase2_integrity_algorithms": 2,
+        "phase1_dh_group_numbers": 2,
+        "phase2_dh_group_numbers": 2,
+        "phase1_lifetime_seconds": 2,
+        "phase2_lifetime_seconds": 2,
+        "rekey_margin_time_seconds": 0,
+        "rekey_fuzz_percentage": 0,
+        "replay_window_size": 0,
+        "dpd_timeout_seconds": 2,
+        "dpd_timeout_action": 2,
+        "startup_action": 2,
+        "log_enabled": 4,
+        "log_group_arn": 2,
+        "log_output_format": 2,
+        "enable_tunnel_lifecycle_control": 0
+      }
+    },
+    {
+      "path": "site_to_site_vpn.vpn_connections[].telemetry[]",
+      "records": 4,
+      "fields": {
+        "outside_ip_address": 4,
+        "status": 4,
+        "status_message": 0,
+        "last_status_change": 4,
+        "accepted_route_count": 4
+      }
+    },
+    {
+      "path": "site_to_site_vpn.customer_gateways[]",
+      "records": 1,
+      "fields": {
+        "customer_gateway_id": 1,
+        "name": 1,
+        "state": 1,
+        "type": 1,
+        "bgp_asn": 1,
+        "ip_address": 1,
+        "device_name": 1,
+        "certificate_arn": 0
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "profile": "example-profile",
+      "region": "us-gov-west-1",
+      "datetime": "2026-12-21T00:00:00Z",
+      "account_id": "111111111111",
+      "arn": "arn:aws-us-gov:iam::111111111111:role/example-reader",
+      "partial_failure": false,
+      "api_failures": []
+    },
+    "summary": {
+      "direct_connect_status": "collected",
+      "connections": 2,
+      "lags": 1,
+      "virtual_interfaces": 1,
+      "direct_connect_gateways": 1,
+      "direct_connect_gateway_associations": 2,
+      "vpn_connections": 2,
+      "vpn_tunnels": 4,
+      "customer_gateways": 1
+    },
+    "direct_connect": {
+      "status": "collected",
+      "connections": [
+        {
+          "connection_id": "dxcon-example1",
+          "name": "example-dxcon-example1",
+          "state": "available",
+          "location": "ExampleLoc1",
+          "region": "us-gov-west-1",
+          "bandwidth": "10Gbps",
+          "lag_id": null,
+          "partner_name": null,
+          "provider_name": null,
+          "owner_account": "111111111111",
+          "has_logical_redundancy": "yes",
+          "encryption_mode": "must_encrypt",
+          "macsec_capable": true,
+          "port_encryption_status": "Encryption Up",
+          "macsec_keys": [
+            {
+              "ckn": "0123456789abcdef",
+              "state": "associated",
+              "start_on": "2026-12-01"
+            }
+          ]
+        }
+      ],
+      "lags": [
+        {
+          "lag_id": "dxlag-example1",
+          "name": "example-lag",
+          "state": "available",
+          "location": "ExampleLoc1",
+          "region": "us-gov-west-1",
+          "connections_bandwidth": "10Gbps",
+          "number_of_connections": 2,
+          "minimum_links": 1,
+          "owner_account": "111111111111",
+          "has_logical_redundancy": null,
+          "connection_ids": [
+            "dxcon-example2",
+            "dxcon-example3"
+          ],
+          "encryption_mode": "should_encrypt",
+          "macsec_capable": true,
+          "macsec_keys": [
+            {
+              "ckn": "fedcba9876543210",
+              "state": "associating",
+              "start_on": "2026-12-02"
+            }
+          ]
+        }
+      ],
+      "virtual_interfaces": [
+        {
+          "virtual_interface_id": "dxvif-example1",
+          "name": "example-transit",
+          "type": "transit",
+          "state": "available",
+          "vlan": 101,
+          "connection_id": "dxcon-example1",
+          "virtual_gateway_id": null,
+          "direct_connect_gateway_id": "dxgw-example1",
+          "address_family": "ipv4",
+          "asn": 65001,
+          "amazon_side_asn": 64512,
+          "mtu": 8500,
+          "jumbo_frame_capable": true,
+          "site_link_enabled": false,
+          "region": "us-gov-west-1",
+          "location": "ExampleLoc1",
+          "owner_account": "111111111111",
+          "route_filter_prefixes": [],
+          "bgp_peers": [
+            {
+              "bgp_peer_id": "dxpeer-example1",
+              "address_family": "ipv4",
+              "asn": 65001,
+              "bgp_peer_state": "available",
+              "bgp_status": "up"
+            }
+          ]
+        }
+      ],
+      "gateways": [
+        {
+          "direct_connect_gateway_id": "dxgw-example1",
+          "name": "example-dxgw",
+          "state": "available",
+          "amazon_side_asn": 64512,
+          "owner_account": "111111111111",
+          "associations": [
+            {
+              "association_id": "example-assoc-1",
+              "association_state": "associated",
+              "associated_gateway_id": "tgw-0example1",
+              "associated_gateway_type": "transitGateway",
+              "associated_gateway_region": "us-gov-west-1",
+              "associated_gateway_owner_account": "111111111111",
+              "associated_core_network_id": null,
+              "associated_core_network_owner_account": null,
+              "allowed_prefixes": [
+                "10.0.0.0/16"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "site_to_site_vpn": {
+      "vpn_connections": [
+        {
+          "vpn_connection_id": "vpn-0example1",
+          "name": "example-site-a",
+          "state": "available",
+          "type": "ipsec.1",
+          "category": "VPN",
+          "customer_gateway_id": "cgw-0example1",
+          "vpn_gateway_id": null,
+          "transit_gateway_id": "tgw-0example1",
+          "vpn_concentrator_id": null,
+          "core_network_arn": null,
+          "gateway_association_state": null,
+          "pre_shared_key_in_secrets_manager": true,
+          "static_routes_only": true,
+          "enable_acceleration": false,
+          "local_ipv4_network_cidr": null,
+          "remote_ipv4_network_cidr": null,
+          "local_ipv6_network_cidr": null,
+          "remote_ipv6_network_cidr": null,
+          "outside_ip_address_type": "PublicIpv4",
+          "tunnel_inside_ip_version": "ipv4",
+          "routes": [
+            {
+              "destination_cidr_block": "10.20.0.0/16",
+              "source": "Static",
+              "state": "available"
+            }
+          ],
+          "tunnels": [
+            {
+              "outside_ip_address": "192.0.2.10",
+              "tunnel_inside_cidr": "169.254.10.0/30",
+              "tunnel_inside_ipv6_cidr": null,
+              "ike_versions": [
+                "ikev2"
+              ],
+              "phase1_encryption_algorithms": [
+                "AES256-GCM-16"
+              ],
+              "phase2_encryption_algorithms": [
+                "AES256-GCM-16"
+              ],
+              "phase1_integrity_algorithms": [
+                "SHA2-384"
+              ],
+              "phase2_integrity_algorithms": [
+                "SHA2-384"
+              ],
+              "phase1_dh_group_numbers": [
+                20
+              ],
+              "phase2_dh_group_numbers": [
+                20
+              ],
+              "phase1_lifetime_seconds": 28800,
+              "phase2_lifetime_seconds": 3600,
+              "rekey_margin_time_seconds": null,
+              "rekey_fuzz_percentage": null,
+              "replay_window_size": null,
+              "dpd_timeout_seconds": 30,
+              "dpd_timeout_action": "restart",
+              "startup_action": "start",
+              "log_enabled": true,
+              "log_group_arn": "arn:aws-us-gov:logs:us-gov-west-1:111111111111:log-group:example-vpn",
+              "log_output_format": "json",
+              "enable_tunnel_lifecycle_control": null
+            }
+          ],
+          "telemetry": [
+            {
+              "outside_ip_address": "192.0.2.10",
+              "status": "UP",
+              "status_message": "",
+              "last_status_change": "2026-12-01T00:00:00+00:00",
+              "accepted_route_count": 1
+            }
+          ]
+        }
+      ],
+      "customer_gateways": [
+        {
+          "customer_gateway_id": "cgw-0example1",
+          "name": "example-cgw",
+          "state": "available",
+          "type": "ipsec.1",
+          "bgp_asn": "65000",
+          "ip_address": "192.0.2.1",
+          "device_name": "example-router",
+          "certificate_arn": null
+        }
+      ]
+    }
+  }
+}

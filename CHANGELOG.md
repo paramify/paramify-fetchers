@@ -10,6 +10,67 @@ schemas and the `paramify` CLI — not the internal code.
 
 ## [Unreleased]
 
+### Added
+
+- **`gitlab_access_tickets` 0.1.0: access tickets and their approvals.** One record per issue in the project that has
+  a configured access label (`EVD-GITLAB-ACCESS-TICKETS`): its state, author, assignees, dates, who closed it, labels
+  and label events, `confidential`, `kinds` (the access labels it has), linked issues and closing merge requests.
+  With `approval_label` set, the fetcher replays the add and remove events of that label in order. The approval is
+  the add that was in place at the close, so a removed label takes the approval back. Each ticket records when, by
+  whom, `approved_before_close` and `self_approved` (the author added the label). A ticket that has the label but no
+  add event has an unknown approval (`approval_event_missing`). The summary counts `closed_without_approval`,
+  `approved_after_close` and `self_approved`, with `median_days_to_close`. GitLab's `labels` filter needs every
+  label it names, so the fetcher makes one list call for each label and keeps each issue once. A configured label
+  that does not exist in the project or its groups is a `LabelNotFound` failure. Only the configured description
+  sections are kept; comment text is not. A per-issue list that could not be read is null and the run exits 1. Needs
+  `read_api` and the Reporter role. Maps to KSI-IAM-ELP, KSI-IAM-JIT, KSI-IAM-AAM and KSI-IAM-APM.
+- **`gitlab_incidents` 0.1.0: incidents, their reviews and corrective actions.** One record per issue of type
+  incident, or with a configured incident label (`EVD-GITLAB-INCIDENTS`): severity (from a label prefix, else the
+  incident's severity field), dates, labels with the date each was added, linked issues, the linked post-incident
+  review (`review_label`) and corrective actions (`action_label`) with their due dates, and the sections Root cause,
+  Timeline, Impact and Corrective actions of the description. A task list in a section is content, and its lines
+  stay in the text. The summary counts incidents by severity, `closed_without_review`, `missing_sections` and
+  `open_corrective_actions_past_due`. A configured incident label that does not exist is a `LabelNotFound` failure.
+  Incident timeline events are GraphQL-only and are not read. Needs `read_api` and the Reporter role. Maps to
+  KSI-INR-RIR, KSI-INR-AAR and KSI-INR-RPI.
+- Both read issues through the new `fetchers/gitlab/_shared/`. `gitlab_merge_request_summary` now imports its
+  description-section parser and its rate-limited GET from there, and lists them under `Shared code:`. Its evidence
+  changes only for a code block in a description (see Fixed).
+- **`gitlab_project_settings` 0.1.0: the settings that control how a change reaches a GitLab project's default branch
+  and environments.** One record per project (`EVD-GITLAB-PROJECT-SETTINGS`) with the merge checks (pipeline must
+  succeed, discussions resolved, merge method, squash option), each protected branch with who can push, merge and
+  unprotect, the approval settings and approval rules with approver user names, group paths and branches, the merge
+  request approval setting with its group locks, each protected environment with its deployers and approvals, and
+  the name and flags of each CI/CD variable. Variable values and descriptions are never kept. Summary counts, no
+  verdicts. GitLab answers 403 or 404 both for a Premium feature on the Free tier and for a token without the role,
+  so the fetcher reads `not_available_on_tier` only when the project's own answer shows that the tier lacks the
+  feature and the token is a Maintainer; any other refusal fails the run. Approval rules that GitLab returns on a
+  tier without approvals also read `not_available_on_tier` and are not counted, because that tier does not enforce
+  them. All calls share one 480-second deadline. Needs a `read_api` token with the Maintainer role. Maps to
+  KSI-CMT-VTD, KSI-CMT-LMC, KSI-IAM-JIT, KSI-PIY-RSD, KSI-IAM-SNU and KSI-SVC-ASM.
+- **`aws_cloudhsm_clusters` 0.1.0 (beta): CloudHSM clusters, their HSMs and their backups.** One record per CloudHSM
+  cluster in the region (`EVD-AWS-CLOUDHSM-CLUSTERS`) with its state, mode (FIPS or NON_FIPS), VPC, subnet mapping,
+  security group, network type, backup policy and retention, source backup, and each HSM with its Availability Zone,
+  subnet and ENI. Each cluster also has its backup count, its `READY` backup count and its 10 newest backups. The
+  summary counts clusters, HSMs and clusters with `ACTIVE` HSMs in 2 or more Availability Zones. An HSM that is not
+  `ACTIVE` stays in `hsms`, but its zone does not count. `cluster_id` is kept as AWS returns it, so a validator can
+  join it to `cloud_hsm_cluster_id` in `aws_kms_key_rotation`. The cluster certificates and the PRECO password are not
+  kept. A region where AWS does not offer CloudHSM (by AWS's published region list, read only when the standard, FIPS
+  or dual-stack endpoint cannot be reached) records `service_status: unsupported` and succeeds. A region with no
+  clusters succeeds with an empty result. A list whose call failed reads null and the run exits 1. Needs
+  `cloudhsm:DescribeClusters` and `cloudhsm:DescribeBackups` (optional `ssm:GetParametersByPath`).
+  `aws_discovery_beta` now lists CloudHSM clusters too. Supports profile/region targets. Maps to KSI-SVC-ASM.
+- **`aws_direct_connect_vpn` 0.1.0 (beta): Direct Connect and site-to-site VPN in one region.** One file per region
+  (`EVD-AWS-DX-VPN`) with each Direct Connect connection and LAG and its MACsec encryption mode, port encryption
+  status and key states, each virtual interface with its type, VLAN, gateways and BGP peer state, each Direct Connect
+  gateway with its associations, and each VPN connection with its routes, per-tunnel IKE and phase 1 and 2 settings,
+  logging and tunnel status, plus customer gateways and a count of each. The pre-shared key, the customer gateway
+  configuration and the BGP authentication key are left out by the CLI query and again by the jq step. A failed call
+  reads null and the run exits 1; none configured is an empty list. A Direct Connect endpoint that cannot be reached
+  is `unsupported`, not a failure, only when the public SSM region list confirms that the region does not offer
+  Direct Connect; otherwise it is a failure. Cloud WAN gateway associations and VPN concentrator attachments are
+  recorded. Maps to KSI-CNA-MAT, KSI-CNA-RNT and KSI-SVC-SIN.
+
 ### Fixed
 
 - **39 bash fetchers no longer need `/dev/fd`, so they collect all their evidence on a runner without it, such as AWS
@@ -32,6 +93,12 @@ schemas and the `paramify` CLI — not the internal code.
   `k8s_eks_microservice_segmentation` 0.1.2, `k8s_eks_pod_inventory` 0.1.2, `k8s_kubectl_security` 0.2.1,
   `knowbe4_developer_specific_training` 0.1.1, `knowbe4_high_risk_training` 0.1.1, `knowbe4_module_based_summary` 0.1.1
   and `knowbe4_security_awareness_training` 0.1.1.
+- **`gitlab_merge_request_summary`: a heading or a rule in a code block no longer ends a description section.** The
+  section parser did not know code blocks. A shell comment such as `# restart the worker` between ```` ``` ```` or
+  `~~~` fences read as a heading, so the section ended there and the text after the code block was lost, with
+  `truncated: false`. A `---` line in a code block did the same. Now the parser ignores headings and rules between
+  fences, and keeps the code block as written in the text. A heading in a code block also no longer starts a section.
+  `gitlab_access_tickets` and `gitlab_incidents` use the same parser.
 
 ## [0.11.0-beta] - 2026-12-22
 ### Breaking

@@ -20,3 +20,23 @@ highlights:
                k8s_eks_microservice_segmentation, k8s_eks_pod_inventory, k8s_kubectl_security,
                knowbe4_developer_specific_training, knowbe4_high_risk_training,
                knowbe4_module_based_summary, knowbe4_security_awareness_training]
+  - tag: fetcher
+    title: GitLab access tickets and incidents
+    detail: Access approvals before close, and incident reviews, corrective actions and sections
+    try: paramify describe gitlab_access_tickets
+    fetchers: [gitlab_access_tickets, gitlab_incidents]
+  - tag: fetcher
+    title: GitLab project settings, protected branches and approval rules
+    detail: Merge checks, environments and CI/CD variable flags, never values. Needs Maintainer
+    try: paramify describe gitlab_project_settings
+    fetchers: [gitlab_project_settings]
+  - tag: fetcher
+    title: AWS CloudHSM clusters, HSMs per Availability Zone and backups
+    detail: Cluster state, FIPS mode, network and backup settings, and the newest backups
+    try: paramify describe aws_cloudhsm_clusters
+    fetchers: [aws_cloudhsm_clusters]
+  - tag: fetcher
+    title: AWS Direct Connect and site-to-site VPN encryption settings
+    detail: MACsec on connections and LAGs, VPN tunnel IKE settings, never the keys
+    try: paramify describe aws_direct_connect_vpn
+    fetchers: [aws_direct_connect_vpn]
