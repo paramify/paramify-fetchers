@@ -1,0 +1,20 @@
+validator: sentinelone_activities_no_partial_failure
+cases:
+  - name: no_partial_failure
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"metadata":{"partial_failure":false,"api_failures":[]},"summary":{"total_activities":40}}}'
+  - name: partial_failure_true
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":1,"status":"error"},"payload":{"metadata":{"partial_failure":true,"api_failures":[{"endpoint":"/web/api/v2.1/threats","error":"HTTP 500"}]},"summary":{"total_activities":40}}}'
+  - name: key_renamed_upstream
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"metadata":{"had_partial_failure":true,"api_failures":[]},"summary":{"total_activities":40}}}'
+  - name: null_partial_failure
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"metadata":{"partial_failure":null,"api_failures":[]},"summary":{"total_activities":40}}}'
+  - name: scaled_10x_compliant
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"metadata":{"partial_failure":false,"api_failures":[]},"summary":{"total_activities":400}}}'
+  - name: scaled_10x_partial_failure
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"metadata":{"partial_failure":true,"api_failures":[{"endpoint":"/web/api/v2.1/cloud-detection/alerts","error":"timeout"}]},"summary":{"total_activities":400}}}'

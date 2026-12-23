@@ -1,6 +1,6 @@
 name: sentinelone_activities
-version: 0.1.0
-description: Pulls SentinelOne activity records for a curated set of FedRAMP-relevant activity types and summarizes by type, time, and description.
+version: 0.2.0
+description: Collects SentinelOne audit activities, alert status changes, and analyst verdicts, and reports unresolved alerts older than the review window.
 category: sentinelone
 
 supports_targets: false
@@ -25,10 +25,50 @@ secrets:
     SentinelOne console base URL, no trailing slash (e.g.
     https://your-instance.s1gov.net).
 
+config_schema:
+  review_window_days:
+    type: integer
+    required: false
+    default: 7
+    env: SENTINELONE_REVIEW_WINDOW_DAYS
+    description: >-
+      Maximum age in days before an unresolved SentinelOne threat or
+      cloud-detection alert is flagged as older than the review window. Must be
+      a positive integer.
+
 ksis:
   - KSI-MLA-RVL
 
 evidence_set:
   reference_id: EVD-S1-ACTIVITY
   name: SentinelOne Activities
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/sentinelone/activities/fetcher.py. Calls /web/api/v2.1/activities with activityTypes filter (cursor pagination), aggregates activityType counts and primary descriptions, writes JSON and CSV summary.'
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/sentinelone/activities/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: The Viewer role at Account scope in SentinelOne.
+
+    Commands Executed:
+    - GET /web/api/v2.1/activities (activityTypes filter, cursor pagination) — curated FedRAMP audit activities plus threat, mobile, and XDR incident status changes (2028, 6054, 22001) and analyst verdict changes (2030, 6055, 22002)
+    - GET /web/api/v2.1/threats?resolved=false (cursor pagination) — currently unresolved threats
+    - GET /web/api/v2.1/cloud-detection/alerts?incidentStatus=UNRESOLVED,IN_PROGRESS (cursor pagination) — currently unresolved or in-progress cloud-detection alerts
+
+    Output: sentinelone_activities.json — collected audit activities, extracted alert status changes and analyst verdicts, all unresolved threats and cloud-detection alerts with age in days, and the subset older than review_window_days.
+
+    Summary fields:
+
+    What review window is applied?
+    - review_window_days — Configured threshold in days from SENTINELONE_REVIEW_WINDOW_DAYS (default 7) before an unresolved alert is flagged as overdue
+
+    How many activities, status changes, and analyst verdicts were collected?
+    - total_activities — Total activity records returned across all queried activity types; null if the activities call failed
+    - alert_status_changes_count — Number of alert and incident status-change activities (types 2028, 6054, 22001); null if the activities call failed
+    - analyst_verdicts_count — Number of analyst verdict-change activities (types 2030, 6055, 22002); null if the activities call failed
+
+    Are any unresolved alerts older than the review window?
+    - unresolved_alerts_total — Total unresolved threats plus unresolved or in-progress cloud-detection alerts; null if either alert endpoint failed
+    - unresolved_alerts_within_window — Number of unresolved alerts with a valid timestamp whose age is less than or equal to review_window_days; null if either alert endpoint failed
+    - unresolved_alerts_older_than_window — Number of unresolved alerts with a valid timestamp whose age exceeds review_window_days; null if either alert endpoint failed
+    - unresolved_alerts_missing_timestamp — Number of unresolved alerts lacking a parseable creation timestamp; null if either alert endpoint failed
