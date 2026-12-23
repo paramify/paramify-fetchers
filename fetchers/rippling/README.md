@@ -19,6 +19,8 @@ run:
         base_url: https://your-custom-host.rippling.com
 ```
 
+`rippling_current_employees` can also read the roster from Rippling's REST API, for a token that cannot read `/platform/api/employees`. Set `base_url` to `https://rest.ripplingapis.com`. The fetcher then finds the supergroup named in `everyone_group` (`RIPPLING_EVERYONE_GROUP`, default `Everyone`) and collects its members, so the roster is only as complete as that group. `source` (`RIPPLING_EMPLOYEES_SOURCE`) is `auto` by default and picks the API from the host; set `supergroups` or `platform` to force one. The base URL must be HTTPS on `rippling.com` or `ripplingapis.com`, and redirects are refused, so the token goes nowhere else.
+
 ## Creating an API token
 
 Rippling API tokens are issued through the Rippling Developer Hub and require developer access on your account.

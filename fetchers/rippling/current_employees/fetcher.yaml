@@ -1,5 +1,5 @@
 name: rippling_current_employees
-version: 0.1.0
+version: 0.2.0
 description: Pulls currently active Rippling employees via the Platform API. Evidence for the current employee roster.
 category: rippling
 
@@ -12,6 +12,22 @@ runtime:
 output:
   type: json
   path: rippling_current_employees.json
+
+config_schema:
+  everyone_group:
+    type: string
+    default: Everyone
+    env: RIPPLING_EVERYONE_GROUP
+    description: >-
+      Supergroup display name containing active employees when querying the
+      rest.ripplingapis.com supergroups API.
+  source:
+    type: string
+    default: auto
+    env: RIPPLING_EMPLOYEES_SOURCE
+    description: >-
+      Collection mode: auto (supergroups on rest.ripplingapis.com, platform API
+      on api.rippling.com), supergroups, or platform.
 
 secrets:
 - name: api_token
@@ -26,4 +42,4 @@ ksis:
 evidence_set:
   reference_id: EVD-RIPPLING-CURRENT-EMPLOYEES
   name: Rippling Current Employees
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/rippling/current_employees/fetcher.py. Commands executed: curl GET /platform/api/employees with limit/offset pagination'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/rippling/current_employees/fetcher.py. Commands executed: GET /platform/api/employees with limit/offset pagination on api.rippling.com, or GET /supergroups/ and GET /supergroups/{id}/members/ (following next_link) on rest.ripplingapis.com, where the members of the configured everyone group are the active employees'
