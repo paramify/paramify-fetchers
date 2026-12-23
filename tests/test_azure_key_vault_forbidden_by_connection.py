@@ -1,7 +1,6 @@
 """azure_key_vault_key_rotation: a vault whose network rules refuse ARM's key and secret lists.
 
-ARM answers ForbiddenByConnection for a vault reachable only through a private endpoint
-or firewall. The keys and secrets then come from the vault's data plane; only when that
+ARM answers ForbiddenByConnection for a vault reachable only through a private endpoint. The keys and secrets then come from the vault's data plane; only when that
 fails too is the list unread. Synthetic fixtures, no SDK or network.
 """
 
@@ -173,8 +172,10 @@ def test_unreachable_data_plane_leaves_the_lists_unread_not_empty(monkeypatch):
         "inaccessible", None, None)
 
 
-def test_other_arm_failures_still_fail_the_run_without_a_fallback(monkeypatch):
-    install(monkeypatch, HttpResponseError(500, "Internal error"),
+@pytest.mark.parametrize("error", [HttpResponseError(500, "Internal error"),
+                                    HttpResponseError(403, "Firewall denied", "ForbiddenByFirewall")])
+def test_other_arm_failures_still_fail_the_run_without_a_fallback(monkeypatch, error):
+    install(monkeypatch, error,
             key_list=[key_props("key-one")], secret_list=[secret_props("secret-one")])
     c = collector()
     [vault] = kv.collect_key_vaults("sub", object(), c, NOW)
@@ -182,7 +183,46 @@ def test_other_arm_failures_still_fail_the_run_without_a_fallback(monkeypatch):
     assert {f["operation"] for f in c.failures} == {
         "keyvault.keys.list (kv-example)", "keyvault.secrets.list (kv-example)"}
     assert (vault["management_plane_status"], vault["secrets"], vault["secrets_source"]) == (
-        "accessible", [], None)
+        "failed", [], None)
+
+
+def test_management_failure_preserves_the_private_fallback_status():
+    def refused(error):
+        def fail():
+            raise error
+
+        return fail
+
+    vault = {"id": VAULT_ID, "name": "kv-example"}
+    c = collector()
+    kv.management_list(vault, "keys", "keys.list", c, refused(forbidden_by_connection()))
+    kv.management_list(vault, "secrets", "secrets.list", c, refused(HttpResponseError(500, "Internal error")))
+    assert not c.ok
+    assert kv.vault_record(vault)["management_plane_status"] == "forbidden_by_connection"
+
+
+def test_vault_without_resource_group_reports_management_failure(monkeypatch):
+    install(monkeypatch, HttpResponseError(500, "Unexpected list"))
+    monkeypatch.setattr(kv, "resource_group_from_id", lambda _: None)
+    c = collector()
+    [vault] = kv.collect_key_vaults("sub", object(), c, NOW)
+    assert not c.ok
+    assert vault["management_plane_status"] == "failed"
+
+
+@pytest.mark.parametrize("field,listed", [("keys", key_props), ("secrets", secret_props)])
+def test_child_id_exclusions_match_after_fallback(monkeypatch, field, listed):
+    options = {"key_list" if field == "keys" else "secret_list": [listed("one"), listed("two")]}
+    install(monkeypatch, forbidden_by_connection(), **options)
+    c = collector()
+    [vault] = kv.collect_key_vaults("sub", object(), c, NOW)
+    assert c.ok
+    arm_id = f"{VAULT_ID}/{field}/one"
+    for record in (vault, {**vault, field: [{**vault[field][0], "id": arm_id}, vault[field][1]]}):
+        exclusions = kv.ResourceExclusions([f"id:{arm_id}"])
+        [in_scope], excluded = kv.exclude_vaults(exclusions, [record])
+        assert [child["name"] for child in in_scope[field]] == ["two"]
+        assert len(excluded) == 1
 
 
 def test_a_vault_arm_lists_normally_reads_management_plane():
