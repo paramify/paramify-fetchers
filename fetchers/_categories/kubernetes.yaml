@@ -1,4 +1,6 @@
 display_name: Kubernetes (any cluster)
+known_as: [Kubernetes, K8s, AKS, GKE]
+not_known_as: [EKS, Elastic Kubernetes Service]
 description: >-
   Kubernetes workloads read through the cluster's own API, for any conformant cluster (AKS, EKS, GKE and others),
   with a standard kubeconfig or the in-cluster service account. GET and LIST only. The k8s category is different: it

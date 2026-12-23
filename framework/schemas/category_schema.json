@@ -11,6 +11,18 @@
       "maxLength": 255,
       "description": "How the service is named to people (`AWS`, `Okta`, `SentinelOne`). The uploaders put it on every evidence set, script and validator of this category as a custom tag, next to the provenance tag. Spelled out here because no rule turns a slug like `aws` into its brand name. Omit it and the category's resources get the provenance tag only."
     },
+    "known_as": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 2 },
+      "uniqueItems": true,
+      "description": "The names this tool goes by in a client's Paramify workspace, matched there as whole words without case. `paramify tools` and the TUI use them to say which of the client's tools have fetchers. Omit it when display_name is enough. Use [] for a category that is not a tool a client would list."
+    },
+    "not_known_as": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 2 },
+      "uniqueItems": true,
+      "description": "Names that contain a known_as name but are another product, such as Azure DevOps for azure."
+    },
     "config_schema": {
       "type": "object",
       "description": "Config shared across every fetcher in this category. Each value declares a field; when it has an `env`, the runner injects the resolved value as that env var for every fetcher in the category.",

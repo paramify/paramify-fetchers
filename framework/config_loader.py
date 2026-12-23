@@ -309,6 +309,8 @@ def discover_platforms(repo_root: Path) -> Dict[str, PlatformSpec]:
             ),
             description=data.get("description"),
             display_name=data.get("display_name"),
+            known_as=list(data["known_as"] if data.get("known_as") is not None else filter(None, [data.get("display_name")])),
+            not_known_as=list(data.get("not_known_as") or []),
         )
 
     return platforms

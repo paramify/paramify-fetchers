@@ -10,7 +10,8 @@ and draws the page again from the manifest.
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+import os
+from typing import Any, Callable, Dict, List, Optional
 
 from rich.text import Text
 from textual import events, on
@@ -23,7 +24,13 @@ from textual.widgets.option_list import Option
 
 from framework import api, patterns
 from framework.envgen import ValueSet
-from framework.paramify_auth import UPLOAD_TOKEN_ENV
+from framework.paramify_auth import (
+    BASE_URL_ENV,
+    DEFAULT_BASE_URL,
+    READ_TOKEN_ENV,
+    UPLOAD_TOKEN_ENV,
+    api_address,
+)
 from framework.secret_resolver import env_var_name
 from framework.tool_setup import (
     EntryView,
@@ -476,33 +483,49 @@ class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, Horizontal):
                         f"Unset it to use the saved value.", severity="warning", timeout=12)
         return True
 
-    def _ask_credential(self, env: str) -> None:
+    def _ask_credential(self, env: str, after: Optional[Callable[[], None]] = None) -> None:
+        """Ask for one credential and save it. `after` runs once it is saved."""
         view = self._views.get(self._place)
         c = next((c for c in view.credentials if c.env == env), None) if view else None
         name, about = (c.name, c.description) if c else ("api_token", "Create it in Paramify under Settings.")
         held = env in api.value_sources(self.app.root_path, [env])
         spec = {"key": "value", "label": label(name), "kind": R.hides(name), "must": True, "help": about,
                 "placeholder": "Type or paste a new one to replace it" if held else "Paste it here"}
+        groups = {"value": [spec]}
+        paramify = env in (READ_TOKEN_ENV, UPLOAD_TOKEN_ENV)
+        if paramify:
+            address = os.environ.get(BASE_URL_ENV) or DEFAULT_BASE_URL
+            groups["optional"] = [{"key": "address", "label": "Paramify address", "value": address, "pattern": r"https://\S+",
+                                   "pattern_help": "must start with https://",
+                                   "help": "Change it only if you sign in to Paramify somewhere else."}]
 
         def done(result: Optional[dict]) -> None:
             if result is None:
                 return
             value = result["value"]["value"]
+            typed = api_address(result.get("optional", {}).get("address") or "")
+            if typed and typed != address:
+                # The old address was on screen, so this edit is meant: no question about replacing it.
+                self._save_value(BASE_URL_ENV, typed, replace=True)
             try:
                 saved = self._save_value(env, value)
             except ValueSet:
-                self.app.push_screen(ConfirmModal(f"Replace the {label(name)} saved in .env?"),
-                                     lambda ok: self._after_credential(env, ok and self._save_value(env, value, True)))
+                self.app.push_screen(
+                    ConfirmModal(f"Replace the {label(name)} saved in .env?"),
+                    lambda ok: self._after_credential(ok and self._save_value(env, value, True), after))
                 return
-            self._after_credential(env, saved)
+            self._after_credential(saved, after)
 
-        self.app.push_screen(FormModal(f"{self._title(self._place) if c else 'Paramify'} {label(name)}",
-                                       {"value": [spec]}, subtitle=f"Saved to .env as {env}. The manifest holds only the name."),
-                             done)
+        self.app.push_screen(FormModal(f"{'Paramify' if paramify else self._title(self._place)} {label(name)}",
+                                       groups, subtitle=f"Saved to .env as {env}, never in the manifest."), done)
 
-    def _after_credential(self, env: str, saved: Optional[bool]) -> None:
-        if saved:
-            self.rebuild()
+    def _after_credential(self, saved: Optional[bool], after: Optional[Callable[[], None]]) -> None:
+        if not saved:
+            return
+        self.rebuild()
+        if after is not None:
+            after()
+        else:
             self._list.show(list(self._rows.values()), keep=self._first_need() if self._place != UPLOAD else None)
 
     def _ask_target(self, index: Optional[int]) -> None:
@@ -698,7 +721,14 @@ class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, Horizontal):
                 self._new += [c for c in chosen if c not in have]
                 self.open_tool(chosen[0])
 
-        self.app.push_screen(AddToolModal([c for n, c in self._categories.items() if n not in have]), done)
+        root, categories = self.app.root_path, list(self._categories.values())
+        held = api.value_sources(root, [READ_TOKEN_ENV, UPLOAD_TOKEN_ENV])
+        key = READ_TOKEN_ENV if READ_TOKEN_ENV in held else UPLOAD_TOKEN_ENV  # the one a read uses
+        self.app.push_screen(
+            AddToolModal([c for n, c in self._categories.items() if n not in have],
+                         find=lambda: api.find_tools(root, categories=categories),
+                         ask_key=lambda after: self._ask_credential(key, after),
+                         has_key=bool(held)), done)
 
     def search(self) -> None:
         """Find any fetcher by name or by what it does, and go to it."""

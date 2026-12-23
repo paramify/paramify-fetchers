@@ -1,5 +1,6 @@
 ---
 display_name: CrowdStrike
+known_as: [CrowdStrike, Falcon]
 description: >
   CrowdStrike Falcon endpoint protection platform. Collects managed host
   inventory, Spotlight vulnerability findings, detection alerts, prevention

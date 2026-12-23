@@ -1,4 +1,5 @@
 display_name: Web
+known_as: []
 description: >-
   Public web pages. Fetches a page by URL and records the text it served, so a
   published policy, legal or trust-center page can be read and validated like

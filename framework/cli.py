@@ -1644,6 +1644,28 @@ def stacks_cmd(
         typer.echo(f"{s['name']:<{width}}  {style.dim(s['id'])}")
 
 
+@app.command("tools")
+def tools_cmd(json_out: bool = typer.Option(False, "--json", help="Emit JSON")):
+    """Say which tools in the Paramify workspace have fetchers. Read-only; needs an API token."""
+    root = api.find_repo_root()
+    categories = api.catalog(root)["categories"]
+    try:
+        out = api.find_tools(root, categories=categories)
+    except RuntimeError as e:
+        _fail(None, str(e), json_out)
+    if json_out:
+        typer.echo(json.dumps({"ok": True, **out}, indent=2))
+        return
+    shown = [(c.get("display_name") or c["name"], out["found"][c["name"]]) for c in categories if c["name"] in out["found"]]
+    width = max((len(name) for name, _ in shown), default=0)
+    for name, components in shown:
+        typer.echo(f"{name:<{width}}  {style.dim(', '.join(components))}")
+    if not shown:
+        typer.echo("No component in this workspace matches a tool with fetchers.")
+    if out["unmatched"]:
+        typer.echo(f"No fetchers yet: {', '.join(out['unmatched'])}")
+
+
 _SCRIPT_LABELS = {"in_sync": "ok", "update": "update", "create": "create", "drift": "drift", "error": "error"}
 
 

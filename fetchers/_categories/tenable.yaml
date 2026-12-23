@@ -1,4 +1,5 @@
 display_name: Tenable
+known_as: [Tenable, Nessus]
 description: >
   Tenable vulnerability management platform. Exports scan results from Tenable VM
   (FedRAMP or commercial) using the authenticated scan export API

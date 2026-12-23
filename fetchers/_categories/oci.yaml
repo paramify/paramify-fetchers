@@ -1,4 +1,5 @@
 display_name: Oracle Cloud
+known_as: [Oracle Cloud, OCI]
 description: >
   Oracle Cloud Infrastructure evidence fetchers (python, the official `oci` SDK).
   Each fetcher resolves one tenancy, walks the compartment tree beneath a chosen

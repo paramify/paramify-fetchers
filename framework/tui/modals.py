@@ -79,7 +79,7 @@ class FormModal(ButtonRowNav, ModalScreen[dict]):
                     any_fields = True
                     # One section: the title already says what it is (secrets keep theirs: it says
                     # the fields take env var names).
-                    if gname != "values" and (len(shown) > 1 or gname == "secrets"):
+                    if gname not in ("value", "values") and (len(shown) > 1 or gname == "secrets"):
                         yield Label(self.GROUP_LABELS.get(gname, gname), classes="group-label")
                     for spec in fields:
                         yield FieldRow(spec, group=gname)

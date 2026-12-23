@@ -16,6 +16,7 @@ import getpass
 import os
 import sys
 from typing import Mapping, Optional, Tuple
+from urllib.parse import urlparse
 
 DEFAULT_BASE_URL = "https://app.paramify.com/api/v0"
 
@@ -30,6 +31,12 @@ UPLOAD_TOKEN_ENV = "PARAMIFY_UPLOAD_API_TOKEN"
 READ_TOKEN_ENV = "PARAMIFY_API_TOKEN"
 
 BASE_URL_ENV = "PARAMIFY_API_BASE_URL"
+
+
+def api_address(typed: str) -> str:
+    """The API's base URL from what a person types: the address they sign in at has no path, the API's does."""
+    typed = typed.strip().rstrip("/")
+    return typed + "/api/v0" if typed and not urlparse(typed).path else typed
 
 
 def resolve_upload_token(

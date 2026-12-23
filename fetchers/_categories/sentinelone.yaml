@@ -1,6 +1,7 @@
 # SentinelOne fetchers are python (requests) against the SentinelOne management
 # API. One API token and management URL per tenant; no ambient identity.
 display_name: SentinelOne
+known_as: [SentinelOne, Sentinel One]
 description: >-
   SentinelOne endpoint protection. Agent inventory and health, sites and
   groups, XDR asset inventory, protection and upgrade policies, cloud detection

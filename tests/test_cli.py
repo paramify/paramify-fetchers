@@ -391,6 +391,7 @@ API_TO_CLI = {
     "tool_views": "<implicit: the manifest by tool; manifest show and validate give the same facts>",
     "value_sources": "<implicit: where each variable's value is; env and doctor report it>",
     "save_secret": "env",  # --set
+    "find_tools": "tools",
     "sync_env": "env",  # --write
     "remove_entry": "manifest remove",
     "add_target": "manifest add-target",

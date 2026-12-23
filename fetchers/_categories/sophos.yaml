@@ -1,4 +1,5 @@
 display_name: Sophos Central
+known_as: [Sophos]
 description: >-
   Sophos Central endpoint protection. Per-endpoint protection state, check-in
   and agent update status, the scan settings in threat protection policies, and

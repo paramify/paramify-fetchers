@@ -1,4 +1,5 @@
 display_name: Kubernetes
+known_as: [EKS, Elastic Kubernetes Service]
 description: >
   Kubernetes / EKS evidence fetchers (bash, aws CLI + kubectl). Each fetcher
   reaches EKS through the standard AWS credential chain and `aws eks

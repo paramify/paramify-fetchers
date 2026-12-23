@@ -52,7 +52,14 @@ from packaging.requirements import Requirement
 from packaging.specifiers import SpecifierSet
 from packaging.utils import canonicalize_name
 
-from framework import envgen, patterns, tool_setup, upload_config, yaml_io
+from framework import (
+    envgen,
+    patterns,
+    tool_setup,
+    upload_config,
+    workspace_tools,
+    yaml_io,
+)
 from framework import samples as _samples
 from framework.clock import utc_now
 from framework.code_stamp import CodeStamp
@@ -329,6 +336,8 @@ def catalog(root: Path) -> dict:
             "name": name,
             "description": spec.description if spec else None,
             "display_name": spec.display_name if spec else None,
+            "known_as": list(spec.known_as) if spec else [],
+            "not_known_as": list(spec.not_known_as) if spec else [],
             "platform": platform_block,
             "fetchers": [
                 _fetcher_descriptor(f, platform_for(f, platforms))
@@ -3862,6 +3871,20 @@ def set_close_cycle(m: dict, use: str, close_cycle: str, entry_key: Optional[str
 # --------------------------------------------------------------------------- #
 
 _CAPABILITIES_PATH = "/solution-capabilities"
+
+
+def find_tools(root: Path, base_url: Optional[str] = None, categories: Optional[List[dict]] = None) -> dict:
+    """Which of the workspace's tools have fetchers, from its components (GET /elements). Read-only.
+
+    Returns {"workspace", "found": {category: [component names]}, "unmatched": [component names]}.
+    Raises RuntimeError with a message for people when the workspace can't be read.
+    """
+    refresh_env(root)
+    payload = _workspace_get("/elements", base_url=base_url)
+    names = workspace_tools.component_names(payload)
+    out = workspace_tools.match(names, categories if categories is not None else catalog(root)["categories"])
+    return {"workspace": paramify_settings(base_url=base_url, read=True).base_url,
+            "found": out.found, "unmatched": out.unmatched}
 _EVIDENCE_SETS_PATH = "/evidence"
 _ARTIFACT_DOWNLOAD_TIMEOUT = 120
 # A pulled artifact is real tenant evidence. 200 MB is well past any enveloped

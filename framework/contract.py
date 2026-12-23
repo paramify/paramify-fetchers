@@ -423,6 +423,10 @@ class PlatformSpec:
     #: uploaders put on every resource of this category. Declared, not derived —
     #: no rule turns `aws` into `AWS`. None means the category gets no service tag.
     display_name: Optional[str] = None
+    #: The names the tool goes by in a client's workspace, and names that only look
+    #: like it (framework.workspace_tools). Defaults to display_name.
+    known_as: List[str] = field(default_factory=list)
+    not_known_as: List[str] = field(default_factory=list)
 
 
 @dataclass

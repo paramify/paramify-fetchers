@@ -1,4 +1,5 @@
 display_name: ServiceNow
+known_as: [ServiceNow, SNOW]
 description: >
   ServiceNow platform evidence. Customer service cases, ITSM change records,
   incident after action reports, CMDB group summaries, and the files

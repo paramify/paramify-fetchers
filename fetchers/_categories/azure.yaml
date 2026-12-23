@@ -1,4 +1,6 @@
 display_name: Azure
+known_as: [Azure, Entra, Microsoft Defender for Cloud]
+not_known_as: [Azure DevOps]
 description: >
   Azure evidence fetchers (python, official azure-mgmt-* SDKs). Each fetcher
   authenticates with azure-identity's DefaultAzureCredential — there is no

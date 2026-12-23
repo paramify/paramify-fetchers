@@ -1,4 +1,5 @@
 display_name: AWS
+known_as: [AWS, Amazon, CloudTrail, CloudWatch, GuardDuty, EC2, S3, Route 53]
 description: >
   AWS evidence and scan-report fetchers (bash/Python, AWS CLI + jq). Each fetcher authenticates with
   the standard AWS credential chain. A manifest target may scope a run to a

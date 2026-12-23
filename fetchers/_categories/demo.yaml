@@ -2,4 +2,5 @@
 # evidence, so you can exercise the whole run → envelope pipeline with no cloud
 # account. Not real evidence; safe to delete.
 display_name: Demo
+known_as: []
 description: Synthetic evidence for trying the pipeline with no credentials.

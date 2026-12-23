@@ -298,6 +298,7 @@ ModalScreen {
 }
 
 #modal-subtitle {
+    width: 100%;
     color: $text-muted;
     padding-bottom: 1;
 }
@@ -311,9 +312,10 @@ ModalScreen {
     margin-bottom: 1;
 }
 
+/* A share of the screen, so the buttons below it stay on the card in a small terminal. */
 #modal-body {
     height: auto;
-    max-height: 24;
+    max-height: 45vh;
     padding: 1 0;
 }
 
@@ -450,4 +452,6 @@ SetupPage { height: 1fr; padding: 1 1 0 1; }
 #setup-help { height: 3; padding: 0 1; border-top: solid $panel; color: $text-muted; }
 SetupPage.short { padding: 0; }
 SetupPage.short #setup-help { height: 2; }
+#tools-status { height: auto; max-height: 2; }
+#tools-unmatched { height: 1; }
 #tools-list { height: 1fr; margin-top: 1; border: none; background: transparent; }
