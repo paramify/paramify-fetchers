@@ -98,7 +98,8 @@ an approved batch, so the set must be ready first.
    **Unique ID** (`unique_asset_identifier`) and a **Parent component** are
    required. Each record's `asset_type` gives the parent component.
 3. Attach the pipeline to **the fetcher's evidence set**, not a new one. On the
-   set's **Pipelines** tab, click **Manage Selection**.
+   set's **Pipelines** tab, click **Manage Selection**. If each target has its own
+   set, `paramify preset` lists them. Attach the same pipeline to each one.
 4. Leave the set's approval automatic. A validator on the set does not stop the
    upload. The batch approves on submit unless the entry waits for validators.
 

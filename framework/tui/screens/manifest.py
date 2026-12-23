@@ -284,7 +284,7 @@ class ManifestPanel(ButtonRowNav, Vertical):
                 f"{cset}/{ctot}" if ctot else "—",
                 str(ntargets) if fanout else "—",
                 status,
-                render.destination_cell(d, self._config_view.get(ekey)) if d else "—",
+                render.destination_cell(d, self._config_view.get(ekey), e.get("targets")) if d else "—",
                 key=ekey,
             )
             row_keys.append(ekey)

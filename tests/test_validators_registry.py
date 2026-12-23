@@ -125,6 +125,14 @@ def test_a_validator_on_a_pipeline_set_is_a_conflict():
     assert "k" in msg and "EVD-X-INVENTORY" in msg and "not associated" in msg
 
 
+def test_a_per_target_inventory_names_its_pipeline_sets_in_the_manifest():
+    fetchers = discover_fetchers(REPO_ROOT)
+    m = {"run": {"fetchers": [{"use": "splunk_inventory", "targets": [{"name": "servers"}]}]}}
+    v = Validator(key="k", name="K", type="AUTOMATED", statement="s", evidence_sets=["EVD-SPLUNK-INVENTORY-SERVERS"])
+    assert pipeline_conflicts([v], fetchers) == []
+    assert len(pipeline_conflicts([v], fetchers, m)) == 1
+
+
 def test_manifest_scope_leaves_out_pipeline_sets():
     fetchers = {"x_inventory": fake_inventory_fetcher("EVD-X-INVENTORY")}
     assert "EVD-X-INVENTORY" not in manifest_reference_ids(manifest_using("x_inventory"), fetchers)

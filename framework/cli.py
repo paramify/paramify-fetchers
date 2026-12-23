@@ -2871,9 +2871,14 @@ def assessments_select(
              "cycle). never: process only; close in Paramify or with `paramify "
              "issues close`. Omit to be asked.",
     ),
+    target: Optional[str] = typer.Option(
+        None, "--target", "-t",
+        help="One target of the fetcher, by its name (or any value only it has), to give it "
+             "its own assessment. Omit to set the assessment every other target uses.",
+    ),
     json_out: bool = typer.Option(False, "--json", help="Emit JSON"),
 ):
-    """Point issue-report fetchers at a Paramify assessment."""
+    """Point issue-report fetchers, or one target of a fetcher, at a Paramify assessment."""
     if close_cycle is not None and close_cycle not in CLOSE_CYCLE_VALUES:
         _fail(None, f"--close-cycle must be {' or '.join(CLOSE_CYCLE_VALUES)}", json_out)
     root = api.find_repo_root()
@@ -2909,6 +2914,15 @@ def assessments_select(
     unknown = [u for u in uses if u not in discovered["fetchers"]]
     if unknown:
         _fail(path, f"unknown fetcher(s): {', '.join(unknown)}", json_out)
+
+    chosen_target: dict = {}
+    if target is not None:
+        if len(uses) != 1:
+            _fail(path, f"--target needs one fetcher; name it (one of: {', '.join(uses)})", json_out)
+        try:
+            chosen_target = api.find_target(m, uses[0], target)
+        except (LookupError, ValueError) as e:
+            _fail(path, str(e), json_out)
 
     # Filter the list by what these fetchers can actually feed, so a CSPM report
     # is never offered a vulnerability assessment. Mixed kinds in one invocation
@@ -2963,7 +2977,7 @@ def assessments_select(
         u for u in uses
         if not next((d["value"] for d in view.get(u, []) if d["name"] == CLOSE_CYCLE_FIELD), None)
     ]
-    if close_cycle is None and unset and _can_prompt(json_out):
+    if close_cycle is None and unset and not chosen_target.get(CLOSE_CYCLE_FIELD) and _can_prompt(json_out):
         typer.echo(
             "\nHow is this assessment's cycle closed?\n"
             "  1. after_run  one report per cycle: close after each complete run\n"
@@ -2977,11 +2991,11 @@ def assessments_select(
         close_cycle = CLOSE_CYCLE_VALUES[pick - 1]
 
     for use in uses:
-        api.set_assessment(m, use, chosen, close_cycle)
+        api.set_assessment(m, use, chosen, close_cycle, target)
         if not json_out:
             policy = f"  close_cycle={close_cycle}" if close_cycle else ""
             typer.echo(
-                f"  + {use}  ->  {api.assessment_display_name(chosen)} ({chosen['id']}){policy}"
+                f"  + {use}{f' [{target}]' if target else ''}  ->  {api.assessment_display_name(chosen)} ({chosen['id']}){policy}"
             )
     _save_and_report(m, path, root, json_out, verb="Updated")
 

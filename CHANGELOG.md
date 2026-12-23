@@ -12,6 +12,16 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **Data from Splunk: `splunk_inventory`, `splunk_vulnerability_report` and `splunk_search`.** Each target is one SPL
+  query (an index, a lookup table or a saved search) with its own destination: its own evidence set, or its own
+  vulnerability pipeline. A target delivers every row or none. It fails when Splunk shows that rows are missing, which
+  includes a `sort` that keeps 10,000 rows, a truncated subsearch and an index the token cannot search. They need only
+  the `search` capability. See [Pulling data from Splunk](docs/splunk_data_guide.md).
+- **Per-target destinations for pipeline fetchers.** An inventory fetcher can give each target its own evidence set. A
+  target of an issue-report fetcher can set its own `assessment_id`, `assessment_name` and `close_cycle`, over the
+  entry's. `paramify assessments select --target <name>` writes them. A target that fails keeps only its own assessment
+  open. An `assessment_id` or `close_cycle` override in the uploader config does not replace a value that a target set.
+- **`paramify preset`** lists the evidence set of each target for an inventory with one set per target.
 - **`github_pull_request_checks` 0.4.0: change records on merged pull requests.** With `include_change_records`, each
   merged pull request reports which `change_record_sections` it filled in (an unchanged template prompt reads as not
   filled, and text under a subheading counts toward its section) and the work items it links, closing or not: GitHub
