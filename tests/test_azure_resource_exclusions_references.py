@@ -566,7 +566,6 @@ class _Refusing(_Alerts):
 
 def run_fa(monkeypatch, tmp_path, patterns, client=None):
     client = client or _Alerts()
-    monkeypatch.setattr(azure_rest, "REPO_ROOT", tmp_path / "repo")
     monkeypatch.setattr(azure_rest, "resolve_subscription",
                         lambda c: {"subscription_id": "s1", "subscription_source": "env"})
     monkeypatch.setattr(azure_rest, "pinned_credential", lambda sub: object())

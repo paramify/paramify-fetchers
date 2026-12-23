@@ -1,0 +1,25 @@
+validator: azure_bastion_every_vm_has_bastion_path
+cases:
+  - name: compliant
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"virtual_machines_without_bastion_path": 0, "virtual_machines": 0, "items": []}, "summary": {"collection_complete": true, "virtual_machines_without_bastion_path": 0, "virtual_machines": 3, "scope_notes": {"source": "resource_graph", "pages": 1}}}}'
+
+  - name: compliant_keys_reordered
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"virtual_machines": 0, "virtual_machines_without_bastion_path": 0, "items": []}, "summary": {"scope_notes": {"source": "resource_graph", "pages": 1}, "virtual_machines": 3, "virtual_machines_without_bastion_path": 0, "collection_complete": true}}}'
+
+  - name: violation
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"virtual_machines_without_bastion_path": 0, "virtual_machines": 0, "items": []}, "summary": {"collection_complete": true, "virtual_machines_without_bastion_path": 1, "virtual_machines": 3, "scope_notes": {"source": "resource_graph", "pages": 1}}}}'
+
+  - name: none_in_scope
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"virtual_machines_without_bastion_path": 0, "virtual_machines": 0, "items": []}, "summary": {"collection_complete": true, "virtual_machines_without_bastion_path": 0, "virtual_machines": 0, "scope_notes": {"source": "resource_graph", "pages": 1}}}}'
+
+  - name: count_unread
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"virtual_machines_without_bastion_path": null, "virtual_machines": 0, "items": []}, "summary": {"collection_complete": true, "virtual_machines_without_bastion_path": null, "virtual_machines": 3, "scope_notes": {"source": "resource_graph", "pages": 1}}}}'
+
+  - name: key_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"virtual_machines": 0, "items": []}, "summary": {"collection_complete": true, "virtual_machines_without_bastion_path_v2": 0, "virtual_machines": 3, "scope_notes": {"source": "resource_graph", "pages": 1}}}}'

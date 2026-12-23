@@ -68,6 +68,9 @@ git merge refs/tags/paramify/v0.5.1-beta
 ```
 </details>
 
+Then [stamp the code](envelope_guide.md#stamp-your-runs-with-the-code-that-ran)
+again, so your evidence names the new release.
+
 ## 4. Keep your work on your own `main`
 
 Build on `feat/*` branches and merge them into your `main` by pull request. Your

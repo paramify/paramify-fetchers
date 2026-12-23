@@ -40,10 +40,10 @@ _ROLES="$(mktemp -t aws_eks_least_privilege_roles.XXXXXX)"
 _PAGE="$(mktemp -t aws_eks_least_privilege_page.XXXXXX)"
 _MATCHES="$(mktemp -t aws_eks_least_privilege_matches.XXXXXX)"
 _ROLE_POLICIES="$(mktemp -t aws_eks_least_privilege_role_policies.XXXXXX)"
-trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_ISSUERS" "$_POD_ROLES" "$_POD_UNREAD" "$_PROVIDERS" "$_ROLES" "$_PAGE" "$_MATCHES" "$_ROLE_POLICIES"' EXIT
-
-log_info() { printf '%s INFO aws_eks_least_privilege %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-log_error() { printf '%s ERROR aws_eks_least_privilege %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
+_CLUSTER_NAMES="$(mktemp -t aws_eks_least_privilege_cluster_names.XXXXXX)"
+_ASSOCIATION_IDS="$(mktemp -t aws_eks_least_privilege_association_ids.XXXXXX)"
+_ROLE_NAMES="$(mktemp -t aws_eks_least_privilege_role_names.XXXXXX)"
+trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_ISSUERS" "$_POD_ROLES" "$_POD_UNREAD" "$_PROVIDERS" "$_ROLES" "$_PAGE" "$_MATCHES" "$_ROLE_POLICIES" "$_CLUSTER_NAMES" "$_ASSOCIATION_IDS" "$_ROLE_NAMES"' EXIT
 
 CALLER_IDENTITY=$(aws sts get-caller-identity --output json 2>/dev/null)
 if [ $? -ne 0 ]; then
@@ -71,6 +71,7 @@ else
     total_pod_identities=0
     pod_list_failed=false
 
+    echo "$clusters" | jq -r '.[]' > "$_CLUSTER_NAMES"
     while read -r cluster_name; do
         total_clusters=$((total_clusters + 1))
 
@@ -94,6 +95,7 @@ else
             pod_list_failed=true
         else
             # The list does not return the role, so read each association.
+            printf '%s' "$pod_identities" | jq -r '.associations[]?.associationId // empty' > "$_ASSOCIATION_IDS"
             while read -r association_id; do
                 [ -n "$association_id" ] || continue
                 association=$(aws eks describe-pod-identity-association --cluster-name "$cluster_name" \
@@ -108,7 +110,7 @@ else
                         '.association | {cluster: $c, associationId, namespace, serviceAccount,
                          roleArn: (.roleArn // null), targetRoleArn: (.targetRoleArn // null)}' >> "$_POD_ROLES"
                 fi
-            done < <(printf '%s' "$pod_identities" | jq -r '.associations[]?.associationId // empty')
+            done < "$_ASSOCIATION_IDS"
         fi
 
         addons=$(aws eks list-addons --cluster-name "$cluster_name" --output json 2>/dev/null)
@@ -133,7 +135,7 @@ else
 
         jq --argjson cluster "$cluster_data" '.results += [$cluster]' "$OUTPUT_JSON" > "$_FETCHER_TMP_JSON" && mv "$_FETCHER_TMP_JSON" "$OUTPUT_JSON"
 
-    done < <(echo "$clusters" | jq -r '.[]')
+    done < "$_CLUSTER_NAMES"
 
     # pod_identities is null when the association list of a cluster could not be read.
     jq --arg total "$total_clusters" --arg logging "$logging_enabled" --arg identities "$total_pod_identities" \
@@ -242,6 +244,9 @@ else
         # Policy names and ARNs only, never the policy documents. Read for each IRSA role
         # and for each pod-identity role in this account (the source role; a role in
         # another account cannot be read from here).
+        { jq -r '.roleName' "$_MATCHES"
+          jq -r --arg acct "$ACCOUNT_ID" '.roleArn | strings | select(split(":")[4] == $acct) | split("/") | last' "$_POD_ROLES"
+        } | sort -u > "$_ROLE_NAMES"
         while read -r role_name; do
             [ -n "$role_name" ] || continue
             attached=$(aws iam list-attached-role-policies --role-name "$role_name" --output json 2>/dev/null)
@@ -260,9 +265,7 @@ else
             fi
             jq -cn --arg n "$role_name" --argjson a "$attached" --argjson i "$inline" \
                 '{roleName: $n, attachedPolicyArns: $a, inlinePolicyNames: $i}' >> "$_ROLE_POLICIES"
-        done < <({ jq -r '.roleName' "$_MATCHES"
-                   jq -r --arg acct "$ACCOUNT_ID" '.roleArn | strings | select(split(":")[4] == $acct) | split("/") | last' "$_POD_ROLES"
-                 } | sort -u)
+        done < "$_ROLE_NAMES"
     fi
 
     # Append the workload identity fields to each cluster, and their counts to the summary.

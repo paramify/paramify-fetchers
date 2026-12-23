@@ -25,9 +25,6 @@ _FETCHER_TMP_JSON="$(mktemp -t aws_guard_duty.XXXXXX.json)"
 _FAILURE_LOG="$(mktemp -t aws_guard_duty_fail.XXXXXX)"
 trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG"' EXIT
 
-log_info() { printf '%s INFO aws_guard_duty %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-log_error() { printf '%s ERROR aws_guard_duty %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-
 CALLER_IDENTITY=$(aws sts get-caller-identity --output json 2>/dev/null)
 if [ $? -ne 0 ]; then
     echo "aws sts get-caller-identity failed" >> "$_FAILURE_LOG"
@@ -70,7 +67,9 @@ fi
 # $_DETECTOR_DIR for the summary loop below, which used to call get-detector a
 # second time for the same detector.
 _DETECTOR_DIR="$(mktemp -d -t aws_guard_duty_detectors.XXXXXX)"
-trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG"; rm -rf "$_DETECTOR_DIR"' EXIT
+_DETECTOR_IDS="$(mktemp -t aws_guard_duty_detector_ids.XXXXXX)"
+_DATA_SOURCES_JSON="$(mktemp -t aws_guard_duty_data_sources.XXXXXX.json)"
+trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_DETECTOR_IDS" "$_DATA_SOURCES_JSON"; rm -rf "$_DETECTOR_DIR"' EXIT
 if [ "$(echo "$detectors" | jq 'length')" -gt 0 ]; then
     echo "$detectors" | jq -r '.[]' | while read -r detector_id; do
         detector_details=$(aws guardduty get-detector --detector-id "$detector_id" --output json 2>/dev/null)
@@ -98,6 +97,7 @@ detector_count=0
 all_enabled=true
 overall_data_sources=""
 
+echo "$detectors" | jq -r '.[]' > "$_DETECTOR_IDS"
 while read -r detector_id; do
     [ -z "$detector_id" ] && continue
 
@@ -145,18 +145,20 @@ while read -r detector_id; do
 
     # Add detector summary to summary_json
     summary_json=$(echo "$summary_json" | jq --arg id "$detector_id" --argjson detsum "$detector_summary" '.detectors[$id] = $detsum')
-done < <(echo "$detectors" | jq -r '.[]')
+done < "$_DETECTOR_IDS"
 
 # Count the number of detectors in summary_json for summary output
 summary_detector_count=$(echo "$summary_json" | jq '.detectors | length')
 
 # Create overall summary JSON and combine with detector summaries
 if [ -n "$overall_data_sources" ]; then
-    # Use process substitution rather than a scratch file in $OUTPUT_DIR — a file
-    # there would leak into the run dir (and get enveloped/uploaded) on a mid-run failure.
+    # Use a temp file, not a scratch file in $OUTPUT_DIR — a file there would leak
+    # into the run dir (and get enveloped/uploaded) on a mid-run failure. Not process
+    # substitution either: it needs /dev/fd, and a runner such as AWS Lambda has none.
+    echo "$overall_data_sources" > "$_DATA_SOURCES_JSON"
     summary_json=$(echo "$summary_json" | jq --arg count "$summary_detector_count" \
         --arg health "$(if [ "$all_enabled" = true ]; then echo "HEALTHY"; else echo "REQUIRES_ATTENTION"; fi)" \
-        --slurpfile sources <(echo "$overall_data_sources") \
+        --slurpfile sources "$_DATA_SOURCES_JSON" \
         '{
             detector_count: $count,
             health_status: $health,

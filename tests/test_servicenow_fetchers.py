@@ -303,6 +303,83 @@ def test_fetcher_runs_end_to_end(name, harness, monkeypatch):
     assert out["result"]["evidence"] == [{"number": "X1"}]
 
 
+# ---------- servicenow_cases: a list that may be cut off ----------
+
+SHAPES = {
+    "result.evidence": lambda rows: {"result": {"status": "success", "evidence": rows}},
+    "result.cases": lambda rows: {"result": {"warnings": [], "cases": rows}},
+    "result": lambda rows: {"result": rows},
+    "body": lambda rows: rows,
+}
+
+
+@pytest.fixture
+def cases(harness, monkeypatch):
+    endpoint = load("cases").ENDPOINT
+    monkeypatch.setenv(endpoint.url_env, URL)
+    monkeypatch.delenv(endpoint.since_env, raising=False)
+    return lambda body: harness([FakeResponse(200, body)], endpoint=endpoint)
+
+
+@pytest.mark.parametrize("shape", SHAPES)
+@pytest.mark.parametrize("count", [0, 99])
+def test_cases_below_the_limit_are_written_unchanged(cases, shape, count):
+    body = SHAPES[shape]([{"number": f"CS{i}"} for i in range(count)])
+    code, out, calls, status, _ = cases(body)
+    assert (code, out, status) == (0, body, None)
+    assert calls == [{"url": URL, "params": {"limit": 100}}]
+
+
+@pytest.mark.parametrize("shape", SHAPES)
+@pytest.mark.parametrize("count", [100, 101, 250])
+def test_cases_at_or_over_the_limit_fail_the_run(cases, shape, count):
+    code, out, calls, status, _ = cases(SHAPES[shape]([{"number": f"CS{i}"} for i in range(count)]))
+    assert (code, out, len(calls)) == (1, None, 1)
+    assert status["code"] == "partial_failure"
+    assert f"returned {count} cases" in status["error"]
+    assert "may be cut off" in status["error"]
+    assert "SERVICENOW_CASES_LAST_RUN" in status["error"]
+
+
+def test_a_long_list_inside_one_case_does_not_count(cases):
+    code, *_ = cases({"result": {"evidence": [{"number": "CS1", "comments": ["x"] * 150}]}})
+    assert code == 0
+
+
+@pytest.mark.parametrize("body", [{"result": {"status": "success"}}, {}, None, "none"])
+def test_cases_response_without_a_list_is_a_failure(cases, monkeypatch, body):
+    monkeypatch.setattr(FakeResponse, "json", lambda self: self._body)
+    code, out, _, status, _ = cases(body)
+    assert (code, out) == (1, None)
+    assert status["code"] == "bad_config"
+    assert "no list of cases" in status["error"]
+
+
+@pytest.mark.parametrize("name", ["changes", "cmdb_summary", "change_attachments"])
+def test_other_fetchers_set_no_record_limit(name):
+    endpoint = load(name).ENDPOINT
+    assert endpoint.fail_at is None and endpoint.fixed_params == ()
+
+
+@pytest.mark.parametrize("name", ["changes", "cmdb_summary"])
+@pytest.mark.parametrize("body", [
+    {"result": {"status": "success", "evidence": [{"n": i} for i in range(250)]}},
+    {"result": {"status": "success"}},
+])
+def test_other_fetchers_write_any_number_of_records(name, body, harness, monkeypatch):
+    endpoint = load(name).ENDPOINT
+    monkeypatch.setenv(endpoint.url_env, URL)
+    code, out, calls, status, _ = harness([FakeResponse(200, body)], endpoint=endpoint)
+    assert (code, out, status) == (0, body, None)
+    assert calls[0]["params"] == {}
+
+
+@pytest.mark.parametrize("extra", [{"fail_at": 0}, {"fail_at": 5, "paging": LimitOffset(limit=2), "records_path": ("r",)}])
+def test_endpoint_rejects_a_fail_at_that_cannot_work(extra):
+    with pytest.raises(ValueError):
+        Endpoint(label="x", output="x.json", url_env="X", **extra)
+
+
 # ---------- servicenow_scripted_rest: one target per endpoint ----------
 
 GENERIC_ENV = ("SERVICENOW_TARGET_NAME", "SERVICENOW_API_URL", "SERVICENOW_LAST_RUN",
@@ -346,6 +423,12 @@ def test_generic_writes_one_file_named_for_the_target(generic):
     assert list(files) == ["servicenow_scripted_rest_priority_cases.json"]
     assert files["servicenow_scripted_rest_priority_cases.json"]["result"]["evidence"] == [{"number": "CS1"}]
     assert calls == [{"url": URL, "params": {}}]
+
+
+def test_generic_writes_any_number_of_records(generic):
+    code, files, _, status = generic([ok([{"n": i} for i in range(250)])], NAMED)
+    assert code == 0 and status is None
+    assert len(files["servicenow_scripted_rest_cases.json"]["result"]["evidence"]) == 250
 
 
 def test_generic_sends_the_watermark(generic):

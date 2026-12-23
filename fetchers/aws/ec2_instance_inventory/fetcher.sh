@@ -21,9 +21,6 @@ _FETCHER_TMP_JSON="$(mktemp -t aws_ec2_instance_inventory.XXXXXX.json)"
 _FAILURE_LOG="$(mktemp -t aws_ec2_instance_inventory_fail.XXXXXX)"
 trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG"' EXIT
 
-log_info()  { printf '%s INFO  aws_ec2_instance_inventory %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-log_error() { printf '%s ERROR aws_ec2_instance_inventory %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-
 CALLER_IDENTITY=$(aws sts get-caller-identity --output json 2>/dev/null)
 if [ $? -ne 0 ]; then
     echo "aws sts get-caller-identity failed" >> "$_FAILURE_LOG"
@@ -62,13 +59,15 @@ stopped_count=$(echo "$instances_flat" | jq '[.[] | select(.State == "stopped")]
 _INSTANCES_JSON="$(mktemp -t aws_ec2_instances.XXXXXX.json)"
 _IMAGES_JSON="$(mktemp -t aws_ec2_images.XXXXXX.json)"
 _UNREAD_IMAGE_IDS="$(mktemp -t aws_ec2_unread_images.XXXXXX)"
-trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_INSTANCES_JSON" "$_IMAGES_JSON" "$_UNREAD_IMAGE_IDS"' EXIT
+_IMAGE_ID_BATCHES="$(mktemp -t aws_ec2_instance_inventory_image_id_batches.XXXXXX)"
+trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_INSTANCES_JSON" "$_IMAGES_JSON" "$_UNREAD_IMAGE_IDS" "$_IMAGE_ID_BATCHES"' EXIT
 printf '%s' "$instances_flat" > "$_INSTANCES_JSON"
 
 # Read each distinct AMI, 100 in a call. The IDs go in a filter, not --image-ids:
 # one ID that no longer exists fails an --image-ids call with
 # InvalidAMIID.NotFound, but is only absent from the answer to a filter. Without
 # the two --include flags, a deprecated or disabled AMI is absent too.
+jq -r '[.[].ImageId | values] | unique | range(0; length; 100) as $i | .[$i:$i + 100] | join(",")' "$_INSTANCES_JSON" > "$_IMAGE_ID_BATCHES"
 while read -r batch; do
     [ -z "$batch" ] && continue
     images=$(aws ec2 describe-images --include-deprecated --include-disabled \
@@ -82,7 +81,7 @@ while read -r batch; do
         continue
     fi
     printf '%s\n' "$images" >> "$_IMAGES_JSON"
-done < <(jq -r '[.[].ImageId | values] | unique | range(0; length; 100) as $i | .[$i:$i + 100] | join(",")' "$_INSTANCES_JSON")
+done < "$_IMAGE_ID_BATCHES"
 
 # ImageStatus tells an AMI that AWS did not return (not_found) from one whose
 # read failed (read_failed). Both have null details.

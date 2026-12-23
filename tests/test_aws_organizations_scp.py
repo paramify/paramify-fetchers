@@ -21,9 +21,9 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FETCHER = REPO_ROOT / "fetchers" / "aws" / "organizations_scp" / "fetcher.sh"
 
-pytestmark = pytest.mark.skipif(
+pytestmark = [pytest.mark.shell_only, pytest.mark.skipif(
     not (shutil.which("bash") and shutil.which("jq")), reason="requires bash and jq"
-)
+)]
 
 # Keyed on "service operation" plus the id argument when there is one, so the
 # per-policy and per-level calls can each answer differently. A string value is

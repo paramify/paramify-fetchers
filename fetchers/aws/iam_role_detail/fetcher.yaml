@@ -1,5 +1,5 @@
 name: aws_iam_role_detail
-version: 0.1.0
+version: 0.1.1
 description: Shows one named IAM role's creation date, last activity, ARN, maximum session duration, trust policy, attached and inline permissions, permissions boundary, and tags.
 category: aws
 

@@ -215,10 +215,10 @@ def test_key_vault_key_rotation_children_leave_with_their_vault(monkeypatch, tmp
     assert [k["name"] for k in results["key_vaults"][0]["keys"]] == ["k1", "dp-only"]
     assert _entries(evidence) == [
         ("app_service_certificate", "app-out", "rg:rg-out", f"{OUT_RG}/providers/Microsoft.Web/certificates/app-out"),
-        # A certificate, or a key with no ARM id, is matched by its vault's id.
+        # Certificates use the vault ID. Data-plane keys use the derived ARM child ID.
         ("certificate", "web", "location:regioneast", east_id),
         ("certificate", "web", "rg:rg-out", out_id),
-        ("key", "dp-only", "rg:rg-out", out_id),
+        ("key", "dp-only", "rg:rg-out", f"{out_id}/keys/dp-only"),
         ("key", "k1", "location:regioneast", f"{east_id}/keys/k1"),
         ("key", "k1", "rg:rg-out", f"{out_id}/keys/k1"),
         ("key_vault", "kv-east", "location:regioneast", east_id),
@@ -243,7 +243,8 @@ def test_key_vault_key_rotation_id_pattern_takes_the_vaults_data_plane_children(
     assert code == 0
     assert [v["name"] for v in evidence["results"]["key_vaults"]] == ["kv-out", "kv-east"]
     assert [(kind, name, entry_id) for kind, name, _, entry_id in _entries(evidence)] == [
-        ("certificate", "api", in_id), ("key", "dp-only", in_id), ("key", "k1", f"{in_id}/keys/k1"),
+        ("certificate", "api", in_id), ("key", "dp-only", f"{in_id}/keys/dp-only"),
+        ("key", "k1", f"{in_id}/keys/k1"),
         ("key_vault", "kv-in", in_id), ("secret", "s1", f"{in_id}/secrets/s1")]
 
 

@@ -1,5 +1,5 @@
 name: aws_eks_node_ami_currency
-version: 0.1.0
+version: 0.1.1
 status: beta
 description: Reports each EKS managed node group's AMI release against the latest published release for its AMI type and Kubernetes version, with the days behind.
 category: aws

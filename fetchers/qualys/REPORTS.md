@@ -9,7 +9,9 @@ Two read-only issue-report fetchers for Paramify assessments:
 
 This page covers those two CSV reports. The WAS findings report,
 [`qualys_was_findings`](was_findings/README.md), writes the Search Findings
-API's own JSON and is documented in its README.
+API's own JSON and is documented in its README. So is
+[`qualys_was_findings_csv`](was_findings_csv/README.md), which writes the same
+findings in the layout of the Detections list download.
 
 These fetchers collect existing results. They do not launch scans, change policies,
 manage exceptions, or contact Paramify. Uploading uses the existing
@@ -61,8 +63,8 @@ automatically search for or load `.env` files.
    with `host_ids`, `asset_group_ids`, `include_tags` and `exclude_tags`;
    a host must pass every limit that is set. They are Qualys platform
    settings, so the evidence fetchers apply the same limits. The example sets
-   them to `""` on its `qualys_was_findings` entry, which reads web apps and
-   fails when a host limit is set.
+   them to `""` on its two WAS entries, which read web apps and fail when a
+   host limit is set.
 2. Export the credentials or configure your normal manifest secret provider.
 3. Collect locally:
 

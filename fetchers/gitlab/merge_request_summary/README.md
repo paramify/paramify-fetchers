@@ -40,6 +40,8 @@ Each merge request has these fields:
     contains the text, unless that heading belongs to another configured section. For example, with
     `classification_heading: Impact`, the heading `### Impact and Security Analysis` belongs to the security impact
     analysis and is never read as the classification.
+  - A heading or a `---` rule in a code block (between ```` ``` ```` or `~~~` fences) does not start or end a section.
+    The text keeps the code block as written.
   - `filled_in` is `false` for an empty section or a placeholder: "N/A", "NA", "TBD", "TBA", "TBC", "TODO",
     "None", "?", "-", "x" or "xxx", a date template such as "YYYY-MM-DD", or an ID template such as "KSI-XXX-XXX".
     For the security impact analysis and the emergency justification, "None" is an answer ("no impact"), and

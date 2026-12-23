@@ -18,7 +18,7 @@ organization, each with its own token and API host.
 | `github_dependabot_alerts` | Every Dependabot alert with age, time to fix, CISA KEV membership, and whether the repository is really being scanned | SCR-MON, SVC-EIS |
 | `github_code_scanning_alerts` | Whether each default branch is analysed, by which tools, how recently; every alert | SVC-EIS, MLA-EVC |
 | `github_secret_scanning` | Scanning and push protection per repository, every alert (never the secret), push-protection bypasses | SVC-ASM |
-| `github_org_security_settings` | Two-factor requirement and members without it, member defaults, Actions token rights, security configuration coverage | IAM-APM, IAM-ELP, CNA-EIS |
+| `github_org_security_settings` | Two-factor requirement and members without it, outside collaborators without it, member defaults, Actions token rights, security configuration coverage | IAM-APM, IAM-ELP, CNA-EIS |
 | `github_access_review` | Owners, members, outside collaborators, invitations, teams and their repository grants, repository admins | IAM-ELP, IAM-AAM |
 | `github_non_user_credentials` | Deploy keys, installed apps, fine-grained tokens, Actions secret names and ages when the token can list them, webhook TLS and signing | IAM-SNU, SVC-ASM |
 | `github_repository_inventory` | **Inventory** (`kind: inventory`): one record per repository with visibility, state, security features and custom property values; all or nothing | PIY-GIV |
@@ -66,14 +66,14 @@ a missing grant is reported as e.g. `(needs: administration=read)`.
 |---|---|---|
 | Metadata (repository) | `metadata` | all |
 | Administration (repository) | `administration` | branch_protection (also rule-suite bypasses), pull_request_checks (required checks), dependabot_alerts (security updates), code_scanning_alerts (default setup), secret_scanning (settings), non_user_credentials (deploy keys), actions_security (Actions policy, runners), release_integrity (immutable releases) |
-| Contents (repository) | `contents` | pull_request_checks (commits), dependabot_alerts (dependency graph), actions_security (workflow files), branch_protection (CODEOWNERS errors), image_signing (workflow files) |
+| Contents (repository) | `contents` | pull_request_checks (commits; the pull request template with `include_change_records`), dependabot_alerts (dependency graph), actions_security (workflow files), branch_protection (CODEOWNERS errors), image_signing (workflow files) |
 | Pull requests (repository) | `pull_requests` | pull_request_checks, significant_change_notifications |
 | Actions (repository) | `actions` | deployment_controls (environments, run approvals), workflow_runs, actions_security (OIDC subject, only in repositories with a workflow that uses OIDC), image_signing (runs of the signing workflows; or set `include_runs: false`) |
 | Deployments (repository) | `deployments` | deployment_controls |
 | Attestations (repository) | `attestations` | release_integrity |
 | Repository security advisories (repository) | `repository_advisories` | vulnerability_disclosure. **Without it GitHub lists published advisories only, with no error**: drafts and private reports disappear and nothing says so |
 | Commit statuses (repository) | `statuses` | pull_request_checks |
-| Issues (repository) | `issues` | optional. `pull_request_checks` with `include_linked_issues: true` only. Without it GitHub refuses the whole pull request query, so leave the setting off unless the token has it |
+| Issues (repository) | `issues` | optional. `pull_request_checks` with `include_linked_issues: true` or `include_change_records: true` only. Without it GitHub refuses the whole pull request query, so leave both off unless the token has it |
 | Dependabot alerts (repository) | `vulnerability_alerts` | dependabot_alerts, dependabot_report |
 | Code scanning alerts (repository) | `security_events` | code_scanning_alerts, code_scanning_report |
 | Secret scanning alerts (repository) | `secret_scanning_alerts` | secret_scanning, secret_scanning_report |
@@ -435,6 +435,40 @@ From a workflow's `env` it keeps one thing, a signing key's reference, and
 only when that is a plain key management service address. A web application firewall can refuse an upload that contains text
 such as `../`, `/bin/sh` or `<script`. If an upload fails with a bare 403, look
 for this type of text in the file.
+
+## Change records on merged pull requests
+
+With `include_change_records: true`, `pull_request_checks` reports each merged
+pull request's change record without keeping its description. Set
+`change_record_sections` to the template headings a standalone record must
+fill in. Each section reads `filled`, `empty`, `absent`, or `template` when
+every line is still one of the template's own prompts. Text under a subheading
+counts toward the section it sits in, unless the subheading is itself in
+`change_record_sections`. The template is `pull_request_template.md` (or
+`PULL_REQUEST_TEMPLATE.md`) in `.github/`, the root or `docs/` of the
+repository's default branch. When the repository has none, the same paths are
+read in the organization's `.github` repository, if it is public or internal:
+GitHub does not apply defaults from a private one. `pull_request_template` and
+`pull_request_template_repository` say which file was used. With no template in
+either place, only empty and absent sections are caught. Work items are the issues the pull request closes, GitHub issue
+links and `#numbers` in the description, and Linear issue links. Each GitHub
+reference is looked up once per run: `verified` (an issue, open or closed),
+`broken` (no such issue), or `unverified`, with a reason:
+`repository_not_readable`, `lookup_denied` (for example another
+organization's IP allow list; the run goes on), `lookup_failed` or
+`lookup_limit_reached`. Reaching the limit (`max_work_item_lookups`, 2000 per
+run) fails the run, because the links after it were not checked. Linear links are always `unverified` with
+`linear_not_looked_up`. A Markdown or HTML link is read by its destination, not its
+label, so `[#553](https://github.com/other/repo/pull/553)` is not read as
+`#553` in this repository, and nothing in a code block or inline code is read
+as a link. A pull request link, or a `#number` that turns out
+to be a pull request, is listed under `pull_request_references`: it is not a
+work item and not a broken link. So
+`merged_with_broken_work_item_link` lists links to fix, and
+`merged_with_unverified_work_item_link` lists links that need another way to
+verify. A pull request is traceable when a work item is verified, or when
+every section is filled. Bot-authored pull requests follow the same rule and
+are counted separately.
 
 ## Cost and run time
 
