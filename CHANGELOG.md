@@ -144,6 +144,10 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Changed
 
+- **Splunk README: a step-by-step access guide.** `fetchers/splunk/README.md` now shows how to create the role, user and
+  token in Splunk Web, with screenshots, a test command and links to the Splunk documentation. It corrects the default for
+  token authentication (on in Splunk Enterprise 10.4) and documents the 50,000-row limit on searches.
+  How to build a Splunk fetcher is now in its own guide, `docs/splunk_fetchers_guide.md`.
 - **`azure_key_vault_key_rotation` 0.8.0: keys and secrets of vaults that refuse ARM come from the data plane.**
   When a vault's network rules (a private endpoint with public network access disabled) make ARM answer `ForbiddenByConnection` to
   `keys.list()` or `secrets.list()`, the fetcher lists that vault's keys with `KeyClient.list_properties_of_keys()`
@@ -165,7 +169,17 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
-- **KnowBe4 security awareness 0.1.2, developer-specific training 0.1.2, high-risk training 0.1.2, and module-based summary 0.1.2 finish enrollment collection after a rate-limit response.** The four bash fetchers ran back to back with the API default of 100 rows per page and no retry, so the last one could hit HTTP 429 mid-pagination, keep a partial enrollment list, and fail. They now request 500 rows per page, leave 250 ms between calls (the API allows 4 per second), retry 429 and 5xx, and name the failed endpoint and status. Campaign lists are read with `exclude_percentages=true`, so a tenant with more than 10 campaigns is not truncated to the first 10.
+- **`knowbe4_security_awareness_training`, `knowbe4_developer_specific_training`, `knowbe4_high_risk_training` and
+  `knowbe4_module_based_summary` 0.1.2 pace and retry their API calls.** The four run back to back and had no pacing or
+  retry, so one failed call ended paging early, kept a partial enrollment list and failed the run. They now request 500
+  rows per page, wait 250 ms before each call, retry 408, 429, 5xx and connection failures, and name the failed endpoint
+  and status. Campaign lists are read with `exclude_percentages=true`, because KnowBe4 otherwise returns at most 10
+  campaigns per call. This removes `completion_percentage` from the campaigns listed in `developer_campaigns` and
+  `role_specific_campaigns`; a validator that reads it needs updating.
+- **`okta_least_privilege` 0.3.1 writes the same evidence on every run.** The admins found in the System Log (admin
+  actions, strict admin activity and resource creators) were added in set order. Python seeds string hashing
+  differently in each process, so that order changed from run to run on the same tenant, and so did the event type in
+  `detection_method` for a user seen for two. They are now added sorted by user id, then event type.
 - **`keycloak_users_and_roles` 0.1.1: resolve inactivity for newly created accounts.** An enabled account
   created within the configured window cannot have been inactive for the full window. A successful read
   of a realm with no enabled accounts reports zero inactive accounts. Older accounts still require
