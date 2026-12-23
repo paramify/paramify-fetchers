@@ -28,14 +28,18 @@
         },
         "evidence_set": {
           "type": "object",
-          "description": "Paramify evidence-set identity copied from the fetcher's fetcher.yaml, so the file is self-describing for upload. Present only when the fetcher declares an evidence_set block.",
+          "description": "Paramify evidence-set identity copied from the fetcher's fetcher.yaml, so the file is self-describing for upload. Present only when the fetcher declares an evidence_set block. For a per-target set, reference_id and name are filled from this invocation's target.",
           "required": ["reference_id", "name"],
           "properties": {
             "reference_id": { "type": "string" },
             "name": { "type": "string" },
             "instructions": { "type": "string" },
             "description": { "type": "string" },
-            "frequency": { "type": "string" }
+            "frequency": { "type": "string" },
+            "per_target": {
+              "type": "boolean",
+              "description": "True when the set is the target's own (fetcher.yaml reference_id names target fields). The uploader then ignores a fetcher-wide reference_id or name override, which would put every target in one set."
+            }
           }
         },
         "pipeline": {
@@ -66,7 +70,7 @@
         },
         "config_patterns": {
           "type": "object",
-          "description": "The pattern lists (`type: patterns` config fields, such as resource_exclusions) the fetcher received, keyed by field: each pattern in manifest order, its reason (null when the manifest gives none), and the manifest layer that set the list. Present only when the fetcher received at least one pattern. See docs/config_injection_guide.md.",
+          "description": "The pattern lists (`type: patterns` config fields, such as resource_exclusions) the fetcher received, keyed by field: each pattern in manifest order, its reason (null when the manifest gives none), and where the list was set: a manifest layer, or the environment for a ${env:VAR} reference. Present only when the fetcher received at least one pattern. See docs/config_injection_guide.md.",
           "additionalProperties": {
             "type": "array",
             "minItems": 1,
@@ -79,12 +83,35 @@
                 "reason": { "type": ["string", "null"] },
                 "source": {
                   "type": "string",
-                  "enum": ["entry", "platform", "default"],
-                  "description": "entry: the fetcher's own manifest entry; platform: platforms.<category>.config; default: the field's fetcher.yaml default."
+                  "enum": ["entry", "platform", "default", "env"],
+                  "description": "entry: the fetcher's own manifest entry; platform: platforms.<category>.config; default: the field's fetcher.yaml default; env: the variable a ${env:VAR} reference in the entry or the platform block names, which carries no reasons."
                 }
               }
             }
           }
+        },
+        "config_patterns_unread": {
+          "type": "object",
+          "description": "The pattern lists whose ${env:VAR} reference held no patterns, so the fetcher received each as an empty list, keyed by field: what the variable held. unset: the variable isn't set; empty: it is set to nothing, or only separators; none: it holds the word none, written to mean no patterns on purpose. Present only when at least one such list applies. See docs/config_injection_guide.md.",
+          "additionalProperties": { "type": "string", "enum": ["unset", "empty", "none"] }
+        },
+        "code_commit": {
+          "type": "string",
+          "pattern": "^([0-9a-f]{40}|unknown)$",
+          "description": "The newest commit of the code that ran that is on github.com/paramify/paramify-fetchers: the merge-base of HEAD with the tracked branch on that repo, else with its main. Never a commit that is only local. Worked out by install.sh, paramify update or an image build, not by the run. unknown when no stamp was stored, or when the code has changed since it was stamped (code_dirty is then true). See docs/envelope_guide.md."
+        },
+        "code_local_commits": {
+          "description": "How many commits on top of code_commit touch fetchers/, comparators/ or framework/. unknown when code_commit is.",
+          "oneOf": [{ "type": "integer", "minimum": 0 }, { "const": "unknown" }]
+        },
+        "code_dirty": {
+          "description": "With a known code_commit: true when fetchers/, comparators/ or framework/ held uncommitted changes or files that are not in git, ignored ones included, when the code was stamped. With code_commit unknown: true when those folders have changed since the stamp, or when the framework that ran is not the one in this clone; else unknown.",
+          "oneOf": [{ "type": "boolean" }, { "const": "unknown" }]
+        },
+        "code_tag": {
+          "type": "string",
+          "pattern": "^v\\d+\\.\\d+\\.\\d+(-(alpha|beta|rc)(\\.\\d+)?)?$",
+          "description": "The release tag at code_commit (vX.Y.Z, or vX.Y.Z-beta, -alpha or -rc with an optional .N), without a paramify/ prefix. Present only when HEAD is code_commit itself. In a private copy, only a paramify/v* tag counts."
         }
       }
     },

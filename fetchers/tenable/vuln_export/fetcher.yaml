@@ -1,0 +1,109 @@
+name: tenable_vuln_export
+version: 0.2.0
+description: >-
+  Exports open and reopened Tenable VM vulnerability findings from the last N days
+  via the Vuln Export API, writing a flat CSV for a vulnerability assessment, one
+  row per finding.
+category: tenable
+
+kind: issue_report
+status: beta
+
+pipeline:
+  type: vulnerability
+  id_scheme: tenable-asset-uuid
+  asset_id_field: asset_uuid
+
+supports_targets: false
+
+runtime:
+  type: python
+  entry: fetcher.py
+  timeout: 7800
+
+output:
+  type: csv
+  path: tenable_vuln_export.csv
+
+secrets:
+  - name: access_key
+    env: TENABLE_ACCESS_KEY
+    description: >-
+      Tenable VM API access key. The user needs the Basic [16] role with Can View
+      on the assets to export (Administrator [64] sees all assets). A key with
+      less access exports fewer assets silently.
+  - name: secret_key
+    env: TENABLE_SECRET_KEY
+    description: The matching Tenable VM API secret key.
+
+config_schema:
+  api_base_url:
+    type: string
+    required: false
+    env: TENABLE_API_BASE_URL
+    default: "https://fedcloud.tenable.com"
+    description: >-
+      Tenable VM API base URL. Defaults to the FedRAMP endpoint
+      (fedcloud.tenable.com); set to https://cloud.tenable.com for the
+      commercial endpoint.
+  ssl_verify:
+    type: string
+    required: false
+    env: TENABLE_SSL_VERIFY
+    default: "true"
+    description: >-
+      "true" (default) to verify the Tenable TLS certificate. "false" to
+      disable. Can also be a path to a CA bundle file.
+  last_found_days:
+    type: string
+    required: false
+    env: TENABLE_EXPORT_LAST_FOUND_DAYS
+    default: "365"
+    description: >-
+      How far back (in days) to include findings, based on last_found date.
+      Tenable's default window is 30 days; raise this to capture findings on
+      assets not recently scanned. Default is 365.
+  export_timeout_seconds:
+    type: string
+    required: false
+    env: TENABLE_EXPORT_TIMEOUT_SECONDS
+    default: "3600"
+    description: >-
+      How long (in seconds) to wait for the export to finish, at most 7200.
+      Raise it for very large environments.
+  export_poll_seconds:
+    type: string
+    required: false
+    env: TENABLE_EXPORT_POLL_SECONDS
+    default: "15"
+    description: >-
+      How often (in seconds) to poll export status while waiting.
+  allow_empty:
+    type: boolean
+    required: false
+    default: false
+    env: TENABLE_ALLOW_EMPTY
+    description: >-
+      Write a header-only report when collection succeeds and no findings are in
+      scope. By default zero findings fails the run, since a key with insufficient
+      asset access or too narrow a last_found_days window produces the same result.
+      Never allows a report after a failed collection.
+
+issue_report:
+  assessment_type: VULNERABILITY
+  title: Tenable Vulnerability Export
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/tenable/vuln_export/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/tenable/_shared/tenable_export.py — base URL, SSL verify, HTTP send helper, run_main entry point, TenableError, and SIGTERM handler
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and exit code for the runner
+
+    Access: Tenable VM API access key and secret key; set TENABLE_ACCESS_KEY and TENABLE_SECRET_KEY. The user needs at minimum the Basic [16] role with Can View on the assets to export. A key with less access exports fewer assets silently and returns exit 0. Defaults to the FedRAMP endpoint (fedcloud.tenable.com); set TENABLE_API_BASE_URL for the commercial endpoint.
+
+    Commands Executed:
+    - POST /vulns/export — initiates a bulk export filtered to state=[OPEN, REOPENED] and last_found within the last N days (default 365); returns export_uuid
+    - GET /vulns/export/{uuid}/status — polls until status is FINISHED; fails if any chunks_failed or chunks_cancelled
+    - GET /vulns/export/{uuid}/chunks/{chunk_id} — downloads each available chunk as a JSON array of vulnerability records
+
+    Output: tenable_vuln_export.csv — flat CSV with one row per vulnerability finding; nested fields are flattened with underscore-joined keys.

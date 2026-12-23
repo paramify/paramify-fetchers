@@ -15,6 +15,7 @@ from azure_common import (  # noqa: E402
     NOT_REGISTERED,
     REGISTRATION_UNKNOWN,
     Collector,
+    bad_read_scope_exit,
     basename,
     build_payload,
     classify_failure_code,
@@ -23,6 +24,7 @@ from azure_common import (  # noqa: E402
     list_diagnostic_settings,
     monitor_client,
     provider_registration_status,
+    read_scope_ok,
     report_failure,
     resolve_subscription,
     resource_group_from_id,
@@ -32,7 +34,7 @@ from azure_common import (  # noqa: E402
 from diagnostics import log_export_summary  # noqa: E402
 from foundry_connections import compact, connection_fields  # noqa: E402
 from ip_ranges import cidrs_allow_all  # noqa: E402
-from resource_exclusions import ResourceExclusions  # noqa: E402
+from resource_exclusions import ResourceExclusions, taken_out  # noqa: E402
 from scope_exclusions import excluded_item  # noqa: E402
 
 logger = logging.getLogger("azure_ai_hub_configuration")
@@ -298,7 +300,7 @@ def split_workspaces(listed: list[dict], exclusions: ResourceExclusions) -> tupl
         k, o = exclusions.split([w for w in listed if workspace_kind(w) == kind], kind)
         kept += k
         out += o
-    hubs = {(e["id"] or "").lower(): e for e in out if e["kind"] == "hub"}
+    hubs = {(e["id"] or "").lower(): e for e in out if e["kind"] == "hub" and taken_out(e)}
     in_scope = []
     for w in kept:
         parent = hubs.get((w["hub_resource_id"] or "").lower()) if workspace_kind(w) == "project" else None
@@ -439,6 +441,8 @@ def main() -> int:
     output_dir = Path(os.environ.get("EVIDENCE_DIR", "./evidence"))
     collector = Collector(logger)
 
+    if not read_scope_ok(collector):
+        return bad_read_scope_exit(collector, output_dir, "azure_ai_hub_configuration")
     sub = resolve_subscription(collector)
     subscription_id = sub["subscription_id"]
     cred = collector.guard("azure.identity.DefaultAzureCredential", credential)

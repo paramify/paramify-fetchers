@@ -1,26 +1,34 @@
 """Load and validate run manifests."""
 
-import json
 from pathlib import Path
-from typing import Any, Dict, List, Sequence
-
-from jsonschema import Draft202012Validator
+from typing import Any, Dict, List, Mapping, Sequence
 
 from framework import yaml_io
-from framework.contract import Manifest, ManifestEntry, PlatformConfig, TargetInstance
-
-
-def _load_schema(repo_root: Path) -> dict:
-    schema_path = repo_root / "framework" / "schemas" / "run_manifest_schema.json"
-    return json.loads(schema_path.read_text())
+from framework.config_loader import schema_validator
+from framework.contract import (
+    Fetcher,
+    Manifest,
+    ManifestEntry,
+    PlatformConfig,
+    TargetInstance,
+)
 
 
 def schema_errors(data: dict, repo_root: Path) -> List[str]:
     """Return manifest schema-validation errors as readable strings (empty if valid)."""
-    validator = Draft202012Validator(_load_schema(repo_root))
+    _, validator = schema_validator(repo_root, "run_manifest_schema.json")
     return [
         f"{'.'.join(str(p) for p in e.absolute_path) or '<root>'}: {e.message}"
         for e in validator.iter_errors(data)
+    ]
+
+
+def parse_targets(entry: Mapping[str, Any]) -> List[TargetInstance]:
+    """A manifest entry's targets: each one's field values, and its `secrets` apart."""
+    return [
+        TargetInstance(values={k: v for k, v in t.items() if k != "secrets"}, secrets=t.get("secrets") or {})
+        for t in entry.get("targets") or []
+        if isinstance(t, dict)
     ]
 
 
@@ -45,12 +53,7 @@ def parse_manifest(data: dict) -> Manifest:
 
     entries = []
     for entry in run["fetchers"]:
-        targets = []
-        for t in entry.get("targets") or []:
-            secrets = t.get("secrets", {})
-            values = {k: v for k, v in t.items() if k != "secrets"}
-            targets.append(TargetInstance(values=values, secrets=secrets))
-
+        targets = parse_targets(entry)
         entries.append(ManifestEntry(
             use=entry["use"],
             config=entry.get("config") or {},
@@ -75,6 +78,77 @@ def entry_keys(entries: Sequence[ManifestEntry]) -> List[str]:
         seen[e.use] = n + 1
         keys.append(e.use if n == 0 else f"{e.use}#{n}")
     return keys
+
+
+def select_only_entries(
+    entries: Sequence[ManifestEntry],
+    only: Sequence[str],
+    fetchers: Mapping[str, Fetcher],
+) -> List[ManifestEntry]:
+    """The entries named by `only`, plus comparator `depends_on` already in `entries`.
+
+    Names are entry keys (`foo`, `foo#1`). A bare fetcher name with no `#` selects
+    every entry whose `use` matches. Comparator deps already present in the
+    manifest are pulled in transitively so a selected comparator still has its
+    inputs; a required dep with no manifest entry is an error.
+
+    Raises ValueError when a name matches nothing, the selection is empty, or a
+    comparator needs a dep the manifest does not run.
+    """
+    keys = entry_keys(entries)
+    by_key = {k: e for k, e in zip(keys, entries)}
+    by_use: Dict[str, List[ManifestEntry]] = {}
+    for e in entries:
+        by_use.setdefault(e.use, []).append(e)
+    key_of = {id(e): k for e, k in zip(entries, keys)}
+
+    selected: set[int] = set()
+    unknown: List[str] = []
+    for name in only:
+        # A bare fetcher name (no `#`) means every entry of that use. `foo#1` is
+        # an entry key and picks only that one — checked first so `foo` is never
+        # treated as only the first entry's key.
+        if "#" in name:
+            if name in by_key:
+                selected.add(id(by_key[name]))
+            else:
+                unknown.append(name)
+        elif name in by_use:
+            selected.update(id(e) for e in by_use[name])
+        else:
+            unknown.append(name)
+
+    if unknown:
+        listed = ", ".join(keys) if keys else "(none)"
+        raise ValueError(
+            f"--only names not in the manifest: {', '.join(unknown)}. "
+            f"Entry keys: {listed}"
+        )
+    if not selected:
+        raise ValueError("--only selected no manifest entries")
+
+    # Pull in comparator inputs that the manifest already lists, transitively.
+    growing = True
+    while growing:
+        growing = False
+        for e in entries:
+            if id(e) not in selected:
+                continue
+            f = fetchers.get(e.use)
+            if f is None or not f.is_comparator:
+                continue
+            for dep in f.depends_on:
+                if dep not in by_use:
+                    raise ValueError(
+                        f"{key_of[id(e)]}: depends_on {dep}, which is not an entry "
+                        f"in the manifest"
+                    )
+                for dep_e in by_use[dep]:
+                    if id(dep_e) not in selected:
+                        selected.add(id(dep_e))
+                        growing = True
+
+    return [e for e in entries if id(e) in selected]
 
 
 #: What a pipeline entry uses in place of a `direct` it inherits from run.paramify:

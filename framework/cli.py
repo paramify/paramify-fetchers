@@ -102,9 +102,10 @@ from framework.issue_reports import (
     ISSUE_REPORTS_DIR,
 )
 from framework.paramify.client import ApiError
-from framework.runner.executor import is_credential_env_name, sigterm_exits
+from framework.runner.executor import sigterm_exits
 from framework.secret_resolver import (
     env_var_name,
+    is_credential_env_name,
     is_env_ref_attempt,
     is_partial_env_ref,
 )
@@ -247,23 +248,25 @@ def _parse_kv(arg: str, path, json_out: bool):
 
 
 def _coerce_or_fail(value: str, typ: str, key: str, path, json_out: bool, target: bool = False):
+    what = key if target else f"config '{key}'"
+    var = env_var_name(value)
+    if var and is_credential_env_name(var):
+        _fail(path, f"{what} reads ${{env:{var}}}, which holds a secret; {'target' if target else 'config'} "
+                    f"references can't read secrets", json_out)
     if typ == patterns.TYPE:
-        if "${env:" in value:
-            _fail(path, f"config '{key}': {patterns.ENV_REF_REFUSAL}", json_out)
-        return patterns.from_cli(value)
-    # The runner resolves ${env:VAR} in string config fields only, so anywhere else
+        # One whole reference is stored as written; its patterns stay in the environment.
+        problem = patterns.reference_problem(value)
+        if problem:
+            _fail(path, f"{what}: {problem}", json_out)
+        return value.strip() if var else patterns.from_cli(value)
+    # The runner resolves ${env:VAR} in string config and target fields only, so anywhere else
     # a reference would be saved as literal text (or coerced to false).
     if is_env_ref_attempt(value) or is_partial_env_ref(value):
-        if target:
-            _fail(path, f"{key}: target fields aren't resolved, so ${{env:}} references don't work there", json_out)
         if is_partial_env_ref(value):
-            _fail(path, f"config '{key}': a ${{env:}} reference must be the whole value, not part of it", json_out)
-        var = env_var_name(value)
-        if var and is_credential_env_name(var):
-            _fail(path, f"config '{key}' reads ${{env:{var}}}, which holds a secret; config references can't read "
-                        f"secrets", json_out)
+            _fail(path, f"{what}: a ${{env:}} reference must be the whole value, not part of it", json_out)
         if typ != "string":
-            _fail(path, f"config '{key}' is {typ}; ${{env:}} references work on string config fields only", json_out)
+            _fail(path, f"{what} is {typ}; ${{env:}} references work on string {'target' if target else 'config'} "
+                        f"fields only", json_out)
         return value
     try:
         return _coerce(value, typ)
@@ -335,6 +338,8 @@ def _human_run_printer(err: bool = False):
         kind = ev["event"]
         if kind == "run_start":
             out(f"Run {style.head(ev['run_id'])} → {style.path(ev['run_dir'])}\n")
+            if ev.get("code_note"):
+                _err(f"  {style.mark('NOTE')}  {style.dim(ev['code_note'])}")
         elif kind == "fetcher_skip":
             _err(f"  {style.mark('SKIP')}  {style.name(ev['fetcher'])} {style.dim('(' + ev['reason'] + ')')}")
         elif kind == "fetcher_start":
@@ -808,6 +813,7 @@ def describe_cmd(
     typer.echo(
         f"{style.head(style.name(f['name']))}  {style.dim('v' + f['version'])}"
         f"  {style.dim('(category=')}{style.env(f['category'] or '-')}{style.dim(')')}"
+        + (f"  {style.warn('[beta]')}" if f.get("status") == "beta" else "")
     )
     typer.echo(f"  {f['description']}")
     typer.echo(f"  {style.dim('supports_targets:')} {f['supports_targets']}")
@@ -828,9 +834,12 @@ def describe_cmd(
                 )
                 var = f"  {style.dim('env=')}{style.env(fld['env'])}" if fld.get("env") else ""
                 if fld.get("type") == patterns.TYPE:
-                    # Written in the manifest only; the env var is the runner's hand-off, not a user setting.
+                    # The env var is the runner's hand-off, not a user setting; a ${env:VAR} names the user's own.
                     takes = api.grammar_text(fld.get("prefixes") or (), fld.get("bare", True), fld.get("globs", True))
-                    var = f"  {style.dim('takes=')}{style.env(takes)}"
+                    var = (f"  {style.dim('takes=')}{style.env(takes)}"
+                           f"{style.dim(', or one ${env:VAR} holding them comma-separated')}")
+                elif label == "target_schema" and fld.get("type") == "string":
+                    var += style.dim("  or ${env:VAR}")
                 typer.echo(
                     f"    - {style.env(fld['name'])} {style.dim('(' + fld['type'] + ',')} "
                     f"{req}{style.dim(')')}{extra}{var}"
@@ -1348,9 +1357,19 @@ def samples_backfill(
 def validate_cmd(
     manifest: str = typer.Argument(..., help="Path to manifest yaml"),
     online: bool = typer.Option(False, "--online", help="Also check each stack and owner in the manifest against the workspace (needs an API token)"),
+    structure: bool = typer.Option(
+        False, "--structure",
+        help="Check everything but the values ${env:} references read, for a manifest without its .env: reads no .env, "
+             "and an unset reference is no error. With --online, the API token is still read, .env included"),
     json_out: bool = typer.Option(False, "--json", help="Emit JSON"),
 ):
-    """Validate a manifest against the schema + discovered fetchers."""
+    """Validate a manifest against the schema + discovered fetchers.
+
+    With --structure, the ${env:} references are checked for shape, mixing and
+    secret names but not read, so a manifest shared without its values can be
+    checked; with --online, the API token is still read, .env included. Without
+    it, validate reads each reference as the run does.
+    """
     root = api.find_repo_root()
     try:
         mpath = api.resolve_manifest_path(root, manifest)
@@ -1369,14 +1388,16 @@ def validate_cmd(
         else:
             _err(f"Validation failed: {e}")
         raise typer.Exit(1)
+    if not structure:
+        api.refresh_env(root)  # a ${env:} reference reads a value kept in .env, as the run does
     discovered = {"fetchers": api.discover_fetchers(root), "platforms": api.discover_platforms(root)}
-    errors = api.validate(m, root, **discovered)
+    errors = api.validate(m, root, **discovered, structure=structure)
     if online:
         try:
             errors += api.stack_errors(m, api.list_stacks(root))
         except Exception as e:  # noqa: BLE001
             errors.append(f"--online: {_upload_error_text(e)}")
-    notes = api.validate_notes(m, root, **discovered)
+    notes = api.validate_notes(m, root, **discovered, structure=structure)
     if online and api.manifest_owners(m):
         try:
             notes += api.owner_notes(m, api.list_channel_owners(root))
@@ -1392,8 +1413,9 @@ def validate_cmd(
             _err(f"  {style.dim('NOTE')}   {note}")
         raise typer.Exit(1)
     n = len(m.get("run", {}).get("fetchers", []))
+    what = "manifest structure valid; ${env:} values not read" if structure else "manifest valid"
     typer.echo(
-        f"{style.verdict(True, 'OK')}  manifest valid; {style.dim(str(n) + ' fetcher entries')}"
+        f"{style.verdict(True, 'OK')}  {what}; {style.dim(str(n) + ' fetcher entries')}"
     )
     for note in notes:
         typer.echo(f"  {style.dim('NOTE')}   {note}")
@@ -1458,6 +1480,12 @@ def env_cmd(
 @app.command("run")
 def run_cmd(
     manifest: str = typer.Argument(..., help="Path to manifest yaml"),
+    only: Optional[List[str]] = typer.Option(
+        None, "--only",
+        help="Run only this manifest entry (entry key, or bare fetcher name for every "
+             "entry of that fetcher). Repeatable. Comparator depends_on already in the "
+             "manifest are pulled in.",
+    ),
     json_out: bool = typer.Option(False, "--json", help="Emit JSON summary"),
     print_run_dir: bool = typer.Option(
         False, "--print-run-dir",
@@ -1504,6 +1532,7 @@ def run_cmd(
                 m, root,
                 on_event=None if json_out else _human_run_printer(err=print_run_dir),
                 manifest_path=mpath,
+                only=only,
             )
     except (ValueError, RuntimeError) as e:
         if json_out:
@@ -1621,7 +1650,7 @@ def _status_cells(row: dict, online: bool, errors: Optional[dict] = None) -> Lis
         script = "?" if row["script"] is None and "scripts" in errors else _SCRIPT_LABELS.get(row["script"] or "", "-")
         cap_cell = "?" if "capabilities" in errors or sets_unknown else (str(caps) if caps else "-")
         arts = "?" if evidence_set["artifact_count"] is None else str(evidence_set["artifact_count"])
-    return [row["name"], set_cell, script, val, cap_cell, arts, "READY" if row["ready"] else ""]
+    return [row["label"], set_cell, script, val, cap_cell, arts, "READY" if row["ready"] else ""]
 
 
 def status_totals(status: dict) -> str:
@@ -1941,6 +1970,7 @@ def _save_and_report(
         else:
             _err(f"Not written: {e}")
         raise typer.Exit(1)
+    api.refresh_env(root)  # a ${env:} reference reads a value kept in .env, as the run does
     errors = api.validate(manifest, root)
     if json_out:
         typer.echo(json.dumps({"ok": not errors, "path": str(path), "errors": errors, **(extra or {})}, indent=2))
@@ -1980,6 +2010,7 @@ def manifest_new(
         else:
             _err(f"Not created: {e}")
         raise typer.Exit(1)
+    api.refresh_env(root)
     errors = api.validate(api.read_manifest(path), root)
     if json_out:
         typer.echo(json.dumps({"ok": not errors, "path": str(path), "errors": errors}, indent=2))
@@ -2228,20 +2259,29 @@ def manifest_unexclude(
         _fail(path, "give a pattern, or --all with --field", json_out)
     if field and field not in fields and field not in mixed:
         _fail(path, f"{field!r} is not a pattern list of {target}", json_out)
-    try:
-        removed = {n: api.remove_pattern(m, scope, target, n, None if all_ else pattern, category) for n in names}
-    except ValueError as e:
-        _fail(path, str(e), json_out)
+    # A list held as a reference is refused; without --field, only when no other list holds the pattern.
+    removed, refused = {}, []
+    for n in names:
+        try:
+            removed[n] = api.remove_pattern(m, scope, target, n, None if all_ else pattern, category)
+        except ValueError as e:
+            if field:
+                _fail(path, str(e), json_out)
+            refused.append(str(e))
     hit = [n for n, k in removed.items() if k is not None]
-    if not hit:
-        _fail(path, f"{pattern or field} is not in {target}'s pattern lists", json_out)
-    # An emptied fetcher list stays as [] while its category lists patterns, so they don't come back to it.
     own = next((e.get("config") or {} for e in m["run"].get("fetchers") or [] if e.get("use") == target), {})
+    if not hit:
+        refused += [f"{target} takes platforms.{category}.config.{n}, which reads {api.category_value(m, category, n)}; "
+                    f"edit {patterns.reference(api.category_value(m, category, n))} in .env. paramify doesn't edit .env"
+                    for n in names if scope == "entry" and n not in own
+                    and patterns.is_reference(api.category_value(m, category, n))]
+        _fail(path, refused[0] if refused else f"{pattern or field} is not in {target}'s pattern lists", json_out)
+    # An emptied fetcher list stays as [] while its category lists patterns, so they don't come back to it.
     kept_empty = [n for n in hit if scope == "entry" and own.get(n) == []]
     if not json_out:
         for n in kept_empty:
             typer.echo(f"{target} keeps {n}: [], so platforms.{category}.config.{n} still doesn't apply to it "
-                       f"({_pattern_names(api.category_patterns(m, category, n))}); to take it again, delete "
+                       f"({patterns.display(api.category_value(m, category, n))}); to take it again, delete "
                        f"{n} from {target}'s config")
     gone = ", ".join(f"{api.pattern_location(scope, target)}.{n}" for n in hit)
     _save_and_report(m, path, root, json_out, verb=f"Removed {pattern or 'every pattern'} from {gone}:",

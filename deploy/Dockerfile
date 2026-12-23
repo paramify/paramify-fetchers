@@ -4,8 +4,9 @@
 # shell out to (pip does NOT install those):
 #   jq (41 fetchers), aws-cli (33), kubectl (3 k8s), git (checkov clone), curl, checkov.
 #
-# Build (from the REPO ROOT, not deploy/):
-#   docker build -f deploy/Dockerfile -t paramify-fetchers:beta .
+# Build (from the REPO ROOT, not deploy/), with the code stamp (see the end of this file):
+#   docker build -f deploy/Dockerfile -t paramify-fetchers:beta \
+#     --build-arg PARAMIFY_CODE_STAMP="$(python3 -I framework/code_stamp.py)" .
 # or just use docker compose (see deploy/docker-compose.yml).
 FROM python:3.14-slim@sha256:9aaa474097d094040649f2162a627c0049b408f52138d980916788d80f04802f
 
@@ -57,11 +58,18 @@ WORKDIR /app
 COPY . .
 
 # tui extra → `paramify tui` works inside the container; checkov extra → the
-# checkov scanner fetchers; aws extra → boto3 for the Inspector ECR fetchers.
-# Toggle for faster local builds:
+# checkov scanner fetchers; aws extra → boto3 for the Inspector ECR fetchers;
+# kubernetes extra → the Kubernetes API client for the kubernetes and istio
+# fetchers. Toggle for faster local builds:
 #   docker build --build-arg INSTALL_EXTRAS=tui ...
-ARG INSTALL_EXTRAS=tui,checkov,aws
+ARG INSTALL_EXTRAS=tui,checkov,aws,kubernetes
 RUN pip install --no-cache-dir -e ".[${INSTALL_EXTRAS}]"
+
+# The kubernetes and istio fetchers import the client only when they run, so a
+# missing package would not show until a run. Fail the build instead.
+RUN case ",${INSTALL_EXTRAS}," in \
+      *,kubernetes,*) python -c "import kubernetes, cryptography" ;; \
+    esac
 
 # The checkov fetchers run the `checkov` CLI, so checkov gets its own virtualenv
 # with only its executable on PATH. It pins exact versions of libraries the
@@ -84,6 +92,16 @@ VOLUME ["/app/evidence"]
 
 COPY deploy/entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod +x /usr/local/bin/entrypoint.sh /app/deploy/run-and-upload.sh || true
+
+# The code stamp: which commit the evidence says ran (framework/code_stamp.py).
+# The image has no .git, so the build passes the host clone's stamp in. Without
+# it, runs read the stamp stored in the clone (framework/_code_stamp.json, copied
+# in above). If there is none, or it was made for other code, the RUN warns and
+# every run says it's unknown.
+# Last, so a new stamp doesn't rebuild the layers above.
+ARG PARAMIFY_CODE_STAMP=""
+ENV PARAMIFY_CODE_STAMP="${PARAMIFY_CODE_STAMP}"
+RUN python -I -B framework/code_stamp.py
 
 # tini = clean PID-1 signal handling (matters for the cron scheduler mode).
 # Exec-form resolves `tini` via PATH, so it works wherever the package installs it.

@@ -133,6 +133,7 @@ class RunPage(Vertical):
             self.app.open_environment(
                 notice=f"The run didn't start. {_names(missing)} {agree(n, 'needs', 'need')} a value first.")
             return
+        api.refresh_env(self.app.root_path)  # a ${env:} reference reads .env, as the run does
         errors = api.validate(self.app.manifest, self.app.root_path)
         if errors:
             def go(ok: bool) -> None:
@@ -193,6 +194,8 @@ class RunPage(Vertical):
             self._rows = {}
             self._set_banner(Text(f"running → {ev.get('run_dir', '')}", style=palette.WARN))
             log.write(Text(f"▶ run {ev.get('run_id', '')}  →  {ev.get('run_dir', '')}", style="bold"))
+            if ev.get("code_note"):
+                log.write(Text(f"    ⓘ {ev['code_note']}", style=palette.WARN))
             for use in self._state:
                 self._paint_row(use)
 

@@ -8,8 +8,8 @@ There are two ways to run, and update follows whichever your clone is on:
 
 | You run | `paramify update` moves you to |
 |---|---|
-| `main` (what `git clone` gives you) | the newest `main`, by fast-forward |
-| A pinned release, such as `v0.7.0-beta` | the newest release |
+| `main` (`paramify update --to main`) | the newest `main`, by fast-forward |
+| A release (what the installer gives you), such as `v0.7.0-beta` | the newest release |
 
 **You need:** [a clone installed from source](../README.md#install). Private
 copy? [Merge each release](private_mirror_guide.md#3-merge-each-paramify-release)
@@ -101,8 +101,10 @@ The image is built from your clone, with no git history in it. Inside it,
 `paramify update` explains this and prints the two commands to run on the host:
 
 ```bash
-paramify update                                     # in your clone, on the host
-docker compose -f deploy/docker-compose.yml build   # rebuild the image
+paramify update   # in your clone, on the host
+# then rebuild the image, with the code stamp (see deploy/README.md)
+PARAMIFY_CODE_STAMP="$(python3 -I framework/code_stamp.py)" \
+  docker compose -f deploy/docker-compose.yml build
 ```
 
 ---
@@ -169,6 +171,9 @@ pip install -q -e '.[all]'
 paramify validate manifests/<your manifest>.yaml
 ```
 </details>
+
+Then [stamp the code](envelope_guide.md#stamp-your-runs-with-the-code-that-ran), so
+your evidence names the new release.
 
 Set what it names as the entry says
 ([manifest commands](cli_guide.md#building-a-manifest)), then validate again.

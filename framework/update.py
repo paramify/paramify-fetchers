@@ -63,7 +63,9 @@ CONTAINER_ENV = "PARAMIFY_CONTAINER"
 CHECK_INTERVAL = 24 * 60 * 60
 PUBLIC_REPO = "https://github.com/paramify/paramify-fetchers"
 COMPOSE_FILE = Path("deploy") / "docker-compose.yml"
-COMPOSE_BUILD = f"docker compose -f {COMPOSE_FILE.as_posix()} build"
+# The image has no .git, so its build takes the clone's code stamp (deploy/README.md).
+STAMP_ENV = 'PARAMIFY_CODE_STAMP="$(python3 -I framework/code_stamp.py)"'
+COMPOSE_BUILD = f"{STAMP_ENV} docker compose -f {COMPOSE_FILE.as_posix()} build"
 
 
 class UpdateError(RuntimeError):
@@ -210,8 +212,9 @@ def position(root: Path) -> dict:
 def is_container(root: Path) -> bool:
     """True inside the deploy image, or any copy of the code without git history.
 
-    deploy/Dockerfile sets PARAMIFY_CONTAINER=1, and .dockerignore leaves .git
-    out of the image, so either signal means there is no clone here to update.
+    deploy/Dockerfile and deploy/Dockerfile.wolfi set PARAMIFY_CONTAINER=1, and
+    .dockerignore leaves .git out of the image, so either signal means there is
+    no clone here to update.
     """
     return bool(os.environ.get(CONTAINER_ENV)) or not (Path(root) / ".git").exists()
 
@@ -493,6 +496,7 @@ def user_manifests(root: Path) -> List[dict]:
         platforms = api.discover_platforms(root)
     except Exception:  # noqa: BLE001 (a broken tree still gets an update)
         pass
+    api.refresh_env(root)  # a ${env:} reference reads .env, as the run does
     for summary in api.list_manifests(root):
         path = Path(summary["path"])
         uses: List[str] = []
@@ -953,6 +957,7 @@ def move(root: Path, target: Target) -> None:
     """Fast-forward the branch to its upstream, or detach at the release tag."""
     if target.branch is None:
         git(root, "switch", "--quiet", "--detach", target.ref)
+        stamp_code(root)
         return
     if current_branch(root) != target.branch:
         try:
@@ -961,6 +966,7 @@ def move(root: Path, target: Target) -> None:
         except UpdateError:
             git(root, "switch", "--quiet", "-c", target.branch, "--track", target.ref)
     git(root, "merge", "--ff-only", "--quiet", target.sha)
+    stamp_code(root)
 
 
 def restore(root: Path, prev: dict) -> None:
@@ -972,6 +978,18 @@ def restore(root: Path, prev: dict) -> None:
         git(root, "reset", "--keep", "--quiet", prev["sha"])
     else:
         git(root, "switch", "--quiet", "--detach", prev["sha"])
+    stamp_code(root)
+
+
+def stamp_code(root: Path) -> None:
+    """Store which code is checked out, with that code's own script. A failure leaves the runs' stamp unknown."""
+    script = Path(root) / "framework" / "code_stamp.py"
+    if not script.is_file():  # a release from before the stamp
+        return
+    try:
+        subprocess.run([sys.executable, "-I", "-B", str(script), "--write"], capture_output=True, timeout=120)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
 
 
 def needs_reinstall(root: Path, old_sha: str, new_sha: str) -> bool:

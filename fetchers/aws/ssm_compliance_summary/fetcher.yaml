@@ -1,6 +1,6 @@
 name: aws_ssm_compliance_summary
-version: 0.1.0
-description: Lists SSM compliance summaries and per-resource compliance status across all compliance types to show overall managed-node compliance posture.
+version: 0.2.0
+description: Lists SSM compliance summaries, per-resource compliance status, and individual non-compliant items across all compliance types to show overall managed-node compliance posture.
 category: aws
 
 supports_targets: true
@@ -35,12 +35,13 @@ evidence_set:
   reference_id: EVD-AWS-SSM-COMPLIANCE
   name: AWS SSM Compliance Summary
   instructions: |
-    Script: aws/ssm_compliance_summary/fetcher.sh
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/ssm_compliance_summary/fetcher.sh
 
     Access: AmazonSSMReadOnlyAccess or equivalent read-only permissions on the target account.
 
     Commands Executed:
     - aws ssm list-compliance-summaries — overall compliance counts per compliance type (Patch, Association, etc.)
     - aws ssm list-resource-compliance-summaries — per-resource compliance status across all types
+    - aws ssm list-compliance-items (Status=NON_COMPLIANT) — individual non-compliant items with resource ID, compliance type, title, severity, and details
 
-    Output: aws_ssm_compliance_summary_<profile>-<region>.json — compliance summary counts by type and per-resource compliance status with compliant and non-compliant totals.
+    Output: aws_ssm_compliance_summary_<profile>-<region>.json — compliance summary counts by type, per-resource compliance status, individual non-compliant items, and compliant/non-compliant resource totals.

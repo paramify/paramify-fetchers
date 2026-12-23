@@ -33,4 +33,4 @@ ksis:
 evidence_set:
   reference_id: EVD-GLUE-ENC
   name: Glue Encryption
-  instructions: 'Script: aws/glue_encryption_status/fetcher.sh. Commands executed: aws glue get-security-configurations, aws glue get-data-catalog-encryption-settings.'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/glue_encryption_status/fetcher.sh. Commands executed: aws glue get-security-configurations, aws glue get-data-catalog-encryption-settings.'

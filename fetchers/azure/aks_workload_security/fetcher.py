@@ -297,7 +297,8 @@ def kube_list(client, server: str, ca_path: str, path: str) -> List[Dict[str, An
     items: List[Dict[str, Any]] = []
     params = {"limit": PAGE_SIZE}
     while True:
-        response = client.get_url(f"{server}{path}", AKS_SERVER_APP, params, ca_path)
+        # The API server came from the cluster's kubeconfig, read through ARM: the URL is checked against it.
+        response = client.get_url(f"{server}{path}", AKS_SERVER_APP, params, ca_path, origin=server)
         if response.status_code >= 400:
             try:
                 message = str(response.json().get("message") or response.reason)

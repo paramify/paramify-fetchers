@@ -63,6 +63,10 @@ class LimitOffset:
     limit_param: str = "limit"
     offset_param: str = "offset"
 
+    def __post_init__(self) -> None:
+        if self.limit < 1:
+            raise ValueError("page_size must be 1 or more")
+
 
 @dataclass(frozen=True)
 class Endpoint:
@@ -78,12 +82,22 @@ class Endpoint:
     paging: Optional[LimitOffset] = None
     records_path: tuple[str, ...] = ()
     """Keys from the response body to the list of records. Paged endpoints only."""
+    fixed_params: tuple[tuple[str, Any], ...] = ()
+    """Static query parameters appended to every request, e.g. (("limit", 100),)."""
+    fail_at: Optional[int] = None
+    """Fail the run when this many records come back, because the list may be cut off."""
 
     def __post_init__(self) -> None:
         if bool(self.since_env) != bool(self.since_param):
             raise ValueError("since_env and since_param go together")
         if self.paging and not self.records_path:
-            raise ValueError("a paged endpoint needs records_path")
+            raise ValueError("a paged endpoint needs records_path: the path to the records in each page")
+        if self.records_path and not self.paging:
+            raise ValueError("records_path is used only by a paged endpoint (page_size)")
+        if self.fail_at is not None and self.paging:
+            raise ValueError("fail_at is for an endpoint that does not page")
+        if self.fail_at is not None and self.fail_at < 1:
+            raise ValueError("fail_at must be 1 or more")
 
 
 class Abort(Exception):
@@ -103,14 +117,16 @@ def run(endpoint: Endpoint) -> int:
     load_dotenv()
 
     try:
-        url, auth, params = _settings(endpoint)
+        url, auth, params = settings(endpoint)
         session = requests.Session()
         session.auth = auth
         session.headers.update({"Accept": "application/json"})
         if endpoint.paging:
             body: Any = _walk(session, url, params, endpoint)
         else:
-            body = _get_json(session, url, params, endpoint.label)
+            body = get_json(session, url, params, endpoint.label)
+            if endpoint.fail_at is not None:
+                _check_not_cut_off(body, endpoint, endpoint.fail_at)
     except Abort as e:
         report_failure(e.reason, e.code)
         return 1
@@ -128,7 +144,7 @@ def run(endpoint: Endpoint) -> int:
     return 0
 
 
-def _settings(endpoint: Endpoint) -> tuple[str, tuple[str, str], dict[str, Any]]:
+def settings(endpoint: Endpoint) -> tuple[str, tuple[str, str], dict[str, Any]]:
     values = {}
     for env in (USERNAME_ENV, PASSWORD_ENV, endpoint.url_env):
         values[env] = os.environ.get(env, "").strip()
@@ -145,6 +161,7 @@ def _settings(endpoint: Endpoint) -> tuple[str, tuple[str, str], dict[str, Any]]
         since = os.environ.get(endpoint.since_env, "").strip()
         if since:
             params[endpoint.since_param] = since
+    params.update(endpoint.fixed_params)
 
     return url, (values[USERNAME_ENV], values[PASSWORD_ENV]), params
 
@@ -156,7 +173,7 @@ def _walk(session: requests.Session, url: str, params: dict[str, Any], endpoint:
     previous: Optional[list[Any]] = None
     for page_number in range(MAX_PAGES):
         page_params = {**params, paging.limit_param: paging.limit, paging.offset_param: len(records)}
-        body = _get_json(session, url, page_params, endpoint.label)
+        body = get_json(session, url, page_params, endpoint.label)
         page = _dig(body, endpoint.records_path)
         if not isinstance(page, list):
             raise Abort(
@@ -183,6 +200,32 @@ def _walk(session: requests.Session, url: str, params: dict[str, Any], endpoint:
     )
 
 
+def _check_not_cut_off(body: Any, endpoint: Endpoint, fail_at: int) -> None:
+    sizes = _list_sizes(body)
+    if not sizes:
+        raise Abort(
+            f"ServiceNow {endpoint.label} endpoint returned no list of {endpoint.label}, "
+            "so the fetcher cannot tell whether any are missing; check the URL",
+            "bad_config",
+        )
+    if max(sizes) >= fail_at:
+        hint = f"; set a more recent {endpoint.since_env} to return fewer" if endpoint.since_env else ""
+        raise Abort(
+            f"ServiceNow {endpoint.label} endpoint returned {max(sizes)} {endpoint.label}; at {fail_at} or more "
+            f"the list may be cut off, so no evidence was written{hint}",
+            "partial_failure",
+        )
+
+
+def _list_sizes(body: Any) -> list[int]:
+    """Length of each list in the body, not looking inside the lists themselves."""
+    if isinstance(body, list):
+        return [len(body)]
+    if isinstance(body, dict):
+        return [size for value in body.values() for size in _list_sizes(value)]
+    return []
+
+
 def _dig(body: Any, path: tuple[str, ...]) -> Any:
     for key in path:
         if not isinstance(body, dict):
@@ -191,9 +234,9 @@ def _dig(body: Any, path: tuple[str, ...]) -> Any:
     return body
 
 
-def _get_json(session: requests.Session, url: str, params: dict[str, Any], label: str) -> Any:
-    resp = _request(session, url, params, label)
-    _check_status(resp, label)
+def get_json(session: requests.Session, url: str, params: dict[str, Any], label: str) -> Any:
+    resp = request(session, url, params, label)
+    check_status(resp, label)
 
     try:
         body = resp.json()
@@ -218,15 +261,21 @@ def _get_json(session: requests.Session, url: str, params: dict[str, Any], label
     return body
 
 
-def _request(
-    session: requests.Session, url: str, params: dict[str, Any], label: str
+def request(
+    session: requests.Session, url: str, params: dict[str, Any], label: str, *, stream: bool = False
 ) -> requests.Response:
+    """GET `url`, retrying throttled and failed calls; redirects are never followed.
+
+    With `stream`, the body is left unread for the caller to read in chunks and close.
+    """
     retries = exception_retries = 0
     while True:
         try:
             # Never follow a redirect: it is a login page, not the data, and
             # following it would send the credential to wherever it points.
-            resp = session.request("GET", url, params=params, timeout=TIMEOUT, allow_redirects=False)
+            resp = session.request(
+                "GET", url, params=params, timeout=TIMEOUT, allow_redirects=False, stream=stream
+            )
         except requests.RequestException as e:
             if exception_retries < MAX_EXCEPTION_RETRIES:
                 time.sleep(_backoff(exception_retries))
@@ -234,13 +283,15 @@ def _request(
                 continue
             raise Abort(f"could not reach ServiceNow {label} endpoint: {e}", "target_unreachable") from None
         if resp.status_code in RETRY_STATUS and retries < MAX_RETRIES:
+            if stream:
+                resp.close()  # give the unread connection back before waiting
             time.sleep(_retry_after(resp) or _backoff(retries))
             retries += 1
             continue
         return resp
 
 
-def _check_status(resp: requests.Response, label: str) -> None:
+def check_status(resp: requests.Response, label: str) -> None:
     status = resp.status_code
     if status == 200:
         return

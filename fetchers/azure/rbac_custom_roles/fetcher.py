@@ -28,6 +28,7 @@ from azure_common import (  # noqa: E402
     REGISTRATION_UNKNOWN,
     Collector,
     arm_client_kwargs,
+    bad_read_scope_exit,
     build_payload,
     classify_failure_code,
     coverage_percentage,
@@ -35,13 +36,14 @@ from azure_common import (  # noqa: E402
     failure_reason,
     model_attr,
     provider_registration_status,
+    read_scope_ok,
     report_failure,
     resolve_subscription,
     resource_group_from_id,
     sanitize_for_filename,
     write_evidence,
 )
-from resource_exclusions import ResourceExclusions  # noqa: E402
+from resource_exclusions import ResourceExclusions, taken_out  # noqa: E402
 from scope_exclusions import excluded_item  # noqa: E402
 
 logger = logging.getLogger("azure_rbac_custom_roles")
@@ -253,7 +255,8 @@ def split_custom_roles(roles: list[dict], exclusions: ResourceExclusions) -> tup
         if matched and all(pattern for _, pattern in matched):
             excluded.append(excluded_item(
                 "custom_role", role["role_name"], matched[0][1], "all_scopes_matched", id=role["id"],
-                matched_scopes=[{"scope": s, "pattern": pattern} for s, pattern in matched]))
+                matched_scopes=[{"scope": s, "pattern": pattern if taken_out(pattern) else None,
+                                 **({} if taken_out(pattern) else {"reason": str(pattern)})} for s, pattern in matched]))
         else:
             kept.append(role)
     return kept, excluded
@@ -377,6 +380,8 @@ def main() -> int:
     exclusions = ResourceExclusions.from_env()
     exclusions.record_invalid(collector)
 
+    if not read_scope_ok(collector):
+        return bad_read_scope_exit(collector, output_dir, "azure_rbac_custom_roles")
     sub = resolve_subscription(collector)
     subscription_id = sub["subscription_id"]
     cred = collector.guard("azure.identity.DefaultAzureCredential", credential)

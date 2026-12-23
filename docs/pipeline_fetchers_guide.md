@@ -6,8 +6,10 @@ inventory pipeline, which builds Inventory items. The fetcher declares this in a
 `pipeline:` block in its `fetcher.yaml`. The uploader then sends its file the way
 a pipeline needs it, and tells you when the pipeline did not run.
 
-Today only inventory fetchers are pipeline fetchers. To run one, see
-[Running an inventory fetcher](inventory_fetchers_guide.md). The design and its
+Today most pipeline fetchers are inventory fetchers. To run one, see
+[Running an inventory fetcher](inventory_fetchers_guide.md). A scan report can
+also have the block, to name its asset ID column (`asset_id_field`). It still
+goes to an assessment with `paramify issues upload`. The design and its
 reasons are in [Pipeline fetchers design](pipeline_fetchers_design.md).
 
 **You need:** [the repo installed](../README.md#install) · a fetcher to write
@@ -80,10 +82,17 @@ When `paramify upload` finds a file from a pipeline fetcher, it:
   batch it resumes) approves `MANUAL`, and says `SUBMITTED: waiting for
   approval; the pipeline has not run` when a batch is not approved. It never
   changes the set's approval rule.
-- **Wants no validators on the set.** Validators fail on files this large, so
-  the batch would never approve. The plan refuses an entry whose set has a
-  validator, and `paramify validate` refuses a registry validator that targets
-  it. The uploader never removes a validator.
+- **Sends the file when the set has validators.** A validator on the set does
+  not refuse the upload. The batch still takes the entry's `approval`, which
+  defaults to `SUBMISSION`, so it approves on submit. A validator holds the
+  batch only when the entry is `SUBMISSION_WITH_PASSING_VALIDATORS`.
+  `paramify validate` still refuses a registry validator that targets a
+  pipeline set. The uploader never removes a validator.
+
+  The plan gives a warning that names the validators. Validators can FAIL on
+  a large pipeline file. A FAIL counts against the solution capability. When
+  the batch approves only on passing validators, the plan says
+  `→ pipeline runs only if they pass`.
 - **Sends direct only when the workspace has no batches**, and says so: `sent
   direct: this workspace has no batches; the pipeline runs the pre-batch way`.
   There is no batch to approve, so `--json` shows `pipeline.approved: null`.
@@ -124,11 +133,15 @@ in the same change.
 
 | Scheme | ID format | Fetchers |
 |---|---|---|
-| `github-repository-url` | The repository's REST URL, built from its numeric id | `github_repository_inventory` |
+| `github-repository-url` | The repository's REST URL, built from its numeric id. The alert reports carry the same value in their `Asset ID` column | `github_repository_inventory`, `github_dependabot_report`, `github_code_scanning_report`, `github_secret_scanning_report` |
 | `sophos-endpoint-id` | The Sophos Central endpoint id | `sophos_endpoint_inventory` |
-| `aws-arn` | The resource's ARN. A Config resource type with no ARN gets `aws-config:<partition>:<account>:<region>:<type>:<resource id>` instead, which matches no other fetcher | `aws_config_inventory` |
-| `azure-resource-id` | The Azure resource id, in lower case: Azure returns one resource's id in more than one case | `azure_defender_sql_vulnerability_report` (`Asset ID`) |
+| `crowdstrike-device-id` | The Falcon host ID: the sensor's agent ID, 32 hex characters, in lowercase. The hosts API calls it `device_id` and Spotlight calls it `aid`. It is the `Host ID` column of `crowdstrike_spotlight_vulnerability_report` | `crowdstrike_host_inventory`, `crowdstrike_spotlight_vulnerability_report` |
+| `aws-arn` | The resource's ARN. A Config resource type with no ARN gets `aws-config:<partition>:<account>:<region>:<type>:<resource id>` instead, which matches no other fetcher. A Qualys VMDR finding on an EC2 instance carries the instance's ARN in the `Cloud Resource ID` column of `qualys_vmdr_vulnerability_findings` | `aws_config_inventory`, `aws_inspector_findings_report` (scan report, `Resource ARN` column) |
+| `azure-resource-id` | The Azure resource id in lowercase, because Azure resource ids are case-insensitive and Defender for Cloud, ARM and Resource Graph do not always agree on the casing. A Defender vulnerability finding carries the same lowercase id in the `Asset ID` column of `azure_defender_vulnerability_report` | `azure_asset_inventory`, `azure_defender_vulnerability_report`, `azure_defender_sql_vulnerability_report` (`Asset ID`) |
 | `wiz-resource-id` | The Wiz resource id (`cloudResourcesV2` `id`), one format on every cloud. A Wiz vulnerability finding carries the same id as `vulnerableAsset.id`, the `Asset ID` column of `wiz_vulnerability_findings` | `wiz_inventory` |
+| `qualys-host-id` | The Qualys host ID (`HOST/ID` in the host list), a number unique in one Qualys subscription. A Qualys VMDR finding carries the same ID in the `Host ID` column of `qualys_vmdr_vulnerability_findings` | `qualys_host_inventory` |
+| `tenable-asset-uuid` | The Tenable asset UUID (`asset.uuid`), a stable identifier assigned by Tenable VM to each asset. It is the `asset_uuid` column of `tenable_vuln_export` | `tenable_vuln_export` |
+| `qualys-webapp-id` | The Qualys WAS web application ID (`webApp.id` on each finding), a number unique in one Qualys subscription. No inventory fetcher reads web applications yet | `qualys_was_findings` (scan report, `ServiceResponse.data.Finding.webApp.id`) |
 | `hostname` | The host's name | no fetcher yet |
 
 ---
@@ -140,7 +153,7 @@ in the same change.
 | `kind: inventory` fails validation | Add the `pipeline:` block with `type: inventory` and an `id_scheme`. |
 | `direct is not allowed on a pipeline fetcher` | Remove `delivery: direct` or `no_request: direct` from the entry. A pipeline file never goes direct. |
 | `a pipeline file never goes direct` on upload, with no `direct` on the entry | The run was made before pipeline entries ignored a `direct` in `run.paramify`. Set `no_request: evidence` on the entry, or remove `direct` from `run.paramify`, then run again. |
-| `has N validator(s) … its batches will never approve` | Remove the validators from the evidence set in Paramify. |
+| `has N validator(s) …` (a warning) | The upload still sends the file. The batch approves on submit unless the entry's `approval` waits for validators. Validators can FAIL on a large pipeline file. To keep them off the pipeline file, put them on a different evidence set. |
 | `approves MANUAL` | Remove `approval: MANUAL` from the entry (new batches then approve on submit), or approve each batch yourself. |
 | `SUBMITTED: waiting for approval` | The batch needs a person to approve it. The pipeline has not run. |
 | `paramify evidence` reports a problem with `asset_type` | A record has no `asset_type`, or it is empty. Set one on every record. |

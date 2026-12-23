@@ -1,0 +1,155 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "azure_resource_locks",
+  "fetcher_version": "0.1.0",
+  "source": "live",
+  "captured_on": "2026-12-07",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.locks[]",
+      "records": 1,
+      "fields": {
+        "id": 1,
+        "level": 1,
+        "name": 1,
+        "notes": 1,
+        "owners": 0,
+        "resource_group": 1,
+        "scope": 1,
+        "scope_kind": 1
+      }
+    },
+    {
+      "path": "results.protected_resources[]",
+      "records": 29,
+      "fields": {
+        "delete_locked": 29,
+        "id": 29,
+        "location": 29,
+        "lock_levels": 1,
+        "locks": 1,
+        "name": 29,
+        "protected_type": 29,
+        "read_only": 29,
+        "resource_group": 29,
+        "type": 29
+      }
+    },
+    {
+      "path": "results.protected_resources[].locks[]",
+      "records": 1,
+      "fields": {
+        "level": 1,
+        "name": 1,
+        "scope_kind": 1
+      }
+    },
+    {
+      "path": "summary.protected_resources_by_type{}",
+      "records": 5,
+      "fields": {
+        "delete_locked": 5,
+        "resources": 5
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "datetime": "2026-12-07T02:06:25Z",
+      "environment": "staging",
+      "partial_failure": false,
+      "subscription_id": "00000000-0000-4000-8000-111111111111",
+      "subscription_source": "target"
+    },
+    "results": {
+      "excluded": [],
+      "locks": [
+        {
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourcegroups/rg-example-stg-example-qualification/providers/Microsoft.Storage/storageAccounts/exampleexample/providers/Microsoft.Authorization/locks/AzureBackupLock-DoNotDelete",
+          "level": "cannotdelete",
+          "name": "AzureBackupLock-DoNotDelete",
+          "notes": "Azure Backup protection lock to prevent accident deletion of storage account.",
+          "owners": [],
+          "resource_group": "rg-example-stg-example-qualification",
+          "scope": "/subscriptions/00000000-0000-4000-8000-111111111111/resourcegroups/rg-example-stg-example-qualification/providers/microsoft.storage/storageaccounts/exampleexample",
+          "scope_kind": "resource"
+        }
+      ],
+      "other_locked_resources": [],
+      "protected_resources": [
+        {
+          "delete_locked": true,
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/rg-example-stg-example-qualification/providers/Microsoft.Storage/storageAccounts/exampleexample",
+          "location": "usgovarizona",
+          "lock_levels": [
+            "cannotdelete"
+          ],
+          "locks": [
+            {
+              "level": "cannotdelete",
+              "name": "AzureBackupLock-DoNotDelete",
+              "scope_kind": "resource"
+            }
+          ],
+          "name": "exampleexample",
+          "protected_type": true,
+          "read_only": false,
+          "resource_group": "rg-example-stg-example-qualification",
+          "type": "microsoft.storage/storageaccounts"
+        }
+      ],
+      "resource_groups": [
+        "example-tfstate-staging",
+        "mc_staging-example-tier3-rg_example_usgovarizona",
+        "networkwatcherrg"
+      ]
+    },
+    "summary": {
+      "all_protected_resources_locked": false,
+      "excluded_resources": 0,
+      "in_scope_resources": 330,
+      "locks": 1,
+      "locks_by_level": {
+        "cannotdelete": 1,
+        "readonly": 0,
+        "unknown": 0
+      },
+      "locks_by_scope_kind": {
+        "resource": 1,
+        "resource_group": 0,
+        "subscription": 0
+      },
+      "locks_read": true,
+      "protected_resource_lock_percentage": 3,
+      "protected_resource_types": [
+        "microsoft.operationalinsights/workspaces",
+        "microsoft.dataprotection/backupvaults",
+        "microsoft.recoveryservices/vaults"
+      ],
+      "protected_resource_types_unmatched": [
+        "microsoft.recoveryservices/vaults"
+      ],
+      "protected_resources": 29,
+      "protected_resources_by_type": {
+        "microsoft.dataprotection/backupvaults": {
+          "delete_locked": 0,
+          "resources": 1
+        }
+      },
+      "protected_resources_delete_locked": 1,
+      "protected_resources_unlocked": 28,
+      "resource_exclusion_patterns": [],
+      "resource_exclusion_patterns_unmatched": [],
+      "resource_groups": 11,
+      "resource_groups_delete_locked": 0,
+      "resources": 330,
+      "resources_delete_locked": 1,
+      "resources_read": true,
+      "resources_read_only": 0,
+      "subscription_delete_locked": false,
+      "subscription_lock_levels": []
+    }
+  }
+}

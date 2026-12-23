@@ -1,6 +1,11 @@
 name: gitlab_merge_request_summary
-version: 0.1.0
-description: FedRAMP KSI-CMT-LMC evidence. Pulls recent merge requests for a GitLab project with approval, discussion, and timing metadata to demonstrate change-management process. Single-target per invocation; runner does fanout.
+version: 0.2.0
+description: >-
+  FedRAMP KSI-CMT-LMC evidence. Pulls recent merge requests for a GitLab project with
+  approval, discussion, and timing metadata to demonstrate change-management process.
+  Records the change record of each merge request: linked issues, label dates, approval
+  dates, and the configured sections of the description. Single-target per invocation;
+  runner does fanout.
 category: gitlab
 
 supports_targets: true
@@ -34,6 +39,63 @@ target_schema:
     default: 50
     env: GITLAB_MR_MAX_RESULTS
     description: Maximum number of MRs to fetch
+  collect_change_records:
+    type: boolean
+    required: false
+    default: true
+    env: GITLAB_MR_COLLECT_CHANGE_RECORDS
+    description: >-
+      Read the linked issues, label dates and approval dates of each merge
+      request. This makes 2 to 4 more API calls for each merge request. When
+      false, those fields are null and read not_collected. The description
+      sections need no call, so this setting does not change them.
+  classification_heading:
+    type: string
+    required: false
+    env: GITLAB_MR_CLASSIFICATION_HEADING
+    description: >-
+      Heading of the change classification in the merge request description, e.g.
+      "Change Classification". The first heading that contains this text is used,
+      then a "**Heading:** value" line, then a checkbox with this label. When
+      unset, no classification text is kept.
+  impact_analysis_heading:
+    type: string
+    required: false
+    env: GITLAB_MR_IMPACT_ANALYSIS_HEADING
+    description: >-
+      Heading of the security impact analysis, e.g. "Security Impact Analysis".
+      It is found in the same way as classification_heading. When unset, no
+      impact analysis text is kept.
+  emergency_checkbox:
+    type: string
+    required: false
+    env: GITLAB_MR_EMERGENCY_CHECKBOX
+    description: >-
+      Label of the checkbox that declares an emergency change, e.g. "Emergency
+      Change". A ticked checkbox whose label contains this text declares one.
+      When unset, emergency changes are not evaluated.
+  emergency_justification_heading:
+    type: string
+    required: false
+    env: GITLAB_MR_EMERGENCY_JUSTIFICATION_HEADING
+    description: >-
+      Heading of the justification for an emergency change. It is found in the
+      same way as classification_heading. When unset, no justification is kept.
+  post_approval_label:
+    type: string
+    required: false
+    env: GITLAB_MR_POST_APPROVAL_LABEL
+    description: >-
+      Label that records an approval given after the merge, e.g.
+      "retroactive-approval". GitLab 16.11 and later refuse an approval on a
+      merged merge request, so on those versions this label is the only approval
+      after the merge that this fetcher can see.
+  section_max_chars:
+    type: integer
+    required: false
+    default: 2000
+    env: GITLAB_MR_SECTION_MAX_CHARS
+    description: Maximum number of characters to keep from each configured section. A longer section is cut and has truncated true.
 
 runtime:
   type: python
@@ -58,4 +120,26 @@ ksis:
 evidence_set:
   reference_id: EVD-GITLAB-MR-SUMMARY
   name: GitLab Merge Request Summary
-  instructions: 'Script: gitlab/merge_request_summary/fetcher.py. Commands executed: GitLab API to list merge requests, approvals, and discussions with pagination'
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gitlab/merge_request_summary/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gitlab/_shared/gitlab_sections.py — finds each configured section of the description by its heading
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fedramp_scn.py — the Markdown helpers that the section reader uses
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gitlab/_shared/gitlab_api.py — the GET that waits out a rate limit
+
+    Access: a project access token with the read_api scope and the Reporter role. All calls that the change record needs work on the Free tier. Approval rules (approval_state) need Premium; when GitLab refuses that call (403 or 404), the fetcher uses the approvals call only, and this is not a failure. An issue that the token cannot read (for example, in a different private project) is not in the list that GitLab returns.
+
+    Commands Executed:
+    - GET /projects/:id/merge_requests — the merge requests in the period, with their labels and description
+    - GET /projects/:id/merge_requests/:iid/approvals — who approved, and the approval date on GitLab 18.4 and later (per merge request)
+    - GET /projects/:id/merge_requests/:iid/approval_state — the approval rules (per merge request)
+    - GET /projects/:id/merge_requests/:iid/discussions — the discussions and whether each is resolved, page by page (per merge request)
+    - GET /projects/:id/merge_requests/:iid/changes — the changed files (per merge request)
+    - GET /projects/:id/merge_requests/:iid/closes_issues — the issues that the merge request closes (per merge request)
+    - GET /projects/:id/merge_requests/:iid/related_issues — the issues that it only mentions; GitLab 17.1 and later (per merge request)
+    - GET /projects/:id/merge_requests/:iid/resource_label_events — who added each label, and when (per merge request with a label)
+    - GET /projects/:id/merge_requests/:iid/notes — the "approved this merge request" system note, read only when the approvals call gives no date (per merge request)
+
+    Output: gitlab_merge_request_summary_<project>.json — each merge request with its approvals, discussions, linked issues, label dates, approval dates and configured description sections, and change_records, which lists the merged merge requests that have no linked issue, classification, security impact analysis, emergency justification, approval after the merge, or approval of any kind. A section is found under the heading that equals its configured text, else under the first heading that contains the text and does not belong to another configured section. A heading or a rule in a code block does not start or end a section. Of the description, only the configured sections are kept. Of each issue, only the project, number, title and state are kept. Text of comments is not kept. A null value with the status failed could not be read, and metadata.api_failures gives the reason. When the approvals call fails, the merge request's approvals fields, has_approvals and approved_before_merge are null, and it counts in neither approval_rate nor compliance_rate. A failed discussions or changes call is recorded in metadata.api_failures and fails the run; its counts stay 0, as before. GitLab records closing issues only for a merge request into the default branch.

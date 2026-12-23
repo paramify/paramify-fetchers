@@ -30,9 +30,6 @@ _FETCHER_TMP_JSON="$(mktemp -t aws_codebuild_pipeline_config.XXXXXX.json)"
 _FAILURE_LOG="$(mktemp -t aws_codebuild_pipeline_config_fail.XXXXXX)"
 trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG"' EXIT
 
-log_info() { printf '%s INFO aws_codebuild_pipeline_config %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-log_error() { printf '%s ERROR aws_codebuild_pipeline_config %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-
 CALLER_IDENTITY=$(aws sts get-caller-identity --output json 2>/dev/null)
 if [ $? -ne 0 ]; then
     echo "aws sts get-caller-identity failed" >> "$_FAILURE_LOG"
@@ -51,7 +48,8 @@ jq -n \
 # --- per-script data collection (ported from prowler codebuild_service) ---
 
 _PROJECTS_JSON="$(mktemp -t aws_codebuild_pipeline_config_projects.XXXXXX.json)"
-trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_PROJECTS_JSON"' EXIT
+_NAME_BATCHES="$(mktemp -t aws_codebuild_pipeline_config_name_batches.XXXXXX)"
+trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_PROJECTS_JSON" "$_NAME_BATCHES"' EXIT
 
 # List all project names in this region. An empty list is valid evidence
 # (no CodeBuild projects) -> not logged as a failure.
@@ -64,6 +62,7 @@ else
     # batch-get-projects takes up to 100 names per call; it was being called with
     # one name at a time. A failed batch skips its projects, as a failed
     # single-name call skipped one.
+    printf '%s' "$project_names" | jq -r '[.[]?] | . as $a | range(0; $a | length; 100) | $a[.:.+100] | join(" ")' > "$_NAME_BATCHES"
     while read -r batch; do
         [ -z "$batch" ] && continue
         # shellcheck disable=SC2086  # batch is space-separated project names (no spaces allowed in them)
@@ -74,7 +73,7 @@ else
             continue
         fi
         printf '%s\n' "$batch_info" >> "$_PROJECTS_JSON"
-    done < <(printf '%s' "$project_names" | jq -r '[.[]?] | _nwise(100) | join(" ")')
+    done < "$_NAME_BATCHES"
 
     # batch-get-projects returns the full project config; keep only the
     # KSI-CMT-VTD fields: source, environment, logging, artifact encryption.

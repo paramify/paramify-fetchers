@@ -857,3 +857,27 @@ def test_main_wires_inventory_settings_and_ingestion_into_the_evidence(monkeypat
     assert {k: evidence["summary"][k] for k in ("resources_with_recent_ingestion", "basic_logs_lookback_hours",
                                                 "log_analytics_destinations_queried")} == {
         "resources_with_recent_ingestion": 1, "basic_logs_lookback_hours": 0, "log_analytics_destinations_queried": 1}
+
+
+def test_target_subscription_only_does_not_read_a_destination_in_another_subscription(caplog):
+    """AZURE_TARGET_SUBSCRIPTION_ONLY: a workspace in another subscription is not read and does not fail the run;
+    a resource sending only there reads unknown."""
+    client, collector = _Workspaces(), _Collector()
+    client.arm_subscription_scope = "s1"
+    out = rds.read_workspace_ingestion(client, LAW_B, "s1", 7, 24, collector)
+    assert (out["status"], out["error"], collector.failures, client.queries) == (
+        rds.INGESTION_OUTSIDE_READ_SCOPE, None, [], [])
+    workspaces = {rds.workspace_key(LAW_B): out}
+    record = rds.with_ingestion(exporting(LAW_B), workspaces, [])
+    assert record["ingested_in_window"] is None
+    assert record["log_analytics_ingestion"][0]["records"] is None
+    summary = rds.summarize_ingestion([record], [out], 7, 24, [])
+    assert (summary["log_analytics_destinations_outside_read_scope"], summary["log_analytics_destinations_errored"],
+            summary["resources_ingestion_unknown"]) == (1, 0, 1)
+
+
+def test_target_subscription_only_still_reads_a_destination_in_the_target_subscription():
+    client, collector = _Workspaces(), _Collector()
+    client.arm_subscription_scope = "s1"
+    out = rds.read_workspace_ingestion(client, LAW_A, "s1", 7, 24, collector)
+    assert (out["status"], collector.failures) == (rds.INGESTION_QUERIED, [])

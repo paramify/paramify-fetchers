@@ -1,0 +1,27 @@
+key: jira_site_projects_have_leads
+name: 'Jira Site: Projects Inventoried and Each Has a Lead'
+type: AUTOMATED
+role: configuration
+source: paramify
+statement: >-
+  The site inventory lists at least one project, and every project in scope has a project lead, so
+  each system of record has an accountable owner. Fails when no project was read or the projects
+  summary is null (the read failed).
+regex: '"projects":\s*\{\s*"total":\s*(?<projects_total>[1-9]\d*),\s*"by_type":\s*\{[^{}]*\},\s*"without_lead":\s*(?<without_lead>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[2] EQUALS 0
+validation_rules:
+- regexOperation:
+    type: MATCH_COUNT
+  criteria: NOT_EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+- regexOperation:
+    type: MATCH_GROUP
+    groupNumber: 2
+  criteria: EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+evidence_sets:
+- EVD-JIRA-SITE-INVENTORY

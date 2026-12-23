@@ -1,0 +1,71 @@
+name: aws_client_vpn_endpoints
+version: 0.2.0
+description: Shows each Client VPN endpoint's split-tunnel setting, the VPC and subnets it attaches to, who is authorized to which networks, and the routes it pushes.
+category: aws
+
+supports_targets: true
+
+runtime:
+  type: bash
+  entry: fetcher.sh
+
+output:
+  type: json
+  path: aws_client_vpn_endpoints.json
+  aggregation: per_target
+
+target_schema:
+  region:
+    type: string
+    required: false
+    env: AWS_DEFAULT_REGION
+    description: AWS region to collect from.
+  profile:
+    type: string
+    required: false
+    env: AWS_PROFILE
+    description: AWS named profile (credentials resolved from ~/.aws / SSO).
+secrets: []
+
+ksis:
+  - KSI-CNA-RNT
+  - KSI-CNA-ULN
+  - KSI-SVC-SIN
+
+evidence_set:
+  reference_id: EVD-AWS-CLIENT-VPN
+  name: AWS Client VPN Endpoints
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/client_vpn_endpoints/fetcher.sh
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/_shared/aws.sh — the target id in the output file name, and the AWS CLI wrapper and closing step that record why each call failed and set the exit code
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/status.sh — writes the failure reason and code for the runner
+
+    Access: Read access in the region to ec2:DescribeClientVpnEndpoints, ec2:DescribeClientVpnTargetNetworks, ec2:DescribeClientVpnAuthorizationRules and ec2:DescribeClientVpnRoutes. Without the endpoint list the run fails and results.client_vpn_endpoints is null, which is not the empty list an account with no endpoints writes. Without one of the per-endpoint calls, that endpoint's matching list reads null and the run fails.
+
+    Commands Executed:
+    - aws sts get-caller-identity — the account and identity recorded with the evidence
+    - aws ec2 describe-client-vpn-endpoints — every Client VPN endpoint, its split-tunnel setting, client CIDR, authentication, connection logging and session timeout
+    - aws ec2 describe-client-vpn-target-networks (per endpoint) — the VPC and subnets the endpoint is associated with
+    - aws ec2 describe-client-vpn-authorization-rules (per endpoint) — which groups, or all groups, may reach each destination CIDR, and the rule's status
+    - aws ec2 describe-client-vpn-routes (per endpoint) — the routes the endpoint pushes, which subnet each targets, and the route's status
+
+    Output: aws_client_vpn_endpoints_<profile>_<region>.json — results.client_vpn_endpoints holds one record per Client VPN endpoint. SplitTunnel is true when clients send only the authorized networks through the VPN and the rest of their traffic directly, false when all client traffic is sent through the VPN. Status is pending-associate, available, deleting or deleted. Authentication lists each option's Type (certificate-authentication, directory-service-authentication or federated-authentication) and the directory id, client root certificate chain ARN or SAML provider ARN that option uses; those are null for the other types. SelfServicePortalUrl is the self-service portal's URL, and null when the portal is off. TargetNetworks lists each association's VpcId, SubnetId and Status (associating, associated, association-failed, disassociating or disassociated). AuthorizationRules lists each rule's DestinationCidr, AuthorizeAllGroups, AccessGroupId (null when every group is authorized) and Status (authorizing, active, failed or revoking). Routes lists each route's DestinationCidr, TargetSubnet, Origin (associate or add-route), Type and Status (creating, active, failed or deleting). Active client sessions are not read. results.summary counts what the endpoints open. A destination of 0.0.0.0/0 or ::/0 reaches any address. Rules and routes count in every status, so one still being revoked or deleted counts until it is gone. A rule count is null when any endpoint's AuthorizationRules was unread, and a route count when any endpoint's Routes was unread. A list whose call failed reads null rather than empty, and the run fails; an unread endpoint list makes results.client_vpn_endpoints and every summary count null. An account with no Client VPN endpoints has an empty list, zero counts, and the run succeeds.
+
+    Summary fields:
+
+    Which endpoints are there?
+    - total_endpoints — Number of Client VPN endpoints in the region
+    - split_tunnel_endpoints — Number of endpoints with SplitTunnel true, which send only the authorized networks through the VPN
+    - endpoints_with_unread_lists — Number of endpoints whose TargetNetworks, AuthorizationRules or Routes could not be read
+
+    Who may reach which networks?
+    - total_authorization_rules — Number of authorization rules across all endpoints; null if any endpoint's rules were unread
+    - rules_to_any_destination — Number of authorization rules whose DestinationCidr is 0.0.0.0/0 or ::/0; null if any endpoint's rules were unread
+    - rules_authorizing_all_groups — Number of authorization rules with AuthorizeAllGroups true, open to every user who can connect; null if any endpoint's rules were unread
+    - endpoints_without_authorization_rules — Number of endpoints with no authorization rules, whose clients can reach no network; null if any endpoint's rules were unread
+
+    Where does client traffic go?
+    - total_routes — Number of routes across all endpoints; null if any endpoint's routes were unread
+    - routes_to_any_destination — Number of routes whose DestinationCidr is 0.0.0.0/0 or ::/0, which send all client traffic through the VPN; null if any endpoint's routes were unread

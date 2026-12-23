@@ -101,7 +101,7 @@ evidence_set:
   reference_id: EVD-GITHUB-ACCESS-REVIEW
   name: GitHub Organization Access Review
   instructions: >-
-    Script: github/access_review/fetcher.py. Owners, members, outside collaborators (with the repositories and roles
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/github/access_review/fetcher.py. Owners, members, outside collaborators (with the repositories and roles
     they hold), pending invitations (email domain only), every team with its
     members and the repositories it administers or writes to, organization
     roles with their holders, and per repository the admins (owners

@@ -58,7 +58,7 @@ evidence_set:
   reference_id: EVD-OCI-CERTIFICATES
   name: Certificate Lifecycle and Automatic Renewal
   instructions: |
-    Script: oci/certificates/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/oci/certificates/fetcher.py
 
     Access: inspect and read all-resources in the compartments in scope. No certificate bundle or private key is read.
 

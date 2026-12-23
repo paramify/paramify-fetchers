@@ -2,7 +2,9 @@
 """Every Azure Monitor alert fired in the last 30 days, who acknowledged and closed it, and how often each alert rule fired."""
 
 import logging
+import re
 import sys
+from time import sleep
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
@@ -19,7 +21,7 @@ from azure_common import (  # noqa: E402
     provider_registration_status,
     sorted_counts,
 )
-from azure_rest import parse_time, run_subscription  # noqa: E402
+from azure_rest import ArmError, parse_time, run_subscription  # noqa: E402
 from resource_exclusions import ResourceExclusions  # noqa: E402
 from scope_exclusions import excluded_item  # noqa: E402
 
@@ -32,6 +34,8 @@ TIME_RANGE = "30d"
 WINDOW_DAYS = 30
 PAGE_COUNT = "250"
 WORKERS = 4
+# Retry remaining 429s after the initial batch, outside Azure's observed quota window.
+HISTORY_RETRY_COOLDOWN = 60
 # Descriptions and comments are free text copied from Azure; a noisy tenant's run to megabytes.
 MAX_TEXT = 500
 
@@ -50,6 +54,12 @@ HISTORY_READ = "read"
 HISTORY_NOT_FOUND = "not_found"
 HISTORY_NOT_AUTHORIZED = "not_authorized"
 HISTORY_ERROR = "error"
+HISTORY_THROTTLED = "throttled"
+RESOURCE_SCOPED_ALERT = re.compile(
+    r"(/subscriptions/[^/\s?#]+/resourcegroups/[^/\s?#]+)/providers/[^\s?#]+"
+    r"(/providers/microsoft\.alertsmanagement/alerts/[^/\s?#]+)",
+    re.IGNORECASE,
+)
 STATE_CLOSED = "closed"
 STATE_ACKNOWLEDGED = "acknowledged"
 SYSTEM_ACTOR = "system"
@@ -322,10 +332,24 @@ def history_status(exc: BaseException) -> str:
 
 # --- collection ---
 
-def read_history(client, alert: dict, collector: Collector) -> dict:
+def history_body(client, alert_id: str) -> dict:
     try:
-        body = client.get(f"{alert['id']}/history", ALERTS_API)
+        return client.get(f"{alert_id}/history", ALERTS_API)
+    except ArmError as exc:
+        resource_alert = RESOURCE_SCOPED_ALERT.fullmatch(alert_id or "")
+        if exc.status != 404 or resource_alert is None:
+            raise
+        # Azure can still serve the same alert history at its resource-group scope.
+        group_scope, alert_path = resource_alert.groups()
+        return client.get(f"{group_scope}{alert_path}/history", ALERTS_API)
+
+
+def read_history(client, alert: dict, collector: Collector, *, defer_throttled: bool = False) -> dict:
+    try:
+        body = history_body(client, alert["id"])
     except Exception as exc:  # noqa: BLE001 — classify, then record only real failures
+        if defer_throttled and getattr(exc, "status", None) == 429:
+            return with_history(alert, HISTORY_THROTTLED)
         status = history_status(exc)
         if status == HISTORY_ERROR:
             collector.record(f"alertsManagement.alerts.history ({alert['id']})", exc)
@@ -354,7 +378,12 @@ def collect_alerts(client, subscription_id: str, collector: Collector, exclusion
         if excluded is not None:
             excluded += out
     with ThreadPoolExecutor(max_workers=WORKERS) as pool:
-        alerts = list(pool.map(lambda a: read_history(client, a, collector), alerts))
+        alerts = list(pool.map(lambda a: read_history(client, a, collector, defer_throttled=True), alerts))
+    throttled = sum(a["history_status"] == HISTORY_THROTTLED for a in alerts)
+    if throttled:
+        logger.warning("Retrying %d throttled alert history reads after %ds", throttled, HISTORY_RETRY_COOLDOWN)
+        sleep(HISTORY_RETRY_COOLDOWN)
+        alerts = [read_history(client, a, collector) if a["history_status"] == HISTORY_THROTTLED else a for a in alerts]
     # One refused history is a warning; all of them refused is a missing permission.
     if alerts and all(a["history_status"] == HISTORY_NOT_AUTHORIZED for a in alerts):
         collector.record("alertsManagement.alerts.history", PermissionError("every alert's history was refused (403)"))
@@ -380,10 +409,8 @@ def collect_rules(client, subscription_id: str, registration: dict, collector: C
 def collect(client, subscription_id: str, registration: dict, collector: Collector,
             exclusions: ResourceExclusions | None = None, excluded: list | None = None) -> tuple:
     """(alerts, rules, summary total, whether the alert list was read, whether every rule list was read)."""
-    alerts: list[dict] = []
-    total, alerts_read = None, False
-    if registration["Microsoft.AlertsManagement"] != NOT_REGISTERED:
-        alerts, total, alerts_read = collect_alerts(client, subscription_id, collector, exclusions, excluded)
+    # Azure Government can serve existing alerts even when this provider is not registered.
+    alerts, total, alerts_read = collect_alerts(client, subscription_id, collector, exclusions, excluded)
     listed, rules_read = collect_rules(client, subscription_id, registration, collector)
     return alerts, rule_activity(listed, alerts, alerts_read), total, alerts_read, rules_read
 

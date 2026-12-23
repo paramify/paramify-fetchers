@@ -121,12 +121,27 @@ echo "$fido2_config" | jq -c '.[]' | while read -r authenticator; do
     fi
 done
 
-# --- Okta applications + per-app authentication policies ---
+# --- Okta applications + the app sign-in policy each one links ---
+# GET /api/v1/apps/{appId}/policies is not an Okta management operation.
+# Assignment is PUT /api/v1/apps/{appId}/policies/{policyId}, and the
+# application resource points at its policy with _links.accessPolicy.href.
+# Bookmark, SWA, and API service apps have no link; that is not a failed read.
+# https://developer.okta.com/docs/api/openapi/okta-management/management/tag/Application/
 applications=$(okta_curl_get "$OKTA_ORG_URL/api/v1/apps" | jq '.')
+access_policies=$(okta_curl_get "$OKTA_ORG_URL/api/v1/policies?type=ACCESS_POLICY" | jq '.')
 
 echo "$applications" | jq -c '.[]' | while read -r app; do
-    app_id=$(echo "$app" | jq -r '.id')
-    app_policies=$(okta_curl_get "$OKTA_ORG_URL/api/v1/apps/$app_id/policies" | jq '.')
+    policy_href=$(echo "$app" | jq -r '._links.accessPolicy.href // empty')
+    if [ -n "$policy_href" ]; then
+        policy_id=$(basename "$policy_href")
+        app_policies=$(echo "$access_policies" | jq --arg id "$policy_id" '[.[] | select(.id == $id)]')
+        if [ "$(echo "$app_policies" | jq 'length')" = "0" ]; then
+            one=$(okta_curl_get "$policy_href" | jq '.')
+            app_policies=$(jq -n --argjson p "$one" 'if $p == null or $p == [] then [] else [$p] end')
+        fi
+    else
+        app_policies='[]'
+    fi
 
     jq --argjson app "$app" --argjson policies "$app_policies" \
        '.results.applications += [$app + {"Policies": $policies}]' \
@@ -134,33 +149,38 @@ echo "$applications" | jq -c '.[]' | while read -r app; do
 done
 
 # --- Authenticator enrollment policies + rules ---
-enrollment_policies=$(okta_curl_get "$OKTA_ORG_URL/api/v1/policies?type=AUTHENTICATOR_ENROLLMENT" | jq '.')
+# The Policy API type is MFA_ENROLL. AUTHENTICATOR_ENROLLMENT is rejected with HTTP 400.
+# https://developer.okta.com/docs/api/openapi/okta-management/management/tag/Policy/
+enrollment_policies=$(okta_curl_get "$OKTA_ORG_URL/api/v1/policies?type=MFA_ENROLL" | jq '.')
 
 echo "$enrollment_policies" | jq -c '.[]' | while read -r policy; do
     policy_id=$(echo "$policy" | jq -r '.id')
     policy_rules=$(okta_curl_get "$OKTA_ORG_URL/api/v1/policies/$policy_id/rules" | jq '.')
 
-    has_phishing_resistant=$(echo "$policy_rules" | jq 'any(.conditions.authenticators[]; select(.type == "security_key" or .type == "webauthn"))')
+    # Enrollment requirements live on the policy, not the rule. A rule's
+    # conditions are people and network; authenticators are settings.authenticators[].key.
+    # https://developer.okta.com/docs/api/openapi/okta-management/management/tag/Policy/
+    has_phishing_resistant=$(echo "$policy" | jq -r 'any(.settings.authenticators[]?; (.key == "webauthn" or .key == "security_key") and (.enroll.self != "NOT_ALLOWED"))')
 
     jq --argjson policy "$policy" --argjson rules "$policy_rules" --arg has_pr "$has_phishing_resistant" \
        '.results.enrollment_policies += [$policy + {"Rules": $rules, "HasPhishingResistantMFA": ($has_pr | test("true"))}]' \
        "$OUTPUT_JSON" > "$_FETCHER_TMP_JSON" && mv "$_FETCHER_TMP_JSON" "$OUTPUT_JSON"
 done
 
-# --- Policy simulation against test cases ---
-test_cases=(
-    '{"user": {"id": "test_user"}, "context": {"network": {"ip": "192.168.1.1"}, "device": {"os": "Windows"}}, "authenticators": []}'
-    '{"user": {"id": "test_user"}, "context": {"network": {"ip": "192.168.1.1"}, "device": {"os": "Windows"}}, "authenticators": [{"type": "password"}]}'
-    '{"user": {"id": "test_user"}, "context": {"network": {"ip": "192.168.1.1"}, "device": {"os": "Windows"}}, "authenticators": [{"type": "password"}, {"type": "security_key"}]}'
-)
-
-for test_case in "${test_cases[@]}"; do
-    simulation_result=$(okta_curl_post "$OKTA_ORG_URL/api/v1/policies/simulate" "$test_case" | jq '.')
+# --- Policy simulation ---
+# POST /api/v1/policies/simulate requires appInstance and policyContext.
+# A body of a fake user and "context" is rejected. One simulation against a
+# real app is enough to record that the endpoint answers.
+# https://developer.okta.com/docs/api/openapi/okta-management/management/tag/Policy/
+first_app=$(echo "$applications" | jq -r '.[0].id // empty')
+if [ -n "$first_app" ]; then
+    simulation_body=$(jq -n --arg app "$first_app" '{appInstance: $app, policyContext: {}}')
+    simulation_result=$(okta_curl_post "$OKTA_ORG_URL/api/v1/policies/simulate?expand=EVALUATED" "$simulation_body" | jq '.')
 
     jq --argjson result "$simulation_result" \
        '.results.simulation_results += [$result]' \
        "$OUTPUT_JSON" > "$_FETCHER_TMP_JSON" && mv "$_FETCHER_TMP_JSON" "$OUTPUT_JSON"
-done
+fi
 
 # Tally API failures recorded across all subshells.
 failure_count=$(wc -l < "$_FAILURE_LOG" 2>/dev/null | tr -d ' ')

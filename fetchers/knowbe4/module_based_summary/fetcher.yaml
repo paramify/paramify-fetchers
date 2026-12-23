@@ -1,5 +1,5 @@
 name: knowbe4_module_based_summary
-version: 0.1.0
+version: 0.1.1
 description: Module-level training completion summary across all active enrollments. Aggregates by training module name with per-module assignment, completion, and rate metrics.
 category: knowbe4
 
@@ -31,4 +31,4 @@ ksis:
 evidence_set:
   reference_id: EVD-MODULE-BASED-SUMMARY
   name: KnowBe4 Module Based Summary
-  instructions: 'Script: knowbe4/module_based_summary/fetcher.sh. Commands executed: KnowBe4 API calls for user training data and enrollments'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/knowbe4/module_based_summary/fetcher.sh. Commands executed: KnowBe4 API calls for user training data and enrollments'

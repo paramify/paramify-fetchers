@@ -27,18 +27,20 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parent / "_shared"))
 from azure_common import (  # noqa: E402
     Collector,
+    bad_read_scope_exit,
     build_payload,
     classify_failure_code,
     coverage_percentage,
     credential,
     failure_reason,
+    read_scope_ok,
     report_failure,
     resolve_subscription,
     sanitize_for_filename,
     sorted_counts,
     write_evidence,
 )
-from resource_exclusions import KINDS, ResourceExclusions  # noqa: E402
+from resource_exclusions import ResourceExclusions  # noqa: E402
 from resource_graph import query_all, resource_graph_client  # noqa: E402
 from scope_exclusions import parse_patterns  # noqa: E402
 
@@ -388,6 +390,7 @@ def summarize(resources: list[dict], defender: dict | None = None, policy: dict 
 
 REQUIRED_ENV = "AZURE_REQUIRED_RESOURCES"
 ALLOWED_ENV = "AZURE_ALLOWED_RESOURCES"
+ALLOWED_KINDS = ("rg", "location", "id")
 GLOB_CHARACTERS = frozenset("*?[]")
 RESOURCE_GROUP_QUERY = (
     "ResourceContainers"
@@ -412,19 +415,23 @@ def required_from_env() -> tuple[list[str], list[str]]:
     return valid, invalid
 
 
-def allowed_from_env() -> ResourceExclusions:
-    """The allowed_resources patterns: the same rg:, location: and id: globs as resource_exclusions."""
-    return ResourceExclusions(parse_patterns(os.environ.get(ALLOWED_ENV)))
+def allowed_from_env() -> tuple[ResourceExclusions, list[str]]:
+    """(the allowed_resources patterns, invalid entries): rg:, location: and id: globs as in resource_exclusions. A
+    tag: pattern is invalid here and left out, so the reconciliation never reads tags."""
+    patterns = parse_patterns(os.environ.get(ALLOWED_ENV))
+    tags = [p for p in patterns if ":" in p and p.partition(":")[0].strip().lower() == "tag"]
+    allowed = ResourceExclusions([p for p in patterns if p not in tags])
+    return allowed, allowed.invalid() + tags
 
 
-def record_invalid_population(invalid_required: list[str], allowed: ResourceExclusions, collector: Collector) -> None:
+def record_invalid_population(invalid_required: list[str], invalid_allowed: list[str], collector: Collector) -> None:
     for entry in invalid_required:
         collector.record(f"config {REQUIRED_ENV}", ValueError(
             f"required resource {entry!r} must be id: followed by one exact ARM resource id, with no * ? or [ ]"))
-    for pattern in allowed.invalid():
+    for pattern in invalid_allowed:
         collector.record(f"config {ALLOWED_ENV}", ValueError(
-            f"allowed resource pattern {pattern!r} needs one of the prefixes {', '.join(k + ':' for k in KINDS)} "
-            "and something after it"))
+            f"allowed resource pattern {pattern!r} needs one of the prefixes "
+            f"{', '.join(k + ':' for k in ALLOWED_KINDS)} and something after it"))
 
 
 def is_resource_group_id(resource_id: str) -> bool:
@@ -568,14 +575,16 @@ def main() -> int:
     output_dir = Path(os.environ.get("EVIDENCE_DIR", "./evidence"))
     collector = Collector(logger)
 
+    if not read_scope_ok(collector):
+        return bad_read_scope_exit(collector, output_dir, "azure_resource_inventory")
     sub = resolve_subscription(collector)
     subscription_id = sub["subscription_id"]
     cred = collector.guard("azure.identity.DefaultAzureCredential", credential)
     exclusions = ResourceExclusions.from_env()
     exclusions.record_invalid(collector)
     required, invalid_required = required_from_env()
-    allowed = allowed_from_env()
-    record_invalid_population(invalid_required, allowed, collector)
+    allowed, invalid_allowed = allowed_from_env()
+    record_invalid_population(invalid_required, invalid_allowed, collector)
 
     collected: dict = {"resources": [], "total_records": None, "pages": 0, "defender": None, "policy": None,
                        "coverage_queries": {}, "excluded": [], "resource_groups": None}

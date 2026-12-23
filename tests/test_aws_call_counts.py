@@ -23,9 +23,9 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parent.parent
 AWS_FETCHERS = REPO_ROOT / "fetchers" / "aws"
 
-pytestmark = pytest.mark.skipif(
+pytestmark = [pytest.mark.shell_only, pytest.mark.skipif(
     not (shutil.which("bash") and shutil.which("jq")), reason="requires bash and jq"
-)
+)]
 
 FAKE_AWS = r"""#!/usr/bin/env python3
 import json, os, sys
@@ -239,6 +239,9 @@ def test_iam_roles_makes_the_same_calls_at_any_role_count(tmp_path):
         "AttachedPolicies": [["ReadOnlyAccess", "arn:aws:iam::aws:policy/ReadOnlyAccess"]],
         "InstanceProfiles": [],
         "Tags": [],
+        "InlinePolicies": [],
+        "HasPermissionsBoundary": False,
+        "PermissionsBoundary": None,
     }
     assert payload["results"][-1] == {"Type": "PasswordPolicy", "Policy": {"MinimumPasswordLength": 14}}
 

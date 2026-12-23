@@ -60,6 +60,7 @@ class FakeGitHub:
         self.routes = routes
         self.headers = {}
         self.calls = []
+        self.queries = []
 
     def get(self, url, params=None, timeout=None):
         parsed = urlparse(url)
@@ -87,6 +88,7 @@ class FakeGitHub:
     def post(self, url, json=None, timeout=None):
         assert urlparse(url).path.endswith("/graphql") and "mutation" not in json["query"]
         self.calls.append(("graphql", json["variables"]))
+        self.queries.append(json["query"])
         route = self.routes.get("graphql")
         if callable(route):
             route = route(json["query"], json["variables"])
@@ -179,6 +181,11 @@ def graphql_from_rest(routes, query, variables):
         for n in nodes:
             if isinstance(n, tuple):
                 return n
+        if "closingIssuesReferences" in query:
+            for n, p in zip(nodes, page["nodes"]):
+                refs = [r.rsplit("#", 1) for r in p.get("linked_issues") or []]
+                n["closingIssuesReferences"] = {"totalCount": p.get("linked_total", len(refs)), "nodes": [
+                    {"number": int(num), "repository": {"nameWithOwner": repo_}} for repo_, num in refs]}
         return 200, {"data": {"repository": {"pullRequests": {**page, "nodes": nodes}}}}
     commits = _get(routes, f"{base}/commits")
     if isinstance(commits, tuple):
@@ -309,17 +316,23 @@ def target_shape(schema):
 
 
 BP_TARGET = target_shape(yaml.safe_load((GITHUB / "branch_protection" / "fetcher.yaml").read_text())["target_schema"])
+INVENTORY_SCHEME = yaml.safe_load((GITHUB / "repository_inventory" / "fetcher.yaml").read_text())["pipeline"]["id_scheme"]
 
 
 @pytest.mark.parametrize("name", FETCHERS)
 def test_every_fetcher_follows_the_shape(name):
     m, spec = MODS[name], yaml.safe_load((GITHUB / name / "fetcher.yaml").read_text())
     assert m.NAME == spec["name"] == f"github_{name}"
-    assert callable(m.collect)
     assert target_shape(spec["target_schema"]) == BP_TARGET  # one target shape for the whole category
-    assert spec["evidence_set"]["reference_id"].startswith("EVD-GITHUB-")
     declared = {f["env"] for f in spec.get("config_schema", {}).values()}
     assert {env for env, _ in getattr(m, "CONFIG", {}).values()} <= declared
+    if spec.get("kind") == "issue_report":
+        # An alert report (_shared/alert_report.py): its rows link to the repository inventory's records.
+        assert callable(m.list_alerts) and callable(m.row) and m.KIND.endswith("/alerts")
+        assert spec["pipeline"] == {"type": "vulnerability", "id_scheme": INVENTORY_SCHEME, "asset_id_field": "Asset ID"}
+        return
+    assert callable(m.collect)
+    assert spec["evidence_set"]["reference_id"].startswith("EVD-GITHUB-")
     instructions = spec["evidence_set"]["instructions"]
     if "\nCommands Executed:\n" not in instructions:
         # Old-style prose instructions stay short. Those in the Script/Access/Commands/Output/Summary format are
@@ -568,6 +581,42 @@ def test_pull_request_verdicts(fake, monkeypatch, tmp_path):
     assert r["merged_with_failed_required_checks"] == [3, 4]  # 2 failed only optional lint; 4 never ran ci
     assert r["merged_without_checks"] == [4]
     assert [d["sha"] for d in r["direct_pushes"]] == ["d1"] and r["direct_pushes"][0]["message"] == "hotfix"
+
+
+def test_linked_issues_are_off_by_default_and_not_asked_for(fake, monkeypatch, tmp_path):
+    f = fake(pr_routes([pr(1, 2)], {}, {}))
+    code, ev, _ = run_fetcher("pull_request_checks", monkeypatch, tmp_path)
+    assert code == 0
+    assert f.queries and not any("closingIssuesReferences" in q for q in f.queries)
+    s, r = ev["summary"], ev["repositories"][0]
+    assert s["linked_issues_collected"] is False
+    assert (s["merged_without_linked_issue"], s["merged_without_linked_issue_human_authored"]) == (None, None)
+    assert s["repositories_with_unlinked_merges"] is None
+    assert r["merged_without_linked_issue"] is None and r["pull_requests"][0]["linked_issues"] is None
+
+
+def test_linked_issues_count_merges_that_close_none(fake, monkeypatch, tmp_path):
+    linked, other_repo, unlinked, bot, many = pr(1, 2), pr(2, 2), pr(3, 2), pr(4, 2, author="dependabot[bot]"), pr(5, 2)
+    linked["linked_issues"] = [f"{ORG}/app#12"]
+    other_repo["linked_issues"] = [f"{ORG}/tracker#7"]
+    bot["user"] = {"login": "dependabot[bot]", "type": "Bot"}
+    many.update({"linked_issues": [f"{ORG}/app#{i}" for i in range(10)], "linked_total": 14})
+    f = fake(pr_routes([linked, other_repo, unlinked, bot, many], {}, {}))
+    code, ev, _ = run_fetcher("pull_request_checks", monkeypatch, tmp_path, GITHUB_PR_INCLUDE_LINKED_ISSUES="true")
+    assert code == 0
+    assert any("closingIssuesReferences" in q for q in f.queries)
+    r = ev["repositories"][0]
+    by = {p["number"]: p for p in r["pull_requests"]}
+    assert by[1]["linked_issues"] == [f"{ORG}/app#12"] and by[1]["linked_issue_count"] == 1
+    assert by[2]["linked_issues"] == [f"{ORG}/tracker#7"]
+    assert (by[3]["linked_issues"], by[3]["linked_issue_count"]) == ([], 0)
+    assert len(by[5]["linked_issues"]) == 10 and by[5]["linked_issue_count"] == 14
+    assert r["merged_without_linked_issue"] == [3, 4]
+    assert r["merged_without_linked_issue_human_authored"] == [3]
+    s = ev["summary"]
+    assert s["linked_issues_collected"] is True
+    assert (s["merged_without_linked_issue"], s["merged_without_linked_issue_human_authored"]) == (2, 1)
+    assert s["repositories_with_unlinked_merges"] == ["app"]
 
 
 def test_a_window_beyond_the_maximum_fails_as_truncated(fake, monkeypatch, tmp_path):
@@ -959,6 +1008,11 @@ def org_settings_routes(owner=True):
                     "members_can_invite_outside_collaborators": True})
     routes[f"orgs/{ORG}/members"] = lambda q: (200, [{"login": "nofa"}]) if q.get("filter") == "2fa_disabled" \
         else (200, [{"login": "nofa"}, {"login": "ok"}])
+    routes[f"orgs/{ORG}/outside_collaborators"] = lambda q: (
+        200, [{"login": "nofa"}]
+    ) if q.get("filter") == "2fa_disabled" else (
+        400, {"message": "Expected 2fa_disabled filter"}
+    )
     routes[f"orgs/{ORG}/actions/permissions"] = {"enabled_repositories": "all", "allowed_actions": "all",
                                                  "sha_pinning_required": False}
     routes[f"orgs/{ORG}/actions/permissions/workflow"] = {"default_workflow_permissions": "write",
@@ -983,6 +1037,8 @@ def test_org_security_settings_verdicts(fake, monkeypatch, tmp_path):
     s = ev["summary"]
     assert s["two_factor_required"] is False and s["members_without_two_factor"] == 1
     assert ev["members_without_two_factor"] == ["nofa"]
+    assert s["outside_collaborators_without_two_factor"] == 1
+    assert ev["outside_collaborators_without_two_factor"] == ["nofa"]
     assert s["actions_default_token_permissions"] == "write" and s["actions_can_approve_pull_requests"] is True
     assert s["repositories_without_security_configuration"] == ["b", "c"]  # failed attachment is not applied
     assert s["repositories_settings_unreadable"] == ["c"]
@@ -1005,7 +1061,7 @@ def test_two_factor_is_unknown_to_a_non_owner(fake, monkeypatch, tmp_path):
     f = fake(org_settings_routes(owner=False))
     _, ev, _ = run_fetcher("org_security_settings", monkeypatch, tmp_path)
     assert ev["summary"]["two_factor_required"] is None and ev["summary"]["members_without_two_factor"] is None
-    assert not any(q.get("filter") == "2fa_disabled" for _, q in f.calls)
+    assert not any(q.get("filter") == "2fa_disabled" for p, q in f.calls if p.endswith("/members"))
 
 
 def managed_routes(members=("ana_acme", "bo_acme")):
@@ -1023,7 +1079,7 @@ def test_managed_user_accounts_make_the_two_factor_fields_not_applicable(fake, m
     assert s["two_factor_required"] is None and s["members_without_two_factor"] is None
     assert ev["members_without_two_factor"] is None and ev["organization"]["two_factor_requirement_enabled"] is None
     assert ev["metadata"]["managed_user_accounts"] == "auto" and ev["metadata"]["managed_user_accounts_source"] == "detected"
-    assert not any(q.get("filter") == "2fa_disabled" for _, q in f.calls)
+    assert not any(q.get("filter") == "2fa_disabled" for p, q in f.calls if p.endswith("/members"))
     # The rest of the file is unchanged.
     assert s["actions_default_token_permissions"] == "write" and s["repositories_without_security_configuration"] == ["b", "c"]
 

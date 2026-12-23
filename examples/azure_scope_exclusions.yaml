@@ -1,13 +1,19 @@
 # Example: leave resources outside the authorization boundary out of scope, with a
 # reason for each pattern. Every name, region and resource group below is synthetic.
 #
-# A pattern list (`type: patterns`) lives in the manifest only: ${env:} references
-# and .env files aren't read for one. Each item is a pattern, or a pattern with a
-# reason. The run writes every pattern, its reason and where it was set into each
-# evidence file's `metadata.config_patterns`. See docs/config_injection_guide.md.
+# A pattern list (`type: patterns`) is a list in which each item is a pattern, or a
+# pattern with a reason. It can instead be one ${env:VAR} reference, its patterns
+# kept comma-separated in .env so the manifest names no resource (see
+# azure_storage_encryption_status below and deploy/.env.example). The run writes
+# every pattern, its reason and where it was set into each evidence file's
+# `metadata.config_patterns`. See docs/config_injection_guide.md.
 #
 # `paramify validate` checks each pattern against the prefixes its field takes, and
-# notes which entries take the platform list and which don't declare the field.
+# notes which entries take the platform list and which don't declare the field. A
+# referenced list whose variable is unset, empty or none has no patterns:
+# validate and the run note it, and each evidence file records which in
+# `metadata.config_patterns_unread`. A referenced target's variable must be set.
+# Without the values, `paramify validate --structure` checks everything else.
 
 run:
   output_dir: ./evidence
@@ -55,6 +61,14 @@ run:
             reason: Backup tool snapshots, created and expired by the backup schedule
           - pattern: id:*/providers/microsoft.network/networkwatchers/*
             reason: Created by Azure, one per region
+
+    # Its list and its target's subscription id are read from .env, so this entry
+    # names no resource. The referenced list replaces the platform list too.
+    - use: azure_storage_encryption_status
+      config:
+        resource_exclusions: ${env:AZURE_STORAGE_RESOURCE_EXCLUSIONS}
+      targets:
+        - subscription_id: ${env:AZURE_SUBSCRIPTION_PRODUCTION}
 
     # scope_exclusions takes different prefixes in Front Door (route: and host
     # names) and DNS (record names only), so it is set per entry.

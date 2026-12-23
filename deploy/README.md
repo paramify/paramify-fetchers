@@ -16,6 +16,7 @@ is a guided run against a test AWS Secrets Manager secret.
 | File | What it is |
 |---|---|
 | `Dockerfile` | The image: Python + the tool + the system binaries fetchers need (`jq`, `aws`, `kubectl`, `git`, `curl`, `checkov`) |
+| `Dockerfile.wolfi` | The same image on Chainguard Wolfi, with far fewer known CVEs (see [Two images](#two-images-debian-and-wolfi)) |
 | `docker-compose.yml` | Two services: `collector` (run-and-exit) and `scheduler` (cron) |
 | `entrypoint.sh` | Runs whatever command you pass; `scheduler` mode starts cron |
 | `crontab` | The schedule — maps a time to a manifest path |
@@ -71,22 +72,84 @@ Three options, in order of preference:
 3. **Plain values in `deploy/.env`** — fine for local dev; not for production.
 
 > Caveats for the long-running `scheduler`: SM is read once at container start, so
-> rotated secrets need a restart; and the cron env-snapshot writes secrets to a
-> file inside the container (`/tmp`). Both are reasons to prefer option 2 for
-> production.
+> rotated secrets need a restart; and on the Debian image the cron env-snapshot
+> writes secrets to a file inside the container (`/tmp`). Both are reasons to
+> prefer option 2 for production. The Wolfi image writes no snapshot (see
+> [Two images](#two-images-debian-and-wolfi)).
 
 ## 2. Build
 
 ```bash
-docker compose -f deploy/docker-compose.yml build
+PARAMIFY_CODE_STAMP="$(python3 -I framework/code_stamp.py)" \
+  docker compose -f deploy/docker-compose.yml build
 ```
+
+The first line stamps the image with the code it holds. The image has no `.git`,
+so the build passes in your clone's stamp: its newest commit on
+github.com/paramify/paramify-fetchers, the count of local commits on top, and
+whether `fetchers/`, `comparators/` or `framework/` have changes you haven't
+committed. Every envelope the image writes carries it (`code_commit` in the
+[envelope guide](../docs/envelope_guide.md)). The host needs `python3`, but not
+the project's virtualenv.
+
+Without that line, the image uses the stamp that `install.sh` or `paramify update`
+last stored in your clone, if the code hasn't changed since. If there is no stamp or
+the code has changed, the image still works, the build prints a warning, and each run
+says `code stamp unknown` and why. Rebuild after each pull or commit, so the stamp
+matches the code. Don't put `PARAMIFY_CODE_STAMP` in `deploy/.env`: compose would use
+it for every build and every run, and it would go stale.
 
 First build pulls `aws-cli`, `kubectl`, and (by default) `checkov`, so it takes a
 few minutes. For a faster local image without the checkov scanners:
 
 ```bash
-docker compose -f deploy/docker-compose.yml build --build-arg INSTALL_EXTRAS=tui
+PARAMIFY_CODE_STAMP="$(python3 -I framework/code_stamp.py)" \
+  docker compose -f deploy/docker-compose.yml build --build-arg INSTALL_EXTRAS=tui
 ```
+
+### Two images: Debian and Wolfi
+
+There are two Dockerfiles. They install the same tools, and you use them with
+the same commands:
+
+| | `Dockerfile` | `Dockerfile.wolfi` |
+|---|---|---|
+| Base | `python:3.14-slim` (Debian) | Chainguard `wolfi-base` |
+| Known CVEs | Many | Far fewer |
+| Runs as | root | `nonroot` (UID 65532) |
+| Scheduler | Debian `cron`, with an env snapshot in `/tmp` | `supercronic`, which passes the env to each job |
+| `pip` and package manager | In the image | Not in the image (two-stage build) |
+| Status | The default | Planned to replace `Dockerfile` |
+
+To build the Wolfi image, set `PARAMIFY_DOCKERFILE` before you build:
+
+```bash
+PARAMIFY_DOCKERFILE=Dockerfile.wolfi PARAMIFY_CODE_STAMP="$(python3 -I framework/code_stamp.py)" \
+  docker compose -f deploy/docker-compose.yml build
+```
+
+You can also put `PARAMIFY_DOCKERFILE=Dockerfile.wolfi` in `deploy/.env`. Both
+images get the tag `paramify-fetchers:beta`, so the last build is the one that
+runs. The Wolfi image is planned to become the only image, and then
+`Dockerfile` will be removed.
+
+`Dockerfile.wolfi` has two stages. The first stage uses `pip` to install
+the Python packages. The second stage, the image that runs, gets only the
+installed packages. It does not contain `pip` or `apk`, so you cannot install a
+package in a running container. To add a tool, add its package to
+`Dockerfile.wolfi` and build the image again.
+
+The Wolfi image can write only to `/app/evidence` and `/app/manifests`. When you
+mount a host folder on `/app/evidence`, that folder keeps its host owner:
+
+- **Docker Desktop (macOS, Windows):** no action. Docker Desktop lets the
+  container write to the folder.
+- **Linux host:** give the folder to UID 65532 before the first run:
+  `sudo chown -R 65532:65532 ./evidence`. If the folder is not writable, the
+  entrypoint prints a warning when the container starts.
+
+supercronic does not start a job again while the last run of that job is still
+running. Debian's cron starts it again.
 
 ## 3. Play with it
 
@@ -171,8 +234,8 @@ EOF
 aws configure export-credentials --format env-no-export >> deploy/.env
 # deploy/.env is gitignored and never enters the image — injected at run time only.
 
-# 3. Build.
-pf build
+# 3. Build, with the code stamp (see "2. Build").
+PARAMIFY_CODE_STAMP="$(python3 -I framework/code_stamp.py)" pf build
 
 # 4. Verify secret hydration BEFORE running anything real (prints presence, not the value).
 pf run --rm collector bash -lc '[ -n "$PARAMIFY_UPLOAD_API_TOKEN" ] && echo "secret loaded ✅" || echo "MISSING ❌"'
@@ -213,8 +276,9 @@ You don't SSH in — use Docker:
 
 - **System binaries** — `pip` only installs Python deps; the `Dockerfile` adds
   `jq`/`aws`/`kubectl`/`git`/`checkov` that the fetchers shell out to.
-- **cron strips the environment** — `entrypoint.sh` snapshots it and `crontab`
-  restores it per-job via `BASH_ENV`, with output sent to `docker logs`.
+- **cron strips the environment** — on the Debian image, `entrypoint.sh`
+  snapshots it and `crontab` restores it per-job via `BASH_ENV`. On the Wolfi
+  image, supercronic keeps it. Both send job output to `docker logs`.
 - **Ephemeral filesystem** — evidence is written to a mounted volume, and
   `run-and-upload.sh` ships it to Paramify so nothing is lost when the run ends.
 - **cwd matters** — jobs `cd /app` so the tool can find its root.
@@ -229,6 +293,7 @@ You don't SSH in — use Docker:
 | `secret … must be a flat JSON object` | The secret isn't `{"VAR":"value", …}` — fix its shape |
 | Fetcher exits with "missing secret" | A `${env:VAR}` in the manifest has no matching key in the secret — align the names |
 | Evidence not on host | Run from the repo root so `./evidence` maps correctly |
+| `code stamp unknown: …` | The image was built without a stamp, or with one made for other code; the note says which. Rebuild with the command in [2. Build](#2-build) |
 | `unzip` / `bad CRC` during image build (aws-cli step) | Corrupted download of the ~50MB AWS CLI zip — common on fresh Docker Desktop installs. Retry the build; if it persists, `docker builder prune -f` then rebuild. The Dockerfile retries and tests the zip before installing. |
 
 ## Running this in production

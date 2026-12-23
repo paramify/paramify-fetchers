@@ -1,0 +1,51 @@
+name: aws_transit_gateway_routes
+version: 0.2.1
+description: Lists Transit Gateways with their attachments, each route table's associations and routes, static versus propagated split, and blackhole routes as evidence of network segmentation.
+category: aws
+
+supports_targets: true
+
+runtime:
+  type: bash
+  entry: fetcher.sh
+
+output:
+  type: json
+  path: aws_transit_gateway_routes.json
+  aggregation: per_target
+
+target_schema:
+  region:
+    type: string
+    required: false
+    env: AWS_DEFAULT_REGION
+    description: AWS region to collect from.
+  profile:
+    type: string
+    required: false
+    env: AWS_PROFILE
+    description: AWS named profile (credentials resolved from ~/.aws / SSO).
+
+secrets: []
+
+ksis:
+  - KSI-CNA-RNT
+  - KSI-CNA-ULN
+
+evidence_set:
+  reference_id: EVD-AWS-TGW-ROUTES
+  name: Transit Gateway Routes
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/transit_gateway_routes/fetcher.sh
+
+    Access: sts:GetCallerIdentity, ec2:DescribeTransitGateways, ec2:DescribeTransitGatewayRouteTables, ec2:DescribeTransitGatewayAttachments, ec2:GetTransitGatewayRouteTableAssociations and ec2:SearchTransitGatewayRoutes on the account that owns the transit gateway. AmazonVPCReadOnlyAccess does not grant the Transit Gateway actions.
+
+    Commands Executed:
+    - aws sts get-caller-identity — the account and identity recorded with the evidence
+    - aws ec2 describe-transit-gateways — lists all Transit Gateways in the region with state and owner
+    - aws ec2 describe-transit-gateway-attachments (per gateway) — every attachment on the gateway, the account and resource (VPC, VPN, peering) behind it, its Name tag, and the route table it is associated with
+    - aws ec2 describe-transit-gateway-route-tables (per gateway) — the gateway's route tables with their Name tags
+    - aws ec2 get-transit-gateway-route-table-associations (per route table) — the attachments associated with each route table
+    - aws ec2 search-transit-gateway-routes (per route table) — active and blackhole routes, with static vs propagated type
+
+    Output: aws_transit_gateway_routes_<profile>_<region>.json — each Transit Gateway with its attachments and its route tables. Each attachment has its TransitGatewayAttachmentId, Name, ResourceOwnerId (the account that owns the attached resource), ResourceType, ResourceId (the VPC ID for a VPC attachment), State, and AssociatedRouteTableId with AssociationState (null when it is not associated). Each route table has its Name, its associations (TransitGatewayAttachmentId, ResourceType, ResourceId, State), its routes, and counts of associations and of static, propagated and blackhole routes. The region-wide summary adds total_attachments, unassociated_attachments (available attachments with no route table) and total_associations. A list whose call failed reads null, its count reads null, and the run fails.
