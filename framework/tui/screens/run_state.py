@@ -5,6 +5,7 @@ No widget and no writes, so it is tested with events alone.
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
@@ -14,7 +15,8 @@ from framework.issue_reports import ISSUE_REPORTS_DIR
 from framework.run_failures import Diagnosis, classify
 from framework.tool_setup import ToolView, fetcher_label
 from framework.tui import palette
-from framework.tui.components.rows import Row, action, cells, dot, heading
+from framework.tui.components import brand
+from framework.tui.components.rows import NAME, Row, action, cells, dot, heading
 from framework.tui.words import plural
 
 RUN, READY, FAILED, REPORTS = "run", "ready", "failed", "reports"  # the ids of the lines that do something
@@ -36,6 +38,7 @@ class Result:
     fail: int = 0
     files: List[str] = field(default_factory=list)
     secs: float = 0
+    passed_at: Optional[float] = None  # when it passed, on the monotonic clock
     failures: List[Tuple[Optional[dict], str, Optional[str], int]] = field(default_factory=list)
     log: List[str] = field(default_factory=list)
 
@@ -147,6 +150,7 @@ class RunState:
             r.fail += 1
             r.failures.append((ev.get("target"), ev.get("error") or "", ev.get("error_code"), code))
         if r.ok + r.fail >= r.targets:
+            r.passed_at = None if r.fail else time.monotonic()
             r.status = ("ok" if not r.fail else "partial" if r.ok else "timeout" if code == 124 else "failed")
 
     # -- what it adds up to --------------------------------------------------- #
@@ -192,14 +196,13 @@ class RunState:
                 out.append(action(REPORTS, f"↑ Send {plural(self.reports, 'scan report')} to Paramify",
                                   "Scan reports go through Scan reports on the Paramify tab."))
             out += start_rows(views, again=True)
-        width = min(max((len(r.name) for r in self.results.values()), default=0) + 2, WIDEST)
+        width = self._width()
         tools: Dict[str, List[Result]] = {}
         for r in self.results.values():
             tools.setdefault(r.tool, []).append(r)
         ordered = sorted(tools.items(), key=lambda t: self.running or not any(r.status in BAD for r in t[1]))
         for title, results in ordered:
-            done = sum(r.status == "ok" for r in results)
-            out.append(heading(title, f"{done} of {len(results)}"))
+            out.append(self._tool(title, results))
             if not self.running:
                 results = sorted(results, key=lambda r: r.status not in BAD)
             out += [self._row(r, width) for r in results]
@@ -208,6 +211,37 @@ class RunState:
             if waiting:
                 out += [heading("Not run"), *(tool_row(v) for v in waiting)]
         return out
+
+    @staticmethod
+    def _tool(title: str, results: Sequence[Result]) -> Row:
+        """A tool's name over its fetchers, with how far it is."""
+        done = [(r.ok + r.fail) / r.targets if r.status == "running" else float(r.status != "queued") for r in results]
+        bad = sum(r.status in BAD for r in results)
+        note = brand.bar(sum(done) / len(results), bad / len(results))
+        note.append(f"  {sum(r.status == 'ok' for r in results)} of {len(results)}", style=palette.MUTED_LIGHT)
+        return Row(f"h:{title}", cells(title, note, style=palette.HEADING, mark=Text(), width=NAME), heading=True)
+
+    def moving(self, now: float) -> Dict[str, Text]:
+        """The lines that look different from one moment to the next, by id: what runs, and what just passed."""
+        out, width = {}, self._width()
+        for r in self.results.values():
+            if r.status == "running":
+                name = brand.shimmer(r.name, now)
+            elif r.passed_at is not None:
+                lit = 1 - (now - r.passed_at) / brand.FLASH
+                name = Text(r.name, style=brand.blend(palette.FG, palette.FLASH, lit))
+                if lit <= 0:
+                    r.passed_at = None  # drawn plain, for the last time
+            else:
+                continue
+            row = self._row(r, width)
+            start = row.text.plain.index(r.name)
+            out[row.id] = Text.assemble(row.text[:start], name, row.text[start + len(r.name):], no_wrap=True,
+                                        overflow="ellipsis")
+        return out
+
+    def _width(self) -> int:
+        return min(max((len(r.name) for r in self.results.values()), default=0) + 2, WIDEST)
 
     def _row(self, r: Result, width: int) -> Row:
         mark, style = _MARK.get(r.status, ("✗", palette.FAIL))

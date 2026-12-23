@@ -62,6 +62,7 @@ def shot(snap_compare, demo_workspace, no_network, monkeypatch, tui_size):
         app = FetcherApp(manifest_path=manifest, root_override=str(demo_workspace.root))
 
         async def run_before(pilot) -> None:
+            app.animation_level = "none"
             await settle(pilot)
             for step in steps:
                 if callable(step):

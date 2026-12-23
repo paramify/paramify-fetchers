@@ -1,8 +1,8 @@
 """Welcome / manifest-selector screen — the app's front door.
 
 Lists the available run manifests and lets you pick one to drive the rest of
-the session (view / edit / run). PARAMIFY logo under a
-sweeping color-gradient sheen, with an animated verification readout of the
+the session (view / edit / run). The mark and the PARAMIFY
+logo with a sheen going through it, over an animated verification readout of the
 startup checks (repo root, catalog, manifests, uploader): each line types on,
 spins, then settles to its answer — the results themselves come from the
 discovery the app already ran. Preview it standalone with:
@@ -21,14 +21,14 @@ from rich.text import Text
 from textual import work
 from textual.app import ComposeResult
 from textual.binding import Binding
-from textual.color import Color
-from textual.containers import Center, Container, Vertical
+from textual.containers import Center, Container, Horizontal, Vertical
 from textual.message import Message
 from textual.screen import Screen
 from textual.widgets import Static
 
 from framework import api
 from framework.tui import palette
+from framework.tui.components import brand
 from framework.tui.components.chrome import UpdateNotice
 from framework.tui.components.table import DataTable
 from framework.tui.modals import ConfirmModal, FormModal, PickerModal
@@ -48,7 +48,7 @@ LOGO = r"""
 """.strip("\n")
 LOGO_LINES = LOGO.split("\n")
 
-# Logo sheen — the hue ramps blue→purple across the logo while a bright
+# Logo sheen — the brand blend runs across the logo while a bright
 # gaussian band sweeps left→right (then off-edge, then again).
 _LOGO_W = max(len(line) for line in LOGO_LINES)
 _FPS = 30
@@ -105,7 +105,10 @@ class WelcomeScreen(Screen):
 
     /* The logo widget is centered as a block (via Center) — never text-align
        it: per-line centering rstrips each row and shears the artwork. */
+    #welcome-art { width: auto; height: auto; align: center middle; }
+    #welcome-mark { width: auto; margin-right: 2; }
     #welcome-logo { width: auto; }
+    WelcomeScreen.small #welcome-mark { display: none; }
     #welcome-tagline { width: 100%; text-align: center; padding-top: 1; }
 
     #welcome-checks { width: 100%; height: 6; margin-top: 1; margin-bottom: 1; }
@@ -148,11 +151,14 @@ class WelcomeScreen(Screen):
         self._check_results: Dict[int, Tuple[int, str]] = {}  # index -> (state, value)
         self._summary_parts: List[str] = []  # the readout collapses to these when all is well
         self._checks_done = False
+        self._mark_frame = 0
 
     def compose(self) -> ComposeResult:
         with Vertical(id="welcome-root"):
             with Center():
-                yield Static(LOGO, id="welcome-logo", markup=False)
+                with Horizontal(id="welcome-art"):
+                    yield Static(brand.mark(), id="welcome-mark")
+                    yield Static(LOGO, id="welcome-logo", markup=False)
             yield Static(self._tagline(), id="welcome-tagline")
             yield UpdateNotice(id="welcome-update")
             yield Static("", id="welcome-checks")
@@ -174,11 +180,19 @@ class WelcomeScreen(Screen):
         self._tick()
         self.set_interval(1 / _FPS, self._tick)
 
+    def on_resize(self) -> None:
+        self.set_class(self.size.height < 30 or self.size.width < 86, "small")  # no room for the mark
+
     # -- logo sheen + verification readout --------------------------------- #
 
     def _tick(self) -> None:
         t = time.monotonic() - self._t0
-        self.query_one("#welcome-logo", Static).update(self._render_logo(t))
+        moves = brand.moves(self.app)
+        self.query_one("#welcome-logo", Static).update(self._render_logo(t if moves else 0))
+        frame = brand.mark_frame(t) if moves else 0
+        if frame != self._mark_frame:
+            self._mark_frame = frame
+            self.query_one("#welcome-mark", Static).update(brand.mark(frame))
         if self._checks_done:
             return
         checks = self.query_one("#welcome-checks", Static)
@@ -195,14 +209,15 @@ class WelcomeScreen(Screen):
 
     @staticmethod
     def _render_logo(t: float) -> Text:
-        """The brand blue, with a gaussian sheen band that
+        """A hint of violet into the brand blue into cyan, with a gaussian sheen band that
         sweeps left→right. Consecutive same-color columns coalesce to one span."""
         shim = (t * 0.45) % 1.6 - 0.3  # band center in 0..1 column space
         cols = []
         for x in range(_LOGO_W):
             xn = x / _LOGO_W
             band = math.exp(-((xn - shim) ** 2) / 0.012)
-            cols.append(Color.parse(palette.LOGO).blend(Color.parse(palette.SHEEN), round(band, 2)).hex)
+            base = brand.ramp((palette.HAZE, palette.LOGO, palette.LOGO, palette.SKY), xn)
+            cols.append(brand.blend(base, palette.SHEEN, round(band * 0.8, 2)))
         text = Text()
         for li, line in enumerate(LOGO_LINES):
             if li:

@@ -28,7 +28,8 @@ THEME_ENV = "PARAMIFY_TUI_THEME"
 DARK = {
     "BG": "#1B1B1D", "SURFACE": "#222225", "PANEL": "#37373C",
     "BRIGHT": "#F5F5F7", "FG": "#DCDCE0", "GRAY": "#8F8F98", "LINE": "#4A4A51",
-    "BLUE": "#5B97FF", "FILL": "#1A66F5", "LOGO": "#1467FF", "SHEEN": "#A9C8FF",
+    "BLUE": "#5B97FF", "FILL": "#1A66F5", "LOGO": "#1467FF", "SHEEN": "#E7EFFF",
+    "SKY": "#64D2FF", "DEEP": "#0A47B8", "HAZE": "#7D5CF0", "FLASH": "#20FC8F",
     "GREEN": "#4ADE80", "AMBER": "#F59E0B", "RED": "#F98080", "VIOLET": "#B794F0",
     "OK_PILL": ("#7FE8A6", "#173B26"), "WARN_PILL": ("#F9C365", "#46330F"), "FAIL_PILL": ("#FBA9A9", "#4C2323"),
     "BLUE_PILL": ("#A9C8FF", "#1B2A47"), "VIOLET_PILL": ("#D5C2F7", "#3A2558"),
@@ -37,6 +38,7 @@ LIGHT = {
     "BG": "#F6F6F6", "SURFACE": "#FFFFFF", "PANEL": "#E2E2E2",
     "BRIGHT": "#000000", "FG": "#262626", "GRAY": "#595959", "LINE": "#BFBFBF",
     "BLUE": "#0F55D9", "FILL": "#1467FF", "LOGO": "#1467FF", "SHEEN": "#0A47B8",
+    "SKY": "#2FA8E0", "DEEP": "#0A47B8", "HAZE": "#632CA6", "FLASH": "#00A651",
     "GREEN": "#006734", "AMBER": "#8A5A00", "RED": "#8C2020", "VIOLET": "#632CA6",
     "OK_PILL": ("#006734", "#E6F7EE"), "WARN_PILL": ("#8A5A00", "#FEF3DC"), "FAIL_PILL": ("#8C2020", "#FDECEC"),
     "BLUE_PILL": ("#0A47B8", "#E7EFFF"), "VIOLET_PILL": ("#632CA6", "#F0E8FA"),
@@ -58,9 +60,12 @@ _C = LIGHT if NAME == "light" else DARK
 THEME = theme(NAME, _C)
 SYNTAX = "default" if NAME == "light" else "monokai"  # the Pygments style for code
 
-PANEL, FG = _C["PANEL"], _C["FG"]
+BG, PANEL, FG = _C["BG"], _C["PANEL"], _C["FG"]
 BLUE, VIOLET = _C["BLUE"], _C["VIOLET"]
-LOGO, SHEEN = _C["LOGO"], _C["SHEEN"]
+
+# The brand's own colors: for the logo, the mark, and what moves (components/brand.py). Never for reading.
+LOGO, SHEEN, SKY = _C["LOGO"], _C["SHEEN"], _C["SKY"]
+DEEP, HAZE, FLASH = _C["DEEP"], _C["HAZE"], _C["FLASH"]
 
 # semantic roles
 ACCENT = BLUE      # what can be acted on, and the cursor

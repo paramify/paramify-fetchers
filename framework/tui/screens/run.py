@@ -8,6 +8,7 @@ time limit.
 
 from __future__ import annotations
 
+import time
 from copy import deepcopy
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Sequence
@@ -24,6 +25,7 @@ from framework import api
 from framework.paramify_auth import UPLOAD_TOKEN_ENV
 from framework.tool_setup import ToolView
 from framework.tui import palette
+from framework.tui.components import brand
 from framework.tui.components.rows import TOP, Row, RowList, action
 from framework.tui.modals import ConfirmModal, PreviewModal
 from framework.tui.screens.paramify import ParamifyPage
@@ -73,6 +75,7 @@ class RunPage(Vertical):
         self._refused: List[str] = []  # what a run was last refused for, until that changes
         self._ran = None  # the manifest whose results these are
         self._followed: Optional[str] = None  # the line the cursor was put on during a run
+        self._motion = self.set_interval(1 / 15, self._move, pause=True)
 
     @property
     def _list(self) -> RowList:
@@ -118,6 +121,15 @@ class RunPage(Vertical):
             self._banner(Text("Nothing to run yet"))
         self._rows = {r.id: r for r in rows}
         self._list.show(rows, keep=keep)
+
+    def _move(self) -> None:
+        """Redraw only the lines that move, and stop once none does."""
+        lines = self.state.moving(time.monotonic())
+        for id_, text in lines.items():
+            if id_ in self._rows:
+                self._list.replace_option_prompt(id_, text)
+        if not lines and not self.state.running:
+            self._motion.pause()
 
     def _banner(self, text: Text) -> None:
         self.query_one("#run-banner", Static).update(text)
@@ -243,6 +255,8 @@ class RunPage(Vertical):
     def _handle_event(self, ev: dict) -> None:
         if not self.state.apply(ev):
             return
+        if brand.moves(self.app):
+            self._motion.resume()
         if self.state.running:
             # The cursor goes along with the run until the user moves it.
             now = f"result:{self.state.current}" if self.state.current else None

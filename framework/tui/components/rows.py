@@ -29,7 +29,7 @@ class Row:
 def cells(first: str, second: "Text | str" = "", style: str = "", mark: Optional[Text] = None,
           width: int = NAME) -> Text:
     out = Text(no_wrap=True, overflow="ellipsis")
-    out.append_text(mark or Text("  "))
+    out.append_text(Text("  ") if mark is None else mark)
     out.append(first.ljust(width) if len(first) < width else f"{first}  ", style=style)
     out.append_text(second if isinstance(second, Text) else Text(second, style=palette.MUTED_LIGHT))
     return out

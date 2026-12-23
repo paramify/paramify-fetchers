@@ -20,6 +20,7 @@ from textual.screen import ModalScreen
 
 from framework import api
 from framework.tui import palette
+from framework.tui.components import brand
 from framework.tui.components.chrome import UPDATE_KEY, UpdateNotice
 from framework.tui.modals import PickerModal
 from framework.tui.screens.update import UpdateScreen
@@ -77,6 +78,7 @@ class FetcherApp(App):
 
     def on_mount(self) -> None:
         self.register_theme(palette.THEME)
+        brand.paint_underlines()
         self.theme = palette.THEME.name
         self._discover()
         if self._initial_manifest:

@@ -40,7 +40,7 @@ def test_a_clean_run_offers_the_upload_first():
     s = _go(RunState(VIEWS), {"aws_a": [0], "aws_b": [0, 0], "okta_c": [0]})
     assert s.summary().plain == "✓ Run complete: 3 collected"
     assert _ids(s)[:2] == ["upload:0", "run"] and "Upload 3 results" in _line(s, "upload:0")
-    assert _line(s, "h:AWS").startswith("AWS   2 of 2") and "2 targets, 2 files" in _line(s, "result:aws_b")
+    assert _line(s, "h:AWS").endswith("2 of 2") and "2 targets, 2 files" in _line(s, "result:aws_b")
 
 
 def test_failures_come_first_and_say_why():

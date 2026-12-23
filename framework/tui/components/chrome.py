@@ -79,7 +79,7 @@ class AppHeader(Horizontal):
 
     def compose(self) -> ComposeResult:
         yield Static(
-            "[b]paramify fetchers[/]",
+            Text.assemble(("◆ ", palette.LOGO), ("paramify fetchers", palette.HEADING)),
             id="app-header-left",
         )
         yield UpdateNotice(id="app-header-update")
