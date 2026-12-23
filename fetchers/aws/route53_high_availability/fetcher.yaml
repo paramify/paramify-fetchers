@@ -1,5 +1,5 @@
 name: aws_route53_high_availability
-version: 0.2.0
+version: 0.2.1
 description: Lists Route 53 health checks and their current status across observers (DNS failover evidence).
 category: aws
 

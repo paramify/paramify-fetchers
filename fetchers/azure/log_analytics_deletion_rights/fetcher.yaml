@@ -1,5 +1,5 @@
 name: azure_log_analytics_deletion_rights
-version: 0.3.1
+version: 0.3.2
 description: >-
   Shows who can delete log data from each Log Analytics workspace, by purging it, deleting it or shortening its retention, and through which role.
 category: azure

@@ -1,5 +1,5 @@
 name: aws_eks_cluster_version_support
-version: 0.1.0
+version: 0.1.1
 status: beta
 description: Reports each EKS cluster's Kubernetes version against the AWS support calendar, with its support status and the days left before standard support ends.
 category: aws

@@ -65,6 +65,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from framework import upload_config  # noqa: E402
 from framework.clock import utc_now  # noqa: E402
+from framework.code_stamp import note_token  # noqa: E402
 from framework.issue_reports import (  # noqa: E402
     CLOSE_AFTER_RUN,
     CLOSE_CYCLE_FIELD,
@@ -262,6 +263,9 @@ def build_artifact_meta(record: dict) -> Dict:
         f"run_id={record.get('run_id')}",
         f"status={record.get('status')}",
     ]
+    code = note_token(record)
+    if code:
+        note_parts.append(code)
     if record.get("sha256"):
         note_parts.append(f"sha256={record['sha256']}")
     if record.get("target"):

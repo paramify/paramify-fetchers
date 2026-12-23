@@ -1,5 +1,5 @@
 name: azure_app_gateway_tls_listeners
-version: 0.4.0
+version: 0.4.1
 description: >-
   Shows whether each Application Gateway listener accepts only encrypted traffic, which minimum TLS version it enforces, and whether the gateway runs in FIPS mode.
 category: azure

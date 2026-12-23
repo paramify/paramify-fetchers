@@ -2,7 +2,7 @@
 
 Walks `fetchers/<category>/<short_name>/fetcher.yaml` and
 `comparators/<category>/<short_name>/fetcher.yaml`, skipping any directory that
-starts with `_` (e.g. _shared, _categories, _template).
+starts with `_` (e.g. _shared, _categories, _template) or is litter (code_stamp.is_litter).
 """
 
 import copy
@@ -15,6 +15,7 @@ from typing import Dict, Optional, Tuple
 from jsonschema import Draft202012Validator
 
 from framework import yaml_io
+from framework.code_stamp import is_litter
 from framework.contract import (
     DEFAULT_EVIDENCE_FREQUENCY,
     ConfigField,
@@ -52,10 +53,10 @@ def _parse_config_schema(raw: Optional[dict]) -> dict:
 
 def _fetcher_dirs(tree_root: Path):
     for category_dir in sorted(tree_root.iterdir()):
-        if not category_dir.is_dir() or category_dir.name.startswith("_"):
+        if not category_dir.is_dir() or category_dir.name.startswith("_") or is_litter(category_dir.name):
             continue
         for fetcher_dir in sorted(category_dir.iterdir()):
-            if fetcher_dir.is_dir() and not fetcher_dir.name.startswith("_"):
+            if fetcher_dir.is_dir() and not fetcher_dir.name.startswith("_") and not is_litter(fetcher_dir.name):
                 yield fetcher_dir
 
 

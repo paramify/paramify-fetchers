@@ -1,5 +1,5 @@
 name: azure_defender_regulatory_compliance
-version: 0.1.0
+version: 0.1.1
 description: >-
   Shows which controls of each Defender for Cloud compliance standard, such as the Microsoft cloud security benchmark, the subscription passes or fails, and the assessments behind each control.
 category: azure
