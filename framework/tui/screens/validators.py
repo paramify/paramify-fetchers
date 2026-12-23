@@ -51,7 +51,7 @@ from framework.validators import (
 SOURCE = {
     "paramify": {"label": "PARAMIFY", "fg": palette.BLUE, "pill": palette.PARAMIFY_PILL,
                  "blurb": "Made and maintained by Paramify. Tracked by default."},
-    "community": {"label": "COMMUNITY", "fg": palette.ORANGE, "pill": palette.COMMUNITY_PILL,
+    "community": {"label": "COMMUNITY", "fg": palette.VIOLET, "pill": palette.COMMUNITY_PILL,
                   "blurb": "Made by the community, not Paramify. Not tracked unless you tick it."},
 }
 ORDER = ("paramify", "community")
@@ -321,7 +321,7 @@ class ValidatorModal(AskClaude, ModalScreen[bool]):
         v = self.v
         parts = [self._section("claims"), Text(v.statement), self._section("result"), self._results_table()]
         if v.regex:
-            parts += [self._section("regex"), Text(v.regex, style=palette.YELLOW)]
+            parts += [self._section("regex"), Text(v.regex, style=palette.FG)]
             groups = self._groups()
             if groups:
                 parts.append(Text("named groups: " + ", ".join(f"{i}={g}" for i, g in enumerate(groups, 1)),
@@ -344,7 +344,7 @@ class ValidatorModal(AskClaude, ModalScreen[bool]):
             parts.append(line)
         if v.path and Path(v.path).exists():
             parts.append(self._section(f"file  {self._rel()}"))
-            parts.append(Syntax(Path(v.path).read_text(), "yaml", theme="monokai",
+            parts.append(Syntax(Path(v.path).read_text(), "yaml", theme=palette.SYNTAX,
                                 word_wrap=True, background_color=self.app.current_theme.surface))
         return Group(*parts)
 
@@ -487,11 +487,11 @@ class ValidatorModal(AskClaude, ModalScreen[bool]):
         if test.get("state") != "ok":
             head.append(NO_NODE if test.get("state") == "no_node" else f"Couldn't test it: {test.get('error')}",
                         style=palette.WARN)
-            return [head, Text(self.proposal["regex"], style=palette.YELLOW)]
+            return [head, Text(self.proposal["regex"], style=palette.FG)]
         path, result = test["shown"]
         head.append_text(verdict_pill(result["verdict"]))
         head.append(f"  on {Path(path).name}", style=palette.MUTED)
-        lines = [head, Text(self.proposal["regex"], style=palette.YELLOW),
+        lines = [head, Text(self.proposal["regex"], style=palette.FG),
                  *self._rule_lines(result, self.proposal["regex"])]
         why = self._why(result)
         if why:
@@ -670,7 +670,7 @@ class ValidatorsPage(Vertical):
         keep = table.cursor_row if table.row_count else 0
         # Columns too: a cleared table keeps the widths of its widest rows so far.
         table.clear(columns=True)
-        table.add_columns(Text("paramify", style=palette.BLUE), Text("community", style=palette.ORANGE), "fetcher")
+        table.add_columns(Text("paramify", style=palette.BLUE), Text("community", style=palette.VIOLET), "fetcher")
         for item in self._fetchers:
             table.add_row(*self._fetcher_cells(item))
         if self._fetchers:
@@ -725,7 +725,7 @@ class ValidatorsPage(Vertical):
         self._shown = list(item["available"])
         self._want_results(item)
         right.border_title = f"{item['name']}  ·  {item['ref']}" + (
-            f"  ·  [{palette.ORANGE}]community fetcher[/]" if item.get("source") == "community" else "")
+            f"  ·  [{palette.VIOLET}]community fetcher[/]" if item.get("source") == "community" else "")
         self._rows = []
         for source in ORDER:
             group = [v for v in self._shown if v.source == source]

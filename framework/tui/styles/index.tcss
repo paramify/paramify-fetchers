@@ -43,8 +43,8 @@ Button {
     background: $panel;
 }
 Button.-primary {
-    background: $primary;
-    color: $background;
+    background: $fill;
+    color: #FFFFFF;
     text-style: bold;
 }
 Button.-primary:hover {
@@ -104,7 +104,7 @@ TabbedContent {
    Titles live in the border (border_title, set by each screen) — a gray
    border at rest, so only the focused panel has the accent and a bold title. */
 .panel {
-    border: round $foreground 18%;
+    border: round $line;
     border-title-color: $text-muted;
     border-title-align: right;
     padding: 0 1;
@@ -238,7 +238,7 @@ ModalScreen {
     max-height: 85%;
     padding: 1 2;
     background: $surface;
-    border: round $foreground 25%;
+    border: round $line;
 }
 
 #modal-card.confirm {
@@ -312,7 +312,7 @@ ModalScreen {
 
 .group-label {
     text-style: bold;
-    color: $text;
+    color: $bright;
 }
 
 .field-row {

@@ -2552,8 +2552,14 @@ def manifest_show(
 def tui_cmd(
     manifest: Optional[str] = typer.Option(None, "--manifest", help="Manifest to open directly, skipping the welcome screen"),
     at: Optional[str] = typer.Option(None, "--at", help="Repo root override (default: discovered by walking up)"),
+    theme: Optional[str] = typer.Option(None, "--theme", help="Colors: dark (the default) or light. PARAMIFY_TUI_THEME sets it for good"),
 ):
     """Launch the interactive terminal UI."""
+    if theme is not None:
+        if theme not in ("dark", "light"):
+            _err(f"--theme is dark or light, not {theme}")
+            raise typer.Exit(2)
+        os.environ["PARAMIFY_TUI_THEME"] = theme  # read once, when the TUI's palette is imported
     try:
         from framework.tui.__main__ import launch
     except ImportError as e:

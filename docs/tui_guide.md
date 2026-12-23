@@ -14,6 +14,7 @@ guide for that task. This guide links to them.
 paramify tui                                # open the welcome screen
 paramify tui --manifest manifests/prod.yaml # open this manifest directly
 paramify tui --at ~/paramify-fetchers       # use the repo at this path
+paramify tui --theme light                  # use the light colors
 ```
 
 The TUI reads the `.env` at the repo root, as `paramify run` and

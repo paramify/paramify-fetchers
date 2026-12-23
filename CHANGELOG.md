@@ -19,8 +19,8 @@ schemas and the `paramify` CLI — not the internal code.
 - **Browse in the TUI, and more in `paramify describe`.** Browse lists every fetcher with what it collects, what it needs,
   how it collects and sample evidence. `describe` also shows the evidence set, the KSIs and how the fetcher collects, and
   its `--json` has `ksis`, `instructions` and `sample`.
-- **A calmer theme for the TUI.** Text is white or neutral gray, one blue marks what you can act on, and green, yellow and
-  red are only for state. It also holds up in a terminal that maps text to its own 16 colors.
+- **Paramify colors in the TUI, dark and light.** Text is neutral, the brand blue marks what you can act on, and green, amber
+  and red are only for state. Dark is the default. `paramify tui --theme light` or `PARAMIFY_TUI_THEME=light` picks light.
 - **`paramify env --set NAME`** asks for a value without showing it and saves it to `.env`. It does not replace a value
   without `--replace`.
 - **`paramify manifest unset-config` and `unset-platform-config`** take a config value out again. `run --only name#0` runs

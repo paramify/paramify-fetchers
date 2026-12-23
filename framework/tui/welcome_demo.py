@@ -15,6 +15,9 @@ from framework.tui.screens.welcome import MOCK_MANIFESTS, WelcomeScreen
 
 
 class WelcomeDemo(App):
+    def get_theme_variable_defaults(self) -> dict:
+        return palette.THEME.variables  # the stylesheet is read before on_mount sets the theme
+
     def on_mount(self) -> None:
         self.register_theme(palette.THEME)
         self.theme = palette.THEME.name

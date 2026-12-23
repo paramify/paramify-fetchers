@@ -12,7 +12,6 @@ discovery the app already ran. Preview it standalone with:
 
 from __future__ import annotations
 
-import colorsys
 import math
 import time
 from pathlib import Path
@@ -22,6 +21,7 @@ from rich.text import Text
 from textual import work
 from textual.app import ComposeResult
 from textual.binding import Binding
+from textual.color import Color
 from textual.containers import Center, Container, Vertical
 from textual.message import Message
 from textual.screen import Screen
@@ -113,7 +113,7 @@ class WelcomeScreen(Screen):
     #welcome-panel {
         width: 86;
         height: auto;
-        border: round $foreground 25%;
+        border: round $line;
         border-title-color: $text-muted;
         padding: 0 1;
         background: $background;
@@ -195,18 +195,14 @@ class WelcomeScreen(Screen):
 
     @staticmethod
     def _render_logo(t: float) -> Text:
-        """Hue ramps blue→purple across the logo; a bright gaussian sheen band
+        """The brand blue, with a gaussian sheen band that
         sweeps left→right. Consecutive same-color columns coalesce to one span."""
         shim = (t * 0.45) % 1.6 - 0.3  # band center in 0..1 column space
         cols = []
         for x in range(_LOGO_W):
             xn = x / _LOGO_W
             band = math.exp(-((xn - shim) ** 2) / 0.012)
-            h = 0.61 + 0.115 * xn + 0.01 * math.sin(t * 1.3)
-            s = max(0.52 - 0.24 * band, 0.0)
-            v = min(0.70 + 0.30 * band, 1.0)
-            r, g, b = colorsys.hsv_to_rgb(h % 1.0, s, v)
-            cols.append(f"#{int(r * 255):02x}{int(g * 255):02x}{int(b * 255):02x}")
+            cols.append(Color.parse(palette.LOGO).blend(Color.parse(palette.SHEEN), round(band, 2)).hex)
         text = Text()
         for li, line in enumerate(LOGO_LINES):
             if li:

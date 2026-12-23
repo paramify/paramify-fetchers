@@ -72,6 +72,9 @@ class FetcherApp(App):
         self.update_waiting: Optional[str] = None  # "12 new commits on main", once the check is back
         self._opening_update = False
 
+    def get_theme_variable_defaults(self) -> dict:
+        return palette.THEME.variables  # the stylesheet is read before on_mount sets the theme
+
     def on_mount(self) -> None:
         self.register_theme(palette.THEME)
         self.theme = palette.THEME.name
