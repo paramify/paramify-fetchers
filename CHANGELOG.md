@@ -144,6 +144,16 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Changed
 
+- **`azure_key_vault_key_rotation` 0.8.0: keys and secrets of vaults that refuse ARM come from the data plane.**
+  When a vault's network rules (a private endpoint with public network access disabled) make ARM answer `ForbiddenByConnection` to
+  `keys.list()` or `secrets.list()`, the fetcher lists that vault's keys with `KeyClient.list_properties_of_keys()`
+  and its secrets with `SecretClient.list_properties_of_secrets()` instead: names, dates and expiry, never a secret's
+  value. Run it from inside the vault's network for this to work; if the data plane can't list them either, the run
+  fails and the counts read unknown, not 0. Keys listed this way have `key_type` and `key_size` null. Each vault
+  gains `management_plane_status`, `keys_source` and `secrets_source`, and the summary gains
+  `management_plane_forbidden_by_connection_vaults`. `management_plane_status` reads `failed` when ARM's list failed
+  for any other reason, a vault firewall included; those runs still fail. An `id:` exclusion for one key or secret
+  matches whichever plane listed it. Adds the `azure-keyvault-secrets` dependency.
 - **`aws_alb_waf_coverage` 0.2.0 confirms each ALB's Web ACL from both sides.** For each attached Web ACL it also
   calls `list-resources-for-web-acl`, so each ALB's new `ListedByWebAcl` says whether its Web ACL lists it back, and
   each Web ACL gains `LoadBalancers`, the ALBs it lists. New summary fields count the ALBs and internet-facing ALBs
