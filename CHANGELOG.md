@@ -12,6 +12,12 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`aws_backup_recovery_high_availability` 0.3.0: AWS Backup plans, vaults and jobs.** Beside the EBS snapshots and
+  DLM policies, `results` now has a `Backup_Plan` record for each backup plan, with the plan's resource selections
+  (`list-backup-plans`, `list-backup-selections`), a `Backup_Vault` record for each vault with its lock settings
+  (`list-backup-vaults`, `describe-backup-vault`), and a `Backup_Job` record for each backup job AWS Backup still lists
+  (the last 30 days, every state). The run needs `backup:ListBackupPlans`, `backup:ListBackupSelections`,
+  `backup:ListBackupVaults`, `backup:DescribeBackupVault` and `backup:ListBackupJobs`, and fails without them.
 - **`github_pull_request_checks` 0.4.0: change records on merged pull requests.** With `include_change_records`, each
   merged pull request reports which `change_record_sections` it filled in (an unchanged template prompt reads as not
   filled, and text under a subheading counts toward its section) and the work items it links, closing or not: GitHub

@@ -1,6 +1,6 @@
 name: aws_backup_recovery_high_availability
-version: 0.2.0
-description: Lists EBS snapshots (owner=self) and DLM lifecycle policies (backup/recovery evidence).
+version: 0.3.0
+description: Lists EBS snapshots (owner=self), DLM lifecycle policies, and AWS Backup plans with their selections, vaults with their lock settings, and the backup jobs of the last 30 days.
 category: aws
 
 supports_targets: true
@@ -35,4 +35,19 @@ ksis:
 evidence_set:
   reference_id: EVD-BACKUP-RECOVERY-HA
   name: Backup Recovery High Availability
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/backup_recovery_high_availability/fetcher.sh. Commands executed: aws ec2 describe-snapshots --owner-ids self, aws dlm get-lifecycle-policies'
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/backup_recovery_high_availability/fetcher.sh
+
+    Access: sts:GetCallerIdentity, ec2:DescribeSnapshots, dlm:GetLifecyclePolicies, backup:ListBackupPlans, backup:ListBackupSelections, backup:ListBackupVaults, backup:DescribeBackupVault and backup:ListBackupJobs.
+
+    Commands Executed:
+    - aws sts get-caller-identity — record the account
+    - aws ec2 describe-snapshots --owner-ids self — the EBS snapshots this account owns
+    - aws dlm get-lifecycle-policies — the DLM lifecycle policies
+    - aws backup list-backup-plans — list the backup plans
+    - aws backup list-backup-selections (per plan) — the resource selections of the plan
+    - aws backup list-backup-vaults — list the vaults
+    - aws backup describe-backup-vault (per vault) — the vault's encryption key, recovery point count and lock settings
+    - aws backup list-backup-jobs — the backup jobs of the last 30 days, in every state
+
+    Output: aws_backup_recovery_high_availability_<profile>_<region>.json — results has one record per item, told apart by Type: EBS_Snapshot (SnapshotInfo), DLM_Policy (PolicyInfo), Backup_Plan (PlanInfo, with Selections: null if the selections could not be listed), Backup_Vault (VaultInfo; Described is false if describe-backup-vault failed, and VaultInfo then has the list entry only) and Backup_Job (JobInfo). AWS Backup lists backup jobs of the last 30 days only. Any failed call fails the run.
