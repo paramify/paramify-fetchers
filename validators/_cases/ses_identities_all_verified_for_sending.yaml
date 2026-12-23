@@ -1,0 +1,23 @@
+validator: ses_identities_all_verified_for_sending
+cases:
+  - name: both_verified
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"identities":2,"verified_for_sending":2,"dkim_status_success":2}}}'
+  - name: one_unverified
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"identities":2,"verified_for_sending":1,"dkim_status_success":2}}}'
+  - name: zero_identities
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"identities":0,"verified_for_sending":0,"dkim_status_success":0}}}'
+  - name: key_renamed
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"identities":2,"verified_for_send":2,"dkim_status_success":2}}}'
+  - name: null_counts
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":1},"payload":{"summary":{"identities":null,"verified_for_sending":null,"dkim_status_success":null}}}'
+  - name: scaled_10x_compliant
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"identities":20,"verified_for_sending":20,"dkim_status_success":20}}}'
+  - name: scaled_10x_one_unverified
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"identities":20,"verified_for_sending":19,"dkim_status_success":20}}}'

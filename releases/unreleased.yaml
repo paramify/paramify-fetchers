@@ -53,3 +53,8 @@ highlights:
     title: Evidence records which code collected it
     detail: Run paramify update once more after this one to write the first code stamp
     try: paramify update
+  - tag: fetcher
+    title: SES identities, DKIM and sending posture
+    detail: Verification, DKIM and custom MAIL FROM per identity, plus account sending and suppression settings
+    try: paramify describe aws_ses_email_identities
+    fetchers: [aws_ses_email_identities]
