@@ -63,7 +63,9 @@ CONTAINER_ENV = "PARAMIFY_CONTAINER"
 CHECK_INTERVAL = 24 * 60 * 60
 PUBLIC_REPO = "https://github.com/paramify/paramify-fetchers"
 COMPOSE_FILE = Path("deploy") / "docker-compose.yml"
-COMPOSE_BUILD = f"docker compose -f {COMPOSE_FILE.as_posix()} build"
+# The image has no .git, so its build takes the clone's code stamp (deploy/README.md).
+STAMP_ENV = 'PARAMIFY_CODE_STAMP="$(python3 -I framework/code_stamp.py)"'
+COMPOSE_BUILD = f"{STAMP_ENV} docker compose -f {COMPOSE_FILE.as_posix()} build"
 
 
 class UpdateError(RuntimeError):

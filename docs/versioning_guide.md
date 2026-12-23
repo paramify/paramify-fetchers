@@ -101,8 +101,10 @@ The image is built from your clone, with no git history in it. Inside it,
 `paramify update` explains this and prints the two commands to run on the host:
 
 ```bash
-paramify update                                     # in your clone, on the host
-docker compose -f deploy/docker-compose.yml build   # rebuild the image
+paramify update   # in your clone, on the host
+# then rebuild the image, with the code stamp (see deploy/README.md)
+PARAMIFY_CODE_STAMP="$(python3 -I framework/code_stamp.py)" \
+  docker compose -f deploy/docker-compose.yml build
 ```
 
 ---

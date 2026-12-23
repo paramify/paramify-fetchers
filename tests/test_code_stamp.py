@@ -9,6 +9,7 @@ from __future__ import annotations
 import fnmatch
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -619,6 +620,16 @@ def test_a_variable_left_over_from_other_code_reads_as_changed(stamped, monkeypa
 def test_an_image_built_without_a_stamp_is_unknown(tmp_path, monkeypatch):
     monkeypatch.setenv(ENV_VAR, json.dumps(UNKNOWN_FIELDS))
     assert stamp(tmp_path).note == f"code stamp unknown: the image was built with an unknown {ENV_VAR}"
+
+
+@pytest.mark.parametrize("dockerfile", ["Dockerfile", "Dockerfile.wolfi"])
+def test_an_image_built_without_the_argument_reads_the_stamp_stored_in_the_clone(stamped, monkeypatch, dockerfile):
+    text = (REPO_ROOT / "deploy" / dockerfile).read_text(encoding="utf-8")
+    default, = re.findall(rf"^ARG {ENV_VAR}=(.*)$", text, re.MULTILINE)
+    monkeypatch.setenv(ENV_VAR, default.strip("\"'"))
+    assert stamp(stamped).known
+    (stamped / STAMP_FILE).unlink()
+    assert stamp(stamped).note.startswith("code stamp unknown: no ")
 
 
 def test_the_script_prints_the_clones_stamp_for_an_image_that_then_reads_it(repo, tmp_path):
