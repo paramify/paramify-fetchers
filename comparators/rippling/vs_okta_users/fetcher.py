@@ -78,21 +78,6 @@ def is_super_admin_user(user: Dict[str, Any]) -> bool:
     return bool(user.get("is_super_admin") or str(user.get("admin_type") or "").upper() == "SUPER_ADMIN")
 
 
-def is_service_account(
-    user: Dict[str, Any],
-    rippling_by_email: Dict[str, Dict[str, Any]],
-    explicit_emails: Set[str],
-) -> bool:
-    email = okta_email(user)
-    if email and email in explicit_emails:
-        return True
-    if user.get("api_token_name"):
-        return True
-    if is_admin_user(user) and email and email not in rippling_by_email:
-        return True
-    return False
-
-
 def build_group_breakdown(group_memberships: List[Dict[str, Any]], rippling_total: int) -> List[str]:
     rows: List[Tuple[int, str, str]] = []
     for g in group_memberships:
@@ -157,11 +142,9 @@ def check_with(explicit_service_accounts: Set[str]):
         in_rippling_not_okta = sorted(rippling_emails - okta_emails)
         matched = sorted(rippling_emails & okta_emails)
 
-        service_account_emails: Set[str] = {
-            email
-            for email, user in okta_by_email.items()
-            if is_service_account(user, rippling_by_email, explicit_service_accounts)
-        }
+        # Only the manifest names service accounts. Inferring one from an admin role or an
+        # API token would hide a departed employee who still holds either.
+        service_account_emails: Set[str] = okta_emails & explicit_service_accounts
 
         def okta_fields(email: str) -> Dict[str, Any]:
             u = okta_by_email[email]

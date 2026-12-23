@@ -16,8 +16,9 @@ schemas and the `paramify` CLI — not the internal code.
   compares active Rippling employees with KnowBe4 users and enrollments (`EVD-RIPPLING-VS-KNOWBE4-TRAINING`): who passed,
   who is overdue or within the grace period, who has no account, and which KnowBe4 accounts have no active employee. The
   second compares them with Okta (`EVD-RIPPLING-VS-OKTA-USERS`): accounts with no active employee, employees with no
-  account, and the share of employees with access, an admin role or Super Admin. Both read evidence from the same run and
-  need no access of their own. Map to KSI-MLA-SAT, and to KSI-IAM-AAM and KSI-IAM-LGP.
+  account, and the share of employees with access, an admin role or Super Admin. Service accounts are the ones
+  listed in `service_account_emails`; any other Okta account outside Rippling, admins included, counts as orphaned. Both
+  read evidence from the same run and need no access of their own. Map to KSI-MLA-SAT, and to KSI-IAM-AAM and KSI-IAM-LGP.
 - **`rippling_current_employees` 0.2.0 can read the roster from Rippling supergroups.** With `base_url` set to
   `https://rest.ripplingapis.com`, it collects the members of the group named in `everyone_group` (default `Everyone`),
   for a token that cannot read `/platform/api/employees`. It retries 429 and 5xx, refuses redirects, and sends the token

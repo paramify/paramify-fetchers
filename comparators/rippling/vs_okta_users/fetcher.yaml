@@ -25,8 +25,9 @@ config_schema:
     required: false
     env: OKTA_SERVICE_ACCOUNT_EMAILS
     description: >-
-      Comma-separated Okta email addresses explicitly classified as service
-      accounts and excluded from human least-privilege percentages.
+      Comma-separated Okta email addresses of service accounts. Only these are
+      treated as service accounts; any other Okta account that is not in
+      Rippling counts as orphaned, including admins and API token owners.
 
 ksis:
   - KSI-IAM-AAM
@@ -55,9 +56,9 @@ evidence_set:
 
     Are there orphaned Okta accounts or employees missing Okta access?
     - in_okta_not_in_rippling — Number of active Okta accounts (including service accounts) whose email is not in active Rippling employees
-    - orphaned_okta_humans — Number of non-service-account Okta users whose email is not in active Rippling employees
+    - orphaned_okta_humans — Number of active Okta accounts, including admins, whose email is not in active Rippling employees and not in service_account_emails
     - in_rippling_not_in_okta — Number of active Rippling employees with no active Okta account
-    - service_accounts_detected — Number of Okta accounts classified as service accounts via api_token_name, service_account_emails, or non-Rippling admin status
+    - service_accounts_detected — Number of active Okta accounts listed in service_account_emails
 
     How broadly are Okta access, admin roles, and groups granted across employees?
     - okta_human_employees — Number of active Rippling employees who have a human Okta account

@@ -143,6 +143,8 @@ def test_rippling_vs_okta_happy_path_and_summary_docs(monkeypatch, tmp_path, ass
                     {"id": "u1", "email": "alice@example.com", "name": "Alice A", "admin_type": "SUPER_ADMIN", "is_super_admin": True},
                     {"id": "u2", "email": "bob@example.com", "name": "Bob B", "admin_type": "READ_ONLY_ADMIN", "is_super_admin": False},
                     {"id": "u9", "email": "svc@example.com", "name": "Fetcher Bot", "admin_type": "READ_ONLY_ADMIN", "api_token_name": "Evidence-Fetcher-Okta"},
+                    # Neither an admin role nor an API token makes an unlisted account a service account.
+                    {"id": "u10", "email": "departed-admin@example.com", "name": "Departed Admin", "admin_type": "SUPER_ADMIN", "is_super_admin": True, "api_token_name": "old-token"},
                 ],
                 "regular_users": [
                     {"email": "carol@example.com", "name": "Carol C", "status": "ACTIVE"},
@@ -166,7 +168,7 @@ def test_rippling_vs_okta_happy_path_and_summary_docs(monkeypatch, tmp_path, ass
 
     monkeypatch.setenv("COMPARATOR_INPUTS", str(idx))
     monkeypatch.setenv("EVIDENCE_DIR", str(tmp_path / "out"))
-    monkeypatch.setenv("OKTA_SERVICE_ACCOUNT_EMAILS", "explicit-svc@example.com")
+    monkeypatch.setenv("OKTA_SERVICE_ACCOUNT_EMAILS", "svc@example.com, Explicit-Svc@example.com")
 
     assert mod.main() == 0
 
@@ -178,6 +180,7 @@ def test_rippling_vs_okta_happy_path_and_summary_docs(monkeypatch, tmp_path, ass
         "carol@example.com": "matched_human",
         "dave@example.com": "in_rippling_not_in_okta",
         "orphan@example.com": "in_okta_not_in_rippling",
+        "departed-admin@example.com": "in_okta_not_in_rippling",
         "svc@example.com": "service_account",
         "explicit-svc@example.com": "service_account",
     }
@@ -186,10 +189,10 @@ def test_rippling_vs_okta_happy_path_and_summary_docs(monkeypatch, tmp_path, ass
 
     assert evidence["summary"] == {
         "rippling_active_employees": 4,
-        "okta_active_users": 6,
+        "okta_active_users": 7,
         "matched_both_systems": 3,
-        "in_okta_not_in_rippling": 3,
-        "orphaned_okta_humans": 1,
+        "in_okta_not_in_rippling": 4,
+        "orphaned_okta_humans": 2,
         "in_rippling_not_in_okta": 1,
         "service_accounts_detected": 2,
         "okta_human_employees": 3,
