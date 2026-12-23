@@ -262,7 +262,7 @@ python tools/gen_ksi_mapping.py
 
 *Controls:* `au-2`, `cm-3`, `cm-3.2`, `cm-4.2`, `cm-6`, `cm-8.3`, `ma-2`
 
-*22 fetchers:* [`aws_cloudtrail_configuration`](../fetchers/aws/cloudtrail_configuration), [`aws_config_monitoring`](../fetchers/aws/config_monitoring), [`aws_detect_new_aws_resource`](../fetchers/aws/detect_new_aws_resource), [`aws_eks_update_events`](../fetchers/aws/eks_update_events), [`azure_activity_log_alerts`](../fetchers/azure/activity_log_alerts), [`azure_change_work_items`](../comparators/azure/change_work_items), [`azure_devops_work_items`](../fetchers/azure/devops_work_items), [`azure_diagnostic_settings`](../fetchers/azure/diagnostic_settings), [`azure_pim_activations`](../fetchers/azure/pim_activations), [`crowdstrike_filevantage`](../fetchers/crowdstrike/filevantage), [`gcp_cloud_logging_configuration`](../fetchers/gcp/cloud_logging_configuration), [`github_branch_protection`](../fetchers/github/branch_protection), [`github_deployment_controls`](../fetchers/github/deployment_controls), [`github_pull_request_checks`](../fetchers/github/pull_request_checks), [`github_significant_change_notifications`](../fetchers/github/significant_change_notifications), [`gitlab_build_provenance`](../fetchers/gitlab/build_provenance), [`gitlab_merge_request_summary`](../fetchers/gitlab/merge_request_summary), [`gitlab_project_settings`](../fetchers/gitlab/project_settings), [`gitlab_significant_change_notifications`](../fetchers/gitlab/significant_change_notifications), [`jira_audit_records`](../fetchers/jira/audit_records), [`jira_change_requests`](../fetchers/jira/change_requests), [`jira_site_inventory`](../fetchers/jira/site_inventory)
+*23 fetchers:* [`aws_cloudtrail_configuration`](../fetchers/aws/cloudtrail_configuration), [`aws_config_monitoring`](../fetchers/aws/config_monitoring), [`aws_detect_new_aws_resource`](../fetchers/aws/detect_new_aws_resource), [`aws_eks_update_events`](../fetchers/aws/eks_update_events), [`azure_activity_log_alerts`](../fetchers/azure/activity_log_alerts), [`azure_change_work_items`](../comparators/azure/change_work_items), [`azure_devops_work_items`](../fetchers/azure/devops_work_items), [`azure_diagnostic_settings`](../fetchers/azure/diagnostic_settings), [`azure_pim_activations`](../fetchers/azure/pim_activations), [`crowdstrike_filevantage`](../fetchers/crowdstrike/filevantage), [`gcp_cloud_logging_configuration`](../fetchers/gcp/cloud_logging_configuration), [`github_branch_protection`](../fetchers/github/branch_protection), [`github_deployment_controls`](../fetchers/github/deployment_controls), [`github_pull_request_checks`](../fetchers/github/pull_request_checks), [`github_significant_change_notifications`](../fetchers/github/significant_change_notifications), [`gitlab_build_provenance`](../fetchers/gitlab/build_provenance), [`gitlab_merge_request_sast_results`](../fetchers/gitlab/merge_request_sast_results), [`gitlab_merge_request_summary`](../fetchers/gitlab/merge_request_summary), [`gitlab_project_settings`](../fetchers/gitlab/project_settings), [`gitlab_significant_change_notifications`](../fetchers/gitlab/significant_change_notifications), [`jira_audit_records`](../fetchers/jira/audit_records), [`jira_change_requests`](../fetchers/jira/change_requests), [`jira_site_inventory`](../fetchers/jira/site_inventory)
 
 #### `KSI-CMT-RMV` — Redeploying vs Modifying
 
@@ -286,7 +286,7 @@ python tools/gen_ksi_mapping.py
 
 *Controls:* `cm-3`, `cm-3.2`, `cm-4.2`, `si-2`
 
-*12 fetchers:* [`aws_codebuild_pipeline_config`](../fetchers/aws/codebuild_pipeline_config), [`aws_codepipeline_config`](../fetchers/aws/codepipeline_config), [`azure_devops_pipelines`](../fetchers/azure/devops_pipelines), [`github_actions_security`](../fetchers/github/actions_security), [`github_branch_protection`](../fetchers/github/branch_protection), [`github_deployment_controls`](../fetchers/github/deployment_controls), [`github_pull_request_checks`](../fetchers/github/pull_request_checks), [`github_workflow_runs`](../fetchers/github/workflow_runs), [`gitlab_build_provenance`](../fetchers/gitlab/build_provenance), [`gitlab_ci_cd_pipeline_config`](../fetchers/gitlab/ci_cd_pipeline_config), [`gitlab_project_settings`](../fetchers/gitlab/project_settings), [`wiz_code_findings`](../fetchers/wiz/code_findings)
+*13 fetchers:* [`aws_codebuild_pipeline_config`](../fetchers/aws/codebuild_pipeline_config), [`aws_codepipeline_config`](../fetchers/aws/codepipeline_config), [`azure_devops_pipelines`](../fetchers/azure/devops_pipelines), [`github_actions_security`](../fetchers/github/actions_security), [`github_branch_protection`](../fetchers/github/branch_protection), [`github_deployment_controls`](../fetchers/github/deployment_controls), [`github_pull_request_checks`](../fetchers/github/pull_request_checks), [`github_workflow_runs`](../fetchers/github/workflow_runs), [`gitlab_build_provenance`](../fetchers/gitlab/build_provenance), [`gitlab_ci_cd_pipeline_config`](../fetchers/gitlab/ci_cd_pipeline_config), [`gitlab_merge_request_sast_results`](../fetchers/gitlab/merge_request_sast_results), [`gitlab_project_settings`](../fetchers/gitlab/project_settings), [`wiz_code_findings`](../fetchers/wiz/code_findings)
 
 ### RPL — Recovery Planning  (2/2)
 
@@ -418,7 +418,7 @@ python tools/gen_ksi_mapping.py
 
 ## By fetcher
 
-386 of 423 fetchers carry a mapping.
+387 of 424 fetchers carry a mapping.
 
 ### alertmanager  (1)
 
@@ -765,7 +765,7 @@ python tools/gen_ksi_mapping.py
 | [`github_vulnerability_disclosure`](../fetchers/github/vulnerability_disclosure) | `KSI-PIY-RVD` |
 | [`github_workflow_runs`](../fetchers/github/workflow_runs) | `KSI-CMT-RMV`, `KSI-CMT-VTD` |
 
-### gitlab  (8)
+### gitlab  (9)
 
 | Fetcher | Indicators |
 |---|---|
@@ -773,6 +773,7 @@ python tools/gen_ksi_mapping.py
 | [`gitlab_build_provenance`](../fetchers/gitlab/build_provenance) | `KSI-CMT-LMC`, `KSI-CMT-RMV`, `KSI-CMT-VTD`, `KSI-CNA-EIS`, `KSI-SCR-MIT`, `KSI-SVC-EIS`, `KSI-SVC-VRI` |
 | [`gitlab_ci_cd_pipeline_config`](../fetchers/gitlab/ci_cd_pipeline_config) | `KSI-CMT-RMV`, `KSI-CMT-VTD` |
 | [`gitlab_incidents`](../fetchers/gitlab/incidents) | `KSI-INR-AAR`, `KSI-INR-RIR`, `KSI-INR-RPI` |
+| [`gitlab_merge_request_sast_results`](../fetchers/gitlab/merge_request_sast_results) | `KSI-CMT-LMC`, `KSI-CMT-VTD` |
 | [`gitlab_merge_request_summary`](../fetchers/gitlab/merge_request_summary) | `KSI-CMT-LMC` |
 | [`gitlab_project_settings`](../fetchers/gitlab/project_settings) | `KSI-CMT-LMC`, `KSI-CMT-VTD`, `KSI-IAM-JIT`, `KSI-IAM-SNU`, `KSI-PIY-RSD`, `KSI-SVC-ASM` |
 | [`gitlab_project_summary`](../fetchers/gitlab/project_summary) | `KSI-PIY-GIV` |
