@@ -190,7 +190,7 @@ class RunState:
                                                          f"Shows what it will send first. {where}"))
             if self.reports:
                 out.append(action(REPORTS, f"↑ Send {plural(self.reports, 'scan report')} to Paramify",
-                                  "Scan reports go through the Pipelines tab."))
+                                  "Scan reports go through Scan reports on the Paramify tab."))
             out += start_rows(views, again=True)
         width = min(max((len(r.name) for r in self.results.values()), default=0) + 2, WIDEST)
         tools: Dict[str, List[Result]] = {}

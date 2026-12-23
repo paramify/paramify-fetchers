@@ -11,15 +11,17 @@ schemas and the `paramify` CLI — not the internal code.
 ## [Unreleased]
 
 ### Added
+
 - **`paramify tools` and "Find my tools" in the TUI.** They read the components in your Paramify workspace and say which
   of them have fetchers. Categories can list the names a tool goes by (`known_as`, `not_known_as`).
 - **`paramify applies aws` and "Check what you use in AWS" in the TUI.** They run AWS discovery and say which fetchers have
   something to read in your account. A fetcher names the resource types it reads in the new optional `applies_to`.
 - **`paramify env --set NAME`** asks for a value without showing it and saves it to `.env`. It does not replace a value
   without `--replace`.
+- **`paramify manifest unset-config` and `unset-platform-config`** take a config value out again. `run --only name#0` runs
+  only the first of several entries of one fetcher.
 - **`paramify validators sync --pair-existing`** pairs validators already in Paramify with the evidence sets they lack, as
   the TUI's sync does.
-
 - **`github_pull_request_checks` 0.4.0: change records on merged pull requests.** With `include_change_records`, each
   merged pull request reports which `change_record_sections` it filled in (an unchanged template prompt reads as not
   filled, and text under a subheading counts toward its section) and the work items it links, closing or not: GitHub
@@ -158,10 +160,10 @@ schemas and the `paramify` CLI — not the internal code.
   how to fix it, and runs the failed ones again. The manifest format is unchanged. The environment view and the separate
   Fetchers, Evidence, Validators and Pipelines tabs are gone; their contents moved into the four tabs. `?` lists every
   action, so there are few keys to learn. See the [TUI guide](docs/tui_guide.md).
+- **Live run output masks each line of a multi-line secret**, such as a private key, not only the whole value.
 - **`paramify doctor` without a manifest is shorter.** It names the categories whose packages are missing, not each
   package. With a manifest, or `--json`, nothing changes.
 - **The `aws` extra and `requirements.txt` install `botocore[crt]`**, so the boto3 fetchers can use an `aws login` sign-in.
-
 - **`azure_key_vault_key_rotation` 0.8.0: keys and secrets of vaults that refuse ARM come from the data plane.**
   When a vault's network rules (a private endpoint with public network access disabled) make ARM answer `ForbiddenByConnection` to
   `keys.list()` or `secrets.list()`, the fetcher lists that vault's keys with `KeyClient.list_properties_of_keys()`

@@ -180,8 +180,11 @@ def _redact(text: str, secret_values) -> str:
     is processed. Safe on empty/None inputs."""
     if not text or not secret_values:
         return text
+    # A multi-line secret (a private key) is also masked line by line: live output arrives one line at a time.
+    values = {part for s in secret_values if isinstance(s, str)
+              for part in (s, *(line.strip() for line in s.splitlines()))}
     maskable = sorted(
-        (s for s in secret_values if isinstance(s, str) and len(s) >= _MIN_SECRET_LEN_TO_MASK),
+        (s for s in values if len(s) >= _MIN_SECRET_LEN_TO_MASK),
         key=len,
         reverse=True,
     )

@@ -220,3 +220,9 @@ def test_secret_in_the_status_file_is_redacted(tmp_path, monkeypatch):
     assert _SECRET not in meta["error"]
     assert "***REDACTED***" in meta["error"]
     assert meta["error_code"] == "auth_failed"
+
+
+def test_a_multi_line_secret_is_masked_in_a_single_line():
+    """Live output arrives one line at a time, so the whole value never matches."""
+    key = "-----BEGIN KEY-----\nMIIEvQIBADANBgkqhkiG9w0\n-----END KEY-----"
+    assert "MIIEvQ" not in _redact("bad key: MIIEvQIBADANBgkqhkiG9w0", [key])

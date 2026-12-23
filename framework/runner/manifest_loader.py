@@ -88,7 +88,7 @@ def select_only_entries(
     """The entries named by `only`, plus comparator `depends_on` already in `entries`.
 
     Names are entry keys (`foo`, `foo#1`). A bare fetcher name with no `#` selects
-    every entry whose `use` matches. Comparator deps already present in the
+    every entry whose `use` matches; `foo#0` is only the first of them. Comparator deps already present in the
     manifest are pulled in transitively so a selected comparator still has its
     inputs; a required dep with no manifest entry is an error.
 
@@ -96,7 +96,7 @@ def select_only_entries(
     comparator needs a dep the manifest does not run.
     """
     keys = entry_keys(entries)
-    by_key = {k: e for k, e in zip(keys, entries)}
+    by_key = {k if "#" in k else f"{k}#0": e for k, e in zip(keys, entries)}
     by_use: Dict[str, List[ManifestEntry]] = {}
     for e in entries:
         by_use.setdefault(e.use, []).append(e)

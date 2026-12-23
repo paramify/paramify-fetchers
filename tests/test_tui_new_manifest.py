@@ -50,7 +50,7 @@ async def _name(app, pilot, name: str):
     await pilot.press("n")
     await pilot.pause()
     assert isinstance(app.screen, FormModal)
-    assert str(app.screen.query_one("#save", Button).label) == "Next"
+    assert str(app.screen.query_one("#save", Button).label) in ("Next", "Create")
     app.screen.query_one("#field-input", Input).value = name
     app.screen.query_one("#save", Button).press()
     await _settle(app, pilot)
@@ -115,7 +115,7 @@ def _only_choice(app) -> str:
     return str(ol.get_option_at_index(0).prompt)
 
 
-def test_without_a_token_the_stack_step_explains_why(demo_workspace, monkeypatch, tui_size):
+def test_without_a_token_there_is_no_stack_step(demo_workspace, monkeypatch, tui_size):
     def refuse(*_a, **_k):
         raise AssertionError("listed stacks without a token")
 
@@ -123,13 +123,6 @@ def test_without_a_token_the_stack_step_explains_why(demo_workspace, monkeypatch
 
     async def body(app, pilot):
         await _name(app, pilot, "aws-prod")
-        # The step still shows, and says why there is no list.
-        assert isinstance(app.screen, PickerModal)
-        assert "No Paramify API token" in _notice(app)
-        assert "PARAMIFY_UPLOAD_API_TOKEN" in _notice(app)
-        assert "without a stack" in _only_choice(app)
-        assert not (demo_workspace.root / "manifests" / "aws-prod.yaml").exists()
-        await pilot.press("enter")
         await _settle(app, pilot)
         assert isinstance(app.screen, WorkspaceScreen)
 
@@ -167,5 +160,21 @@ def test_a_taken_name_is_refused_before_the_stack_step(demo_workspace, token, mo
         # Back on the name form, with what was typed kept.
         assert isinstance(app.screen, FormModal)
         assert app.screen.query_one("#field-input", Input).value == "demo"
+
+    _drive(demo_workspace.root, tui_size, body)
+
+
+def test_enter_makes_the_first_manifest(demo_workspace, tui_size):
+    """An empty list has nothing to open, and its table must not swallow the key."""
+    for path in (demo_workspace.root / "manifests").glob("*.yaml"):
+        path.unlink()
+
+    async def body(app, pilot):
+        await pilot.press("enter")
+        await pilot.pause()
+        assert isinstance(app.screen, FormModal)
+        await pilot.press(*"acme", "enter")
+        await _settle(app, pilot)
+        assert isinstance(app.screen, WorkspaceScreen)
 
     _drive(demo_workspace.root, tui_size, body)

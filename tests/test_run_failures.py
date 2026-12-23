@@ -37,6 +37,10 @@ def test_aws_access_denied_names_the_action_region_and_role():
     ("SSLError: certificate verify failed", {}, "network", "REQUESTS_CA_BUNDLE"),
     ("HTTP 429 Too Many Requests", {}, "rate_limited", "Wait"),
     ("unexpected value", {"error_code": "bad_config"}, "bad_config", "settings"),
+    ("HTTP 403: Insufficient scope for this resource", {"tool": "Okta"}, "auth_denied", "read access"),
+    ("Read 403 users, then: KeyError 'id'", {}, "unknown", "full log"),
+    ("[Errno 2] No such file or directory: 'report.json'", {}, "unknown", "full log"),
+    ("403 Client Error: Forbidden for url: https://x", {"tool": "Okta"}, "auth_denied", "read access"),
     ("segfault in libfoo", {}, "unknown", "full log"),
     (None, {}, "unknown", "full log"),
 ])

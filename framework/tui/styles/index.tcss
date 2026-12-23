@@ -118,13 +118,12 @@ TabbedContent {
     text-style: bold;
 }
 
-/* Hatched empty states: tag a .panel with .empty to swap its table/log for
+/* Empty states: tag a .panel with .empty to swap its table/log for
    the instructional .empty-hint placeholder (Posting's empty-state idiom). */
 .empty-hint {
     display: none;
     height: 1fr;
     color: $text-muted;
-    hatch: right $surface-lighten-1 50%;
     content-align: center middle;
     text-align: center;
     padding: 1 4;
@@ -289,8 +288,6 @@ ModalScreen {
     max-height: 100%;
 }
 
-/* Environment view: the variables a run reads, sized to them up to a cap,
-   with the count above and the key legend pinned under. */
 #preview-text {
     width: 1fr;
 }

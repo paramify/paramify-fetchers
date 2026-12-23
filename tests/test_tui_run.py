@@ -38,10 +38,13 @@ def runs(monkeypatch):
     """api.run, faked: each entry fails while its key is in `fail`. Records what each run was asked for."""
     class Runs:
         asked: list = []
+        manifests: list = []
         fail = {"okta_authenticators": "GET /api returned 401 Unauthorized"}
 
     def run(manifest, root, on_event=None, manifest_path=None, only=None):
+        only = only and [k.removesuffix("#0") for k in only]  # an entry's exact key
         Runs.asked.append(only)
+        Runs.manifests.append(manifest_path)
         keys = only or [e["use"] for e in manifest["run"]["fetchers"]]
         on_event({"event": "run_start", "run_id": "r", "run_dir": f"/x/run-{len(Runs.asked)}", "fetchers": keys,
                   "entries": keys})
@@ -53,7 +56,7 @@ def runs(monkeypatch):
                       "duration_sec": 1, "outputs": [] if bad else ["a.json"], **({"error": bad} if bad else {})})
         on_event({"event": "run_complete", "ok": True})
 
-    Runs.asked = []
+    Runs.asked, Runs.manifests = [], []
     monkeypatch.setattr(api, "run", run)
     return Runs
 
@@ -226,3 +229,33 @@ def test_the_whole_log_is_one_key_away_and_holds_the_runs_own_note(path, run_tui
         return app.screen._text
 
     assert run_tui(body, path) == "code stamp unknown\nf: working"
+
+
+def test_a_second_enter_does_not_start_a_second_run(path, run_tui, runs, monkeypatch):
+    _ready(monkeypatch)
+
+    async def body(app, pilot):
+        page = app.screen.query_one(RunPage)
+        await pilot.press("ctrl+r")
+        await _settle(app, pilot)
+        page._start_run(["okta_authenticators"], again=True)
+        page._start_run(["okta_authenticators"], again=True)
+        await _settle(app, pilot)
+
+    run_tui(body, path)
+    assert len(runs.asked) == 2  # the first run, and one more
+
+
+def test_results_of_another_manifest_are_not_offered(path, tmp_path, run_tui, runs, monkeypatch):
+    """The manifest was switched during the run: its lines would act on the one that is open now."""
+    _ready(monkeypatch)
+
+    async def body(app, pilot):
+        page = app.screen.query_one(RunPage)
+        page._start_run()
+        page._ran = str(tmp_path / "other.yaml")
+        await _settle(app, pilot)
+        return page.state.results, list(page._rows)
+
+    results, rows = run_tui(body, path)
+    assert results == {} and not any(r.startswith(("result", "failed", "upload")) for r in rows)

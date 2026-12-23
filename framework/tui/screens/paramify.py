@@ -278,6 +278,7 @@ class ParamifyPage(ParamifyWriter, Views, Vertical):
         Binding("w", "hide_ready", "Hide what is ready, or show it again"),
         Binding("slash", "focus_filter", "Filter"),
         Binding("r", "refresh_status", "Read Paramify again"),
+        Binding("enter", "open_actions", "Actions", show=False),
         *VIEW_BINDINGS,
     ]
 
@@ -702,7 +703,10 @@ class ParamifyPage(ParamifyWriter, Views, Vertical):
             self._focus_lens()
 
     def on_data_table_row_selected(self, event: DataTable.RowSelected) -> None:
-        """Enter on a line: what can be done here, by name. Without a token that is one thing: paste it."""
+        self.action_open_actions()
+
+    def action_open_actions(self) -> None:
+        """Enter on a line, or on the empty page: what can be done here, by name. Without a token that is one thing: paste it."""
         if self._status is not None and not self._status["workspace"].get("token"):
             self.screen.query_one(SetupPage).ask_credential(UPLOAD_TOKEN_ENV, self.request_status)
         else:

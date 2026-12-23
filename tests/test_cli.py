@@ -386,8 +386,8 @@ API_TO_CLI = {
     "use_shared_targets": "manifest set-target",
     "rename_variable": "manifest set-secret",
     "set_platform_config": "manifest set-platform-config",
-    "clear_platform_config": "<implicit: takes a set-platform-config value out again>",
-    "clear_fetcher_config": "<implicit: takes a set-config value out again>",
+    "clear_platform_config": "manifest unset-platform-config",
+    "clear_fetcher_config": "manifest unset-config",
     "tool_views": "<implicit: the manifest by tool; manifest show and validate give the same facts>",
     "value_sources": "<implicit: where each variable's value is; env and doctor report it>",
     "save_secret": "env",  # --set
@@ -2138,3 +2138,11 @@ def test_validators_sync_can_pair_existing(monkeypatch):
     for args in ([], ["--pair-existing"]):
         assert runner.invoke(app, ["validators", "sync", "--json", *args]).exit_code == 0
     assert seen == [False, True]
+
+
+def test_unset_config_takes_the_values_out_again(tmp_path):
+    path = tmp_path / "m.yaml"
+    path.write_text("run:\n  fetchers:\n  - use: demo_hello\n    config: {x: 1}\n  platforms:\n    demo:\n      config: {y: 2}\n")
+    for args in (["unset-config", "demo_hello", "x"], ["unset-platform-config", "demo", "y"]):
+        runner.invoke(app, ["manifest", *args, "-f", str(path), "--json"])
+    assert api.read_manifest(path)["run"] == {"fetchers": [{"use": "demo_hello"}]}

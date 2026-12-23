@@ -414,3 +414,175 @@ def test_adding_a_comparator_adds_what_it_reads(path, run_tui, on_setup):
 
     assert any("demo_hello" in n for n in run_tui(body, path))
     assert {e["use"] for e in _entries(path)} == {"demo_policy_check", "demo_hello"}
+
+
+def test_coming_back_to_the_tab_keeps_the_users_place(path, run_tui):
+    async def body(app, pilot):
+        page = app.screen.query_one(SetupPage)
+        page.open_tool("github")
+        await pilot.pause()
+        await pilot.press("3")
+        await pilot.pause()
+        await pilot.press("1")
+        await pilot.pause()
+        await pilot.pause()
+        return page._list.has_focus, page._place
+
+    assert run_tui(body, path) == (True, "github")
+
+
+async def _type_token(app, pilot, row, value, org=None):
+    """Open a target's form, fill in its credential and save."""
+    await _goto(app, pilot, row)
+    await pilot.press("enter")
+    await _settle(app, pilot)
+    if org:
+        app.screen.query(FieldRow).first().query_one(Input).value = org
+    if value:
+        next(r for r in app.screen.query(FieldRow) if r.spec["key"] == "token").query_one(Input).value = value
+    await pilot.press("ctrl+s")
+    await _settle(app, pilot)
+
+
+def _saved():
+    return envgen.assigned(api.env_file(ROOT).read_text())
+
+
+def test_a_token_another_manifest_saved_is_never_overwritten(path, run_tui):
+    _with(path, GH[0])
+    api.save_secret(ROOT, "GITHUB_TOKEN", "precious")
+
+    async def body(app, pilot):
+        app.screen.query_one(SetupPage).open_tool("github")
+        await _type_token(app, pilot, "target:add", "brand-new", org="acme")
+
+    run_tui(body, path)
+    assert _saved()["GITHUB_TOKEN"] == "precious" and _saved()["GITHUB_TOKEN_ACME"] == "brand-new"
+    assert _entries(path)[0]["targets"][0]["secrets"] == {"token": "${env:GITHUB_TOKEN_ACME}"}
+
+
+def test_a_token_for_one_fetcher_leaves_the_others_alone(path, run_tui):
+    _with(path, *GH, targets=[ACME])
+    api.save_secret(ROOT, "GITHUB_TOKEN", "shared")
+
+    async def body(app, pilot):
+        page = app.screen.query_one(SetupPage)
+        page.open_tool("github")
+        page._open_fetcher(GH[0])
+        await _type_token(app, pilot, "target:0", "only-here")
+
+    run_tui(body, path)
+    refs = [e["targets"][0]["secrets"]["token"] for e in _entries(path)]
+    assert refs == ["${env:GITHUB_TOKEN_ACME}", "${env:GITHUB_TOKEN}", "${env:GITHUB_TOKEN}"]
+    assert _saved()["GITHUB_TOKEN"] == "shared" and _saved()["GITHUB_TOKEN_ACME"] == "only-here"
+
+
+@pytest.mark.parametrize("answer, kept", [("n", "old"), ("y", "new")])
+def test_changing_the_tools_token_in_its_target_asks_first(path, run_tui, answer, kept):
+    _with(path, *GH, targets=[ACME])
+    api.save_secret(ROOT, "GITHUB_TOKEN", "old")
+
+    async def body(app, pilot):
+        app.screen.query_one(SetupPage).open_tool("github")
+        await _type_token(app, pilot, "target:0", "new")
+        assert isinstance(app.screen, ConfirmModal)
+        await pilot.press(answer)
+        await _settle(app, pilot)
+
+    run_tui(body, path)
+    assert _saved()["GITHUB_TOKEN"] == kept and "GITHUB_TOKEN_ACME" not in _saved()
+
+
+def test_a_secret_written_by_hand_survives_an_edit(path, run_tui):
+    _with(path, GH[0], targets=[{"org": "acme", "secrets": {"token": "literal"}}])
+
+    async def body(app, pilot):
+        app.screen.query_one(SetupPage).open_tool("github")
+        await _type_token(app, pilot, "target:0", None, org="beta")
+
+    run_tui(body, path)
+    assert _entries(path)[0]["targets"] == [{"org": "beta", "secrets": {"token": "literal"}}]
+
+
+def test_unticking_asks_about_a_variable_chosen_by_hand(path, run_tui):
+    _with(path, "okta_authenticators", tool="okta")
+    m = api.read_manifest(path)
+    m["run"]["fetchers"][0]["secrets"]["api_token"] = "${env:MINE}"
+    api.dump_manifest(m, path, ROOT)
+
+    async def body(app, pilot):
+        app.screen.query_one(SetupPage).open_tool("okta")
+        await _goto(app, pilot, "fetcher:okta_authenticators")
+        await pilot.press("space")
+        await _settle(app, pilot)
+        return isinstance(app.screen, ConfirmModal)
+
+    assert run_tui(body, path) and len(_entries(path)) == 1
+
+
+def test_a_key_pasted_with_carriage_returns_is_saved_whole(path, run_tui):
+    """Terminals send \\r for the line breaks in a paste."""
+    _with(path, "okta_authenticators", tool="okta")
+
+    async def body(app, pilot):
+        app.screen.query_one(SetupPage).open_tool("okta")
+        await _goto(app, pilot, "cred:OKTA_API_TOKEN")
+        await pilot.press("enter")
+        await _settle(app, pilot)
+        app.screen.query_one(PasteInput).post_message(events.Paste("BEGIN\rbody\rEND\r"))
+        await _settle(app, pilot)
+        await pilot.press("enter")
+        await _settle(app, pilot)
+
+    run_tui(body, path)
+    assert _saved()["OKTA_API_TOKEN"] == "BEGIN\nbody\nEND"
+
+
+def test_a_dotenv_with_odd_bytes_is_kept_as_it_is(path, run_tui):
+    env = api.env_file(ROOT)
+    env.write_bytes(b"TOK=keepme\n# caf\xe9\n")
+
+    async def body(app, pilot):
+        app.screen.query_one(SetupPage).open_tool("okta")
+        await _goto(app, pilot, "pick:okta_authenticators")
+        await pilot.press("space")
+        await _settle(app, pilot)
+
+    run_tui(body, path)
+    assert env.read_bytes().startswith(b"TOK=keepme\n# caf\xe9\n") and b"OKTA_API_TOKEN=" in env.read_bytes()
+
+
+def test_a_crash_report_never_shows_local_variables(path):
+    from framework.tui.app import FetcherApp
+
+    app = FetcherApp(manifest_path=str(path), root_override=str(ROOT))
+    app._close_messages_no_wait = lambda: None
+    try:
+        value = SECRET  # noqa: F841  the local a crash report would print
+        raise RuntimeError("boom")
+    except RuntimeError:
+        app._fatal_error()
+    said = "".join(seg.text for r in app._exit_renderables for seg in r.segments)
+    assert "boom" in said and "locals" not in said
+
+
+def test_a_picked_assessment_goes_to_the_entry_it_was_asked_for(path, run_tui, monkeypatch):
+    use = "github_code_scanning_report"
+    m = api.read_manifest(path)
+    m["run"]["fetchers"] = [{"use": use, "targets": [ACME]}, {"use": use, "targets": [{**ACME, "org": "beta"}]}]
+    api.dump_manifest(m, path, ROOT)
+    monkeypatch.setattr(api, "list_assessments", lambda *_: [{"id": "a-1", "name": "Scans"}])
+
+    async def body(app, pilot):
+        page = app.screen.query_one(SetupPage)
+        page.open_tool("github")
+        page._open_fetcher(f"{use}#1")
+        page.action_pick_assessment()
+        page._fetcher = None  # the user goes back while the list loads
+        await app.workers.wait_for_complete()
+        await _settle(app, pilot)
+        await pilot.press("enter")
+        await _settle(app, pilot)
+
+    run_tui(body, path)
+    assert ["a-1" in str(e) for e in _entries(path)] == [False, True]

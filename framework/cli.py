@@ -2152,6 +2152,21 @@ def manifest_set_config(
     _save_and_report(m, path, root, json_out)
 
 
+@manifest_app.command("unset-config")
+def manifest_unset_config(
+    fetcher: str = typer.Argument(..., help="Fetcher name"),
+    key: str = typer.Argument(..., help="Config key"),
+    file: str = typer.Option(_DEFAULT_MANIFEST, "-f", "--file", help="Manifest path"),
+    json_out: bool = typer.Option(False, "--json", help="Emit JSON"),
+):
+    """Drop a fetcher entry's own config value, so the category's or the default applies again."""
+    root = api.find_repo_root()
+    path = _resolve_manifest_arg(root, file, json_out)
+    m = _read_for_edit(path, json_out)
+    api.clear_fetcher_config(m, fetcher, key)
+    _save_and_report(m, path, root, json_out)
+
+
 @manifest_app.command("set-secret")
 def manifest_set_secret(
     fetcher: str = typer.Argument(..., help="Fetcher name"),
@@ -2260,6 +2275,21 @@ def manifest_set_platform_config(
         typ = next((t for t in fetcher_types if t != "string"), typ)
     value = _coerce_or_fail(raw, typ, key, path, json_out)
     api.set_platform_config(m, category, key, value)
+    _save_and_report(m, path, root, json_out)
+
+
+@manifest_app.command("unset-platform-config")
+def manifest_unset_platform_config(
+    category: str = typer.Argument(..., help="Platform category name"),
+    key: str = typer.Argument(..., help="Config key"),
+    file: str = typer.Option(_DEFAULT_MANIFEST, "-f", "--file", help="Manifest path"),
+    json_out: bool = typer.Option(False, "--json", help="Emit JSON"),
+):
+    """Drop a platform-wide config value, so each fetcher's default applies again."""
+    root = api.find_repo_root()
+    path = _resolve_manifest_arg(root, file, json_out)
+    m = _read_for_edit(path, json_out)
+    api.clear_platform_config(m, category, key)
     _save_and_report(m, path, root, json_out)
 
 

@@ -67,7 +67,7 @@ class PasteInput(Input):
     _stand_in = ""
 
     def _on_paste(self, event: events.Paste) -> None:
-        text = event.text.strip()
+        text = event.text.replace("\r\n", "\n").replace("\r", "\n").strip()  # terminals send \r for a pasted line break
         if "\n" not in text:
             super()._on_paste(events.Paste(text))
         else:

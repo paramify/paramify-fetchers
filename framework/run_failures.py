@@ -28,10 +28,12 @@ _AWS_ACTION = re.compile(r"perform:\s*([a-z0-9-]+:[A-Za-z0-9*]+)")
 _AWS_OPERATION = re.compile(r"calling the (\w+) operation")
 _AWS_REGION = re.compile(r"\b((?:us|eu|ap|sa|ca|me|af|il|mx)(?:-gov|-iso[a-z]?)?-[a-z]+-\d)\b")
 _AWS_PRINCIPAL = re.compile(r"(?:assumed-role|role|user)/([A-Za-z0-9+=,.@_-]+)")
-_HTTP_STATUS = re.compile(r"(?:\bHTTP\s*|\bstatus(?: code)?\s*:?\s*|returned\s+|\b)(401|403)\b", re.I)
+_HTTP_STATUS = re.compile(r"(?:\bHTTP(?:/[\d.]+)?\s*|\bstatus(?:[ _]code)?\W{0,3}|\breturned\s+|\bcode\W{1,2}|\berror\W{1,2})(401|403)\b"
+                          r"|\b(401|403)\b(?=\W{0,3}(?:Client Error|Unauthori[sz]ed|Forbidden)|:)", re.I)
 _SCOPE = re.compile(
     r"\b(okta\.[a-zA-Z]+\.(?:read|manage))\b"            # Okta OAuth scopes
-    r"|\bscopes?\W{1,3}([A-Za-z][\w.:/-]{2,})"            # "scope: x", "missing scope 'x'"
+    r"|\bscopes?(?:\s*[:=]\s*|\s+)['\"]([A-Za-z][\w.:/-]{2,})"  # "missing scope 'x'"
+    r"|\bscopes?\s*[:=]\s*([A-Za-z][\w.:/-]{2,})"         # "scope: x"
     r"|\b(read:[a-z_]+|admin:[a-z_]+|repo)\b(?= scope)"   # GitHub "read:org scope"
 )
 _ENV_VAR = re.compile(
@@ -62,7 +64,7 @@ def _first(pattern: re.Pattern, text: str) -> Optional[str]:
 _EXPIRED_LOGIN = re.compile(r"session has expired|sso session .* (?:is )?expired|ExpiredToken|token included in the "
                             r"request is expired|Error loading SSO Token|az login|gcloud auth (?:application-default )?login", re.I)
 _NO_PROFILE = re.compile(r"config profile \(([^)]+)\) could not be found")
-_NO_PROGRAM = re.compile(r"No such file or directory: '([\w.-]+)'|(?:^|: )([\w.-]+): command not found")
+_NO_PROGRAM = re.compile(r"No such file or directory: '([\w-]+)'|(?:^|: )([\w.-]+): command not found")
 
 
 def classify(
@@ -193,5 +195,4 @@ def _status(text: str, etype: str) -> Optional[str]:
     m = re.search(r"HTTP\s*(\d{3})", etype)
     if m and m.group(1) in ("401", "403"):
         return m.group(1)
-    m = _HTTP_STATUS.search(text)
-    return m.group(1) if m else None
+    return _first(_HTTP_STATUS, text)

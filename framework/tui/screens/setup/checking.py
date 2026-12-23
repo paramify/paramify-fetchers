@@ -89,6 +89,8 @@ class ToolCheck:
         if path != self._path:
             return  # another manifest is open now
         self._checking.pop(category, None)
+        if category not in self._views and category not in self._new:
+            return  # the tool was removed meanwhile
         title = self._title(category)
         if out is None:
             self.notify(problem, title=f"Couldn't check {title}", severity="error", timeout=15)

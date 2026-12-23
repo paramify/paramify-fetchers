@@ -230,3 +230,10 @@ def test_run_only_comparator_missing_dep_fails_before_run_dir(tmp_path):
     with pytest.raises(ValueError, match=r"depends_on testcat_absent"):
         api.run(m, tmp_path, only=[cmp])
     assert not out.exists() or not any(out.iterdir())
+
+
+def test_select_only_hash_0_picks_only_the_first(build_fetcher_fn, tmp_path):
+    """`a` means both; a front end that shows entries needs a way to name just the first."""
+    fx = {"a": build_fetcher_fn(tmp_path, name="a")}
+    entries = [ManifestEntry(use="a"), ManifestEntry(use="a")]
+    assert manifest_loader.select_only_entries(entries, ["a#0"], fx) == entries[:1]

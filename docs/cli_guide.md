@@ -188,11 +188,13 @@ paramify manifest new <name> [--output-dir DIR]      # create manifests/<name>.y
 paramify manifest add <fetcher>                      # add a fetcher
 paramify manifest remove <fetcher>
 paramify manifest set-config <fetcher> key=value
+paramify manifest unset-config <fetcher> key         # back to the category's value or the default
 paramify manifest set-secret <fetcher> <secret_name> <ENV_VAR>
 paramify manifest add-target <fetcher> k=v ... [--secret name=ENV_VAR ...]
 paramify manifest set-target <fetcher> <index> k=v ... [--secret name=ENV_VAR ...]
 paramify manifest remove-target <fetcher> <index>
 paramify manifest set-platform-config <category> key=value
+paramify manifest unset-platform-config <category> key
 paramify manifest exclude <category|fetcher> <pattern> [--reason TEXT] [--field NAME]
 paramify manifest unexclude <category|fetcher> [pattern] [--field NAME] [--all]
 paramify manifest set-passthrough <category> ENV_VAR ...
@@ -283,7 +285,7 @@ paramify run manifest.yaml --only okta_least_privilege --only aws_iam_roles
 
 This makes a run directory that has only those fetchers. When a manifest has
 two entries of one fetcher, `--only` with its name runs both. To run one of them,
-use its entry key (`aws_iam_roles#2`).
+use its entry key: `aws_iam_roles#0` is the first, `aws_iam_roles#1` the second.
 
 `paramify upload` takes an optional run directory. The default is the latest
 run under `--output-dir`. It sends one batch for each fetcher entry in the run.

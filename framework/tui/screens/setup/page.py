@@ -11,6 +11,7 @@ and draws the page again from the manifest.
 from __future__ import annotations
 
 import os
+from copy import deepcopy
 from typing import Any, Callable, Dict, List, Optional
 
 from rich.text import Text
@@ -84,6 +85,7 @@ class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, ToolCheck, Ho
         self._problems: List[str] = []
         self._place = ""  # the left line whose page is on the right; the first that needs something, to begin with
         self._fetcher: Optional[str] = None  # the entry key whose own page is open
+        self._right_side = False  # which side had focus last
         self._new: List[str] = []  # tools added here with nothing ticked yet; the manifest can't hold them
         self._show_all: set = set()
         # Each tool's shared targets as last shown: they settle a tie between entries, and come back
@@ -257,11 +259,16 @@ class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, ToolCheck, Ho
         else:
             self._tools.focus()
 
+    def on_descendant_focus(self, event) -> None:
+        self._right_side = event.widget is self._list
+
     def focus_default(self) -> None:
         if not self._views and not self._new:
             self._tools.focus()
-        elif self._fetcher is not None or self._list.has_focus:
+        elif self._list.has_focus:
             self.action_back()
+        elif self._right_side:  # back from another tab: carry on where the user was
+            self._list.focus()
         else:
             self._tools.focus()
 
@@ -365,11 +372,7 @@ class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, ToolCheck, Ho
             return
         entries = {e.key: e for e in view.entries if e.key in keys}
         last = len(entries) == len(view.entries)
-        left = [self._keyed_entry(e.key).get("targets") for e in view.entries if e.key not in entries]
-        # Its credentials and shared values come back with a tick. What was entered only here does not.
-        own = [k for k, e in entries.items()
-               if (entry := self._keyed_entry(k)).get("config") or entry.get("paramify") or entry.get("validators")
-               or (entry.get("targets") and not (e.follows and (last or entry["targets"] in left)))]
+        own = self._lost_by_unticking(entries)
 
         def remove(ok: Optional[bool]) -> None:
             if not ok:
@@ -393,6 +396,23 @@ class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, ToolCheck, Ho
                 f"{what} {agree(len(own), 'has', 'have')} values entered only there. Untick and lose them?"), remove)
         else:
             remove(True)
+
+    def _lost_by_unticking(self, entries: Dict[str, EntryView]) -> List[str]:
+        """The entries that hold something ticking them again would not bring back."""
+        trial = deepcopy(self._manifest)
+        for key in reversed([k for k, _ in self._keyed() if k in entries]):
+            api.remove_entry(trial, entries[key].use, entry_key=key)
+        api.add_fetchers(trial, dict.fromkeys(e.use for e in entries.values()), self.app.root_path,
+                         list(self._categories.values()), self.app.found, self._shared)
+        back = {e["use"]: e for e in trial["run"]["fetchers"]}
+
+        def kept(entry: dict) -> bool:
+            again = back[entry["use"]]
+            refs = again.get("secrets") or {}
+            return (all(refs.get(k) == v for k, v in (entry.get("secrets") or {}).items())
+                    and all(again.get(k) == v for k, v in entry.items() if k != "secrets" and v not in (None, {}, [])))
+
+        return [k for k in entries if not kept(self._keyed_entry(k))]
 
     def action_tick_all(self) -> None:
         category = self._categories.get(self._place)
@@ -515,7 +535,7 @@ class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, ToolCheck, Ho
         # Asked here only for a new target with no credential to share; later ones are lines of their own.
         asks = [{"key": s["name"], "label": label(s["name"]), "kind": R.hides(s["name"]), "required": False,
                  "help": s.get("description") or "",
-                 "placeholder": "Saved. Type to use another one here" if held[s["name"]] in sources
+                 "placeholder": "Saved. Type a new one to change it" if held[s["name"]] in sources
                  else "Paste it here, or leave blank to use the one you have" if targets else "Paste it here"}
                 for s in secrets]
 
@@ -527,16 +547,25 @@ class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, ToolCheck, Ho
             target: Dict[str, Any] = {k: v for k, v in {**result.get("values", {}), **result.get("optional", {})}.items()
                                       if k not in switches or v != switches[k]}
             taken = [c.env for c in view.credentials]
-            wired = {}
+            wired, clashes = {}, {}
             for s in secrets:
                 typed = (result.get("credentials") or {}).get(s["name"])
                 env = held[s["name"]]
-                if typed and (env is None or (env in sources and self._shared_by_others(env, start, targets))):
+                if not typed and env is None and refs.get(s["name"]):
+                    wired[s["name"]] = refs[s["name"]]  # written by hand, not as a variable: it stays
+                    continue
+                if typed and (env is None or self._others_read(env, start, ev)):
                     env = env_for_target(s["env"], target, taken)
+                    while api.value_sources(self.app.root_path, [env]):  # left by another manifest: not ours to use
+                        taken.append(env)
+                        env = env_for_target(s["env"], target, taken)
                 env = env or next((self._ref((t.get("secrets") or {}).get(s["name"])) for t in targets), None) or s["env"]
                 wired[s["name"]] = f"${{env:{env}}}"
                 if typed:
-                    self._save_value(env, typed, replace=True)
+                    try:
+                        self._save_value(env, typed)
+                    except ValueSet:
+                        clashes[env] = typed
             if wired:
                 target["secrets"] = wired
             if index is None:
@@ -544,6 +573,9 @@ class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, ToolCheck, Ho
             else:
                 targets[index] = target
             self._write_targets(ev, targets)
+            for env, typed in clashes.items():
+                self.app.push_screen(ConfirmModal(f"Replace the value of {env} saved in .env?"),
+                                     lambda ok, env=env, typed=typed: ok and self._save_value(env, typed, True))
 
         what = R.noun(fields)
         where = "Only for this fetcher." if ev is not None else f"For every {view.title} fetcher."
@@ -554,9 +586,17 @@ class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, ToolCheck, Ho
     def _ref(value: Any) -> Optional[str]:
         return env_var_name(value) if value else None
 
-    def _shared_by_others(self, env: str, target: dict, targets: List[dict]) -> bool:
-        """Whether another target reads the same variable, so a new value must not change it."""
-        return any(self._ref(v) == env for t in targets if t is not target for v in (t.get("secrets") or {}).values())
+    def _others_read(self, env: str, start: dict, ev: Optional[EntryView]) -> bool:
+        """Whether anything but what is being edited reads the variable, so a new value must not change it.
+        A tool's shared target is copied into each of its entries: those copies are what is being edited."""
+        tool = {e.key for e in self._views[self._place].entries}
+        for key, entry in self._keyed():
+            for holder in [entry, *(entry.get("targets") or [])]:
+                edited = holder is start if ev is not None else (
+                    key in tool and holder is not entry and all(start.get(k) == v for k, v in holder.items() if k != "secrets"))
+                if not edited and any(self._ref(v) == env for v in (holder.get("secrets") or {}).values()):
+                    return True
+        return False
 
     def _write_targets(self, ev: Optional[EntryView], targets: List[dict]) -> None:
         if ev is not None:

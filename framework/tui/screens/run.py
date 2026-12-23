@@ -9,6 +9,7 @@ time limit.
 from __future__ import annotations
 
 from copy import deepcopy
+from pathlib import Path
 from typing import Callable, Dict, List, Optional, Sequence
 
 from rich.text import Text
@@ -70,6 +71,7 @@ class RunPage(Vertical):
         self.state = RunState()
         self._rows: Dict[str, Row] = {}
         self._refused: List[str] = []  # what a run was last refused for, until that changes
+        self._ran = None  # the manifest whose results these are
         self._followed: Optional[str] = None  # the line the cursor was put on during a run
 
     @property
@@ -112,7 +114,7 @@ class RunPage(Vertical):
                 said = f"{len(ready)} of {plural(len(ready) + len(blocked), 'fetcher')} ready"
                 self._banner(Text(self._refusal(views) if blocked == self._refused else said, style=palette.WARN))
         else:
-            rows = [action("setup", "+ Add a tool on the Set up tab first")]
+            rows = [action("setup", "Pick what to collect on the Set up tab")]
             self._banner(Text("Nothing to run yet"))
         self._rows = {r.id: r for r in rows}
         self._list.show(rows, keep=keep)
@@ -215,8 +217,13 @@ class RunPage(Vertical):
 
     def _start_run(self, only: Optional[Sequence[str]] = None, again: bool = False) -> None:
         """Run all of the manifest, or the entries `only`. `again` keeps the other results on screen."""
+        if self.state.running:  # a second enter, before the first run has drawn anything
+            return
         if not again:
             self.state = RunState(self._views())
+            self._ran = self.app.manifest_path
+        # A bare name would mean every entry of that fetcher; these are exact.
+        only = only and [k if "#" in k else f"{k}#0" for k in only]
         self.state.running, self._followed = True, None
         self._banner(Text("Starting…", style=palette.WARN))
         # A copy: the worker is on another thread, and Set up can change the manifest during the run.
@@ -242,6 +249,13 @@ class RunPage(Vertical):
             follow = now if now and self._followed in (None, self._list.current) else None
             self.draw(keep=follow)
             self._followed = follow or self._followed
+            return
+        if self._ran != self.app.manifest_path:
+            # Its lines would run or upload against the manifest that is open now.
+            self.notify(f"The run of {Path(self._ran).name if self._ran else 'the other manifest'} ended: "
+                        f"{self.state.summary()}. Open it to see the results.", timeout=12)
+            self.reset_state()
+            self.draw(keep=TOP)
             return
         bad = self.state.bad
         self.draw(keep=f"result:{bad[0].key}" if bad else TOP)

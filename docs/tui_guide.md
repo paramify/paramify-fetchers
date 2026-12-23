@@ -30,25 +30,19 @@ The welcome screen lists the manifests in the repo: the `.yaml` files in
 `manifests/`, and `manifest.yaml` at the repo root. It also checks the repo,
 the fetcher catalog, the manifests and the uploader.
 
-A new clone has no `manifests/` directory, so the list is empty. To try the
-TUI with the zero-credential demo, copy the demo manifest into `manifests/`:
-
-```bash
-mkdir -p manifests && cp examples/demo.yaml manifests/
-paramify tui
-```
+A new clone has no manifests. Press `enter` to make one. To try the TUI without
+credentials, add the **Demo** tool to it.
 
 | Key | What it does |
 |---|---|
-| `enter` | Open the selected manifest |
+| `enter` | Open the selected manifest, or make one if there are none |
 | `n` | Make a new manifest |
 | `d` | Delete the selected manifest (it asks first) |
 | `q` | Quit |
 
-`n` asks for two things: the manifest name, then the Paramify stack that its
-uploads go to. If you have no API token, or you press `esc`, the TUI makes the
-manifest without a stack. You can set the stack later on the **Set up** tab,
-under **Upload settings**.
+`n` asks for the manifest name. If you have an API token, it then asks for the
+Paramify stack that its uploads go to. Press `esc` to skip the stack. You can
+set it later on the **Set up** tab, under **Upload settings**.
 
 ## How to move
 

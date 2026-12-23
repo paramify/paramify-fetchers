@@ -28,7 +28,6 @@ from textual.screen import Screen
 from textual.widgets import Static
 
 from framework import api
-from framework.paramify_auth import UPLOAD_TOKEN_ENV
 from framework.tui import palette
 from framework.tui.components.chrome import UpdateNotice
 from framework.tui.components.table import DataTable
@@ -86,6 +85,16 @@ class ManifestSelected(Message):
     def __init__(self, path: str) -> None:
         self.path = path
         super().__init__()
+
+
+class ManifestTable(DataTable):
+    """Enter on an empty table does nothing in Textual; here it makes the first manifest."""
+
+    def action_select_cursor(self) -> None:
+        if self.row_count:
+            super().action_select_cursor()
+        else:
+            self.screen.action_new()
 
 
 class WelcomeScreen(Screen):
@@ -148,24 +157,17 @@ class WelcomeScreen(Screen):
             yield UpdateNotice(id="welcome-update")
             yield Static("", id="welcome-checks")
             with Container(id="welcome-panel"):
-                yield DataTable(id="welcome-manifests")
-            yield Static(self._hints(), id="welcome-hints")
+                yield ManifestTable(id="welcome-manifests")
+            yield Static("", id="welcome-hints")
 
     def on_mount(self) -> None:
         dt = self.query_one("#welcome-manifests", DataTable)
         dt.cursor_type = "row"
         dt.add_columns("manifest", "fetchers", "status", "last run")
         if self._manifests is None:
-            self._manifests = api.list_manifests(self.app.root_path) if self.app.root_path else []
-        for m in self._manifests:
-            dt.add_row(
-                Text(m["name"], style="#7DCFFF"),
-                Text(str(m["fetcher_count"]), style="#BB9AF7", justify="right"),
-                self._status_cell(m),
-                self._last_run_cell(m),
-                key=m["path"],
-            )
-        self.query_one("#welcome-panel", Container).border_title = self._panel_title()
+            self._reload_table()
+        else:
+            self._fill_table()
         dt.focus()
         self._resolve_checks()
         self._t0 = time.monotonic()
@@ -312,11 +314,14 @@ class WelcomeScreen(Screen):
     def _panel_title(self) -> str:
         return (
             "manifests" if self._manifests
-            else "no manifests yet · press n to create one"
+            else "no manifests yet · press enter to create one"
         )
 
     def _hints(self) -> Text:
-        parts = [("enter", "open"), ("n", "new"), ("d", "delete"), ("q", "quit")]
+        if self._manifests:
+            parts = [("enter", "open"), ("n", "new"), ("d", "delete"), ("q", "quit")]
+        else:
+            parts = [("enter", "new manifest"), ("q", "quit")]
         t = Text()
         for i, (key, desc) in enumerate(parts):
             if i:
@@ -353,8 +358,8 @@ class WelcomeScreen(Screen):
 
         Nothing is written until both are answered. The stack step is optional:
         it is skipped without a token, and a failed stack list or Escape still
-        creates the manifest, since the stack can be set later on the manifest
-        screen and a local file should not wait on the network.
+        creates the manifest, since the stack can be set later under Upload
+        settings and a local file should not wait on the network.
         """
         if not self.app.root_path:
             self.notify("Couldn't create a manifest: the repo root wasn't found.", severity="error")
@@ -380,10 +385,7 @@ class WelcomeScreen(Screen):
             if api.upload_readiness(self.app.root_path)["token_present"]:
                 self._load_stacks(name)
             else:
-                self._ask_stack(name, [], notice=(
-                    "No Paramify API token, so stacks can't be listed.\n"
-                    f"Set {UPLOAD_TOKEN_ENV}, then pick a stack on the manifest screen."
-                ))
+                self._create(name, None, None)
 
         self.app.push_screen(
             FormModal(
@@ -393,8 +395,8 @@ class WelcomeScreen(Screen):
                     "placeholder": "e.g. aws-prod", "required": True,
                     "help": "saved under manifests/",
                 }]},
-                subtitle="Then pick the Paramify stack it uploads to.",
-                save_label="Next",
+                subtitle="A manifest is the list of what to collect. One per system is usual.",
+                save_label="Next" if api.upload_readiness(self.app.root_path)["token_present"] else "Create",
             ),
             done,
         )
@@ -406,7 +408,7 @@ class WelcomeScreen(Screen):
         except Exception as exc:
             self.app.call_from_thread(self._ask_stack, name, [], notice=(
                 f"Couldn't list stacks: {exc}\n"
-                "Check the API token and URL, then pick a stack on the manifest screen."
+                "Check the API token and URL, then pick a stack under Upload settings."
             ))
             return
         self.app.call_from_thread(self._ask_stack, name, stacks)
@@ -461,6 +463,9 @@ class WelcomeScreen(Screen):
 
     def _reload_table(self) -> None:
         self._manifests = api.list_manifests(self.app.root_path) if self.app.root_path else []
+        self._fill_table()
+
+    def _fill_table(self) -> None:
         dt = self.query_one("#welcome-manifests", DataTable)
         dt.clear()
         for m in self._manifests:
@@ -472,3 +477,4 @@ class WelcomeScreen(Screen):
                 key=m["path"],
             )
         self.query_one("#welcome-panel", Container).border_title = self._panel_title()
+        self.query_one("#welcome-hints", Static).update(self._hints())

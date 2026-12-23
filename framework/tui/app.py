@@ -2,7 +2,7 @@
 
 Owns the shared state every screen reads (repo root, cached catalog, the active
 manifest dict + path) and routes between two screens: a WelcomeScreen front door
-(pick a manifest) and the WorkspaceScreen (the five tabs). `--manifest PATH`
+(pick a manifest) and the WorkspaceScreen (the four tabs). `--manifest PATH`
 skips the front door and enters the workspace directly.
 
 Like the other front-ends, this talks only to framework.api.
@@ -32,6 +32,16 @@ class FetcherApp(App):
 
     CSS_PATH = "styles/index.tcss"
     TITLE = "paramify-fetchers"
+    def _fatal_error(self) -> None:
+        """Textual's crash report prints local variables, which here can hold a credential. Leave them out."""
+        from rich.segment import Segments
+        from rich.traceback import Traceback
+
+        self.bell()
+        report = Traceback(show_locals=False, width=None)
+        self._exit_renderables.append(Segments(self.console.render(report, self.console.options)))
+        self._close_messages_no_wait()
+
     # Textual binds ctrl+p to its command palette as a *priority* binding, which
     # is checked before the focused widget, so it swallowed the pages' own ctrl+p.
     # We register no command providers, so the palette only offers Textual's own

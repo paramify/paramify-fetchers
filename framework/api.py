@@ -850,7 +850,7 @@ def _atomic_write(path: Path, text: str) -> None:
     """
     fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=f".{path.name}.", suffix=".tmp")
     try:
-        with os.fdopen(fd, "w") as fh:
+        with os.fdopen(fd, "w", encoding="utf-8", errors="surrogateescape") as fh:
             fh.write(text)
         os.replace(tmp, path)
     except BaseException:
@@ -4830,7 +4830,7 @@ def refresh_env(root: Path) -> List[str]:
     path = env_file(root)
     # The words python-dotenv (1.2) accepts in its private _load_dotenv_disabled; the demo's offline guard sets it.
     disabled = os.environ.get("PYTHON_DOTENV_DISABLED", "").casefold() in {"1", "true", "t", "yes", "y"}
-    text = "" if disabled or not path.is_file() else path.read_text()
+    text = "" if disabled else _read_env(path)[1]
     patterns.set_dotenv_empty(envgen.assigned_empty(text))
     assigned = envgen.assigned(text)
     for name, mine in list(_FILLED_FROM_DOTENV.items()):
@@ -4857,7 +4857,9 @@ def _read_env(path: Path) -> Tuple[Path, str]:
     target = path.resolve() if path.is_symlink() else path
     if not target.is_file():
         return target, ""
-    with target.open(newline="") as fh:
+    # surrogateescape carries bytes that aren't UTF-8 through unchanged, as os.environ does: one odd
+    # byte in a comment neither stops the read nor is lost when a line is added.
+    with target.open(newline="", encoding="utf-8", errors="surrogateescape") as fh:
         return target, fh.read()
 
 

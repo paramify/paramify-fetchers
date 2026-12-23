@@ -28,10 +28,11 @@ class AssessmentPicker:
             return
         assessment_type = (self._descriptors()[use].get("issue_report") or {}).get("assessment_type")
         self.notify("Loading assessments…")
-        self._assessments_worker(use, assessment_type)
+        # The entry as it is now: the user may move on while the list loads.
+        self._assessments_worker(use, assessment_type, self._selected_entry_key(), m)
 
     @work(thread=True, exclusive=True, group="assessments")
-    def _assessments_worker(self, use: str, assessment_type: Optional[str]) -> None:
+    def _assessments_worker(self, use: str, assessment_type: Optional[str], key: Optional[str], m: dict) -> None:
         # Off the UI thread: listing assessments is a network call, and a slow or
         # unreachable workspace froze the whole app while it ran.
         try:
@@ -41,20 +42,18 @@ class AssessmentPicker:
                 self.notify, f"Couldn't list assessments: {exc}", severity="error", timeout=12
             )
             return
-        self.app.call_from_thread(self._show_assessment_picker, use, assessment_type, assessments)
+        self.app.call_from_thread(self._show_assessment_picker, use, assessment_type, assessments, key, m)
 
     def _show_assessment_picker(
-        self, use: str, assessment_type: Optional[str], assessments: List[dict]
+        self, use: str, assessment_type: Optional[str], assessments: List[dict], key: Optional[str], m: dict
     ) -> None:
-        m = self._manifest
-        if m is None:
-            return
+        if m is not self._manifest or key not in dict(self._keyed()):
+            return  # another manifest is open now, or the entry is gone
         if not assessments:
             scope = f" of type {assessment_type}" if assessment_type else ""
             self.notify(f"No assessments{scope} in this workspace.", severity="warning")
             return
 
-        key = self._selected_entry_key()  # this entry, not the first with its fetcher
         by_id = {a["id"]: a for a in assessments}
         options = []
         for a in assessments:
@@ -89,7 +88,7 @@ class AssessmentPicker:
             return
         options = [
             (CLOSE_AFTER_RUN, "After each run: one report per cycle"),
-            (CLOSE_NEVER, "By hand: several reports per cycle (C on the Pipelines tab)"),
+            (CLOSE_NEVER, "By hand: several reports per cycle (C under Scan reports on the Paramify tab)"),
         ]
 
         def done(policy: Optional[str]) -> None:
