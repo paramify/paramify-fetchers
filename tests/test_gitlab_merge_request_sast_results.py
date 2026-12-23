@@ -478,3 +478,67 @@ def test_every_summary_field_is_documented(mod, monkeypatch, tmp_path, assert_su
     }, traces={"99": PLAIN_LOG, "100": PLAIN_LOG})
     r = run(mod, monkeypatch, tmp_path, fake)
     assert_summary_documented("gitlab/merge_request_sast_results", r["doc"]["summary"])
+
+
+# --- expired and cleaned up, max_results, paging, 401 -----------------------------
+
+@pytest.mark.parametrize("expires_in_days,expected", [(-1, "expired"), (5, "not_published"), (None, "not_published")])
+def test_a_report_missing_from_an_expired_job_is_expired_not_unpublished(
+        mod, monkeypatch, tmp_path, expires_in_days, expected):
+    """GitLab's cleanup removes expired artifacts from the job's own list."""
+    expires = None if expires_in_days is None else (
+        datetime.now(timezone.utc) + timedelta(days=expires_in_days)).strftime(_ISO)
+    fake = FakeGitLab({
+        "/merge_requests": [_mr()],
+        "/merge_requests/282/pipelines": [{"id": 2, "status": "success", "created_at": BEFORE}],
+        "/pipelines/2/jobs": [_job(99, "semgrep-sast")],
+        "/jobs/99": {"artifacts": [], "artifacts_expire_at": expires},
+    }, traces={"99": PLAIN_LOG})
+    r = run(mod, monkeypatch, tmp_path, fake)
+    job = r["doc"]["results"][0]["sast_jobs"][0]
+    assert job["artifact_status"] == expected
+    assert job["findings_count"] == 0 and r["code"] == 0
+
+
+@pytest.mark.parametrize("cap,kept,truncated", [("2", [3, 1], True), ("3", [3, 1, 2], False)])
+def test_max_results_keeps_the_latest_merged_and_says_what_it_cut(
+        mod, monkeypatch, tmp_path, cap, kept, truncated):
+    def merged(hours: int) -> str:
+        return (_MERGED - timedelta(hours=hours)).strftime(_ISO)
+
+    # GitLab's order is by updated_at: the oldest merge was updated last.
+    fake = FakeGitLab({
+        "/merge_requests": [_mr(2, merged(9)), _mr(1, merged(5)), _mr(3, merged(1))],
+        "/pipelines": [],
+    })
+    r = run(mod, monkeypatch, tmp_path, fake, env={"GITLAB_MR_MAX_RESULTS": cap})
+    summary = r["doc"]["summary"]
+    assert [m["mr_iid"] for m in r["doc"]["results"]] == kept
+    assert summary["merged_mrs_in_window"] == 3
+    assert summary["merged_mrs"] == len(kept)
+    assert summary["truncated"] is truncated
+    assert r["doc"]["metadata"]["max_results"] == int(cap)
+
+
+def test_a_scan_job_on_the_second_page_is_found(mod, monkeypatch, tmp_path):
+    inner = FakeGitLab({
+        "/merge_requests": [_mr()],
+        "/merge_requests/282/pipelines": [{"id": 2, "status": "success", "created_at": BEFORE}],
+        "/jobs/99": {"artifacts": []},
+    }, traces={"99": PLAIN_LOG})
+
+    def paged(url, headers=None, params=None, timeout=None, stream=False):
+        if url.endswith("/pipelines/2/jobs"):
+            if params["page"] == 1:
+                return FakeResponse(200, [_job(98, "build")], headers={"x-next-page": "2"})
+            return FakeResponse(200, [_job(99, "semgrep-sast")])
+        return inner(url, headers=headers, params=params, timeout=timeout, stream=stream)
+
+    r = run(mod, monkeypatch, tmp_path, paged)
+    assert [j["id"] for j in r["doc"]["results"][0]["sast_jobs"]] == [99]
+
+
+def test_a_401_is_auth_failed(mod, monkeypatch, tmp_path):
+    r = run(mod, monkeypatch, tmp_path, FakeGitLab({}, fail={"/merge_requests": 401}))
+    assert r["code"] == 1 and r["doc"]["results"] is None
+    assert json.loads((tmp_path / "status.json").read_text())["code"] == "auth_failed"

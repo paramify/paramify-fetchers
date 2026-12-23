@@ -15,9 +15,9 @@ What it costs is `findings_by_severity`, which only the report carries. `artifac
 | `artifact_status` | Meaning |
 |---|---|
 | `read` | The report was downloaded and counted; `findings_by_severity` is present |
-| `expired` | 404 — GitLab has deleted it; the count came from the log |
+| `expired` | GitLab has deleted it: a 404, or the job lists no report and its artifacts are past their expiry. The count came from the log |
 | `forbidden` | 403 — the artifact's access level is above the token's role; the count came from the log |
-| `not_published` | The job published no SAST or secret-detection report |
+| `not_published` | The job lists no SAST or secret-detection report, and its artifacts have not expired |
 | `unreadable` | The report responded, but not with a report |
 | `null` | The job itself could not be read, so there is nothing to say |
 
@@ -26,6 +26,10 @@ What it costs is `findings_by_severity`, which only the report carries. `artifac
 ## Why the findings count, not just the job status
 
 GitLab's SAST template jobs (`semgrep-sast` and the other analyzers) run with `allow_failure: true` and do not fail the job on findings. The job reads `success` while reporting dozens, so a "job passed" check alone is misleading. `sast_passed` therefore treats a successful job that allows failure and reported findings as **not** passed, and reads `null` when that job's findings could not be read at all — unknown is never reported as passed.
+
+## When `max_results` cuts the list
+
+The fetcher examines the most recently merged merge requests first, up to `max_results`. `summary.merged_mrs_in_window` is the number merged in the window, `summary.merged_mrs` is the number examined, and `summary.truncated` is `true` when they differ. A check that every merged change was scanned should also require `truncated` to be `false`.
 
 ## Fanout-capable
 
@@ -67,6 +71,6 @@ Out of scope, by design:
 ## Exit codes
 
 - `0` — success
-- `1` — required env var missing (`bad_config`), the token cannot see the project (`not_authorized`), the instance did not answer at all (`target_unreachable`), the merge request list came back unusable, or any other read failed (`partial_failure`)
+- `1` — required env var missing (`bad_config`), the token is expired or revoked (`auth_failed`), the token cannot see the project (`not_authorized`), the instance did not answer at all (`target_unreachable`), the merge request list came back unusable, or any other read failed (`partial_failure`)
 
 An unreadable merge request list writes `results: null`, which is not the empty list a project with no merged merge requests writes. A merge request whose pipelines could not be read leaves its own verdicts `null` and is counted in `summary.pipeline_read_failed`.

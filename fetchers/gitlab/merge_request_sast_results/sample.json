@@ -27,6 +27,7 @@
       "project": "group/project",
       "url": "https://gitlab.example.com",
       "window_days": 30,
+      "max_results": 200,
       "target_branch": "main",
       "sast_job_pattern": "sast|semgrep",
       "secret_job_pattern": "secret",
@@ -35,7 +36,9 @@
       "api_failures": []
     },
     "summary": {
+      "merged_mrs_in_window": 2,
       "merged_mrs": 2,
+      "truncated": false,
       "with_sast_scan": 2,
       "sast_finished_before_merge": 2,
       "sast_passed": 1,

@@ -91,7 +91,11 @@ def sanitize_for_filename(value: str) -> str:
 
 
 class AuthError(RuntimeError):
-    """401/403 on the project itself — the token cannot see this project."""
+    """401/403 on the project itself: a bad token, or one that cannot see it."""
+
+    def __init__(self, message: str, status: int) -> None:
+        super().__init__(message)
+        self.code = "auth_failed" if status == 401 else "not_authorized"
 
 
 class GitLab:
@@ -143,7 +147,7 @@ class GitLab:
             self.note_failure(what, None, str(exc))
             return None, None
         if response.status_code in (401, 403) and fatal_auth:
-            raise AuthError(f"{what}: {response.status_code} {response.text[:200]}")
+            raise AuthError(f"{what}: {response.status_code} {response.text[:200]}", response.status_code)
         if response.status_code in quiet:
             return None, response.status_code
         if response.status_code != 200:
@@ -171,7 +175,7 @@ class GitLab:
                 self.note_failure(what, None, str(exc))
                 return None, None
             if response.status_code in (401, 403) and fatal_auth:
-                raise AuthError(f"{what}: {response.status_code} {response.text[:200]}")
+                raise AuthError(f"{what}: {response.status_code} {response.text[:200]}", response.status_code)
             if response.status_code != 200:
                 self.note_failure(what, response.status_code, response.text)
                 return None, response.status_code
@@ -258,6 +262,11 @@ def job_findings(gl: GitLab, project: str, job: Dict[str, Any]) -> Dict[str, Any
     # Null, not "not_published": without the job detail there is no artifact
     # list to conclude anything from.
     artifact_status = None if detail is None else "not_published"
+    # GitLab's cleanup removes expired artifacts from the job's list, so an
+    # empty list on a job past its expiry says nothing about what it published.
+    expires_at = parse_datetime((detail or {}).get("artifacts_expire_at"))
+    if expires_at is not None and expires_at < datetime.now(timezone.utc):
+        artifact_status = "expired"
     artifacts = (detail or {}).get("artifacts") or []
     types = {a.get("file_type") for a in artifacts if isinstance(a, dict)}
     report_name = REPORT_FILENAMES.get(
@@ -375,16 +384,21 @@ def collect(gl: GitLab, project: str, days_back: int, max_results: int,
     if mrs is None:
         return {"results": None, "summary": None}
 
-    selected: List[Dict[str, Any]] = []
+    in_window: List[Tuple[datetime, Dict[str, Any]]] = []
     for mr in mrs:
         merged_at = parse_datetime(mr.get("merged_at"))
         if merged_at is None or merged_at < window_start:
             continue
         if target_branch and mr.get("target_branch") != target_branch:
             continue
-        selected.append(mr)
-        if len(selected) >= max_results:
-            break
+        in_window.append((merged_at, mr))
+    # GitLab returns these by updated_at. Sort first, so a cut keeps the most
+    # recently merged.
+    in_window.sort(key=lambda pair: pair[0], reverse=True)
+    selected = [mr for _, mr in in_window[:max_results]]
+    truncated = len(selected) < len(in_window)
+    if truncated:
+        logger.warning("max_results kept %d of %d merged merge requests", len(selected), len(in_window))
 
     results: List[Dict[str, Any]] = []
     for mr in selected:
@@ -400,12 +414,12 @@ def collect(gl: GitLab, project: str, days_back: int, max_results: int,
         pipeline_read_failed = pipelines is None
         if pipelines:
             eligible = [
-                p for p in pipelines
+                (created, p) for p in pipelines
                 if (created := parse_datetime(p.get("created_at"))) is not None
                 and merged_at is not None and created <= merged_at
             ]
             if eligible:
-                chosen = max(eligible, key=lambda p: parse_datetime(p.get("created_at")))
+                chosen = max(eligible, key=lambda pair: pair[0])[1]
 
         sast_jobs: List[Dict[str, Any]] = []
         secret_jobs: List[Dict[str, Any]] = []
@@ -469,7 +483,9 @@ def collect(gl: GitLab, project: str, days_back: int, max_results: int,
         return sum(1 for r in results if pred(r))
 
     summary = {
+        "merged_mrs_in_window": len(in_window),
         "merged_mrs": len(results),
+        "truncated": truncated,
         "with_sast_scan": count(lambda r: r["sast_scan_present"] is True),
         "sast_finished_before_merge": count(lambda r: r["sast_finished_before_merge"] is True),
         "sast_passed": count(lambda r: r["sast_passed"] is True),
@@ -521,10 +537,10 @@ def main() -> int:
 
     try:
         collected = collect(gl, encoded, days_back, max_results, target_branch, sast_re, secret_re)
-        auth_error = None
+        auth_error: Optional[AuthError] = None
     except AuthError as exc:
         collected = {"results": None, "summary": None}
-        auth_error = str(exc)
+        auth_error = exc
 
     partial = bool(gl.failures) or collected["results"] is None
     document = {
@@ -535,6 +551,7 @@ def main() -> int:
             "project": project_id,
             "url": gitlab_url.rstrip("/"),
             "window_days": days_back,
+            "max_results": max_results,
             "target_branch": target_branch,
             "sast_job_pattern": sast_pattern,
             "secret_job_pattern": secret_pattern,
@@ -553,7 +570,7 @@ def main() -> int:
 
     # Last line on stderr wins: the runner reads its tail into metadata.error.
     if auth_error:
-        report_failure(auth_error, "not_authorized")
+        report_failure(str(auth_error), auth_error.code)
         return 1
     if collected["results"] is None:
         # Nothing came back at all, so say which kind of nothing. A transport

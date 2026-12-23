@@ -30,6 +30,8 @@ schemas and the `paramify` CLI — not the internal code.
   not answer at all is reported as `target_unreachable` rather than `partial_failure`, so an unreachable self-hosted
   GitLab is triaged as the network problem it is. Only parsed counts are
   written — no log text, token or finding detail. Supports project targets. Maps to KSI-CMT-VTD and KSI-CMT-LMC.
+  A report GitLab has already cleaned up reads `expired`, like a 404. `max_results` keeps the most recently merged, and
+  `summary.truncated` and `summary.merged_mrs_in_window` say when it left some out.
 - **`github_pull_request_checks` 0.4.0: change records on merged pull requests.** With `include_change_records`, each
   merged pull request reports which `change_record_sections` it filled in (an unchanged template prompt reads as not
   filled, and text under a subheading counts toward its section) and the work items it links, closing or not: GitHub

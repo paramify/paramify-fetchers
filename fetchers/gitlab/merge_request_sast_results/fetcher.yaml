@@ -27,7 +27,7 @@ target_schema:
     required: false
     default: 200
     env: GITLAB_MR_MAX_RESULTS
-    description: Maximum number of merged merge requests to examine
+    description: Maximum number of merged merge requests to examine, most recently merged first; summary.truncated says when it cut the list
   target_branch:
     type: string
     required: false
@@ -89,14 +89,17 @@ evidence_set:
     - GET /projects/:id/pipelines/:pipeline_id/jobs — the jobs of that pipeline, matched against the SAST and secret-detection job name patterns
     - GET /projects/:id/jobs/:job_id — one scan job, to see which report artifact it published and whether it is still there
     - GET /projects/:id/jobs/:job_id/artifacts/gl-sast-report.json — the findings report when it is there and the token's role may download it, counted and grouped by severity
+    - GET /projects/:id/jobs/:job_id/artifacts/gl-secret-detection-report.json — the same, for a secret-detection job
     - GET /projects/:id/jobs/:job_id/trace — the job log, read when the report was not, for the scan summary the analyzer printed
 
-    Output: gitlab_merge_request_sast_results_<project>.json — one record per merged merge request with its pipeline, its matched scan jobs and their findings counts. GitLab expires job artifacts after 30 days by default, so findings_source says where each count came from: sast_report while the artifact can be read, job_log when the count was parsed from the analyzer's own summary line instead, or unavailable when neither could be read. artifact_status says why the report was not read: expired on a 404, forbidden when the artifact's access level is above the token's role, as on the GitLab SAST template, not_published when the job published no report at all, read when it was read, and null when the job itself could not be read. Neither expiry nor a forbidden report fails the run, because the log carries the count; only findings_by_severity is lost, since the report alone carries it. GitLab's SAST template jobs run with allow_failure true and do not fail on findings, so a job status of success does not mean the scan was clean; sast_passed treats a successful job that allows failure and reported findings as not passed, and reads null when that job's findings could not be read at all. No log text, token or finding detail is written to the evidence, only the parsed counts. A merge request whose pipelines could not be read is counted in pipeline_read_failed and leaves its own verdicts null.
+    Output: gitlab_merge_request_sast_results_<project>.json — one record per merged merge request with its pipeline, its matched scan jobs and their findings counts. GitLab expires job artifacts after 30 days by default, so findings_source says where each count came from: sast_report while the artifact can be read, job_log when the count was parsed from the analyzer's own summary line instead, or unavailable when neither could be read. artifact_status says why the report was not read: expired on a 404 or when the job lists no report and its artifacts are past their expiry, since GitLab removes them from the job, forbidden when the artifact's access level is above the token's role, as on the GitLab SAST template, not_published when the job lists no report and its artifacts have not expired, read when it was read, and null when the job itself could not be read. Neither expiry nor a forbidden report fails the run, because the log carries the count; only findings_by_severity is lost, since the report alone carries it. GitLab's SAST template jobs run with allow_failure true and do not fail on findings, so a job status of success does not mean the scan was clean; sast_passed treats a successful job that allows failure and reported findings as not passed, and reads null when that job's findings could not be read at all. No log text, token or finding detail is written to the evidence, only the parsed counts. A merge request whose pipelines could not be read is counted in pipeline_read_failed and leaves its own verdicts null.
 
     Summary fields:
 
     Was every merged change scanned, and before it merged?
-    - merged_mrs — Number of merged merge requests examined in the window, after the target-branch filter
+    - merged_mrs_in_window — Number of merge requests merged in the window, after the target-branch filter and before the max_results limit
+    - merged_mrs — Number of those examined, at most max_results, most recently merged first; every count below is out of this number
+    - truncated — True if max_results left out some merge requests merged in the window; false if all were examined
     - with_sast_scan — Number of those with at least one job matching the SAST job pattern on the pipeline that ran before the merge
     - sast_finished_before_merge — Number whose matched SAST jobs all finished before merged_at; a merge request with no SAST job is not counted here
     - no_pipeline_before_merge — Number with no pipeline created at or before merged_at, so nothing scanned that change before it merged
