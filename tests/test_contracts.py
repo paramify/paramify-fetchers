@@ -240,7 +240,6 @@ TEXT_FORMAT_PENDING = (
     "aws/apigateway_tls_enforcement",
     "aws/athena_encryption_status",
     "aws/auto_scaling_high_availability",
-    "aws/backup_recovery_high_availability",
     "aws/block_storage_encryption_status",
     "aws/cloudformation_drift",
     "aws/cloudfront_distribution_security",
