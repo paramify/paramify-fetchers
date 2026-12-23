@@ -1,5 +1,5 @@
 name: azure_sentinel_analytics_rules
-version: 0.6.0
+version: 0.6.2
 description: >-
   Lists each Sentinel workspace's detection rules with their queries,
   suppression and log tables, flagging arriving logs no enabled rule reads,
@@ -147,7 +147,7 @@ evidence_set:
   reference_id: EVD-AZURE-SENTINEL-ANALYTICS-RULES
   name: Azure Sentinel Analytics Rules
   instructions: |
-    Script: azure/sentinel_analytics_rules/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/sentinel_analytics_rules/fetcher.py
 
     Access: Microsoft Sentinel Reader and Log Analytics Reader on each Sentinel workspace.
 

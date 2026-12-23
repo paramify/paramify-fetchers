@@ -31,10 +31,8 @@ _FETCHER_TMP_JSON="$(mktemp -t aws_dlm_lifecycle_policies.XXXXXX.json)"
 _FAILURE_LOG="$(mktemp -t aws_dlm_lifecycle_policies_fail.XXXXXX)"
 _ITEMS_JSON="$(mktemp -t aws_dlm_lifecycle_policies_details.XXXXXX)"
 _POLICIES_JSON="$(mktemp -t aws_dlm_lifecycle_policies_policies.XXXXXX)"
-trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_ITEMS_JSON" "$_POLICIES_JSON"' EXIT
-
-log_info() { printf '%s INFO aws_dlm_lifecycle_policies %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-log_error() { printf '%s ERROR aws_dlm_lifecycle_policies %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
+_POLICY_IDS="$(mktemp -t aws_dlm_lifecycle_policies_policy_ids.XXXXXX)"
+trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_ITEMS_JSON" "$_POLICIES_JSON" "$_POLICY_IDS"' EXIT
 
 CALLER_IDENTITY=$(aws sts get-caller-identity --output json 2>/dev/null)
 if [ $? -ne 0 ]; then
@@ -72,6 +70,7 @@ if [ "$policy_count" -gt 0 ]; then
     # no PolicyDetails. Each detail is appended raw, in summary order, and joined
     # to its summary in the one jq pass below -- not a jq process and an output
     # rewrite per policy.
+    echo "$policies" | jq -r '.Policies[] | .PolicyId' > "$_POLICY_IDS"
     while read -r policy_id; do
         if [ -z "$policy_id" ]; then
             printf '%s\n' '{"__skipped__": true}' >> "$_ITEMS_JSON"
@@ -88,7 +87,7 @@ if [ "$policy_count" -gt 0 ]; then
         fi
         [ -n "$detail" ] || detail='{}'
         printf '%s\n' "$detail" >> "$_ITEMS_JSON"
-    done < <(echo "$policies" | jq -r '.Policies[] | .PolicyId')
+    done < "$_POLICY_IDS"
 
     printf '%s' "$policies" > "$_POLICIES_JSON"
     jq --slurpfile policies "$_POLICIES_JSON" --slurpfile details "$_ITEMS_JSON" '

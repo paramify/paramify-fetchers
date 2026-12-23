@@ -9,6 +9,10 @@ empty evidence instead of an error, so this has to be caught here.
 import re
 from pathlib import Path
 
+import pytest
+
+pytestmark = pytest.mark.shell_only
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 # Builtins present in jq 1.7 and gone in 1.8, with what to use instead.

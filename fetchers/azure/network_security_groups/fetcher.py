@@ -26,6 +26,7 @@ from azure_common import (  # noqa: E402
     Collector,
     arm_client_kwargs,
     arm_id_key,
+    bad_read_scope_exit,
     build_payload,
     classify_failure_code,
     coverage_percentage,
@@ -33,6 +34,7 @@ from azure_common import (  # noqa: E402
     failure_reason,
     model_attr,
     provider_registration_status,
+    read_scope_ok,
     report_failure,
     resolve_subscription,
     resource_group_from_id,
@@ -748,6 +750,8 @@ def main() -> int:
     output_dir = Path(os.environ.get("EVIDENCE_DIR", "./evidence"))
     collector = Collector(logger)
 
+    if not read_scope_ok(collector):
+        return bad_read_scope_exit(collector, output_dir, "azure_network_security_groups")
     sub = resolve_subscription(collector)
     subscription_id = sub["subscription_id"]
     cred = collector.guard("azure.identity.DefaultAzureCredential", credential)

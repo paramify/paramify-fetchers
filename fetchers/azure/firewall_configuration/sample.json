@@ -1,0 +1,367 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "azure_firewall_configuration",
+  "fetcher_version": "0.1.0",
+  "source": "live",
+  "captured_on": "2026-12-05",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.firewall_policies[]",
+      "records": 1,
+      "fields": {
+        "base_policy_id": 0,
+        "base_policy_in_subscription": 0,
+        "child_policies": 1,
+        "dns_proxy_enabled": 1,
+        "dns_servers": 1,
+        "explicit_proxy_enabled": 1,
+        "firewalls": 1,
+        "id": 1,
+        "idps_bypass_rules": 1,
+        "idps_mode": 1,
+        "idps_profile": 0,
+        "idps_signature_overrides": 1,
+        "insights_enabled": 1,
+        "insights_workspace_id": 0,
+        "location": 1,
+        "name": 1,
+        "provisioning_state": 1,
+        "resource_group": 1,
+        "rule_collection_groups": 1,
+        "rule_summary": 1,
+        "rules": 1,
+        "rules_read": 1,
+        "sku_tier": 1,
+        "sql_redirect_allowed": 1,
+        "threat_intel_allowlist_fqdns": 1,
+        "threat_intel_allowlist_ip_addresses": 1,
+        "threat_intel_mode": 1,
+        "tls_inspection_enabled": 1
+      }
+    },
+    {
+      "path": "results.firewall_policies[].rules[]",
+      "records": 56,
+      "fields": {
+        "action": 56,
+        "collection": 56,
+        "collection_group": 56,
+        "collection_group_priority": 56,
+        "collection_priority": 56,
+        "destination_addresses": 5,
+        "destination_ip_groups": 0,
+        "destination_ports": 5,
+        "fqdn_tags": 0,
+        "from_any_source": 56,
+        "name": 56,
+        "protocols": 56,
+        "rule_type": 56,
+        "source_addresses": 56,
+        "source_ip_groups": 0,
+        "target_fqdns": 50,
+        "target_urls": 1,
+        "terminate_tls": 51,
+        "to_any_fqdn": 51,
+        "translated_address": 2,
+        "translated_port": 2,
+        "web_categories": 0,
+        "allow_all": 3,
+        "egress_open": 3,
+        "to_any_destination": 3,
+        "to_admin_port": 2
+      }
+    },
+    {
+      "path": "results.firewalls[]",
+      "records": 1,
+      "fields": {
+        "classic_rule_collections": 1,
+        "classic_rules": 0,
+        "deployment": 1,
+        "dns_proxy_enabled": 1,
+        "egress_filtering_enforced": 1,
+        "firewall_policy_id": 1,
+        "firewall_policy_name": 1,
+        "id": 1,
+        "idps_mode": 1,
+        "location": 1,
+        "logs": 1,
+        "management_ip_configured": 1,
+        "name": 1,
+        "policy_chain": 1,
+        "private_ip_addresses": 1,
+        "provisioning_state": 1,
+        "public_ip_addresses": 1,
+        "resource_group": 1,
+        "rule_logs_exported": 1,
+        "rule_source": 1,
+        "rule_summary": 1,
+        "rules_read": 1,
+        "settings_read": 1,
+        "sku_name": 1,
+        "sku_tier": 1,
+        "threat_intel_mode": 1,
+        "threat_logs_exported": 1,
+        "tls_inspection_enabled": 1,
+        "zones": 0
+      }
+    },
+    {
+      "path": "results.firewalls[].logs.destinations[]",
+      "records": 4,
+      "fields": {
+        "categories": 4,
+        "kind": 4,
+        "setting": 4,
+        "target_id": 4
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "datetime": "2026-12-05T05:57:46Z",
+      "environment": "staging",
+      "partial_failure": false,
+      "subscription_id": "00000000-0000-4000-8000-111111111111",
+      "subscription_source": "target"
+    },
+    "results": {
+      "excluded": [],
+      "firewall_policies": [
+        {
+          "base_policy_id": null,
+          "base_policy_in_subscription": null,
+          "child_policies": 0,
+          "dns_proxy_enabled": true,
+          "dns_servers": 0,
+          "explicit_proxy_enabled": false,
+          "firewalls": [
+            "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-hub/providers/Microsoft.Network/azureFirewalls/firewall"
+          ],
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-hub/providers/Microsoft.Network/firewallPolicies/firewall-policy",
+          "idps_bypass_rules": 0,
+          "idps_mode": "Alert",
+          "idps_profile": null,
+          "idps_signature_overrides": 0,
+          "insights_enabled": false,
+          "insights_workspace_id": null,
+          "location": "usgovarizona",
+          "name": "firewall-policy",
+          "provisioning_state": "Succeeded",
+          "resource_group": "staging-example-hub",
+          "rule_collection_groups": 3,
+          "rule_summary": {
+            "allow_all_network_rules": 0,
+            "application_rules_to_any_fqdn": 0,
+            "dnat_rules": 2,
+            "dnat_rules_from_any_source": 2,
+            "dnat_rules_to_admin_ports": 0,
+            "egress_open_network_rules": 0,
+            "network_rules_to_any_destination": 1,
+            "rules": 56,
+            "rules_by_action": {
+              "allow": 54,
+              "dnat": 2
+            },
+            "rules_by_type": {
+              "application": 51,
+              "nat": 2,
+              "network": 3
+            }
+          },
+          "rules": [
+            {
+              "action": "allow",
+              "collection": "aks-egress-example",
+              "collection_group": "tier3-rule-collection-group",
+              "collection_group_priority": 1000,
+              "collection_priority": 4250,
+              "destination_addresses": [],
+              "destination_ip_groups": [],
+              "destination_ports": [],
+              "fqdn_tags": [],
+              "from_any_source": false,
+              "name": "example-egress",
+              "protocols": [
+                "Https:443"
+              ],
+              "rule_type": "application",
+              "source_addresses": [
+                "10.0.0.1/26"
+              ],
+              "source_ip_groups": [],
+              "target_fqdns": [
+                "portal.example.org",
+                "overpass-api.de",
+                "example-foundry.cognitiveservices.azure.com"
+              ],
+              "target_urls": [],
+              "terminate_tls": false,
+              "to_any_fqdn": false,
+              "translated_address": null,
+              "translated_port": null,
+              "web_categories": []
+            }
+          ],
+          "rules_read": true,
+          "sku_tier": "Premium",
+          "sql_redirect_allowed": false,
+          "threat_intel_allowlist_fqdns": 0,
+          "threat_intel_allowlist_ip_addresses": 0,
+          "threat_intel_mode": "Alert",
+          "tls_inspection_enabled": false
+        }
+      ],
+      "firewalls": [
+        {
+          "classic_rule_collections": 0,
+          "classic_rules": [],
+          "deployment": "virtual_network",
+          "dns_proxy_enabled": true,
+          "egress_filtering_enforced": true,
+          "firewall_policy_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-hub/providers/Microsoft.Network/firewallPolicies/firewall-policy",
+          "firewall_policy_name": "firewall-policy",
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-hub/providers/Microsoft.Network/azureFirewalls/firewall",
+          "idps_mode": "Alert",
+          "location": "usgovarizona",
+          "logs": {
+            "categories": [
+              "AZFWIdpsSignature",
+              "AZFWThreatIntel",
+              "AzureFirewallApplicationRule"
+            ],
+            "destinations": [
+              {
+                "categories": [
+                  "AzureFirewallApplicationRule",
+                  "AzureFirewallDnsProxy",
+                  "AzureFirewallNetworkRule"
+                ],
+                "kind": "log_analytics",
+                "setting": "firewall-fw-diagnostics",
+                "target_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-operations/providers/Microsoft.OperationalInsights/workspaces/example"
+              }
+            ],
+            "diagnostic_settings_read": true
+          },
+          "management_ip_configured": true,
+          "name": "firewall",
+          "policy_chain": [
+            "firewall-policy"
+          ],
+          "private_ip_addresses": [
+            "10.0.0.2"
+          ],
+          "provisioning_state": "Succeeded",
+          "public_ip_addresses": [
+            "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-hub/providers/Microsoft.Network/publicIPAddresses/firewall-client-public-ip"
+          ],
+          "resource_group": "staging-example-hub",
+          "rule_logs_exported": true,
+          "rule_source": "policy",
+          "rule_summary": {
+            "allow_all_network_rules": 0,
+            "application_rules_to_any_fqdn": 0,
+            "dnat_rules": 2,
+            "dnat_rules_from_any_source": 2,
+            "dnat_rules_to_admin_ports": 0,
+            "egress_open_network_rules": 0,
+            "network_rules_to_any_destination": 1,
+            "rules": 56,
+            "rules_by_action": {
+              "allow": 54,
+              "dnat": 2
+            },
+            "rules_by_type": {
+              "application": 51,
+              "nat": 2,
+              "network": 3
+            }
+          },
+          "rules_read": true,
+          "settings_read": true,
+          "sku_name": "AZFW_VNet",
+          "sku_tier": "Premium",
+          "threat_intel_mode": "Alert",
+          "threat_logs_exported": true,
+          "tls_inspection_enabled": false,
+          "zones": []
+        }
+      ],
+      "foreign_firewall_policies": [],
+      "read_scope": "target_subscription"
+    },
+    "summary": {
+      "allow_all_network_rules": 0,
+      "application_rules_to_any_fqdn": 0,
+      "dnat_rules": 2,
+      "dnat_rules_from_any_source": 2,
+      "dnat_rules_to_admin_ports": 0,
+      "egress_filtering_percentage": 100,
+      "egress_open_network_rules": 0,
+      "excluded_firewall_policies": 0,
+      "excluded_firewalls": 0,
+      "firewall_policies": 1,
+      "firewall_policies_in_use": 1,
+      "firewall_policies_read": true,
+      "firewall_policies_unused": 0,
+      "firewall_policies_with_base_policy": 0,
+      "firewall_policies_with_rules_unread": 0,
+      "firewalls": 1,
+      "firewalls_by_deployment": {
+        "virtual_hub": 0,
+        "virtual_network": 1
+      },
+      "firewalls_by_sku_tier": {
+        "premium": 1
+      },
+      "firewalls_by_threat_intel_mode": {
+        "alert": 1,
+        "deny": 0,
+        "off": 0,
+        "unknown": 0
+      },
+      "firewalls_enforcing_egress_filtering": 1,
+      "firewalls_exporting_rule_logs": 1,
+      "firewalls_exporting_threat_logs": 1,
+      "firewalls_read": true,
+      "firewalls_with_allow_all_rule": 0,
+      "firewalls_with_classic_rules": 0,
+      "firewalls_with_dns_proxy": 1,
+      "firewalls_with_idps_alert_only": 1,
+      "firewalls_with_idps_deny": 0,
+      "firewalls_with_management_ip": 1,
+      "firewalls_with_policy": 1,
+      "firewalls_with_public_ip": 1,
+      "firewalls_with_rules_unread": 0,
+      "firewalls_with_settings_unread": 0,
+      "firewalls_with_threat_intel_deny": 0,
+      "firewalls_with_tls_inspection": 0,
+      "firewalls_without_idps": 0,
+      "firewalls_without_log_export": 0,
+      "firewalls_without_rules": 0,
+      "in_scope_firewall_policies": 1,
+      "in_scope_firewalls": 1,
+      "log_categories_exported": [
+        "AZFWIdpsSignature",
+        "AZFWThreatIntel",
+        "AzureFirewallApplicationRule"
+      ],
+      "network_rules_to_any_destination": 1,
+      "resource_exclusion_patterns": [],
+      "resource_exclusion_patterns_unmatched": [],
+      "rules": 56,
+      "rules_by_action": {
+        "allow": 54,
+        "dnat": 2
+      },
+      "rules_by_type": {
+        "application": 51,
+        "nat": 2,
+        "network": 3
+      }
+    }
+  }
+}

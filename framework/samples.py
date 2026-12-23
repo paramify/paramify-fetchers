@@ -159,8 +159,10 @@ _PERSON_KEY = re.compile(
 # carries a login); on a role or a policy they are the thing an assessor reads.
 _USER_NAME_KEY = re.compile(r"^(display_?name|name)$", re.I)
 # Login-ish keys: replaced whole too (an Azure guest UPN is not a valid email).
+# The second line is the GitHub handles on runs, pull requests and issues.
 _LOGIN_KEY = re.compile(
-    r"^(user_?principal_?name|upn|user_?name|login|username|user|email|mail|manager)$",
+    r"^(user_?principal_?name|upn|user_?name|login|username|user|email|mail|manager"
+    r"|(triggering_)?actor|author|committer|merged_by|reviewers?|assignees?|sender)$",
     re.I,
 )
 # Credential-shaped keys. Evidence should never carry these; if one does, the
@@ -171,11 +173,15 @@ _SECRET_KEY = re.compile(
 )
 
 _EMAIL = re.compile(r"[A-Za-z0-9._%+#'-]+@(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}")
-_UUID = re.compile(r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b")
+# Bounded by "not alphanumeric" rather than \b, so a GUID glued to an
+# underscore (`DirectoryRole_<tenant id>_<role id>`) is still found.
+_UUID = re.compile(
+    r"(?<![0-9A-Za-z])[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}(?![0-9A-Za-z])"
+)
 _ACCOUNT_ID = re.compile(r"(?<!\d)\d{12}(?!\d)")
 # Key ids, fingerprints, hashes: identifiers, and long enough that a secret
 # scanner reads them as credentials.
-_LONG_HEX = re.compile(r"\b[0-9a-fA-F]{32,}\b")
+_LONG_HEX = re.compile(r"(?<![0-9A-Za-z])[0-9a-fA-F]{32,}(?![0-9A-Za-z])")
 _LONG_NUMBER = re.compile(r"(?<!\d)\d{10,}(?!\d)")
 _IPV4 = re.compile(r"(?<![\d.])(\d{1,3}(?:\.\d{1,3}){3})(?![\d.])")
 

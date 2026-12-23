@@ -1,5 +1,5 @@
 name: azure_firewall_configuration
-version: 0.2.0
+version: 0.2.2
 description: >-
   Shows what each Azure Firewall allows and denies, whether threat intelligence, IDPS, TLS inspection and DNS proxy are on, and whether its logs are exported.
 category: azure
@@ -89,7 +89,7 @@ evidence_set:
   reference_id: EVD-AZURE-FIREWALL-CONFIGURATION
   name: Azure Firewall Configuration
   instructions: |
-    Script: azure/firewall_configuration/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/firewall_configuration/fetcher.py
 
     Access: Reader on the subscription. Optional: Reader on another subscription that holds a Firewall Policy a firewall uses or a base policy a policy inherits from; without it that policy reads unread, the firewall's rule fields read null, and the run succeeds. A subscription that never registered Microsoft.Network reads as having no firewalls.
 

@@ -42,6 +42,11 @@ from fetcher_status import report_failure  # noqa: E402
 
 logger = logging.getLogger("datadog_infra_agent_checks")
 
+# The hosts API's documented order and identity: Datadog gives no default sort, an EC2 host
+# carries `aws_id` in place of `id`, and a host with neither is known by its name.
+HOST_ORDER = {"sort_field": "name", "sort_dir": "asc"}
+HOST_ID_KEYS = ("id", "aws_id", "name")
+
 
 def current_timestamp() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -86,9 +91,10 @@ def get_total_hosts(base_url: str, headers: Dict[str, str]) -> int:
 
 
 def fetch_hosts_with_checks(base_url: str, headers: Dict[str, str]) -> List[Dict[str, Any]]:
-    """Every host. GET /api/v1/hosts pages with `start` and `count` (max 1000).
-    Raises PagingError if the count or the first page fails; a later failure
-    comes back on the returned list's `.error`."""
+    """Every host, once. GET /api/v1/hosts pages with `start` and `count` (max 1000),
+    sorted by name so the order holds between pages. Raises PagingError if the
+    count or the first page fails; a later failure, or a walk whose unique hosts
+    fall short of `total_matching`, comes back on the returned list's `.error`."""
     total_matching = get_total_hosts(base_url, headers)
     if total_matching == 0:
         return PagedRecords()
@@ -101,6 +107,9 @@ def fetch_hosts_with_checks(base_url: str, headers: Dict[str, str]) -> List[Dict
         size_param="count",
         offset_param="start",
         records_key="host_list",
+        total_key="total_matching",  # a walk that ends short of this count is partial_failure
+        dedupe_keys=HOST_ID_KEYS,  # a host read twice counts once, before its checks are expanded
+        params=HOST_ORDER,
         timeout=60,
     )
 

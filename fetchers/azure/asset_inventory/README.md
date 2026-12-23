@@ -50,8 +50,8 @@ it under `results.excluded` with the pattern.
 `resource_inclusions` takes the same patterns. When you set it, only the
 resources that it matches stay in scope. An exclusion still wins. The payload
 lists each other resource under `results.excluded` as `not_included`. A `tag:`
-pattern compares the resource's own tags. Tags do not pass down from a resource
-group.
+pattern compares the resource's own tags, from the same rows as its record, so it
+needs no second read. Tags do not pass down from a resource group.
 
 Set both lists once under `platforms.azure.config`, so that this inventory and
 the vulnerability report use the same scope. The report compares each pattern
@@ -76,7 +76,7 @@ run:
    `microsoft.compute/virtualmachines`) gives the parent component.
 3. Attach the pipeline to `EVD-AZURE-ASSET-INVENTORY` (the **Pipelines** tab of
    the set, **Manage Selection**). Do not attach it to a new set.
-4. Keep the approval of the set automatic, and add no validators.
+4. Keep the approval of the set automatic. A validator on the set does not stop the upload.
 
 ## Records
 
@@ -133,7 +133,6 @@ The output is all or nothing. These conditions fail the run (exit 1):
   Graph reported.
 - More than 1,000 pages (1,000,000 resources).
 - A row without an ID, or two rows with the same ID.
-- A failed read of the resource tags, when a `tag:` pattern is set.
 - No subscription, no credential, or a bad `resource_exclusions` or
   `resource_inclusions` pattern.
 

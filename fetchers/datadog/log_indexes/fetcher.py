@@ -3,52 +3,44 @@
 DataDog Log Indexes Retrieval
 
 Purpose: Retrieve log index retention configs to prove what data is retained and for how long.
+
+Inherited rules (shared code; see each module):
+- datadog_paging: a failed read is a failure, coded 401 auth_failed, 403
+  not_authorized, 429 rate_limited (after 3 retries), connection error or
+  timeout target_unreachable, anything else no code. A 200 body with no
+  `indexes` list is a failed read, never "no indexes"; an empty list still is.
+- fetcher_run / failure_rules: exit 0 only for success or partial_or_empty with
+  nothing failed; otherwise exit 1, with that code (if any) in the status file.
 """
 
-import json
 import logging
 import os
 import re
 import sys
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import requests
 
-from dotenv import load_dotenv
-
-# The shared failure-reporting helper lives in fetchers/_lib/ — the same import
+# The shared run step (fetcher_run) lives in fetchers/_lib/ — the same import
 # mechanism as a category `_shared` module, one directory up.
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parents[1] / "_lib"))
+# Connection settings and request handling shared by the Datadog fetchers live in the category's _shared/.
+sys.path.insert(0, str(SCRIPT_DIR.parent / "_shared"))
 
-from fetcher_status import report_failure  # noqa: E402
+from datadog_client import current_timestamp, get_base_url, get_dd_headers  # noqa: E402
+from datadog_paging import (  # noqa: E402
+    PagingError,
+    error_result,
+    failure_result,
+    records_at,
+    request_json,
+    with_paging_status,
+)
+from fetcher_run import run_fetcher  # noqa: E402
 
 logger = logging.getLogger("datadog_log_indexes")
-
-
-def current_timestamp() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
-def get_env(name: str, default: Optional[str] = None) -> str:
-    value = os.environ.get(name, default)
-    if value is None or value == "":
-        raise RuntimeError(f"Missing required env var: {name}")
-    return value
-
-
-def get_dd_headers() -> Dict[str, str]:
-    return {
-        "Content-Type": "application/json",
-        "DD-API-KEY": get_env("DATADOG_API_KEY"),
-        "DD-APPLICATION-KEY": get_env("DATADOG_APP_KEY"),
-    }
-
-
-def get_base_url() -> str:
-    return os.environ.get("DATADOG_BASE_URL", "https://api.ddog-gov.com").rstrip("/")
 
 
 def extract_index_fields(index: Dict[str, Any]) -> Dict[str, Any]:
@@ -111,17 +103,22 @@ def summarize_audit_indexes(extracted: List[Dict[str, Any]], audit_names: List[s
 
 
 def get_log_indexes() -> Dict[str, Any]:
-    base_url = get_base_url()
-    headers = get_dd_headers()
+    try:
+        base_url = get_base_url()
+        headers = get_dd_headers()
+    except RuntimeError as e:
+        return error_result(str(e), current_timestamp(), "bad_config")
     endpoint = f"{base_url}/api/v1/logs/config/indexes"
 
     try:
-        response = requests.get(endpoint, headers=headers, timeout=30)
-        response.raise_for_status()
-        payload = response.json()
+        payload = request_json("GET", endpoint, headers)
+        # The API wraps the list in `indexes`; a bare list is read as it is.
+        indexes = records_at(payload, "indexes" if isinstance(payload, dict) else None)
+    except (requests.exceptions.RequestException, ValueError) as e:
+        error = PagingError("Datadog list log indexes", "single request", 0, [], e)
+        return failure_result(error, endpoint, current_timestamp())
 
-        indexes = payload.get("indexes", payload) if isinstance(payload, dict) else payload
-
+    try:
         extracted = [extract_index_fields(idx) for idx in indexes]
 
         retention_values = [
@@ -149,7 +146,7 @@ def get_log_indexes() -> Dict[str, Any]:
             for idx in extracted
         ]
 
-        return {
+        return with_paging_status({
             "status": "success" if extracted else "partial_or_empty",
             "api_endpoint": endpoint,
             "record_count": len(extracted),
@@ -167,38 +164,14 @@ def get_log_indexes() -> Dict[str, Any]:
                 "indexes_summary": indexes_summary,
             },
             "retrieved_at": current_timestamp(),
-        }
+        })
 
-    except RuntimeError as e:
-        return {"status": "error", "message": str(e), "retrieved_at": current_timestamp()}
     except Exception as e:
-        return {"status": "error", "message": str(e), "retrieved_at": current_timestamp()}
+        return error_result(str(e), current_timestamp())
 
 
 def main() -> int:
-    logging.basicConfig(
-        level=os.environ.get("LOG_LEVEL", "INFO"),
-        format="%(asctime)s %(levelname)s %(name)s %(message)s",
-    )
-    load_dotenv()
-
-    output_dir = Path(os.environ.get("EVIDENCE_DIR", "./evidence"))
-    output_dir.mkdir(parents=True, exist_ok=True)
-
-    result = get_log_indexes()
-
-    output_json = output_dir / "datadog_log_indexes.json"
-    with open(output_json, "w") as f:
-        json.dump(result, f, indent=2, default=str)
-
-    logger.info("Evidence saved to %s", output_json)
-
-    # Last line on stderr wins: the runner reads its tail into the envelope's metadata.error.
-    if result.get("status") not in {"success", "partial_or_empty"}:
-        reason = result.get("message", "unknown error")
-        report_failure(reason)
-        return 1
-    return 0
+    return run_fetcher("datadog_log_indexes.json", get_log_indexes, logger)
 
 
 if __name__ == "__main__":

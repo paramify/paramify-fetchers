@@ -1,0 +1,82 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "loki_log_ingestion",
+  "fetcher_version": "0.1.0",
+  "source": "live",
+  "captured_on": "2026-12-07",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.sources[]",
+      "records": 5,
+      "fields": {
+        "collection_path_live": 5,
+        "heartbeat": 1,
+        "ingesting": 5,
+        "lines_in_window": 5,
+        "minutes_since_newest": 5,
+        "name": 5,
+        "newest_entry": 5,
+        "quiet": 5,
+        "read": 5,
+        "seen_in_search_window": 5,
+        "selector": 5,
+        "stale": 5,
+        "streams_in_window": 5
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "base_url": "example-base-url",
+      "datetime": "2026-12-07T13:00:01Z",
+      "partial_failure": false,
+      "tenant_id": null
+    },
+    "results": {
+      "as_of": "2026-12-07T13:00:01Z",
+      "sources": [
+        {
+          "collection_path_live": true,
+          "heartbeat": "falco_heartbeat",
+          "ingesting": true,
+          "lines_in_window": 5,
+          "minutes_since_newest": 0.0,
+          "name": "falco",
+          "newest_entry": "2026-12-07T13:00:00Z",
+          "quiet": true,
+          "read": true,
+          "seen_in_search_window": true,
+          "selector": "{source=\"syscall\",rule=~\".+\",namespace=\"\"}",
+          "stale": false,
+          "streams_in_window": 2
+        }
+      ]
+    },
+    "summary": {
+      "all_expected_sources_ingesting": true,
+      "expected_sources": [
+        "node_services",
+        "pods",
+        "falco"
+      ],
+      "expected_sources_count": 5,
+      "longest_minutes_since_newest_entry": 7.1,
+      "max_age_minutes": 35,
+      "quiet_sources": [
+        "falco"
+      ],
+      "quiet_sources_heartbeat_not_live": [],
+      "quiet_sources_without_heartbeat": [],
+      "search_hours": 24,
+      "sources_ingesting": 4,
+      "sources_not_ingesting": 0,
+      "sources_not_ingesting_names": [],
+      "sources_not_seen_in_search_window": 0,
+      "sources_stale": 0,
+      "sources_unread": 0,
+      "window_minutes": 60
+    }
+  }
+}

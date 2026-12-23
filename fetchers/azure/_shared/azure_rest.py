@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -42,10 +43,14 @@ MAX_RETRIES = 4
 MAX_RETRY_WAIT = 120
 # Each timed-out try costs HTTP_TIMEOUT, and most fetchers run inside the runner's 600 s default.
 MAX_TIMEOUT_RETRIES = 1
+# Back-off hints in seconds that Cost Management sends on a 429 in place of Retry-After.
+RETRY_AFTER_SECONDS_HEADERS = (
+    "x-ms-ratelimit-microsoft.costmanagement-qpu-retry-after",
+    "x-ms-ratelimit-microsoft.consumption-retry-after",
+)
 # Sent as x-ms-app so LAQueryLogs can tell this collector's queries from people's.
 CLIENT_APP = "paramify-fetchers"
 WORKSPACES_ENV = "SENTINEL_WORKSPACES"
-REPO_ROOT = Path(__file__).resolve().parents[3]
 
 _LOGGER = logging.getLogger("azure_rest")
 
@@ -86,6 +91,13 @@ def retry_wait(response, attempt: int) -> float:
             return min(float(raw) / 1000, MAX_RETRY_WAIT)
         except ValueError:
             pass
+    for name in RETRY_AFTER_SECONDS_HEADERS:
+        raw = headers.get(name)
+        if raw:
+            try:
+                return min(max(float(raw), 0.0), MAX_RETRY_WAIT)
+            except ValueError:
+                pass
     raw = headers.get("Retry-After")
     if raw:
         try:
@@ -223,6 +235,18 @@ class AzureRestClient:
     def post(self, path: str, api_version: str) -> Dict[str, Any]:
         """An ARM read action that takes no body, such as fetchEventDetails."""
         response = self._send("post", f"{self.arm}{path}", self.arm, params={"api-version": api_version}, timeout=HTTP_TIMEOUT)
+        if response.status_code >= 400:
+            raise ArmError(response.status_code, *_error_parts(response))
+        return response.json()
+
+    def post_json(self, url: str, body: Dict[str, Any], api_version: Optional[str] = None) -> Dict[str, Any]:
+        """An ARM read POST with a JSON body, such as a Cost Management query; `url` is a path or a nextLink on ARM."""
+        if url.startswith("/") and not url.startswith("//"):
+            url = f"{self.arm}{url}"
+        elif not url.lower().startswith(self.arm.lower() + "/"):
+            raise ValueError(f"refusing to send the ARM token outside {self.arm}: {url[:120]}")
+        params = {"api-version": api_version} if api_version else None
+        response = self._send("post", url, self.arm, params=params, json=body, timeout=HTTP_TIMEOUT)
         if response.status_code >= 400:
             raise ArmError(response.status_code, *_error_parts(response))
         return response.json()
@@ -520,16 +544,13 @@ def target_tenant_matches(tenant_id: Optional[str], collector: Collector, operat
 
 def _start(logger: logging.Logger) -> Path:
     from dotenv import load_dotenv  # lazy
+    from fetcher_run import dotenv_path, log_level
 
-    logging.basicConfig(
-        level=os.environ.get("LOG_LEVEL", "INFO"),
-        format="%(asctime)s %(levelname)s %(name)s %(message)s",
-    )
+    # .env before logging, so its LOG_LEVEL applies: the nearest at or above the script, else the working directory's.
+    load_dotenv(dotenv_path() or Path.cwd() / ".env")
+    logging.basicConfig(level=log_level(), format="%(asctime)s %(levelname)s %(name)s %(message)s")
     for noisy in ("azure", "urllib3"):
         logging.getLogger(noisy).setLevel(logging.WARNING)
-    # The working directory's .env, then the repo's; neither overrides the real env. Parent folders are not searched.
-    load_dotenv(Path.cwd() / ".env")
-    load_dotenv(REPO_ROOT / ".env")
     return Path(os.environ.get("EVIDENCE_DIR", "./evidence"))
 
 
@@ -544,12 +565,21 @@ def _finish(logger: logging.Logger, collector: Collector, output_dir: Path, file
 
 Collect = Callable[[AzureRestClient, str, Collector], tuple]
 
+# What Azure shows as a subscription id; checked only in strict mode, where reads are held to it.
+_SUBSCRIPTION_GUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.IGNORECASE)
+
 
 def run_subscription(*, fetcher: str, logger: logging.Logger, collect: Collect, session: Any = None) -> int:
     """Resolve the subscription, run `collect(client, subscription_id, collector) -> (results, summary)`, write evidence."""
-    scope = target_subscription_scope()
     output_dir = _start(logger)
     collector = Collector(logger)
+    try:
+        scope = target_subscription_scope()
+    except ValueError as exc:
+        return _bad_read_scope(fetcher, logger, collector, output_dir, "AZURE_TARGET_SUBSCRIPTION_ONLY", exc)
+    if scope is not None and not _SUBSCRIPTION_GUID.fullmatch(scope):
+        return _bad_read_scope(fetcher, logger, collector, output_dir, "AZURE_SUBSCRIPTION_ID", ValueError(
+            "expected a subscription id (a GUID, 8-4-4-4-12 hex digits) with AZURE_TARGET_SUBSCRIPTION_ONLY=true"))
     sub = resolve_subscription(collector)
     subscription_id = sub["subscription_id"]
     cred = collector.guard("azure.identity.DefaultAzureCredential", lambda: pinned_credential(subscription_id))
@@ -577,6 +607,23 @@ def run_subscription(*, fetcher: str, logger: logging.Logger, collect: Collect, 
         collector=collector,
         results=results,
         summary=summary,
+    )
+    return _finish(logger, collector, output_dir, f"{fetcher}_{sanitize_for_filename(subscription_id or 'unknown')}.json", evidence)
+
+
+def _bad_read_scope(fetcher: str, logger: logging.Logger, collector: Collector, output_dir: Path, setting: str,
+                    exc: ValueError) -> int:
+    """A bad AZURE_TARGET_SUBSCRIPTION_ONLY, or a strict-mode AZURE_SUBSCRIPTION_ID that isn't a GUID, fails the run as
+    bad_config. Strict reads may have been meant, so nothing is read, not even the ambient subscription list."""
+    raw = os.environ.get(setting)
+    collector.record(f"config {setting}", ValueError(f"invalid setting {setting}={raw!r}: {exc}"))
+    subscription_id = (os.environ.get("AZURE_SUBSCRIPTION_ID") or "").strip() or None
+    evidence = build_payload(
+        subscription_id=subscription_id,
+        subscription_source="target" if subscription_id else "unresolved",
+        collector=collector,
+        results={},
+        summary={},
     )
     return _finish(logger, collector, output_dir, f"{fetcher}_{sanitize_for_filename(subscription_id or 'unknown')}.json", evidence)
 
@@ -632,6 +679,18 @@ def run_workspaces(
     return run_subscription(fetcher=fetcher, logger=logger, collect=per_workspace, session=session)
 
 
+def _read_scope_valid(collector: Collector) -> bool:
+    """Record a bad AZURE_TARGET_SUBSCRIPTION_ONLY as bad_config; the caller then reads nothing."""
+    try:
+        target_subscription_scope()
+    except ValueError as exc:
+        raw = os.environ.get("AZURE_TARGET_SUBSCRIPTION_ONLY")
+        collector.record("config AZURE_TARGET_SUBSCRIPTION_ONLY",
+                         ValueError(f"invalid setting AZURE_TARGET_SUBSCRIPTION_ONLY={raw!r}: {exc}"))
+        return False
+    return True
+
+
 def run_tenant(
     *,
     fetcher: str,
@@ -643,7 +702,9 @@ def run_tenant(
     output_dir = _start(logger)
     collector = Collector(logger)
     subscription_id = (os.environ.get("AZURE_SUBSCRIPTION_ID") or "").strip() or None
-    cred = collector.guard("azure.identity.DefaultAzureCredential", lambda: pinned_credential(subscription_id))
+    cred: Any = None
+    if _read_scope_valid(collector):
+        cred = collector.guard("azure.identity.DefaultAzureCredential", lambda: pinned_credential(subscription_id))
 
     results: Dict[str, Any] = {}
     summary: Dict[str, Any] = {}

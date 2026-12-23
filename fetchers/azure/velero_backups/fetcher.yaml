@@ -1,5 +1,5 @@
 name: azure_velero_backups
-version: 0.3.0
+version: 0.3.2
 description: >-
   Shows whether Velero backups stored in Azure Blob Storage succeed on schedule, expire on time and restore cleanly, and whether their storage is geo-replicated and encrypted with a customer key.
 category: azure
@@ -174,7 +174,7 @@ evidence_set:
   reference_id: EVD-AZURE-VELERO-BACKUPS
   name: Azure Velero Backups and Restores
   instructions: |
-    Script: azure/velero_backups/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/velero_backups/fetcher.py
 
     Access: Reader on the subscription, and Storage Blob Data Reader on each Velero backup container, from a network the storage account's firewall allows. Without the data role or network access, the blob reads fail and the backup and restore counts read as null.
 

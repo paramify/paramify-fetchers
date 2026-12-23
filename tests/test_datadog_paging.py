@@ -12,6 +12,8 @@ What this proves, for every fetcher that pages:
     evidence partial_failure with the page reached, and exits 1 with the
     partial_failure code;
   - a 401 on the first page is a failure (auth_failed, exit 1), never "empty";
+  - a 200 page whose record list is missing or null is a failed page (an error
+    on the first page, partial_failure later), never "none found";
   - a Cloud SIEM 403 or 404 on the first page reads as "not enabled" only when
     the content pack states report onboarding; otherwise it is a failure, and
     the same status on a later page is a partial failure;
@@ -100,6 +102,11 @@ def by_cursor(_params: Dict[str, Any], body: Dict[str, Any], _size: int) -> int:
     return int(cursor[1:]) if cursor else 0
 
 
+def by_query_cursor(params: Dict[str, Any], _body: Dict[str, Any], _size: int) -> int:
+    cursor = params.get("page[cursor]")
+    return int(cursor[1:]) if cursor else 0
+
+
 class FakeDatadog:
     """Serves `total` records; page `fail_at` answers `fail_status` or raises `fail_exc`."""
 
@@ -142,7 +149,10 @@ class FakeDatadog:
         self.pages_served.append(idx)
         chunk = self.records[idx * size:(idx + 1) * size]
         more = (idx + 1) * size < len(self.records)
-        return FakeResponse(200, self.scheme.body(chunk, idx, more))
+        body = self.scheme.body(chunk, idx, more)
+        if self.scheme.path == "/api/v1/hosts":  # the hosts API reports the match count on every page
+            body["total_matching"] = len(self.records)
+        return FakeResponse(200, body)
 
 
 # --- the fetchers under test ---------------------------------------------------
@@ -163,6 +173,10 @@ def signals_body(chunk: List[Dict[str, Any]], idx: int, more: bool) -> Any:
 
 def hosts_body(chunk: List[Dict[str, Any]], _idx: int, _more: bool) -> Any:
     return {"host_list": chunk, "total_returned": len(chunk)}
+
+
+def containers_body(chunk: List[Dict[str, Any]], idx: int, more: bool) -> Any:
+    return {"data": chunk, "meta": {"pagination": {"next_cursor": f"c{idx + 1}" if more else None}}}
 
 
 # A creation time inside every lookback window the tests use.
@@ -200,6 +214,18 @@ FETCHERS: Dict[str, Dict[str, Any]] = {
         "record": lambda i: {"name": f"host-{i}", "meta": {"agent_checks": [["disk", "disk", "", "OK", "", "", []]]}},
         "total": 2500,
     },
+    "agent_hosts": {
+        "scheme": Scheme("GET", "/api/v1/hosts", 1000, by_offset("start"), hosts_body),
+        "record": lambda i: {"id": i, "name": f"host-{i}", "up": True,
+                             "meta": {"platform": "linux", "agent_version": "7.50.0"}},
+        "total": 2500,
+    },
+    "containers": {
+        "scheme": Scheme("GET", "/api/v2/containers", 1000, by_query_cursor, containers_body),
+        "record": lambda i: {"attributes": {"container_id": f"ctr-{i}", "name": f"app-{i}", "state": "running",
+                                            "image_name": "registry.example/app", "tags": ["env:prod"]}},
+        "total": 2500,
+    },
 }
 
 
@@ -224,8 +250,15 @@ def env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
 
 def run(short: str, fake: Callable[..., FakeResponse], monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     module = load(short)
-    # main() reads a .env file; keep the test off the working tree.
-    monkeypatch.setattr(module, "load_dotenv", lambda *a, **k: None)
+    # main() reads a .env file; keep the test off the working tree. Fetchers on
+    # fetcher_run.run_fetcher() find it with dotenv_path(), stubbed here so no .env loads whatever
+    # python-dotenv is installed (before 1.2.0 it ignores PYTHON_DOTENV_DISABLED); the others still
+    # call load_dotenv themselves.
+    monkeypatch.setenv("PYTHON_DOTENV_DISABLED", "1")
+    if "fetcher_run" in sys.modules:
+        monkeypatch.setattr(sys.modules["fetcher_run"], "dotenv_path", lambda: None)
+    if hasattr(module, "load_dotenv"):
+        monkeypatch.setattr(module, "load_dotenv", lambda *a, **k: None)
     monkeypatch.setattr(datadog_paging.requests, "request", fake)
     code = module.main()
     evidence = json.loads((tmp_path / f"datadog_{short}.json").read_text())
@@ -275,7 +308,7 @@ def test_mid_pagination_error_is_partial_failure(short: str, env: Path, monkeypa
     [failure] = evidence["metadata"]["api_failures"]
     assert failure["status_code"] == 500
     assert failure["pages_completed"] == 1
-    assert failure["page"] in {"page 1", f"page[offset]={page_size}", f"start={page_size}"}
+    assert failure["page"] in {"page 1", f"page[offset]={page_size}", f"start={page_size}", "page[cursor]=c1"}
     assert failure["page"] in evidence["message"]
     assert status is not None and status["code"] == "partial_failure"
     assert failure["page"] in status["error"]
@@ -294,6 +327,8 @@ TOTAL_KEY = {
     "siem_detection_rules": "total_rules",
     "siem_signals": "total_signals",
     "infra_agent_checks": "total_check_runs",
+    "agent_hosts": "total_hosts",
+    "containers": "total_containers",
 }
 
 
@@ -355,7 +390,48 @@ def test_first_page_401_is_failure_not_empty(short: str, env: Path, monkeypatch:
     assert status == {"code": "auth_failed", "error": evidence["message"]}
 
 
-@pytest.mark.parametrize("short", ["apm_services", "incidents_list", "infra_agent_checks", "monitors_list"])
+@pytest.mark.parametrize("short", ALL)
+def test_first_page_unreachable_is_target_unreachable_not_empty(
+    short: str, env: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fail_at: Any = "total" if short == "infra_agent_checks" else 0
+    fake = fake_for(short, fail_at=fail_at, fail_exc=requests.exceptions.ConnectionError("connection refused"))
+    code, evidence, status = run(short, fake, monkeypatch, env)
+
+    assert code == 1
+    assert evidence["status"] == "error"
+    assert "record_count" not in evidence
+    assert status == {"code": "target_unreachable", "error": evidence["message"]}
+
+
+# A first-page failure with no matching code (a 500, a body that isn't JSON)
+# is a failure with no code: nothing was collected, so it is not partial.
+@pytest.mark.parametrize("short", ALL)
+def test_first_page_500_is_failure_with_no_code(short: str, env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    fail_at: Any = "total" if short == "infra_agent_checks" else 0
+    code, evidence, status = run(short, fake_for(short, fail_at=fail_at, fail_status=500), monkeypatch, env)
+
+    assert code == 1
+    assert evidence["status"] == "error"
+    assert evidence["metadata"]["partial_failure"] is False
+    assert status == {"error": evidence["message"]}
+
+
+@pytest.mark.parametrize("short", ALL)
+def test_first_page_bad_json_is_failure_with_no_code(short: str, env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def bad_json(*_a: Any, **_k: Any) -> FakeResponse:
+        return FakeResponse(200, ValueError("Expecting value: line 1 column 1"))
+
+    code, evidence, status = run(short, bad_json, monkeypatch, env)
+
+    assert code == 1
+    assert evidence["status"] == "error"
+    assert status == {"error": evidence["message"]}
+
+
+@pytest.mark.parametrize(
+    "short", ["apm_services", "incidents_list", "infra_agent_checks", "monitors_list", "agent_hosts", "containers"]
+)
 def test_first_page_403_is_failure_where_no_feature_gate(
     short: str, env: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -389,7 +465,9 @@ def test_infra_host_count_bad_json_is_failure(env: Path, monkeypatch: pytest.Mon
 # --- genuine emptiness and the SIEM feature gate ------------------------------
 
 
-@pytest.mark.parametrize("short", ["apm_services", "monitors_list", "incidents_list", "infra_agent_checks"])
+@pytest.mark.parametrize(
+    "short", ["apm_services", "monitors_list", "incidents_list", "infra_agent_checks", "agent_hosts", "containers"]
+)
 def test_genuinely_empty_is_still_partial_or_empty(short: str, env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     code, evidence, status = run(short, fake_for(short, total=0), monkeypatch, env)
 
@@ -503,6 +581,346 @@ def test_a_non_list_page_body_is_an_error(monkeypatch: pytest.MonkeyPatch) -> No
         )
     assert caught.value.pages_completed == 0
     assert isinstance(caught.value.cause, ValueError)
+
+
+# containers reads pages with its own fetch step, so it checks `data` itself.
+@pytest.mark.parametrize("bad_page, outcome", [(0, "error"), (1, "partial_failure")])
+def test_containers_page_whose_data_is_not_a_list_is_a_failed_page(
+    bad_page: int, outcome: str, env: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake = fake_for("containers")
+
+    def dict_at_data(*args: Any, **kwargs: Any) -> FakeResponse:
+        if by_query_cursor(kwargs.get("params") or {}, {}, 0) == bad_page:
+            return FakeResponse(200, {"data": {"id": "not-a-list"}, "meta": {"pagination": {"next_cursor": None}}})
+        return fake(*args, **kwargs)
+
+    code, evidence, _status = run("containers", dict_at_data, monkeypatch, env)
+
+    assert code == 1
+    assert evidence["status"] == outcome
+    assert evidence.get("record_count", 0) == bad_page * 1000
+    [failure] = evidence["metadata"]["api_failures"]
+    assert (failure["type"], failure["message"]) == ("ValueError", "expected a list at data, got dict")
+
+
+# A 200 page whose record list is missing or null didn't have the shape the fetcher reads (an error
+# body sent with a 200, a proxy page, a renamed field). It is a failed page, never "none found";
+# test_genuinely_empty_is_still_partial_or_empty covers an empty list. GET /api/v1/monitor answers
+# with a bare list, so its only absent-list body is a null one.
+RECORD_KEY: Dict[str, Optional[str]] = {
+    short: None if short == "monitors_list" else "host_list" if spec["scheme"].path == "/api/v1/hosts" else "data"
+    for short, spec in FETCHERS.items()
+}
+WITHOUT_RECORDS = {"key missing": {"errors": ["sent with a 200"]}, "body null": None}
+
+
+@pytest.mark.parametrize("short, page_body", [
+    (short, body) for short in ALL for body in (["key missing", "key null"] if RECORD_KEY[short] else ["body null"])
+])
+@pytest.mark.parametrize("bad_page, outcome", [(0, "error"), (1, "partial_failure")])
+def test_a_page_without_its_record_list_is_a_failed_page(
+    short: str, page_body: str, bad_page: int, outcome: str, env: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake = fake_for(short)
+    scheme, key = FETCHERS[short]["scheme"], RECORD_KEY[short]
+    body = {key: None} if page_body == "key null" else WITHOUT_RECORDS[page_body]
+
+    def without_records(*args: Any, **kwargs: Any) -> FakeResponse:
+        params = kwargs.get("params") or {}
+        if params != {"count": 1} and scheme.index(params, kwargs.get("json") or {}, scheme.page_size) == bad_page:
+            return FakeResponse(200, body)
+        return fake(*args, **kwargs)
+
+    code, evidence, status = run(short, without_records, monkeypatch, env)
+
+    assert code == 1
+    assert evidence["status"] == outcome
+    assert evidence.get("record_count", 0) == bad_page * scheme.page_size
+    [failure] = evidence["metadata"]["api_failures"]
+    message = f"no list at {key}: the key is missing or null" if key else "no list: the response body is null"
+    assert (failure["type"], failure["message"]) == ("ValueError", message)
+    if outcome == "partial_failure":
+        assert evidence["summary"][TOTAL_KEY[short]] is None
+        assert status is not None and status["code"] == "partial_failure"
+
+
+# --- a walk that ends short of total_matching --------------------------------
+# The hosts API reports `total_matching` on every page. A page that comes back short with no error
+# ends the walk; the records read are then fewer than that count, which is a partial failure, never
+# a complete list.
+
+HOST_FETCHERS = ["agent_hosts", "infra_agent_checks"]
+
+
+def _hosts_page(params: Dict[str, Any]) -> Optional[int]:
+    """The walk's page index for a hosts request, or None for infra_agent_checks' count request."""
+    return None if params == {"count": 1} else int(params["start"]) // 1000
+
+
+@pytest.mark.parametrize("short", HOST_FETCHERS)
+@pytest.mark.parametrize("short_page, served", [(0, 400), (1, 1500), (2, 2100)])
+def test_a_walk_that_ends_short_of_total_matching_is_partial_failure(
+    short: str, short_page: int, served: int, env: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake = fake_for(short)
+
+    def short_at(*args: Any, **kwargs: Any) -> FakeResponse:
+        response = fake(*args, **kwargs)
+        if _hosts_page(kwargs.get("params") or {}) == short_page:
+            response._body["host_list"] = response._body["host_list"][:served - short_page * 1000]
+        return response
+
+    code, evidence, status = run(short, short_at, monkeypatch, env)
+
+    assert code == 1
+    assert evidence["status"] == "partial_failure"
+    assert evidence["metadata"]["partial_failure"] is True
+    [failure] = evidence["metadata"]["api_failures"]
+    assert failure["type"] == "ShortWalk"
+    # Like a failed request, it names the page not read (where the missing hosts begin) and counts the pages read.
+    assert failure["page"] == f"start={served}"
+    assert failure["pages_completed"] == short_page + 1
+    assert f"ended with {served} of the 2500 records total_matching reports" in failure["message"]
+    assert evidence["summary"][TOTAL_KEY[short]] is None
+    assert status is not None and status["code"] == "partial_failure"
+    assert evidence["record_count"] == served  # one record per host read: kept, not dropped or padded
+
+
+@pytest.mark.parametrize("short", HOST_FETCHERS)
+def test_an_empty_first_page_with_hosts_counted_is_partial_failure_not_no_hosts(
+    short: str, env: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake = fake_for(short)
+
+    def empty_walk(*args: Any, **kwargs: Any) -> FakeResponse:
+        response = fake(*args, **kwargs)
+        if _hosts_page(kwargs.get("params") or {}) == 0:
+            response._body["host_list"] = []
+        return response
+
+    code, evidence, status = run(short, empty_walk, monkeypatch, env)
+
+    assert code == 1
+    assert evidence["status"] == "partial_failure"
+    assert evidence["message"] != "No hosts found"
+    assert evidence["metadata"]["api_failures"][0]["type"] == "ShortWalk"
+    assert status is not None and status["code"] == "partial_failure"
+
+
+@pytest.mark.parametrize("short", HOST_FETCHERS)
+def test_the_walk_is_checked_against_the_last_pages_count(
+    short: str, env: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Hosts that drop out of the 3-hour window during a walk lower the count; the newest count is the one
+    compared."""
+    fake = fake_for(short)
+
+    def count_falls(*args: Any, **kwargs: Any) -> FakeResponse:
+        response = fake(*args, **kwargs)
+        if _hosts_page(kwargs.get("params") or {}) == 0:
+            response._body["total_matching"] = 2600
+        return response
+
+    code, evidence, _status = run(short, count_falls, monkeypatch, env)
+
+    assert code == 0
+    assert evidence["status"] == "success"
+    assert evidence["metadata"] == {"partial_failure": False, "api_failures": []}
+
+
+@pytest.mark.parametrize("short", HOST_FETCHERS)
+def test_a_walk_longer_than_total_matching_is_not_checked(
+    short: str, env: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """More unique hosts than the count (hosts that started reporting during the walk) reads as
+    complete. A host read twice counts once first (test_a_host_read_twice_counts_once)."""
+    fake = fake_for(short)
+
+    def count_low(*args: Any, **kwargs: Any) -> FakeResponse:
+        response = fake(*args, **kwargs)
+        if _hosts_page(kwargs.get("params") or {}) is not None:
+            response._body["total_matching"] = 2400
+        return response
+
+    code, evidence, _status = run(short, count_low, monkeypatch, env)
+
+    assert code == 0
+    assert evidence["status"] == "success"
+
+
+@pytest.mark.parametrize("short", HOST_FETCHERS)
+@pytest.mark.parametrize("count", ["missing", None, "2500", True])
+@pytest.mark.parametrize("bad_page, outcome", [(0, "error"), (1, "partial_failure")])
+def test_a_hosts_page_without_an_integer_total_matching_is_a_failed_page(
+    short: str, count: Any, bad_page: int, outcome: str, env: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake = fake_for(short)
+
+    def without_count(*args: Any, **kwargs: Any) -> FakeResponse:
+        response = fake(*args, **kwargs)
+        if _hosts_page(kwargs.get("params") or {}) == bad_page:
+            if count == "missing":
+                del response._body["total_matching"]
+            else:
+                response._body["total_matching"] = count
+        return response
+
+    code, evidence, _status = run(short, without_count, monkeypatch, env)
+
+    assert code == 1
+    assert evidence["status"] == outcome
+    [failure] = evidence["metadata"]["api_failures"]
+    assert failure["type"] == "ValueError"
+    assert failure["message"].startswith("no integer count at total_matching")
+
+
+# --- a host read twice ---------------------------------------------------------
+# Offset paging on a list that moves between pages can read a host twice and skip another. The walk
+# asks for the hosts sorted by name, drops a host id it has already read, and then checks the unique
+# hosts against `total_matching`.
+
+
+def moved_hosts(short: str, joined: bool = False,
+                ids: Callable[[int], Dict[str, Any]] = lambda i: {"id": i}) -> Callable[..., FakeResponse]:
+    """2500 hosts, host i identified by `ids(i)`; from the second page on, the list has moved one place,
+    so each page starts with the host the page before ended on. With `joined`, the move is a host that
+    joined after page 0 and sorts first: the later pages count it, and the walk never reads it."""
+    hosts = [{**{k: v for k, v in FETCHERS[short]["record"](i).items() if k != "id"}, **ids(i)} for i in range(2500)]
+
+    def serve(method: str, url: str, headers: Any = None, params: Any = None, **_: Any) -> FakeResponse:
+        params = params or {}
+        if params == {"count": 1}:
+            return FakeResponse(200, {"total_matching": len(hosts), "host_list": hosts[:1]})
+        start = int(params["start"])
+        low = max(start - 1, 0)
+        return FakeResponse(200, {"host_list": hosts[low:low + 1000],
+                                  "total_matching": len(hosts) + (1 if joined and start else 0)})
+
+    return serve
+
+
+@pytest.mark.parametrize("short", HOST_FETCHERS)
+def test_a_host_read_twice_counts_once(short: str, env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    code, evidence, status = run(short, moved_hosts(short), monkeypatch, env)
+
+    assert code == 0
+    assert status is None
+    assert evidence["status"] == "success"
+    assert evidence["record_count"] == 2500  # one record per host: the repeat is gone, not counted
+    assert evidence["summary"][TOTAL_KEY[short]] == 2500
+    assert evidence["metadata"] == {"partial_failure": False, "api_failures": []}
+
+
+@pytest.mark.parametrize("short", HOST_FETCHERS)
+def test_a_host_read_twice_cannot_hide_a_skipped_host(short: str, env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    code, evidence, status = run(short, moved_hosts(short, joined=True), monkeypatch, env)
+
+    assert code == 1
+    assert evidence["status"] == "partial_failure"
+    [failure] = evidence["metadata"]["api_failures"]
+    assert failure["type"] == "ShortWalk"
+    assert failure["message"] == ("the walk ended with 2500 of the 2501 records total_matching reports; "
+                                  "1 record(s) read twice were dropped, so the list moved between pages")
+    assert (failure["page"], failure["pages_completed"]) == ("start=2501", 3)
+    assert evidence["record_count"] == 2500
+    assert evidence["summary"][TOTAL_KEY[short]] is None
+    assert status is not None and status["code"] == "partial_failure"
+
+
+@pytest.mark.parametrize("ids", [lambda i: {"id": i} if i % 2 == 0 else {"aws_id": ""}, lambda i: {}],
+                         ids=["odd_hosts_blank_aws_id", "no_id_or_aws_id"])
+@pytest.mark.parametrize("short", HOST_FETCHERS)
+def test_a_host_with_no_id_read_twice_cannot_hide_a_skipped_host(
+    short: str, ids: Callable[[int], Dict[str, Any]], env: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With no usable `id` or `aws_id`, the name is the host's identity, so the repeat (odd host 999) is still
+    dropped and can't stand in for the host that joined."""
+    code, evidence, status = run(short, moved_hosts(short, joined=True, ids=ids), monkeypatch, env)
+
+    assert code == 1
+    assert evidence["status"] == "partial_failure"
+    [failure] = evidence["metadata"]["api_failures"]
+    assert failure["type"] == "ShortWalk"
+    assert failure["message"] == ("the walk ended with 2500 of the 2501 records total_matching reports; "
+                                  "1 record(s) read twice were dropped, so the list moved between pages")
+    assert evidence["record_count"] == 2500
+    assert status is not None and status["code"] == "partial_failure"
+
+
+@pytest.mark.parametrize("short", HOST_FETCHERS)
+def test_hosts_with_a_blank_aws_id_are_never_merged(short: str, env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A blank `aws_id` (and no `id`) can't tell two hosts apart, so no host is dropped as a repeat."""
+    hosts = [{**{k: v for k, v in FETCHERS[short]["record"](i).items() if k != "id"}, "aws_id": ""}
+             for i in range(2500)]
+
+    def serve(method: str, url: str, headers: Any = None, params: Any = None, **_: Any) -> FakeResponse:
+        params = params or {}
+        if params == {"count": 1}:
+            return FakeResponse(200, {"total_matching": len(hosts), "host_list": hosts[:1]})
+        start = int(params["start"])
+        return FakeResponse(200, {"host_list": hosts[start:start + 1000], "total_matching": len(hosts)})
+
+    code, evidence, status = run(short, serve, monkeypatch, env)
+
+    assert code == 0
+    assert status is None
+    assert evidence["status"] == "success"
+    assert evidence["record_count"] == 2500
+    assert evidence["metadata"] == {"partial_failure": False, "api_failures": []}
+
+
+@pytest.mark.parametrize("short", HOST_FETCHERS)
+def test_hosts_are_read_sorted_by_name(short: str, env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = fake_for(short)
+    walked: List[Dict[str, Any]] = []
+
+    def recording(*args: Any, **kwargs: Any) -> FakeResponse:
+        params = kwargs.get("params") or {}
+        if _hosts_page(params) is not None:
+            walked.append(params)
+        return fake(*args, **kwargs)
+
+    code, _evidence, _status = run(short, recording, monkeypatch, env)
+
+    assert code == 0
+    assert [p["start"] for p in walked] == [0, 1000, 2000]
+    assert all((p["sort_field"], p["sort_dir"]) == ("name", "asc") for p in walked)
+
+
+def test_dedupe_keeps_the_first_read_and_every_record_without_an_id(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An EC2 host carries `aws_id` in place of `id`; a record with neither is never dropped."""
+    page = [{"id": 1, "n": "a"}, {"id": 1, "n": "b"}, {"aws_id": "i-1", "n": "c"}, {"id": None, "aws_id": "i-1"},
+            {"name": "x"}, {"name": "x"}, {"id": "1"}]
+    monkeypatch.setattr(datadog_paging.requests, "request", lambda *a, **k: FakeResponse(200, {"data": page}))
+
+    records = datadog_paging.paginate_offset(BASE_URL + "/api/v1/hosts", {}, operation="Datadog list hosts",
+                                             page_size=1000, dedupe_keys=("id", "aws_id"))
+
+    assert records == [{"id": 1, "n": "a"}, {"aws_id": "i-1", "n": "c"}, {"name": "x"}, {"name": "x"}, {"id": "1"}]
+    assert records.error is None
+
+
+def test_dedupe_skips_a_blank_or_bool_id_for_the_next_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    page = [{"aws_id": "", "n": "a"}, {"aws_id": "", "n": "b"}, {"id": True, "n": "c"}, {"id": True, "n": "d"},
+            {"id": "", "aws_id": "i-2", "n": "e"}, {"aws_id": "i-2", "n": "f"}, {"id": False, "aws_id": 7, "n": "g"},
+            {"aws_id": 7, "n": "h"}]
+    monkeypatch.setattr(datadog_paging.requests, "request", lambda *a, **k: FakeResponse(200, {"data": page}))
+
+    records = datadog_paging.paginate_offset(BASE_URL + "/api/v1/hosts", {}, operation="Datadog list hosts",
+                                             page_size=1000, dedupe_keys=("id", "aws_id"))
+
+    assert [r["n"] for r in records] == ["a", "b", "c", "d", "e", "g"]
+
+
+def test_offset_walks_without_a_total_key_are_not_checked(monkeypatch: pytest.MonkeyPatch) -> None:
+    """incidents pages by offset with no count in its body; a short page still just ends the walk."""
+    pages = [{"data": [{"id": i} for i in range(100)], "total_matching": 900}, {"data": [{"id": 100}]}]
+    monkeypatch.setattr(datadog_paging.requests, "request", lambda *a, **k: FakeResponse(200, pages.pop(0)))
+    records = datadog_paging.paginate_offset(BASE_URL + "/api/v2/incidents", {}, operation="Datadog list incidents",
+                                             page_size=100)
+    assert len(records) == 101
+    assert records.error is None
 
 
 # --- rate limits ---------------------------------------------------------------
@@ -648,6 +1066,29 @@ def test_timelines_later_incidents_page_error_is_partial_failure(env: Path, monk
     assert evidence["status"] == "partial_failure"
     assert len(evidence["data"]) == 100
     assert evidence["summary"]["total_timeline_cells"] is None
+    assert status is not None and status["code"] == "partial_failure"
+
+
+@pytest.mark.parametrize("body", [{"errors": ["sent with a 200"]}, {"data": None}])
+def test_timelines_timeline_without_its_data_list_is_a_failed_read(
+    body: Dict[str, Any], env: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake = timelines_fake(fake_for("incidents_list", total=3))
+
+    def call(method: str, url: str, **kwargs: Any) -> FakeResponse:
+        if url == f"{BASE_URL}{TIMELINE_PREFIX}inc-1{TIMELINE_SUFFIX}":
+            return FakeResponse(200, body)
+        return fake(method, url, **kwargs)
+
+    code, evidence, status = run_timelines(call, monkeypatch, env)
+
+    assert code == 1
+    assert evidence["status"] == "partial_failure"
+    by_id = {t["incident_id"]: t for t in evidence["data"]}
+    assert (by_id["inc-1"]["cell_count"], by_id["inc-1"]["timeline_cells"]) == (None, None)
+    assert by_id["inc-0"]["cell_count"] == 1
+    [failure] = evidence["metadata"]["api_failures"]
+    assert (failure["incident_id"], failure["message"]) == ("inc-1", "no list at data: the key is missing or null")
     assert status is not None and status["code"] == "partial_failure"
 
 

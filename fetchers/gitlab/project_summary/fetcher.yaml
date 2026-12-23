@@ -1,6 +1,10 @@
 name: gitlab_project_summary
-version: 0.1.0
-description: FedRAMP KSI-PIY-GIV evidence. Inventories configuration files (Terraform, Dockerfiles, YAML configs, etc.) in a GitLab project repository. Single-target per invocation; runner does fanout.
+version: 0.2.0
+description: >-
+  FedRAMP KSI-PIY-GIV evidence. Inventories configuration files (Terraform, Dockerfiles,
+  YAML configs, etc.) in a GitLab project repository. Records which build inputs are
+  pinned: base images, dependency lock files and Terraform version constraints.
+  Single-target per invocation; runner does fanout.
 category: gitlab
 
 supports_targets: true
@@ -21,6 +25,15 @@ target_schema:
     required: false
     env: GITLAB_FILE_PATTERNS
     description: Comma-separated list of file extensions or names to inventory (e.g. ".tf,.yml,Dockerfile"). If unset, a default compliance-relevant set is used.
+  max_content_files:
+    type: integer
+    required: false
+    default: 200
+    env: GITLAB_MAX_CONTENT_FILES
+    description: >-
+      Maximum number of Dockerfiles and .tf files to read, at one API call each.
+      Dockerfiles are read first. Files with the same content are read one time.
+      A file over 512 KiB is not read. Set to 0 to read no file contents.
 
 runtime:
   type: python
@@ -45,4 +58,13 @@ ksis:
 evidence_set:
   reference_id: EVD-GITLAB-PROJECT-SUMMARY
   name: GitLab Project Summary
-  instructions: 'Script: gitlab/project_summary/fetcher.py. Commands executed: GitLab API to list repository tree and file metadata'
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gitlab/project_summary/fetcher.py
+
+    Access: a project access token with the read_api scope and the Reporter role, on any tier. Add read_repository if the GitLab instance needs it for file contents.
+
+    Commands Executed:
+    - GET /projects/:id/repository/tree — every file and directory on the default branch. On a 429 answer, the fetcher waits for Retry-After and tries again, up to 3 times
+    - GET /projects/:id/repository/blobs/:sha/raw — the content of each Dockerfile, Containerfile and .tf file, up to the file limit (per file)
+
+    Output: gitlab_project_summary_<project>.json — the configuration files by category, and pinned_inputs, which has each image that a Dockerfile uses (in FROM, COPY --from and RUN --mount from) with its tag, digest and whether a digest pins it, the dependency lock files by ecosystem, the manifests with no lock file beside them, and the Terraform version constraints for each directory. Of a Dockerfile, only the FROM lines, the ARG lines that they use, and the from value of a COPY or RUN line are kept. The rest of a COPY or RUN line is not kept. Of a .tf file, only required_version and required_providers are kept. No other file content is kept, because it can hold secrets. A reference to a build stage, by name or by index, has the source stage and is not counted as an image. A from value can also name a build context that the build command supplies. The file alone does not show the difference, so such a name is recorded as an image that is not pinned. An image that depends on an ARG with no default, and a from value that holds a variable, have pinned_by_digest null. An image that comes from an ARG default has resolved_from_arg_default true: pinned_by_digest is for that default, and a build can replace it with --build-arg. Only a full sha256, sha384 or sha512 digest pins an image. A Dockerfile is a file named Dockerfile or Containerfile, alone or with a ., - or _ before or after it (Dockerfile.dev, Dockerfile-dev, web.dockerfile), but not a code or text file such as dockerfile_lint.py. The image in a # syntax= line and images in ONBUILD instructions are not included. content_limits shows if the file limit or the size limit was reached; the counts are then null. Files in node_modules and vendor are ignored. lock_file_exists is usually false for a Terraform child module, because Terraform writes the lock file only in the root module.

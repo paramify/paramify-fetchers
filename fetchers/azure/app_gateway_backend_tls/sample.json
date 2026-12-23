@@ -1,0 +1,138 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "azure_app_gateway_backend_tls",
+  "fetcher_version": "0.2.0",
+  "source": "live",
+  "captured_on": "2026-12-07",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.application_gateways[]",
+      "records": 1,
+      "fields": {
+        "backend_setting_count": 1,
+        "id": 1,
+        "insecure_backend_settings_in_use": 1,
+        "location": 1,
+        "name": 1,
+        "operational_state": 1,
+        "provisioning_state": 1,
+        "resource_group": 1,
+        "sku_name": 1,
+        "sku_tier": 1,
+        "trusted_root_certificates": 0
+      }
+    },
+    {
+      "path": "results.backend_settings[]",
+      "records": 3,
+      "fields": {
+        "authentication_certificates": 0,
+        "certificate_validation": 3,
+        "encrypted": 3,
+        "gateway_id": 3,
+        "gateway_name": 3,
+        "gateway_operational_state": 3,
+        "host_name": 3,
+        "id": 3,
+        "in_use": 3,
+        "layer": 3,
+        "name": 3,
+        "pick_host_name_from_backend_address": 3,
+        "port": 3,
+        "probe": 3,
+        "probe_protocol": 3,
+        "protocol": 3,
+        "secure_backend": 3,
+        "sni_name": 3,
+        "trusted_root_certificates": 0,
+        "used_by_rules": 3,
+        "validate_cert_chain_and_expiry": 3,
+        "validate_sni": 3
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "datetime": "2026-12-07T02:17:06Z",
+      "environment": "staging",
+      "partial_failure": false,
+      "subscription_id": "00000000-0000-4000-8000-111111111111",
+      "subscription_source": "target"
+    },
+    "results": {
+      "application_gateways": [
+        {
+          "backend_setting_count": 3,
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-tier3-rg/providers/Microsoft.Network/applicationGateways/staging-application-gateway",
+          "insecure_backend_settings_in_use": 0,
+          "location": "usgovarizona",
+          "name": "staging-application-gateway",
+          "operational_state": "Running",
+          "provisioning_state": "Succeeded",
+          "resource_group": "staging-example-tier3-rg",
+          "sku_name": "WAF_v2",
+          "sku_tier": "WAF_v2",
+          "trusted_root_certificates": []
+        }
+      ],
+      "backend_settings": [
+        {
+          "authentication_certificates": [],
+          "certificate_validation": "enabled",
+          "encrypted": true,
+          "gateway_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-tier3-rg/providers/Microsoft.Network/applicationGateways/staging-application-gateway",
+          "gateway_name": "staging-application-gateway",
+          "gateway_operational_state": "Running",
+          "host_name": "sso.example",
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-tier3-rg/providers/Microsoft.Network/applicationGateways/staging-application-gateway/backendHttpSettingsCollection/sso-https",
+          "in_use": true,
+          "layer": "L7",
+          "name": "sso-https",
+          "pick_host_name_from_backend_address": false,
+          "port": 443,
+          "probe": "sso-probe",
+          "probe_protocol": "Https",
+          "protocol": "Https",
+          "secure_backend": true,
+          "sni_name": "sso.example",
+          "trusted_root_certificates": [],
+          "used_by_rules": [
+            "sso-route",
+            "sso-route/sso-oidc-login",
+            "sso-route/sso-oidc-logout"
+          ],
+          "validate_cert_chain_and_expiry": true,
+          "validate_sni": true
+        }
+      ],
+      "completeness": {
+        "listed": 1,
+        "match": true,
+        "recounted": false,
+        "resource_graph_count": 1
+      },
+      "excluded": [],
+      "provider_registration_status": "registered"
+    },
+    "summary": {
+      "certificate_validation_disabled_in_use": 0,
+      "completeness_match": true,
+      "encrypted_in_use": 3,
+      "excluded_application_gateways": 0,
+      "in_scope_application_gateways": 1,
+      "in_scope_backend_settings": 3,
+      "in_use_backend_settings": 3,
+      "insecure_backend_settings_in_use": 0,
+      "plaintext_in_use": 0,
+      "plaintext_probes_in_use": 0,
+      "provider_registration_status": "registered",
+      "resource_exclusion_patterns": [],
+      "resource_exclusion_patterns_unmatched": [],
+      "sni_validation_disabled_in_use": 0,
+      "total_application_gateways": 1,
+      "total_backend_settings": 3
+    }
+  }
+}

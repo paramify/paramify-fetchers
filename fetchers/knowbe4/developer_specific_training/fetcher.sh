@@ -44,9 +44,10 @@ _TMP_GROUPS_PRESENT="$(mktemp -t ${FETCHER}_gpresent.XXXXXX)"
 _TMP_CAMPAIGNS_PRESENT="$(mktemp -t ${FETCHER}_cpresent.XXXXXX)"
 _TMP_GROUP_RES="$(mktemp -t ${FETCHER}_gres.XXXXXX)"
 _TMP_CAMPAIGN_RES="$(mktemp -t ${FETCHER}_cres.XXXXXX)"
+_TMP_GROUP_IDS="$(mktemp -t ${FETCHER}_gids.XXXXXX)"
 trap 'rm -f "$_FAILURE_LOG" "$_TMP_ENROLLMENTS" "$_TMP_MEMBERS" \
       "$_TMP_MATCHED_GROUPS" "$_TMP_MATCHED_CAMPAIGNS" "$_TMP_GROUPS_PRESENT" \
-      "$_TMP_CAMPAIGNS_PRESENT" "$_TMP_GROUP_RES" "$_TMP_CAMPAIGN_RES"' EXIT
+      "$_TMP_CAMPAIGNS_PRESENT" "$_TMP_GROUP_RES" "$_TMP_CAMPAIGN_RES" "$_TMP_GROUP_IDS"' EXIT
 
 log_info()  { printf '%s INFO %s %s\n'  "$(date -u +'%Y-%m-%d %H:%M:%S')" "$FETCHER" "$*" >&2; }
 log_warn()  { printf '%s WARN %s %s\n'  "$(date -u +'%Y-%m-%d %H:%M:%S')" "$FETCHER" "$*" >&2; }
@@ -116,8 +117,7 @@ make_paginated_api_call() {
         fi
         count=$(printf '%s' "$response" | jq 'length')
         [ "$count" -eq 0 ] && break
-        all_results=$(jq -s '.[0] + .[1]' \
-            <(printf '%s' "$all_results") <(printf '%s' "$response"))
+        all_results=$(printf '%s\n%s' "$all_results" "$response" | jq -s '.[0] + .[1]')
         page=$((page + 1))
     done
     if [ "$page" -gt "$_MAX_PAGES" ]; then
@@ -167,14 +167,16 @@ matched_groups=$(jq -c --argjson res "$group_res" \
     <<< "$groups_response")
 
 # Members of the matched groups only — an unmatched name costs no API call.
-# `while read` over a process substitution, so the array survives (a pipeline
-# would run the loop in a subshell and silently discard it).
+# `while read` over a temp file, so the array survives (a pipeline would run the
+# loop in a subshell and silently discard it). Not process substitution: it needs
+# /dev/fd, and a runner such as AWS Lambda has none.
 members="[]"
+printf '%s' "$matched_groups" | jq -r '.[].id' > "$_TMP_GROUP_IDS"
 while read -r group_id; do
     [ -z "$group_id" ] && continue
     page=$(make_paginated_api_call "groups/${group_id}/members")
-    members=$(jq -s '.[0] + .[1]' <(printf '%s' "$members") <(printf '%s' "$page"))
-done < <(printf '%s' "$matched_groups" | jq -r '.[].id')
+    members=$(printf '%s\n%s' "$members" "$page" | jq -s '.[0] + .[1]')
+done < "$_TMP_GROUP_IDS"
 
 # One jq pass builds the whole document. The previous version re-ran jq over the
 # growing output file once per record, which was quadratic.

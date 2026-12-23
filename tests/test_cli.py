@@ -744,6 +744,14 @@ def test_human_run_printer_emits_contract(capsys):
     assert "SKIP  f3 (missing secret)" in err  # skips/errors go to stderr
 
 
+def test_human_run_printer_notes_an_unknown_code_stamp(capsys):
+    from framework.cli import _human_run_printer
+    cb = _human_run_printer()
+    cb({"event": "run_start", "run_id": "R1", "run_dir": "/tmp/run", "code_note": "code stamp unknown: why"})
+    cb({"event": "run_start", "run_id": "R2", "run_dir": "/tmp/run"})
+    assert capsys.readouterr().err.count("NOTE  code stamp unknown: why") == 1
+
+
 def test_human_run_printer_says_why_an_invocation_failed(capsys):
     """A failed invocation's reason (the event's `error`) is printed under its
     [FAIL] line, so the CLI says why, as the TUI does. A pass prints none."""
@@ -1976,7 +1984,7 @@ def test_no_tags_flag_on_every_tagging_command(path):
 
 def _status_fixture(second_ready: bool = False) -> dict:
     def row(name, ref, set_id, arts, script, validators, ready):
-        return {"name": name, "kind": "evidence",
+        return {"name": name, "label": name, "kind": "evidence",
                 "evidence_set": {"reference_id": ref, "name": name, "id": set_id,
                                  "exists": set_id is not None, "artifact_count": arts},
                 "script": script, "validators": validators, "pairs": [], "ready": ready}

@@ -18,7 +18,7 @@ organization, each with its own token and API host.
 | `github_dependabot_alerts` | Every Dependabot alert with age, time to fix, CISA KEV membership, and whether the repository is really being scanned | SCR-MON, SVC-EIS |
 | `github_code_scanning_alerts` | Whether each default branch is analysed, by which tools, how recently; every alert | SVC-EIS, MLA-EVC |
 | `github_secret_scanning` | Scanning and push protection per repository, every alert (never the secret), push-protection bypasses | SVC-ASM |
-| `github_org_security_settings` | Two-factor requirement and members without it, member defaults, Actions token rights, security configuration coverage | IAM-APM, IAM-ELP, CNA-EIS |
+| `github_org_security_settings` | Two-factor requirement and members without it, outside collaborators without it, member defaults, Actions token rights, security configuration coverage | IAM-APM, IAM-ELP, CNA-EIS |
 | `github_access_review` | Owners, members, outside collaborators, invitations, teams and their repository grants, repository admins | IAM-ELP, IAM-AAM |
 | `github_non_user_credentials` | Deploy keys, installed apps, fine-grained tokens, Actions secret names and ages when the token can list them, webhook TLS and signing | IAM-SNU, SVC-ASM |
 | `github_repository_inventory` | **Inventory** (`kind: inventory`): one record per repository with visibility, state, security features and custom property values; all or nothing | PIY-GIV |

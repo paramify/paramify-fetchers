@@ -1,0 +1,163 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "azure_log_analytics_workspaces",
+  "fetcher_version": "0.3.0",
+  "source": "live",
+  "captured_on": "2026-12-07",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.workspaces[]",
+      "records": 1,
+      "fields": {
+        "access_mode": 1,
+        "cluster_resource_id": 0,
+        "customer_id": 1,
+        "daily_cap_enabled": 1,
+        "daily_quota_gb": 1,
+        "data_export_feature_enabled": 1,
+        "data_exports": 0,
+        "data_exports_status": 1,
+        "data_ingestion_status": 1,
+        "enable_log_access_using_only_resource_permissions": 1,
+        "enabled_solutions": 1,
+        "force_cmk_for_query": 1,
+        "id": 1,
+        "immediate_purge_data_on_30_days": 1,
+        "local_auth_disabled": 1,
+        "location": 1,
+        "name": 1,
+        "provisioning_state": 1,
+        "public_ingestion_enabled": 1,
+        "public_network_access_for_ingestion": 1,
+        "public_network_access_for_query": 1,
+        "public_query_enabled": 1,
+        "resource_group": 1,
+        "retention_in_days": 1,
+        "sentinel_onboarded": 1,
+        "sku": 1,
+        "table_retention": 1,
+        "tables_status": 1
+      }
+    },
+    {
+      "path": "results.workspaces[].table_retention.non_default_or_custom_tables[]",
+      "records": 3,
+      "fields": {
+        "archive_retention_in_days": 3,
+        "custom_table": 3,
+        "name": 3,
+        "plan": 3,
+        "retention_in_days": 3,
+        "retention_is_default": 3,
+        "table_type": 3,
+        "total_retention_in_days": 3
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "datetime": "2026-12-07T01:37:24Z",
+      "environment": "staging",
+      "partial_failure": false,
+      "subscription_id": "00000000-0000-4000-8000-111111111111",
+      "subscription_source": "target"
+    },
+    "results": {
+      "excluded": [],
+      "provider_registration_status": "registered",
+      "workspaces": [
+        {
+          "access_mode": "resource_or_workspace_permissions",
+          "cluster_resource_id": null,
+          "customer_id": "00000000-0000-4000-8000-222222222222",
+          "daily_cap_enabled": false,
+          "daily_quota_gb": -1.0,
+          "data_export_feature_enabled": false,
+          "data_exports": [],
+          "data_exports_status": "collected",
+          "data_ingestion_status": "RespectQuota",
+          "enable_log_access_using_only_resource_permissions": true,
+          "enabled_solutions": [
+            "AzureResources",
+            "LogManagement",
+            "SecurityInsights"
+          ],
+          "force_cmk_for_query": false,
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-operations/providers/Microsoft.OperationalInsights/workspaces/example",
+          "immediate_purge_data_on_30_days": false,
+          "local_auth_disabled": false,
+          "location": "usgovarizona",
+          "name": "example",
+          "provisioning_state": "Succeeded",
+          "public_ingestion_enabled": true,
+          "public_network_access_for_ingestion": "Enabled",
+          "public_network_access_for_query": "Enabled",
+          "public_query_enabled": true,
+          "resource_group": "staging-example-operations",
+          "retention_in_days": 30,
+          "sentinel_onboarded": true,
+          "sku": {
+            "capacity_reservation_level": null,
+            "name": "PerGB2018"
+          },
+          "table_retention": {
+            "custom_table_count": 3,
+            "max_total_retention_in_days": 90,
+            "min_retention_in_days": 30,
+            "min_total_retention_in_days": 30,
+            "non_default_or_custom_tables": [
+              {
+                "archive_retention_in_days": 0,
+                "custom_table": true,
+                "name": "AzureDiagnostics",
+                "plan": "Analytics",
+                "retention_in_days": 30,
+                "retention_is_default": true,
+                "table_type": "CustomLog",
+                "total_retention_in_days": 30
+              }
+            ],
+            "non_default_retention_table_count": 0,
+            "table_count": 884,
+            "tables_by_plan": {
+              "Analytics": 884
+            },
+            "tables_by_retention_in_days": {
+              "30": 870,
+              "90": 14
+            },
+            "tables_by_total_retention_in_days": {
+              "30": 870,
+              "90": 14
+            }
+          },
+          "tables_status": "collected"
+        }
+      ]
+    },
+    "summary": {
+      "excluded_workspaces": 0,
+      "in_scope_workspaces": 1,
+      "max_workspace_retention_in_days": 30,
+      "min_table_total_retention_in_days": 30,
+      "min_workspace_retention_in_days": 30,
+      "provider_registration_status": "registered",
+      "resource_exclusion_patterns": [],
+      "resource_exclusion_patterns_unmatched": [],
+      "sentinel_onboarded": true,
+      "sentinel_onboarded_workspaces": 1,
+      "total_data_exports": 0,
+      "total_tables": 884,
+      "total_workspaces": 1,
+      "workspaces_local_auth_disabled": 0,
+      "workspaces_public_ingestion_enabled": 1,
+      "workspaces_public_query_enabled": 1,
+      "workspaces_resource_or_workspace_access_mode": 1,
+      "workspaces_with_daily_cap": 0,
+      "workspaces_with_data_exports": 0,
+      "workspaces_workspace_only_access_mode": 0
+    }
+  }
+}

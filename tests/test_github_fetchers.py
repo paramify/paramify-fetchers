@@ -1178,6 +1178,11 @@ def org_settings_routes(owner=True):
                     "members_can_invite_outside_collaborators": True})
     routes[f"orgs/{ORG}/members"] = lambda q: (200, [{"login": "nofa"}]) if q.get("filter") == "2fa_disabled" \
         else (200, [{"login": "nofa"}, {"login": "ok"}])
+    routes[f"orgs/{ORG}/outside_collaborators"] = lambda q: (
+        200, [{"login": "nofa"}]
+    ) if q.get("filter") == "2fa_disabled" else (
+        400, {"message": "Expected 2fa_disabled filter"}
+    )
     routes[f"orgs/{ORG}/actions/permissions"] = {"enabled_repositories": "all", "allowed_actions": "all",
                                                  "sha_pinning_required": False}
     routes[f"orgs/{ORG}/actions/permissions/workflow"] = {"default_workflow_permissions": "write",
@@ -1202,6 +1207,8 @@ def test_org_security_settings_verdicts(fake, monkeypatch, tmp_path):
     s = ev["summary"]
     assert s["two_factor_required"] is False and s["members_without_two_factor"] == 1
     assert ev["members_without_two_factor"] == ["nofa"]
+    assert s["outside_collaborators_without_two_factor"] == 1
+    assert ev["outside_collaborators_without_two_factor"] == ["nofa"]
     assert s["actions_default_token_permissions"] == "write" and s["actions_can_approve_pull_requests"] is True
     assert s["repositories_without_security_configuration"] == ["b", "c"]  # failed attachment is not applied
     assert s["repositories_settings_unreadable"] == ["c"]
@@ -1224,7 +1231,7 @@ def test_two_factor_is_unknown_to_a_non_owner(fake, monkeypatch, tmp_path):
     f = fake(org_settings_routes(owner=False))
     _, ev, _ = run_fetcher("org_security_settings", monkeypatch, tmp_path)
     assert ev["summary"]["two_factor_required"] is None and ev["summary"]["members_without_two_factor"] is None
-    assert not any(q.get("filter") == "2fa_disabled" for _, q in f.calls)
+    assert not any(q.get("filter") == "2fa_disabled" for p, q in f.calls if p.endswith("/members"))
 
 
 def managed_routes(members=("ana_acme", "bo_acme")):
@@ -1242,7 +1249,7 @@ def test_managed_user_accounts_make_the_two_factor_fields_not_applicable(fake, m
     assert s["two_factor_required"] is None and s["members_without_two_factor"] is None
     assert ev["members_without_two_factor"] is None and ev["organization"]["two_factor_requirement_enabled"] is None
     assert ev["metadata"]["managed_user_accounts"] == "auto" and ev["metadata"]["managed_user_accounts_source"] == "detected"
-    assert not any(q.get("filter") == "2fa_disabled" for _, q in f.calls)
+    assert not any(q.get("filter") == "2fa_disabled" for p, q in f.calls if p.endswith("/members"))
     # The rest of the file is unchanged.
     assert s["actions_default_token_permissions"] == "write" and s["repositories_without_security_configuration"] == ["b", "c"]
 

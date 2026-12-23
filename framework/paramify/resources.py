@@ -50,8 +50,9 @@ class Channel:
     id: str
     reference_id: str
     stack_id: str
-    # The owner's username, never the email. Paramify makes one channel per
-    # (evidence set, owner, stack), so two owners give two channels on a stack.
+    # The owner's username, or a team's name when the channel is team-owned.
+    # Never the email. Paramify makes one channel per (evidence set, owner,
+    # stack), so two owners give two channels on a stack.
     owner: Optional[str] = None
 
 
@@ -115,10 +116,17 @@ class Artifact:
 
 def _channel(d: Dict[str, Any]) -> Channel:
     owner = d.get("owner")
-    username = owner.get("username") if isinstance(owner, dict) else None
+    label = None
+    if isinstance(owner, dict):
+        # A user channel carries username; a team channel carries name and no username.
+        for key in ("username", "name"):
+            value = owner.get(key)
+            if isinstance(value, str) and value.strip():
+                label = value.strip()
+                break
     return Channel(
         id=d["id"], reference_id=d.get("referenceId") or "", stack_id=d.get("stackId") or "",
-        owner=username if isinstance(username, str) and username.strip() else None,
+        owner=label,
     )
 
 
@@ -186,7 +194,12 @@ class Resources:
             page += 1
 
     def stacks(self) -> List[Stack]:
-        return [Stack(id=s["id"], name=s["name"]) for s in self._client.get("/stacks") or []]
+        # Production wraps the list as {"stacks": [...]}; older shapes (and some
+        # fakes) still return a bare list. Accept either so a dict body is not
+        # iterated as string keys (`s["id"]` → "string indices must be integers").
+        body = self._client.get("/stacks") or {}
+        rows = body if isinstance(body, list) else (body.get("stacks") or [])
+        return [Stack(id=s["id"], name=s["name"]) for s in rows]
 
     def evidence_sets(self) -> List[EvidenceSet]:
         """Every evidence set in the workspace, with its channels."""

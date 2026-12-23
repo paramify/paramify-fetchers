@@ -1,0 +1,280 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "azure_aks_workload_security",
+  "fetcher_version": "0.2.0",
+  "source": "live",
+  "captured_on": "2026-12-04",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "results.clusters[]",
+      "records": 1,
+      "fields": {
+        "api_server": 1,
+        "azure_policy_addon_enabled": 1,
+        "azure_rbac_enabled": 1,
+        "entra_integrated": 1,
+        "id": 1,
+        "kubernetes_api_read": 1,
+        "kubernetes_version": 1,
+        "local_accounts_disabled": 1,
+        "location": 1,
+        "name": 1,
+        "namespaces": 1,
+        "namespaces_read": 1,
+        "network_dataplane": 1,
+        "network_plugin": 1,
+        "network_policies": 1,
+        "network_policies_enforced": 1,
+        "network_policies_read": 1,
+        "network_policy_engine": 1,
+        "notes": 0,
+        "pods_finished_skipped": 1,
+        "pods_read": 1,
+        "pods_running": 1,
+        "power_state": 1,
+        "private_cluster": 1,
+        "resource_group": 1,
+        "workloads": 1,
+        "workloads_truncated": 1
+      }
+    },
+    {
+      "path": "results.clusters[].namespaces[]",
+      "records": 38,
+      "fields": {
+        "default_deny_egress": 38,
+        "default_deny_ingress": 38,
+        "name": 38,
+        "network_policies": 38,
+        "pod_security_audit": 38,
+        "pod_security_enforce": 38,
+        "pod_security_warn": 38,
+        "pods": 38,
+        "system_namespace": 38,
+        "workloads": 38
+      }
+    },
+    {
+      "path": "results.clusters[].network_policies[]",
+      "records": 256,
+      "fields": {
+        "default_deny_egress": 256,
+        "default_deny_ingress": 256,
+        "egress_rules": 256,
+        "ingress_rules": 256,
+        "name": 256,
+        "namespace": 256,
+        "pod_selector": 149,
+        "policy_types": 256,
+        "selects_all_pods": 256
+      }
+    },
+    {
+      "path": "results.clusters[].workloads[]",
+      "records": 67,
+      "fields": {
+        "containers": 67,
+        "hardened": 67,
+        "host_ipc": 67,
+        "host_network": 67,
+        "host_path_volumes": 16,
+        "host_pid": 67,
+        "kind": 67,
+        "name": 67,
+        "namespace": 67,
+        "pod_templates": 67,
+        "pods": 67,
+        "selected_by_network_policy": 67,
+        "system_namespace": 67,
+        "uses_host_namespaces": 67,
+        "windows": 67
+      }
+    },
+    {
+      "path": "results.clusters[].workloads[].containers[]",
+      "records": 100,
+      "fields": {
+        "added_capabilities": 10,
+        "drops_all_capabilities": 100,
+        "hardened": 100,
+        "init_container": 100,
+        "name": 100,
+        "non_root_enforced": 100,
+        "privilege_escalation_disabled": 100,
+        "privileged": 100,
+        "read_only_root_filesystem": 100,
+        "run_as_non_root": 100,
+        "run_as_user": 70,
+        "seccomp_profile": 41
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "api_failures": [],
+      "datetime": "2026-12-04T19:08:00Z",
+      "environment": "staging",
+      "partial_failure": false,
+      "subscription_id": "00000000-0000-4000-8000-111111111111",
+      "subscription_source": "configured"
+    },
+    "results": {
+      "clusters": [
+        {
+          "api_server": "https://example-example.privatelink.usgovarizona.cx.aks.containerservice.azure.us:443",
+          "azure_policy_addon_enabled": false,
+          "azure_rbac_enabled": false,
+          "entra_integrated": true,
+          "id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourcegroups/staging-example-tier3-rg/providers/Microsoft.ContainerService/managedClusters/example",
+          "kubernetes_api_read": true,
+          "kubernetes_version": "1.36",
+          "local_accounts_disabled": false,
+          "location": "usgovarizona",
+          "name": "example",
+          "namespaces": [
+            {
+              "default_deny_egress": false,
+              "default_deny_ingress": false,
+              "name": "admission-policies",
+              "network_policies": 0,
+              "pod_security_audit": "none",
+              "pod_security_enforce": "none",
+              "pod_security_warn": "none",
+              "pods": 0,
+              "system_namespace": false,
+              "workloads": 0
+            }
+          ],
+          "namespaces_read": true,
+          "network_dataplane": "azure",
+          "network_plugin": "azure",
+          "network_policies": [
+            {
+              "default_deny_egress": false,
+              "default_deny_ingress": false,
+              "egress_rules": 1,
+              "ingress_rules": 1,
+              "name": "example-cas",
+              "namespace": "example",
+              "pod_selector": {
+                "matchLabels": {
+                  "app.kubernetes.io/component": "cas",
+                  "app.kubernetes.io/instance": "example",
+                  "app.kubernetes.io/name": "example"
+                }
+              },
+              "policy_types": [
+                "egress",
+                "ingress"
+              ],
+              "selects_all_pods": false
+            }
+          ],
+          "network_policies_enforced": true,
+          "network_policies_read": true,
+          "network_policy_engine": "azure",
+          "notes": [],
+          "pods_finished_skipped": 0,
+          "pods_read": true,
+          "pods_running": 182,
+          "power_state": "Running",
+          "private_cluster": true,
+          "resource_group": "staging-example-tier3-rg",
+          "workloads": [
+            {
+              "containers": [
+                {
+                  "added_capabilities": [],
+                  "drops_all_capabilities": true,
+                  "hardened": false,
+                  "init_container": false,
+                  "name": "azfilesrefresh",
+                  "non_root_enforced": false,
+                  "privilege_escalation_disabled": false,
+                  "privileged": true,
+                  "read_only_root_filesystem": false,
+                  "run_as_non_root": false,
+                  "run_as_user": null,
+                  "seccomp_profile": "runtimedefault"
+                }
+              ],
+              "hardened": false,
+              "host_ipc": false,
+              "host_network": true,
+              "host_path_volumes": [
+                "/dev",
+                "/etc",
+                "/etc/azfilesauth"
+              ],
+              "host_pid": true,
+              "kind": "DaemonSet",
+              "name": "csi-azurefile-node",
+              "namespace": "kube-system",
+              "pod_templates": 1,
+              "pods": 6,
+              "selected_by_network_policy": false,
+              "system_namespace": true,
+              "uses_host_namespaces": true,
+              "windows": false
+            }
+          ],
+          "workloads_truncated": false
+        }
+      ],
+      "excluded": [],
+      "read_scope": "single_cluster",
+      "scoped_cluster_id": "/subscriptions/00000000-0000-4000-8000-111111111111/resourceGroups/staging-example-tier3-rg/providers/Microsoft.ContainerService/managedClusters/example"
+    },
+    "summary": {
+      "clusters": 1,
+      "clusters_enforcing_network_policies": 1,
+      "clusters_read": true,
+      "clusters_stopped": 0,
+      "clusters_with_azure_policy_addon": 0,
+      "clusters_with_kubernetes_api_read": 1,
+      "clusters_with_kubernetes_api_unread": 0,
+      "clusters_without_entra_integration": 0,
+      "clusters_without_network_policy_engine": 0,
+      "containers": 66,
+      "containers_dropping_all_capabilities": 65,
+      "containers_non_root_enforced": 62,
+      "containers_privilege_escalation_disabled": 64,
+      "containers_read_only_root_filesystem": 44,
+      "containers_with_added_capabilities": 2,
+      "containers_with_seccomp_profile": 27,
+      "excluded_clusters": 0,
+      "in_scope_clusters": 1,
+      "namespaces": 34,
+      "namespaces_enforcing_pod_security": 1,
+      "namespaces_enforcing_restricted_pod_security": 1,
+      "namespaces_with_default_deny_egress": 22,
+      "namespaces_with_default_deny_ingress": 22,
+      "namespaces_with_network_policy": 25,
+      "namespaces_without_network_policy": 9,
+      "namespaces_without_pod_security_enforcement": 33,
+      "network_policies": 255,
+      "pods": 182,
+      "pods_finished_skipped": 0,
+      "privileged_containers": 1,
+      "resource_exclusion_patterns": [],
+      "resource_exclusion_patterns_unmatched": [],
+      "system_namespaces": [
+        "aks-command",
+        "app-routing-system",
+        "calico-system"
+      ],
+      "system_workloads": 18,
+      "windows_workloads": 0,
+      "workload_hardening_percentage": 61,
+      "workload_rows_truncated": false,
+      "workloads": 49,
+      "workloads_hardened": 30,
+      "workloads_not_hardened": 19,
+      "workloads_selected_by_network_policy": 45,
+      "workloads_using_host_namespaces": 0,
+      "workloads_with_host_path_volumes": 5,
+      "workloads_without_network_policy": 4
+    }
+  }
+}

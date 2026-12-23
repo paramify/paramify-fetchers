@@ -1,5 +1,5 @@
 name: tenable_vuln_scan_csv
-version: 0.1.0
+version: 0.2.0
 # Not yet run against a live Tenable tenant; remove once proven.
 status: beta
 description: Exports the most recent completed Tenable VM scan run and flattens it to a CSV with one row per finding, for an assessment with a CSV intake preset.

@@ -1,5 +1,5 @@
 name: azure_sentinel_data_sources
-version: 0.5.0
+version: 0.5.2
 description: >-
   Shows which log sources and data connectors sent data to each Sentinel
   workspace in the ingestion window (14 days by default), with each
@@ -136,7 +136,7 @@ evidence_set:
   reference_id: EVD-AZURE-SENTINEL-DATA-SOURCES
   name: Azure Sentinel Data Sources
   instructions: |
-    Script: azure/sentinel_data_sources/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/sentinel_data_sources/fetcher.py
 
     Access: Microsoft Sentinel Reader and Log Analytics Reader.
 

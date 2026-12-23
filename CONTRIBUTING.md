@@ -69,6 +69,58 @@ The smoke job compares `paramify run`, `validate`, `upload --dry-run`,
 `tests/goldens/cli/`. After an intended output
 change, run `python tools/cli_goldens.py --update`.
 
+When you refactor or fix a Datadog or Azure fetcher, show what the change does
+to its evidence with `tools/evidence_diff.py`. It runs the fetcher at a base ref and in
+your working tree against the same fake API, scenario by scenario, and prints
+each change to the evidence, the exit code and the status file:
+
+```bash
+python tools/evidence_diff.py --base origin/main datadog/agent_hosts
+```
+
+A refactor should print `same evidence, same exit` for every run; a fix should
+print only the changes it means to make. `NOT COUNTED` means a run didn't really
+run (it crashed, took over 120 seconds, made a request the fake doesn't serve, or
+the fetcher name is at neither ref), so it proves nothing. The tool exits 0 only
+when every run is counted and unchanged. The Datadog and Azure fakes each list
+their scenarios; `--scenario <name>` runs only the ones you name. The Azure fake
+needs the `azure` extra (`pip install -e '.[azure]'`) and refuses to run without
+it. Azure's `sandbox` scenario reads a real subscription; never paste its output
+into a PR, since it can name real resources.
+
+### Test shards and Python versions
+
+On a pull request, CI runs the `test` job on Python 3.14 as three shards and
+on Python 3.11 as two shards. On `main`, the job runs on all five Pythons, as
+two shards each. The shards get about the same total run time. The run times
+come from `tests/shard_durations.json`, which has the time of each test module
+and of each test that takes 1 second or more.
+
+Some test modules have the `shell_only` marker. These modules test bash
+fetchers and jq filters, and they run no product Python. Only Python 3.14 runs
+them, because a different Python version cannot change their result. The other
+Python versions use `-m 'not shell_only'`. `tests/test_shell_only_marker.py`
+makes sure that a marked module does not import or run framework, fetcher or
+tool code. Do not add the marker to a module that imports product Python.
+
+The two 3.14 shards on `main` record new run times. They upload them as the
+`test-durations-*` artifacts. When the shard times are very different, refresh
+the file from the latest run on `main`:
+
+```bash
+gh run download <run-id> -p 'test-durations-*' -D /tmp/durations
+python tools/merge_shard_durations.py /tmp/durations/*/*.json > tests/shard_durations.json
+```
+
+To run one shard locally, for example the second of two, use the same
+options as the `test` job in `.github/workflows/ci.yml`:
+
+```bash
+pytest -n auto --ignore-glob='tests/test_tui_*.py' \
+  --ignore=tests/test_manifest_autosave.py --ignore=tests/test_target_editor.py \
+  --shard 2/2 --shard-durations tests/shard_durations.json
+```
+
 ## Adding a fetcher
 
 - To write a fetcher from scratch, read
