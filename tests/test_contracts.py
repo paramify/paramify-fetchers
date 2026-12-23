@@ -420,7 +420,6 @@ TEXT_FORMAT_PENDING = (
     "rippling/current_employees",
     "rippling/devices",
     # sentinelone
-    "sentinelone/activities",
     "sentinelone/agents",
     "sentinelone/cloud_detection_rules",
     "sentinelone/user_config",

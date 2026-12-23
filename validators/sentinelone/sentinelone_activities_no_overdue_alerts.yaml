@@ -1,0 +1,28 @@
+key: sentinelone_activities_no_overdue_alerts
+name: SentinelOne Activities No Overdue Unresolved Alerts
+type: AUTOMATED
+role: configuration
+statement: >-
+  Asserts that payload.summary.unresolved_alerts_older_than_window is present
+  as a numeric count and equals 0, meaning no currently unresolved SentinelOne
+  threat or unresolved/in-progress cloud-detection alert has a parseable
+  creation timestamp older than the configured review_window_days (default 7).
+  Substantiates Log Review and Finding Disposition (SC-03-03-05-07) and
+  KSI-MLA-RVL. Does not catch unresolved alerts with missing or unparseable
+  timestamps (covered by sentinelone_activities_no_missing_timestamps), partial
+  API failures (covered by sentinelone_activities_no_partial_failure), an
+  overly large review_window_days setting, or whether the responsible role
+  formally approved each disposition.
+
+regex: '"unresolved_alerts_older_than_window":\s*(?<unresolved_alerts_older_than_window>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-S1-ACTIVITY

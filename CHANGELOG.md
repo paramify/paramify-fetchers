@@ -12,6 +12,13 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`sentinelone_activities` 0.2.0 reports unresolved alerts older than a review window.** It now also reads unresolved
+  threats and unresolved or in-progress cloud-detection alerts, and records the age of each. The new `summary` counts
+  those within and past `review_window_days` (`SENTINELONE_REVIEW_WINDOW_DAYS`, default 7) and those with no readable
+  timestamp. Alert status changes and analyst verdicts are collected as activities and listed on their own. A count
+  whose call failed is `null` and the run exits 1. An empty activity list now reads `status: success`, not
+  `partial_or_empty`. Three validators on `EVD-S1-ACTIVITY` check for overdue alerts, missing timestamps and partial
+  failures, and `collection_succeeded` now covers the set.
 - **`github_pull_request_checks` 0.4.0: change records on merged pull requests.** With `include_change_records`, each
   merged pull request reports which `change_record_sections` it filled in (an unchanged template prompt reads as not
   filled, and text under a subheading counts toward its section) and the work items it links, closing or not: GitHub

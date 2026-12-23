@@ -33,7 +33,7 @@ sys.path.insert(0, str(REPO / "tools"))
 import shared_code  # noqa: E402
 
 BASELINE = Path(__file__).parent / "shared_code_baseline.txt"
-BASELINE_SHA256 = "7e11da650f733a389652109f3ffa1b5ed8a410d7a6d3f3c9707bbd49d4f02d83"
+BASELINE_SHA256 = "769cb48366d9e9b0645e0edd9ae39f917800e4dedbe13cd8c769057ba1f07450"
 LINK = "https://github.com/paramify/paramify-fetchers/blob/main/fetchers/"
 
 

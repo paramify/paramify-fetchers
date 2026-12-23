@@ -1,0 +1,26 @@
+key: sentinelone_activities_no_partial_failure
+name: SentinelOne Activities All Endpoints Read Without Partial Failure
+type: AUTOMATED
+role: completeness
+statement: >-
+  Asserts that payload.metadata.partial_failure is present as a boolean and
+  equals false, confirming that sentinelone_activities completed all three
+  SentinelOne API queries (activities, unresolved threats, and unresolved or
+  in-progress cloud-detection alerts) without endpoint-level failures. Supports
+  Log Review and Finding Disposition (SC-03-03-05-07) and KSI-MLA-RVL. Does not
+  check the runner envelope exit_code (covered by collection_succeeded),
+  whether the tenant's activity feed is non-empty, or whether any unresolved
+  alert is overdue.
+
+regex: '"partial_failure":\s*(?<partial_failure>true|false)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS false
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "false" }
+
+evidence_sets:
+  - EVD-S1-ACTIVITY

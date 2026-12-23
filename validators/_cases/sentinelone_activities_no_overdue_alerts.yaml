@@ -1,0 +1,20 @@
+validator: sentinelone_activities_no_overdue_alerts
+cases:
+  - name: zero_overdue_alerts
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"summary":{"review_window_days":7,"total_activities":40,"unresolved_alerts_total":2,"unresolved_alerts_within_window":2,"unresolved_alerts_older_than_window":0,"unresolved_alerts_missing_timestamp":0}}}'
+  - name: one_overdue_alert
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"summary":{"review_window_days":7,"total_activities":40,"unresolved_alerts_total":3,"unresolved_alerts_within_window":2,"unresolved_alerts_older_than_window":1,"unresolved_alerts_missing_timestamp":0}}}'
+  - name: key_renamed_upstream
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"summary":{"review_window_days":7,"total_activities":40,"unresolved_alerts_total":3,"unresolved_alerts_within_window":2,"overdue_alerts":1,"unresolved_alerts_missing_timestamp":0}}}'
+  - name: null_count_on_failed_read
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":1,"status":"error"},"payload":{"summary":{"review_window_days":7,"total_activities":40,"unresolved_alerts_total":null,"unresolved_alerts_within_window":null,"unresolved_alerts_older_than_window":null,"unresolved_alerts_missing_timestamp":null}}}'
+  - name: scaled_10x_compliant
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"summary":{"review_window_days":7,"total_activities":400,"unresolved_alerts_total":20,"unresolved_alerts_within_window":20,"unresolved_alerts_older_than_window":0,"unresolved_alerts_missing_timestamp":0}}}'
+  - name: scaled_10x_one_overdue
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"summary":{"review_window_days":7,"total_activities":400,"unresolved_alerts_total":21,"unresolved_alerts_within_window":20,"unresolved_alerts_older_than_window":1,"unresolved_alerts_missing_timestamp":0}}}'

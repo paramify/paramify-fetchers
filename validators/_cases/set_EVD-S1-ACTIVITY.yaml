@@ -1,0 +1,20 @@
+evidence_set: EVD-S1-ACTIVITY
+cases:
+  - name: all_checks_pass
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"metadata":{"partial_failure":false,"api_failures":[]},"summary":{"review_window_days":7,"total_activities":40,"alert_status_changes_count":6,"analyst_verdicts_count":12,"unresolved_alerts_total":1,"unresolved_alerts_within_window":1,"unresolved_alerts_older_than_window":0,"unresolved_alerts_missing_timestamp":0}}}'
+  - name: fails_on_nonzero_exit_code
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":1,"status":"error"},"payload":{"metadata":{"partial_failure":false,"api_failures":[]},"summary":{"review_window_days":7,"total_activities":40,"alert_status_changes_count":6,"analyst_verdicts_count":12,"unresolved_alerts_total":0,"unresolved_alerts_within_window":0,"unresolved_alerts_older_than_window":0,"unresolved_alerts_missing_timestamp":0}}}'
+  - name: fails_on_partial_failure_only
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"metadata":{"partial_failure":true,"api_failures":[{"endpoint":"/web/api/v2.1/threats","error":"HTTP 503"}]},"summary":{"review_window_days":7,"total_activities":40,"alert_status_changes_count":6,"analyst_verdicts_count":12,"unresolved_alerts_total":0,"unresolved_alerts_within_window":0,"unresolved_alerts_older_than_window":0,"unresolved_alerts_missing_timestamp":0}}}'
+  - name: fails_on_overdue_alert_only
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"metadata":{"partial_failure":false,"api_failures":[]},"summary":{"review_window_days":7,"total_activities":40,"alert_status_changes_count":6,"analyst_verdicts_count":12,"unresolved_alerts_total":2,"unresolved_alerts_within_window":1,"unresolved_alerts_older_than_window":1,"unresolved_alerts_missing_timestamp":0}}}'
+  - name: fails_on_missing_timestamp_only
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"metadata":{"partial_failure":false,"api_failures":[]},"summary":{"review_window_days":7,"total_activities":40,"alert_status_changes_count":6,"analyst_verdicts_count":12,"unresolved_alerts_total":1,"unresolved_alerts_within_window":0,"unresolved_alerts_older_than_window":0,"unresolved_alerts_missing_timestamp":1}}}'
+  - name: fails_on_renamed_overdue_key_only
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"metadata":{"partial_failure":false,"api_failures":[]},"summary":{"review_window_days":7,"total_activities":40,"alert_status_changes_count":6,"analyst_verdicts_count":12,"unresolved_alerts_total":0,"unresolved_alerts_within_window":0,"overdue":0,"unresolved_alerts_missing_timestamp":0}}}'

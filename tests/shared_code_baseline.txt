@@ -334,7 +334,6 @@ qualys/vulnerability_remediation
 rippling/all_employees
 rippling/current_employees
 rippling/devices
-sentinelone/activities
 sentinelone/agents
 sentinelone/cloud_detection_rules
 sentinelone/user_config
