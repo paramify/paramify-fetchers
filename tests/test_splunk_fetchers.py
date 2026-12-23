@@ -236,6 +236,32 @@ def test_a_tls_failure_is_not_retried(monkeypatch):
     assert sleeps == [] and client.codes == ["target_unreachable"]
 
 
+def test_requests_time_out_quickly_on_connect_but_not_on_read(monkeypatch):
+    seen = {}
+    client = sc.SplunkClient(BASE, "t")
+    monkeypatch.setattr(client.session, "request", lambda *_a, **k: seen.update(k) or _Resp(200, {"entry": []}))
+    client.get("services/server/info")
+    assert seen["timeout"] == (sc.CONNECT_TIMEOUT_SECONDS, sc.READ_TIMEOUT_SECONDS)
+    assert sc.CONNECT_TIMEOUT_SECONDS < sc.READ_TIMEOUT_SECONDS
+
+
+def test_an_unreachable_target_is_not_retried_on_every_call(monkeypatch):
+    refused = requests.exceptions.ConnectTimeout("timed out")
+    client, sleeps = _client_with(monkeypatch, [refused] * (sc.MAX_RETRIES + 1))
+    assert client.get("services/server/info") is None
+    # The answers are used up: a second attempt would raise StopIteration.
+    assert client.get("services/authentication/current-context") is None
+    assert len(sleeps) == sc.MAX_RETRIES
+    assert client.codes == ["target_unreachable", "target_unreachable"]
+    assert client.failures[1]["type"] == "Skipped"
+
+
+def test_a_tls_failure_does_not_mark_the_target_unreachable(monkeypatch):
+    client, _ = _client_with(monkeypatch, [requests.exceptions.SSLError("bad cert"), _Resp(200, {"entry": []})])
+    assert client.get("services/server/info") is None
+    assert client.get("services/server/info") == {"entry": []}
+
+
 def test_a_ca_bundle_verifies_even_when_verify_ssl_is_off():
     client = sc.SplunkClient(BASE, "t", verify_ssl=False, ca_bundle="/etc/ssl/ca.pem")
     assert client.session.verify == "/etc/ssl/ca.pem" and client.tls_verified is True

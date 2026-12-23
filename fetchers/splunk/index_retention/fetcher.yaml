@@ -1,5 +1,5 @@
 name: splunk_index_retention
-version: 0.1.0
+version: 0.1.1
 description: >-
   Every index on a Splunk deployment, how long it keeps data, and whether that
   data is tamper-evident.
