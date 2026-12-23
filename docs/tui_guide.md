@@ -52,8 +52,10 @@ set it later on the **Set up** tab, under **Upload settings**.
 
 The practice run shows the full process without an account. It uses the same
 screens, with the data of a company that does not exist. A panel below the header
-tells you what to do next. The six steps are: add a tool, pick what to collect,
-save a credential, run, correct a failure, and upload.
+tells you what to do next. The eight steps are: add a tool, pick what to
+collect, save a credential, run, correct a failure, send the scripts, add the
+validators, and upload. One validator fails on purpose, to show what a finding
+looks like.
 
 | Key | What it does |
 |---|---|

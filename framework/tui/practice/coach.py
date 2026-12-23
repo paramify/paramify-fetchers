@@ -62,8 +62,16 @@ class Coach(Vertical):
                  self._run),
             Step("Fix a failure", self._failure_text,
                  lambda: not self._state.running and not self._state.bad, self._fix),
-            Step("Upload to Paramify", lambda: "It worked. On the Run tab (2), press enter on the ↑ Upload line. "
-                                               "It shows what goes where. Press y to send it.",
+            Step("Send the scripts", lambda: "It worked. An assessor also wants to see how evidence was collected, so each "
+                                             "script goes next to its evidence. On the Paramify tab (4), press s, then y.",
+                 lambda: self._paramify_has(lambda r: r["script"] == "in_sync"),
+                 lambda: self._on_paramify(ParamifyPage.action_sync_scripts)),
+            Step("Add the validators", lambda: "A validator is a rule, such as \"every account has MFA\". Paramify checks each "
+                                               "file as it arrives, so they go in first. Press v, then y.",
+                 lambda: self._paramify_has(lambda r: all(v["paired"] for v in r["validators"])),
+                 lambda: self._on_paramify(ParamifyPage.action_sync_validators)),
+            Step("Upload to Paramify", lambda: "Now the evidence. On the Paramify tab (4), press u. It shows what goes "
+                                               "where. Press y to send it.",
                  lambda: any(f.uploaded for f in self._state.folders), self._upload),
         ]
 
@@ -85,6 +93,10 @@ class Coach(Vertical):
         return self.screen.query_one(RunPage)
 
     @property
+    def _paramify(self) -> ParamifyPage:
+        return self.screen.query_one(ParamifyPage)
+
+    @property
     def _state(self) -> RunState:
         return self._run_page.state
 
@@ -103,15 +115,23 @@ class Coach(Vertical):
         step = self.step
         if step is None:
             title, keys = "That's the whole loop", "g set up mine · q leave"
-            text = ("Add a tool, save its credential, run, upload: yours works the same way. Press g to set up your own. "
-                    "The practice data is deleted.")
+            text = self._ending()
         else:
             title = f"{self.steps.index(step) + 1} of {len(self.steps)} · {step.title}"
             keys, text = "g do it for me · q leave", step.text()
         self.border_title, self.border_subtitle = title, keys
         self.query_one(Static).update(text)
 
+    def _paramify_has(self, what: Callable[[dict], bool]) -> bool:
+        rows = self._paramify.rows
+        return bool(rows) and all(what(r) for r in rows)
+
     # -- what to say ------------------------------------------------------------ #
+
+    def _ending(self) -> str:
+        found = ("\"1 failing\" is on purpose: an account has no MFA. That is a finding to fix in Okta, not a failed run. "
+                 if self._paramify.failing else "")
+        return f"{found}Yours works the same way. Press g to set it up; the practice data is deleted."
 
     def _credential_text(self) -> str:
         view = next((v for v in self._setup.views if v.entries), None)
@@ -155,9 +175,19 @@ class Coach(Vertical):
         self._setup.save_value(TOKEN, "practice-token-2", replace=True)
         self._go("tab-run", self._run_page.run_failed_again)
 
+    def _on_paramify(self, action: Callable[[ParamifyPage], None]) -> None:
+        """Go to the tab, and act once it has read the workspace."""
+        def when_read() -> None:
+            if self._paramify.rows:
+                action(self._paramify)
+            else:
+                self.set_timer(0.2, when_read)
+
+        self._go("tab-paramify", when_read)
+
     def _upload(self) -> None:
         newest = next(f for f in reversed(self._state.folders) if f.collected)
-        self._go("tab-paramify", lambda: self.screen.query_one(ParamifyPage).upload(newest.dir))
+        self._go("tab-paramify", lambda: self._paramify.upload(newest.dir))
 
 
 class PracticeScreen(WorkspaceScreen):

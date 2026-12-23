@@ -86,15 +86,19 @@ async def test_g_does_the_whole_loop(practising):
         await pilot.pause()
         coach, state = app.screen.query_one(Coach), lambda: app.screen_stack[1].query_one(RunPage).state
         for n, title in enumerate(["Add a tool", "Pick what to collect", "Save a credential", "Run", "Fix a failure",
-                                   "Upload to Paramify"], 1):
-            await _until(pilot, lambda t=f"{n} of 6 · {title}": coach.border_title == t and not state().running)
+                                   "Send the scripts", "Add the validators", "Upload to Paramify"], 1):
+            await _until(pilot, lambda t=f"{n} of 8 · {title}": coach.border_title == t and not state().running)
             if title == "Fix a failure":
                 assert len(state().bad) == 2 and "refused the token" in coach.step.text()
             await pilot.press("g")
-        await _until(pilot, lambda: app.screen is not app.screen_stack[1])
-        await pilot.press("y")
-        await _until(pilot, lambda: coach.finished)
-        assert api.paramify_status(app.root_path, app.manifest_path)["fetchers"][0]["ready"]
+            if n > 5:  # what is sent to Paramify is confirmed first
+                await _until(pilot, lambda: len(app.screen_stack) == 3)
+                await pilot.press("y")
+        await _until(pilot, lambda: coach.finished and "on purpose" in coach._ending())
+        row = api.paramify_status(app.root_path, app.manifest_path)["fetchers"][0]
+        assert row["ready"] and [v["paired"] for v in row["validators"]] == [True, True]
+        checks = api.latest_validator_results(api.list_artifacts(row["evidence_set"]["id"]))
+        assert (checks["practice_okta_collected"]["result"], checks["practice_okta_mfa"]["result"]) == ("PASS", "FAIL")
         await pilot.press("g")
         await pilot.pause()
     assert app.return_code == practice.SET_UP_MINE
@@ -172,6 +176,6 @@ def test_launch_goes_there_and_back(monkeypatch, asked, first):
 
 
 def test_the_real_process_starts_and_leaves(tmp_path):
-    code, seen, screen = _launch([sys.executable, "-m", "framework.tui.practice", str(REPO)], "1 of 6", tmp_path,
+    code, seen, screen = _launch([sys.executable, "-m", "framework.tui.practice", str(REPO)], "1 of 8", tmp_path,
                                  practice.clean_env(), (130, 38))
     assert seen and code == 0, screen[-2000:]

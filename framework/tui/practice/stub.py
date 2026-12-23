@@ -13,6 +13,7 @@ from pathlib import Path
 
 REFUSED = Path(__file__).resolve().parent.parent / "refused-token"
 PEOPLE = ("dana.whitfield", "marcus.oyelaran", "priya.raman", "aiko.tanaka", "elena.petrova")
+NO_MFA = "elena.petrova"  # so that one validator has something to find
 
 
 def refused(token: str) -> bool:
@@ -41,7 +42,8 @@ def main(about: dict) -> int:
     else:
         out.write_text(json.dumps({
             "metadata": {"source": "practice", "note": "Made-up data. Nothing was read from any real system."},
-            "results": [{"user": f"{p}@northwind.example", "status": "ACTIVE", "compliant": True} for p in PEOPLE],
+            "results": [{"user": f"{p}@northwind.example", "status": "ACTIVE", "mfa": p != NO_MFA}
+                        for p in PEOPLE],
         }, indent=2))
     print(f"saved {out.name}", flush=True)
     return 0

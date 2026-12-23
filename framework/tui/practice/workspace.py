@@ -5,6 +5,9 @@ from __future__ import annotations
 import shutil
 import sys
 from pathlib import Path
+from typing import List
+
+import yaml
 
 from framework import api
 from framework.paramify_auth import BASE_URL_ENV, UPLOAD_TOKEN_ENV
@@ -18,6 +21,23 @@ _ENV = f"""\
 {BASE_URL_ENV}={ADDRESS}
 OKTA_ORG_URL=https://northwind.okta.invalid
 """
+# Two made-up checks on every Okta evidence set: one passes, and one finds the account without MFA.
+_CHECKS = {
+    "practice_okta_collected": ("Okta Accounts Were Read", "completeness", "The fetcher read at least one account.",
+                                r'"user":', "NOT_EQUALS"),
+    "practice_okta_mfa": ("Every Okta Account Has MFA", "configuration", "No account is without MFA.",
+                          r'"mfa":\s*false', "EQUALS"),
+}
+
+
+def _add_checks(root: Path, sets: List[str]) -> None:
+    (root / "validators" / "okta").mkdir()
+    for key, (name, role, statement, regex, criteria) in _CHECKS.items():
+        (root / "validators" / "okta" / f"{key}.yaml").write_text(yaml.safe_dump({
+            "key": key, "name": name, "type": "AUTOMATED", "role": role, "statement": statement, "regex": regex,
+            "rules_summary": f"MATCH_COUNT {criteria} 0", "evidence_sets": sets,
+            "validation_rules": [{"regexOperation": {"type": "MATCH_COUNT"}, "criteria": criteria,
+                                  "value": {"type": "CUSTOM_TEXT", "customText": "0"}}]}, sort_keys=False))
 
 
 def build(root: Path, source: Path, pace: float = 0.8) -> Path:
@@ -33,7 +53,9 @@ def build(root: Path, source: Path, pace: float = 0.8) -> Path:
                     ignore=shutil.ignore_patterns("_cases", "__pycache__", "*.py"))
     (root / "fetchers" / "_practice").mkdir()
     stub = shutil.copy(STUB, root / "fetchers" / "_practice" / "stub.py")
-    for f in api.discover(source)["fetchers"].values():
+    fetchers = api.discover(source)["fetchers"].values()
+    _add_checks(root, sorted(f.evidence_set.reference_id for f in fetchers if f.category == "okta" and f.evidence_set))
+    for f in fetchers:
         here = root / f.path.resolve().relative_to(source.resolve())
         here.mkdir(parents=True)
         shutil.copy(f.path / "fetcher.yaml", here)

@@ -1098,8 +1098,18 @@ class ParamifyPage(ParamifyWriter, Views, Vertical):
                    "validators": self._handle_validators_event}[message.kind]
         handler(message.ev)
 
+    @property
+    def rows(self) -> list:
+        """The evidence fetchers as last read from Paramify."""
+        return (self._status or {}).get("fetchers") or []
+
+    @property
+    def failing(self) -> int:
+        """How many validators failed on the newest evidence, as far as that was read."""
+        return sum(failing_count(r, self._results.get(r["evidence_set"]["id"])) for r in self.rows)
+
     def _evidence_names(self) -> set:
-        return {r["name"] for r in (self._status or {}).get("fetchers") or []}
+        return {r["name"] for r in self.rows}
 
     def _base_url(self) -> str:
         """Where writes go, as a host name for messages."""
@@ -1337,7 +1347,7 @@ class ParamifyPage(ParamifyWriter, Views, Vertical):
         pair = [r for r in results if r.get("would_pair")]
         pair_sets = sum(len(r["would_pair"]) for r in pair)
         good = sum(1 for r in results if r.get("outcome") == "would_skip_exists" and not r.get("would_pair"))
-        rows = (self._status or {}).get("fetchers") or []
+        rows = self.rows
         missing = sum(1 for r in rows if r["evidence_set"].get("exists") is False)
         does = agree(missing, "doesn't", "don't")
         set_first = (f"{plural(missing, 'evidence set')} {does} exist yet: press s "
