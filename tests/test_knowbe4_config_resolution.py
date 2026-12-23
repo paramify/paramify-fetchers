@@ -47,17 +47,69 @@ KNOWBE4_ROOT = REPO_ROOT / "fetchers" / "knowbe4"
 # Stub curl: resolves https://<region>.api.knowbe4.com/v1/<endpoint>?...page=N to
 # $MOCK_DATA/<endpoint with / as _>_p<N>.json, and serves [] for anything absent
 # so pagination terminates the way the real API's empty last page does. Honors
-# $MOCK_FAIL to emulate curl -f's nonzero exit on a 4xx/5xx.
+# $MOCK_FAIL as a permanent HTTP 500, and $MOCK_TRANSIENT_429 as one 429 before
+# the canned page is served. Writes the body to curl's -o file and prints the
+# status for -w '%{http_code}'.
 _STUB_CURL = r"""#!/bin/bash
-[ -n "$MOCK_FAIL" ] && exit 22
 url=""
-for a in "$@"; do case "$a" in https://*) url="$a";; esac; done
+outfile=""
+want_code=0
+prev=""
+for a in "$@"; do
+  case "$prev" in
+    -o) outfile="$a" ;;
+  esac
+  case "$a" in
+    https://*) url="$a" ;;
+    -w) want_code=1 ;;
+  esac
+  prev="$a"
+done
+emit_file() {
+  local src="$1" code="$2"
+  if [ -n "$outfile" ]; then
+    cat "$src" > "$outfile"
+  else
+    cat "$src"
+  fi
+  if [ "$want_code" -eq 1 ]; then
+    printf '%s' "$code"
+  fi
+}
+emit_text() {
+  local body="$1" code="$2"
+  if [ -n "$outfile" ]; then
+    printf '%s' "$body" > "$outfile"
+  else
+    printf '%s' "$body"
+  fi
+  if [ "$want_code" -eq 1 ]; then
+    printf '%s' "$code"
+  fi
+}
+if [ -n "$MOCK_FAIL" ]; then
+  emit_text '[]' '500'
+  exit 0
+fi
 page=1
 [[ "$url" =~ page=([0-9]+) ]] && page="${BASH_REMATCH[1]}"
 ep="${url#*/v1/}"; ep="${ep%%\?*}"
+if [ -n "$MOCK_TRANSIENT_429" ]; then
+  counter="$MOCK_DATA/.transient_429"
+  seen=0
+  [ -f "$counter" ] && seen=$(cat "$counter")
+  if [ "$seen" -eq 0 ]; then
+    printf '%s' '1' > "$counter"
+    emit_text '[]' '429'
+    exit 0
+  fi
+fi
 f="$MOCK_DATA/$(echo "$ep" | tr '/' '_')_p${page}.json"
-[ -f "$f" ] && { cat "$f"; exit 0; }
-printf '%s' '[]'
+if [ -f "$f" ]; then
+  emit_file "$f" '200'
+else
+  emit_text '[]' '200'
+fi
 """
 
 # ---------------------------------------------------------------------------- #
@@ -207,7 +259,7 @@ def _write_tenant(data_dir: Path, tenant: dict) -> None:
 
 
 def run_fetcher(fetcher: str, tenant: dict, config: dict, tmp_path: Path,
-                fail_api: bool = False, timeout: int = 180):
+                fail_api: bool = False, transient_429: bool = False, timeout: int = 180):
     """Run one KnowBe4 fetcher against a canned tenant. Returns (exit, evidence, stderr).
 
     `evidence` is the parsed payload the fetcher wrote, or None if it wrote nothing.
@@ -233,10 +285,14 @@ def run_fetcher(fetcher: str, tenant: dict, config: dict, tmp_path: Path,
         "EVIDENCE_DIR": str(evidence_dir),
         "KNOWBE4_API_KEY": "test-key",
         "KNOWBE4_REGION": "us",
+        "KNOWBE4_MIN_INTERVAL_MS": "0",
+        "KNOWBE4_RETRY_BASE_SEC": "0",
         **config,
     }
     if fail_api:
         env["MOCK_FAIL"] = "1"
+    if transient_429:
+        env["MOCK_TRANSIENT_429"] = "1"
 
     proc = subprocess.run(
         ["bash", "fetcher.sh"],
@@ -444,6 +500,7 @@ def test_e_api_failure_exits_nonzero(fetcher, tmp_path):
     code, _, stderr = run_fetcher(fetcher, TENANT_MATCHING, config, tmp_path, fail_api=True)
     assert code != 0, "a failed API call must still fail the fetcher"
     assert "ERROR" in stderr
+    assert "HTTP 500" in stderr
 
 
 # ---------------------------------------------------------------------------- #
@@ -489,6 +546,18 @@ def test_f_scales_to_a_realistic_enrollment_count(tmp_path):
     assert len(ev["results"]["enrollments"]) == n
     assert ev["results"]["summary"]["training_module_summary"]["Mod 0"]["assigned"] == n // 20
     assert elapsed < 30, f"{n} enrollments took {elapsed:.0f}s — per-record rewrite is back?"
+
+
+def test_e_transient_429_is_retried_and_collection_completes(tmp_path):
+    """A single rate-limit response must not truncate the enrollment list."""
+    code, ev, stderr = run_fetcher(
+        "knowbe4_security_awareness_training", TENANT_MATCHING,
+        GOOD_CONFIG["knowbe4_security_awareness_training"], tmp_path,
+        transient_429=True,
+    )
+    assert code == 0, stderr
+    assert ev["results"]["summary"]["total_users"] == 2
+    assert len(ev["results"]["enrollments"]) == 2
 
 
 def test_f_empty_tenant_summary_is_an_object_not_null(tmp_path):

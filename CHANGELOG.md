@@ -165,6 +165,7 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **KnowBe4 security awareness 0.1.2, developer-specific training 0.1.2, high-risk training 0.1.2, and module-based summary 0.1.2 finish enrollment collection after a rate-limit response.** The four bash fetchers ran back to back with the API default of 100 rows per page and no retry, so the last one could hit HTTP 429 mid-pagination, keep a partial enrollment list, and fail. They now request 500 rows per page, leave 250 ms between calls (the API allows 4 per second), retry 429 and 5xx, and name the failed endpoint and status. Campaign lists are read with `exclude_percentages=true`, so a tenant with more than 10 campaigns is not truncated to the first 10.
 - **`keycloak_users_and_roles` 0.1.1: resolve inactivity for newly created accounts.** An enabled account
   created within the configured window cannot have been inactive for the full window. A successful read
   of a realm with no enabled accounts reports zero inactive accounts. Older accounts still require

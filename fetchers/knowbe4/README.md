@@ -138,5 +138,5 @@ curl -s -H "Authorization: Bearer $KNOWBE4_API_KEY" \
 
 - Use the lowercase region subdomain (`us`). Hostnames are case-insensitive, so `US` also resolves, but the lowercase form matches KnowBe4's own documentation and `examples/knowbe4_run.yaml`.
 - A comma separates names, and there is no escape for a name that itself contains a comma. Such a name will split into fragments that match nothing — which surfaces as `status: unresolved` naming the fragments, not as silently wrong numbers.
-- Fetchers paginate using `page=N` until an empty page is returned, and stop at a 1000-page cap. A response that is not a JSON array (an error body returned with HTTP 200) is recorded as a failure rather than treated as data, and fails the fetcher.
-- A failed API call still fails the fetcher (nonzero exit). Only config that does not resolve is reported as evidence instead.
+- Fetchers paginate using `page=N` and `per_page=500` until an empty page is returned, and stop at a 1000-page cap. Campaign lists are requested with `exclude_percentages=true`, because KnowBe4 otherwise returns at most 10 campaigns. A response that is not a JSON array (an error body returned with HTTP 200) is recorded as a failure rather than treated as data, and fails the fetcher.
+- The Reporting API allows 4 requests per second and a burst of 50 requests per minute. The bash fetchers space calls and retry HTTP 429 and 5xx responses. A call that still fails is recorded with its endpoint and status, and the fetcher exits nonzero. Only config that does not resolve is reported as evidence instead.
