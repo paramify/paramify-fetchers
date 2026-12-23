@@ -52,7 +52,7 @@ from packaging.requirements import Requirement
 from packaging.specifiers import SpecifierSet
 from packaging.utils import canonicalize_name
 
-from framework import envgen, patterns, upload_config, yaml_io
+from framework import envgen, patterns, tool_setup, upload_config, yaml_io
 from framework import samples as _samples
 from framework.clock import utc_now
 from framework.code_stamp import CodeStamp
@@ -4581,6 +4581,86 @@ def shared_config_state(
         "conflict": len(runtime) > 1,
         "missing": missing,
     }
+
+
+# --------------------------------------------------------------------------- #
+# The manifest by tool — what the TUI's Set up tab shows and edits (tool_setup)
+# --------------------------------------------------------------------------- #
+
+def bucket_errors(errors: Iterable[str], manifest: dict) -> Dict[str, List[str]]:
+    """validate()'s messages by entry key. It uses two prefixes: "<entry key>: ..." / "<entry key> ..." for a
+    known fetcher and "entry[<i>] ..." for an unknown one; anything else is under ""."""
+    keys = [k for k, _ in _keyed_entries(manifest)]
+    out: Dict[str, List[str]] = {}
+    for msg in errors:
+        m = re.match(r"entry\[(\d+)\]", msg)
+        if m and int(m.group(1)) < len(keys):
+            key = keys[int(m.group(1))]
+        else:
+            key = next((k for k in keys if msg.startswith((f"{k}:", f"{k} "))), "")
+        out.setdefault(key, []).append(msg)
+    return out
+
+
+def tool_views(manifest: dict, root: Path, categories: Optional[List[dict]] = None,
+               found: Optional[Mapping[str, Any]] = None) -> dict:
+    """The manifest by tool: {"tools": [tool_setup.ToolView], "problems": [...], "upload_needs": [...]}.
+
+    One view per tool with an entry, in catalog order. `problems` is what validate() says about no known
+    tool (an unknown fetcher, a bad run setting). `upload_needs` names the variables only an upload reads
+    that have no value. `categories` (catalog()["categories"]) and `found` (discover()) save a scan.
+    """
+    found = found or discover(root)
+    categories = categories if categories is not None else catalog(root)["categories"]
+    refresh_env(root)  # a ${env:} reference reads .env, as the run does
+    errors = bucket_errors(validate(manifest, root, **found), manifest)
+    keyed = _keyed_entries(manifest)
+    config = effective_config(manifest, [k for k, _ in keyed], root, **found)
+    variables = generate_env(root, manifest, found=found)["variables"]
+    has_value = [v["name"] for v in variables if v["set"]]
+    uses = {e.get("use") for _, e in keyed}
+    tools = [tool_setup.view(manifest, c, has_value, config, errors) for c in categories
+             if any(f["name"] in uses for f in c["fetchers"])]
+    known = {e.key for t in tools for e in t.entries}
+    return {
+        "tools": tools,
+        "problems": [m for k, msgs in errors.items() if k not in known for m in msgs],
+        "upload_needs": [v["name"] for v in variables if v["required"] and not v["set"] and not v["fetchers"]],
+    }
+
+
+def _tool_of(root: Path, category: str, categories: Optional[List[dict]]) -> Dict[str, dict]:
+    """A tool's fetchers by name, as catalog() describes them (`categories` saves a scan)."""
+    block = next((c for c in categories or catalog(root)["categories"] if c["name"] == category), None)
+    if block is None:
+        raise KeyError(category)
+    return {f["name"]: f for f in block["fetchers"]}
+
+
+def add_fetchers(m: dict, names: Iterable[str], root: Path, categories: Optional[List[dict]] = None,
+                 found: Optional[Mapping[str, Any]] = None) -> List[str]:
+    """Add fetchers (and any comparator's inputs), each set up like the rest of its tool: the same
+    credential variables and the shared targets. Returns the names added."""
+    fetchers = (found or discover(root))["fetchers"]
+    added: List[str] = []
+    for name in names:
+        added += add_entry(m, name, fetchers)
+    categories = categories or catalog(root)["categories"]
+    for category in {fetchers[n].category or "_uncategorized" for n in added}:
+        tool_setup.wire(m, added, _tool_of(root, category, categories))
+    return added
+
+
+def set_shared_targets(m: dict, category: str, targets: List[dict], root: Path,
+                       categories: Optional[List[dict]] = None) -> List[str]:
+    """Give `targets` to each of the tool's entries that has no targets of its own. Returns the keys changed."""
+    return tool_setup.set_shared_targets(m, targets, _tool_of(root, category, categories))
+
+
+def use_shared_targets(m: dict, entry_key: str, category: str, root: Path,
+                       categories: Optional[List[dict]] = None) -> None:
+    """Replace the entry's own targets with its tool's shared ones."""
+    tool_setup.use_shared_targets(m, entry_key, _tool_of(root, category, categories))
 
 
 def env_file(root: Path) -> Path:
