@@ -40,7 +40,7 @@ python tools/gen_ksi_mapping.py
 
 *Controls:* `cm-2`, `si-3`
 
-*10 fetchers:* [`aws_organizations_scp`](../fetchers/aws/organizations_scp), [`azure_aks_workload_security`](../fetchers/azure/aks_workload_security), [`azure_app_service_configuration`](../fetchers/azure/app_service_configuration), [`azure_network_security_groups`](../fetchers/azure/network_security_groups), [`azure_rbac_custom_roles`](../fetchers/azure/rbac_custom_roles), [`azure_rbac_role_assignments`](../fetchers/azure/rbac_role_assignments), [`azure_resource_locks`](../fetchers/azure/resource_locks), [`azure_sql_managed_instance_configuration`](../fetchers/azure/sql_managed_instance_configuration), [`azure_vnet_egress_routing`](../fetchers/azure/vnet_egress_routing), [`k8s_kubectl_security`](../fetchers/k8s/kubectl_security)
+*11 fetchers:* [`aws_organizations_scp`](../fetchers/aws/organizations_scp), [`azure_aks_workload_security`](../fetchers/azure/aks_workload_security), [`azure_app_service_configuration`](../fetchers/azure/app_service_configuration), [`azure_network_security_groups`](../fetchers/azure/network_security_groups), [`azure_rbac_custom_roles`](../fetchers/azure/rbac_custom_roles), [`azure_rbac_role_assignments`](../fetchers/azure/rbac_role_assignments), [`azure_resource_locks`](../fetchers/azure/resource_locks), [`azure_sql_managed_instance_configuration`](../fetchers/azure/sql_managed_instance_configuration), [`azure_vnet_egress_routing`](../fetchers/azure/vnet_egress_routing), [`k8s_admission_policies`](../fetchers/k8s/admission_policies), [`k8s_kubectl_security`](../fetchers/k8s/kubectl_security)
 
 #### `KSI-CNA-EIS` — Enforcing Intended State *(optional at Low)*
 
@@ -370,7 +370,7 @@ python tools/gen_ksi_mapping.py
 
 *Controls:* `ac-20`, `ra-3.1`, `sa-9`, `sa-10`, `sa-11`, `sa-15.3`, `sa-22`, `si-7.1`, `sr-5`, `sr-6`, `ca-7.4`, `sc-18`
 
-*7 fetchers:* `fedramp_marketplace_service_filter`, `fedramp_marketplace_vendor_certification_status`, `fedramp_marketplace_workspace_vendor_certification_status`, [`github_actions_security`](../fetchers/github/actions_security), [`github_release_integrity`](../fetchers/github/release_integrity), [`gitlab_build_provenance`](../fetchers/gitlab/build_provenance), [`oci_dependency_vulnerabilities`](../fetchers/oci/dependency_vulnerabilities)
+*8 fetchers:* `fedramp_marketplace_service_filter`, `fedramp_marketplace_vendor_certification_status`, `fedramp_marketplace_workspace_vendor_certification_status`, [`github_actions_security`](../fetchers/github/actions_security), [`github_release_integrity`](../fetchers/github/release_integrity), [`gitlab_build_provenance`](../fetchers/gitlab/build_provenance), [`k8s_admission_policies`](../fetchers/k8s/admission_policies), [`oci_dependency_vulnerabilities`](../fetchers/oci/dependency_vulnerabilities)
 
 #### `KSI-SCR-MON` — Monitoring Supply Chain Risk
 
@@ -418,7 +418,7 @@ python tools/gen_ksi_mapping.py
 
 ## By fetcher
 
-385 of 422 fetchers carry a mapping.
+386 of 423 fetchers carry a mapping.
 
 ### alertmanager  (1)
 
@@ -796,10 +796,11 @@ python tools/gen_ksi_mapping.py
 | [`jira_remediation_items`](../fetchers/jira/remediation_items) | `KSI-RPL-TRC` |
 | [`jira_site_inventory`](../fetchers/jira/site_inventory) | `KSI-CMT-LMC`, `KSI-INR-RPI` |
 
-### k8s  (3)
+### k8s  (4)
 
 | Fetcher | Indicators |
 |---|---|
+| [`k8s_admission_policies`](../fetchers/k8s/admission_policies) | `KSI-CNA-DFP`, `KSI-SCR-MIT` |
 | [`k8s_eks_microservice_segmentation`](../fetchers/k8s/eks_microservice_segmentation) | `KSI-CNA-MAT`, `KSI-CNA-ULN` |
 | [`k8s_eks_pod_inventory`](../fetchers/k8s/eks_pod_inventory) | `KSI-PIY-GIV` |
 | [`k8s_kubectl_security`](../fetchers/k8s/kubectl_security) | `KSI-CNA-DFP`, `KSI-CNA-MAT`, `KSI-CNA-ULN` |
