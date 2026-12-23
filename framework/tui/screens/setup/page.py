@@ -49,7 +49,7 @@ from framework.tui.screens.setup.browse import BrowseModal, Found
 from framework.tui.screens.setup.checking import ToolCheck
 from framework.tui.screens.setup.editing import ManifestEditing
 from framework.tui.screens.setup.upload_settings import UploadSettings
-from framework.tui.words import agree, plural
+from framework.tui.words import a_or_an, agree, plural
 
 ADD, BROWSE, UPLOAD = "add", "browse", "upload"  # the lines on the left that are not tools
 
@@ -589,7 +589,7 @@ class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, ToolCheck, Ho
 
         what = R.noun(fields)
         where = "Only for this fetcher." if ev is not None else f"For every {view.title} fetcher."
-        self.app.push_screen(FormModal(f"{'Change this' if index is not None else 'Add a'} {what}",
+        self.app.push_screen(FormModal(f"{'Change this' if index is not None else f'Add {a_or_an(what)}'} {what}",
                                        {"values": needed, "credentials": asks, "optional": extra}, subtitle=where), done)
 
     @staticmethod

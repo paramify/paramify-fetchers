@@ -1,46 +1,55 @@
-"""Tokyo Night palette — the single source of color for the TUI.
+"""The colors of the TUI, and the Textual theme made from them.
 
-Matches the Go evidence-tui-prototype's palette (and Textual's built-in
-`tokyo-night` theme, which re-skins all the $variable-based CSS). These hex
-constants are for the Rich Text styles built in Python (DataTable cells, detail
-panes, etc.) which don't resolve Textual CSS $variables. Use the semantic roles
-(OK/WARN/FAIL/ACCENT/INFO/MUTED) in screen code so intent stays readable.
+Plain text is white, secondary text is a neutral gray, headings are bold. One accent marks what can be acted on
+and where the cursor is. Green, yellow and red are only for state. Nothing else has a color, so what has one stands out.
 
-Status cells in tables should go through pill()/status_pill() rather than
-hand-picked colors, so every screen renders the same pass/warn/fail language.
+The hex constants are for the Rich Text styles built in Python (table cells, detail panes), which don't resolve
+Textual's CSS $variables; THEME gives the CSS the same values. Use the semantic roles in screen code.
+
+Some terminals map text to the nearest of their own 16 colors. The grays are neutral, and the secondary one is as light
+as a terminal's own "bright black", so they stay gray there. A tinted or lighter gray can turn cyan.
+
+Status cells in tables should go through pill()/status_pill() rather than hand-picked colors, so every screen renders
+the same pass/warn/fail language.
 """
 
 from rich.style import Style
 from rich.text import Text
+from textual.theme import Theme
 
 # raw palette
-BG = "#1A1B26"
-FG = "#C0CAF5"
-SUBTLE = "#565F89"
+BG = "#16181D"
+SURFACE = "#1E2128"
+PANEL = "#2F343E"
+FG = "#D8DADF"
+GRAY = "#92969E"
+DIM_GRAY = "#7B7F88"
 BLUE = "#7AA2F7"
-PURPLE = "#BB9AF7"
-CYAN = "#7DCFFF"
-GREEN = "#9ECE6A"
-YELLOW = "#E0AF68"
-RED = "#F7768E"
-ORANGE = "#FF9E64"
-SLATE = "#9AA5CE"
+GREEN = "#8FCB8B"
+YELLOW = "#E2B45F"
+RED = "#F0808A"
+ORANGE = "#F0A070"
 
 # semantic roles
-ACCENT = PURPLE    # keys, cursors, primary accents
-INFO = CYAN       # identifiers, breadcrumb
-MUTED = SUBTLE    # dim / secondary text
-MUTED_LIGHT = SLATE  # secondary text that must still be readable, on a highlighted row too
+ACCENT = BLUE      # what can be acted on, and the cursor
+INFO = ACCENT      # what is new: a record a sync will create
+HEADING = f"bold {FG}"
+MUTED = DIM_GRAY   # what can be skipped: the words beside a key, a placeholder
+MUTED_LIGHT = GRAY  # secondary text that must still be readable, on a highlighted row too
 OK = GREEN
 WARN = YELLOW
 FAIL = RED
 
-# Pill pairs: readable text on a muted swatch of the same hue. These are the
-# text-*/*-muted values Textual derives for tokyo-night, frozen here for the
-# same reason as the raw palette above (Rich can't resolve $variables).
-OK_TEXT, OK_MUTED = "#BEDE9C", "#41503A"
-WARN_TEXT, WARN_MUTED = "#EACA9B", "#554739"
-FAIL_TEXT, FAIL_MUTED = "#F9A4B4", "#5C3645"
+THEME = Theme(
+    name="paramify", dark=True, primary=ACCENT, secondary=ACCENT, accent=ACCENT, foreground=FG, background=BG,
+    surface=SURFACE, panel=PANEL, success=OK, warning=WARN, error=FAIL,
+    variables={"text": FG, "text-muted": MUTED_LIGHT, "text-disabled": MUTED, "foreground-muted": MUTED_LIGHT},
+)
+
+# Pill pairs: readable text on a muted swatch of the same hue.
+OK_TEXT, OK_MUTED = "#B9E0B6", "#2E4230"
+WARN_TEXT, WARN_MUTED = "#EFD09A", "#4A3E27"
+FAIL_TEXT, FAIL_MUTED = "#F7B0B7", "#4F2D33"
 
 _TONES = {
     "ok": (OK_TEXT, OK_MUTED),

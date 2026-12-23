@@ -62,7 +62,7 @@ def file_rows(run: dict, categories: List[dict]) -> List[Row]:
         title = (c.get("display_name") or label(c["name"])) if c else "Other files"
         note = Text(target_text(f["target"]) if isinstance(f["target"], dict) else "", style=palette.MUTED_LIGHT)
         if f["kind"] == "issue_report":
-            note = Text("scan report  ", style=palette.INFO).append_text(note)
+            note = Text("scan report  ", style=palette.MUTED_LIGHT).append_text(note)
         if f["exit_code"]:
             note = Text("failed part way  ", style=palette.FAIL).append_text(note)
         mark = Text("✗ ", style=palette.FAIL) if f["exit_code"] else None

@@ -76,7 +76,7 @@ class ResultCard(AskClaude, ModalScreen[Optional[str]]):
         r, out = self.result, Text()
 
         def part(title: str, text: str, style: str = "") -> None:
-            out.append(f"\n{title}\n", style=f"bold {palette.INFO}")
+            out.append(f"\n{title}\n", style=palette.HEADING)
             out.append(f"{text}\n", style=style)
 
         d = r.why

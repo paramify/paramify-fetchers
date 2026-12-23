@@ -19,7 +19,7 @@ SAMPLE_LINES = 60  # enough to see the shape of the evidence
 
 
 def _heading(out: Text, text: str, note: str = "") -> None:
-    out.append(f"\n\n{text}", style=f"bold {palette.INFO}")
+    out.append(f"\n\n{text}", style=palette.HEADING)
     if note:
         out.append(f"   {note}", style=palette.MUTED_LIGHT)
 

@@ -42,6 +42,7 @@ from textual.widgets import Input, Label, Select, Switch, TextArea
 
 from framework import patterns
 from framework.secret_resolver import env_var_name
+from framework.tui import palette
 
 # Select.BLANK was renamed Select.NULL; 8.0 only knows the old name.
 _NULL = getattr(Select, "NULL", getattr(Select, "BLANK", None))
@@ -94,7 +95,7 @@ class FieldRow(Vertical):
         spec = self.spec
         kind = spec.get("kind", "text")
         head = spec.get("label") or spec["key"]
-        req = " [b red]*[/]" if spec.get("required") else ""
+        req = f" [{palette.FAIL}]*[/]" if spec.get("required") else ""
         help_text = spec.get("help") or ""
 
         yield Label(f"{head}{req}", classes="field-label")

@@ -52,7 +52,7 @@ class UpdateNotice(Static):
             return None
         short = wording == "short"
         out = Text(no_wrap=True, overflow="ellipsis")
-        out.append("↑ ", style=f"{palette.ACCENT} bold")
+        out.append("↑ ", style=palette.HEADING)
         out.append("update" if short else self._waiting, style=palette.MUTED)
         out.append(f" · {UPDATE_KEY}" if short else f" · press {UPDATE_KEY}", style=palette.MUTED)
         return out
@@ -149,7 +149,7 @@ class HintFooter(Static):
         for i, (key, desc) in enumerate(self._hints):
             if i:
                 text.append(gap)
-            text.append(key, style=f"{palette.ACCENT} bold")
+            text.append(key, style=palette.HEADING)
             text.append(" ")
             text.append(desc, style=palette.MUTED)
         self.update(text)

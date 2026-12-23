@@ -228,7 +228,7 @@ class ValidatorModal(AskClaude, ModalScreen[bool]):
         self.leave_claude()
 
     def _section(self, name: str) -> Text:
-        return Text(f"\n{name}", style=f"bold {palette.INFO}")
+        return Text(f"\n{name}", style=palette.HEADING)
 
     def _groups(self, regex: str | None = None) -> list:
         return re.findall(r"\(\?<([A-Za-z_][A-Za-z0-9_]*)>", regex if regex is not None else self.v.regex or "")
@@ -483,7 +483,7 @@ class ValidatorModal(AskClaude, ModalScreen[bool]):
             return [Text("\nNo regex proposed. If the evidence really shows the control isn't met, "
                          "fix the system, not the validator.", style=palette.MUTED)]
         test = self.proposal["test"]
-        head = Text("\nproposed regex  ", style=f"bold {palette.INFO}")
+        head = Text("\nproposed regex  ", style=palette.HEADING)
         if test.get("state") != "ok":
             head.append(NO_NODE if test.get("state") == "no_node" else f"Couldn't test it: {test.get('error')}",
                         style=palette.WARN)

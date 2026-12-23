@@ -119,7 +119,7 @@ class BrowseModal(ModalScreen[Optional[Found]]):
                 text = Text(no_wrap=True, overflow="ellipsis").append_text(tick(f["name"] in have))
                 text.append(fetcher_label(f["name"], c["name"]))
                 if kinds.kind_of(f) != kinds.EVIDENCE:
-                    text.append(f"  {kinds.noun(kinds.kind_of(f))}", style=palette.INFO)
+                    text.append(f"  {kinds.noun(kinds.kind_of(f))}", style=palette.MUTED_LIGHT)
                 text.append_text(palette.fetcher_tags(f))
                 rows.append(Row(f["name"], text))
         self._list.show(rows or [Row("info", Text("No fetcher matches"))], keep=keep)

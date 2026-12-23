@@ -37,7 +37,7 @@ from framework.tui.components.rows import (
     value_text,
 )
 from framework.tui.render import destination_cell
-from framework.tui.words import agree, frequency, plural
+from framework.tui.words import a_or_an, agree, frequency, plural
 
 _ASSESSMENT = (ASSESSMENT_ID_FIELD, ASSESSMENT_NAME_FIELD, CLOSE_CYCLE_FIELD)
 
@@ -53,7 +53,7 @@ def credential_row(c: Credential) -> Row:
     """Where a credential's value is; never the value."""
     where = {"shell": f"Set in your shell as {c.env}", ".env": f"Saved to .env as {c.env}"}.get(c.source or "")
     if where:
-        note = Text(where, style=palette.OK)
+        note = Text(where, style=palette.MUTED_LIGHT)  # the dot says it is fine
     elif c.required:
         note = Text("Needed: enter to paste it", style=palette.WARN)
     else:
@@ -129,7 +129,7 @@ def _fetcher_row(f: Mapping[str, Any], category: str, entry: Optional[EntryView]
     if entry is not None and "#" in entry.key:
         text.append(f"  #{entry.key.split('#')[1]}", style=palette.MUTED_LIGHT)
     if kinds.kind_of(f) != kinds.EVIDENCE:
-        text.append(f"  {kinds.noun(kinds.kind_of(f))}", style=palette.INFO)
+        text.append(f"  {kinds.noun(kinds.kind_of(f))}", style=palette.MUTED_LIGHT)
     text.append_text(palette.fetcher_tags(f))
     if entry is not None and entry.needs:
         text.append(f"  needs {', '.join(entry.needs)}", style=palette.WARN)
@@ -166,7 +166,7 @@ def tool_rows(category: Mapping[str, Any], view: Optional[ToolView], platform_co
                                                     Text("Needed: enter to add it", style=palette.WARN),
                                                     mark=dot(False))))
             else:
-                rows.append(action("target:add", f"+ Add {'another' if view.targets else 'a'} {what}",
+                rows.append(action("target:add", f"+ Add {'another' if view.targets else a_or_an(what)} {what}",
                                    "Each one is read separately, and gets its own evidence file."))
         if view.settings:
             rows.append(heading("Settings", f"for every {title} fetcher"))
@@ -211,7 +211,7 @@ def fetcher_rows(d: Mapping[str, Any], entry: Mapping[str, Any], ev: EntryView, 
                             "enter to change it for this fetcher only" if ev.follows else "enter to change it, x to remove it"))
         if not targets:
             rows.append(Row("info", cells("Nothing set", "Uses your default login." if not ev.needs else "")))
-        rows.append(action("target:add", f"+ Add {'another' if targets else 'a'} {noun(d['target_schema'])}, only here"))
+        rows.append(action("target:add", f"+ Add {'another' if targets else a_or_an(noun(d['target_schema']))} {noun(d['target_schema'])}, only here"))
         if not ev.follows and view.targets:
             rows.append(action("follow", f"Use {view.title}'s values again"))
     kind = kinds.kind_of(d)
@@ -272,7 +272,7 @@ def upload_rows(run: Mapping[str, Any], stack: str, token: Optional[str], upload
     return [
         heading("Paramify"),
         Row(f"cred:{upload_env}", cells("API token", Text(where or "Needed to upload: enter to paste it",
-                                                          style=palette.OK if where else palette.WARN),
+                                                          style=palette.MUTED_LIGHT if where else palette.WARN),
                                          mark=dot(bool(where))),
             "Create it in Paramify under Settings. Collecting evidence works without it."),
         Row("stack", cells("Stack", stack if stack != "—" else "Not chosen"), "The Paramify stack evidence goes to."),

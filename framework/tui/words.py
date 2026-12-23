@@ -10,7 +10,7 @@ from urllib.parse import urlparse
 from framework.contract import FREQUENCY_WORDS, SCHEDULE_FREQUENCIES
 from framework.update_view import plural
 
-__all__ = ["ago", "agree", "frequency", "host", "plural", "schedule", "FREQUENCY_CHOICES"]
+__all__ = ["a_or_an", "ago", "agree", "frequency", "host", "plural", "schedule", "FREQUENCY_CHOICES"]
 
 #: (value, words) for a select, shortest first. NOT_SET is left out: a schedule always has a cadence.
 FREQUENCY_CHOICES = [(v, FREQUENCY_WORDS[v]) for v in SCHEDULE_FREQUENCIES]
@@ -32,6 +32,11 @@ def schedule(block: Optional[dict]) -> str:
 def agree(n: int, one: str, many: str) -> str:
     """The wording that agrees with a count: agree(1, "is", "are") -> "is"."""
     return one if n == 1 else many
+
+
+def a_or_an(noun: str) -> str:
+    """The article for a target's name: "an organization", "a URL"."""
+    return "an" if noun[:1].lower() in tuple("aeio") else "a"
 
 
 def host(url: Optional[str], default: str = "Paramify") -> str:

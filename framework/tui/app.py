@@ -19,6 +19,7 @@ from textual.binding import Binding
 from textual.screen import ModalScreen
 
 from framework import api
+from framework.tui import palette
 from framework.tui.components.chrome import UPDATE_KEY, UpdateNotice
 from framework.tui.modals import PickerModal
 from framework.tui.screens.update import UpdateScreen
@@ -72,7 +73,8 @@ class FetcherApp(App):
         self._opening_update = False
 
     def on_mount(self) -> None:
-        self.theme = "tokyo-night"
+        self.register_theme(palette.THEME)
+        self.theme = palette.THEME.name
         self._discover()
         if self._initial_manifest:
             self.enter_workspace(self._initial_manifest)

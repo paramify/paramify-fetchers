@@ -32,7 +32,7 @@ def render_answer(text: str) -> Text:
     pos = 0
     for m in _CODE.finditer(text):
         out.append(text[pos:m.start()])
-        out.append(m.group(1), style=f"bold {palette.INFO}")
+        out.append(m.group(1), style=palette.HEADING)
         pos = m.end()
     out.append(text[pos:])
     for m in _LABEL.finditer(out.plain):
@@ -175,7 +175,7 @@ class AskClaude:
     def _show_claude(self, *lines: RenderableType, scroll: bool = True) -> None:
         panel = self.query_one(self.CLAUDE_PANEL, Static)
         panel.add_class("shown")
-        panel.update(Group(Text("ask claude", style=f"bold {palette.INFO}"), *lines))
+        panel.update(Group(Text("ask claude", style=palette.HEADING), *lines))
         self.claude_changed()
         if scroll and self.CLAUDE_SCROLL:
             self.call_after_refresh(self.query_one(self.CLAUDE_SCROLL).scroll_to_widget, panel, animate=False, top=True)

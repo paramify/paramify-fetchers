@@ -1,7 +1,7 @@
 """Welcome / manifest-selector screen — the app's front door.
 
 Lists the available run manifests and lets you pick one to drive the rest of
-the session (view / edit / run). Tokyo Night palette + PARAMIFY logo under a
+the session (view / edit / run). PARAMIFY logo under a
 sweeping color-gradient sheen, with an animated verification readout of the
 startup checks (repo root, catalog, manifests, uploader): each line types on,
 spins, then settles to its answer — the results themselves come from the
@@ -63,8 +63,8 @@ _MIN_SPIN = 0.9   # a line spins at least this long, even though results are in
 _COLLAPSE_AFTER = 0.8  # pause on the settled readout before collapsing to one line
 _DOTS_TO = 24     # leaders pad the label out to this column
 _SPINNER = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
-_DOTS = "#3B4261"      # leader dots, dimmer than SUBTLE
-_SPIN_FG = "#9AA5CE"   # spinner glyph
+_DOTS = palette.PANEL  # leader dots, dimmer than MUTED
+_SPIN_FG = palette.MUTED_LIGHT  # spinner glyph
 
 # Sample manifests for the standalone demo — same shape as api.list_manifests().
 MOCK_MANIFESTS: List[dict] = [
@@ -99,7 +99,7 @@ class ManifestTable(DataTable):
 
 class WelcomeScreen(Screen):
     CSS = """
-    WelcomeScreen { background: #1A1B26; align: center middle; }
+    WelcomeScreen { background: $background; align: center middle; }
 
     #welcome-root { width: 86; height: auto; }
 
@@ -113,23 +113,23 @@ class WelcomeScreen(Screen):
     #welcome-panel {
         width: 86;
         height: auto;
-        border: round #565F89;
-        border-title-color: #565F89;
+        border: round $foreground 25%;
+        border-title-color: $text-muted;
         padding: 0 1;
-        background: #1A1B26;
+        background: $background;
     }
 
     #welcome-manifests {
         height: auto;
         max-height: 12;
-        background: #1A1B26;
-        color: #C0CAF5;
+        background: $background;
+        color: $text;
         margin-top: 1;
     }
-    #welcome-manifests > .datatable--header { color: #565F89; background: #1A1B26; text-style: none; }
-    #welcome-manifests > .datatable--cursor { background: #283457; text-style: bold; }
+    #welcome-manifests > .datatable--header { color: $text-muted; background: $background; text-style: none; }
+    #welcome-manifests > .datatable--cursor { background: $primary 25%; text-style: bold; }
 
-    #welcome-hints { width: auto; color: #565F89; padding-top: 1; }
+    #welcome-hints { width: auto; color: $text-muted; padding-top: 1; }
     """
 
     BINDINGS = [
@@ -258,7 +258,7 @@ class WelcomeScreen(Screen):
 
     def _render_checks(self, t: float) -> Text:
         text = Text()
-        text.append("verifying your workspace", style=f"{palette.SUBTLE} italic")
+        text.append("verifying your workspace", style=f"{palette.MUTED} italic")
         text.append("\n")
         for i, label in enumerate(_CHECKS):
             start = _REVEAL0 + _STAGGER * i
@@ -266,7 +266,7 @@ class WelcomeScreen(Screen):
                 break
             text.append("\n  ")
             shown = int((t - start) * _TYPE_CPS)
-            text.append(label[:shown], style=palette.SUBTLE)
+            text.append(label[:shown], style=palette.MUTED)
             if shown < len(label):
                 continue
             text.append(" " + "·" * (_DOTS_TO - len(label)) + " ", style=_DOTS)
@@ -287,28 +287,28 @@ class WelcomeScreen(Screen):
     @staticmethod
     def _status_cell(m: dict) -> Text:
         if not m.get("readable", True):
-            return Text("✗ unreadable", style="#F7768E")
+            return Text("✗ unreadable", style=palette.FAIL)
         issues = m.get("issues")
         if issues is None:
-            return Text("· unknown", style="#565F89")
+            return Text("· unknown", style=palette.MUTED_LIGHT)
         if issues:
-            return Text(f"⚠ {issues} issue{'' if issues == 1 else 's'}", style="#E0AF68")
-        return Text("✓ runnable", style="#9ECE6A")
+            return Text(f"⚠ {issues} issue{'' if issues == 1 else 's'}", style=palette.WARN)
+        return Text("✓ runnable", style=palette.OK)
 
     @staticmethod
     def _last_run_cell(m: dict) -> Text:
         if not m.get("last_run"):
-            return Text("— never run", style="#565F89")
+            return Text("— never run", style=palette.MUTED_LIGHT)
         result = m.get("last_result") or ""
-        style = "#F7768E" if result.startswith("0/") else "#9ECE6A"
-        t = Text(f"{ago(m['last_run'])}  ", style="#565F89")
+        style = palette.FAIL if result.startswith("0/") else palette.OK
+        t = Text(f"{ago(m['last_run'])}  ", style=palette.MUTED_LIGHT)
         t.append(result, style=style)
         return t
 
     def _tagline(self) -> Text:
         t = Text()
-        t.append("fetchers", style="#BB9AF7 bold")
-        t.append(" — collect compliance evidence from your stack", style="#565F89")
+        t.append("fetchers", style=palette.HEADING)
+        t.append(" — collect compliance evidence from your stack", style=palette.MUTED_LIGHT)
         return t
 
     def _panel_title(self) -> str:
@@ -326,9 +326,9 @@ class WelcomeScreen(Screen):
         for i, (key, desc) in enumerate(parts):
             if i:
                 t.append("    ")
-            t.append(key, style="#BB9AF7 bold")
+            t.append(key, style=palette.HEADING)
             t.append(" ")
-            t.append(desc, style="#565F89")
+            t.append(desc, style=palette.MUTED_LIGHT)
         return t
 
     # -- actions (mock: notify only) ------------------------------------- #
@@ -470,8 +470,8 @@ class WelcomeScreen(Screen):
         dt.clear()
         for m in self._manifests:
             dt.add_row(
-                Text(m["name"], style="#7DCFFF"),
-                Text(str(m["fetcher_count"]), style="#BB9AF7", justify="right"),
+                Text(m["name"], style=palette.FG),
+                Text(str(m["fetcher_count"]), style=palette.MUTED_LIGHT, justify="right"),
                 self._status_cell(m),
                 self._last_run_cell(m),
                 key=m["path"],

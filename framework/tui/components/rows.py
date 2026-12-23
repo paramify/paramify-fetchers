@@ -37,7 +37,7 @@ def cells(first: str, second: "Text | str" = "", style: str = "", mark: Optional
 
 def heading(text: str, note: str = "") -> Row:
     out = Text(no_wrap=True, overflow="ellipsis")
-    out.append(text, style=f"bold {palette.INFO}")
+    out.append(text, style=palette.HEADING)
     if note:
         out.append(f"   {note}", style=palette.MUTED_LIGHT)
     return Row(f"h:{text}", out, heading=True)

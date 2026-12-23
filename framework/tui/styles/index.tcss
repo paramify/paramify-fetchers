@@ -1,4 +1,4 @@
-/* TUI styles. Layout + chrome; colors come from the tokyo-night theme. */
+/* TUI styles. Layout + chrome; colors come from palette.THEME. */
 
 /* ---- global widget language (Posting-style) ----
    Thin $primary-tinted scrollbars; dense one-row inputs and buttons whose
@@ -19,13 +19,14 @@ Input {
     height: 1;
     border: none;
     padding: 0 1;
-    background: $surface;
+    background: $panel 60%;
 }
+Input > .input--placeholder { color: $text-muted; }
 Input:focus {
     border: none;
     border-left: wide $primary;
     padding-left: 0;
-    background: $surface;
+    background: $panel;
 }
 
 /* Flatten Button's tall top/bottom borders in every state (base, hover,
@@ -42,8 +43,9 @@ Button {
     background: $panel;
 }
 Button.-primary {
-    background: $primary-muted;
-    color: $text-primary;
+    background: $primary;
+    color: $background;
+    text-style: bold;
 }
 Button.-primary:hover {
     background: $primary-darken-2;
@@ -85,7 +87,7 @@ RichLog:focus {
     padding: 0 1;
 }
 #app-header-left { width: auto; }
-#app-header-crumb { width: 1fr; min-width: 6; height: 1; text-wrap: nowrap; text-overflow: ellipsis; text-align: center; color: #7DCFFF; }
+#app-header-crumb { width: 1fr; min-width: 6; height: 1; text-wrap: nowrap; text-overflow: ellipsis; text-align: center; color: $text-muted; }
 #app-header-clock { width: auto; color: $text-muted; }
 
 #app-footer {
@@ -236,7 +238,7 @@ ModalScreen {
     max-height: 85%;
     padding: 1 2;
     background: $surface;
-    border: round $primary;
+    border: round $foreground 25%;
 }
 
 #modal-card.confirm {
@@ -278,7 +280,6 @@ ModalScreen {
 #modal-body {
     height: auto;
     max-height: 45vh;
-    padding: 1 0;
 }
 
 /* The preview card is tall (85%); its body should fill and scroll, not cap at
@@ -311,8 +312,7 @@ ModalScreen {
 
 .group-label {
     text-style: bold;
-    color: $accent;
-    padding-top: 1;
+    color: $text;
 }
 
 .field-row {
@@ -384,7 +384,7 @@ RowList:focus { border: none; background: transparent; }
 RowList, #tools-list { text-wrap: nowrap; text-overflow: ellipsis; }
 RowList > .option-list--option { padding: 0 1; }
 RowList > .option-list--option-highlighted { background: $panel; color: $text; text-style: none; }
-RowList:focus > .option-list--option-highlighted { background: $primary 30%; color: $text; text-style: bold; }
+RowList:focus > .option-list--option-highlighted { background: $primary 25%; color: $text; text-style: bold; }
 RowList > .option-list--option-disabled { color: $text; }
 #setup-help { height: 3; padding: 0 1; border-top: solid $panel; color: $text-muted; }
 SetupPage.short { padding: 0; }

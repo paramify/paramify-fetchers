@@ -10,12 +10,14 @@ real (against this repo) so the verification readout has answers to reveal.
 from textual.app import App
 
 from framework import api
+from framework.tui import palette
 from framework.tui.screens.welcome import MOCK_MANIFESTS, WelcomeScreen
 
 
 class WelcomeDemo(App):
     def on_mount(self) -> None:
-        self.theme = "tokyo-night"
+        self.register_theme(palette.THEME)
+        self.theme = palette.THEME.name
         try:
             self.root_path = api.find_repo_root()
             self.catalog_data = api.catalog(self.root_path)

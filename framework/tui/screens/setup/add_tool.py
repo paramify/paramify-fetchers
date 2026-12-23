@@ -136,7 +136,7 @@ class AddToolModal(FilterListNav, ModalScreen[Optional[List[str]]]):
         rows = [c["name"] for c in shown]
         if self._offer and not text:
             rows.insert(0, FIND)
-            ol.add_option(Option(Text("Find my tools with a Paramify API token", style=palette.BLUE), id=FIND))
+            ol.add_option(Option(Text("Find my tools with a Paramify API token", style=palette.ACCENT), id=FIND))
         for c in shown:
             line = Text(no_wrap=True, overflow="ellipsis")
             line.append_text(tick(c["name"] in self._ticked))
