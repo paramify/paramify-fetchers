@@ -4,6 +4,11 @@
 version: unreleased
 highlights:
   - tag: fetcher
+    title: AWS Config rule compliance for every account in an aggregator
+    detail: Rule results per account and region, rules without data, and each non-compliant resource
+    try: paramify describe aws_centralized_config_rules
+    fetchers: [aws_centralized_config_rules]
+  - tag: fetcher
     title: Kubernetes admission policies from VAP, Kyverno and Gatekeeper
     detail: Policies, bindings, exceptions, allowed registries and Pod Security Admission labels per EKS cluster
     try: paramify describe k8s_admission_policies

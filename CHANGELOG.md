@@ -12,6 +12,16 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`aws_centralized_config_rules` 0.1.0 (beta): AWS Config rule compliance across an aggregator.** Every rule result
+  for each account and region in a Config aggregator (`EVD-AWS-CENTRAL-CONFIG-RULES`), the results with
+  `INSUFFICIENT_DATA` listed apart, and every non-compliant resource with its annotation, read in the region of its
+  own rule result with no cap. Each account's rule results are counted from the full list beside AWS's own summary,
+  which stops at 25 rules. `aggregator_name` is optional: left blank, the only aggregator in the region, or the only
+  organization aggregator among several, is used, and the evidence records which. `target_account_id` limits the run
+  to one account. An unknown or ambiguous aggregator, a target account outside an account aggregator's sources, or no
+  rule results at all fails the run, as does any failed call. Needs `config:DescribeConfigurationAggregators`,
+  `config:DescribeAggregateComplianceByConfigRules`, `config:GetAggregateConfigRuleComplianceSummary` and
+  `config:GetAggregateComplianceDetailsByConfigRule` in the aggregator's account. Maps to KSI-MLA-EVC and KSI-SVC-ACM.
 - **`github_pull_request_checks` 0.4.0: change records on merged pull requests.** With `include_change_records`, each
   merged pull request reports which `change_record_sections` it filled in (an unchanged template prompt reads as not
   filled, and text under a subheading counts toward its section) and the work items it links, closing or not: GitHub

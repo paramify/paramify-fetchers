@@ -1,0 +1,89 @@
+name: aws_centralized_config_rules
+version: 0.1.0
+status: beta
+description: Shows AWS Config rule compliance for every account and region in a Config aggregator, with each non-compliant resource and rules lacking data.
+category: aws
+
+supports_targets: false
+
+runtime:
+  type: python
+  entry: fetcher.py
+  timeout: 1800
+
+output:
+  type: json
+  path: aws_centralized_config_rules.json
+
+secrets: []
+
+config_schema:
+  aggregator_name:
+    type: string
+    required: false
+    env: CENTRAL_CONFIG_RULES_AGGREGATOR
+    description: >-
+      Config aggregator to read, such as aws-controltower-ConfigAggregatorForOrganization. Leave blank to
+      discover it: the only aggregator in the region, or the only organization aggregator among several.
+  region:
+    type: string
+    required: false
+    env: AWS_DEFAULT_REGION
+    description: >-
+      Region that hosts the aggregator (the Control Tower home region). Does not limit the source regions,
+      which come from each rule result. Defaults to the AWS credential/configuration chain.
+  profile:
+    type: string
+    required: false
+    env: AWS_PROFILE
+    description: AWS CLI profile for the account that owns the aggregator (management or delegated administrator account).
+  target_account_id:
+    type: string
+    required: false
+    env: CENTRAL_CONFIG_RULES_ACCOUNT_ID
+    description: 12-digit account ID to report on. Leave blank to report on every account in the aggregator.
+
+ksis:
+  - KSI-MLA-EVC
+  - KSI-SVC-ACM
+
+evidence_set:
+  reference_id: EVD-AWS-CENTRAL-CONFIG-RULES
+  name: AWS Centralized Config Rules
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/centralized_config_rules/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: sts:GetCallerIdentity, config:DescribeConfigurationAggregators, config:DescribeAggregateComplianceByConfigRules, config:GetAggregateConfigRuleComplianceSummary and config:GetAggregateComplianceDetailsByConfigRule in the account and region that own the aggregator.
+
+    Commands Executed:
+    - STS GetCallerIdentity — record the account collected from
+    - Config DescribeConfigurationAggregators — confirm the named aggregator, or discover it when none is named, and record its account and region scope
+    - Config DescribeAggregateComplianceByConfigRules — every rule's compliance in each account and region, optionally for one account
+    - Config GetAggregateConfigRuleComplianceSummary (grouped by account) — AWS's own count of compliant and non-compliant rules for each account
+    - Config GetAggregateComplianceDetailsByConfigRule (per non-compliant rule, account and region) — every non-compliant resource with its reason
+
+    Output: aws_centralized_config_rules.json — the aggregator and account scope, every rule result by account and region, rule results with insufficient data listed apart, a per-account count of rule results beside AWS's own capped summary, and every non-compliant resource with its annotation and evaluation times; any failed call, an unknown or ambiguous aggregator, a target account outside the aggregator, or no rule results at all fails the run.
+
+    Summary fields:
+
+    Which rules does the aggregator evaluate?
+    - total_rule_results — Number of rule results, one for each rule, account and region
+    - distinct_rules — Number of distinct Config rule names
+    - accounts_evaluated — Number of accounts with at least one rule result
+    - regions_evaluated — Number of regions with at least one rule result
+
+    Do the accounts comply?
+    - rule_results_by_compliance — Number of rule results for each compliance type:
+      - COMPLIANT (every evaluated resource passes the rule)
+      - NON_COMPLIANT (at least one resource fails the rule)
+      - INSUFFICIENT_DATA (the rule has not evaluated any resource, so compliance is unknown, not passing)
+      - NOT_APPLICABLE (no resource in scope of the rule)
+    - rule_compliance_percentage — Percentage of decided rule results that are compliant: COMPLIANT / (COMPLIANT + NON_COMPLIANT) x 100 from rule_results_by_compliance; null when both are 0
+    - accounts_with_non_compliant_rules — Number of accounts with at least one NON_COMPLIANT rule result
+    - non_compliant_resources — Number of non-compliant resource evaluations collected across every NON_COMPLIANT rule result
+
+    Is the evidence complete?
+    - collection_complete — True if every call succeeded; false if any call failed or collection stopped early
