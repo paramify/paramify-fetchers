@@ -76,12 +76,15 @@ from framework.contract import (
 from framework.custom_tags import category_display_names
 from framework.envelope import ENVELOPE_KEYS, is_enveloped, wrap_outputs
 from framework.issue_reports import (
+    ASSESSMENT_FIELDS,
     ASSESSMENT_ID_FIELD,
     ASSESSMENT_NAME_FIELD,
     CLOSE_CYCLE_FIELD,
     CLOSE_CYCLE_VALUES,
     ISSUE_REPORTS_DIR,
+    assessment_for,
     record_failed_entry,
+    target_label,
 )
 from framework.issue_reports import read_index as read_issue_report_index
 from framework.issue_reports import record_outputs as record_issue_reports
@@ -1546,27 +1549,42 @@ def validate(manifest: dict, root: Path, fetchers=None, platforms=None, *, struc
                      if values.get(name) is None and name in first_unset}
             errors += [f"{key}: {name} reads ${{env:{first_unset[name]}}}, a reference unset in this environment"
                        for name in sorted(unset) if not structure]
-            if not values.get(ASSESSMENT_ID_FIELD) and ASSESSMENT_ID_FIELD not in unset:
-                errors.append(
-                    f"{key}: no {ASSESSMENT_ID_FIELD} set, so its report cannot be "
-                    f"sent to Paramify (fix: paramify assessments select {entry.use})"
-                )
-            # Same reasoning as assessment_id: not a required field (collecting
-            # needs no Paramify decision), but the uploader will not guess it.
-            close_cycle = values.get(CLOSE_CYCLE_FIELD)
-            if close_cycle is None:
-                if CLOSE_CYCLE_FIELD not in unset:
+            # One check for the entry, or one for each target once any target sets its own.
+            per_target = any(t.values.get(n) for t in entry.targets for n in ASSESSMENT_FIELDS)
+            policies: Dict[str, Dict[str, List[str]]] = {}
+            for where, target, option in (
+                [(f"{key} target[{j}]", t.values, f" --target {target_label(t.values)}")
+                 for j, t in enumerate(entry.targets)] if per_target else [(key, None, "")]
+            ):
+                dest = assessment_for(target, values)
+                aid, close_cycle = dest[ASSESSMENT_ID_FIELD], dest[CLOSE_CYCLE_FIELD]
+                if not aid and ASSESSMENT_ID_FIELD not in unset:
                     errors.append(
-                        f"{key}: no {CLOSE_CYCLE_FIELD} set — say whether the "
-                        f"assessment's cycle closes after each run "
-                        f"({' or '.join(CLOSE_CYCLE_VALUES)}; fix: paramify assessments "
-                        f"select {entry.use} --close-cycle after_run|never)"
+                        f"{where}: no {ASSESSMENT_ID_FIELD} set, so its report cannot be "
+                        f"sent to Paramify (fix: paramify assessments select {entry.use}{option})"
                     )
-            elif close_cycle not in CLOSE_CYCLE_VALUES:
-                errors.append(
-                    f"{key}: {CLOSE_CYCLE_FIELD} is {close_cycle!r}; expected "
-                    f"{' or '.join(CLOSE_CYCLE_VALUES)}"
-                )
+                # Same reasoning as assessment_id: not a required field (collecting
+                # needs no Paramify decision), but the uploader will not guess it.
+                if close_cycle is None:
+                    if CLOSE_CYCLE_FIELD not in unset:
+                        errors.append(
+                            f"{where}: no {CLOSE_CYCLE_FIELD} set — say whether the "
+                            f"assessment's cycle closes after each run "
+                            f"({' or '.join(CLOSE_CYCLE_VALUES)}; fix: paramify assessments "
+                            f"select {entry.use}{option} --close-cycle after_run|never)"
+                        )
+                elif is_env_ref_attempt(close_cycle):
+                    pass  # a target's reference, read at run time; resolved_target reports an unset one
+                elif close_cycle not in CLOSE_CYCLE_VALUES:
+                    errors.append(
+                        f"{where}: {CLOSE_CYCLE_FIELD} is {close_cycle!r}; expected "
+                        f"{' or '.join(CLOSE_CYCLE_VALUES)}"
+                    )
+                elif per_target and aid:
+                    policies.setdefault(aid, {}).setdefault(close_cycle, []).append(where)
+            errors += [f"{key}: targets that share assessment {aid} set different {CLOSE_CYCLE_FIELD} values "
+                       f"({'; '.join(f'{p}: ' + ', '.join(w) for p, w in by.items())})"
+                       for aid, by in policies.items() if len(by) > 1]
 
         # effective_secrets, and skip the optional ones: the runner resolves a
         # category-declared credential exactly like a fetcher-declared one, and it
@@ -1601,7 +1619,7 @@ def validate(manifest: dict, root: Path, fetchers=None, platforms=None, *, struc
         try:
             scoped = select_validators(discover_validators(root).values(),
                                        manifest_reference_ids(manifest, fetchers, include_pipeline=True))
-            errors += pipeline_conflicts(scoped, fetchers)
+            errors += pipeline_conflicts(scoped, fetchers, manifest)
         except ValueError as e:
             errors.append(f"validator registry: {e}")
     return errors
@@ -1957,7 +1975,7 @@ def run(
         _wrap_results(results, fetcher, run_id, run_dir, code)
         for r in results:
             if fetcher.is_issue_report:
-                record_issue_reports(r, fetcher, run_id, run_dir, assessment, code)
+                record_issue_reports(r, fetcher, run_id, run_dir, assessment_for(r.target, assessment), code)
             if r.exit_code != 0:
                 overall_ok = False
             result_event = {
@@ -2614,7 +2632,12 @@ def _with_manifest_close_cycles(run_dir: Path, root: Path, config: dict, index: 
     if not path.is_file():
         return config
     try:
-        view = effective_config(read_manifest(path), unset, root)
+        manifest = read_manifest(path)
+        # This fills in one value for a whole fetcher, so not where its targets set their own.
+        unset = [n for n in unset if not any(
+            t.get(CLOSE_CYCLE_FIELD) for e in _entries(manifest) if e.get("use") == n
+            for t in e.get("targets") or [])]
+        view = effective_config(manifest, unset, root)
     except Exception:  # noqa: BLE001 — a fallback; the uploader reports what is still missing
         return config
     overrides = {k: dict(v or {}) for k, v in (config.get("overrides") or {}).items()}
@@ -3130,6 +3153,16 @@ def _merged_asset_types(envelopes: List[dict]) -> Dict[str, int]:
     return dict(sorted(total.items(), key=lambda kv: (-kv[1], kv[0])))
 
 
+def _pipeline_sets(found: List[tuple]) -> List[dict]:
+    """For a fetcher whose targets each have their own set: each set the files name, with its sample."""
+    sets: Dict[str, dict] = {}
+    for path, env in found:
+        ref = (((env or {}).get("metadata") or {}).get("evidence_set") or {}).get("reference_id")
+        if ref:
+            sets.setdefault(ref, {"reference_id": ref, "sample": str(path)})
+    return list(sets.values())
+
+
 def preset_sheet(root: Path, name: str, output_dir: Optional[Path] = None) -> Dict[str, Any]:
     """The settings to enter when building the Paramify preset for a pipeline fetcher.
 
@@ -3159,6 +3192,7 @@ def preset_sheet(root: Path, name: str, output_dir: Optional[Path] = None) -> Di
         "fetcher": name,
         "type": pipe.type,
         "evidence_set": f.evidence_set.reference_id if f.evidence_set else None,
+        "per_target_sets": _pipeline_sets(found) if f.per_target_sets else None,
         "sample": sample,
         "problem": problem,
         "data_path": "payload.data" if inventory else None,
@@ -3193,9 +3227,13 @@ def render_preset_sheet(sheet: Dict[str, Any]) -> str:
     else:
         rows.append(("Asset ID field", f"{sheet['asset_id_field']}   (scheme: {sheet['id_scheme']})"))
     rows.append(("Evidence set", "approval must be automatic"))
+    if sheet.get("per_target_sets") is not None:
+        listed = "".join(f"\n{' ' * 22}{s['reference_id']}" for s in sheet["per_target_sets"])
+        rows.append(("Attach to", f"each target's set; one pipeline can serve them all.{listed or ' Run the fetcher to list them'}"))
     linked = ", ".join(sheet["linked"]) if sheet["linked"] else f"none in the catalog use {sheet['id_scheme']}"
     rows.append(("Linked fetchers", linked))
-    head = f"{sheet['type'].capitalize()} pipeline for {ref}  (attach it to this set, not a new one)"
+    this = "these sets, not new ones" if sheet.get("per_target_sets") is not None else "this set, not a new one"
+    head = f"{sheet['type'].capitalize()} pipeline for {ref}  (attach it to {this})"
     return "\n".join([head] + [f"  {k:<17} {v}" for k, v in rows])
 
 
@@ -3785,18 +3823,46 @@ def issue_report_fetchers(
     ]
 
 
+def find_target(m: dict, use: str, selector: str) -> dict:
+    """The one target of `use` that `selector` names: by its `name`, else by any other value
+    it holds (assessment settings aside). Raises LookupError for none, ValueError for several."""
+    targets = [t for e in _entries(m) if e.get("use") == use for t in e.get("targets") or []]
+    found = [t for t in targets if str(t.get("name")) == selector] or [
+        t for t in targets if any(str(v) == selector for n, v in t.items()
+                                  if n not in ASSESSMENT_FIELDS and n != "secrets")]
+    if not found:
+        labels = ", ".join(filter(None, (target_label(t) for t in targets))) or "none"
+        raise LookupError(f"{use} has no target {selector!r} (targets: {labels})")
+    if len(found) > 1:
+        raise ValueError(f"{selector!r} matches {len(found)} targets of {use}; use a value only one has")
+    return found[0]
+
+
 def set_assessment(
-    m: dict, use: str, assessment: dict, close_cycle: Optional[str] = None
+    m: dict, use: str, assessment: dict, close_cycle: Optional[str] = None,
+    target: Optional[str] = None,
 ) -> dict:
-    """Point one manifest entry at an assessment, and optionally set its close policy.
+    """Point one manifest entry, or with `target` one of its targets (see find_target), at an
+    assessment, and optionally set its close policy.
 
     Writes the UUID (authoritative) and the display name (so the manifest reads
     as something a human recognises, and a UUID that no longer resolves can be
     spotted). Goes through set_fetcher_config, so this produces exactly the
     manifest a hand-written `manifest set-config` would.
     """
-    set_fetcher_config(m, use, ASSESSMENT_ID_FIELD, assessment["id"])
     label = assessment_display_name(assessment)
+    if target is not None:
+        if close_cycle is not None and close_cycle not in CLOSE_CYCLE_VALUES:
+            raise ValueError(f"{CLOSE_CYCLE_FIELD} must be {' or '.join(CLOSE_CYCLE_VALUES)}, got {close_cycle!r}")
+        t = find_target(m, use, target)
+        t[ASSESSMENT_ID_FIELD] = assessment["id"]
+        t.pop(ASSESSMENT_NAME_FIELD, None)  # never an earlier assessment's name
+        if label and label != assessment["id"]:
+            t[ASSESSMENT_NAME_FIELD] = label
+        if close_cycle is not None:
+            t[CLOSE_CYCLE_FIELD] = close_cycle
+        return m
+    set_fetcher_config(m, use, ASSESSMENT_ID_FIELD, assessment["id"])
     if label and label != assessment["id"]:
         set_fetcher_config(m, use, ASSESSMENT_NAME_FIELD, label)
     if close_cycle is not None:

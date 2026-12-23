@@ -10,7 +10,7 @@ intersect that fetcher's `evidence_set.reference_id`. See docs/validators_guide.
 """
 
 from pathlib import Path
-from typing import Dict, Iterable, List, Set
+from typing import Dict, Iterable, List, Optional, Set
 
 import yaml
 
@@ -94,14 +94,21 @@ def select_validators(
     return [v for v in validators if set(v.evidence_sets) & reference_ids]
 
 
-def pipeline_reference_ids(fetchers: Dict[str, Fetcher]) -> Set[str]:
-    """The reference_ids of evidence sets that feed a pipeline."""
-    return {f.evidence_set.reference_id for f in fetchers.values() if f.is_pipeline and f.evidence_set}
+def pipeline_reference_ids(fetchers: Dict[str, Fetcher], manifest: Optional[dict] = None) -> Set[str]:
+    """The reference_ids of evidence sets that feed a pipeline. A per-target fetcher's sets
+    are named by a manifest's targets, so they are included only when `manifest` is given."""
+    refs = {f.evidence_set.reference_id for f in fetchers.values() if f.is_pipeline and f.evidence_set}
+    for entry in ((manifest or {}).get("run") or {}).get("fetchers") or []:
+        f = fetchers.get(entry.get("use")) if isinstance(entry, dict) else None
+        if f and f.is_pipeline:
+            refs.update(es.reference_id for es in entry_evidence_sets(entry, f))
+    return refs
 
 
-def pipeline_conflicts(validators: Iterable[Validator], fetchers: Dict[str, Fetcher]) -> List[str]:
+def pipeline_conflicts(validators: Iterable[Validator], fetchers: Dict[str, Fetcher],
+                       manifest: Optional[dict] = None) -> List[str]:
     """One message per (validator, pipeline set): the registry does not attach validators to a pipeline set."""
-    pipeline = pipeline_reference_ids(fetchers)
+    pipeline = pipeline_reference_ids(fetchers, manifest)
     return [
         f"validator {v.key} targets pipeline evidence set {ref}: registry validators are not associated "
         f"with a pipeline set (remove {ref} from its evidence_sets)"

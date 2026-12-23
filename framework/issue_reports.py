@@ -31,10 +31,10 @@ import json
 import logging
 import os
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Mapping, Optional
 
 from framework.code_stamp import CodeStamp, unknown
-from framework.contract import ConfigField, Fetcher, InvocationResult
+from framework.contract import ConfigField, Fetcher, InvocationResult, TargetField
 
 logger = logging.getLogger("framework.issue_reports")
 
@@ -132,6 +132,36 @@ def reserved_config_schema() -> Dict[str, ConfigField]:
     }
 
 
+# The settings a target can carry itself, over its entry's.
+ASSESSMENT_FIELDS = (ASSESSMENT_ID_FIELD, ASSESSMENT_NAME_FIELD, CLOSE_CYCLE_FIELD)
+
+
+def reserved_target_schema() -> Dict[str, TargetField]:
+    """The target fields the framework adds to every issue-report fetcher that has targets:
+    the same three settings, for a target whose report goes to its own assessment. No `env`,
+    for the reason the config fields have none."""
+    return {
+        name: TargetField(name=name, type="string", required=False,
+                          description=f"This target's own {name}. Not set: the entry's. {f.description}")
+        for name, f in reserved_config_schema().items()
+    }
+
+
+def assessment_for(target: Optional[Mapping[str, Any]], entry: Optional[Mapping[str, Any]]) -> Dict[str, Any]:
+    """Where one target's report goes, and whether its cycle closes: each value the target
+    sets, else the entry's. The entry's name is never put on a target's own assessment."""
+    own = {n: v for n in ASSESSMENT_FIELDS if (v := (target or {}).get(n)) not in (None, "")}
+    merged = {n: (entry or {}).get(n) for n in ASSESSMENT_FIELDS}
+    if ASSESSMENT_ID_FIELD in own:
+        merged[ASSESSMENT_NAME_FIELD] = None
+    return {**merged, **own}
+
+
+def target_label(target: Optional[Mapping[str, Any]]) -> Optional[str]:
+    """What names a target in a title or a message: its first value that is not an assessment setting."""
+    return next((str(v) for n, v in (target or {}).items() if v and n not in ASSESSMENT_FIELDS), None)
+
+
 def reports_dir(run_dir: Path) -> Path:
     return Path(run_dir) / ISSUE_REPORTS_DIR
 
@@ -160,12 +190,8 @@ def _title(fetcher: Fetcher, result: InvocationResult, filename: str) -> str:
     anyway, so a fetcher that declares no title still produces something readable.
     """
     base = (fetcher.issue_report.title if fetcher.issue_report else None) or filename
-    target = result.target or {}
-    if target:
-        suffix = next((str(v) for v in target.values() if v), None)
-        if suffix:
-            return f"{base} - {suffix}"
-    return base
+    suffix = target_label(result.target)
+    return f"{base} - {suffix}" if suffix else base
 
 
 def build_record(
@@ -254,7 +280,15 @@ def record_outputs(
         assessment=assessment,
         error=result.error if result.exit_code != 0 else None,
     )
-    if not _write_index(run_dir, run_id, added, invocation):
+    # A target whose assessment could not be read (its variable was unset) failed for an
+    # assessment nobody can name. It may be one a sibling target reports to, so no cycle closes.
+    aid = invocation[ASSESSMENT_ID_FIELD]
+    unread = isinstance(aid, str) and aid.strip().startswith("${")
+    if unread:
+        invocation[ASSESSMENT_ID_FIELD] = None
+    if not _write_index(run_dir, run_id, added, invocation, cannot_close=(
+            f"target {target_label(result.target)} of {result.fetcher_name} did not run, and its "
+            f"{ASSESSMENT_ID_FIELD} {aid} could not be read" if unread else None)):
         return []
     return added
 
@@ -326,7 +360,8 @@ def _atomic_write_json(path: Path, data: Any) -> None:
         raise
 
 
-def _write_index(run_dir: Path, run_id: str, added: List[dict], invocation: dict) -> bool:
+def _write_index(run_dir: Path, run_id: str, added: List[dict], invocation: dict,
+                 cannot_close: Optional[str] = None) -> bool:
     """Read-modify-write the sidecar with this invocation and its reports.
 
     An existing sidecar that cannot be parsed is NOT silently replaced: starting
@@ -362,6 +397,8 @@ def _write_index(run_dir: Path, run_id: str, added: List[dict], invocation: dict
             logger.error("issue_reports: %s; the cycle will not be closed", reason)
             index[CANNOT_CLOSE_FIELD] = reason
 
+    if cannot_close:
+        index.setdefault(CANNOT_CLOSE_FIELD, cannot_close)
     index["schema_version"] = SIDECAR_SCHEMA_VERSION
     index["reports"] = list(index.get("reports") or []) + added
     index["invocations"] = list(index.get("invocations") or []) + [invocation]

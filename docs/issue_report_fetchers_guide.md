@@ -90,7 +90,8 @@ issue_report:
 ```
 
 Check that discovery finds it. The framework adds `assessment_id`,
-`assessment_name`, and `close_cycle` to its config, so you never declare them.
+`assessment_name`, and `close_cycle` to its config, so you never declare them. If
+the fetcher has targets, it adds them to each target too.
 
 ![paramify describe tenable_vuln_scan: supports_targets True, and three config fields the framework added: assessment_id, assessment_name, close_cycle](img/issue_report_fetchers/02-describe.png)
 
