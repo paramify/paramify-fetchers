@@ -1,5 +1,20 @@
 # Splunk
 
+There are two reasons to read from Splunk, and each has its own kind of fetcher:
+
+| Kind | What it answers | What it reads | Result in Paramify | Status |
+|---|---|---|---|---|
+| **Evidence about Splunk** | Is Splunk set up and working correctly? | Splunk's own configuration and internal logs | Control evidence | Seven fetchers, below |
+| **Data from Splunk** | What assets, vulnerabilities or events does Splunk hold? | Indexes, lookup tables and saved searches | Inventory, issues or control evidence | Planned |
+
+**The access steps on this page are only for the first kind.** They give a broad role, which includes `admin_all_objects`. Data from Splunk needs much less: the `search` capability and read access to the agreed data. Do not use this role for it.
+
+To write a Splunk fetcher, see [Writing a Splunk fetcher](../../docs/splunk_fetchers_guide.md).
+
+---
+
+## Evidence about Splunk
+
 Seven fetchers read a Splunk Enterprise deployment's management API (port
 8089) with a bearer token. Each answers one question and writes one evidence
 set. Every fetcher fans out per deployment: a target is one search head or
@@ -20,7 +35,7 @@ Each writes `$EVIDENCE_DIR/<fetcher>_<target name>.json`. Start from
 
 ---
 
-## Setting up access
+## Setting up access for the evidence fetchers
 
 The steps below use Splunk Web on Splunk Enterprise 10.4. You need an admin account. Do them in this order, because the user needs the role and the token needs the user.
 
@@ -180,104 +195,6 @@ Every setting a fetcher used is recorded in its `metadata`. The lookbacks read
 `_internal`, which keeps 30 days by default.
 
 ---
-
-## How a fetcher is built
-
-Every fetcher has the same shape. `index_retention/fetcher.py` is the whole
-pattern in 63 lines:
-
-```python
-NAME = "splunk_index_retention"
-CAPABILITIES = ["search", "rest_properties_get"]
-
-def index_row(entry):                 # one Splunk entry -> one evidence row, field by field
-    ...
-
-def collect(client, config):
-    entries = client.list_indexes()
-    if entries is None:               # the call failed; the client already recorded why
-        return None
-    rows = [index_row(e) for e in sorted(entries, key=lambda e: e["name"])]
-    return {"summary": summarize(rows), "indexes": rows}
-
-if __name__ == "__main__":
-    sys.exit(run(NAME, collect, CAPABILITIES))
-```
-
-`run()` in `_shared/splunk_client.py` does everything else. It reads the
-target, checks capabilities, calls `collect`, writes the evidence file with a
-standard `metadata` block, and reports failures to the runner. It also
-catches an unexpected response, so a bad day still leaves evidence and a
-reason.
-
-The rules:
-
-1. **One question, one fetcher, one evidence set.** If you're describing it
-   with "and also", it's two fetchers.
-2. **Go through the client.** `get`, `list`, `search` and `list_indexes`
-   handle paging, namespaces, retries and Splunk's silent partial answers.
-   Never call `requests` yourself.
-3. **Prefer configuration endpoints to log searches.** Search `_internal` or
-   `_audit` only when the answer exists nowhere else, and keep it to one
-   readable query per question.
-4. **Return None when a call you need failed.** The evidence then carries no
-   records, so nothing can pass on half an answer. A completeness check that
-   fails (`client.expect`, the index cross-checks) keeps the records and marks
-   the evidence partial.
-5. **Build every row field by field.** Never copy Splunk's `content` block. It
-   carries password hashes and UI preferences.
-6. **Report state, not verdicts.** Fields like `silent`, `stale` and `dormant`
-   state facts against a recorded threshold. Pass or fail is the job of
-   validators.
-7. **Keep instructions to one paragraph, 80 words or fewer.** Put the detailed
-   rules here in the README.
-
-### Adding a fetcher
-
-1. Copy `index_retention/` to `fetchers/splunk/<name>/`. Name it
-   `splunk_<name>`, with evidence set `EVD-SPLUNK-<NAME>`.
-2. Set `CAPABILITIES` to exactly what your endpoints need, and add a row to
-   the role table above.
-3. Write `index_row`-style row builders, `collect` and a summary.
-4. In `fetcher.yaml`, keep the `target_schema` block as it is and add a
-   `config_schema` entry for each `CONFIG` setting.
-5. In `tests/test_splunk_fetchers.py`, add the fetcher to `FETCHERS` and its
-   endpoints to `FakeSplunk`. The shape, complete-run and partial-data tests
-   then cover it; add one test for its verdicts.
-6. Run `pytest tests/test_splunk_fetchers.py`, `ruff check fetchers/splunk`,
-   and `paramify list`, then a real run against a Splunk instance.
-
----
-
-## What the client guards against
-
-Splunk returns partial data without an error in several ways. Its [REST API basics](https://help.splunk.com/en/splunk-enterprise/leverage-rest-apis/rest-api-user-manual/10.4/rest-api-user-manual/basic-concepts-about-the-splunk-platform-rest-api)
-page describes the paging and namespace rules.
-
-- **`count` defaults to 30.** `list()` reads with `count=0` and must match
-  `paging.total`.
-- **Knowledge objects are namespaced.** `services/saved/searches` returns
-  only the caller's app; read `servicesNS/-/-/`.
-- **`data/indexes` omits metric indexes** unless `datatype=all`.
-  `list_indexes()` also requires the list to match `indexes.conf` and every
-  index the search peers can search.
-- **A denied search is empty results plus a WARN.** `search()` fails on any
-  WARN or ERROR message.
-- **Values mix renderings.** Under `output_mode=json` some fields are native
-  booleans and numbers and others strings (`currentDBSizeMB` arrives as
-  `"0"`, which is truthy). Read them with `as_bool` and `as_int`.
-
-Transient failures (429, 5xx, a connection that did not open) are retried up
-to four times with backoff. TLS failures are not.
-
-## Advanced fetchers
-
-`splunk_alert_delivery` and `splunk_data_inputs` do more than one thing each.
-`alert_delivery` reads delivery outcomes from the wording of Splunk's
-`sendemail` and `sendmodalert` log lines. `data_inputs` matches REST entries
-to `inputs.conf` stanzas through Splunk's URL encoding. Both are proven only
-on Splunk Enterprise 10.4.3, so don't copy them as a pattern. Simplify them
-against a live instance first.
 
 ## Known limitations
 
