@@ -21,7 +21,7 @@ schemas and the `paramify` CLI — not the internal code.
   its `--json` has `ksis`, `instructions` and `sample`.
 - **Paramify colors in the TUI, dark and light.** Text is neutral, the brand blue marks what you can act on, and green, amber
   and red are only for state. Dark is the default. `paramify tui --theme light` or `PARAMIFY_TUI_THEME=light` picks light.
-- **More Paramify in the TUI.** The welcome screen has the Paramify mark, which turns. On the Run tab each tool has a bar that
+- **More Paramify in the TUI.** The logo is Paramify blue with a white sheen. On the Run tab each tool has a bar that
   fills, the fetcher that runs shimmers, and one that passes lights up green. `TEXTUAL_ANIMATIONS=none` turns the motion off.
 - **`paramify env --set NAME`** asks for a value without showing it and saves it to `.env`. It does not replace a value
   without `--replace`.
