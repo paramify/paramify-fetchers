@@ -1,5 +1,5 @@
 name: azure_data_services_configuration
-version: 0.4.0
+version: 0.4.1
 description: >-
   Shows whether MongoDB vCore clusters, Data Explorer clusters and Event Hubs namespaces limit network access, avoid shared keys, restrict admin rights, use customer-managed keys and export audit logs.
 category: azure

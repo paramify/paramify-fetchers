@@ -29,9 +29,6 @@ _FETCHER_TMP_JSON="$(mktemp -t aws_cloudformation_drift.XXXXXX.json)"
 _FAILURE_LOG="$(mktemp -t aws_cloudformation_drift_fail.XXXXXX)"
 trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG"' EXIT
 
-log_info() { printf '%s INFO aws_cloudformation_drift %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-log_error() { printf '%s ERROR aws_cloudformation_drift %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-
 CALLER_IDENTITY=$(aws sts get-caller-identity --output json 2>/dev/null)
 if [ $? -ne 0 ]; then
     echo "aws sts get-caller-identity failed" >> "$_FAILURE_LOG"
@@ -68,9 +65,11 @@ stacks="${stacks:-[]}"
 # processes and rewrite the output file for every stack.
 _STACKS_JSON="$(mktemp -t aws_cloudformation_drift_stacks.XXXXXX.json)"
 _TP_JSON="$(mktemp -t aws_cloudformation_drift_tp.XXXXXX.json)"
-trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_STACKS_JSON" "$_TP_JSON"' EXIT
+_STACK_NAMES="$(mktemp -t aws_cloudformation_drift_stack_names.XXXXXX)"
+trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_STACKS_JSON" "$_TP_JSON" "$_STACK_NAMES"' EXIT
 printf '%s' "$stacks" > "$_STACKS_JSON"
 
+jq -r '.[]?.StackName' "$_STACKS_JSON" > "$_STACK_NAMES" 2>/dev/null
 while read -r stack_name; do
     # Per-stack describe to obtain EnableTerminationProtection (absent in the list form).
     term_protection=$(aws cloudformation describe-stacks \
@@ -85,7 +84,7 @@ while read -r stack_name; do
     term_protection="${term_protection:-null}"
 
     printf '%s\n' "$term_protection" >> "$_TP_JSON"
-done < <(jq -r '.[]?.StackName' "$_STACKS_JSON" 2>/dev/null)
+done < "$_STACK_NAMES"
 
 jq --slurpfile stacks "$_STACKS_JSON" --slurpfile tp "$_TP_JSON" '
     .results += [($stacks[0] // []) | to_entries[] | .value + {"EnableTerminationProtection": $tp[.key]}]

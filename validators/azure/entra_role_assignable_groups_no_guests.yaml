@@ -1,0 +1,27 @@
+key: entra_role_assignable_groups_no_guests
+name: 'Entra: No Guest Is a Member of a Role-Assignable Group'
+type: AUTOMATED
+role: configuration
+source: community
+statement: >
+  No role-assignable group has a guest user as a member, so guests cannot inherit directory roles
+  through a group (role_assignable_groups_with_guest_members is 0). Passes when there are no
+  role-assignable groups. Hidden-membership groups that came back with no members are left out of
+  the count; entra_groups_hidden_membership_read fails when there are any. Fails when the count is
+  null or absent. Does not check whether the collection run succeeded.
+
+# Reads only the top level of the evidence summary object: each field is found by a
+# lookahead that skips strings and one level of nested objects, so the same key under
+# results, or a different key order, cannot be read by mistake.
+regex: '"summary":\s*\{(?=(?:[^{}"]|"(?:\\.|[^"\\])*"|\{(?:[^{}"]|"(?:\\.|[^"\\])*")*\})*?"role_assignable_groups_with_guest_members":\s*(?<role_assignable_groups_with_guest_members>\d+)(?=\s*[,}]))'
+rules_summary: MATCH_COUNT EQUALS 1; MATCH_GROUP[1] EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "1" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }   # role_assignable_groups_with_guest_members
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-AZURE-ENTRA-GROUPS

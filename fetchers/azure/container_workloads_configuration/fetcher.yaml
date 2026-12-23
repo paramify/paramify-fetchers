@@ -1,5 +1,5 @@
 name: azure_container_workloads_configuration
-version: 0.3.0
+version: 0.3.1
 description: >-
   Shows whether Container Apps and Container Instances are exposed to the Internet, require sign-in, keep secrets out of their configuration, pin their images and export their logs.
 category: azure

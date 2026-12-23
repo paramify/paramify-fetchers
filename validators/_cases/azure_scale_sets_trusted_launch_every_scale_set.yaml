@@ -1,0 +1,21 @@
+validator: azure_scale_sets_trusted_launch_every_scale_set
+cases:
+  - name: compliant
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"trusted_launch_scale_sets": 0, "total_scale_sets": 0, "items": []}, "summary": {"collection_complete": true, "trusted_launch_scale_sets": 3, "total_scale_sets": 3, "scope_notes": {"source": "resource_graph", "pages": 1}}}}'
+
+  - name: compliant_keys_reordered
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"total_scale_sets": 0, "trusted_launch_scale_sets": 0, "items": []}, "summary": {"scope_notes": {"source": "resource_graph", "pages": 1}, "total_scale_sets": 3, "trusted_launch_scale_sets": 3, "collection_complete": true}}}'
+
+  - name: one_scale_set_not_compliant
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"trusted_launch_scale_sets": 0, "total_scale_sets": 0, "items": []}, "summary": {"collection_complete": true, "trusted_launch_scale_sets": 2, "total_scale_sets": 3, "scope_notes": {"source": "resource_graph", "pages": 1}}}}'
+
+  - name: counts_unread
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"trusted_launch_scale_sets": null, "total_scale_sets": null, "items": []}, "summary": {"collection_complete": true, "trusted_launch_scale_sets": null, "total_scale_sets": null, "scope_notes": {"source": "resource_graph", "pages": 1}}}}'
+
+  - name: key_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"total_scale_sets": 0, "items": []}, "summary": {"collection_complete": true, "trusted_launch_scale_sets_v2": 3, "total_scale_sets": 3, "scope_notes": {"source": "resource_graph", "pages": 1}}}}'

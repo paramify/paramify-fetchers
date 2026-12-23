@@ -1,5 +1,5 @@
 name: azure_velero_backups
-version: 0.3.1
+version: 0.3.2
 description: >-
   Shows whether Velero backups stored in Azure Blob Storage succeed on schedule, expire on time and restore cleanly, and whether their storage is geo-replicated and encrypted with a customer key.
 category: azure

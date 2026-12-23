@@ -63,7 +63,9 @@ CONTAINER_ENV = "PARAMIFY_CONTAINER"
 CHECK_INTERVAL = 24 * 60 * 60
 PUBLIC_REPO = "https://github.com/paramify/paramify-fetchers"
 COMPOSE_FILE = Path("deploy") / "docker-compose.yml"
-COMPOSE_BUILD = f"docker compose -f {COMPOSE_FILE.as_posix()} build"
+# The image has no .git, so its build takes the clone's code stamp (deploy/README.md).
+STAMP_ENV = 'PARAMIFY_CODE_STAMP="$(python3 -I framework/code_stamp.py)"'
+COMPOSE_BUILD = f"{STAMP_ENV} docker compose -f {COMPOSE_FILE.as_posix()} build"
 
 
 class UpdateError(RuntimeError):
@@ -955,6 +957,7 @@ def move(root: Path, target: Target) -> None:
     """Fast-forward the branch to its upstream, or detach at the release tag."""
     if target.branch is None:
         git(root, "switch", "--quiet", "--detach", target.ref)
+        stamp_code(root)
         return
     if current_branch(root) != target.branch:
         try:
@@ -963,6 +966,7 @@ def move(root: Path, target: Target) -> None:
         except UpdateError:
             git(root, "switch", "--quiet", "-c", target.branch, "--track", target.ref)
     git(root, "merge", "--ff-only", "--quiet", target.sha)
+    stamp_code(root)
 
 
 def restore(root: Path, prev: dict) -> None:
@@ -974,6 +978,18 @@ def restore(root: Path, prev: dict) -> None:
         git(root, "reset", "--keep", "--quiet", prev["sha"])
     else:
         git(root, "switch", "--quiet", "--detach", prev["sha"])
+    stamp_code(root)
+
+
+def stamp_code(root: Path) -> None:
+    """Store which code is checked out, with that code's own script. A failure leaves the runs' stamp unknown."""
+    script = Path(root) / "framework" / "code_stamp.py"
+    if not script.is_file():  # a release from before the stamp
+        return
+    try:
+        subprocess.run([sys.executable, "-I", "-B", str(script), "--write"], capture_output=True, timeout=120)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
 
 
 def needs_reinstall(root: Path, old_sha: str, new_sha: str) -> bool:

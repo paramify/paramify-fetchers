@@ -1,0 +1,27 @@
+key: azure_pim_admin_assignments_have_end_date
+name: 'Azure PIM: Admin Role Assignments Have an End Date'
+type: AUTOMATED
+role: configuration
+source: community
+statement: >
+  No retained admin assignment request for an Azure resource role is open-ended; every one has an
+  end date (admin_assign_requests_without_expiration is 0). Requests count whatever their outcome,
+  including denied and pending ones. Passes when there are no such requests. Fails when Privileged
+  Identity Management is not available (pim_available is not true), or the count is null or
+  absent. Does not check whether the collection run succeeded.
+
+# Reads only the top level of the evidence summary object: each field is found by a
+# lookahead that skips strings and one level of nested objects, so the same key under
+# results, or a different key order, cannot be read by mistake.
+regex: '"summary":\s*\{(?=(?:[^{}"]|"(?:\\.|[^"\\])*"|\{(?:[^{}"]|"(?:\\.|[^"\\])*")*\})*?"pim_available":\s*(?<pim_available>true)(?=\s*[,}]))(?=(?:[^{}"]|"(?:\\.|[^"\\])*"|\{(?:[^{}"]|"(?:\\.|[^"\\])*")*\})*?"admin_assign_requests_without_expiration":\s*(?<admin_assign_requests_without_expiration>\d+)(?=\s*[,}]))'
+rules_summary: MATCH_COUNT EQUALS 1; MATCH_GROUP[2] EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "1" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 2 }   # admin_assign_requests_without_expiration
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-AZURE-PIM-ACTIVATIONS

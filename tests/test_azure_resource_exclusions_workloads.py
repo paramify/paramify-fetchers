@@ -39,6 +39,7 @@ aks, velero, flexible, zone = (_fetcher(n) for n in ("aks_workload_security", "v
                                                     "flexible_server_backups", "zone_redundancy"))
 aks_t, velero_t, flexible_t, zone_t = (_tests(n) for n in ("aks_workload_security", "velero_backups",
                                                           "flexible_server_backups", "zone_redundancy"))
+azure_common = sys.modules["azure_common"]
 azure_rest = sys.modules["azure_rest"]
 
 SUB = "/subscriptions/s1"
@@ -47,7 +48,6 @@ OUT_RG = f"{SUB}/resourceGroups/rg-out"
 
 def _setup(monkeypatch, tmp_path, patterns, cred, *unset):
     monkeypatch.setattr(azure_rest, "pinned_credential", lambda sub: cred)
-    monkeypatch.setattr(azure_rest, "REPO_ROOT", tmp_path / "repo")
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("AZURE_SUBSCRIPTION_ID", "s1")
     monkeypatch.setenv("EVIDENCE_DIR", str(tmp_path))
@@ -214,6 +214,8 @@ def test_zone_rg_out_takes_resources_out_of_every_count(monkeypatch, tmp_path):
 
 @pytest.mark.parametrize("run", [run_aks, run_velero, run_flexible, run_zone])
 def test_a_run_is_the_same_twice(run, monkeypatch, tmp_path):
+    # metadata.datetime is the wall clock, so two runs either side of a second would differ.
+    monkeypatch.setattr(azure_common, "current_timestamp", lambda: "2026-01-01T00:00:00Z")
     (tmp_path / "a").mkdir()
     (tmp_path / "b").mkdir()
     assert run(monkeypatch, tmp_path / "a", "rg:rg-out") == run(monkeypatch, tmp_path / "b", "rg:rg-out")

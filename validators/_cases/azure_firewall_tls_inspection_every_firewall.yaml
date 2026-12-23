@@ -1,0 +1,25 @@
+validator: azure_firewall_tls_inspection_every_firewall
+cases:
+  - name: compliant
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"firewalls_with_tls_inspection": 0, "in_scope_firewalls": 0, "items": []}, "summary": {"collection_complete": true, "firewalls_with_tls_inspection": 3, "in_scope_firewalls": 3, "scope_notes": {"source": "resource_graph", "pages": 1}}}}'
+
+  - name: compliant_keys_reordered
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"in_scope_firewalls": 0, "firewalls_with_tls_inspection": 0, "items": []}, "summary": {"scope_notes": {"source": "resource_graph", "pages": 1}, "in_scope_firewalls": 3, "firewalls_with_tls_inspection": 3, "collection_complete": true}}}'
+
+  - name: one_firewall_not_compliant
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"firewalls_with_tls_inspection": 0, "in_scope_firewalls": 0, "items": []}, "summary": {"collection_complete": true, "firewalls_with_tls_inspection": 2, "in_scope_firewalls": 3, "scope_notes": {"source": "resource_graph", "pages": 1}}}}'
+
+  - name: none_in_scope
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"firewalls_with_tls_inspection": 0, "in_scope_firewalls": 0, "items": []}, "summary": {"collection_complete": true, "firewalls_with_tls_inspection": 0, "in_scope_firewalls": 0, "scope_notes": {"source": "resource_graph", "pages": 1}}}}'
+
+  - name: counts_unread
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"firewalls_with_tls_inspection": null, "in_scope_firewalls": null, "items": []}, "summary": {"collection_complete": true, "firewalls_with_tls_inspection": null, "in_scope_firewalls": null, "scope_notes": {"source": "resource_graph", "pages": 1}}}}'
+
+  - name: key_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"in_scope_firewalls": 0, "items": []}, "summary": {"collection_complete": true, "firewalls_with_tls_inspection_v2": 3, "in_scope_firewalls": 3, "scope_notes": {"source": "resource_graph", "pages": 1}}}}'

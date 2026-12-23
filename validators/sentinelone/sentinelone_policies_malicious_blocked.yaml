@@ -1,0 +1,24 @@
+key: sentinelone_policies_malicious_blocked
+name: SentinelOne Policies Block Malicious Threats
+type: AUTOMATED
+role: configuration
+statement: >-
+  Asserts that sentinelone_policies reports at least one SentinelOne group and
+  that every group's protection policy sets mitigationMode to protect for
+  malicious threats (groups_blocking_malicious equals total_groups),
+  substantiating KSI-CNA-EIS automated enforcement of endpoint threat
+  containment. Does not assert that suspicious threats are blocked rather than
+  detected, or that every endpoint is enrolled in SentinelOne.
+
+regex: '"total_groups":\s*(?<total_groups>[1-9][0-9]*)[\s\S]*?"groups_blocking_malicious":\s*(?<groups_blocking_malicious>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS MATCH_GROUP[2]
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }   # total_groups
+    criteria: EQUALS
+    value: { type: MATCH_GROUP, groupNumber: 2 }            # groups_blocking_malicious
+
+evidence_sets:
+  - EVD-S1-POLICY
