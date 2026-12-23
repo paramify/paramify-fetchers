@@ -28,11 +28,10 @@ import pytest
 
 pytest.importorskip("textual", reason="TUI tests need the 'tui' extra")
 
-from textual.widgets import Button, DataTable, Input, TabbedContent, Tree  # noqa: E402
+from textual.widgets import Button, DataTable, Input, TabbedContent  # noqa: E402
 
 from framework import api  # noqa: E402
 from framework.tui.modals import ConfirmModal, FormModal  # noqa: E402
-from framework.tui.screens.manifest import ManifestPanel  # noqa: E402
 from framework.tui.screens.paramify import ParamifyPage  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -101,7 +100,7 @@ def test_each_tab_focuses_a_widget_in_its_own_page(tmp_path, run_tui, stub_param
 
     landed = run_tui(body, manifest)
     assert landed == {
-        "tab-fetchers": "catalog-tree",
+        "tab-setup": "setup-tools",
         "tab-run": "btn-run",
         "tab-evidence": "evidence-runs",
         "tab-paramify": "pf-grid",
@@ -120,29 +119,13 @@ def test_repeat_tab_press_keeps_pane_focus(tmp_path, run_tui):
         await pilot.pause()
         await pilot.press("1")
         await pilot.pause()
-        assert _focus_id(app) == "catalog-tree"
+        assert _focus_id(app) == "setup-tools"
         # and a page-level binding still resolves
         await pilot.press("tab")
         await pilot.pause()
         return _focus_id(app)
 
-    assert run_tui(body, manifest) == "manifest-entries"
-
-
-def test_escape_returns_focus_to_the_pane_default(tmp_path, run_tui):
-    manifest = _write_manifest(tmp_path)
-
-    async def body(app, pilot):
-        await pilot.press("1")
-        await pilot.pause()
-        app.screen.query_one("#manifest-output-dir", Input).focus()
-        await pilot.pause()
-        await pilot.press("escape")
-        await pilot.pause()
-        return _focus_id(app)
-
-    # The output dir belongs to the manifest; escape stays in that list.
-    assert run_tui(body, manifest) == "manifest-entries"
+    assert run_tui(body, manifest) == "setup-rows"
 
 
 # --------------------------------------------------------------------------- #
@@ -173,23 +156,17 @@ def test_ctrl_p_opens_no_palette_and_page_keys_reach_the_page(tmp_path, monkeypa
     assert stack == ["Screen", "WorkspaceScreen"]
 
 
-def test_enter_on_a_manifest_row_opens_the_editor(tmp_path, monkeypatch, run_tui):
-    manifest = _write_manifest(tmp_path)
-    calls = []
-    monkeypatch.setattr(ManifestPanel, "action_edit_entry", lambda self: calls.append(1))
-
+def test_a_focused_field_swallows_the_global_keys(tmp_path, run_tui):
+    """A digit or a letter typed in a filter is text, not a tab switch or quit; esc is the way out."""
     async def body(app, pilot):
-        await pilot.press("1")
+        await pilot.press("slash", "3", "q")
         await pilot.pause()
-        table = app.screen.query_one("#manifest-entries", DataTable)
-        assert table.row_count == 1
-        table.focus()
+        typed = app.screen.query_one("#picker-filter", Input).value
+        await pilot.press("escape")
         await pilot.pause()
-        await pilot.press("enter")
-        await pilot.pause()
-        return len(calls)
+        return typed, app.screen.query_one(TabbedContent).active, app.is_running
 
-    assert run_tui(body, manifest) == 1
+    assert run_tui(body, _write_manifest(tmp_path)) == ("3q", "tab-setup", True)
 
 
 def test_enter_on_a_run_drills_into_its_files(tmp_path, run_tui):
@@ -211,53 +188,6 @@ def test_enter_on_a_run_drills_into_its_files(tmp_path, run_tui):
 # --------------------------------------------------------------------------- #
 # the Input trap: documented behaviour, asserted so it can't drift silently
 # --------------------------------------------------------------------------- #
-
-def test_a_focused_field_swallows_the_global_keys(tmp_path, run_tui):
-    """Every printable global (1-4, m, q, /) types into a focused Input instead
-    of firing. Left as-is deliberately — priority bindings would make the filter
-    boxes untypeable — which is why the footer advertises esc."""
-    manifest = _write_manifest(tmp_path)
-
-    async def body(app, pilot):
-        await pilot.press("1")
-        await pilot.pause()
-        field = app.screen.query_one("#manifest-output-dir", Input)
-        field.focus()
-        await pilot.pause()
-        await pilot.press("3", "q")
-        await pilot.pause()
-        return app.screen.query_one(TabbedContent).active, field.value, app.is_running
-
-    tab, value, running = run_tui(body, manifest)
-    assert tab == "tab-fetchers", "a global tab key fired from inside a text field"
-    assert "3" in value and "q" in value
-    assert running, "'q' quit the app from inside a text field"
-
-
-def test_output_dir_survives_focus_and_commits_on_blur(tmp_path, run_tui):
-    """select_on_focus off (the first keystroke no longer wipes the path), and an
-    edit that was never submitted is committed on blur instead of reverted."""
-    manifest = _write_manifest(tmp_path)
-
-    async def body(app, pilot):
-        await pilot.press("1")
-        await pilot.pause()
-        field = app.screen.query_one("#manifest-output-dir", Input)
-        original = field.value
-        field.focus()
-        await pilot.pause()
-        await pilot.press("x")
-        after_one_key = field.value
-        # leave the field without pressing enter
-        app.screen.query_one("#manifest-entries", DataTable).focus()
-        await pilot.pause()
-        committed = (app.manifest.get("run") or {}).get("output_dir")
-        return original, after_one_key, committed
-
-    original, after_one_key, committed = run_tui(body, manifest)
-    assert original and original in after_one_key, "focus+keystroke replaced the whole path"
-    assert committed == after_one_key, "an unsubmitted edit was lost on blur"
-
 
 # --------------------------------------------------------------------------- #
 # safety: enter must not mean "yes, delete it"
@@ -370,28 +300,6 @@ def test_disabled_buttons_are_skipped(tmp_path, run_tui):
     assert run_tui(body, manifest) == "no"
 
 
-def test_catalog_filter_arrows_walk_the_tree(tmp_path, run_tui):
-    """Typing in the filter, up/down move the result cursor without leaving the
-    box — so the contract pane follows along and you can keep narrowing."""
-    manifest = _write_manifest(tmp_path)
-
-    async def body(app, pilot):
-        await pilot.press("1")
-        await pilot.pause()
-        page = app.screen.query_one("#catalog-left").parent
-        page.query_one("#catalog-search", Input).focus()
-        await pilot.pause()
-        tree = page.query_one("#catalog-tree", Tree)
-        before = tree.cursor_line
-        await pilot.press("down", "down")
-        await pilot.pause()
-        return before, tree.cursor_line, _focus_id(app)
-
-    before, after, focused = run_tui(body, manifest)
-    assert after == before + 2, "down did not move the catalog cursor from the filter"
-    assert focused == "catalog-search", "down gave away the filter's focus"
-
-
 # --------------------------------------------------------------------------- #
 # The console resolves a manifest the same way the CLI does
 # --------------------------------------------------------------------------- #
@@ -433,25 +341,3 @@ def test_launch_refuses_a_manifest_that_does_not_exist(monkeypatch, tmp_path):
         tui_main.launch("ghost")
 
 
-def test_adding_a_comparator_adds_its_inputs(tmp_path, run_tui):
-    manifest = _write_manifest(tmp_path)
-
-    async def body(app, pilot):
-        await pilot.press("1")
-        await pilot.pause()
-        app.screen.query_one("#catalog-search", Input).value = "demo_policy_check"
-        await pilot.pause()
-        tree = app.screen.query_one("#catalog-tree", Tree)
-        tree.focus()
-        await pilot.pause()
-        for _ in range(12):  # past the kind and platform headings to the fetcher
-            if tree.cursor_node is not None and isinstance(tree.cursor_node.data, dict):
-                break
-            await pilot.press("down")
-            await pilot.pause()
-        await pilot.press("a")
-        await pilot.pause()
-
-    run_tui(body, manifest)
-    uses = [e["use"] for e in api.read_manifest(manifest)["run"]["fetchers"]]
-    assert uses[-2:] == ["demo_policy_check", "demo_hello"]

@@ -41,11 +41,11 @@ from framework.tui.screens.paramify_events import (
 )
 from framework.tui.words import host, plural
 
-NO_SCANS = "This manifest has no scan-report fetchers. Add one on the Fetchers tab (1)."
+NO_SCANS = "This manifest has no scan-report fetchers. Add one on the Set up tab (1)."
 
 
 class PipelinesPage(ParamifyWriter, ButtonRowNav, Vertical):
-    HINTS = [("i", "send reports"), ("j", "jobs"), ("C", "close cycle"), ("ctrl+r", "refresh")]
+    HINTS = [("i", "send reports"), ("j", "jobs"), ("C", "close cycle"), ("r", "refresh")]
 
     BINDINGS = [
         # Not ctrl+i: most terminals send the same byte for ctrl+i and Tab, so
@@ -55,7 +55,7 @@ class PipelinesPage(ParamifyWriter, ButtonRowNav, Vertical):
         # Shifted on purpose: a close auto-closes every open issue the cycle
         # never saw, and cannot be undone.
         Binding("C", "close_cycle", "Close cycle"),
-        Binding("ctrl+r", "refresh_pipelines", "Refresh"),
+        Binding("r", "refresh_pipelines", "Refresh"),
         *BUTTON_ROW_BINDINGS,
     ]
 

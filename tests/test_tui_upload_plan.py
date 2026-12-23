@@ -17,14 +17,14 @@ from dotenv import dotenv_values
 pytest.importorskip("textual", reason="TUI tests need the 'tui' extra")
 
 from rich.text import Text  # noqa: E402
-from textual.widgets import Button, Input, Select  # noqa: E402
+from textual.widgets import Input, Select  # noqa: E402
 
 from framework import api  # noqa: E402
 from framework.sync.model import Action, Plan  # noqa: E402
 from framework.tui.components.forms import _NULL as BLANK  # noqa: E402
 from framework.tui.modals import ConfirmModal, FormModal, PickerModal  # noqa: E402
-from framework.tui.screens.manifest import ManifestPanel  # noqa: E402
 from framework.tui.screens.paramify import ParamifyPage  # noqa: E402
+from framework.tui.screens.setup.page import SetupPage  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -72,50 +72,30 @@ async def _settle(app, pilot):
     await pilot.pause()
 
 
-async def _manifest_page(app, pilot):
-    """Open the Fetchers tab and tab into its manifest list, waiting for focus at each step:
-    keys pressed before it lands go nowhere."""
-    await pilot.press("1")
-    await _focus_in(app, pilot, app.screen.query_one("#fetchers-page"))
-    await pilot.press("tab")  # from the catalog to the manifest list
-    return await _focus_in(app, pilot, app.screen.query_one(ManifestPanel))
+def _line(page, row) -> str:
+    """What a line of the upload settings says after its name."""
+    return page._rows[row].text.plain[2:].split("  ", 1)[1].strip()
 
 
-async def _focus_in(app, pilot, widget):
-    for _ in range(200):
-        focused = app.focused
-        if focused is not None and widget in focused.ancestors_with_self:
-            return widget
-        await pilot.pause(0.05)
-    raise AssertionError(f"focus never reached {widget}")
-
-
-def test_stack_row_shows_the_stack_name(tmp_path, run_tui):
+def test_stack_row_shows_the_stack_name(tmp_path, run_tui, on_setup):
     path, _ = _manifest(tmp_path)
     m = yaml.safe_load(path.read_text())
     api.set_stack(m, "stk-1", "Alpha")
     api.dump_manifest(m, path, REPO_ROOT)
 
     async def body(app, pilot):
-        await pilot.press("1")
-        await pilot.pause()
-        await pilot.press("tab")  # from the catalog to the manifest list
-        await pilot.pause()
-        assert "Alpha" in str(app.screen.query_one("#manifest-stack", Button).label)
+        await on_setup(app, pilot, "upload")
+        assert "Alpha" in _line(app.screen.query_one(SetupPage), "stack")
 
     run_tui(body, path)
 
 
-def test_stack_picker_stores_id_and_name(tmp_path, token, no_network, monkeypatch, run_tui):
+def test_stack_picker_stores_id_and_name(tmp_path, token, no_network, monkeypatch, run_tui, on_setup):
     path, _ = _manifest(tmp_path)
     monkeypatch.setattr(api, "list_stacks", lambda *a, **k: STACKS)
 
     async def body(app, pilot):
-        await pilot.press("1")
-        await pilot.pause()
-        await pilot.press("tab")  # from the catalog to the manifest list
-        await pilot.pause()
-        app.screen.query_one("#manifest-stack", Button).press()
+        await on_setup(app, pilot, "upload", "stack")
         await _settle(app, pilot)
         assert isinstance(app.screen, PickerModal)
         app.screen.dismiss("stk-2")
@@ -126,7 +106,7 @@ def test_stack_picker_stores_id_and_name(tmp_path, token, no_network, monkeypatc
     assert paramify["stack"] == "stk-2" and paramify["stack_name"] == "Beta"
 
 
-def test_stack_picker_finds_a_token_that_is_only_in_dotenv(tmp_path, no_token, monkeypatch, run_tui):
+def test_stack_picker_finds_a_token_that_is_only_in_dotenv(tmp_path, no_token, monkeypatch, run_tui, on_setup):
     # The picker asks upload_readiness, which loads `.env` the way list_stacks
     # does; api.load_dotenv is pointed at a tmp file (override=False semantics).
     path, _ = _manifest(tmp_path)
@@ -144,11 +124,7 @@ def test_stack_picker_finds_a_token_that_is_only_in_dotenv(tmp_path, no_token, m
     monkeypatch.setattr(api, "list_stacks", lambda *a, **k: STACKS)
 
     async def body(app, pilot):
-        await pilot.press("1")
-        await pilot.pause()
-        await pilot.press("tab")  # from the catalog to the manifest list
-        await pilot.pause()
-        app.screen.query_one("#manifest-stack", Button).press()
+        await on_setup(app, pilot, "upload", "stack")
         await _settle(app, pilot)
         assert isinstance(app.screen, PickerModal)
         app.screen.dismiss("stk-1")
@@ -159,15 +135,11 @@ def test_stack_picker_finds_a_token_that_is_only_in_dotenv(tmp_path, no_token, m
     assert paramify["stack"] == "stk-1" and paramify["stack_name"] == "Alpha"
 
 
-def test_stack_without_a_token_takes_typed_text(tmp_path, no_token, run_tui):
+def test_stack_without_a_token_takes_typed_text(tmp_path, no_token, run_tui, on_setup):
     path, _ = _manifest(tmp_path)
 
     async def body(app, pilot):
-        await pilot.press("1")
-        await pilot.pause()
-        await pilot.press("tab")  # from the catalog to the manifest list
-        await pilot.pause()
-        app.screen.query_one("#manifest-stack", Button).press()
+        await on_setup(app, pilot, "upload", "stack")
         await _settle(app, pilot)
         assert isinstance(app.screen, FormModal)
         app.screen.query(Input).first().value = "typed-stack"
@@ -183,16 +155,12 @@ def test_stack_without_a_token_takes_typed_text(tmp_path, no_token, run_tui):
 OWNERS = [{"owner": "alice", "sets": 3}, {"owner": "bob", "sets": 1}]
 
 
-def test_owner_picker_stores_the_owner_and_can_remove_it(tmp_path, token, no_network, monkeypatch, run_tui):
+def test_owner_picker_stores_the_owner_and_can_remove_it(tmp_path, token, no_network, monkeypatch, run_tui, on_setup):
     path, _ = _manifest(tmp_path)
     monkeypatch.setattr(api, "list_channel_owners", lambda *a, **k: OWNERS)
 
     async def pick(app, pilot, choice):
-        await pilot.press("1")
-        await pilot.pause()
-        await pilot.press("tab")  # from the catalog to the manifest list
-        await pilot.pause()
-        app.screen.query_one("#manifest-owner", Button).press()
+        await on_setup(app, pilot, "upload", "owner")
         await _settle(app, pilot)
         assert isinstance(app.screen, PickerModal)
         options = [label for _, label in app.screen._options]
@@ -203,7 +171,7 @@ def test_owner_picker_stores_the_owner_and_can_remove_it(tmp_path, token, no_net
     async def first(app, pilot):
         options = await pick(app, pilot, lambda opts: "bob")
         assert options == ["alice  (3 evidence sets)", "bob  (1 evidence set)"]
-        assert str(app.screen.query_one("#manifest-owner", Button).label) == "bob"
+        assert _line(app.screen.query_one(SetupPage), "owner") == "bob"
 
     run_tui(first, path)
     assert _run_block(path)["paramify"] == {"owner": "bob"}
@@ -216,15 +184,11 @@ def test_owner_picker_stores_the_owner_and_can_remove_it(tmp_path, token, no_net
     assert _run_block(path).get("paramify") in (None, {})
 
 
-def test_owner_without_a_token_takes_typed_text(tmp_path, no_token, run_tui):
+def test_owner_without_a_token_takes_typed_text(tmp_path, no_token, run_tui, on_setup):
     path, _ = _manifest(tmp_path)
 
     async def body(app, pilot):
-        await pilot.press("1")
-        await pilot.pause()
-        await pilot.press("tab")  # from the catalog to the manifest list
-        await pilot.pause()
-        app.screen.query_one("#manifest-owner", Button).press()
+        await on_setup(app, pilot, "upload", "owner")
         await _settle(app, pilot)
         assert isinstance(app.screen, FormModal)
         app.screen.query(Input).first().value = " alice "
@@ -236,16 +200,11 @@ def test_owner_without_a_token_takes_typed_text(tmp_path, no_token, run_tui):
     assert _run_block(path)["paramify"] == {"owner": "alice"}
 
 
-def test_entry_editor_writes_and_clears_paramify_overrides(tmp_path, run_tui):
+def test_entry_editor_writes_and_clears_paramify_overrides(tmp_path, run_tui, on_setup):
     path, name = _manifest(tmp_path)
 
     async def edit(app, pilot, approval, no_request, stack, delivery=BLANK, owner=""):
-        await pilot.press("1")
-        await pilot.pause()
-        await pilot.press("tab")  # from the catalog to the manifest list
-        await pilot.pause()
-        await pilot.press("e")
-        await pilot.pause()
+        await on_setup(app, pilot, name, "upload")
         assert isinstance(app.screen, FormModal)
         rows = {r.spec["key"]: r for r in app.screen.query("FieldRow") if r.group == "paramify"}
         rows["stack"].query_one(Input).value = stack
@@ -451,27 +410,18 @@ def _two_entry_manifest(tmp_path: Path):
     return path, name, cfg_key
 
 
-def test_entry_editor_edits_the_selected_duplicate_entry(tmp_path, run_tui):
+def test_entry_editor_edits_the_selected_duplicate_entry(tmp_path, run_tui, on_setup):
     path, name, cfg_key = _two_entry_manifest(tmp_path)
 
     async def body(app, pilot):
-        await pilot.press("1")
-        await pilot.pause()
-        await pilot.press("tab")  # from the catalog to the manifest list
-        await pilot.pause()
-        await pilot.press("down")
-        await pilot.pause()
-        await pilot.press("e")
-        await pilot.pause()
-        assert isinstance(app.screen, FormModal)
-        for r in app.screen.query("FieldRow"):
-            if r.group == "config" and r.spec["key"] == cfg_key:
-                r.query_one(Input).value = "second-edited"
-            if r.group == "paramify" and r.spec["key"] == "approval":
-                r.query_one(Select).value = "MANUAL"
-        await pilot.pause()
-        await pilot.press("ctrl+s")
-        await _settle(app, pilot)
+        for row, control, value in ((f"setting:{cfg_key}", Input, "second-edited"), ("upload", Select, "MANUAL")):
+            await on_setup(app, pilot, f"{name}#1", row)
+            assert isinstance(app.screen, FormModal)
+            field = next(r for r in app.screen.query("FieldRow") if r.spec["key"] in (cfg_key, "approval"))
+            field.query_one(control).value = value
+            await pilot.pause()
+            await pilot.press("ctrl+s")
+            await _settle(app, pilot)
 
     run_tui(body, path)
     first, second = _run_block(path)["fetchers"]
@@ -480,19 +430,14 @@ def test_entry_editor_edits_the_selected_duplicate_entry(tmp_path, run_tui):
     assert second["config"][cfg_key] == "second-edited"
 
 
-def test_entry_editor_opens_on_unknown_hand_edited_values(tmp_path, run_tui):
+def test_entry_editor_opens_on_unknown_hand_edited_values(tmp_path, run_tui, on_setup):
     path, name = _manifest(tmp_path)
     m = yaml.safe_load(path.read_text())
     m["run"]["fetchers"][0]["paramify"] = {"approval": "BOGUS", "no_request": "nope"}
     path.write_text(yaml.safe_dump(m))
 
     async def body(app, pilot):
-        await pilot.press("1")
-        await pilot.pause()
-        await pilot.press("tab")  # from the catalog to the manifest list
-        await pilot.pause()
-        await pilot.press("e")
-        await pilot.pause()
+        await on_setup(app, pilot, name, "upload")
         assert isinstance(app.screen, FormModal)
 
     run_tui(body, path)
@@ -503,10 +448,10 @@ def _notes(app) -> list:
 
 
 @pytest.mark.parametrize("button, lister, message", [
-    ("#manifest-stack", "list_stacks", "Couldn't list stacks: HTTP 401: token expired"),
-    ("#manifest-owner", "list_channel_owners", "Couldn't list channel owners: HTTP 401: token expired"),
+    ("stack", "list_stacks", "Couldn't list stacks: HTTP 401: token expired"),
+    ("owner", "list_channel_owners", "Couldn't list channel owners: HTTP 401: token expired"),
 ])
-def test_a_listing_error_is_shown_and_changes_nothing(tmp_path, token, no_network, monkeypatch, run_tui,
+def test_a_listing_error_is_shown_and_changes_nothing(tmp_path, token, no_network, monkeypatch, run_tui, on_setup,
                                                       button, lister, message):
     path, _ = _manifest(tmp_path)
     before = path.read_text()
@@ -517,32 +462,30 @@ def test_a_listing_error_is_shown_and_changes_nothing(tmp_path, token, no_networ
     monkeypatch.setattr(api, lister, refused)
 
     async def body(app, pilot):
-        page = await _manifest_page(app, pilot)
-        page.query_one(button, Button).press()
+        page = await on_setup(app, pilot, "upload", button)
         await _settle(app, pilot)
-        return type(app.screen).__name__, _notes(app), str(page.query_one(button, Button).label)
+        return type(app.screen).__name__, _notes(app), _line(page, button)
 
     screen, notes, label = run_tui(body, path)
-    assert screen == "WorkspaceScreen" and label == "—"
+    assert screen == "WorkspaceScreen" and label in ("Not chosen", "Not set")
     assert (message, "error") in notes
     assert path.read_text() == before
 
 
 @pytest.mark.parametrize("button, lister, options, labels", [
-    ("#manifest-stack", "list_stacks", STACKS, ["Alpha  (stk-1)", "Beta  (stk-2)"]),
-    ("#manifest-owner", "list_channel_owners", OWNERS, ["alice  (3 evidence sets)", "bob  (1 evidence set)"]),
-    ("#manifest-stack", "list_stacks", [], ["no matches"]),  # a workspace with no stacks
-    ("#manifest-owner", "list_channel_owners", [], ["no matches"]),  # no channel has an owner
+    ("stack", "list_stacks", STACKS, ["Alpha  (stk-1)", "Beta  (stk-2)"]),
+    ("owner", "list_channel_owners", OWNERS, ["alice  (3 evidence sets)", "bob  (1 evidence set)"]),
+    ("stack", "list_stacks", [], ["no matches"]),  # a workspace with no stacks
+    ("owner", "list_channel_owners", [], ["no matches"]),  # no channel has an owner
 ])
-def test_escape_on_a_picker_changes_nothing(tmp_path, token, no_network, monkeypatch, run_tui,
+def test_escape_on_a_picker_changes_nothing(tmp_path, token, no_network, monkeypatch, run_tui, on_setup,
                                             button, lister, options, labels):
     path, _ = _manifest(tmp_path)
     before = path.read_text()
     monkeypatch.setattr(api, lister, lambda *a, **k: options)
 
     async def body(app, pilot):
-        page = await _manifest_page(app, pilot)
-        page.query_one(button, Button).press()
+        await on_setup(app, pilot, "upload", button)
         await _settle(app, pilot)
         assert isinstance(app.screen, PickerModal)
         shown = [str(o.prompt) for o in app.screen.query_one("#picker-list").options]
@@ -556,18 +499,17 @@ def test_escape_on_a_picker_changes_nothing(tmp_path, token, no_network, monkeyp
     assert path.read_text() == before
 
 
-def test_the_stack_button_names_what_is_stored(tmp_path, token, no_network, monkeypatch, run_tui):
+def test_the_stack_button_names_what_is_stored(tmp_path, token, no_network, monkeypatch, run_tui, on_setup):
     # Picked: the name. Typed later: the typed value, and the old name is gone.
     path, _ = _manifest(tmp_path)
     monkeypatch.setattr(api, "list_stacks", lambda *a, **k: STACKS)
 
     async def picked(app, pilot):
-        page = await _manifest_page(app, pilot)
-        page.query_one("#manifest-stack", Button).press()
+        page = await on_setup(app, pilot, "upload", "stack")
         await _settle(app, pilot)
         await pilot.press(*"Beta", "enter")
         await _settle(app, pilot)
-        return str(page.query_one("#manifest-stack", Button).label), _notes(app)
+        return _line(page, "stack"), _notes(app)
 
     label, notes = run_tui(picked, path)
     assert label == "Beta" and ("Stack updated.", "information") in notes
@@ -575,8 +517,7 @@ def test_the_stack_button_names_what_is_stored(tmp_path, token, no_network, monk
     monkeypatch.delenv("PARAMIFY_UPLOAD_API_TOKEN")
 
     async def typed(app, pilot):
-        page = await _manifest_page(app, pilot)
-        page.query_one("#manifest-stack", Button).press()
+        page = await on_setup(app, pilot, "upload", "stack")
         await _settle(app, pilot)
         assert isinstance(app.screen, FormModal)
         assert app.screen.query(Input).first().value == "stk-2"  # the stored id, not the name
@@ -584,22 +525,21 @@ def test_the_stack_button_names_what_is_stored(tmp_path, token, no_network, monk
         await pilot.pause()
         await pilot.press("ctrl+s")
         await _settle(app, pilot)
-        return str(page.query_one("#manifest-stack", Button).label)
+        return _line(page, "stack")
 
     assert run_tui(typed, path) == "stk-9"
     assert _run_block(path)["paramify"] == {"stack": "stk-9"}
 
 
-def test_a_blank_typed_owner_removes_it(tmp_path, no_token, no_network, run_tui):
+def test_a_blank_typed_owner_removes_it(tmp_path, no_token, no_network, run_tui, on_setup):
     path, _ = _manifest(tmp_path)
     m = yaml.safe_load(path.read_text())
     api.set_owner(m, "alice")
     api.dump_manifest(m, path, REPO_ROOT)
 
     async def body(app, pilot):
-        page = await _manifest_page(app, pilot)
-        assert str(page.query_one("#manifest-owner", Button).label) == "alice"
-        page.query_one("#manifest-owner", Button).press()
+        page = await on_setup(app, pilot, "upload", "owner")
+        assert _line(page, "owner") == "alice"
         await _settle(app, pilot)
         field = app.screen.query(Input).first()
         assert field.value == "alice"
@@ -607,16 +547,16 @@ def test_a_blank_typed_owner_removes_it(tmp_path, no_token, no_network, run_tui)
         await pilot.pause()
         await pilot.press("ctrl+s")
         await _settle(app, pilot)
-        return str(page.query_one("#manifest-owner", Button).label), _notes(app)
+        return _line(page, "owner"), _notes(app)
 
     label, notes = run_tui(body, path)
-    assert label == "—" and ("Owner removed.", "information") in notes
+    assert label in ("Not chosen", "Not set") and ("Owner removed.", "information") in notes
     assert _run_block(path).get("paramify") in (None, {})
 
 
 def test_entry_editor_shows_the_entry_settings_and_drops_a_name_only_with_its_stack(
-        tmp_path, no_token, no_network, run_tui):
-    path, _ = _manifest(tmp_path)
+        tmp_path, no_token, no_network, run_tui, on_setup):
+    path, name = _manifest(tmp_path)
     m = yaml.safe_load(path.read_text())
     settings = {"stack": "stk-1", "stack_name": "Alpha", "owner": "bob", "approval": "MANUAL",
                 "no_request": "refuse", "delivery": "direct", "frequency": "WEEKLY"}
@@ -624,9 +564,7 @@ def test_entry_editor_shows_the_entry_settings_and_drops_a_name_only_with_its_st
     path.write_text(yaml.safe_dump(m))
 
     async def edit(app, pilot, stack=None):
-        await _manifest_page(app, pilot)
-        await pilot.press("e")
-        await pilot.pause()
+        await on_setup(app, pilot, name, "upload")
         assert isinstance(app.screen, FormModal)
         rows = {r.spec["key"]: r for r in app.screen.query("FieldRow") if r.group == "paramify"}
         shown = {k: (r.query_one(Input).value if r.spec["kind"] == "text" else r.query_one(Select).value)
@@ -654,9 +592,8 @@ def test_entry_editor_shows_the_entry_settings_and_drops_a_name_only_with_its_st
 
 # ---- the schedule ------------------------------------------------------------------
 
-async def _set_schedule(app, pilot, every):
-    await _manifest_page(app, pilot)
-    app.screen.query_one("#manifest-schedule", Button).press()
+async def _set_schedule(on_setup, app, pilot, every):
+    await on_setup(app, pilot, "upload", "schedule")
     await _settle(app, pilot)
     assert isinstance(app.screen, FormModal)
     rows = {r.spec["key"]: r for r in app.screen.query("FieldRow")}
@@ -665,55 +602,51 @@ async def _set_schedule(app, pilot, every):
     await pilot.pause()
     await pilot.press("ctrl+s")
     await _settle(app, pilot)
-    return str(app.screen.query_one("#manifest-schedule", Button).label)
+    return _line(app.screen.query_one(SetupPage), "schedule")
 
 
-def test_the_frequency_is_set_shown_and_removed(tmp_path, no_token, run_tui):
+def test_the_frequency_is_set_shown_and_removed(tmp_path, no_token, run_tui, on_setup):
     path, _ = _manifest(tmp_path)
 
-    label = run_tui(lambda app, pilot: _set_schedule(app, pilot, "DAILY"), path)
+    label = run_tui(lambda app, pilot: _set_schedule(on_setup, app, pilot, "DAILY"), path)
     assert label == "daily"
     assert _run_block(path)["schedule"] == {"every": "DAILY"}
 
-    run_tui(lambda app, pilot: _set_schedule(app, pilot, BLANK), path)
+    run_tui(lambda app, pilot: _set_schedule(on_setup, app, pilot, BLANK), path)
     assert "schedule" not in _run_block(path)
 
 
-def test_a_time_already_in_the_manifest_is_kept(tmp_path, no_token, run_tui):
+def test_a_time_already_in_the_manifest_is_kept(tmp_path, no_token, run_tui, on_setup):
     path, _ = _manifest(tmp_path)
     m = yaml.safe_load(path.read_text())
     api.set_schedule(m, "WEEKLY", "02:00")
     api.dump_manifest(m, path, REPO_ROOT)
 
-    label = run_tui(lambda app, pilot: _set_schedule(app, pilot, "DAILY"), path)
+    label = run_tui(lambda app, pilot: _set_schedule(on_setup, app, pilot, "DAILY"), path)
     assert label == "daily"
     assert _run_block(path)["schedule"] == {"every": "DAILY", "at": "02:00"}
 
 
-def test_the_detail_says_where_the_frequency_comes_from(tmp_path, no_token, run_tui):
+@pytest.mark.parametrize("cfg, says", [
+    ({}, "new evidence weekly, as in Upload settings"),
+    ({"defaults": {"frequency": "MONTHLY"}}, "new evidence monthly, from the default upload.yaml"),
+    ({"overrides": {"NAME": {"frequency": "MONTHLY"}}}, "new evidence monthly, from the default upload.yaml"),
+])
+def test_a_fetchers_page_says_how_often_and_why(tmp_path, no_token, run_tui, on_setup, monkeypatch, cfg, says):
     path, name = _manifest(tmp_path)
     m = yaml.safe_load(path.read_text())
     api.set_schedule(m, "WEEKLY")
     api.dump_manifest(m, path, REPO_ROOT)
+    monkeypatch.setattr(api, "default_upload_values", lambda root: yaml.safe_load(
+        yaml.safe_dump(cfg).replace("NAME", name)))
 
     async def body(app, pilot):
-        panel = await _manifest_page(app, pilot)
-        return _plain(app, panel.current_detail())
+        return _line(await on_setup(app, pilot, name), "info")
 
-    text = run_tui(body, path)
-    assert "weekly  follows the schedule" in text, text
+    assert says in run_tui(body, path)
 
 
-def _plain(app, renderable) -> str:
-    from rich.console import Console
-
-    console = Console(width=120, color_system=None)
-    with console.capture() as cap:
-        console.print(renderable)
-    return cap.get()
-
-
-def test_an_older_not_set_schedule_opens_and_is_kept(tmp_path, no_token, run_tui):
+def test_an_older_not_set_schedule_opens_and_is_kept(tmp_path, no_token, run_tui, on_setup):
     """NOT_SET isn't offered (nor valid any more); a manifest that has it must still open the form."""
     path, _ = _manifest(tmp_path)
     m = yaml.safe_load(path.read_text())
@@ -721,8 +654,7 @@ def test_an_older_not_set_schedule_opens_and_is_kept(tmp_path, no_token, run_tui
     path.write_text(yaml.safe_dump(m))
 
     async def body(app, pilot):
-        await _manifest_page(app, pilot)
-        app.screen.query_one("#manifest-schedule", Button).press()
+        await on_setup(app, pilot, "upload", "schedule")
         await _settle(app, pilot)
         assert isinstance(app.screen, FormModal)
         value = app.screen.query_one(Select).value
@@ -733,20 +665,18 @@ def test_an_older_not_set_schedule_opens_and_is_kept(tmp_path, no_token, run_tui
     assert run_tui(body, path) == BLANK
     assert _run_block(path)["schedule"] == {"every": "NOT_SET", "at": "02:00"}
 
-    label = run_tui(lambda app, pilot: _set_schedule(app, pilot, "WEEKLY"), path)
+    label = run_tui(lambda app, pilot: _set_schedule(on_setup, app, pilot, "WEEKLY"), path)
     assert label == "weekly" and _run_block(path)["schedule"] == {"every": "WEEKLY", "at": "02:00"}
 
 
-def test_the_entry_form_keeps_a_frequency_it_cant_show(tmp_path, no_token, no_network, run_tui):
-    path, _ = _manifest(tmp_path)
+def test_the_entry_form_keeps_a_frequency_it_cant_show(tmp_path, no_token, no_network, run_tui, on_setup):
+    path, name = _manifest(tmp_path)
     m = yaml.safe_load(path.read_text())
     m["run"]["fetchers"][0]["paramify"] = {"frequency": "NOT_SET"}
     path.write_text(yaml.safe_dump(m))
 
     async def edit(app, pilot, owner=None, frequency=None):
-        panel = await _manifest_page(app, pilot)
-        await pilot.press("e")
-        await pilot.pause()
+        panel = await on_setup(app, pilot, name, "upload")
         rows = {r.spec["key"]: r for r in app.screen.query("FieldRow") if r.group == "paramify"}
         shown = rows["frequency"].query_one(Select).value
         if owner is not None:
@@ -767,25 +697,3 @@ def test_the_entry_form_keeps_a_frequency_it_cant_show(tmp_path, no_token, no_ne
     assert _run_block(path)["fetchers"][0]["paramify"] == {"frequency": "DAILY", "owner": "bob"}
 
 
-def test_the_detail_reads_upload_yaml_once_and_names_the_default(tmp_path, no_token, run_tui, monkeypatch):
-    path, name = _manifest(tmp_path)
-    reads = []
-
-    def values(root):
-        reads.append(root)
-        return {"overrides": {name: {"frequency": "MONTHLY"}}}
-
-    monkeypatch.setattr(api, "default_upload_values", values)
-
-    async def body(app, pilot):
-        panel = await _manifest_page(app, pilot)
-        reads.clear()
-        texts = [_plain(app, panel.current_detail()) for _ in range(3)]
-        once = len(reads)
-        panel.rebuild()
-        _plain(app, panel.current_detail())
-        return texts[0], once, len(reads)
-
-    text, once, after_rebuild = run_tui(body, path)
-    assert "monthly  from the default upload.yaml" in text, text
-    assert once <= 1 and after_rebuild == once + 1

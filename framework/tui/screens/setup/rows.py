@@ -7,11 +7,16 @@ A row's id says what enter does on it: `cred:<VAR>`, `target:<n>`, `target:add`,
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence
+from typing import Any, Dict, List, Mapping, Optional, Sequence
 
 from rich.text import Text
 
 from framework import api, patterns
+from framework.issue_reports import (
+    ASSESSMENT_ID_FIELD,
+    ASSESSMENT_NAME_FIELD,
+    CLOSE_CYCLE_FIELD,
+)
 from framework.tool_setup import (
     Credential,
     EntryView,
@@ -21,9 +26,18 @@ from framework.tool_setup import (
     label,
 )
 from framework.tui import kinds, palette
+from framework.tui.render import destination_cell
 from framework.tui.words import frequency, plural
 
 NAME = 25  # columns for the first cell
+_ASSESSMENT = (ASSESSMENT_ID_FIELD, ASSESSMENT_NAME_FIELD, CLOSE_CYCLE_FIELD)
+
+
+# Where a fetcher's frequency came from (desired.FREQUENCY_SOURCES), in words. The page reads the default
+# upload.yaml, so it says so: an upload with --config may differ.
+_EVERY_FROM = {"entry": ", only here", "schedule": ", as in Upload settings",
+               "upload.yaml": ", from the default upload.yaml",
+               "upload.yaml defaults": ", from the default upload.yaml"}
 
 
 @dataclass(frozen=True)
@@ -87,7 +101,19 @@ def credential_row(c: Credential) -> Row:
 def setting_row(field: Mapping[str, Any], value: Any, origin: str = "") -> Row:
     """One config field with its value and where that comes from."""
     default = field.get("default")
-    if value is None:
+    if field.get("reference"):
+        # Shown as written, like a credential: never the variable's value.
+        state = field.get("reference_state")
+        note = Text(field["reference"], style={"set": palette.OK, "unset": palette.WARN}.get(state, palette.FAIL))
+        if state != "set":
+            note.append(f"  ({field.get('no_patterns') or state})", style=palette.MUTED_LIGHT)
+            if state == "unset" and field.get("source"):
+                # A pattern list's unset reference holds no patterns; any other gives way to the next value down.
+                used = "no patterns" if field.get("value") == field["reference"] else value_text(field["value"])
+                note.append(f", so {used}", style=palette.MUTED_LIGHT)
+        if origin:
+            note.append(f"   {origin}", style=palette.MUTED_LIGHT)
+    elif value is None:
         note = Text("Needed: enter to set it", style=palette.WARN) if field.get("required") and default is None \
             else Text(f"{value_text(default)} (default)" if default not in (None, "") else "Not set",
                       style=palette.MUTED_LIGHT)
@@ -95,7 +121,7 @@ def setting_row(field: Mapping[str, Any], value: Any, origin: str = "") -> Row:
         note = Text(value_text(value))
         if origin:
             note.append(f"   {origin}", style=palette.MUTED_LIGHT)
-    needed = value is None and field.get("required") and default is None
+    needed = value is None and field.get("required") and default is None and not field.get("reference")
     return Row(f"setting:{field['name']}", _cells(label(field["name"]), note, mark=_dot(False) if needed else None),
                " ".join((field.get("description") or "").split()))
 
@@ -109,6 +135,13 @@ def noun(fields: Sequence[Mapping[str, Any]]) -> str:
 
 def _tick(on: bool) -> Text:
     return Text("[x] " if on else "[ ] ", style=palette.OK if on else palette.MUTED_LIGHT)
+
+
+def about(f: Mapping[str, Any]) -> str:
+    """What a fetcher does, after what to know before trusting it."""
+    notes = [note for on, note in ((f.get("source") == "community", palette.COMMUNITY_NOTE),
+                                   (f.get("status") == "beta", palette.BETA_NOTE)) if on]
+    return " ".join([*notes, *(f.get("description") or "").split()])
 
 
 def _fetcher_row(f: Mapping[str, Any], category: str, entry: Optional[EntryView], note: str = "") -> Row:
@@ -127,7 +160,7 @@ def _fetcher_row(f: Mapping[str, Any], category: str, entry: Optional[EntryView]
     if note:
         text.append(f"  {note}", style=palette.MUTED_LIGHT)
     return Row(f"fetcher:{entry.key}" if entry else f"pick:{f['name']}", text,
-               f"{f['name']}: {' '.join((f.get('description') or '').split())}")
+               f"{f['name']}: {about(f)}")
 
 
 def tool_rows(category: Mapping[str, Any], view: Optional[ToolView], platform_config: Mapping[str, Any],
@@ -178,7 +211,7 @@ def tool_rows(category: Mapping[str, Any], view: Optional[ToolView], platform_co
 
 
 def fetcher_rows(d: Mapping[str, Any], entry: Mapping[str, Any], ev: EntryView, view: ToolView,
-                 config: Sequence[Mapping[str, Any]], advanced: bool) -> List[Row]:
+                 config: Sequence[Mapping[str, Any]], advanced: bool, every: Optional[tuple] = None) -> List[Row]:
     """The page of one ticked fetcher: its values, each marked as its own or the tool's."""
     rows: List[Row] = []
     if ev.needs:
@@ -194,18 +227,24 @@ def fetcher_rows(d: Mapping[str, Any], entry: Mapping[str, Any], ev: EntryView, 
         rows.append(action("target:add", f"+ Add {'another' if targets else 'a'} {noun(d['target_schema'])}, only here"))
         if not ev.follows and view.targets:
             rows.append(action("follow", f"Use {view.title}'s values again"))
-    if config:
+    kind = kinds.kind_of(d)
+    # The assessment has a line of its own, which sets all three of its fields.
+    settings = [f for f in config if kind != kinds.SCAN_REPORT or f["name"] not in _ASSESSMENT]
+    if settings:
         rows.append(heading("Settings"))
         origins = {"entry": "only here", "default": "default"}
-        for f in config:
+        for f in settings:
             own = f.get("source")
             value = f.get("value") if own not in (None, "default") else None
             rows.append(setting_row(f, value, origins.get(own or "", f"from {view.title}")))
-    kind = kinds.kind_of(d)
+    rows.append(heading("Where it goes"))
+    goes = destination_cell(d, config)
     if kind == kinds.SCAN_REPORT:
-        name = next((f.get("value") for f in config if f["name"] == "assessment_id" and f.get("value")), None)
-        rows += [heading("Where it goes"),
-                 Row("assessment", _cells("Paramify assessment", str(name) if name else "Not chosen: enter to pick one"))]
+        rows.append(Row("assessment", _cells("Paramify assessment", goes), "enter to pick one from your workspace"))
+    else:
+        if every and d.get("evidence_set"):
+            goes.append(f"   new evidence {frequency(every[0])}{_EVERY_FROM.get(every[1], '')}", style=palette.MUTED_LIGHT)
+        rows.append(Row("info", _cells("Evidence set", goes)))
     if d.get("pipeline"):
         rows.append(action("preset", "Show the pipeline preset to create in Paramify"))
     rows.append(action("advanced", "Hide upload settings and variable names" if advanced
@@ -255,9 +294,9 @@ def status_line(view: Optional[ToolView]) -> Text:
     return Text("Ready to run", style=palette.OK)
 
 
-def single_field(field: Mapping[str, Any], value: Any, inherited: Callable[[], List[patterns.Item]] | None = None) -> dict:
+def single_field(field: Mapping[str, Any], value: Any) -> dict:
     """The FormModal spec for one config or target field."""
-    kind = {"boolean": "bool", "integer": "int", patterns.TYPE: "patterns"}.get(field.get("type") or "", "text")
+    kind = {"boolean": "bool", "integer": "int"}.get(field.get("type") or "", "text")
     default = field.get("default")
     spec = {
         "key": field["name"], "label": label(field["name"]), "kind": kind, "value": value,
@@ -266,17 +305,34 @@ def single_field(field: Mapping[str, Any], value: Any, inherited: Callable[[], L
     }
     if kind == "bool" and value is None:
         spec["value"] = bool(default)
-    if kind == "patterns":
-        items = value if value is not None else [i.as_manifest() for i in (inherited() if inherited else [])]
-        reference = patterns.is_reference(value)
-        spec |= {
-            "value": value if reference else patterns.to_lines(items), "readonly": reference,
-            "prefixes": tuple(field.get("prefixes") or ()), "bare": field.get("bare", True),
-            "globs": field.get("globs", True), "placeholder": "one per line: pattern  # reason",
-            "note": f"Read from {value}. Change it in .env." if reference else api.grammar_text(
-                field.get("prefixes") or (), field.get("bare", True), field.get("globs", True)),
-        }
     return spec
+
+
+def patterns_field(field: Mapping[str, Any], own: Any, tools: Any, title: str) -> dict:
+    """The FormModal spec for a pattern list. It opens on `own`, or on the tool's list, which a fetcher uses until it
+    has one (`tools`, None on the tool's own page). A list read from a ${env:VAR} reference is read-only here: its
+    patterns are in the variable."""
+    name = field["name"]
+    lent = [] if patterns.is_reference(tools) or patterns.reference_problem(tools) else patterns.parse(tools)[0]
+    held = plural(len(lent), "pattern")
+    value = tools if own is None else own
+    readonly = patterns.is_reference(value)
+    if readonly:
+        text = value.strip()
+        note = (f"{'Read' if own is not None else f'From {title}, which reads it'} from {text}. "
+                f"To change it, edit {patterns.reference(value)} in .env: patterns separated by commas.")
+    else:
+        text = patterns.to_lines([i.as_manifest() for i in lent] if own is None else own)
+        if own is None:
+            note = f"From {title} ({held}) until you change it here." if lent else ""
+        elif lent:
+            note = f"Only here. Replaces {title}'s {held}." if text else f"Empty here, so {title}'s {held} don't apply."
+        else:
+            note = ""
+    grammar = {"prefixes": tuple(field.get("prefixes") or ()), "bare": field.get("bare", True),
+               "globs": field.get("globs", True)}
+    return {"key": name, "label": label(name), "kind": "patterns", "value": text, "readonly": readonly, "note": note,
+            "placeholder": "one per line: pattern  # reason", "help": api.grammar_text(*grammar.values()), **grammar}
 
 
 def hides(name: str) -> str:

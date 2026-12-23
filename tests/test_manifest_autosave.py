@@ -22,184 +22,78 @@ pytest.importorskip("textual", reason="TUI tests need the 'tui' extra")
 
 from textual.widgets import Input  # noqa: E402
 
-from framework.tui.modals import ConfirmModal, FormModal, TargetsModal  # noqa: E402
-from framework.tui.screens.manifest import ManifestPanel  # noqa: E402
+from framework.tui.modals import FormModal  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+NAME = "aws_cloudtrail_configuration"
 
 
-def _manifest(tmp_path: Path):
-    """One real fanout fetcher with two targets, saved to tmp_path."""
-    catalog = api.catalog(REPO_ROOT)
-    fetcher = next(
-        f for c in catalog["categories"] for f in c["fetchers"]
-        if f.get("supports_targets") and f.get("target_schema")
-    )
-    name = fetcher["name"]
-    field = fetcher["target_schema"][0]["name"]
+@pytest.fixture
+def path(tmp_path):
     m = api.init_manifest()
     api.set_output_dir(m, str(tmp_path / "evidence"))
-    api.add_entry(m, name)
-    api.add_target(m, name, {field: "first-value"})
-    api.add_target(m, name, {field: "second-value"})
-    path = tmp_path / "autosave.yaml"
-    api.dump_manifest(m, path, REPO_ROOT)
-    return path, name, field
+    api.add_entry(m, NAME)
+    for region in ("us-east-1", "us-west-2"):
+        api.add_target(m, NAME, {"region": region})
+    api.dump_manifest(m, tmp_path / "autosave.yaml", REPO_ROOT)
+    return tmp_path / "autosave.yaml"
 
 
-def _on_disk(path: Path) -> dict:
-    return yaml.safe_load(path.read_text())
+def _regions(m: dict) -> list:
+    return [t["region"] for e in m["run"]["fetchers"] for t in e.get("targets") or []]
 
 
-def _targets(path: Path, name: str) -> list:
-    for entry in _on_disk(path)["run"]["fetchers"]:
-        if entry["use"] == name:
-            return entry.get("targets") or []
-    return []
-
-
-
-async def _manifest_tab(pilot):
-    await pilot.press("1")
-    await pilot.pause()
-    await pilot.press("tab")  # from the catalog to the manifest list
-    await pilot.pause()
-
-
-# --------------------------------------------------------------------------- #
-# Target edits
-# --------------------------------------------------------------------------- #
-
-def test_removing_a_target_is_on_disk_without_pressing_save(tmp_path, run_tui):
-    path, name, field = _manifest(tmp_path)
-    assert len(_targets(path, name)) == 2
-
+def test_an_edit_is_on_disk_without_pressing_save(path, run_tui, on_setup):
     async def body(app, pilot):
-        await _manifest_tab(pilot)
-        await pilot.press("t")
-        await pilot.pause()
-        assert isinstance(app.screen, TargetsModal)
-        await pilot.press("x")
-        await pilot.pause()
-        assert isinstance(app.screen, ConfirmModal)
+        await on_setup(app, pilot, "aws", "target:0", press="x")
         await pilot.press("y")
         await pilot.pause()
 
     run_tui(body, path)
-    remaining = _targets(path, name)
-    assert len(remaining) == 1 and remaining[0][field] == "second-value"
+    assert _regions(yaml.safe_load(path.read_text())) == ["us-west-2"]
 
 
-def test_editing_a_target_is_on_disk_without_pressing_save(tmp_path, run_tui):
-    path, name, field = _manifest(tmp_path)
-
-    async def body(app, pilot):
-        await _manifest_tab(pilot)
-        await pilot.press("t")
-        await pilot.pause()
-        await pilot.press("e")
-        await pilot.pause()
-        assert isinstance(app.screen, FormModal)
-        app.screen.query(Input).first().value = "edited-value"
-        await pilot.pause()
-        await pilot.press("ctrl+s")
-        await pilot.pause()
-
-    run_tui(body, path)
-    assert _targets(path, name)[0][field] == "edited-value"
-
-
-def test_removing_a_fetcher_is_on_disk_without_pressing_save(tmp_path, run_tui):
-    path, name, field = _manifest(tmp_path)
-
-    async def body(app, pilot):
-        await _manifest_tab(pilot)
-        await pilot.press("x")
-        await pilot.pause()
-        assert isinstance(app.screen, ConfirmModal)
-        await pilot.press("y")
-        await pilot.pause()
-
-    run_tui(body, path)
-    assert _on_disk(path)["run"]["fetchers"] == []
-
-
-# --------------------------------------------------------------------------- #
-# A save that cannot happen must not also cost the edit
-# --------------------------------------------------------------------------- #
-
-def test_a_failed_save_keeps_the_edit_in_memory_and_says_so(tmp_path, monkeypatch, run_tui):
-    path, name, field = _manifest(tmp_path)
-
+def test_a_failed_save_keeps_the_edit_in_memory_and_says_so(path, monkeypatch, run_tui, on_setup):
     def boom(*a, **kw):
         raise ValueError("schema says no")
 
     async def body(app, pilot):
-        await _manifest_tab(pilot)
         monkeypatch.setattr(api, "dump_manifest", boom)
-        await pilot.press("t")
-        await pilot.pause()
-        await pilot.press("x")
-        await pilot.pause()
+        await on_setup(app, pilot, "aws", "target:0", press="x")
         await pilot.press("y")
         await pilot.pause()
-        # the page lives on the workspace screen, under the modals on the stack
-        page = next(
-            p for screen in app.screen_stack for p in screen.query(ManifestPanel)
-        )
-        in_memory = page._manifest["run"]["fetchers"][0].get("targets") or []
-        notes = [str(n.message) for n in app._notifications]
-        return len(in_memory), notes
+        return _regions(app.manifest), [str(n.message) for n in app._notifications]
 
-    count, notes = run_tui(body, path)
-    assert count == 1                                   # the removal survived
-    assert len(_targets(path, name)) == 2               # the file did not change
+    held, notes = run_tui(body, path)
+    assert held == ["us-west-2"]                                                   # the removal survived
+    assert _regions(yaml.safe_load(path.read_text())) == ["us-east-1", "us-west-2"]  # the file did not change
     assert any("not saved" in n.lower() for n in notes)
 
 
-# --------------------------------------------------------------------------- #
-# Entry edits
-# --------------------------------------------------------------------------- #
-
-def test_entry_editor_keeps_an_env_reference_in_a_string_field(tmp_path, run_tui):
-    m = api.init_manifest()
-    api.set_output_dir(m, str(tmp_path / "evidence"))
-    api.add_entry(m, "azure_storage_encryption_status")
-    api.set_fetcher_config(m, "azure_storage_encryption_status", "owner_tag_keys", "${env:OWNER_KEYS}")
-    path = tmp_path / "entry.yaml"
-    api.dump_manifest(m, path, REPO_ROOT)
-
-    async def body(app, pilot):
-        await _manifest_tab(pilot)
-        await pilot.press("e")
-        await pilot.pause()
-        assert isinstance(app.screen, FormModal)
-        await pilot.press("ctrl+s")
-        await pilot.pause()
-
-    run_tui(body, path)
-    [entry] = _on_disk(path)["run"]["fetchers"]
-    assert entry["config"]["owner_tag_keys"] == "${env:OWNER_KEYS}"
-
-
-def test_entry_editor_leaves_a_pattern_list_and_its_reasons_alone(tmp_path, run_tui):
+@pytest.mark.parametrize("use, field, held, typed, want", [
+    # An untouched ${env:} reference in a text field is written back as it was.
+    ("azure_storage_encryption_status", "owner_tag_keys", "${env:OWNER_KEYS}", None, "${env:OWNER_KEYS}"),
+    ("azure_front_door_origins", "metrics_lookback_days", 7, "9", 9),
+])
+def test_saving_one_setting_leaves_the_others_alone(tmp_path, run_tui, on_setup, use, field, held, typed, want):
     patterns = [{"pattern": "route:qa-*", "reason": "QA routes"}, "qa.example.com"]
+    others = {"scope_exclusions": patterns} if use == "azure_front_door_origins" else {}
     m = api.init_manifest()
     api.set_output_dir(m, str(tmp_path / "evidence"))
-    api.add_entry(m, "azure_front_door_origins")
-    api.set_fetcher_config(m, "azure_front_door_origins", "scope_exclusions", patterns)
-    api.set_fetcher_config(m, "azure_front_door_origins", "metrics_lookback_days", 7)
+    api.add_entry(m, use)
+    for name, value in {**others, field: held}.items():
+        api.set_fetcher_config(m, use, name, value)
     path = tmp_path / "entry.yaml"
     api.dump_manifest(m, path, REPO_ROOT)
 
     async def body(app, pilot):
-        await _manifest_tab(pilot)
-        await pilot.press("e")
-        await pilot.pause()
+        await on_setup(app, pilot, use, f"setting:{field}")
         assert isinstance(app.screen, FormModal)
+        if typed:
+            app.screen.query(Input).first().value = typed
         await pilot.press("ctrl+s")
         await pilot.pause()
 
     run_tui(body, path)
-    [entry] = _on_disk(path)["run"]["fetchers"]
-    assert entry["config"] == {"scope_exclusions": patterns, "metrics_lookback_days": 7}
+    [entry] = yaml.safe_load(path.read_text())["run"]["fetchers"]
+    assert entry["config"] == {**others, field: want}

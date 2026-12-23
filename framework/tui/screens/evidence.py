@@ -28,9 +28,9 @@ from framework.tui.modals import PreviewModal
 
 
 class EvidencePage(Vertical):
-    HINTS = [("↑↓", "runs"), ("enter", "open / view"), ("ctrl+r", "refresh")]
+    HINTS = [("↑↓", "runs"), ("enter", "open / view"), ("r", "refresh")]
 
-    BINDINGS = [Binding("ctrl+r", "refresh_runs", "Refresh")]
+    BINDINGS = [Binding("r", "refresh_runs", "Refresh")]
 
     def compose(self) -> ComposeResult:
         with Horizontal(id="evidence-top"):

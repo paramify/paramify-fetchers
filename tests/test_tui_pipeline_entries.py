@@ -1,17 +1,13 @@
-"""TUI: pipeline fetchers on the Manifest tab (sends-to cell, entry form, preset sheet)
+"""TUI: pipeline fetchers on the Set up tab (where it goes, upload settings, preset sheet)
 and the upload log's "waiting for approval" line."""
 
 from __future__ import annotations
 
-import io
-import re
 from pathlib import Path
 
 import pytest
 
 pytest.importorskip("textual", reason="TUI tests need the 'tui' extra")
-
-from rich.console import Console  # noqa: E402
 
 from framework import api  # noqa: E402
 from framework.tui import palette  # noqa: E402
@@ -50,14 +46,9 @@ def test_destination_cell_marks_a_pipeline_set():
     assert destination_cell({"evidence_set": {"reference_id": "EVD-X"}}, None).plain == "EVD-X"
 
 
-def test_entry_form_hides_direct_settings_for_a_pipeline_entry(tmp_path, run_tui):
+def test_entry_form_hides_direct_settings_for_a_pipeline_entry(tmp_path, run_tui, on_setup):
     async def body(app, pilot):
-        await pilot.press("1")
-        await pilot.pause()
-        await pilot.press("tab")  # from the catalog to the manifest list
-        await pilot.pause()
-        await pilot.press("e")
-        await pilot.pause()
+        await on_setup(app, pilot, PIPELINE, "upload")
         assert isinstance(app.screen, FormModal)
         return {s["key"]: s for s in app.screen._groups["paramify"]}
 
@@ -69,7 +60,7 @@ def test_entry_form_hides_direct_settings_for_a_pipeline_entry(tmp_path, run_tui
         "If the set has no artifact request: evidence (or blank) still sends a batch, refuse stops.")
 
 
-def test_saving_the_form_keeps_a_pipeline_entrys_settings(tmp_path, run_tui):
+def test_saving_the_form_keeps_a_pipeline_entrys_settings(tmp_path, run_tui, on_setup):
     import yaml
 
     path = _manifest(tmp_path, PIPELINE)
@@ -79,12 +70,7 @@ def test_saving_the_form_keeps_a_pipeline_entrys_settings(tmp_path, run_tui):
     api.dump_manifest(manifest, path, REPO_ROOT)
 
     async def body(app, pilot):
-        await pilot.press("1")
-        await pilot.pause()
-        await pilot.press("tab")  # from the catalog to the manifest list
-        await pilot.pause()
-        await pilot.press("e")
-        await pilot.pause()
+        await on_setup(app, pilot, PIPELINE, "upload")
         assert isinstance(app.screen, FormModal)
         shown = {s["key"]: s["value"] for s in app.screen._groups["paramify"]}
         await pilot.press("ctrl+s")
@@ -97,69 +83,15 @@ def test_saving_the_form_keeps_a_pipeline_entrys_settings(tmp_path, run_tui):
     assert yaml.safe_load(path.read_text())["run"]["fetchers"][0]["paramify"] == settings
 
 
-def test_entry_form_keeps_direct_settings_for_ordinary_evidence(tmp_path, run_tui):
-    async def body(app, pilot):
-        await pilot.press("1")
-        await pilot.pause()
-        await pilot.press("tab")  # from the catalog to the manifest list
-        await pilot.pause()
-        await pilot.press("e")
-        await pilot.pause()
-        return {s["key"] for s in app.screen._groups["paramify"]}
-
-    keys = run_tui(body, _manifest(tmp_path, _plain_evidence_name()))
-    assert keys == {"stack", "owner", "approval", "no_request", "delivery", "frequency"}
-
-
-def test_detail_pane_names_the_pipeline(tmp_path, run_tui):
-    async def body(app, pilot):
-        await pilot.press("1")
-        await pilot.pause()
-        await pilot.press("tab")  # from the catalog to the manifest list
-        await pilot.pause()
-        console = Console(file=io.StringIO(), width=160, color_system=None)
-        console.print(app.screen.query_one("#fetchers-detail").content)
-        return console.file.getvalue()
-
-    assert re.search(r"pipeline\s+inventory · ", run_tui(body, _manifest(tmp_path, PIPELINE)))
-
-
-def test_P_opens_the_preset_sheet(tmp_path, run_tui):
-    async def body(app, pilot):
-        await pilot.press("1")
-        await pilot.pause()
-        await pilot.press("tab")  # from the catalog to the manifest list
-        await pilot.pause()
-        await pilot.press("P")
-        await pilot.pause()
-        assert isinstance(app.screen, PreviewModal)
-        title = _text(app.screen.query_one("#modal-title"))
-        shown = _text(app.screen.query_one("#preview-text"))
-        await pilot.press("P")
-        await pilot.pause()
-        return title, shown, isinstance(app.screen, PreviewModal)
-
-    title, shown, still_open = run_tui(body, _manifest(tmp_path, PIPELINE))
-    assert title == f"preset: {PIPELINE}"
-    assert "payload.data" in shown
-    assert not still_open
-
-
-def test_P_on_an_evidence_row_notifies_instead(tmp_path, run_tui):
+def test_entry_form_keeps_direct_settings_for_ordinary_evidence(tmp_path, run_tui, on_setup):
     name = _plain_evidence_name()
 
     async def body(app, pilot):
-        await pilot.press("1")
-        await pilot.pause()
-        await pilot.press("tab")  # from the catalog to the manifest list
-        await pilot.pause()
-        await pilot.press("P")
-        await pilot.pause()
-        return isinstance(app.screen, PreviewModal), [str(n.message) for n in app._notifications]
+        await on_setup(app, pilot, name, "upload")
+        return {s["key"] for s in app.screen._groups["paramify"]}
 
-    modal, messages = run_tui(body, _manifest(tmp_path, name))
-    assert not modal
-    assert f"{name} isn't a pipeline fetcher." in messages
+    keys = run_tui(body, _manifest(tmp_path, name))
+    assert keys == {"stack", "owner", "approval", "no_request", "delivery", "frequency"}
 
 
 def test_only_an_unapproved_pipeline_entry_gets_a_warning_line():
@@ -182,13 +114,19 @@ def test_a_pipeline_entry_waiting_in_the_line_names_the_batch_ahead():
                           "BCH-1 is approved or deleted in Paramify")
 
 
-def test_P_is_listed_only_on_a_pipeline_row(tmp_path, run_tui):
-    async def body(app, pilot):
-        await pilot.press("1")
-        await pilot.pause()
-        await pilot.press("tab")  # from the catalog to the manifest list
-        await pilot.pause()
-        return dict(app.screen.query_one("#manifest-panel").HINTS)
+def test_only_a_pipeline_fetchers_page_offers_its_preset(tmp_path, run_tui, on_setup):
+    name = _plain_evidence_name()
 
-    assert run_tui(body, _manifest(tmp_path, PIPELINE)).get("P") == "preset"
-    assert "P" not in run_tui(body, _manifest(tmp_path, _plain_evidence_name()))
+    async def lines(app, pilot):
+        return (await on_setup(app, pilot, name))._rows
+
+    async def body(app, pilot):
+        page = await on_setup(app, pilot, PIPELINE)
+        goes = page._rows["info"].text.plain
+        await on_setup(app, pilot, PIPELINE, "preset")
+        assert isinstance(app.screen, PreviewModal)
+        return goes, _text(app.screen.query_one("#modal-title")), _text(app.screen.query_one("#preview-text"))
+
+    assert "preset" not in run_tui(lines, _manifest(tmp_path, name))
+    goes, title, shown = run_tui(body, _manifest(tmp_path, PIPELINE))
+    assert "· pipeline" in goes and title == f"preset: {PIPELINE}" and "payload.data" in shown

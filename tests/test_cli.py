@@ -380,6 +380,18 @@ API_TO_CLI = {
     "refresh_env": "<implicit: validate and run read .env before checking references>",
     "grammar_text": "describe",
     "set_output_dir": "manifest set-output-dir",
+    # The Set up tab works by tool: one edit reaches every fetcher of it, which these commands write entry by entry.
+    "add_fetchers": "manifest add",
+    "set_shared_targets": "manifest add-target / manifest set-target / manifest remove-target",
+    "use_shared_targets": "manifest set-target",
+    "rename_variable": "manifest set-secret",
+    "set_platform_config": "manifest set-platform-config",
+    "clear_platform_config": "<implicit: takes a set-platform-config value out again>",
+    "clear_fetcher_config": "<implicit: takes a set-config value out again>",
+    "tool_views": "<implicit: the manifest by tool; manifest show and validate give the same facts>",
+    "value_sources": "<implicit: where each variable's value is; env and doctor report it>",
+    "save_secret": "env",  # --set
+    "sync_env": "env",  # --write
     "remove_entry": "manifest remove",
     "add_target": "manifest add-target",
     "set_target": "manifest set-target",

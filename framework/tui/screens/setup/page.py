@@ -25,18 +25,24 @@ from framework import api, patterns
 from framework.envgen import ValueSet
 from framework.paramify_auth import UPLOAD_TOKEN_ENV
 from framework.secret_resolver import env_var_name
-from framework.tool_setup import EntryView, ToolView, env_for_target, fetcher_label, label
+from framework.tool_setup import (
+    EntryView,
+    ToolView,
+    env_for_target,
+    fetcher_label,
+    label,
+)
 from framework.tui import palette
 from framework.tui.modals import ConfirmModal, FormModal, PickerModal
 from framework.tui.screens.setup import rows as R
 from framework.tui.screens.setup.add_tool import AddToolModal
 from framework.tui.screens.setup.assessments import AssessmentPicker
 from framework.tui.screens.setup.editing import ManifestEditing
-from framework.tui.screens.setup.entry_form import EntryForm
 from framework.tui.screens.setup.upload_settings import UploadSettings
 from framework.tui.words import agree, plural
 
 ADD, UPLOAD = "add", "upload"  # the two lines on the left that are not tools
+TOP = "\0top"  # no row has this id, so RowList.show() starts at the first one
 
 
 class RowList(OptionList):
@@ -60,8 +66,10 @@ class RowList(OptionList):
         return self.get_option_at_index(self.highlighted).id if self.highlighted is not None else None
 
     def show(self, rows: List[R.Row], keep: Optional[str] = None) -> None:
-        """Draw `rows`, with the cursor on the row `keep` (default: the one it is on), else where it was."""
-        keep, index, top = keep or self.current, self.highlighted, self.scroll_offset.y
+        """Draw `rows`, with the cursor on the row `keep`, or at the top without one. By default the cursor stays
+        on its row, or near it when that row is gone."""
+        index = self.highlighted if keep is None else None
+        keep, top = keep or self.current, self.scroll_offset.y if keep is None else 0
         self.clear_options()
         # Lines that only say something can't take the cursor. A heading after the first has a blank line
         # above it, where the page has room.
@@ -79,7 +87,7 @@ class RowList(OptionList):
         self.call_after_refresh(self.scroll_to_highlight)
 
 
-class SetupPage(ManifestEditing, EntryForm, AssessmentPicker, UploadSettings, Horizontal):
+class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, Horizontal):
     HINTS = [("↑↓←→", "move"), ("enter", "open"), ("space", "tick")]
 
     BINDINGS = [
@@ -98,9 +106,19 @@ class SetupPage(ManifestEditing, EntryForm, AssessmentPicker, UploadSettings, Ho
 
     def __init__(self, **kwargs) -> None:
         super().__init__(**kwargs)
+        self._rows: Dict[str, R.Row] = {}
+        # ManifestEditing's selection: the fetcher whose page is open.
+        self._selected: Optional[str] = None
+        self._selected_key: Optional[str] = None
+        self._key_use: Dict[str, str] = {}
+        self._start()
+
+    def _start(self) -> None:
+        """Forget the last manifest: nothing entered for one may turn up in another."""
+        self._path = self.app.manifest_path if self.is_attached else None
         self._views: Dict[str, ToolView] = {}
         self._problems: List[str] = []
-        self._place = ADD  # the left line whose page is on the right
+        self._place = ""  # the left line whose page is on the right; the first that needs something, to begin with
         self._fetcher: Optional[str] = None  # the entry key whose own page is open
         self._new: List[str] = []  # tools added here with nothing ticked yet; the manifest can't hold them
         self._show_all: set = set()
@@ -108,11 +126,6 @@ class SetupPage(ManifestEditing, EntryForm, AssessmentPicker, UploadSettings, Ho
         # when every fetcher was unticked and one is ticked again.
         self._shared: Dict[str, List[dict]] = {}
         self._advanced = False
-        self._rows: Dict[str, R.Row] = {}
-        # ManifestEditing's selection: the fetcher whose page is open.
-        self._selected: Optional[str] = None
-        self._selected_key: Optional[str] = None
-        self._key_use: Dict[str, str] = {}
 
     def compose(self) -> ComposeResult:
         with Vertical(id="setup-left"):
@@ -158,6 +171,8 @@ class SetupPage(ManifestEditing, EntryForm, AssessmentPicker, UploadSettings, Ho
 
     def rebuild(self) -> None:
         """Read the manifest again and draw both sides."""
+        if self.app.manifest_path != self._path:
+            self._start()
         m = self._manifest
         if m is None:
             self._views, self._problems = {}, ["No manifest is open. Press m to pick one."]
@@ -187,7 +202,7 @@ class SetupPage(ManifestEditing, EntryForm, AssessmentPicker, UploadSettings, Ho
         rows.append(R.Row(ADD, Text("+ Add a tool", style=palette.ACCENT)))
         rows.append(R.Row(UPLOAD, Text("  Upload settings", style=palette.MUTED_LIGHT)))
         if self._place not in [r.id for r in rows]:
-            self._place = rows[0].id
+            self._place = next((v.category for v in self.views if not v.ready), rows[0].id)
         self._tools.show(rows, keep=self._place)
 
         overall = Text()
@@ -223,7 +238,10 @@ class SetupPage(ManifestEditing, EntryForm, AssessmentPicker, UploadSettings, Ho
             title = f"{view.title}  ›  {fetcher_label(ev.key, place)}"
             status = Text("esc goes back", style=palette.MUTED_LIGHT)
             config = api.effective_config(self._manifest, [ev.key], self.app.root_path, **self.app.found)[ev.key]
-            rows = R.fetcher_rows(d, self._keyed_entry(ev.key), ev, view, config, self._advanced)
+            entry = self._keyed_entry(ev.key)
+            declared = (d.get("evidence_set") or {}).get("frequency")
+            every = api.entry_frequency(self._manifest, entry, declared, self.app.root_path)
+            rows = R.fetcher_rows(d, entry, ev, view, config, self._advanced, every)
         else:
             title = self._title(place)
             status = R.status_line(view)
@@ -244,7 +262,7 @@ class SetupPage(ManifestEditing, EntryForm, AssessmentPicker, UploadSettings, Ho
         # Drawing the list moves its cursor too; only a different tool opens another page.
         if self._tools.current == event.option_id and event.option_id != self._place:
             self._place, self._fetcher, self._advanced = event.option_id, None, False
-            self._draw_page(keep=self._first_need())
+            self._draw_page(keep=self._first_need() or TOP)
 
     @on(OptionList.OptionHighlighted, "#setup-rows")
     def _on_row_highlighted(self, event: OptionList.OptionHighlighted) -> None:
@@ -424,8 +442,7 @@ class SetupPage(ManifestEditing, EntryForm, AssessmentPicker, UploadSettings, Ho
 
     def _open_fetcher(self, key: str) -> None:
         self._fetcher = key
-        self._draw_page(keep="\0top")
-        self._list.show(list(self._rows.values()), keep=next((r.id for r in self._rows.values() if not r.heading and r.id != "info"), None))
+        self._draw_page(keep=TOP)
 
     def _toggle_advanced(self) -> None:
         self._advanced = not self._advanced
@@ -583,7 +600,8 @@ class SetupPage(ManifestEditing, EntryForm, AssessmentPicker, UploadSettings, Ho
         tools = (((self._run().get("platforms") or {}).get(category) or {}).get("config") or {}).get(name)
         blank_means = tools if ev is not None and tools is not None else field.get("default")
         shown = blank_means if own is None and field["type"] == "boolean" else own
-        spec = R.single_field(field, shown, lambda: api.category_patterns(m, category, name) if ev is not None else [])
+        spec = R.patterns_field(field, own, tools if ev is not None else None, self._title(category)) if lists \
+            else R.single_field(field, shown)
 
         def done(result: Optional[dict]) -> None:
             if result is None:
@@ -650,8 +668,14 @@ class SetupPage(ManifestEditing, EntryForm, AssessmentPicker, UploadSettings, Ho
         if kind == "target" and rest.isdigit():
             ev = self._open_entry()
             targets = list((self._keyed_entry(ev.key).get("targets") or []) if ev else self._views[self._place].targets)
-            del targets[int(rest)]
-            self._write_targets(ev, targets)
+            gone = targets.pop(int(rest))
+
+            def done(ok: Optional[bool]) -> None:
+                if ok:
+                    self._write_targets(ev, targets)
+
+            who = "this fetcher" if ev else f"every {self._title(self._place)} fetcher"
+            self.app.push_screen(ConfirmModal(f"Stop reading {R.target_text(gone) or 'this one'}, for {who}?"), done)
         elif row == "remove" and self._fetcher is not None:
             self._untick([self._fetcher])
         elif kind == "fetcher":

@@ -16,12 +16,12 @@ import pytest
 pytest.importorskip("textual", reason="TUI tests need the 'tui' extra")
 
 from rich.console import Console  # noqa: E402
-from textual.widgets import Button, Label, Static  # noqa: E402
+from textual.widgets import Label, Static  # noqa: E402
 
 from framework import api  # noqa: E402
 from framework.contract import effective_secrets, platform_for  # noqa: E402
-from framework.tui.components.table import DataTable  # noqa: E402
 from framework.tui.modals import EnvironmentModal  # noqa: E402
+from framework.tui.screens.setup.page import SetupPage  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SECRET = "do-not-show-this-value"
@@ -62,22 +62,18 @@ async def _settle(pilot):
     await pilot.pause()
 
 
-def test_the_manifest_names_what_is_missing(okta, run_tui):
+def test_set_up_names_what_is_missing(okta, run_tui):
     path, _ = okta
 
     async def body(app, pilot):
         await _settle(pilot)
-        button = str(app.screen.query_one("#manifest-env", Button).label)
-        dt = app.screen.query_one("#manifest-entries", DataTable)
-        status = [_text(dt.get_row_at(i)[5]).strip() for i in range(dt.row_count)]
-        issues = _text(app.screen.query_one("#manifest-issues", Static).content)
-        return button, status, issues
+        page = app.screen.query_one(SetupPage)
+        return _text(app.screen.query_one("#setup-status", Static).content).strip(), \
+            {k: r.text.plain for k, r in page._rows.items()}
 
-    button, status, issues = run_tui(body, path)
-    # The upload token counts here; it does not stop a run, so the rows leave it out.
-    assert button == "✗ 2 missing"
-    assert status == ["✗ needs OKTA_API_TOKEN"] * 2
-    assert "1 variable needs a value before a run:  OKTA_API_TOKEN" in issues
+    status, rows = run_tui(body, path)
+    assert status == "Needs API token"
+    assert "Needed" in rows["cred:OKTA_API_TOKEN"] and "Saved to .env" in rows["cred:OKTA_ORG_URL"]
 
 
 def test_e_opens_the_view_which_never_shows_a_value(okta, run_tui):

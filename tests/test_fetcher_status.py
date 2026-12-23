@@ -20,14 +20,10 @@ from framework.config_loader import _parse_fetcher, discover_fetchers
 pytest.importorskip("textual", reason="TUI tests need the 'tui' extra")
 
 from framework.tui import palette  # noqa: E402
-from framework.tui.components.table import DataTable  # noqa: E402
 from tests.test_tui_community_fetchers import (  # noqa: E402
     REPO_ROOT,
     SCHEMA,
-    _catalog_cursor_on,
-    _detail,
     _manifest,
-    _text,
     _yaml,
 )
 
@@ -82,36 +78,19 @@ def test_tags_follow_the_name_community_then_beta():
     assert both.split() == ["COMMUNITY", "BETA"]
 
 
-def test_fetchers_tab_labels_a_beta_fetcher(tmp_path, demo_hello_as, run_tui):
+def _demo_line(tmp_path, run_tui, on_setup):
+    async def body(app, pilot):
+        return (await on_setup(app, pilot, "demo"))._rows["fetcher:demo_hello"]
+
+    return run_tui(body, _manifest(tmp_path))
+
+
+def test_set_up_labels_a_beta_fetcher_and_says_what_it_means(tmp_path, demo_hello_as, run_tui, on_setup):
     demo_hello_as(status="beta")
-    seen = {}
-
-    async def body(app, pilot):
-        seen["leaf"] = await _catalog_cursor_on(app, pilot, "demo_hello")
-        await pilot.pause()
-        seen["catalog_detail"] = _detail(app)
-        table = app.screen.query_one("#manifest-entries", DataTable)
-        seen["row"] = _text(table.get_row_at(0)[0])
-        table.focus()
-        await pilot.pause()
-        seen["entry_detail"] = _detail(app)
-
-    run_tui(body, _manifest(tmp_path))
-    assert seen["leaf"].split() == ["[x]", "demo_hello", "BETA"]
-    assert "BETA" in seen["catalog_detail"] and palette.BETA_NOTE in seen["catalog_detail"]
-    assert "BETA" in seen["row"]
-    assert "BETA" in seen["entry_detail"] and palette.BETA_NOTE in seen["entry_detail"]
-    assert palette.COMMUNITY_NOTE not in seen["catalog_detail"] + seen["entry_detail"]
+    row = _demo_line(tmp_path, run_tui, on_setup)
+    assert "BETA" in row.text.plain and palette.BETA_NOTE in row.help
 
 
-def test_a_stable_fetcher_has_no_beta_label(tmp_path, run_tui):
-    seen = {}
-
-    async def body(app, pilot):
-        seen["leaf"] = await _catalog_cursor_on(app, pilot, "demo_hello")
-        await pilot.pause()
-        seen["detail"] = _detail(app)
-
-    run_tui(body, _manifest(tmp_path))
-    assert "BETA" not in seen["leaf"] + seen["detail"]
-    assert palette.BETA_NOTE not in seen["detail"]
+def test_an_ordinary_fetcher_has_no_beta_label(tmp_path, run_tui, on_setup):
+    row = _demo_line(tmp_path, run_tui, on_setup)
+    assert "BETA" not in row.text.plain and palette.BETA_NOTE not in row.help

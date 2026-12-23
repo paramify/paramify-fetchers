@@ -18,7 +18,6 @@ from jsonschema import Draft202012Validator
 pytest.importorskip("textual", reason="TUI tests need the 'tui' extra")
 
 from rich.console import Console  # noqa: E402
-from textual.widgets import Input, Static, Tree  # noqa: E402
 
 from framework import api  # noqa: E402
 from framework.config_loader import _parse_fetcher, discover_fetchers  # noqa: E402
@@ -85,59 +84,21 @@ def _text(renderable) -> str:
     return console.export_text()
 
 
-def _detail(app) -> str:
-    return _text(app.screen.query_one("#fetchers-detail", Static).content)
-
-
-async def _catalog_cursor_on(app, pilot, name: str) -> str:
-    """Filter the catalog to one fetcher, put the cursor on it, return its label."""
-    await pilot.press("1")
-    await pilot.pause()
-    app.screen.query_one("#catalog-search", Input).value = name
-    await pilot.pause()
-    tree = app.screen.query_one("#catalog-tree", Tree)
-    tree.focus()
-    await pilot.pause()
-    for _ in range(12):
-        node = tree.cursor_node
-        if node is not None and isinstance(node.data, dict) and node.data["name"] == name:
-            return str(node.label)
-        await pilot.press("down")
-        await pilot.pause()
-    raise AssertionError(f"{name} is not reachable in the filtered catalog")
-
-
-def test_fetchers_tab_labels_a_community_fetcher(tmp_path, demo_hello_is_community, run_tui):
-    seen = {}
-
+def _demo_line(tmp_path, run_tui, on_setup):
     async def body(app, pilot):
-        seen["leaf"] = await _catalog_cursor_on(app, pilot, "demo_hello")
-        await pilot.pause()
-        seen["catalog_detail"] = _detail(app)
-        table = app.screen.query_one("#manifest-entries", DataTable)
-        seen["row"] = _text(table.get_row_at(0)[0])
-        table.focus()
-        await pilot.pause()
-        seen["entry_detail"] = _detail(app)
+        return (await on_setup(app, pilot, "demo"))._rows["fetcher:demo_hello"]
 
-    run_tui(body, _manifest(tmp_path))
-    assert seen["leaf"].split() == ["[x]", "demo_hello", "COMMUNITY"]
-    assert "COMMUNITY" in seen["catalog_detail"] and palette.COMMUNITY_NOTE in seen["catalog_detail"]
-    assert "COMMUNITY" in seen["row"]
-    assert "COMMUNITY" in seen["entry_detail"] and palette.COMMUNITY_NOTE in seen["entry_detail"]
+    return run_tui(body, _manifest(tmp_path))
 
 
-def test_a_paramify_fetcher_has_no_label(tmp_path, run_tui):
-    seen = {}
+def test_set_up_labels_a_community_fetcher_and_says_what_it_means(tmp_path, demo_hello_is_community, run_tui, on_setup):
+    row = _demo_line(tmp_path, run_tui, on_setup)
+    assert "COMMUNITY" in row.text.plain and palette.COMMUNITY_NOTE in row.help
 
-    async def body(app, pilot):
-        seen["leaf"] = await _catalog_cursor_on(app, pilot, "demo_hello")
-        await pilot.pause()
-        seen["detail"] = _detail(app)
 
-    run_tui(body, _manifest(tmp_path))
-    assert "COMMUNITY" not in seen["leaf"] + seen["detail"]
-    assert palette.COMMUNITY_NOTE not in seen["detail"]
+def test_an_ordinary_fetcher_has_no_community_label(tmp_path, run_tui, on_setup):
+    row = _demo_line(tmp_path, run_tui, on_setup)
+    assert "COMMUNITY" not in row.text.plain and palette.COMMUNITY_NOTE not in row.help
 
 
 def test_validators_tab_labels_a_community_fetcher(tmp_path, demo_hello_is_community, run_tui):

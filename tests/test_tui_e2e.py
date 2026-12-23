@@ -14,17 +14,16 @@ import yaml
 
 pytest.importorskip("textual", reason="TUI tests need the 'tui' extra")
 
-from textual.widgets import Button, DataTable, RichLog  # noqa: E402
+from textual.widgets import DataTable, RichLog  # noqa: E402
 
 from framework import api  # noqa: E402
 from framework.paramify_auth import UPLOAD_TOKEN_ENV  # noqa: E402
 from framework.tui.app import FetcherApp  # noqa: E402
 from framework.tui.modals import ConfirmModal, PickerModal, PreviewModal  # noqa: E402
 from framework.tui.screens.evidence import EvidencePage  # noqa: E402
-from framework.tui.screens.fetchers import FetchersPage  # noqa: E402
-from framework.tui.screens.manifest import ManifestPanel  # noqa: E402
 from framework.tui.screens.paramify import ParamifyPage  # noqa: E402
 from framework.tui.screens.run import RunPage  # noqa: E402
+from framework.tui.screens.setup.page import SetupPage  # noqa: E402
 from framework.tui.screens.welcome import WelcomeScreen  # noqa: E402
 from framework.tui.screens.workspace import WorkspaceScreen  # noqa: E402
 
@@ -87,23 +86,17 @@ def test_demo_manifest_end_to_end(demo_workspace, no_network, monkeypatch, tui_s
             await pilot.pause()
             assert isinstance(app.screen, WorkspaceScreen)
 
-            # Fetchers: find demo_hello in the catalog and add it with a; the edit is saved.
-            page = await _tab(pilot, "1", FetchersPage)
-            assert "Press a on a fetcher to add it." in _text(page.query_one("#manifest-empty-hint"))
-            await pilot.press("slash", *"demo_hello", "escape")
-            await pilot.pause()
-            tree = page.query_one("#catalog-tree")
-            for _ in range(12):  # past the kind and platform headings to the fetcher
-                if tree.cursor_node is not None and isinstance(tree.cursor_node.data, dict):
-                    break
-                await pilot.press("down")
-                await pilot.pause()
-            await pilot.press("a")
-            await pilot.pause()
-            assert str(tree.cursor_node.label) == "[x] demo_hello"
-            assert [row[0] for row in _rows(page.query_one("#manifest-entries", DataTable))] == ["demo_hello"]
-            # Ready to run; the line may go on to name an upload-only variable (the upload token).
-            assert _text(page.query_one("#manifest-issues")).startswith("✓ ready to run")
+            # Set up: add the Demo tool and tick demo_hello; the edit is saved.
+            page = await _tab(pilot, "1", SetupPage)
+            assert "Start by adding a tool" in _text(page.query_one("#setup-overall"))
+            await pilot.press("enter")
+            await _until(pilot, lambda: getattr(app.focused, "id", None) == "tools-filter", "the tool list")
+            await pilot.press(*"demo", "enter")
+            await _until(pilot, lambda: page._list.has_focus, "the tool's page")
+            assert page._list.current == "pick:demo_hello"
+            await pilot.press("space")
+            await _until(pilot, lambda: page._list.current == "fetcher:demo_hello", "the tick")
+            assert _text(page.query_one("#setup-status")) == "Ready to run"
             shipped = yaml.safe_load((REPO_ROOT / "examples" / "demo.yaml").read_text())
             assert yaml.safe_load(manifest.read_text())["run"] == shipped["run"]
 
@@ -159,7 +152,7 @@ def test_demo_manifest_end_to_end(demo_workspace, no_network, monkeypatch, tui_s
             # The confirm plans online when a token resolves; this one is fake, so plan offline.
             monkeypatch.setattr(api, "plan_upload", lambda *a, **kw: real_plan(*a, **{**kw, "online": False}))
             monkeypatch.setattr(api, "upload_run", lambda *a, **kw: real_upload(*a, **{**kw, "dry_run": True}))
-            await pilot.press("ctrl+r")
+            await pilot.press("r")
             await _until(pilot, lambda: page.check_action("upload_run", ()), "the token to show")
             await pilot.press("u")
             await _until(pilot, lambda: isinstance(app.screen, ConfirmModal), "the upload confirm")
@@ -179,9 +172,11 @@ def test_demo_manifest_end_to_end(demo_workspace, no_network, monkeypatch, tui_s
 
 
 async def _pick(pilot, button: str, typed: str) -> list:
-    """Click a picker button, type a filter and take the one match; return the options shown."""
+    """Open a picker from its line, type a filter and take the one match; return the options shown."""
     app = pilot.app
-    await pilot.click(button)
+    page = app.screen.query_one(SetupPage)
+    page._list.highlighted = page._list.get_option_index(button)
+    await pilot.press("enter")
     await _until(pilot, lambda: isinstance(app.screen, PickerModal), f"the {button} picker")
     # Keys typed before the filter has focus go nowhere.
     await _until(pilot, lambda: getattr(app.focused, "id", None) == "picker-filter", "the picker's filter")
@@ -213,13 +208,12 @@ def test_demo_stack_owner_run_and_batch_plan_end_to_end(demo_workspace, no_netwo
             await pilot.pause()
 
             # Manifest: the stack and owner pickers list the workspace's; each choice is saved.
-            page = await _tab(pilot, "1", FetchersPage)
-            await pilot.press("tab")  # from the catalog to the manifest list
-            await _until(pilot, lambda: _focused_in(page.query_one(ManifestPanel)), "focus in the manifest list")
-            assert await _pick(pilot, "#manifest-stack", "Prod") == ["Prod  (st-1)", "Staging  (st-2)"]
-            assert await _pick(pilot, "#manifest-owner", "bob") == ["alice  (1 evidence set)", "bob  (1 evidence set)"]
-            assert str(page.query_one("#manifest-stack", Button).label) == "Prod"
-            assert str(page.query_one("#manifest-owner", Button).label) == "bob"
+            page = await _tab(pilot, "1", SetupPage)
+            await pilot.press("end", "right")
+            await _until(pilot, lambda: page._list.has_focus, "the upload settings")
+            assert await _pick(pilot, "stack", "Prod") == ["Prod  (st-1)", "Staging  (st-2)"]
+            assert await _pick(pilot, "owner", "bob") == ["alice  (1 evidence set)", "bob  (1 evidence set)"]
+            assert "Prod" in page._rows["stack"].text.plain and "bob" in page._rows["owner"].text.plain
             assert yaml.safe_load(manifest.read_text())["run"]["paramify"] == {
                 "stack": "st-1", "stack_name": "Prod", "owner": "bob"}
 

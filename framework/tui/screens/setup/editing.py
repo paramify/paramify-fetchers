@@ -15,7 +15,7 @@ import yaml
 from framework import api
 from framework.contract import ManifestEntry
 from framework.runner.manifest_loader import entry_keys
-from framework.tui.modals import ConfirmModal, PreviewModal
+from framework.tui.modals import PreviewModal
 
 
 class ManifestEditing:
@@ -116,20 +116,3 @@ class ManifestEditing:
             return
         self.app.push_screen(PreviewModal(api.render_preset_sheet(sheet), title=f"preset: {use}",
                                           close_keys="escape,q,P"))
-
-    def action_remove_entry(self) -> None:
-        use, m = self._selected, self._manifest
-        if not use or m is None:
-            return
-        # Only the selected entry; another entry of the same fetcher stays.
-        key = self._selected_entry_key()
-
-        def done(ok: bool) -> None:
-            if ok:
-                api.remove_entry(m, use, entry_key=key)
-                self._selected = None
-                self._autosave()
-                self.rebuild()
-                self.notify(f"Removed {use}.")
-
-        self.app.push_screen(ConfirmModal(f"Remove '{use}' from the manifest?"), done)

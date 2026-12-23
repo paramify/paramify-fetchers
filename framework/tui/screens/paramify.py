@@ -3,7 +3,7 @@
 One row per evidence fetcher: its evidence set, script, validators, linked
 capabilities, artifacts, and whether it is ready. The data is one read-only
 call, ``api.paramify_status``, run in a worker when the tab opens and on
-ctrl+r. Below the grid, the highlighted fetcher's evidence set and the
+r. Below the grid, the highlighted fetcher's evidence set and the
 capabilities its validator pairs prove.
 
 The read is lazy: a manifest load or switch only marks the status stale, and
@@ -50,8 +50,8 @@ from framework.tui.screens.paramify_events import (
 )
 from framework.tui.words import agree, host, plural
 
-NO_TOKEN = "No Paramify API token. Set PARAMIFY_UPLOAD_API_TOKEN, then press ctrl+r."
-EMPTY = "No fetchers in this manifest yet.\nAdd them on the Fetchers tab (1)."
+NO_TOKEN = "No Paramify API token. Paste one under Upload settings on the Set up tab."
+EMPTY = "No fetchers in this manifest yet.\nAdd them on the Set up tab (1)."
 ONLY_SCAN = "This manifest's fetchers all send scan reports. They are on the Pipelines tab (6)."
 NO_LINKS = "No capability uses this evidence set yet.\nLink its validators to a capability in Paramify."
 CAPS_OFFLINE = "Capabilities are read from Paramify.\nThey show once a token is set."
@@ -257,7 +257,7 @@ def totals_text(rows: list, shown: int, errors: dict | None = None) -> Text:
 
 class ParamifyPage(ParamifyWriter, Vertical):
     BINDINGS = [
-        Binding("ctrl+r", "refresh_status", "Refresh"),
+        Binding("r", "refresh_status", "Refresh"),
         Binding("slash", "focus_filter", "Filter"),
         Binding("w", "hide_ready", "Hide ready / show all"),
         Binding("s", "sync_scripts", "Sync scripts"),
@@ -427,7 +427,7 @@ class ParamifyPage(ParamifyWriter, Vertical):
         hints.append(("[ ]", "view"))
         if self._actions_on():
             hints += [("s", "sync scripts"), ("v", "sync validators"), ("u", "upload run")]
-        return hints + [("ctrl+r", "refresh")]
+        return hints + [("r", "refresh")]
 
     def _actions_on(self) -> bool:
         # Only this page's own work hides the keys. While the Pipelines tab
@@ -487,7 +487,9 @@ class ParamifyPage(ParamifyWriter, Vertical):
         return getattr(self, "_read_for", None)
 
     def focus_default(self) -> None:
-        if self._stale or self._status_at is None or time.monotonic() - self._status_at > STALE_AFTER:
+        # Without a token the read costs nothing, and one may have been pasted on the Set up tab since.
+        no_token = not ((self._status or {}).get("workspace") or {}).get("token")
+        if self._stale or no_token or self._status_at is None or time.monotonic() - self._status_at > STALE_AFTER:
             self.request_status()
         self._focus_lens()
 
@@ -579,16 +581,16 @@ class ParamifyPage(ParamifyWriter, Vertical):
         if self._error is not None:
             since = f" This is the status from {self._status_clock}." if status else ""
             if self._error_setup:
-                problem = f"{self._error.rstrip('.')}.{since} Fix it, then press ctrl+r."
+                problem = f"{self._error.rstrip('.')}.{since} Fix it, then press r."
             else:
-                problem = f"Couldn't read the workspace: {self._error}.{since} ctrl+r to try again."
+                problem = f"Couldn't read the workspace: {self._error}.{since} r to try again."
         elif status is not None and not status["workspace"]["token"]:
             problem = NO_TOKEN
         elif status is not None:
             parts = [f"Couldn't read {part.replace('_', ' ')}: {msg}." for part, msg in status["errors"].items()
                      if part in ("evidence_sets", "scripts")]
             if parts:
-                problem = " ".join(parts) + " ctrl+r to try again."
+                problem = " ".join(parts) + " r to try again."
         summary.set_class(problem is not None, "problem")
 
         line = Text()
@@ -727,7 +729,7 @@ class ParamifyPage(ParamifyWriter, Vertical):
             self._cap_view_parts(False)
             error.update(Text(CAPS_OFFLINE) if not self._online() else Text(
                 f"Couldn't list the workspace's solution capabilities: {problem}.\n"
-                "The by-fetcher view still works. ctrl+r to try again.", style=palette.WARN))
+                "The by-fetcher view still works. r to try again.", style=palette.WARN))
             panel.border_title = "capabilities"
             if refocus:
                 error.focus()
@@ -795,7 +797,7 @@ class ParamifyPage(ParamifyWriter, Vertical):
             if self._reading:
                 text = READING
             elif status is None:
-                text = "Couldn't read the workspace. ctrl+r to try again." if self._error else ""
+                text = "Couldn't read the workspace. r to try again." if self._error else ""
             elif self._cap_filter and status["capabilities"]:
                 text = f"No capability matches “{self._cap_filter}”."
             elif not status["capabilities"]:

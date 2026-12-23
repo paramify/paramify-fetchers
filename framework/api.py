@@ -3817,32 +3817,34 @@ def issue_report_fetchers(
 
 
 def set_assessment(
-    m: dict, use: str, assessment: dict, close_cycle: Optional[str] = None
+    m: dict, use: str, assessment: dict, close_cycle: Optional[str] = None,
+    entry_key: Optional[str] = None,
 ) -> dict:
     """Point one manifest entry at an assessment, and optionally set its close policy.
 
     Writes the UUID (authoritative) and the display name (so the manifest reads
     as something a human recognises, and a UUID that no longer resolves can be
     spotted). Goes through set_fetcher_config, so this produces exactly the
-    manifest a hand-written `manifest set-config` would.
+    manifest a hand-written `manifest set-config` would. `entry_key` (`x#1`) picks
+    one of several entries that use `use`.
     """
-    set_fetcher_config(m, use, ASSESSMENT_ID_FIELD, assessment["id"])
+    set_fetcher_config(m, use, ASSESSMENT_ID_FIELD, assessment["id"], entry_key=entry_key)
     label = assessment_display_name(assessment)
     if label and label != assessment["id"]:
-        set_fetcher_config(m, use, ASSESSMENT_NAME_FIELD, label)
+        set_fetcher_config(m, use, ASSESSMENT_NAME_FIELD, label, entry_key=entry_key)
     if close_cycle is not None:
-        set_close_cycle(m, use, close_cycle)
+        set_close_cycle(m, use, close_cycle, entry_key)
     return m
 
 
-def set_close_cycle(m: dict, use: str, close_cycle: str) -> dict:
+def set_close_cycle(m: dict, use: str, close_cycle: str, entry_key: Optional[str] = None) -> dict:
     """Set whether an issue-report entry's cycle closes after each run."""
     if close_cycle not in CLOSE_CYCLE_VALUES:
         raise ValueError(
             f"{CLOSE_CYCLE_FIELD} must be {' or '.join(CLOSE_CYCLE_VALUES)}, "
             f"got {close_cycle!r}"
         )
-    set_fetcher_config(m, use, CLOSE_CYCLE_FIELD, close_cycle)
+    set_fetcher_config(m, use, CLOSE_CYCLE_FIELD, close_cycle, entry_key=entry_key)
     return m
 
 

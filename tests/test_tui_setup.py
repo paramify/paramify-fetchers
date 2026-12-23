@@ -375,3 +375,41 @@ def test_every_tool_and_every_fetcher_page_opens(path, run_tui):
         return opened
 
     assert run_tui(body, path) == sum(len(c["fetchers"]) for c in cats)
+
+
+def test_the_tabs_and_their_beta_tags(path, run_tui):
+    async def body(app, pilot):
+        tabs = app.screen.query_one(TabbedContent)
+        label = tabs.get_tab("tab-pipelines").label
+        return [str(t.label) for t in tabs.query("ContentTab")], \
+            [(label.plain[s.start:s.end], str(s.style)) for s in label.spans]
+
+    labels, spans = run_tui(body, path)
+    assert labels == ["Set up", "Run", "Evidence", "Validators beta", "Paramify", "Pipelines beta"]
+    assert spans == [("beta", "$warning")]
+
+
+def test_a_manifest_opens_on_the_tool_that_needs_something_and_forgets_the_last_one(path, tmp_path, run_tui):
+    """Values entered for one manifest must never turn up in another."""
+    second = _with(tmp_path / "second.yaml", "demo_hello", GH[1])
+
+    async def body(app, pilot):
+        page = app.screen.query_one(SetupPage)
+        before = page._place, page._views["github"].targets
+        app.load_manifest(second)
+        app.screen.reload()
+        await _settle(app, pilot)
+        return before, (page._place, page._views["github"].targets), sorted(page._views)
+
+    before, after, tools = run_tui(body, _with(path, *GH, targets=[ACME]))
+    assert before == ("github", [ACME])
+    assert after == ("github", []) and tools == ["demo", "github"]
+
+
+def test_adding_a_comparator_adds_what_it_reads(path, run_tui, on_setup):
+    async def body(app, pilot):
+        await on_setup(app, pilot, "demo", "pick:demo_policy_check", press="space")
+        return [n.message for n in app._notifications]
+
+    assert any("demo_hello" in n for n in run_tui(body, path))
+    assert {e["use"] for e in _entries(path)} == {"demo_policy_check", "demo_hello"}

@@ -96,6 +96,7 @@ import typer
 
 from framework import api, paramify_auth, patterns
 from framework import cli_style as style
+from framework.envgen import ValueSet
 from framework.issue_reports import (
     CLOSE_CYCLE_FIELD,
     CLOSE_CYCLE_VALUES,
@@ -1421,6 +1422,23 @@ def validate_cmd(
         typer.echo(f"  {style.dim('NOTE')}   {note}")
 
 
+def _save_secret(root: Path, name: str, replace: bool, json_out: bool) -> None:
+    """`env --set NAME`. The value is never an argument: those stay in shell history and `ps`."""
+    value = (typer.prompt(f"{name} (hidden)", hide_input=True, err=True) if sys.stdin.isatty() else sys.stdin.read()).strip()
+    try:
+        out = api.save_secret(root, name, value, replace)
+    except ValueSet:
+        _fail(None, f"{name} already has a value in .env. Add --replace to change it.", json_out)
+    except (OSError, ValueError) as e:
+        _fail(None, f"{name} not saved: {e}", json_out)
+    if json_out:
+        typer.echo(json.dumps({"ok": True, **out}, indent=2, default=str))
+        return
+    typer.echo(f"Saved {name} to {style.path(api.env_file(root))}.")
+    if out["shell_wins"]:
+        typer.echo(style.warn(f"Your shell sets {name} to something else, and runs use that one."))
+
+
 @app.command("env")
 def env_cmd(
     manifest: Optional[str] = typer.Option(None, "--manifest", "-m", help=f"Manifest to read (default: {_DEFAULT_MANIFEST})"),
@@ -1428,6 +1446,9 @@ def env_cmd(
     path: Optional[Path] = typer.Option(
         None, "--path",
         help="Another file to merge into (default: .env in the repo root, the one run and doctor read)"),
+    set_name: Optional[str] = typer.Option(
+        None, "--set", metavar="NAME", help="Save one variable's value to .env: asked for hidden, or read from stdin"),
+    replace: bool = typer.Option(False, "--replace", help="With --set: replace the value .env already has"),
     json_out: bool = typer.Option(False, "--json", help="Emit the variables as JSON (names, never values)"),
 ):
     """Print the environment variables a manifest needs, grouped by tool.
@@ -1438,6 +1459,9 @@ def env_cmd(
     needs .env; the environment wins.
     """
     root = api.find_repo_root()
+    if set_name:
+        _save_secret(root, set_name, replace, json_out)
+        return
     mpath = _resolve_manifest_arg(root, manifest or _DEFAULT_MANIFEST, json_out)
     try:
         data = api.read_manifest(mpath, must_exist=True)

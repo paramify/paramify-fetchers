@@ -56,7 +56,7 @@ class RunPage(Vertical):
     # manifest too. Advertised rather than changed: the status table can't hold
     # focus before the first run (.panel.empty hides it), so moving focus there
     # would leave ctrl+r dead instead.
-    HINTS = [("enter/ctrl+r", "run")]
+    HINTS = [("enter", "run")]
 
     BINDINGS = [Binding("ctrl+r", "run_manifest", "Run")]
 
@@ -161,7 +161,7 @@ class RunPage(Vertical):
         self._set_banner(Text("running…", style=palette.WARN))
         self._refresh_summary()
         # Snapshot the manifest: the worker runs on another thread and the
-        # Fetchers tab can mutate the shared dict on the UI thread mid-run.
+        # Set up tab can mutate the shared dict on the UI thread mid-run.
         self._run_worker(deepcopy(self.app.manifest), self.app.root_path, self.app.manifest_path)
 
     @work(thread=True, exclusive=True)

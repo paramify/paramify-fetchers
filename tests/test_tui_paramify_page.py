@@ -196,7 +196,7 @@ def test_no_token_shows_the_problem_bar(tmp_path, monkeypatch, run_tui):
 
     problem, summary, cells, caps = run_tui(body, _manifest(tmp_path))
     assert problem
-    assert "No Paramify API token. Set PARAMIFY_UPLOAD_API_TOKEN" in summary
+    assert "No Paramify API token. Paste one under Upload settings" in summary
     assert cells[1:4] == ["—", "—", "1 in registry"]
     assert "Capabilities are read from Paramify." in caps
 
@@ -206,14 +206,14 @@ def test_a_read_error_keeps_the_last_grid(tmp_path, monkeypatch, run_tui):
 
     async def body(app, pilot):
         page = await _open(app, pilot)
-        await pilot.press("ctrl+r")
+        await pilot.press("r")
         await _settle(app, pilot)
         return page.query_one("#pf-grid", DataTable).row_count, _summary(page)
 
     rows, summary = run_tui(body, _manifest(tmp_path))
     assert rows == 3
     assert summary.startswith("Couldn't read the workspace: HTTP 503. This is the status from")
-    assert "ctrl+r to try again." in summary
+    assert "r to try again." in summary
 
 
 def test_an_unreadable_config_shows_as_an_error(tmp_path, monkeypatch, run_tui):
@@ -229,7 +229,7 @@ def test_an_unreadable_config_shows_as_an_error(tmp_path, monkeypatch, run_tui):
     problem, summary, rows, running = run_tui(body, _manifest(tmp_path))
     assert problem and running and rows == 0
     assert summary.startswith("Could not read uploader config upload.yaml: bad indent.")
-    assert "Fix it, then press ctrl+r." in summary
+    assert "Fix it, then press r." in summary
     assert "Couldn't read the workspace" not in summary
 
 
@@ -279,7 +279,7 @@ def test_empty_manifest_shows_the_hint(tmp_path, monkeypatch, run_tui):
                 page.query_one("#pf-detail").display)
 
     empty, hint, detail = run_tui(body, _manifest(tmp_path))
-    assert empty and "No fetchers in this manifest yet." in hint and "Fetchers tab (1)" in hint
+    assert empty and "No fetchers in this manifest yet." in hint and "Set up tab (1)" in hint
     assert detail is False
 
 
@@ -464,7 +464,7 @@ def test_refresh_keeps_the_cursor_on_the_same_fetcher(tmp_path, monkeypatch, run
         await pilot.press("down")
         await pilot.pause()
         before = _cursor(page)
-        await pilot.press("ctrl+r")
+        await pilot.press("r")
         await _settle(app, pilot)
         after = _cursor(page)
         await pilot.press("w")  # bravo is ready now, so it hides
@@ -576,7 +576,7 @@ def test_actions_are_off_without_a_token(tmp_path, monkeypatch, run_tui):
 
     allowed, footer = run_tui(body, _manifest(tmp_path))
     assert allowed == [False, False, False]
-    assert "sync scripts" not in footer and "upload run" not in footer and "ctrl+r" in footer
+    assert "sync scripts" not in footer and "upload run" not in footer and "refresh" in footer
 
 
 def test_an_empty_manifest_keeps_focus_in_the_page(tmp_path, monkeypatch, run_tui):
@@ -1012,7 +1012,7 @@ def test_the_capability_view_without_a_grid_keeps_the_keys(tmp_path, monkeypatch
     assert focused == "pf-cap-error" and not filter_shown
     assert after_escape == "pf-cap-error"
     assert back == "pf-by-fetcher", "[ did not switch the view back"
-    assert tab == "tab-fetchers", "1 did not switch the tab"
+    assert tab == "tab-setup", "1 did not switch the tab"
 
 
 def _other_set_status(**kw) -> dict:

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import functools
 import json
 from datetime import date, datetime, timedelta
 from types import SimpleNamespace
@@ -91,33 +90,46 @@ def test_workspace_switch_manifest_picker(shot):
     assert shot("m")
 
 
-def test_fetchers_catalog_detail(shot):
-    assert shot("slash", tuple("demo_hello"), "down", "down", "down", "escape")
-
-
-def test_fetchers_manifest_entry(shot):
-    assert shot("1", "tab")
-
-
-def test_fetchers_empty_manifest(shot, demo_workspace):
+def _empty(demo_workspace) -> str:
     root = demo_workspace.root
     api.dump_manifest(api.init_manifest(), root / "manifests" / "empty.yaml", root)
-    assert shot("1", manifest="manifests/empty.yaml")
+    return "manifests/empty.yaml"
 
 
-def test_fetchers_add_from_catalog(shot, demo_workspace):
-    root = demo_workspace.root
-    api.dump_manifest(api.init_manifest(), root / "manifests" / "empty.yaml", root)
-    assert shot("slash", tuple("demo_hello"), "down", "down", "down", "escape", "a",
-                manifest="manifests/empty.yaml")
+def test_setup_empty_manifest(shot, demo_workspace):
+    assert shot("1", manifest=_empty(demo_workspace))
 
 
-def test_manifest_remove_confirm(shot):
-    assert shot("1", "tab", "x")
+def test_setup_add_a_tool(shot, demo_workspace):
+    assert shot("1", "enter", manifest=_empty(demo_workspace))
+
+
+def test_setup_pick_what_to_collect(shot, demo_workspace):
+    assert shot("1", "enter", tuple("demo"), "enter", "space", manifest=_empty(demo_workspace))
+
+
+def test_setup_a_fetchers_page(shot):
+    assert shot("1", "right", "enter")
+
+
+def test_setup_upload_settings(shot):
+    assert shot("1", "end")
+
+
+def test_setup_paste_a_credential(shot):
+    assert shot("1", "end", "right", "enter")
+
+
+def test_setup_remove_a_tool_asks_first(shot):
+    assert shot("1", "x")
+
+
+def test_setup_actions(shot):
+    assert shot("question_mark")
 
 
 def test_manifest_preview(shot):
-    assert shot("1", "tab", "p")
+    assert shot("1", "p")
 
 
 def test_run_complete(shot, demo_workspace, monkeypatch):
@@ -215,16 +227,12 @@ def workspace(demo_workspace, fake_paramify):
     return fake
 
 
-async def _click(selector: str, pilot) -> None:
-    await pilot.click(selector)
-
-
 def test_manifest_stack_picker(shot, workspace):
-    assert shot("1", "tab", functools.partial(_click, "#manifest-stack"))
+    assert shot("1", "end", "right", "down", "enter")
 
 
 def test_manifest_owner_picker(shot, workspace):
-    assert shot("1", "tab", functools.partial(_click, "#manifest-owner"))
+    assert shot("1", "end", "right", "down", "down", "enter")
 
 
 def test_paramify_upload_plan(shot, workspace, demo_workspace, stub_paramify_status, monkeypatch):

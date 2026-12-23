@@ -325,13 +325,10 @@ def test_effective_config_shows_the_reference_and_whether_it_is_set(tmp_path, mo
     assert {k: by_name["patterns"][k] for k in ("value", "source", "reference", "reference_state")} == {
         "value": "qa.*", "source": "default", "reference": "${env:UNSET_VAR}", "reference_state": "unset"}
 
-    from rich.console import Console
+    from framework.tui.screens.setup import rows
 
-    console = Console(width=200, record=True)
-    console.print(render.entry_detail({"name": "t_fetcher", "secrets": [], "config": []}, m["run"]["fetchers"][0],
-                                      config_view=view))
-    shown = console.export_text()
-    assert "${env:SET_VAR}" in shown and "${env:UNSET_VAR}  (unset)" in shown
+    shown = "\n".join(rows.setting_row(f, f["value"]).text.plain for f in view)
+    assert "${env:SET_VAR}" in shown and "${env:UNSET_VAR}  (unset), so qa.*" in shown
     assert "secret-ish-value" not in shown
 
 
@@ -464,8 +461,6 @@ def test_shared_config_state_compares_references_as_the_runner_reads_them(tmp_pa
 
 def test_tui_reads_a_referenced_close_cycle(monkeypatch):
     pytest.importorskip("textual", reason="TUI tests need the 'tui' extra")
-    from rich.console import Console
-
     from framework.tui import kinds, render
 
     monkeypatch.setenv("CLOSE_POLICY", "after_run")
@@ -473,9 +468,6 @@ def test_tui_reads_a_referenced_close_cycle(monkeypatch):
     view = api.effective_config(m, ["wiz_issues_report"], REPO_ROOT)["wiz_issues_report"]
     cell = render.destination_cell({"kind": kinds.SCAN_REPORT}, view).plain
     assert cell == "A-1 · after_run"
-    console = Console(width=200, record=True)
-    console.print(render._destination({"kind": kinds.SCAN_REPORT}, view, in_manifest=True))
-    assert "after each complete run" in console.export_text()
     monkeypatch.setenv("CLOSE_POLICY", "weekly")
     assert render.destination_cell({"kind": kinds.SCAN_REPORT}, view).plain == "A-1 · close unset"
 

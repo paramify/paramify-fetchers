@@ -17,15 +17,15 @@ import yaml
 
 pytest.importorskip("textual", reason="TUI tests need the 'tui' extra")
 
-from textual.widgets import Button, RichLog  # noqa: E402
+from textual.widgets import RichLog  # noqa: E402
 
 from framework import api  # noqa: E402
 from framework.contract import ManifestEntry  # noqa: E402
 from framework.paramify_auth import READ_TOKEN_ENV  # noqa: E402
 from framework.runner.manifest_loader import entry_keys  # noqa: E402
 from framework.tui.modals import ConfirmModal, PickerModal  # noqa: E402
-from framework.tui.screens.manifest import ManifestPanel  # noqa: E402
 from framework.tui.screens.paramify import ParamifyPage  # noqa: E402
+from framework.tui.screens.setup.page import SetupPage  # noqa: E402
 
 URL = "https://api.example.test"  # conftest.FAKE_PARAMIFY_URL
 RUN_ID = "2026-09-01T00-00-00Z"
@@ -234,7 +234,7 @@ def test_without_an_owner_the_entry_is_refused_with_the_owners_and_the_fix(tmp_p
     ]
 
 
-def test_a_stack_and_owner_picked_after_the_run_are_noted_and_route_nothing_yet(tmp_path, paramify, run_tui):
+def test_a_stack_and_owner_picked_after_the_run_are_noted_and_route_nothing_yet(tmp_path, paramify, run_tui, on_setup):
     # The pickers read the fake workspace through the real api.list_stacks and
     # api.list_channel_owners. The run's settings still decide the route.
     _two_owners(paramify)
@@ -243,7 +243,7 @@ def test_a_stack_and_owner_picked_after_the_run_are_noted_and_route_nothing_yet(
     name = FETCHER
 
     async def pick(app, pilot, button: str, typed: str) -> list:
-        app.screen.query_one(ManifestPanel).query_one(button, Button).press()
+        await on_setup(app, pilot, "upload", button)
         await _until(pilot, lambda: isinstance(app.screen, PickerModal), f"the {button} picker")
         await _until(pilot, lambda: getattr(app.focused, "id", None) == "picker-filter", "the picker's filter")
         options = [label for _, label in app.screen._options]
@@ -252,16 +252,10 @@ def test_a_stack_and_owner_picked_after_the_run_are_noted_and_route_nothing_yet(
         return options
 
     async def body(app, pilot):
-        await pilot.press("1")
-        await pilot.pause()
-        await pilot.press("tab")  # from the catalog to the manifest list
-        page = app.screen.query_one(ManifestPanel)
-        await _until(pilot, lambda: app.focused is not None and page in app.focused.ancestors_with_self,
-                     "focus in the manifest list")
-        stacks = await pick(app, pilot, "#manifest-stack", "Staging")
-        owners = await pick(app, pilot, "#manifest-owner", "bob")
-        labels = (str(page.query_one("#manifest-stack", Button).label),
-                  str(page.query_one("#manifest-owner", Button).label))
+        stacks = await pick(app, pilot, "stack", "Staging")
+        owners = await pick(app, pilot, "owner", "bob")
+        shown = app.screen.query_one(SetupPage)._rows
+        labels = tuple(shown[k].text.plain.split()[-1] for k in ("stack", "owner"))
         lines = await _confirm(app, pilot)
         planned_writes = _writes(paramify)
         await _answer(app, pilot, "y")

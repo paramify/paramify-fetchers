@@ -548,6 +548,37 @@ def run_tui(tui_size):
     return run
 
 
+@pytest.fixture
+def on_setup():
+    """Go to a line of the Set up tab and press enter on it. `place` is an entry key, a tool, or "upload"."""
+    async def go(app, pilot, place, row=None, press="enter"):
+        from framework.tui.screens.setup.page import SetupPage
+
+        await pilot.press("1")
+        await pilot.pause()
+        page = app.screen.query_one(SetupPage)
+        tool = next((v.category for v in page.views for e in v.entries if e.key == place), None)
+        if place == "upload":
+            page._place, page._fetcher = place, None
+            page.rebuild()
+            page._list.focus()
+        else:
+            page.open_tool(tool or place)
+            if tool:
+                page._open_fetcher(place)
+        await pilot.pause()
+        if row is not None:
+            if row not in page._rows:
+                page._toggle_advanced()
+            page._list.highlighted = page._list.get_option_index(row)
+            await pilot.pause()
+            await pilot.press(press)
+            await pilot.pause()
+        return page
+
+    return go
+
+
 @functools.cache
 def _cli():
     spec = importlib.util.spec_from_file_location("cli_goldens", REPO_ROOT / "tools" / "cli_goldens.py")
@@ -710,9 +741,9 @@ def fake_paramify(monkeypatch):
     plan, upload), with a fake upload token. Request it after demo_workspace, which clears the token."""
     from datetime import date
 
+    from framework.paramify import connection as connection_mod
     from framework.paramify.client import Client
     from framework.paramify_auth import BASE_URL_ENV, UPLOAD_TOKEN_ENV
-    from framework.paramify import connection as connection_mod
 
     fake = _paramify_fake().FakeParamify()
     fake.set_today(date.today())

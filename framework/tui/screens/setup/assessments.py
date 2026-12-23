@@ -8,7 +8,6 @@ from textual import work
 
 from framework import api
 from framework.issue_reports import CLOSE_AFTER_RUN, CLOSE_NEVER
-from framework.tui import kinds
 from framework.tui.modals import PickerModal
 
 
@@ -26,19 +25,8 @@ class AssessmentPicker:
         """
         use, m = self._selected, self._manifest
         if not use or m is None:
-            # Silence here read as a broken key on a new, empty manifest.
-            self.notify("Add a scan report first (a), then select it.",
-                        severity="warning")
             return
-        d = self._descriptors().get(use)
-        if not d or kinds.kind_of(d) != kinds.SCAN_REPORT:
-            self.notify(
-                "Only scan reports go to an assessment. Evidence goes to its fetcher's evidence set.",
-                severity="warning"
-            )
-            return
-
-        assessment_type = (d.get("issue_report") or {}).get("assessment_type")
+        assessment_type = (self._descriptors()[use].get("issue_report") or {}).get("assessment_type")
         self.notify("Loading assessments…")
         self._assessments_worker(use, assessment_type)
 
@@ -66,6 +54,7 @@ class AssessmentPicker:
             self.notify(f"No assessments{scope} in this workspace.", severity="warning")
             return
 
+        key = self._selected_entry_key()  # this entry, not the first with its fetcher
         by_id = {a["id"]: a for a in assessments}
         options = []
         for a in assessments:
@@ -77,13 +66,13 @@ class AssessmentPicker:
             if chosen_id is None:
                 return
             chosen = by_id[chosen_id]
-            api.set_assessment(m, use, chosen)
+            api.set_assessment(m, use, chosen, entry_key=key)
             self._autosave()
             self.rebuild()
             # Asked right after the assessment because it is a fact about how
             # that assessment's cycles are filled, and the uploader will not
             # guess it. Escape keeps the assessment and leaves the policy as it was.
-            self._pick_close_cycle(use, api.assessment_display_name(chosen))
+            self._pick_close_cycle(use, api.assessment_display_name(chosen), key)
 
         self.app.push_screen(
             PickerModal(
@@ -94,7 +83,7 @@ class AssessmentPicker:
             done,
         )
 
-    def _pick_close_cycle(self, use: str, assessment_label: str) -> None:
+    def _pick_close_cycle(self, use: str, assessment_label: str, key: Optional[str]) -> None:
         m = self._manifest
         if m is None:
             return
@@ -107,7 +96,7 @@ class AssessmentPicker:
             if policy is None:
                 self.notify(f"{use} → {assessment_label}")
                 return
-            api.set_close_cycle(m, use, policy)
+            api.set_close_cycle(m, use, policy, key)
             self._autosave()
             self.rebuild()
             how = "closes after each run" if policy == CLOSE_AFTER_RUN else "closes by hand"

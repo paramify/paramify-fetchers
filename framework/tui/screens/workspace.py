@@ -24,7 +24,6 @@ from framework.tui.screens.run import RunPage
 from framework.tui.screens.setup.page import SetupPage
 from framework.tui.screens.validators import ValidatorsPage
 
-
 _MOVEMENT_KEYS = {"up", "down", "left", "right", "home", "end", "pageup", "pagedown", "tab", "shift+tab", "enter", "escape",
                   "space", "question_mark", "ctrl+q", "ctrl+c", "super+c", "j", "k"}
 
@@ -115,16 +114,17 @@ class WorkspaceScreen(Screen):
         name = self.app.manifest_path.name if self.app.manifest_path else "?"
         self.query_one(AppHeader).set_crumb(f"{name}  ›  {tab}")
         typing = isinstance(self.focused, (Input, TextArea))
+        hints = self._hints(tabs.active_pane)
+        used = {key for key, _ in hints}  # a page's own / filters its list
         self.query_one(HintFooter).set_hints(
-            self._hints(tabs.active_pane) + (self.FIELD_HINTS if typing else self.WORKSPACE_HINTS))
+            hints + (self.FIELD_HINTS if typing else [h for h in self.WORKSPACE_HINTS if h[0] not in used]))
 
     def _hints(self, pane) -> list:
         """The keys that work where focus is: the HINTS of the nearest widget
         around the focused one that has them, then the page's own.
 
-        A page can hold more than one list (the Fetchers page holds the catalog
-        and the manifest), so the page's first HINTS would advertise keys that
-        do nothing in the other list.
+        A page can hold more than one list, so the page's first HINTS would
+        advertise keys that do nothing in the other list.
         """
         if pane is None:
             return []

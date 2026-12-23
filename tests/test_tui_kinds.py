@@ -16,15 +16,12 @@ Written sync (asyncio.run per test) so the suite needs no async pytest plugin.
 
 from __future__ import annotations
 
-import io
 from pathlib import Path
 
 import pytest
 
 pytest.importorskip("textual", reason="TUI tests need the 'tui' extra")
 
-from rich.console import Console  # noqa: E402
-from textual.widgets import DataTable, Static, Tree  # noqa: E402
 
 from framework import api  # noqa: E402
 from framework.issue_reports import (  # noqa: E402
@@ -32,8 +29,6 @@ from framework.issue_reports import (  # noqa: E402
     ASSESSMENT_NAME_FIELD,
     CLOSE_CYCLE_FIELD,
 )
-from framework.tui import kinds  # noqa: E402
-from framework.tui.screens.manifest import ManifestPanel  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -89,43 +84,6 @@ def _manifest(root: Path, entries: list, config: dict | None = None) -> Path:
 
 
 
-def _plain(renderable) -> str:
-    console = Console(file=io.StringIO(), width=160, color_system=None)
-    console.print(renderable)
-    return console.file.getvalue()
-
-
-def _label(node) -> str:
-    return getattr(node.label, "plain", str(node.label))
-
-
-def _cell(value) -> str:
-    return getattr(value, "plain", str(value))
-
-
-# --------------------------------------------------------------------------- #
-# grouping
-# --------------------------------------------------------------------------- #
-
-def test_sections_put_a_two_kind_platform_under_both_headings(tmp_path):
-    root = _stage_root(tmp_path)
-    got = [
-        (kind, [(cat, [f["name"] for f in fs]) for cat, fs in groups])
-        for kind, groups in kinds.sections(api.catalog(root))
-    ]
-    assert got == [
-        (kinds.EVIDENCE, [("acme", [EVIDENCE]), ("zeta", [OTHER])]),
-        (kinds.SCAN_REPORT, [("acme", [SCAN])]),
-    ]
-
-
-def test_sections_drop_what_the_filter_empties(tmp_path):
-    root = _stage_root(tmp_path)
-    only_zeta = kinds.sections(api.catalog(root), keep=lambda f: f["category"] == "zeta")
-    assert [k for k, _ in only_zeta] == [kinds.EVIDENCE], "an empty kind was kept"
-    assert [c for c, _ in only_zeta[0][1]] == ["zeta"], "an empty category was kept"
-
-
 def test_descriptors_say_where_the_output_goes(tmp_path):
     root = _stage_root(tmp_path)
     by_name = {f["name"]: f for c in api.catalog(root)["categories"] for f in c["fetchers"]}
@@ -136,185 +94,55 @@ def test_descriptors_say_where_the_output_goes(tmp_path):
 
 
 # --------------------------------------------------------------------------- #
-# catalog
+# the Set up tab
 # --------------------------------------------------------------------------- #
 
-def test_catalog_tree_is_kind_then_platform(tmp_path, run_tui):
+async def _lines(app, pilot, on_setup, place) -> dict:
+    page = await on_setup(app, pilot, place)
+    return {i: r.text.plain for i, r in page._rows.items()}
+
+
+def test_a_tools_page_tags_a_scan_report_and_says_it_has_no_assessment(tmp_path, run_tui, on_setup):
     root = _stage_root(tmp_path)
 
     async def body(app, pilot):
-        tree = app.screen.query_one("#catalog-tree", Tree)
-        return [
-            (_label(k), [(_label(c), [_label(f) for f in c.children]) for c in k.children])
-            for k in tree.root.children
-        ]
+        return await _lines(app, pilot, on_setup, "acme"), await _lines(app, pilot, on_setup, SCAN), \
+            await _lines(app, pilot, on_setup, EVIDENCE)
 
-    assert run_tui(body, _manifest(root, [EVIDENCE]), root) == [
-        # The manifest's fetcher is checked: it is already in the manifest.
-        ("Evidence  (2)", [("acme  (1)", [f"[x] {EVIDENCE}"]), ("zeta  (1)", [f"[ ] {OTHER}"])]),
-        ("Scan reports  (1)", [("acme  (1)", [f"[ ] {SCAN}"])]),
-    ]
+    tool, scan, evidence = run_tui(body, _manifest(root, [EVIDENCE, SCAN]), root)
+    assert "scan report" in tool[f"fetcher:{SCAN}"] and "needs a Paramify assessment" in tool[f"fetcher:{SCAN}"]
+    assert "scan report" not in tool[f"fetcher:{EVIDENCE}"]
+    assert "no assessment chosen" in scan["assessment"]
+    assert "EVD-ACME-SETTINGS" in evidence["info"]
+    assert not any(k.startswith("setting:assessment") for k in scan), "the assessment's fields are one line"
 
 
-def test_catalog_detail_says_kind_and_destination(tmp_path, run_tui):
-    root = _stage_root(tmp_path)
-
-    async def body(app, pilot):
-        page = app.screen.query_one("#catalog-left").parent
-        tree = page.query_one("#catalog-tree", Tree)
-        shown = {}
-        for kind_node in tree.root.children:
-            page._show(kind_node.data)
-            shown[_label(kind_node)] = _plain(page.current_detail())
-            for cat in kind_node.children:
-                for leaf in cat.children:
-                    page._show(leaf.data)
-                    shown[leaf.data["name"]] = _plain(page.current_detail())
-        return shown
-
-    shown = run_tui(body, _manifest(root, [EVIDENCE]), root)
-    assert "kind: scan report" in shown[SCAN]
-    assert "a vulnerability assessment, chosen per manifest" in shown[SCAN]
-    assert "csv, the tool's own file" in shown[SCAN]
-    assert "kind: evidence" in shown[EVIDENCE]
-    assert "EVD-ACME-SETTINGS — Acme settings" in shown[EVIDENCE]
-    assert "assessment's pipeline" in shown["Scan reports  (1)"]
-    assert "evidence set" in shown["Evidence  (2)"]
-
-
-# --------------------------------------------------------------------------- #
-# the catalog on the Fetchers page
-# --------------------------------------------------------------------------- #
-
-def test_catalog_groups_by_kind_and_marks_what_the_manifest_has(tmp_path, run_tui):
-    root = _stage_root(tmp_path)
-
-    async def body(app, pilot):
-        await pilot.press("1")
-        await pilot.pause()
-        await pilot.press("tab")  # from the catalog to the manifest list
-        await pilot.pause()
-        tree = app.screen.query_one("#catalog-tree", Tree)
-        headings = [_label(n) for n in tree.root.children]
-        leaves = {
-            leaf.data["name"]: str(leaf.label)
-            for kind in tree.root.children for cat in kind.children for leaf in cat.children
-        }
-        return headings, leaves
-
-    headings, leaves = run_tui(body, _manifest(root, [EVIDENCE]), root)
-    assert headings == ["Evidence  (2)", "Scan reports  (1)"]
-    assert leaves[EVIDENCE] == f"[x] {EVIDENCE}", "the manifest's fetcher is not marked"
-    assert leaves[SCAN] == f"[ ] {SCAN}"
-
-
-# --------------------------------------------------------------------------- #
-# manifest table
-# --------------------------------------------------------------------------- #
-
-def _rows(app) -> dict:
-    dt = app.screen.query_one("#manifest-entries", DataTable)
-    cols = [_cell(c.label) for c in dt.columns.values()]
-    return {
-        key.value: dict(zip(cols, (_cell(v) for v in dt.get_row(key))))
-        for key in dt.rows
-    }
-
-
-def test_manifest_table_says_kind_and_flags_a_scan_report_with_no_assessment(tmp_path, run_tui):
-    root = _stage_root(tmp_path)
-
-    async def body(app, pilot):
-        await pilot.press("1")
-        await pilot.pause()
-        await pilot.press("tab")  # from the catalog to the manifest list
-        await pilot.pause()
-        return _rows(app)
-
-    rows = run_tui(body, _manifest(root, [EVIDENCE, SCAN]), root)
-    assert rows[EVIDENCE]["kind"] == "evidence"
-    assert rows[EVIDENCE]["sends to"] == "EVD-ACME-SETTINGS"
-    assert rows[SCAN]["kind"] == "scan report"
-    assert rows[SCAN]["sends to"] == "no assessment — press A"
-    assert "mode" not in rows[SCAN]
-
-
-def test_manifest_table_shows_the_assessment_and_close_policy(tmp_path, run_tui):
-    root = _stage_root(tmp_path)
-    config = {
-        ASSESSMENT_ID_FIELD: "11111111-1111-1111-1111-111111111111",
-        ASSESSMENT_NAME_FIELD: "Acme Vulns",
-        CLOSE_CYCLE_FIELD: "after_run",
-    }
-
-    async def body(app, pilot):
-        await pilot.press("1")
-        await pilot.pause()
-        await pilot.press("tab")  # from the catalog to the manifest list
-        await pilot.pause()
-        page = app.screen.query_one(ManifestPanel)
-        page._selected = SCAN
-        detail = _plain(page.current_detail())
-        return _rows(app), detail
-
-    rows, detail = run_tui(body, _manifest(root, [SCAN], config), root)
-    assert rows[SCAN]["sends to"] == "Acme Vulns · after_run"
-    assert any("assessment" in line and "Acme Vulns" in line for line in detail.splitlines())
-    assert "after each complete run" in detail
-
-
-def test_each_row_of_a_fetcher_listed_twice_shows_its_own_entry(tmp_path, run_tui):
-    # Writes go to the selected entry (`x#1`); the row cells, the issue count and
-    # the detail pane must read that same entry, not the first or the last one.
+def test_each_entry_of_a_fetcher_listed_twice_shows_and_changes_its_own_assessment(
+        tmp_path, run_tui, on_setup, monkeypatch):
     root = _stage_root(tmp_path)
     manifest = api.init_manifest()
     api.set_output_dir(manifest, str(root / "evidence"))
-    api.add_entry(manifest, SCAN)
-    manifest["run"]["fetchers"].append({"use": SCAN})
-    for key, values in ((SCAN, {ASSESSMENT_ID_FIELD: "11111111-1111-1111-1111-111111111111",
-                                ASSESSMENT_NAME_FIELD: "Acme Vulns", CLOSE_CYCLE_FIELD: "after_run"}),
-                        (f"{SCAN}#1", {ASSESSMENT_ID_FIELD: "22222222-2222-2222-2222-222222222222",
-                                       ASSESSMENT_NAME_FIELD: "Beta Vulns"})):
-        for field, value in values.items():
-            api.set_fetcher_config(manifest, SCAN, field, value, entry_key=key)
+    manifest["run"]["fetchers"] = [
+        {"use": SCAN, "config": {ASSESSMENT_ID_FIELD: "a-1", ASSESSMENT_NAME_FIELD: "Acme Vulns",
+                                 CLOSE_CYCLE_FIELD: "after_run"}},
+        {"use": SCAN, "config": {ASSESSMENT_ID_FIELD: "a-2", ASSESSMENT_NAME_FIELD: "Beta Vulns"}}]
     path = root / "kinds-test.yaml"
     api.dump_manifest(manifest, path, root)
+    monkeypatch.setattr(api, "list_assessments", lambda kind: [{"id": "a-3", "name": "Gamma"}])
 
     async def body(app, pilot):
-        await pilot.press("1")
-        await pilot.pause()
-        await pilot.press("tab")  # from the catalog to the manifest list
-        await pilot.pause()
-        dt = app.screen.query_one("#manifest-entries", DataTable)
-        dt.focus()
-        dt.move_cursor(row=1)
-        await pilot.pause()
-        page = app.screen.query_one(ManifestPanel)
-        # The manifest table has focus, so the shared pane shows this entry.
-        detail = _plain(app.screen.query_one("#fetchers-detail", Static).content)
-        return _rows(app), page._selected_entry_key(), detail
+        first = (await _lines(app, pilot, on_setup, SCAN))["assessment"]
+        second = (await _lines(app, pilot, on_setup, f"{SCAN}#1"))["assessment"]
+        await on_setup(app, pilot, f"{SCAN}#1", "assessment")
+        for choice in ("a-3", "never"):
+            await app.workers.wait_for_complete()
+            await pilot.pause()
+            app.screen.dismiss(choice)
+            await pilot.pause()
+        return first, second
 
-    rows, selected, detail = run_tui(body, path, root)
-    first, second = rows[SCAN], rows[f"{SCAN}#1"]
-    assert (first["sends to"], first["config"], first["status"].strip()) == ("Acme Vulns · after_run", "3/3", "✓ ready")
-    assert second["sends to"].startswith("Beta Vulns") and second["config"] == "2/3"
-    assert second["status"].strip() == "⚠ 1"
-    assert selected == f"{SCAN}#1"
-    assert "Beta Vulns" in detail and "Acme Vulns" not in detail
-    assert "after each complete run" not in detail
-
-
-def test_a_on_evidence_explains_where_evidence_goes(tmp_path, run_tui):
-    root = _stage_root(tmp_path)
-
-    async def body(app, pilot):
-        await pilot.press("1")
-        await pilot.pause()
-        await pilot.press("tab")  # from the catalog to the manifest list
-        await pilot.pause()
-        await pilot.press("A")
-        await pilot.pause()
-        return [str(n.message) for n in app._notifications]
-
-    messages = run_tui(body, _manifest(root, [EVIDENCE]), root)
-    assert any("Only scan reports go to an assessment" in m for m in messages), messages
+    first, second = run_tui(body, path, root)
+    assert "Acme Vulns · after_run" in first and "Beta Vulns · close unset" in second
+    kept, changed = (e["config"] for e in api.read_manifest(path)["run"]["fetchers"])
+    assert kept[ASSESSMENT_ID_FIELD] == "a-1" and kept[CLOSE_CYCLE_FIELD] == "after_run"
+    assert changed[ASSESSMENT_ID_FIELD] == "a-3" and changed[CLOSE_CYCLE_FIELD] == "never"

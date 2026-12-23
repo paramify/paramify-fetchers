@@ -283,25 +283,6 @@ def test_a_platform_level_assessment_counts(tmp_path, monkeypatch, run_tui):
     assert _sends_to(tmp_path, run_tui, edit) == ["A-9 · after_run"]
 
 
-def test_a_on_an_empty_manifest_says_what_to_do(tmp_path, run_tui):
-    manifest = api.init_manifest()
-    api.set_output_dir(manifest, str(tmp_path / "evidence"))
-    path = tmp_path / "empty.yaml"
-    api.dump_manifest(manifest, path, REPO_ROOT)
-
-    async def body(app, pilot):
-        await pilot.press("1")
-        await pilot.pause()
-        await pilot.press("tab")  # from the catalog to the manifest list
-        await pilot.pause()
-        await pilot.press("A")
-        await pilot.pause()
-        assert not isinstance(app.screen, PickerModal)
-        assert any("scan report first" in str(n.message) for n in app._notifications)
-
-    run_tui(body, path)
-
-
 def _fake_send(monkeypatch):
     """Stand-in for the framework's issue-report upload: the same events, no HTTP."""
     def upload(run_dir, root, on_event=None, **kw):

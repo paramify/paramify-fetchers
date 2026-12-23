@@ -136,99 +136,6 @@ TabbedContent {
     display: none;
 }
 
-/* ---- Catalog ---- */
-CatalogPanel { height: 1fr; padding: 1 1 0 1; }
-
-#catalog-left { width: 42%; min-width: 32; }
-#catalog-search { margin: 1 0; }
-#catalog-tree {
-    height: 1fr;
-    background: transparent;
-}
-#catalog-tree > .tree--cursor { background: $primary; color: $background; text-style: bold; }
-#catalog-tree:blur > .tree--cursor { background: $panel; color: $text; text-style: none; }
-/* While the filter has focus, up/down and enter drive the tree cursor, so it
-   stays bright as long as focus is anywhere in the catalog. */
-#catalog-left:focus-within #catalog-tree > .tree--cursor { background: $primary; color: $background; text-style: bold; }
-#catalog-tree > .tree--guides { color: $panel; }
-
-#catalog-detail-scroll { width: 1fr; margin-left: 1; }
-
-/* ---- Fetchers: catalog and detail on top, the manifest across the bottom ---- */
-FetchersPage { height: 1fr; padding: 1 1 0 1; }
-#fetchers-top { height: 1fr; min-height: 8; }
-#catalog-panel { width: 45%; height: 1fr; padding: 0; }
-#catalog-panel #catalog-left { width: 1fr; }
-#fetchers-detail-scroll { width: 1fr; margin-left: 1; }
-/* Its height is set from the row count (FetchersPage._fit_manifest). */
-#manifest-panel { height: 16; }
-#manifest-panel #manifest-top { padding: 1 0 0 0; }
-#manifest-panel #manifest-body { padding: 0; }
-/* Buttons fit their labels, so the output dir keeps room to show a path. */
-#manifest-panel #manifest-top Button { width: auto; min-width: 7; }
-#manifest-panel #manifest-output-dir { min-width: 16; }
-/* A short page drops its blank rows, so the catalog and the manifest
-   keep more of their rows (FetchersPage.SHORT_PAGE). */
-FetchersPage.short #catalog-search { margin: 0; }
-FetchersPage.short #manifest-panel #manifest-top { padding: 0; }
-FetchersPage.short #manifest-empty-hint { padding: 0 4; }
-
-/* Manifest editor */
-ManifestPanel {
-    height: 1fr;
-}
-
-#manifest-top {
-    height: auto;
-    padding: 1 1 0 1;
-    align: left middle;
-}
-
-#manifest-top .inline-label {
-    width: auto;
-    padding: 0 1 0 0;
-}
-
-/* One column: the row holds stack, owner, frequency and env and still fits 120. */
-#manifest-top .after-button {
-    margin-left: 1;
-}
-
-/* The env button while a required variable has no value. */
-#manifest-top Button.env-missing {
-    color: $text-warning;
-}
-
-#manifest-output-dir {
-    width: 1fr;
-}
-
-#manifest-top Button {
-    margin-left: 1;
-}
-
-#manifest-body {
-    height: 1fr;
-    padding: 1 1 0 1;
-}
-
-#manifest-entries-panel { width: 55%; }
-ManifestPanel.no-detail #manifest-entries-panel { width: 1fr; }
-#manifest-entries { height: 1fr; }
-
-#manifest-detail-scroll {
-    width: 1fr;
-    margin-left: 1;
-}
-
-#manifest-issues {
-    height: auto;
-    text-wrap: nowrap;  /* a wrapped line takes a row from the catalog */
-    text-overflow: ellipsis;
-    border-top: solid $panel;
-    padding: 0 1;
-}
-
 /* Run console */
 RunPage {
     height: 1fr;
@@ -417,19 +324,7 @@ ModalScreen {
     max-height: 100%;
 }
 
-/* Targets editor: the table fills the wide card, with the count and the key
-   legend pinned under it. */
-#targets-table {
-    height: 1fr;
-    margin-top: 1;
-}
-
-#targets-count {
-    color: $text-muted;
-    padding-top: 1;
-}
-
-#targets-keys, #env-keys {
+#env-keys {
     color: $text-muted;
 }
 

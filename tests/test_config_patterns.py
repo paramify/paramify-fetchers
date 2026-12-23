@@ -247,9 +247,7 @@ def test_a_referenced_platform_list_holding_no_patterns_gives_none_to_the_entrie
 
 def test_the_tui_flags_a_referenced_list_holding_no_patterns(monkeypatch):
     pytest.importorskip("textual", reason="TUI tests need the 'tui' extra")
-    from rich.console import Console
-
-    from framework.tui import render
+    from framework.tui.screens.setup import rows
 
     use = "azure_key_vault_configuration"
     entry = {"use": use, "config": {"resource_exclusions": "${env:KV_EXCLUSIONS}"}}
@@ -261,10 +259,9 @@ def test_the_tui_flags_a_referenced_list_holding_no_patterns(monkeypatch):
         assert (field["reference"], field["reference_state"]) == ("${env:KV_EXCLUSIONS}", state)
     for held, shown in ((None, "unset"), ("none", "none")):
         hold(monkeypatch, "KV_EXCLUSIONS", held)
-        console = Console(width=200, record=True)
-        console.print(render.entry_detail({"name": use, "secrets": [], "config": []}, entry,
-                                          config_view=api.effective_config(m, [use], REPO_ROOT)[use]))
-        assert f"${{env:KV_EXCLUSIONS}}  ({shown})  → no patterns" in console.export_text()
+        view = api.effective_config(m, [use], REPO_ROOT)[use]
+        line = rows.setting_row(next(f for f in view if f["name"] == "resource_exclusions"), None).text.plain
+        assert f"${{env:KV_EXCLUSIONS}}  ({shown}), so no patterns" in line
 
 
 @pytest.mark.parametrize("held, state", [(None, "unset"), ("", "empty"), ("none", "none")])
@@ -1095,17 +1092,12 @@ def test_describe_shows_what_a_patterns_field_takes_and_not_its_env_var(monkeypa
     assert "env=AZURE_SUBSCRIPTION_ID  or ${env:VAR}" in target
 
 
-def test_the_tui_detail_shows_a_list_as_its_patterns():
+def test_the_tui_shows_a_list_as_its_patterns():
     pytest.importorskip("textual", reason="TUI tests need the 'tui' extra")
-    from rich.console import Console
+    from framework.tui.screens.setup import rows
 
-    from framework.tui import render
-
-    m = manifest("azure_key_vault_configuration", platform={"resource_exclusions": BOUNDARY})
-    view = api.effective_config(m, ["azure_key_vault_configuration"], REPO_ROOT)["azure_key_vault_configuration"]
-    console = Console(width=240, record=True)
-    console.print(render.entry_detail({"name": "azure_key_vault_configuration", "secrets": [], "config": []},
-                                      m["run"]["fetchers"][0], config_view=view))
-    shown = console.export_text()
-    assert "location:regioneast, location:regionwest, rg:rg-out-of-scope  (platforms.azure)" in shown
-    assert "'pattern'" not in shown
+    use = "azure_key_vault_configuration"
+    m = manifest(use, platform={"resource_exclusions": BOUNDARY})
+    field = next(f for f in api.effective_config(m, [use], REPO_ROOT)[use] if f["name"] == "resource_exclusions")
+    shown = rows.setting_row(field, field["value"], "from Azure").text.plain
+    assert "location:regioneast, location:regionwest, rg:rg-out-of-scope   from Azure" in shown

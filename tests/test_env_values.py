@@ -116,3 +116,20 @@ def test_adding_a_fetcher_adds_lines_and_changes_none(tmp_path, monkeypatch):
     assert api.sync_env(REPO, m) == [] and (root / ".env").read_text() == text
     assert api.value_sources(REPO, ["OKTA_API_TOKEN", "OKTA_ORG_URL", "NOPE"]) == {
         "OKTA_API_TOKEN": ".env", "OKTA_ORG_URL": "shell"}
+
+
+def test_env_set_reads_stdin_and_never_prints_the_value(tmp_path, monkeypatch):
+    from typer.testing import CliRunner
+
+    from framework.cli import app
+
+    monkeypatch.setattr(api, "env_file", lambda root: tmp_path / ".env")
+    monkeypatch.delenv("X_TOKEN", raising=False)
+    run = CliRunner()
+    first = run.invoke(app, ["env", "--set", "X_TOKEN"], input="s3cret\n")
+    again = run.invoke(app, ["env", "--set", "X_TOKEN"], input="other\n")
+    assert first.exit_code == 0 and again.exit_code != 0 and "--replace" in again.output
+    assert envgen.assigned((tmp_path / ".env").read_text())["X_TOKEN"] == "s3cret"
+    assert run.invoke(app, ["env", "--set", "X_TOKEN", "--replace"], input="other\n").exit_code == 0
+    assert envgen.assigned((tmp_path / ".env").read_text())["X_TOKEN"] == "other"
+    assert "s3cret" not in first.output and "other" not in again.output
