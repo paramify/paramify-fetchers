@@ -12,17 +12,19 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
-- **`github_pull_request_checks` 0.4.0: change records on merged pull requests.** With
-  `include_change_records`, each merged pull request reports which `change_record_sections` it filled in (an
-  unchanged template prompt reads as not filled) and the work items it links, closing or not: GitHub issues are
-  looked up and read as verified, broken (no such issue) or unverified, and Linear links as unverified. A
-  pull request link, or a `#number` that is a pull request, is listed under `pull_request_references`, not as a
-  broken link. Markdown links are read by their destination, so a `#553` label on a link to another repository
-  is not read as `#553` in this one. A lookup another organization denies (for example with an IP allow list)
-  leaves that link unverified and the run continues. A pull request is traceable with a verified work item or with every section filled; the summary
-  counts untraceable merges, split by human and bot authors, merges with broken links, merges with unverified
-  links (with `unverified_work_item_links_by_reason`) and merges that reference pull requests. The description
-  text is not kept.
+- **`github_pull_request_checks` 0.4.0: change records on merged pull requests.** With `include_change_records`, each
+  merged pull request reports which `change_record_sections` it filled in (an unchanged template prompt reads as not
+  filled, and text under a subheading counts toward its section) and the work items it links, closing or not: GitHub
+  issues are looked up and read as verified, broken (no such issue) or unverified, and Linear links as unverified. A
+  pull request link, or a `#number` that is a pull request, is listed under `pull_request_references`, not as a broken
+  link. Markdown and HTML links are read by their destination, so a `#553` label on a link to another repository is
+  not read as `#553` in this one; code blocks and inline code are not read for links. The template is the repository's
+  own, or the organization's default in a public or internal `.github` repository (`pull_request_template_repository`
+  says which). `max_work_item_lookups` (2000) limits the lookups in one run, and reaching it fails the run. A lookup
+  another organization denies (for example with an IP allow list) leaves that link unverified and the run continues. A
+  pull request is traceable with a verified work item or with every section filled; the summary counts untraceable
+  merges, split by human and bot authors, merges with broken links, merges with unverified links (with
+  `unverified_work_item_links_by_reason`) and merges that reference pull requests. The description text is not kept.
 - **Admitted Kubernetes Pod security validators.** For `EVD-KUBERNETES-ADMITTED-POD-SECURITY`, the
   configuration validator requires one versioned comparison with equal security-setting fingerprints.
   The existing collection-health validator checks the report's exit code. See the

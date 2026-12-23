@@ -442,19 +442,26 @@ With `include_change_records: true`, `pull_request_checks` reports each merged
 pull request's change record without keeping its description. Set
 `change_record_sections` to the template headings a standalone record must
 fill in. Each section reads `filled`, `empty`, `absent`, or `template` when
-every line is still one of the template's own prompts. The template is read
-from the repository's default branch (`.github/pull_request_template.md` and
-the other places GitHub looks); without one, only empty and absent sections
-are caught. Work items are the issues the pull request closes, GitHub issue
+every line is still one of the template's own prompts. Text under a subheading
+counts toward the section it sits in, unless the subheading is itself in
+`change_record_sections`. The template is `pull_request_template.md` (or
+`PULL_REQUEST_TEMPLATE.md`) in `.github/`, the root or `docs/` of the
+repository's default branch. When the repository has none, the same paths are
+read in the organization's `.github` repository, if it is public or internal:
+GitHub does not apply defaults from a private one. `pull_request_template` and
+`pull_request_template_repository` say which file was used. With no template in
+either place, only empty and absent sections are caught. Work items are the issues the pull request closes, GitHub issue
 links and `#numbers` in the description, and Linear issue links. Each GitHub
 reference is looked up once per run: `verified` (an issue, open or closed),
 `broken` (no such issue), or `unverified`, with a reason:
 `repository_not_readable`, `lookup_denied` (for example another
 organization's IP allow list; the run goes on), `lookup_failed` or
-`lookup_limit_reached`. Linear links are always `unverified` with
-`linear_not_looked_up`. A Markdown link is read by its destination, not its
+`lookup_limit_reached`. Reaching the limit (`max_work_item_lookups`, 2000 per
+run) fails the run, because the links after it were not checked. Linear links are always `unverified` with
+`linear_not_looked_up`. A Markdown or HTML link is read by its destination, not its
 label, so `[#553](https://github.com/other/repo/pull/553)` is not read as
-`#553` in this repository. A pull request link, or a `#number` that turns out
+`#553` in this repository, and nothing in a code block or inline code is read
+as a link. A pull request link, or a `#number` that turns out
 to be a pull request, is listed under `pull_request_references`: it is not a
 work item and not a broken link. So
 `merged_with_broken_work_item_link` lists links to fix, and

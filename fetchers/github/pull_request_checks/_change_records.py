@@ -15,7 +15,9 @@ TEMPLATE_PATHS = (".github/pull_request_template.md", ".github/PULL_REQUEST_TEMP
 COMMENT = re.compile(r"<!--.*?-->", re.S)
 HEADING = re.compile(r"^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$")
 LINEAR = re.compile(r"https?://linear\.app/[\w.-]+/issue/([A-Za-z][A-Za-z0-9]*-\d+)")
-MAX_LOOKUPS = 2000  # work-item lookups in one run; past this, links read as unverified
+FENCE = re.compile(r"^[\s>]*(?:(?:[-*+]|\d+[.)])\s+)?(`{3,}(?=[^`]*$)|~{3,})")
+INLINE_CODE = re.compile(r"(?<!`)(`+)(?!`)(?:(?!\n\s*\n).)+?(?<!`)\1(?!`)", re.S)
+MAX_LOOKUPS = 2000  # work-item lookups in one run, unless the setting says otherwise
 
 
 def parse_sections(value):
@@ -34,17 +36,38 @@ def _key(heading):
     return re.sub(r"[\s:]+$", "", heading).strip().lower()
 
 
-def split_sections(text):
-    """{heading key: section text} for each markdown heading, comments removed. Text before any heading is left out."""
-    sections, current = {}, None
-    for line in COMMENT.sub("", text or "").splitlines():
-        match = HEADING.match(line)
+def _marked_lines(text):
+    """(line, whether it is in a fenced code block) for each line. An unclosed fence runs to the end, as on GitHub."""
+    fence = None
+    for line in (text or "").splitlines():
+        match = FENCE.match(line)
+        if fence:
+            yield line, True
+            if match and match[1][0] == fence[0] and len(match[1]) >= len(fence) and line.rstrip().endswith(match[1]):
+                fence = None
+        else:
+            fence = match[1] if match else None
+            yield line, bool(match)
+
+
+def split_sections(text, headings):
+    """{heading key: section text} for each of `headings` in the text, comments removed. Text under a subheading
+    counts toward the section it sits in, unless the subheading is itself one of `headings`: then it counts there
+    only, so one section never fills another. A "# comment" in a code block is not a heading."""
+    wanted, sections, open_headings = {_key(h) for h in headings}, {}, []
+    for line, in_code in _marked_lines(COMMENT.sub("", text or "")):
+        match = None if in_code else HEADING.match(line)
         if match:
-            current = _key(match.group(2))
-            sections.setdefault(current, [])
+            level, key = len(match[1]), _key(match[2])
+            while open_headings and open_headings[-1][0] >= level:
+                open_headings.pop()
+            open_headings.append((level, key))
+            if key in wanted:
+                sections.setdefault(key, [])
             continue
-        if current is not None:
-            sections[current].append(line)
+        section = next((key for _, key in reversed(open_headings) if key in wanted), None)
+        if section is not None:
+            sections[section].append(line)
     return {k: "\n".join(v) for k, v in sections.items()}
 
 
@@ -55,8 +78,8 @@ def _lines(text):
 def section_states(body, template, headings):
     """{heading: filled | template | empty | absent}. A section whose every line is a line of the template's own
     section (a prompt or checklist left as it was) reads as template."""
-    found = split_sections(body)
-    prompts = split_sections(template) if template else {}
+    found = split_sections(body, headings)
+    prompts = split_sections(template, headings) if template else {}
     out = {}
     for heading in headings:
         key = _key(heading)
@@ -74,40 +97,43 @@ def section_states(body, template, headings):
 
 
 def strip_template(body, template):
-    """The description without comments and without lines copied unchanged from the template, so an example link
-    in a template prompt is not read as the PR's own link."""
-    keep = _lines(COMMENT.sub("", template or ""))
-    return "\n".join(line for line in COMMENT.sub("", body or "").splitlines()
-                     if re.sub(r"\s+", " ", line).strip() not in keep)
+    """The description without comments, fenced code blocks and lines copied unchanged from the template, so an
+    example link in a template prompt or a "#12" in pasted output is not read as the PR's own link."""
+    prompts = _lines(COMMENT.sub("", template or ""))
+    return "\n".join(line for line, in_code in _marked_lines(COMMENT.sub("", body or ""))
+                     if not in_code and re.sub(r"\s+", " ", line).strip() not in prompts)
 
 
 # Markdown links. The destination is what the link points to; the label is display text, often a bare "#553"
-# that names an issue or pull request in another repository. So a link is read by its destination only.
+# that names an issue or pull request in another repository. So a link is read by its destination only. Dependabot
+# writes its links as HTML, and to redirect.github.com, which is not a work-item link.
+HTML_LINK = re.compile(r"<a\s(?:[^>]*?\s)?href\s*=\s*(?:\"([^\"]*)\"|'([^']*)'|([^\s\"'>]+))[^>]*>.*?</a\s*>", re.S | re.I)
 MD_INLINE_LINK = re.compile(r"!?\[(?:[^\[\]]|\[[^\]]*\])*\]\(\s*<?([^()\s<>]+)>?(?:\s+(?:\"[^\"]*\"|'[^']*'))?\s*\)")
 MD_REFERENCE_LINK = re.compile(r"!?\[(?:[^\[\]]|\[[^\]]*\])*\]\[[^\]]*\]")
 
 
 def link_destinations(text):
-    """The text with each inline Markdown link replaced by its destination and each reference-style link's label
-    removed (its definition line, "[id]: url", stays and is read as a bare URL)."""
+    """The text with each inline Markdown link and HTML link replaced by its destination and each reference-style
+    link's label removed (its definition line, "[id]: url", stays and is read as a bare URL)."""
+    text = HTML_LINK.sub(lambda m: f" {m[1] or m[2] or m[3] or ''} ", text)
     text = MD_INLINE_LINK.sub(lambda m: f" {m[1]} ", text)
     return MD_REFERENCE_LINK.sub(" ", text)
 
 
 def work_item_refs(text, owner, repo, web_host):
-    """References in the text, once each, full URLs before short forms: ("github", "owner/repo#n") for an issue
-    link or #number,
-    ("github_pull", "owner/repo#n") for a pull request link, and ("linear", "linear:KEY-n")."""
+    """References in the text, once each, full URLs before short forms; inline code is skipped, as GitHub links
+    nothing in it: ("github", "owner/repo#n") for an issue link or #number, ("github_pull", "owner/repo#n") for a pull request link, and ("linear", "linear:KEY-n")."""
     host = re.escape(web_host)
+    rest = r"(?:[/?#][^\s<>()\[\]]*)?"  # the URL's own path or "#fragment" goes with it
     patterns = [
-        ("github", re.compile(rf"https?://{host}/([\w.-]+)/([\w.-]+)/issues/(\d+)"), lambda m: f"{m[1]}/{m[2]}#{m[3]}"),
-        ("github_pull", re.compile(rf"https?://{host}/([\w.-]+)/([\w.-]+)/pulls?/(\d+)"),
+        ("github", re.compile(rf"https?://{host}/([\w.-]+)/([\w.-]+)/issues/(\d+){rest}"), lambda m: f"{m[1]}/{m[2]}#{m[3]}"),
+        ("github_pull", re.compile(rf"https?://{host}/([\w.-]+)/([\w.-]+)/pulls?/(\d+){rest}"),
          lambda m: f"{m[1]}/{m[2]}#{m[3]}"),
         ("github", re.compile(r"(?<![\w/.-])([\w.-]+)/([\w.-]+)#(\d+)\b"), lambda m: f"{m[1]}/{m[2]}#{m[3]}"),
         ("github", re.compile(r"(?<![\w/&#])#(\d+)\b"), lambda m: f"{owner}/{repo}#{m[1]}"),
     ]
     refs, seen = [], set()
-    text = link_destinations(text)
+    text = link_destinations(INLINE_CODE.sub(" ", text))
     # Full URLs first, then remove them so their path is not read again as a short reference.
     for kind, pattern, build in patterns:
         for match in pattern.finditer(text):
@@ -139,11 +165,22 @@ class Verifier:
     """Looks up each GitHub reference once. The result is verified (an issue, open or closed), pull_request (the
     number is a pull request, not a work item), broken (no such issue), or unverified with a reason: the
     repository cannot be read, the lookup was denied (for example by another organization's IP allow list), the
-    lookup failed, or the lookup limit was reached. Only a lookup that fails outright is a run failure; a denied
-    one is not, so one unreachable link does not stop the collection."""
+    lookup failed, or the lookup limit was reached. A lookup that fails outright and reaching the limit are run
+    failures; a denied one is not, so one unreachable link does not stop the collection."""
 
-    def __init__(self, client):
+    def __init__(self, client, max_lookups=MAX_LOOKUPS):
         self.client, self.cache, self.repos, self.lookups = client, {}, {}, 0
+        self.max_lookups, self.limit_reached = max_lookups, False
+
+    def _over_limit(self, ref):
+        """The result for a link past the limit. The first one fails the run: a merge whose only link was never
+        looked up reads as having no change record, which must not pass for a finding."""
+        if not self.limit_reached:
+            self.limit_reached = True
+            self.client.fail(f"work item lookup {ref}", "LookupLimitReached",
+                             f"more work-item links than the {self.max_lookups} lookups allowed in one run; raise "
+                             "max_work_item_lookups or shorten days_back", "partial_failure")
+        return {"status": "unverified", "reason": "lookup_limit_reached"}
 
     def _repo_state(self, full):
         if full not in self.repos:
@@ -155,14 +192,14 @@ class Verifier:
         if ref in self.cache:
             return self.cache[ref]
         full, number = ref.rsplit("#", 1)
-        repo = self._repo_state(full) if full in self.repos or self.lookups < MAX_LOOKUPS else None
+        repo = self._repo_state(full) if full in self.repos or self.lookups < self.max_lookups else None
         if repo is None:
-            result = {"status": "unverified", "reason": "lookup_limit_reached"}
+            result = self._over_limit(ref)
         elif repo != "found":
             result = {"status": "unverified", "reason": {"not_found": "repository_not_readable",
                                                          "denied": "lookup_denied"}.get(repo, "lookup_failed")}
-        elif self.lookups >= MAX_LOOKUPS:
-            result = {"status": "unverified", "reason": "lookup_limit_reached"}
+        elif self.lookups >= self.max_lookups:
+            result = self._over_limit(ref)
         else:
             self.lookups += 1
             state, issue = self.client.probe(f"repos/{full}/issues/{number}")
@@ -184,8 +221,8 @@ def _state(issue):
     return str((issue or {}).get("state") or "").upper() or None
 
 
-def read_template(client, full):
-    """(path, text) of the repository's pull request template on its default branch, or (None, None)."""
+def _template_in(client, full):
+    """(path, text) of the pull request template on this repository's default branch, or (None, None)."""
     for path in TEMPLATE_PATHS:
         found, body = client.lookup(f"repos/{full}/contents/{path}")
         if found and isinstance(body, dict) and body.get("encoding") == "base64":
@@ -194,6 +231,29 @@ def read_template(client, full):
             except ValueError:
                 return path, None
     return None, None
+
+
+class Templates:
+    """The pull request template GitHub applies to a repository: its own, else the owner's default."""
+
+    def __init__(self, client):
+        self.client, self.defaults = client, {}
+
+    def _default(self, owner):
+        """(repository, path, text) of the owner's default template, read once. GitHub applies the defaults in
+        <owner>/.github only when that repository is public, or internal in an organization with managed users."""
+        if owner not in self.defaults:
+            full, path, text = f"{owner}/.github", None, None
+            found, repo = self.client.lookup(f"repos/{full}")
+            if found and not (repo.get("private") and repo.get("visibility") != "internal"):
+                path, text = _template_in(self.client, full)
+            self.defaults[owner] = (full if path else None, path, text)
+        return self.defaults[owner]
+
+    def read(self, owner, repo):
+        """(repository that holds it, path, text), or (None, None, None) with no template in either place."""
+        path, text = _template_in(self.client, f"{owner}/{repo}")
+        return (f"{owner}/{repo}", path, text) if path else self._default(owner)
 
 
 def change_record(body, closing_refs, template, headings, owner, repo, host, verifier):

@@ -775,6 +775,110 @@ def test_change_records_read_link_destinations(fake, monkeypatch, tmp_path):
     assert ev["summary"]["merged_with_broken_work_item_link"] == 0
 
 
+DEPENDABOT_BODY = """Bumps [tool](https://github.com/other-org/tool) from 1.0 to 1.1.
+<details>
+<summary>Release notes</summary>
+<p><em>Sourced from <a href="https://github.com/other-org/tool/releases">tool's releases</a>.</em></p>
+<ul>
+<li>Fix by <a href="https://github.com/dev"><code>@dev</code></a> in <a href="https://redirect.github.com/other-org/tool/pull/553">other-org/tool#553</a></li>
+<li><a href="https://github.com/other-org/tool/commit/abc123"><code>abc123</code></a> Fix (<a href="https://redirect.github.com/other-org/tool/issues/554">#554</a>)</li>
+</ul>
+</details>
+"""
+
+
+def test_html_link_labels_and_code_are_not_read_as_references():
+    assert cr.work_item_refs(cr.strip_template(DEPENDABOT_BODY, None), ORG, "app", "github.com") == []
+    text = ("<a class='x' href='https://github.com/other-org/tool/issues/7'>#8</a>, `#9`, ``a ` #10``, #12\n"
+            "```\n#13\n~~~\n#14\n```\n- ~~~text\n  #15\n  ~~~\n"
+            "https://github.com/other-org/tool/pull/16#17\n````\n```\n#18\n````\n#19\n```\n#20 in an unclosed block")
+    assert cr.work_item_refs(cr.strip_template(text, None), ORG, "app", "github.com") == [
+        ("github", "other-org/tool#7"), ("github_pull", "other-org/tool#16"), ("github", f"{ORG}/app#12"),
+        ("github", f"{ORG}/app#19")]
+
+
+def test_subheading_text_counts_toward_its_section_and_never_another_required_one():
+    def states(body, template=None, headings=("Description", "Steps to validate")):
+        return list(cr.section_states(body, template, headings).values())
+
+    body = "## Description\nWhy.\n## Steps to validate\n### Unit\nAll pass.\n#### Detail\n## Other\nNot counted.\n"
+    assert states(body) == ["filled", "filled"]
+    assert states("## Description\n## Steps to validate\n### Unit\n<!-- say how -->\n### Manual\n") == ["empty", "empty"]
+    prompt = "## Description\n## Steps to validate\n### Unit\n- [ ] Ran them\n"
+    assert states(prompt, prompt) == ["empty", "template"]
+    # A required section left empty is not filled by a required section below it, at any heading level.
+    assert states("# Description\n## Steps to validate\nRan it.\n") == ["empty", "filled"]
+    assert states("# Description\n## Steps to validate\n## Notes\nWhy.\n") == ["filled", "empty"]
+    # A comment in a code block is not a heading.
+    assert cr.split_sections("## Steps to validate\n```\n# run\npytest\n```\n", ["Steps to validate"]) == {
+        "steps to validate": "```\n# run\npytest\n```"}
+
+
+def org_template_routes(pulls, **repo):
+    routes = change_routes(pulls)
+    template = routes.pop(f"repos/{ORG}/app/contents/.github/pull_request_template.md")
+    routes[f"repos/{ORG}/.github"] = {"name": ".github", **repo}
+    routes[f"repos/{ORG}/.github/contents/docs/pull_request_template.md"] = template
+    return routes
+
+
+@pytest.mark.parametrize("repo,used", [({"private": False, "visibility": "public"}, True),
+                                       ({"private": True, "visibility": "internal"}, True),
+                                       ({"private": True, "visibility": "private"}, False)])
+def test_the_organization_default_template_is_used_when_github_applies_it(fake, monkeypatch, tmp_path, repo, used):
+    p = pr(1, 2)
+    p["body"] = PR_TEMPLATE
+    fake(org_template_routes([p], **repo))
+    code, ev, _ = run_fetcher("pull_request_checks", monkeypatch, tmp_path, GITHUB_PR_INCLUDE_CHANGE_RECORDS="true",
+                              GITHUB_PR_CHANGE_RECORD_SECTIONS=SECTIONS)
+    r = ev["repositories"][0]
+    assert code == 0
+    assert (r["pull_request_template_repository"], r["pull_request_template"]) == (
+        (f"{ORG}/.github", "docs/pull_request_template.md") if used else (None, None))
+    assert r["merged_without_change_record"] == ([1] if used else [])
+    assert ev["summary"]["repositories_without_pull_request_template"] == ([] if used else ["app"])
+
+
+def test_the_default_template_is_read_once_and_never_over_a_repositorys_own(fake):
+    routes = org_template_routes([])
+    own = routes[f"repos/{ORG}/.github/contents/docs/pull_request_template.md"]
+    routes[f"repos/{ORG}/own/contents/pull_request_template.md"] = own
+    f = fake(routes)
+    templates = cr.Templates(gc.GitHubClient(API, "t"))
+    assert templates.read(ORG, "own")[:2] == (f"{ORG}/own", "pull_request_template.md")
+    assert not any("/.github/contents" in path or path.endswith("/.github") for path, _ in f.calls)
+    assert templates.read(ORG, "app")[0] == templates.read(ORG, "web")[0] == f"{ORG}/.github"
+    assert sum(path == f"repos/{ORG}/.github" for path, _ in f.calls) == 1
+
+
+def test_reaching_the_lookup_limit_fails_the_run_once(fake, monkeypatch, tmp_path):
+    pulls = [pr(n, 2) for n in (1, 2, 3)]
+    for p, issue in zip(pulls, (12, 13, 14)):
+        p["body"] = filled(steps="", related=f"Part of #{issue}")
+    routes = change_routes(pulls)
+    routes |= {f"repos/{ORG}/app/issues/{n}": {"number": n, "state": "open"} for n in (13, 14)}
+    f = fake(routes)
+    code, ev, status = run_fetcher("pull_request_checks", monkeypatch, tmp_path, GITHUB_PR_INCLUDE_CHANGE_RECORDS="true",
+                                   GITHUB_PR_CHANGE_RECORD_SECTIONS=SECTIONS, GITHUB_PR_MAX_WORK_ITEM_LOOKUPS="2")
+    assert code == 1 and status["code"] == "partial_failure" and ev["metadata"]["partial_failure"] is True
+    assert [e["type"] for e in ev["metadata"]["api_failures"]] == ["LookupLimitReached"]
+    assert ev["summary"]["unverified_work_item_links_by_reason"]["lookup_limit_reached"] == 2
+    assert sum("/issues/" in path for path, _ in f.calls) == 1
+
+
+def test_an_issue_lookup_that_errors_is_unverified_not_broken_and_fails_the_run(fake, monkeypatch, tmp_path):
+    p = pr(1, 2)
+    p["body"] = filled(steps="", related="Part of #12")
+    routes = change_routes([p])
+    routes[f"repos/{ORG}/app/issues/12"] = (503, {"message": "Unavailable"})
+    fake(routes)
+    code, ev, _ = run_fetcher("pull_request_checks", monkeypatch, tmp_path, GITHUB_PR_INCLUDE_CHANGE_RECORDS="true",
+                              GITHUB_PR_CHANGE_RECORD_SECTIONS=SECTIONS)
+    [item] = ev["repositories"][0]["pull_requests"][0]["change_record"]["work_items"]
+    assert (item["status"], item["reason"]) == ("unverified", "lookup_failed")
+    assert code == 1 and ev["metadata"]["partial_failure"] is True
+
+
 def test_change_records_without_a_template_still_catch_empty_sections(fake, monkeypatch, tmp_path):
     p = pr(1, 2)
     p["body"] = filled(steps="  ")

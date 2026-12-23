@@ -21,6 +21,7 @@ CONFIG = {
     "include_linked_issues": ("GITHUB_PR_INCLUDE_LINKED_ISSUES", False),
     "include_change_records": ("GITHUB_PR_INCLUDE_CHANGE_RECORDS", False),
     "change_record_sections": ("GITHUB_PR_CHANGE_RECORD_SECTIONS", ""),
+    "max_work_item_lookups": ("GITHUB_PR_MAX_WORK_ITEM_LOOKUPS", cr.MAX_LOOKUPS),
 }
 REVIEWS_PAGE, CONTEXTS_PAGE, ASSOCIATED_PAGE, LINKED_PAGE = 50, 100, 5, 10
 # Issues a merged PR closes: linked by a closing keyword or from the Development sidebar. Needs Issues: read,
@@ -315,7 +316,7 @@ def direct_pushes(client, owner, name, branch, since, merge_shas, cap):
     return pushed, len(seen) > cap
 
 
-def repo_record(client, org, repo, since, config, verifier=None):
+def repo_record(client, org, repo, since, config, verifier=None, templates=None):
     name, branch = repo["name"], repo.get("default_branch")
     base = f"repos/{org}/{name}"
     record = {"repository": name, "default_branch": branch}
@@ -327,7 +328,7 @@ def repo_record(client, org, repo, since, config, verifier=None):
     required = required_checks(client, base, branch)
     records = [pr_record(client, base, pr, required) for pr in prs]
     if changes:
-        add_change_records(client, org, name, prs, records, config, record, verifier)
+        add_change_records(client, org, name, prs, records, config, record, verifier, templates)
     if not linked:
         # Closing references were read for the change records only; the linked-issue fields stay off.
         for r in records:
@@ -366,11 +367,10 @@ def repo_record(client, org, repo, since, config, verifier=None):
     return record
 
 
-def add_change_records(client, owner, name, prs, records, config, record, verifier):
+def add_change_records(client, owner, name, prs, records, config, record, verifier, templates):
     """Each collected PR's change record, from its description and closing references. The text is not kept."""
-    full = f"{owner}/{name}"
-    path, template = cr.read_template(client, full)
-    record["pull_request_template"] = path
+    holder, path, template = templates.read(owner, name)
+    record["pull_request_template"], record["pull_request_template_repository"] = path, holder
     headings = cr.parse_sections(config["change_record_sections"])
     host = cr.web_host(client.api_url)
     for pr, r in zip(prs, records):
@@ -469,8 +469,10 @@ def redact(records, config):
 def collect(client, org, repos, config):
     since_dt = datetime.now(timezone.utc) - timedelta(days=config["days_back"])
     since = since_dt.timestamp()
-    verifier = cr.Verifier(client) if config["include_change_records"] else None
-    records = [repo_record(client, org["login"], repo, since, config, verifier) for repo in repos]
+    changes = config["include_change_records"]
+    verifier = cr.Verifier(client, config["max_work_item_lookups"]) if changes else None
+    templates = cr.Templates(client) if changes else None
+    records = [repo_record(client, org["login"], repo, since, config, verifier, templates) for repo in repos]
     redact(records, config)
     return {
         "metadata": {"window_start": iso(since)},

@@ -114,17 +114,21 @@ config_schema:
       Report each merged pull request's change record: which of the
       change_record_sections it filled in, and the work items it links. A
       section counts as filled when it holds text other than the template's own
-      prompts; empty, absent and unchanged sections show as such. The
+      prompts; empty, absent and unchanged sections show as such. Text under a
+      subheading counts toward its section. The
       description text itself is not kept. Work items are issues it closes,
       GitHub issue links and #numbers (each looked up: verified; broken when no
       such issue exists; unverified, with a reason, when the repository cannot
       be read or the lookup is denied or fails), and Linear issue links (always
       unverified). A pull request link, or a #number that is a pull request,
       is listed under pull_request_references, not as a work item. Markdown
-      links are read by their destination, not their label. A denied lookup does not
+      and HTML links are read by their destination, not their label, and code
+      blocks and inline code are not read for links. A denied lookup does not
       stop the run. A pull request is traceable with a verified work item, or
       with every section filled. Needs Issues: read, and Contents: read for the
-      template. Off by default; while off, the change record fields read null.
+      template (the repository's own, else the organization's default in its
+      public or internal `.github` repository). Off by default; while off, the
+      change record fields read null.
   change_record_sections:
     type: string
     required: false
@@ -134,6 +138,15 @@ config_schema:
       standalone change record must fill in, such as
       `Description,Steps to validate,Related work`. Matching ignores case and a
       trailing colon. Required when include_change_records is on.
+  max_work_item_lookups:
+    type: integer
+    required: false
+    default: 2000
+    env: GITHUB_PR_MAX_WORK_ITEM_LOOKUPS
+    description: >-
+      Work-item lookups in one run, across all repositories. Past this, the
+      remaining links read unverified (lookup_limit_reached) and the run fails.
+      Used only with include_change_records.
 
 secrets: []
 
