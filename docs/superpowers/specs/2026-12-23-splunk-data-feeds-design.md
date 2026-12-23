@@ -1,6 +1,6 @@
 # Data from Splunk: one target for each dataset
 
-Status: draft for review, 2026-12-23
+Status: built and tested on stage, 2026-12-23
 
 ## Why
 
@@ -62,6 +62,7 @@ A run fails and writes no records when:
 
 - the rows collected do not match the job's `resultCount`
 - Splunk finalized the job early, or the job failed or reported a WARN or ERROR
+- any message says that a result was truncated. Splunk reports a cut subsearch as INFO, not as a warning.
 - the token cannot search an index that the query names
 - the search returns zero rows, unless the target sets `allow_empty: true`
 
@@ -79,7 +80,7 @@ The query must return a known set of columns. Then one pipeline preset works for
 
 ## Framework changes
 
-**1. Per-target evidence sets for inventory.** The loader refuses them today (`_check_per_target_set`: "a pipeline reads one set"). The rule stays true, because each target's set has its own pipeline. The change permits `kind: inventory` and makes batches, `paramify preset` and `--plan` work for each set.
+**1. Per-target evidence sets for inventory.** The loader refuses them today (`_check_per_target_set`: "a pipeline reads one set"). Stage tests showed that one pipeline can serve several sets, because it archives separately in each set. The change permits `kind: inventory` and makes batches, `paramify preset` and `--plan` work for each set.
 
 **2. Per-target assessments for issue reports.** Today `assessment_id`, `assessment_name` and `close_cycle` are entry settings, so all targets share one assessment.
 
@@ -89,7 +90,7 @@ The query must return a known set of columns. Then one pipeline preset works for
 - Two targets can share an assessment. It closes only when both succeed.
 - `paramify validate` reports each target that has no assessment or close policy.
 - `paramify assessments select` gets `--target <name>`.
-- A fetcher-wide assessment override in the uploader config is refused when targets set their own.
+- A fetcher-wide assessment override in the uploader config does not replace a value that a target set.
 
 This helps every issue-report fetcher that has targets. It is different from the planned "one report, several assessments", which sends the same file to many places.
 
@@ -98,12 +99,12 @@ This helps every issue-report fetcher that has targets. It is different from the
 | For each | Inventory | Vulnerabilities |
 |---|---|---|
 | First target | Create the pipeline preset | Create the pipeline preset |
-| Every target | Attach the pipeline to the target's evidence set | Create the assessment with that preset, then `paramify assessments select --target` |
+| Every target | Attach the same pipeline to the target's evidence set | Create the assessment with that preset, then `paramify assessments select --target` |
 
 ## Risks
 
 - **A partial pull can do damage.** A vulnerability cycle that closes on partial data closes issues that are still open. For this reason, incomplete data is never written, and the guide recommends `close_cycle: never` until the row counts are proven.
-- **Split inventory can archive assets.** We must test on stage whether two inventory pipelines archive each other's items. If they do, inventory needs one target, and SPL joins the tables. **This test comes first.**
+- **Split inventory can archive assets.** Tested on stage: it does not. An upload archives only assets that the same evidence set had before. If two sets hold the same asset, the last upload sets its values.
 - **Disk quota.** Splunk limits the disk space that a role's search results can use. The role for data needs a tested value of `srchDiskQuota`.
 
 ## Access

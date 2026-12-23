@@ -1,0 +1,122 @@
+name: splunk_search
+version: 0.1.0
+# Run against a local Splunk Enterprise 10.4.3 only.
+status: beta
+description: Lists every row that one Splunk search returns.
+category: splunk
+
+supports_targets: true
+
+target_schema:
+  # One target for each dataset. The name is the identity of its destination.
+  name:
+    type: string
+    required: true
+    env: SPLUNK_TARGET_NAME
+    description: >-
+      Short, permanent name for this search, e.g. failed-logins. It sets the
+      evidence set (EVD-SPLUNK-SEARCH-FAILED-LOGINS) and the file name. A
+      changed name sends the evidence to a new set. Write it in the manifest,
+      not as ${env:VAR}.
+  base_url:
+    type: string
+    required: true
+    env: SPLUNK_BASE_URL
+    description: Management URL of the search head or standalone instance, e.g. https://splunk.example.com:8089
+  search:
+    type: string
+    required: true
+    env: SPLUNK_SEARCH
+    description: >-
+      One SPL query. It can read a lookup table (| inputlookup assets.csv), a
+      saved search (| savedsearch "Paramify assets"), or an index
+      (search index=assets ...), and it can join them. Write `sort 0`, not
+      `sort`: Splunk keeps only 10,000 rows without the 0.
+  earliest:
+    type: string
+    required: false
+    env: SPLUNK_SEARCH_EARLIEST
+    description: >-
+      Start of the time range, e.g. -30d. Default: all time. A lookup table
+      has no time range.
+  allow_empty:
+    type: boolean
+    required: false
+    default: false
+    env: SPLUNK_SEARCH_ALLOW_EMPTY
+    description: >-
+      true when no rows can be a correct answer, e.g. a search for violations.
+      Otherwise a search with no rows fails.
+  count_search:
+    type: string
+    required: false
+    env: SPLUNK_SEARCH_COUNT_SEARCH
+    description: >-
+      A second SPL query that returns one row with a `count` field. The run
+      fails when the count differs from the rows collected. Count the source
+      itself, so a limit inside `search` shows.
+  verify_ssl:
+    type: boolean
+    required: false
+    default: true
+    env: SPLUNK_VERIFY_SSL
+    description: Verify the management port's TLS certificate. Set false only for a self-signed test instance.
+  ca_bundle:
+    type: string
+    required: false
+    env: SPLUNK_CA_BUNDLE
+    description: >-
+      Path to the CA bundle that signed the management port's certificate, for
+      a deployment on a private CA. When set, TLS is verified against it and
+      verify_ssl is ignored.
+
+config_schema:
+  max_wait_minutes:
+    type: integer
+    required: false
+    default: 15
+    env: SPLUNK_SEARCH_MAX_WAIT_MINUTES
+    description: How long to wait for one search to finish.
+
+runtime:
+  type: python
+  entry: fetcher.py
+  # Two searches of max_wait_minutes each, and time to read the rows.
+  timeout: 3600
+
+output:
+  type: json
+  path: splunk_search_<name>.json
+  aggregation: per_target
+
+secrets: []
+
+evidence_set:
+  reference_id: EVD-SPLUNK-SEARCH-{name}
+  name: "Splunk Search: {name}"
+  instructions: |-
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/splunk/search/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/splunk/_shared/search_job.py — runs the search job, reads every row, and refuses a result that may have lost rows
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/splunk/_shared/splunk_client.py — signs in to Splunk, retries, and writes the evidence file
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — reports a failure to the runner
+
+    Access: A Splunk user with the search capability, and read access to the indexes, lookup tables and saved searches that the target's search uses.
+
+    Commands Executed:
+    - GET /services/server/info — the Splunk version and host
+    - GET /services/authentication/current-context — checks the token's user and capabilities
+    - POST /services/search/v2/jobs — runs the target's search, and count_search when it is set
+    - GET /services/search/v2/jobs/<sid> — waits for the search, and reads its row count and messages
+    - GET /services/search/v2/jobs/<sid>/results — every row, in pages
+    - POST /services/search/jobs — lists the indexes the token can search, when the search names an index
+    - DELETE /services/search/v2/jobs/<sid> — removes the finished search job
+
+    Output: splunk_search_<name>.json — every row the search returned, unchanged, with the query, its time range and its row count; a run that could not collect every row writes none.
+
+    Summary fields:
+
+    What did the search return?
+    - rows — Number of rows the search returned
+    - columns — List of the column names in the rows

@@ -140,3 +140,18 @@ def test_cli_unknown_fetcher_suggests_close_names(tmp_path):
 def test_cli_non_pipeline_fetcher_exits_1():
     r = runner.invoke(app, ["preset", "aws_acm_certificate_status"])
     assert r.exit_code == 1 and "not a pipeline fetcher" in r.output
+
+
+def test_a_per_target_inventory_lists_each_targets_set(tmp_path):
+    name = "splunk_inventory"
+    files = {}
+    for target in ("servers", "network"):
+        env = _env({target: 1}, name)
+        env["metadata"]["evidence_set"] = {"reference_id": f"EVD-SPLUNK-INVENTORY-{target.upper()}"}
+        files[f"{name}_{target}.json"] = json.dumps(env)
+    _run(tmp_path, "2026-11-12T00-00-00Z", files, fetcher=name)
+    s = api.preset_sheet(REPO_ROOT, name, output_dir=tmp_path)
+    assert [x["reference_id"] for x in s["per_target_sets"]] == [
+        "EVD-SPLUNK-INVENTORY-NETWORK", "EVD-SPLUNK-INVENTORY-SERVERS"]
+    text = api.render_preset_sheet(s)
+    assert "one pipeline can serve them all" in text and "EVD-SPLUNK-INVENTORY-SERVERS" in text

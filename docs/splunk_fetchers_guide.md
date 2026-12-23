@@ -2,7 +2,7 @@
 
 This guide is for a fetcher that collects **evidence about Splunk**: its configuration, its access and its activity. To run the fetchers that exist, or to set up access, see the [Splunk README](../fetchers/splunk/README.md).
 
-A fetcher that pulls **data from Splunk**, such as an asset table or vulnerability findings, is a different kind. It is planned, and this pattern is not for it. `search()` returns 50,000 rows at most, and those fetchers must get every row.
+To pull **data from Splunk**, such as an asset table or vulnerability findings, do not write a fetcher. Add a target to one of the three that exist: [Pulling data from Splunk](splunk_data_guide.md). They share [`_shared/search_job.py`](../fetchers/splunk/_shared/search_job.py), which reads more than 50,000 rows and refuses a partial result.
 
 **You need:** [the repo installed](../README.md#install) · [the fetcher contract](fetcher_contract_guide.md) · a Splunk Enterprise instance and [a token](../fetchers/splunk/README.md#setting-up-access-for-the-evidence-fetchers) for the real run
 

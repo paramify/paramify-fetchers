@@ -318,9 +318,20 @@ def _message_text(resp: requests.Response) -> str:
 
 # --- the entry point --------------------------------------------------------------
 
+def write_json(path: Path, evidence: Dict[str, Any], client: SplunkClient) -> Optional[Path]:
+    """The evidence file: everything collected, and any failure, as JSON."""
+    path = path.with_name(f"{path.name}.json")
+    path.write_text(json.dumps(evidence, indent=2))
+    return path
+
+
 def run(name: str, collect: Callable[[SplunkClient, Dict[str, int]], Optional[dict]],
-        capabilities: Iterable[str], config: Optional[Config] = None) -> int:
-    """Run one fetcher against the target in the environment and write its evidence. Returns the exit code."""
+        capabilities: Iterable[str], config: Optional[Config] = None,
+        write: Callable[[Path, Dict[str, Any], SplunkClient], Optional[Path]] = write_json) -> int:
+    """Run one fetcher against the target in the environment and write its evidence. Returns the exit code.
+
+    `write` gets the output path without its suffix, and returns the file it wrote, or None for none.
+    """
     logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"),
                         format="%(asctime)s %(levelname)s %(name)s %(message)s")
     load_dotenv()
@@ -360,9 +371,10 @@ def run(name: str, collect: Callable[[SplunkClient, Dict[str, int]], Optional[di
     }
     output_dir = Path(os.environ.get("EVIDENCE_DIR", "./evidence"))
     output_dir.mkdir(parents=True, exist_ok=True)
-    path = output_dir / f"{name}_{re.sub(r'[^a-zA-Z0-9_-]', '_', target['name']) or 'unknown'}.json"
-    path.write_text(json.dumps(evidence, indent=2))
-    logger.info("Evidence saved to %s", path)
+    stem = f"{name}_{re.sub(r'[^a-zA-Z0-9_-]', '_', target['name']) or 'unknown'}"
+    path = write(output_dir / stem, evidence, client)
+    if path:
+        logger.info("Evidence saved to %s", path)
 
     if client.failures:
         reason = "; ".join(f"{f['operation']}: {f['message']}" for f in client.failures)
