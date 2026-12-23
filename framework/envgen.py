@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from dotenv import dotenv_values
+from dotenv.parser import parse_stream
 
 from framework import paramify_auth, patterns
 from framework.contract import effective_secrets, platform_category, platform_for
@@ -330,3 +331,60 @@ def merged(existing: str, groups: Sequence[EnvGroup], environ: Optional[Mapping[
     newline = "\r\n" if "\r\n" in existing else "\n"
     sep = newline if existing and not existing.endswith("\n") else ""
     return existing + sep + result.text.replace("\n", newline), result
+
+
+class ValueSet(ValueError):
+    """The file already gives this variable another value, and the caller didn't ask to replace it."""
+
+
+_BARE = re.compile(r"[A-Za-z0-9_./:@%+=,~-]+")
+
+
+def _quoted(value: str) -> str:
+    """`value` as python-dotenv reads it back."""
+    if _BARE.fullmatch(value):
+        return value
+    return "'" + value.replace("\\", "\\\\").replace("'", "\\'") + "'"
+
+
+def with_value(existing: str, name: str, value: str, replace: bool = False) -> str:
+    """`existing` with `name` set to `value`, every other byte as it was.
+
+    Fills the line that assigns `name` (the last one: the one read), else a
+    commented `# NAME=` placeholder, else adds a line. Raises ValueSet when the
+    line holds another value and `replace` is not set, and ValueError for a value
+    a .env can't hold. Neither message repeats a value.
+    """
+    value = value.strip()
+    if not value:
+        raise ValueError(f"{name}: no value to save")
+    current = assigned(existing).get(name, "")
+    if current == value:
+        return existing
+    if current.strip() and not replace:
+        raise ValueSet(f"{name} already has a value in .env")
+
+    bindings = list(parse_stream(io.StringIO(existing)))
+    parts = [b.original.string for b in bindings]
+    newline = "\r\n" if "\r\n" in existing else "\n"
+    line = f"{name}={_quoted(value)}"
+    held = [i for i, b in enumerate(bindings) if b.key == name]
+    noted = [i for i, b in enumerate(bindings)
+             if b.key is None and (m := _PLACEHOLDER.match(b.original.string)) and m.group(1) == name]
+    if held:
+        i = held[-1]
+        m = re.match(r"(\s*)(export\s+)?", parts[i])
+        end = re.search(r"\s*\Z", parts[i]).group(0)
+        comment = None if current.strip() else re.search(r"=(\s+#[^\r\n]*)", parts[i])
+        note = comment.group(1).rstrip() if comment else ""
+        parts[i] = f"{m.group(1)}{m.group(2) or ''}{line}{note}{end}"
+    elif noted:
+        i = noted[0]
+        parts[i] = re.match(r"\s*", parts[i]).group(0) + line + re.search(r"\s*\Z", parts[i]).group(0)
+    else:
+        parts.append((newline if existing and not existing.endswith("\n") else "") + line + newline)
+    text = "".join(parts)
+    # python-dotenv expands ${...} even inside quotes, so check instead of trusting the quoting.
+    if assigned(text) != {**assigned(existing), name: value}:
+        raise ValueError(f"{name}: .env can't hold this value; export it in your shell instead")
+    return text

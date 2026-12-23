@@ -4632,6 +4632,32 @@ def refresh_env(root: Path) -> List[str]:
 _FILLED_FROM_DOTENV: Dict[str, str] = {}
 
 
+def _read_env(path: Path) -> Tuple[Path, str]:
+    """The file a .env path really is (through a symlink), and its text with line endings kept."""
+    target = path.resolve() if path.is_symlink() else path
+    if not target.is_file():
+        return target, ""
+    with target.open(newline="") as fh:
+        return target, fh.read()
+
+
+def save_secret(root: Path, name: str, value: str, replace: bool = False) -> dict:
+    """Save one credential to `.env` (env_file) and make it readable by a run in this process.
+
+    Returns {"name", "path", "shell_wins"}, never the value. `shell_wins` is True when the
+    environment already holds another value for `name`: runs use that one, not the saved one.
+    Raises envgen.ValueSet when `.env` holds another value and `replace` is not set.
+    """
+    path = env_file(root)
+    target, existing = _read_env(path)
+    text = envgen.with_value(existing, name, value, replace)
+    if text != existing:
+        _atomic_write(target, text)
+    refresh_env(root)
+    exported = (os.environ.get(name) or "").strip()
+    return {"name": name, "path": str(path), "shell_wins": exported not in ("", envgen.assigned(text)[name])}
+
+
 def generate_env(root: Path, manifest: Mapping[str, Any], write: bool = False, path: Optional[Path] = None,
                  found: Optional[Mapping[str, Any]] = None) -> dict:
     """The .env a manifest needs, merged with the one at `path` (default
@@ -4654,11 +4680,7 @@ def generate_env(root: Path, manifest: Mapping[str, Any], write: bool = False, p
     """
 
     path = Path(path) if path else env_file(root)
-    target = path.resolve() if path.is_symlink() else path
-    existing = ""
-    if target.is_file():
-        with target.open(newline="") as fh:
-            existing = fh.read()
+    target, existing = _read_env(path)
     found = found or discover(root)
     groups, unmapped = envgen.env_groups(found["fetchers"], found["platforms"], manifest)
     text, result = envgen.merged(existing, groups)
