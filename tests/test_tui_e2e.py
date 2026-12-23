@@ -104,11 +104,9 @@ def test_demo_manifest_end_to_end(demo_workspace, no_network, monkeypatch, tui_s
             run = await _tab(pilot, "2", RunPage)
             await pilot.press("ctrl+r")
             banner = run.query_one("#run-banner")
-            await _until(pilot, lambda: "Run complete." in _text(banner), "the run")
-            assert _text(banner).startswith("✓ Run complete.")
-            [status] = _rows(run.query_one("#run-status", DataTable))
-            assert status[:3] == ["demo_hello", "single", "OK"]
-            assert _text(run.query_one("#run-summary")).endswith("✓ 1   ✗ 0   ⊘ 0")
+            await _until(pilot, lambda: "Run complete" in _text(banner), "the run")
+            assert _text(banner) == "✓ Run complete: 1 collected"
+            assert run._list.current == "upload:0" and "1 file" in run._rows["result:demo_hello"].text.plain
             [run_dir] = (root / "evidence").glob("run-*")
 
             # Evidence: the run and its file, then the enveloped evidence itself.
@@ -221,8 +219,8 @@ def test_demo_stack_owner_run_and_batch_plan_end_to_end(demo_workspace, no_netwo
             run = await _tab(pilot, "2", RunPage)
             await pilot.press("ctrl+r")
             banner = run.query_one("#run-banner")
-            await _until(pilot, lambda: "Run complete." in _text(banner), "the run")
-            assert _text(banner).startswith("✓ Run complete.")
+            await _until(pilot, lambda: "Run complete" in _text(banner), "the run")
+            assert _text(banner).startswith("✓ Run complete")
             [run_dir] = (root / "evidence").glob("run-*")
             recorded = json.loads((run_dir / "_run_metadata.json").read_text())["paramify"]
             assert recorded == {"demo_hello": {"use": "demo_hello", "stack": "st-1", "stack_name": "Prod",

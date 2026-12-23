@@ -136,36 +136,17 @@ TabbedContent {
     display: none;
 }
 
-/* Run console */
-RunPage {
-    height: 1fr;
-}
+/* Run: one list, the state above it and a line of help below. */
+RunPage { height: 1fr; padding: 1 1 0 1; }
+#run-banner { height: auto; padding: 0 1; margin-bottom: 1; text-style: bold; }
+#run-help { height: 3; padding: 0 1; border-top: solid $panel; color: $text-muted; }
 
-#run-top {
-    height: auto;
-    padding: 1 1 0 1;
-    align: left middle;
-}
-
-#run-banner {
-    width: 1fr;
-    padding: 0 0 0 2;
-}
-
-#run-body {
-    height: 1fr;
-    padding: 1 1 0 1;
-}
-
-#run-status-panel { width: 50%; }
-#run-log-panel { width: 1fr; margin-left: 1; }
-#run-status, #run-log { height: 1fr; }
-
-#run-summary {
-    height: auto;
-    border-top: solid $panel;
-    padding: 0 1;
-}
+/* One result: its story scrolls, its actions stay on the card. */
+#modal-card.result { width: 90; max-width: 95%; max-height: 95%; }
+#result-body { height: auto; max-height: 45vh; }
+#result-claude { display: none; height: auto; margin-top: 1; padding-top: 1; border-top: dashed $primary 40%; }
+#result-claude.shown { display: block; }
+#result-actions { height: auto; margin-top: 1; border: none; background: transparent; }
 
 /* Evidence browser */
 EvidencePage {
@@ -303,9 +284,8 @@ ModalScreen {
     padding-bottom: 1;
 }
 
-/* Why a picker's list is short: no token, an API error. Why the
-   environment view opened on its own: a run that stopped. */
-#picker-notice, #env-notice {
+/* Why a picker's list is short: no token, an API error. */
+#picker-notice {
     color: $warning;
     border-left: tall $warning;
     padding: 0 1;
@@ -326,28 +306,8 @@ ModalScreen {
     max-height: 100%;
 }
 
-#env-keys {
-    color: $text-muted;
-}
-
 /* Environment view: the variables a run reads, sized to them up to a cap,
    with the count above and the key legend pinned under. */
-#modal-card.env {
-    width: 76;
-    max-width: 95%;
-    max-height: 95%;
-}
-
-#modal-card.env #modal-body {
-    max-height: 45vh;
-    padding: 0;
-    margin: 1 0;
-}
-
-#env-unmapped, #env-others {
-    padding-bottom: 1;
-}
-
 #preview-text {
     width: 1fr;
 }
@@ -438,17 +398,19 @@ SetupPage { height: 1fr; padding: 1 1 0 1; }
 #setup-title { height: auto; padding: 0 1; text-style: bold; }
 #setup-status { height: 1; padding: 0 1; margin-bottom: 1; }
 #setup-overall { height: auto; padding: 1 2 0 2; color: $text-muted; }
-#setup-tools, #setup-rows { height: 1fr; border: none; padding: 0; background: transparent; }
-#setup-tools:focus, #setup-rows:focus { border: none; background: transparent; }
-#setup-tools, #setup-rows, #tools-list { text-wrap: nowrap; text-overflow: ellipsis; }
-#setup-tools > .option-list--option, #setup-rows > .option-list--option { padding: 0 1; }
-#setup-tools > .option-list--option-highlighted, #setup-rows > .option-list--option-highlighted {
+#setup-tools, #setup-rows, #run-rows { height: 1fr; border: none; padding: 0; background: transparent; }
+#setup-tools:focus, #setup-rows:focus, #run-rows:focus { border: none; background: transparent; }
+#setup-tools, #setup-rows, #run-rows, #tools-list { text-wrap: nowrap; text-overflow: ellipsis; }
+#setup-tools > .option-list--option, #setup-rows > .option-list--option, #run-rows > .option-list--option { padding: 0 1; }
+#setup-tools > .option-list--option-highlighted, #setup-rows > .option-list--option-highlighted,
+#run-rows > .option-list--option-highlighted {
     background: $panel; color: $text; text-style: none;
 }
-#setup-tools:focus > .option-list--option-highlighted, #setup-rows:focus > .option-list--option-highlighted {
+#setup-tools:focus > .option-list--option-highlighted, #setup-rows:focus > .option-list--option-highlighted,
+#run-rows:focus > .option-list--option-highlighted {
     background: $primary 30%; color: $text; text-style: bold;
 }
-#setup-rows > .option-list--option-disabled { color: $text; }
+#setup-rows > .option-list--option-disabled, #run-rows > .option-list--option-disabled { color: $text; }
 #setup-help { height: 3; padding: 0 1; border-top: solid $panel; color: $text-muted; }
 SetupPage.short { padding: 0; }
 SetupPage.short #setup-help { height: 2; }

@@ -101,7 +101,7 @@ def test_each_tab_focuses_a_widget_in_its_own_page(tmp_path, run_tui, stub_param
     landed = run_tui(body, manifest)
     assert landed == {
         "tab-setup": "setup-tools",
-        "tab-run": "btn-run",
+        "tab-run": "run-rows",
         "tab-evidence": "evidence-runs",
         "tab-paramify": "pf-grid",
         "tab-pipelines": "issues-summary",

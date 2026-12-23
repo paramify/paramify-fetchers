@@ -6,7 +6,6 @@ A row's id says what enter does on it: `cred:<VAR>`, `target:<n>`, `target:add`,
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from typing import Any, Dict, List, Mapping, Optional, Sequence
 
 from rich.text import Text
@@ -26,10 +25,18 @@ from framework.tool_setup import (
     label,
 )
 from framework.tui import kinds, palette
+from framework.tui.components.rows import (
+    Row,
+    action,
+    cells,
+    dot,
+    heading,
+    target_text,
+    value_text,
+)
 from framework.tui.render import destination_cell
 from framework.tui.words import frequency, plural
 
-NAME = 25  # columns for the first cell
 _ASSESSMENT = (ASSESSMENT_ID_FIELD, ASSESSMENT_NAME_FIELD, CLOSE_CYCLE_FIELD)
 
 
@@ -38,51 +45,6 @@ _ASSESSMENT = (ASSESSMENT_ID_FIELD, ASSESSMENT_NAME_FIELD, CLOSE_CYCLE_FIELD)
 _EVERY_FROM = {"entry": ", only here", "schedule": ", as in Upload settings",
                "upload.yaml": ", from the default upload.yaml",
                "upload.yaml defaults": ", from the default upload.yaml"}
-
-
-@dataclass(frozen=True)
-class Row:
-    id: str
-    text: Text
-    help: str = ""  # shown under the list while the row is highlighted
-    heading: bool = False
-
-
-def _cells(first: str, second: "Text | str" = "", style: str = "", mark: Optional[Text] = None) -> Text:
-    out = Text(no_wrap=True, overflow="ellipsis")
-    out.append_text(mark or Text("  "))
-    out.append(first.ljust(NAME) if len(first) < NAME else f"{first}  ", style=style)
-    out.append_text(second if isinstance(second, Text) else Text(second, style=palette.MUTED_LIGHT))
-    return out
-
-
-def heading(text: str, note: str = "") -> Row:
-    out = Text(no_wrap=True, overflow="ellipsis")
-    out.append(text, style=f"bold {palette.INFO}")
-    if note:
-        out.append(f"   {note}", style=palette.MUTED_LIGHT)
-    return Row(f"h:{text}", out, heading=True)
-
-
-def action(id_: str, text: str, help_: str = "") -> Row:
-    return Row(id_, Text(f"  {text}", style=palette.ACCENT), help_)
-
-
-def _dot(ok: Optional[bool]) -> Text:
-    return Text("● ", style=palette.OK if ok else palette.WARN) if ok is not None else Text("○ ", style=palette.MUTED)
-
-
-def value_text(value: Any) -> str:
-    """A config or target value on one line."""
-    if isinstance(value, list):
-        return ", ".join(str(v.get("pattern", v)) if isinstance(v, dict) else str(v) for v in value) or "none"
-    if isinstance(value, bool):
-        return "yes" if value else "no"
-    return str(value)
-
-
-def target_text(target: Mapping[str, Any]) -> str:
-    return "  ".join(value_text(v) for k, v in target.items() if k != "secrets" and v not in (None, ""))
 
 
 def credential_row(c: Credential) -> Row:
@@ -94,7 +56,7 @@ def credential_row(c: Credential) -> Row:
         note = Text("Needed: enter to paste it", style=palette.WARN)
     else:
         note = Text("Optional", style=palette.MUTED_LIGHT)
-    return Row(f"cred:{c.env}", _cells(label(c.name), note, mark=_dot(True if where else False if c.required else None)),
+    return Row(f"cred:{c.env}", cells(label(c.name), note, mark=dot(True if where else False if c.required else None)),
                " ".join(c.description.split()))
 
 
@@ -122,7 +84,7 @@ def setting_row(field: Mapping[str, Any], value: Any, origin: str = "") -> Row:
         if origin:
             note.append(f"   {origin}", style=palette.MUTED_LIGHT)
     needed = value is None and field.get("required") and default is None and not field.get("reference")
-    return Row(f"setting:{field['name']}", _cells(label(field["name"]), note, mark=_dot(False) if needed else None),
+    return Row(f"setting:{field['name']}", cells(label(field["name"]), note, mark=dot(False) if needed else None),
                " ".join((field.get("description") or "").split()))
 
 
@@ -172,20 +134,20 @@ def tool_rows(category: Mapping[str, Any], view: Optional[ToolView], platform_co
         if view.credentials:
             rows += [heading("Sign in"), *(credential_row(c) for c in view.credentials)]
         elif not view.fields:
-            rows += [heading("Sign in"), Row("info", _cells("Nothing to enter", f"{title} needs no credentials here."))]
+            rows += [heading("Sign in"), Row("info", cells("Nothing to enter", f"{title} needs no credentials here."))]
         if any(e.takes_targets for e in view.entries) and view.fields:
             what = noun(view.fields)
             rows.append(heading("What to read", "used by every fetcher below"))
             for i, t in enumerate(view.targets):
-                rows.append(Row(f"target:{i}", _cells(f"{what[0].upper()}{what[1:]}", Text(target_text(t)), mark=_dot(True)),
+                rows.append(Row(f"target:{i}", cells(f"{what[0].upper()}{what[1:]}", Text(target_text(t)), mark=dot(True)),
                                 "enter to change it, x to remove it"))
             required = any(f["required"] for f in view.fields)
             if not view.targets and not required:
-                rows.append(Row("info", _cells("Your default login", "Uses the account you are signed in to.")))
+                rows.append(Row("info", cells("Your default login", "Uses the account you are signed in to.")))
             if not view.targets and required:
-                rows.append(Row("target:add", _cells(f"{what[0].upper()}{what[1:]}",
+                rows.append(Row("target:add", cells(f"{what[0].upper()}{what[1:]}",
                                                     Text("Needed: enter to add it", style=palette.WARN),
-                                                    mark=_dot(False))))
+                                                    mark=dot(False))))
             else:
                 rows.append(action("target:add", f"+ Add {'another' if view.targets else 'a'} {what}",
                                    "Each one is read separately, and gets its own evidence file."))
@@ -215,15 +177,15 @@ def fetcher_rows(d: Mapping[str, Any], entry: Mapping[str, Any], ev: EntryView, 
     """The page of one ticked fetcher: its values, each marked as its own or the tool's."""
     rows: List[Row] = []
     if ev.needs:
-        rows.append(Row("info", _cells("Needs", Text(", ".join(ev.needs), style=palette.WARN), mark=_dot(False))))
+        rows.append(Row("info", cells("Needs", Text(", ".join(ev.needs), style=palette.WARN), mark=dot(False))))
     if ev.takes_targets:
         targets = entry.get("targets") or []
         rows.append(heading("What to read", f"from {view.title}" if ev.follows else "only here"))
         for i, t in enumerate(targets):
-            rows.append(Row(f"target:{i}", _cells(label(noun(d["target_schema"])), Text(target_text(t)), mark=_dot(True)),
+            rows.append(Row(f"target:{i}", cells(label(noun(d["target_schema"])), Text(target_text(t)), mark=dot(True)),
                             "enter to change it for this fetcher only" if ev.follows else "enter to change it, x to remove it"))
         if not targets:
-            rows.append(Row("info", _cells("Nothing set", "Uses your default login." if not ev.needs else "")))
+            rows.append(Row("info", cells("Nothing set", "Uses your default login." if not ev.needs else "")))
         rows.append(action("target:add", f"+ Add {'another' if targets else 'a'} {noun(d['target_schema'])}, only here"))
         if not ev.follows and view.targets:
             rows.append(action("follow", f"Use {view.title}'s values again"))
@@ -240,11 +202,11 @@ def fetcher_rows(d: Mapping[str, Any], entry: Mapping[str, Any], ev: EntryView, 
     rows.append(heading("Where it goes"))
     goes = destination_cell(d, config)
     if kind == kinds.SCAN_REPORT:
-        rows.append(Row("assessment", _cells("Paramify assessment", goes), "enter to pick one from your workspace"))
+        rows.append(Row("assessment", cells("Paramify assessment", goes), "enter to pick one from your workspace"))
     else:
         if every and d.get("evidence_set"):
             goes.append(f"   new evidence {frequency(every[0])}{_EVERY_FROM.get(every[1], '')}", style=palette.MUTED_LIGHT)
-        rows.append(Row("info", _cells("Evidence set", goes)))
+        rows.append(Row("info", cells("Evidence set", goes)))
     if d.get("pipeline"):
         rows.append(action("preset", "Show the pipeline preset to create in Paramify"))
     rows.append(action("advanced", "Hide upload settings and variable names" if advanced
@@ -252,11 +214,11 @@ def fetcher_rows(d: Mapping[str, Any], entry: Mapping[str, Any], ev: EntryView, 
     if advanced:
         block = entry.get("paramify") or {}
         shown = "  ".join(f"{label(k).lower()}: {frequency(v) if k == 'frequency' else v}" for k, v in block.items())
-        rows.append(Row("upload", _cells("Upload settings", shown or "Same as the manifest's"),
+        rows.append(Row("upload", cells("Upload settings", shown or "Same as the manifest's"),
                         "Stack, owner, approval, delivery and frequency for this fetcher only."))
         for c in view.credentials:
             if ev.key in c.keys:
-                rows.append(Row(f"variable:{c.env}", _cells(label(c.name), f"read from {c.env}"),
+                rows.append(Row(f"variable:{c.env}", cells(label(c.name), f"read from {c.env}"),
                                 f"Which environment variable every {view.title} fetcher reads this from."))
     rows.append(action("remove", "Stop collecting this"))
     return rows
@@ -269,17 +231,17 @@ def upload_rows(run: Mapping[str, Any], stack: str, token: Optional[str], upload
     at = (run.get("schedule") or {}).get("every")
     return [
         heading("Paramify"),
-        Row(f"cred:{upload_env}", _cells("API token", Text(where or "Needed to upload: enter to paste it",
+        Row(f"cred:{upload_env}", cells("API token", Text(where or "Needed to upload: enter to paste it",
                                                           style=palette.OK if where else palette.WARN),
-                                         mark=_dot(bool(where))),
+                                         mark=dot(bool(where))),
             "Create it in Paramify under Settings. Collecting evidence works without it."),
-        Row("stack", _cells("Stack", stack if stack != "—" else "Not chosen"), "The Paramify stack evidence goes to."),
-        Row("owner", _cells("Owner", str(block.get("owner") or "Not set")),
+        Row("stack", cells("Stack", stack if stack != "—" else "Not chosen"), "The Paramify stack evidence goes to."),
+        Row("owner", cells("Owner", str(block.get("owner") or "Not set")),
             "Only for a stack that has one channel per owner."),
-        Row("schedule", _cells("How often", frequency(at) if at else "Each fetcher's own"),
+        Row("schedule", cells("How often", frequency(at) if at else "Each fetcher's own"),
             "How often Paramify expects new evidence. This doesn't schedule runs."),
         heading("On this computer"),
-        Row("output", _cells("Evidence folder", str(run.get("output_dir") or "./evidence"))),
+        Row("output", cells("Evidence folder", str(run.get("output_dir") or "./evidence"))),
     ]
 
 

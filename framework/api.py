@@ -1806,6 +1806,7 @@ def run(
     _run_metadata.json (unchanged from the original CLI run). Fires on_event for
     run_start / fetcher_start / fetcher_skip / fetcher_note / log_line /
     fetcher_result / fetcher_error / run_complete so a UI can stream live progress.
+    Each names its fetcher and its `entry` (the entry key, which tells two entries of one fetcher apart).
 
     Pass manifest_path so the run metadata records which manifest produced the
     run — that attribution powers each manifest's last_run in list_manifests().
@@ -1872,6 +1873,7 @@ def run(
         "run_id": run_id,
         "run_dir": str(run_dir),
         "fetchers": [e.use for e in entries],
+        "entries": [keys[id(e)] for e in entries],
         "code": code.fields(),
         **({"code_note": code.note} if code.note else {}),
     }
@@ -1893,7 +1895,7 @@ def run(
 
     def skip(entry, key: str, reason: str) -> None:
         nonlocal overall_ok
-        emit({"event": "fetcher_skip", "fetcher": entry.use, "reason": reason})
+        emit({"event": "fetcher_skip", "fetcher": entry.use, "entry": key, "reason": reason})
         skipped.append({"entry_key": key, "fetcher": entry.use, "reason": reason})
         overall_ok = False
 
@@ -1911,6 +1913,7 @@ def run(
         start_event = {
             "event": "fetcher_start",
             "fetcher": entry.use,
+            "entry": key,
             "targets": n_targets,
             "fanout": fetcher.supports_targets,
         }
@@ -1923,14 +1926,14 @@ def run(
         )
 
         def on_line(line: str, _use=entry.use) -> None:
-            event = {"event": "log_line", "fetcher": _use, "line": line}
+            event = {"event": "log_line", "fetcher": _use, "entry": key, "line": line}
             send(lambda: emit(event))
 
         # Its own event, not a log_line: consumers drop log_line by default, and
         # a dropped credential has to reach the operator.
         def on_note(note: str, _use=entry.use, _key=key) -> None:
             def deliver() -> None:
-                emit({"event": "fetcher_note", "fetcher": _use, "note": note})
+                emit({"event": "fetcher_note", "fetcher": _use, "entry": key, "note": note})
                 notes.append({"entry_key": _key, "fetcher": _use, "note": note})
             send(deliver)
 
@@ -1976,7 +1979,7 @@ def run(
         nonlocal overall_ok
         fetcher = fetchers[entry.use]
         if error is not None:
-            event = {"event": "fetcher_error", "fetcher": entry.use, "error": str(error)}
+            event = {"event": "fetcher_error", "fetcher": entry.use, "entry": key, "error": str(error)}
             send(lambda: emit(event))
             setup_errors.append({"entry_key": key, "fetcher": entry.use, "error": str(error)})
             overall_ok = False
@@ -2003,6 +2006,7 @@ def run(
             result_event = {
                 "event": "fetcher_result",
                 "fetcher": entry.use,
+                "entry": key,
                 "exit_code": r.exit_code,
                 "duration_sec": r.duration_sec,
                 "target": r.target,

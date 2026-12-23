@@ -256,6 +256,15 @@ def totals_text(rows: list, shown: int, errors: dict | None = None) -> Text:
 
 
 class ParamifyPage(ParamifyWriter, Vertical):
+    class Uploaded(Message):
+        """An upload of one run folder ended well."""
+
+        def __init__(self, run_dir: str) -> None:
+            self.run_dir = run_dir
+            super().__init__()
+
+    _uploading = ""  # the run folder being sent
+
     BINDINGS = [
         Binding("r", "refresh_status", "Refresh"),
         Binding("slash", "focus_filter", "Filter"),
@@ -1098,12 +1107,16 @@ class ParamifyPage(ParamifyWriter, Vertical):
     # -- actions: upload (u) ---------------------------------------------- #
 
     def action_upload_run(self) -> None:
-        """Upload the newest run with evidence: plan, confirm, then stream."""
+        """Upload the newest run with evidence."""
+        self.upload()
+
+    def upload(self, run_dir: str | None = None) -> None:
+        """Upload one run, or the newest with evidence: plan, confirm, then stream."""
         if self._busy:
             self.notify(BUSY_NOTICE)
             return
         try:
-            latest, scoped = latest_run_scoped(self.app, "evidence")
+            latest, scoped = ({"dir": run_dir}, True) if run_dir else latest_run_scoped(self.app, "evidence")
         except Exception as exc:  # noqa: BLE001
             self.notify(f"Couldn't list runs: {exc}", severity="error")
             return
@@ -1140,7 +1153,7 @@ class ParamifyPage(ParamifyWriter, Vertical):
     def _confirm_upload(self, run_dir: str, body: str, question: str, error: bool, manifest_path) -> None:
         def go(ok: bool) -> None:
             if ok and not error:
-                self._acting = True
+                self._acting, self._uploading = True, run_dir
                 self._begin_log(Text("uploading to Paramify…", style=palette.WARN))
                 self._upload_worker(run_dir, self.app.root_path, manifest_path)
             self._refresh_hints()
@@ -1183,6 +1196,8 @@ class ParamifyPage(ParamifyWriter, Vertical):
             msg.append(f"   Stopped early: {ev['halted']}", style=palette.FAIL)
         if ev.get("log_path"):
             msg.append(f"   {ev['log_path']}", style="dim")
+        if ev.get("ok"):
+            self.post_message(self.Uploaded(self._uploading))
         self._done(msg)
 
     # -- actions: scripts (s) --------------------------------------------- #

@@ -14,14 +14,12 @@ import pytest
 
 pytest.importorskip("textual", reason="TUI tests need the 'tui' extra")
 
-from rich.text import Text  # noqa: E402
 
 from framework import api  # noqa: E402
 from framework.tui.modals import ConfirmModal, PickerModal  # noqa: E402
 from framework.tui.screens.paramify import ParamifyPage  # noqa: E402
 from framework.tui.screens.paramify_events import latest_run_scoped  # noqa: E402
 from framework.tui.screens.pipelines import PipelinesPage  # noqa: E402
-from framework.tui.screens.run import RunPage  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -148,19 +146,6 @@ def test_shift_c_with_no_assessment_says_so(tmp_path, run_tui):
         await pilot.press("C")
         await pilot.pause()
         assert not isinstance(app.screen, PickerModal)
-
-    run_tui(body, _write_manifest(tmp_path))
-
-
-def test_run_console_points_at_waiting_issue_reports(tmp_path, run_tui):
-    async def body(app, pilot):
-        page = app.screen.query_one(RunPage)
-        page._finalize(True, "", issue_reports=2)
-        await pilot.pause()
-        banner = page.query_one("#run-banner")
-        rendered = banner.render()
-        text = rendered.plain if isinstance(rendered, Text) else str(rendered)
-        assert "2 scan reports to send on the Pipelines tab (i)" in text
 
     run_tui(body, _write_manifest(tmp_path))
 
@@ -339,77 +324,6 @@ def test_finishing_a_send_does_not_pull_focus_off_another_tab(tmp_path, run_tui,
         await _settle(app, pilot)
         assert app.focused is before
         assert app.focused not in page.walk_children()
-
-    run_tui(body, _write_manifest(tmp_path))
-
-
-def _info_cell(page, use):
-    from textual.widgets import DataTable
-
-    dt = page.query_one("#run-status", DataTable)
-    return str(dt.get_cell(page._rows[use], page._cols[3]))
-
-
-def test_run_tab_shows_why_an_issue_report_fetcher_failed(tmp_path, run_tui):
-    reason = "Wiz rejected the client credentials (HTTP 401)"
-
-    async def body(app, pilot):
-        page = app.screen.query_one(RunPage)
-        page._handle_event({"event": "run_start", "fetchers": ["wiz_issues_report"],
-                            "run_id": "r", "run_dir": "d"})
-        page._handle_event({"event": "fetcher_start", "fetcher": "wiz_issues_report", "targets": 1})
-        page._handle_event({"event": "fetcher_result", "fetcher": "wiz_issues_report",
-                            "exit_code": 1, "duration_sec": 1, "outputs": [],
-                            "error": reason, "error_code": "auth_failed"})
-        await pilot.pause()
-        assert _info_cell(page, "wiz_issues_report") == reason
-
-    run_tui(body, _write_manifest(tmp_path))
-
-
-def test_run_tab_shows_an_unknown_code_stamp_once(tmp_path, run_tui):
-    from textual.widgets import RichLog
-
-    async def body(app, pilot):
-        page = app.screen.query_one(RunPage)
-        log = page.query_one("#run-log", RichLog)
-        written: list = []
-        write = log.write
-        log.write = lambda content, *a, **kw: (written.append(str(content)), write(content, *a, **kw))[1]
-        page._handle_event({"event": "run_start", "fetchers": ["f"], "run_id": "r", "run_dir": "d",
-                            "code_note": "code stamp unknown: no .git and no PARAMIFY_CODE_STAMP"})
-        page._handle_event({"event": "run_start", "fetchers": ["f"], "run_id": "r2", "run_dir": "d"})
-        await pilot.pause()
-        assert [w for w in written if "code stamp" in w] == [
-            "    ⓘ code stamp unknown: no .git and no PARAMIFY_CODE_STAMP"]
-
-    run_tui(body, _write_manifest(tmp_path))
-
-
-def test_a_successful_fetcher_has_no_reason_in_the_info_column(tmp_path, run_tui):
-    async def body(app, pilot):
-        page = app.screen.query_one(RunPage)
-        page._handle_event({"event": "run_start", "fetchers": ["f"], "run_id": "r", "run_dir": "d"})
-        page._handle_event({"event": "fetcher_start", "fetcher": "f", "targets": 1})
-        page._handle_event({"event": "fetcher_result", "fetcher": "f", "exit_code": 0,
-                            "duration_sec": 1, "outputs": ["issue-reports/x.csv"]})
-        await pilot.pause()
-        assert _info_cell(page, "f") == ""
-
-    run_tui(body, _write_manifest(tmp_path))
-
-
-def test_a_fanout_failure_keeps_the_counts_and_adds_the_reason(tmp_path, run_tui):
-    async def body(app, pilot):
-        page = app.screen.query_one(RunPage)
-        page._handle_event({"event": "run_start", "fetchers": ["f"], "run_id": "r", "run_dir": "d"})
-        page._handle_event({"event": "fetcher_start", "fetcher": "f", "targets": 2, "fanout": True})
-        page._handle_event({"event": "fetcher_result", "fetcher": "f", "exit_code": 0,
-                            "duration_sec": 1, "outputs": []})
-        page._handle_event({"event": "fetcher_result", "fetcher": "f", "exit_code": 1,
-                            "duration_sec": 1, "outputs": [], "error": "scanner down"})
-        await pilot.pause()
-        assert _info_cell(page, "f") == "1/2 ok  · 1 failed  · scanner down"
 
     run_tui(body, _write_manifest(tmp_path))
 

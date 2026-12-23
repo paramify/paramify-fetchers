@@ -55,8 +55,6 @@ class WorkspaceScreen(Screen):
         Binding("ctrl+r", "run", "Run"),
         Binding("escape", "unfocus", "Unfocus", show=False),
         Binding("m", "switch_manifest", "Open another manifest"),
-        # Not in the hints: the manifest's issues line and the Run tab name it where it matters.
-        Binding("E", "environment", "Show the variables a run reads"),
         Binding("r", "refresh", "Refresh", show=False),
         Binding("q", "app.quit", "Quit"),  # app.* — a bare "quit" resolves in the screen namespace (no-op)
     ]
@@ -191,6 +189,18 @@ class WorkspaceScreen(Screen):
         self._go_to_tab("tab-setup")
         self.query_one(SetupPage).search()
 
+    def on_run_page_leave(self, event: RunPage.Leave) -> None:
+        def land() -> None:
+            self._focus_active_pane()  # the page's own focus first: `then` may open a window over it
+            if event.then is not None:
+                event.then()
+
+        self._focus_override = land
+        self._go_to_tab(event.tab)
+
+    def on_paramify_page_uploaded(self, event: ParamifyPage.Uploaded) -> None:
+        self.query_one(RunPage).uploaded(event.run_dir)
+
     def action_run(self) -> None:
         """Run from any tab: show the Run tab, then start."""
         self._go_to_tab("tab-run")
@@ -220,6 +230,3 @@ class WorkspaceScreen(Screen):
 
     def action_switch_manifest(self) -> None:
         self.app.open_manifest_picker()
-
-    def action_environment(self) -> None:
-        self.app.open_environment()

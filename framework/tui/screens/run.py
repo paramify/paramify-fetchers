@@ -1,46 +1,42 @@
-"""Run console (Phase 3).
+"""Run: what is ready to run, then how it went, then sending it to Paramify.
 
-Executes the current manifest via api.run() on a thread worker and renders the
-seven-event stream live: a per-fetcher status DataTable, a streaming RichLog, and
-a pass/fail/skip summary bar. The event-application logic (_handle_event) is kept
-free of the worker so it can be tested by feeding synthetic events.
-
-There is no hard "stop": api.run has no cancel hook and the per-invocation 124
-timeout is the only abort, so we don't offer a misleading stop button. Runs are
-gated on api.validate (with a confirm to run anyway) and the Run control is
-disabled while a run is in flight.
+One list, like Set up: enter does what the line says. Before a run it holds the tools and what each still needs;
+after one it holds every result, grouped by tool with the failures first. run_state.py turns events into lines and
+run_result.py is the card behind one result. There is no stop: api.run has no way to cancel, only each fetcher's own
+time limit.
 """
 
 from __future__ import annotations
 
 from copy import deepcopy
-from pathlib import Path
-from typing import Dict
+from typing import Callable, Dict, List, Optional, Sequence
 
 from rich.text import Text
-from textual import work
+from textual import on, work
 from textual.app import ComposeResult
 from textual.binding import Binding
-from textual.containers import Horizontal, Vertical
+from textual.containers import Vertical
 from textual.message import Message
-from textual.widgets import Button, RichLog, Static
+from textual.widgets import OptionList, Static
 
 from framework import api
-from framework.tui import palette, render
-from framework.tui.components.table import DataTable
-from framework.tui.modals import ConfirmModal
-from framework.tui.words import agree, plural
-
-_BAR_WIDTH = 20
-
-
-def _names(names: list) -> str:
-    """"A", "A and B", "A, B and C"."""
-    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
-
-
-def _exit_label(code: int) -> str:
-    return {0: "ok", 124: "timeout", 255: "setup-error"}.get(code, f"exit {code}")
+from framework.paramify_auth import UPLOAD_TOKEN_ENV
+from framework.tool_setup import ToolView
+from framework.tui import palette
+from framework.tui.components.rows import TOP, Row, RowList, action
+from framework.tui.modals import ConfirmModal, PreviewModal
+from framework.tui.screens.run_result import AGAIN, EVIDENCE, SETUP, ResultCard
+from framework.tui.screens.run_state import (
+    FAILED,
+    READY,
+    REPORTS,
+    RUN,
+    RunState,
+    split,
+    start_rows,
+    tool_row,
+)
+from framework.tui.words import plural
 
 
 class RunEvent(Message):
@@ -52,315 +48,200 @@ class RunEvent(Message):
 
 
 class RunPage(Vertical):
-    # Focus opens on the ▶ Run button, and Button binds enter — so enter runs the
-    # manifest too. Advertised rather than changed: the status table can't hold
-    # focus before the first run (.panel.empty hides it), so moving focus there
-    # would leave ctrl+r dead instead.
-    HINTS = [("enter", "run")]
+    HINTS = [("↑↓", "move"), ("enter", "open")]
 
-    BINDINGS = [Binding("ctrl+r", "run_manifest", "Run")]
+    BINDINGS = [Binding("ctrl+r", "run_manifest", "Run"), Binding("l", "log", "Show the whole log")]
+
+    class Leave(Message):
+        """Go to another tab and do something there. The workspace owns the tabs."""
+
+        def __init__(self, tab: str, then: Optional[Callable] = None) -> None:
+            self.tab, self.then = tab, then
+            super().__init__()
 
     def compose(self) -> ComposeResult:
-        with Horizontal(id="run-top"):
-            yield Button("▶ Run", variant="primary", id="btn-run")
-            yield Static("", id="run-banner")
-        with Horizontal(id="run-body"):
-            with Vertical(id="run-status-panel", classes="panel"):
-                yield DataTable(id="run-status")
-                yield Static(f"Press [bold {palette.ACCENT}]ctrl+r[/] to run.", classes="empty-hint")
-            with Vertical(id="run-log-panel", classes="panel"):
-                yield RichLog(id="run-log", markup=False, wrap=True, highlight=False)
-                yield Static("Each fetcher's output shows here as it runs.", classes="empty-hint")
-        yield Static("", id="run-summary")
+        yield Static("", id="run-banner")
+        yield RowList(id="run-rows")
+        yield Static("", id="run-help")
 
     def on_mount(self) -> None:
-        self._running: bool = False
-        self._state: Dict[str, dict] = {}
-        self._rows: dict = {}  # use -> RowKey, for in-place cell updates
-        self.query_one("#run-status-panel", Vertical).border_title = "status"
-        self.query_one("#run-log-panel", Vertical).border_title = "log"
-        dt = self.query_one("#run-status", DataTable)
-        dt.cursor_type = "row"
-        dt.zebra_stripes = True
-        self._cols = dt.add_columns("fetcher", "mode", "status", "info")
-        self._set_banner(Text(""))
-        self._set_empty(True)
+        self.state = RunState()
+        self._rows: Dict[str, Row] = {}
+        self._refused: List[str] = []  # what a run was last refused for, until that changes
+        self._followed: Optional[str] = None  # the line the cursor was put on during a run
+
+    @property
+    def _list(self) -> RowList:
+        return self.query_one("#run-rows", RowList)
+
+    @property
+    def _setup(self):
+        return self.screen.query_one("#setup-page")
+
+    def _views(self) -> List[ToolView]:
+        """The tools as Set up shows them, read again: .env or the shell may have changed."""
+        self._setup.rebuild()
+        return [v for v in self._setup.views if v.entries]
 
     def focus_default(self) -> None:
-        self.query_one("#btn-run", Button).focus()
+        if not self.state.running:
+            self.draw()
+        self._list.focus()
 
     def reset_state(self) -> None:
-        """Clear the console for a freshly-switched manifest. No-op while a run
-        is in flight — that run finishes and clears itself."""
-        if self._running:
-            return
-        self._state = {}
-        self._rows = {}
-        self.query_one("#run-status", DataTable).clear()
-        self.query_one("#run-log", RichLog).clear()
-        self._set_banner(Text(""))
-        self._set_empty(True)
-        self._refresh_summary()
+        """Forget the results, for another manifest. A run in flight keeps its page until it ends."""
+        if not self.state.running:
+            self.state = RunState()
+            self._banner(Text(""))
 
-    # -- run control ------------------------------------------------------ #
+    # -- drawing ------------------------------------------------------------- #
 
-    def on_button_pressed(self, event: Button.Pressed) -> None:
-        if event.button.id == "btn-run":
+    def draw(self, keep: Optional[str] = None) -> None:
+        views = [] if self.state.running else self._views()
+        if self.state.results:
+            rows = self.state.rows(views)
+            self._banner(self.state.summary())
+        elif views:
+            rows = [*start_rows(views), *(tool_row(v) for v in views)]
+            ready, blocked = split(views)
+            if not blocked:
+                self._banner(Text("Ready to run", style=palette.OK))
+            else:
+                said = f"{len(ready)} of {plural(len(ready) + len(blocked), 'fetcher')} ready"
+                self._banner(Text(self._refusal(views) if blocked == self._refused else said, style=palette.WARN))
+        else:
+            rows = [action("setup", "+ Add a tool on the Set up tab first")]
+            self._banner(Text("Nothing to run yet"))
+        self._rows = {r.id: r for r in rows}
+        self._list.show(rows, keep=keep)
+
+    def _banner(self, text: Text) -> None:
+        self.query_one("#run-banner", Static).update(text)
+
+    @on(OptionList.OptionHighlighted, "#run-rows")
+    def _help(self) -> None:
+        row = self._rows.get(self._list.current or "")
+        self.query_one("#run-help", Static).update(Text(row.help if row else ""))
+
+    # -- what enter does ------------------------------------------------------ #
+
+    @on(OptionList.OptionSelected, "#run-rows")
+    def _open(self, event: OptionList.OptionSelected) -> None:
+        kind, _, rest = (event.option_id or "").partition(":")
+        if kind == RUN:
             self.action_run_manifest()
+        elif kind == READY:
+            self._start_run(split(self._views())[0])
+        elif kind == FAILED:
+            self._start_run([r.key for r in self.state.bad], again=True)
+        elif kind == "upload":
+            self._upload(self.state.folders[int(rest)].dir)
+        elif kind == REPORTS:
+            self.post_message(self.Leave("tab-pipelines"))
+        elif kind == "result":
+            self._open_result(rest)
+        else:  # a tool, or the line that says there is none
+            self.post_message(self.Leave("tab-setup", (lambda: self._setup.open_tool(rest)) if rest else None))
+
+    def _open_result(self, key: str) -> None:
+        r = self.state.results[key]
+        d = (self.app.found.get("fetchers") or {}).get(r.use)
+
+        def done(chosen: Optional[str]) -> None:
+            if chosen == AGAIN:
+                self._start_run([key], again=True)
+            elif chosen == SETUP:
+                self.post_message(self.Leave("tab-setup", lambda: self._setup.open_tool(r.category, key)))
+            elif chosen == EVIDENCE:
+                self.post_message(self.Leave("tab-evidence"))
+
+        self.app.push_screen(ResultCard(r, getattr(d, "description", "") or "", self.app.root_path,
+                                        can_run=not self.state.running), done)
+
+    def action_log(self) -> None:
+        lines = [f"{r.use}: {line}" for r in self.state.results.values() for line in r.log]
+        if self.state.note:
+            lines.insert(0, self.state.note)
+        self.app.push_screen(PreviewModal("\n".join(lines) or "Nothing has run yet.", title="Log of the last run"))
+
+    def _upload(self, run_dir: str) -> None:
+        """Send one run. Without a token, ask for it and carry on."""
+        def go() -> None:
+            self.post_message(self.Leave("tab-paramify", lambda: self.screen.query_one("#paramify-page").upload(run_dir)))
+
+        if UPLOAD_TOKEN_ENV in api.value_sources(self.app.root_path, [UPLOAD_TOKEN_ENV]):
+            go()
+        else:
+            self._setup.ask_credential(UPLOAD_TOKEN_ENV, go)
+
+    def uploaded(self, run_dir: str) -> None:
+        for f in self.state.folders:
+            f.uploaded = f.uploaded or f.dir == run_dir
+
+    # -- running --------------------------------------------------------------- #
 
     def action_run_manifest(self) -> None:
-        if self._running:
+        """Run everything. With something missing it doesn't start: it says what, with the cursor on what can run."""
+        if self.state.running:
             self.notify("A run is already in progress.")
             return
         if self.app.manifest is None or self.app.root_path is None:
             return
-        # A fetcher whose variable is empty fails partway through a run, after
-        # the others have spent their time: stop before it, name the variables,
-        # and open the view that shows them. The upload token is not one: a
-        # run collects without it.
-        try:
-            variables = api.generate_env(self.app.root_path, self.app.manifest)["variables"]
-        except Exception:  # an unreadable .env: the run reports it its own way
-            variables = []
-        missing = render.env_missing(variables, run=True)
-        if missing:
-            n = len(missing)
-            banner = Text(f"✗ Didn't start: {plural(n, 'variable')} {agree(n, 'needs', 'need')} a value. ",
-                          style=palette.FAIL)
-            banner.append(f"E shows {agree(n, 'it', 'them')}; ctrl+r again once {agree(n, 'it is', 'they are')} set.",
-                          style="dim")
-            self._set_banner(banner)
-            self.app.open_environment(
-                notice=f"The run didn't start. {_names(missing)} {agree(n, 'needs', 'need')} a value first.")
+        views = self._views()
+        self._refused = split(views)[1]
+        if self._refused:
+            self.state = RunState()
+            self.draw(keep=TOP)
             return
         api.refresh_env(self.app.root_path)  # a ${env:} reference reads .env, as the run does
         errors = api.validate(self.app.manifest, self.app.root_path)
         if errors:
-            def go(ok: bool) -> None:
-                if ok:
-                    self._start_run()
+            shown = "\n".join(f"• {e}" for e in errors[:4])
             self.app.push_screen(
-                ConfirmModal(f"The manifest has {plural(len(errors), 'problem')}. Run anyway?"), go
-            )
+                ConfirmModal(f"The manifest has {plural(len(errors), 'problem')}:\n{shown}\n\nRun anyway?"),
+                lambda ok: self._start_run() if ok else None)
+        elif not views and not (self.app.manifest.get("run") or {}).get("fetchers"):
+            self.draw(keep=TOP)
         else:
             self._start_run()
 
-    def _set_empty(self, empty: bool) -> None:
-        """Swap the status table / log for their hatched placeholders (and back)."""
-        self.query_one("#run-status-panel", Vertical).set_class(empty, "empty")
-        self.query_one("#run-log-panel", Vertical).set_class(empty, "empty")
+    @staticmethod
+    def _refusal(views: Sequence[ToolView]) -> str:
+        stuck = [v for v in views if any(e.blocked for e in v.entries)]
+        needs = "; ".join(f"{v.title} needs {', '.join(v.needs[:2])}" for v in stuck[:2])
+        return f"Didn't start: {needs}" + (f"; and {plural(len(stuck) - 2, 'more tool')}" if len(stuck) > 2 else "")
 
-    def _start_run(self) -> None:
-        self._running = True
-        self._state = {}
-        self._rows = {}
-        self._set_empty(False)
-        self.query_one("#run-status", DataTable).clear()
-        self.query_one("#run-log", RichLog).clear()
-        self.query_one("#btn-run", Button).disabled = True
-        self._set_banner(Text("running…", style=palette.WARN))
-        self._refresh_summary()
-        # Snapshot the manifest: the worker runs on another thread and the
-        # Set up tab can mutate the shared dict on the UI thread mid-run.
-        self._run_worker(deepcopy(self.app.manifest), self.app.root_path, self.app.manifest_path)
+    def _start_run(self, only: Optional[Sequence[str]] = None, again: bool = False) -> None:
+        """Run all of the manifest, or the entries `only`. `again` keeps the other results on screen."""
+        if not again:
+            self.state = RunState(self._views())
+        self.state.running, self._followed = True, None
+        self._banner(Text("Starting…", style=palette.WARN))
+        # A copy: the worker is on another thread, and Set up can change the manifest during the run.
+        self._run_worker(deepcopy(self.app.manifest), self.app.root_path, self.app.manifest_path, only)
 
     @work(thread=True, exclusive=True)
-    def _run_worker(self, manifest: dict, root, manifest_path=None) -> None:
+    def _run_worker(self, manifest: dict, root, manifest_path=None, only: Optional[Sequence[str]] = None) -> None:
         try:
-            api.run(
-                manifest, root,
-                on_event=lambda ev: self.post_message(RunEvent(ev)),
-                manifest_path=manifest_path,
-            )
+            api.run(manifest, root, on_event=lambda ev: self.post_message(RunEvent(ev)),
+                    manifest_path=manifest_path, only=only)
         except Exception as exc:  # e.g. schema-invalid manifest -> ValueError
             self.post_message(RunEvent({"event": "_run_failed", "error": str(exc)}))
-
-    # -- event handling (worker-free; unit-testable) --------------------- #
 
     def on_run_event(self, message: RunEvent) -> None:
         self._handle_event(message.ev)
 
     def _handle_event(self, ev: dict) -> None:
-        etype = ev.get("event")
-        log = self.query_one("#run-log", RichLog)
-
-        if etype == "run_start":
-            self._set_empty(False)  # the worker isn't the only caller: synthetic events too
-            self._state = {
-                use: {"status": "queued", "total": None, "ok": 0, "fail": 0, "fanout": False}
-                for use in ev.get("fetchers", [])
-            }
-            self.query_one("#run-status", DataTable).clear()
-            self._rows = {}
-            self._set_banner(Text(f"running → {ev.get('run_dir', '')}", style=palette.WARN))
-            log.write(Text(f"▶ run {ev.get('run_id', '')}  →  {ev.get('run_dir', '')}", style="bold"))
-            if ev.get("code_note"):
-                log.write(Text(f"    ⓘ {ev['code_note']}", style=palette.WARN))
-            for use in self._state:
-                self._paint_row(use)
-
-        elif etype == "fetcher_start":
-            st = self._row(ev["fetcher"])
-            st["status"] = "running"
-            st["fanout"] = bool(ev.get("fanout"))
-            st["total"] = ev.get("targets", 1)
-            log.write(Text(f"  ▸ {ev['fetcher']} …", style=palette.INFO))
-            self._paint_row(ev["fetcher"])
-
-        elif etype == "log_line":
-            log.write(f"    {ev.get('fetcher', '')}: {ev.get('line', '')}")
-
-        elif etype == "fetcher_note":
-            # Worth surfacing here above all: this is the screen the manifest was
-            # built on, and the note names a credential that manifest asks for
-            # but the environment does not supply.
-            log.write(Text(f"    ⓘ {ev.get('fetcher', '')}: {ev.get('note', '')}",
-                           style=palette.WARN))
-
-        elif etype == "fetcher_result":
-            self._apply_result(ev, log)
-
-        elif etype == "fetcher_skip":
-            st = self._row(ev["fetcher"])
-            st["status"] = "skipped"
-            st["reason"] = ev.get("reason", "")
-            log.write(Text(f"  ⊘ {ev['fetcher']} skipped — {ev.get('reason', '')}", style=palette.WARN))
-            self._paint_row(ev["fetcher"])
-
-        elif etype == "fetcher_error":
-            use = ev.get("fetcher", "?")
-            st = self._row(use)
-            st["status"] = "error"
-            st["reason"] = ev.get("error", "")
-            log.write(Text(f"  ✗ {use} error — {ev.get('error', '')}", style=palette.FAIL))
-            self._paint_row(use)
-
-        elif etype == "run_complete":
-            self._finalize(ev.get("ok"), ev.get("metadata_path", ""), ev.get("issue_reports") or 0)
-
-        elif etype == "_run_failed":
-            log.write(Text(f"✗ Run failed: {ev.get('error', '')}", style=f"bold {palette.FAIL}"))
-            self._finalize(False, "")
-
-    def _apply_result(self, ev: dict, log: RichLog) -> None:
-        st = self._row(ev["fetcher"])
-        code = ev.get("exit_code", 1)
-        if code == 0:
-            st["ok"] += 1
-        else:
-            st["fail"] += 1
-            # Keep the first reason: for a fanout the rest usually repeat it, and
-            # the log has every one.
-            if ev.get("error") and not st.get("reason"):
-                st["reason"] = ev["error"]
-
-        total = st.get("total") or 1
-        if not st.get("fanout") and total <= 1:
-            st["status"] = {0: "ok", 124: "timeout"}.get(code, "failed")
-        else:
-            done = st["ok"] + st["fail"]
-            if done >= total:
-                st["status"] = "ok" if st["fail"] == 0 else ("failed" if st["ok"] == 0 else "partial")
-            else:
-                st["status"] = "running"
-
-        target = ev.get("target")
-        tlabel = "  ".join(f"{k}={v}" for k, v in target.items()) if isinstance(target, dict) else ""
-        icon, style = ("✓", palette.OK) if code == 0 else ("✗", palette.FAIL)
-        line = Text(f"  {icon} {ev['fetcher']}", style=style)
-        if tlabel:
-            line.append(f" [{tlabel}]", style="dim")
-        outs = ev.get("outputs") or []
-        suffix = f"  {_exit_label(code)} ({ev.get('duration_sec', '?')}s)"
-        if code == 0 and outs:
-            suffix += f"  · {plural(len(outs), 'file')}"
-        line.append(suffix, style="dim")
-        log.write(line)
-        self._paint_row(ev["fetcher"])
-
-    def _finalize(self, ok, metadata_path: str, issue_reports: int = 0) -> None:
-        self._running = False
-        self.query_one("#btn-run", Button).disabled = False
-        icon = "✓" if ok else "✗"
-        style = palette.OK if ok else palette.FAIL
-        msg = Text(f"{icon} Run complete." if ok else f"{icon} Run finished with failures.", style=style)
-        if issue_reports:
-            # Reports go through their own upload, so a run that collected any is
-            # not finished after the evidence upload. Say where to send them.
-            msg.append(
-                f"   {plural(issue_reports, 'scan report')} to send on the Pipelines tab (i).",
-                style=palette.WARN,
-            )
-        if metadata_path:
-            msg.append(f"   Saved to {Path(metadata_path).parent}", style="dim")
-        self._set_banner(msg)
-        for use in self._state:
-            self._paint_row(use)
-        self._refresh_summary()
-
-    # -- rendering -------------------------------------------------------- #
-
-    def _row(self, use: str) -> dict:
-        return self._state.setdefault(
-            use, {"status": "running", "total": 1, "ok": 0, "fail": 0, "fanout": False}
-        )
-
-    def _info(self, st: dict) -> str:
-        status = st.get("status")
-        if status in ("skipped", "error"):
-            return st.get("reason", "")
-        total = st.get("total")
-        done = st.get("ok", 0) + st.get("fail", 0)
-        if status == "running" and total:
-            return f"{done}/{total}…"
-        info = ""
-        if total and total > 1:
-            info = f"{st.get('ok', 0)}/{total} ok"
-            if st.get("fail"):
-                info += f"  · {st['fail']} failed"
-        # A failed invocation says why, so the table is enough to see what to fix.
-        if st.get("reason") and status in ("failed", "partial", "timeout"):
-            info = f"{info}  · {st['reason']}" if info else st["reason"]
-        return info
-
-    def _paint_row(self, use: str) -> None:
-        """Update (or create) one status row in place — preserves cursor/scroll."""
-        st = self._state.get(use)
-        if st is None:
+        if not self.state.apply(ev):
             return
-        dt = self.query_one("#run-status", DataTable)
-        status = st.get("status", "queued")
-        cell = palette.status_pill(status)
-        mode = "fanout" if st.get("fanout") else "single"
-        info = self._info(st)
-        if use in self._rows:
-            row = self._rows[use]
-            dt.update_cell(row, self._cols[1], mode, update_width=True)
-            dt.update_cell(row, self._cols[2], cell, update_width=True)
-            dt.update_cell(row, self._cols[3], info, update_width=True)
-        else:
-            self._rows[use] = dt.add_row(use, mode, cell, info, key=use)
-        self._refresh_summary()
-
-    def _refresh_summary(self) -> None:
-        ok = sum(s.get("ok", 0) for s in self._state.values())
-        fail = sum(s.get("fail", 0) for s in self._state.values())
-        # An errored fetcher never produced a result, but it is a failure, not a
-        # skip — count it toward ✗ so the summary doesn't hide it.
-        errored = sum(1 for s in self._state.values() if s.get("status") == "error")
-        skip = sum(1 for s in self._state.values() if s.get("status") == "skipped")
-        fail_total = fail + errored
-        summary = Text()
-        total = ok + fail_total
-        if total:
-            nok = max(0, min(_BAR_WIDTH, round(_BAR_WIDTH * ok / total)))
-            summary.append("█" * nok, style=palette.OK)
-            summary.append("█" * (_BAR_WIDTH - nok), style=palette.FAIL)
-            summary.append("   ")
-        summary.append(f"✓ {ok}   ", style=palette.OK)
-        summary.append(f"✗ {fail_total}   ", style=palette.FAIL)
-        summary.append(f"⊘ {skip}", style=palette.WARN)
-        self.query_one("#run-summary", Static).update(summary)
-
-    def _set_banner(self, renderable) -> None:
-        self.query_one("#run-banner", Static).update(renderable)
+        if self.state.running:
+            # The cursor goes along with the run until the user moves it.
+            now = f"result:{self.state.current}" if self.state.current else None
+            follow = now if now and self._followed in (None, self._list.current) else None
+            self.draw(keep=follow)
+            self._followed = follow or self._followed
+            return
+        bad = self.state.bad
+        self.draw(keep=f"result:{bad[0].key}" if bad else TOP)
+        if self.state.note and not self.state.results:
+            self._banner(self.state.summary())

@@ -67,6 +67,7 @@ class EntryView:
     takes_targets: bool
     follows: bool  # its targets are the tool's shared ones
     needs: List[str]
+    blocked: bool = False  # a run of it would fail: something here, or something the whole tool needs, is missing
 
 
 @dataclass
@@ -321,7 +322,9 @@ def view(manifest: Mapping[str, Any], category: Mapping[str, Any], sources: Mapp
         if not said:
             mine += [m.removeprefix(f"{key}: ") for m in errors.get(key) or []]
         needs += [f"{', '.join(mine)} for {fetcher_label(key, category['name'])}"] if mine else []
-        views.append(EntryView(key, e["use"], bool(d.get("supports_targets")), _follows(e, d, shared), mine))
+        views.append(EntryView(key, e["use"], bool(d.get("supports_targets")), _follows(e, d, shared), mine,
+                               bool(mine or (required and not e.get("targets"))
+                                    or any(c.required and not c.source and key in c.keys for c in credentials))))
     return ToolView(
         category["name"], category.get("display_name") or label(category["name"]), views, credentials, fields,
         target_secrets, shared, list((category.get("platform") or {}).get("config") or []), needs)

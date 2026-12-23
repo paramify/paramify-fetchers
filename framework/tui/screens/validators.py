@@ -15,10 +15,7 @@ Untracking only stops counting a validator; nothing is removed from Paramify.
 
 from __future__ import annotations
 
-import os
 import re
-import threading
-import time
 from pathlib import Path
 
 from rich.console import Group
@@ -37,8 +34,9 @@ from framework import api, ask_claude
 from framework.config_loader import discover_fetchers
 from framework.targets import entry_evidence_sets, set_label
 from framework.tui import palette
+from framework.tui.components.claude import AskClaude
 from framework.tui.components.table import DataTable
-from framework.tui.modals import ConfirmModal, ReportModal
+from framework.tui.modals import ConfirmModal
 from framework.tui.screens.paramify_events import output_dir
 from framework.validator_eval import evaluate, node_available
 from framework.validators import (
@@ -61,25 +59,6 @@ ORDER = ("paramify", "community")
 
 def _dim(text: str) -> Text:
     return Text(text, style=palette.MUTED)
-
-
-_CODE = re.compile(r"`([^`]+)`")
-_LABEL = re.compile(r"^(Why|Regex):", re.M)
-
-
-def render_answer(text: str) -> Text:
-    """Claude's answer as Rich text: `code` in cyan and the Why/Regex labels in
-    the accent (the error card's renderer, cut to what this answer uses)."""
-    out = Text()
-    pos = 0
-    for m in _CODE.finditer(text):
-        out.append(text[pos:m.start()])
-        out.append(m.group(1), style=f"bold {palette.INFO}")
-        pos = m.end()
-    out.append(text[pos:])
-    for m in _LABEL.finditer(out.plain):
-        out.stylize(f"bold {palette.ACCENT}", m.start(), m.end())
-    return out
 
 
 class ResultsReady(Message):
@@ -136,7 +115,6 @@ _RANK = {"PASS": 0, "FAIL": 2, "ERROR": 3, "COMPILE_ERROR": 4}
 VACUOUS_RANK = 1  # a PASS that read nothing: worse than a clean PASS, better than a FAIL
 NO_NODE = ("Node isn't installed, so the regex can't run here. Paramify runs validators as "
            "JavaScript. Install Node (brew install node, or nodejs.org), then press t.")
-CONFIRM_SEND = "Send this to Claude using your Claude Code login?"
 verdict_pill = palette.verdict_pill
 
 
@@ -181,7 +159,7 @@ def _read(value) -> str:
     return plain if plain.lstrip("-").isdigit() or plain in ("true", "false") else f'"{plain}"'
 
 
-class ValidatorModal(ModalScreen[bool]):
+class ValidatorModal(AskClaude, ModalScreen[bool]):
     """One validator, and whether it works: its latest result in Paramify, a
     test on your latest run (validator_eval, the same ECMAScript engine), and,
     when that fails, Ask Claude for a fix that is tested before it is shown.
@@ -198,6 +176,9 @@ class ValidatorModal(ModalScreen[bool]):
         Binding("c", "copy_report", "Copy report"),
         Binding("w", "write", "Write fix"),
     ]
+
+    CLAUDE_PANEL, CLAUDE_SCROLL = "#vm-claude", "#vm-body"
+    NOT_INSTALLED = "Meanwhile, c copies the same report to paste into any AI tool or send to someone."
 
     DEFAULT_CSS = """
     ValidatorModal { align: center middle; }
@@ -220,14 +201,8 @@ class ValidatorModal(ModalScreen[bool]):
         self.local: dict | None = None
         self._files: list = []
         # Ask Claude, read by tests and the screenshot tool.
-        self.asking = False
-        self.answer = ""
         self.proposal: dict | None = None  # {"regex", "test"}
         self.saved = False
-        self._cancel = threading.Event()
-        self._started = 0.0
-        self._step = ""
-        self._ticker = None
 
     # -- layout ------------------------------------------------------------ #
 
@@ -250,7 +225,7 @@ class ValidatorModal(ModalScreen[bool]):
         self.action_test()
 
     def on_unmount(self) -> None:
-        self._cancel.set()  # never leave a claude running behind a closed window
+        self.leave_claude()
 
     def _section(self, name: str) -> Text:
         return Text(f"\n{name}", style=f"bold {palette.INFO}")
@@ -480,114 +455,27 @@ class ValidatorModal(ModalScreen[bool]):
     def action_ask(self) -> None:
         if not self._can_ask():
             return
-        if self.asking:
-            self.notify("Claude is already on it. esc stops it.")
-            return
-        exe = ask_claude.find_claude()
-        if exe is None:
-            self._show_claude(Text("ask claude", style=f"bold {palette.INFO}"),
-                              Text(ask_claude.INSTALL_HINT + " Meanwhile, c copies the same report to "
-                                   "paste into any AI tool or send to someone.", style=palette.WARN))
-            return
-        prompt = self._prompt()
-        if getattr(self.app, "ask_claude_confirmed", False):
-            self._start_ask(exe, prompt)
-            return
+        self.proposal = None
+        self.ask_claude_about(self._prompt(), "the validator, how it failed, and your evidence file")
 
-        def done(ok: bool | None) -> None:
-            if ok:
-                self.app.ask_claude_confirmed = True  # once per session
-                self._start_ask(exe, prompt)
+    def claude_check(self, answer: str) -> dict | None:
+        """Claude's regex, tested on the same files first: it is never shown untested."""
+        regex = ask_claude.proposed_regex(answer)
+        if not regex:
+            return None
+        self.app.call_from_thread(self._set_step, "testing Claude's regex on your run")
+        try:
+            return {"regex": regex, "test": run_local_test(self.v, self._files, regex=regex)}
+        except Exception as exc:  # noqa: BLE001
+            return {"regex": regex, "test": {"state": "error", "error": str(exc)}}
 
-        self.app.push_screen(ReportModal(
-            prompt, "Ask Claude",
-            "This is everything that is sent: the validator, how it failed, and your evidence file. "
-            "Claude gets no tools and runs in an empty folder without your .env or the manifest's "
-            "secrets, so it can't read anything else of yours.",
-            CONFIRM_SEND, "Send"), done)
+    def claude_result(self, checked: dict | None) -> tuple:
+        self.proposal = checked
+        # The proposal shows below with its test, so the answer drops its Regex: line.
+        text = ask_claude.REGEX_LINE.sub("", self.answer).strip() if checked else self.answer
+        return text, self._proposal_lines()
 
-    def _start_ask(self, exe: str, prompt: str) -> None:
-        self.asking = True
-        self.answer, self.proposal = "", None
-        self._cancel = threading.Event()
-        self._started = time.monotonic()
-        self._step = "starting claude -p"
-        self._show_claude(Text("ask claude", style=f"bold {palette.INFO}"), self._status())
-        self._ticker = self.set_interval(0.5, self._tick)
-        self._ask_worker(exe, prompt)
-
-    @work(thread=True, exclusive=True, group="vm-ask")
-    def _ask_worker(self, exe: str, prompt: str) -> None:
-        # No tools, an empty folder, and none of the fetchers' secrets: the report is all it gets.
-        outcome = ask_claude.ask(
-            prompt, exe=exe, cancel=self._cancel,
-            model=os.environ.get(ask_claude.ENV_MODEL) or None,
-            drop=ask_claude.secret_names(self.root, getattr(self.app, "manifest", None)),
-            on_event=lambda ev: self.app.call_from_thread(self._on_event, ev),
-        )
-        proposal = None
-        regex = ask_claude.proposed_regex(outcome.answer) if outcome.ok else None
-        if regex:
-            # Never shown untested: the fix runs on the same files first.
-            self.app.call_from_thread(self._set_step, "testing Claude's regex on your run")
-            try:
-                proposal = {"regex": regex, "test": run_local_test(self.v, self._files, regex=regex)}
-            except Exception as exc:  # noqa: BLE001
-                proposal = {"regex": regex, "test": {"state": "error", "error": str(exc)}}
-        self.app.call_from_thread(self._on_done, outcome, proposal)
-
-    def _status(self) -> Text:
-        secs = int(time.monotonic() - self._started) if self._started else 0
-        t = Text()
-        t.append("● ", style=palette.WARN)
-        t.append(f"{self._step}…  ")
-        t.append(f"{secs}s · read-only · esc stops", style=palette.MUTED)
-        return t
-
-    def _set_step(self, step: str) -> None:
-        self._step = step
-        self._tick()
-
-    def _tick(self) -> None:
-        if self.asking:
-            self._show_claude(Text("ask claude", style=f"bold {palette.INFO}"), self._status(),
-                              render_answer(self.answer), scroll=False)
-
-    def _on_event(self, ev) -> None:
-        if not self.asking:
-            return
-        if ev.kind == "turn":
-            self.answer, self._step = "", "thinking"
-        elif ev.kind == "text":
-            self.answer += ev.text
-            self._step = "writing"
-        elif ev.kind in ("text_full", "final"):
-            self.answer = ev.text or self.answer
-        elif ev.kind == "tool":
-            self._step = ev.text
-        self._tick()
-
-    def _on_done(self, outcome, proposal: dict | None) -> None:
-        if self._ticker is not None:
-            self._ticker.stop()
-            self._ticker = None
-        if not self.asking:
-            return
-        self.asking = False
-        head = Text("ask claude", style=f"bold {palette.INFO}")
-        if outcome.ok:
-            self.answer, self.proposal = outcome.answer, proposal
-            secs = int(time.monotonic() - self._started)
-            status = Text(f"claude -p · read-only · {secs}s", style=palette.MUTED)
-            # The proposal shows below with its test, so the answer drops its Regex: line.
-            shown = ask_claude.REGEX_LINE.sub("", self.answer).strip() if proposal else self.answer
-            self._show_claude(head, status, render_answer(shown), *self._proposal_lines())
-        elif outcome.cancelled:
-            self._show_claude(head, Text("Stopped.", style=palette.WARN))
-        elif outcome.timed_out:
-            self._show_claude(head, Text(f"Claude didn't answer in time ({outcome.error}).", style=palette.WARN))
-        else:
-            self._show_claude(head, Text(f"Claude couldn't answer: {outcome.error}", style=palette.WARN))
+    def claude_changed(self) -> None:
         self.query_one("#vm-foot", Label).update(self._foot())
 
     def _proposal_lines(self) -> list:
@@ -617,15 +505,6 @@ class ValidatorModal(ModalScreen[bool]):
                               style=palette.MUTED))
         return lines
 
-    def _show_claude(self, head: Text, status: Text, *body, scroll: bool = True) -> None:
-        panel = self.query_one("#vm-claude", Static)
-        panel.add_class("shown")
-        panel.update(Group(head, status, *body))
-        self.query_one("#vm-foot", Label).update(self._foot())
-        if scroll:
-            self.call_after_refresh(self.query_one("#vm-body", VerticalScroll).scroll_to_widget, panel,
-                                    animate=False, top=True)
-
     # -- writing the fix --------------------------------------------------- #
 
     def action_write(self) -> None:
@@ -654,11 +533,8 @@ class ValidatorModal(ModalScreen[bool]):
     # -- closing ----------------------------------------------------------- #
 
     def action_close(self) -> None:
-        if self.asking:
-            self._cancel.set()
-            self._set_step("stopping")
-            return
-        self.dismiss(False)
+        if not self.stop_claude():
+            self.dismiss(False)
 
     def action_toggle(self) -> None:
         if not self.asking:

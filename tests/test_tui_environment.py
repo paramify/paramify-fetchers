@@ -1,9 +1,4 @@
-"""TUI: the environment view. Which variables a run reads have a value, never the values.
-
-The manifest's env button and its status column say what is missing; E opens the
-view; w adds the missing names to .env (blank); ctrl+r stops before a run that
-would fail on an empty variable and opens the view instead.
-"""
+"""TUI: what Set up says about variables, from .env and from the shell. Names, never the values."""
 
 from __future__ import annotations
 
@@ -16,11 +11,10 @@ import pytest
 pytest.importorskip("textual", reason="TUI tests need the 'tui' extra")
 
 from rich.console import Console  # noqa: E402
-from textual.widgets import Label, Static  # noqa: E402
+from textual.widgets import Static  # noqa: E402
 
 from framework import api  # noqa: E402
 from framework.contract import effective_secrets, platform_for  # noqa: E402
-from framework.tui.modals import EnvironmentModal  # noqa: E402
 from framework.tui.screens.setup.page import SetupPage  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -73,75 +67,5 @@ def test_set_up_names_what_is_missing(okta, run_tui):
 
     status, rows = run_tui(body, path)
     assert status == "Needs API token"
+    assert SECRET not in str(rows)
     assert "Needed" in rows["cred:OKTA_API_TOKEN"] and "Saved to .env" in rows["cred:OKTA_ORG_URL"]
-
-
-def test_e_opens_the_view_which_never_shows_a_value(okta, run_tui):
-    path, _ = okta
-
-    async def body(app, pilot):
-        await _settle(pilot)
-        await pilot.press("E")
-        await _settle(pilot)
-        modal = app.screen
-        title = _text(modal.query_one("#modal-title", Label).content)
-        missing = _text(modal.query_one("#env-list", Static).content)
-        others = _text(modal.query_one("#env-others", Static).content)
-        focused = app.focused.id
-        await pilot.press("escape")
-        await _settle(pilot)
-        return isinstance(modal, EnvironmentModal), title, missing, others, focused, app.screen is not modal
-
-    is_modal, title, missing, others, focused, closed = run_tui(body, path)
-    assert is_modal
-    assert title.strip() == "2 variables need a value"
-    # Only what's missing, split by what it blocks; what's set is one line under it.
-    assert "To run" in missing and "To upload" in missing
-    assert "OKTA_API_TOKEN" in missing and "OKTA_ORG_URL" not in missing
-    assert "1 other is set" in others
-    assert SECRET not in missing + others
-    assert focused == "env-write"  # enter adds the lines; esc still closes
-    assert closed
-
-
-def test_the_button_adds_blank_lines_without_touching_values(okta, run_tui):
-    path, env = okta
-
-    async def body(app, pilot):
-        await _settle(pilot)
-        await pilot.press("E")
-        await _settle(pilot)
-        await pilot.press("enter")  # the focused Add button
-        await _settle(pilot)
-        return _text(app.screen.query_one("#env-others", Static).content)
-
-    others = run_tui(body, path)
-    text = env.read_text()
-    assert text.startswith(f"OKTA_ORG_URL={SECRET}\nOKTA_API_TOKEN=\n")
-    assert "PARAMIFY_UPLOAD_API_TOKEN=\n" in text
-    assert "Already written to .env" in others  # the button stays; the line says it's done
-
-
-def test_ctrl_r_stops_before_a_run_and_opens_the_view(okta, run_tui, monkeypatch):
-    path, _ = okta
-    started = []
-    monkeypatch.setattr(api, "run", lambda *a, **k: started.append(1))
-
-    async def body(app, pilot):
-        await _settle(pilot)
-        await pilot.press("2")
-        await _settle(pilot)
-        await pilot.press("ctrl+r")
-        await _settle(pilot)
-        modal = app.screen
-        notice = _text(modal.query_one("#env-notice", Static).content)
-        await pilot.press("escape")
-        await _settle(pilot)
-        banner = _text(app.screen.query_one("#run-banner", Static).content)
-        return isinstance(modal, EnvironmentModal), notice, banner
-
-    is_modal, notice, banner = run_tui(body, path)
-    assert started == []
-    assert is_modal
-    assert "The run didn't start. OKTA_API_TOKEN needs a value first." in notice
-    assert "Didn't start: 1 variable needs a value." in banner

@@ -18,9 +18,7 @@ from textual import events, on
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical
-from textual.message import Message
 from textual.widgets import OptionList, Static
-from textual.widgets.option_list import Option
 
 from framework import api, patterns
 from framework.envgen import ValueSet
@@ -40,6 +38,7 @@ from framework.tool_setup import (
     label,
 )
 from framework.tui import palette
+from framework.tui.components.rows import TOP, Row, RowList, action
 from framework.tui.modals import ConfirmModal, FormModal, PickerModal
 from framework.tui.screens.setup import rows as R
 from framework.tui.screens.setup.add_tool import AddToolModal
@@ -49,49 +48,6 @@ from framework.tui.screens.setup.upload_settings import UploadSettings
 from framework.tui.words import agree, plural
 
 ADD, UPLOAD = "add", "upload"  # the two lines on the left that are not tools
-TOP = "\0top"  # no row has this id, so RowList.show() starts at the first one
-
-
-class RowList(OptionList):
-    """An OptionList whose space ticks, and which can be redrawn without losing the user's place."""
-
-    BINDINGS = [Binding("space", "tick", "Tick or untick", show=False)]
-
-    roomy = True
-
-    class Ticked(Message):
-        def __init__(self, row_id: str) -> None:
-            self.row_id = row_id
-            super().__init__()
-
-    def action_tick(self) -> None:
-        if (row_id := self.current) is not None:
-            self.post_message(self.Ticked(row_id))
-
-    @property
-    def current(self) -> Optional[str]:
-        return self.get_option_at_index(self.highlighted).id if self.highlighted is not None else None
-
-    def show(self, rows: List[R.Row], keep: Optional[str] = None) -> None:
-        """Draw `rows`, with the cursor on the row `keep`, or at the top without one. By default the cursor stays
-        on its row, or near it when that row is gone."""
-        index = self.highlighted if keep is None else None
-        keep, top = keep or self.current, self.scroll_offset.y if keep is None else 0
-        self.clear_options()
-        # Lines that only say something can't take the cursor. A heading after the first has a blank line
-        # above it, where the page has room.
-        self.add_options([Option(Text("\n").append_text(r.text) if r.heading and i and self.roomy else r.text,
-                                 id=f"{r.id}~{i}" if r.heading or r.id == "info" else r.id,
-                                 disabled=r.heading or r.id == "info") for i, r in enumerate(rows)])
-        usable = [i for i, r in enumerate(rows) if not r.heading and r.id != "info"]
-        if not usable:
-            return
-        at = next((i for i in usable if rows[i].id == keep), None)
-        if at is None:
-            at = min(usable, key=lambda i: abs(i - index)) if index is not None else usable[0]
-        self.highlighted = at
-        self.scroll_to(y=top, animate=False)
-        self.call_after_refresh(self.scroll_to_highlight)
 
 
 class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, Horizontal):
@@ -113,7 +69,7 @@ class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, Horizontal):
 
     def __init__(self, **kwargs) -> None:
         super().__init__(**kwargs)
-        self._rows: Dict[str, R.Row] = {}
+        self._rows: Dict[str, Row] = {}
         # ManifestEditing's selection: the fetcher whose page is open.
         self._selected: Optional[str] = None
         self._selected_key: Optional[str] = None
@@ -205,9 +161,9 @@ class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, Horizontal):
             text.append("● ", style=palette.OK if ready else palette.WARN)
             text.append(self._title(name).ljust(17))
             text.append(f" {len(view.entries) if view else 0}", style=palette.MUTED_LIGHT)
-            rows.append(R.Row(name, text))
-        rows.append(R.Row(ADD, Text("+ Add a tool", style=palette.ACCENT)))
-        rows.append(R.Row(UPLOAD, Text("  Upload settings", style=palette.MUTED_LIGHT)))
+            rows.append(Row(name, text))
+        rows.append(Row(ADD, Text("+ Add a tool", style=palette.ACCENT)))
+        rows.append(Row(UPLOAD, Text("  Upload settings", style=palette.MUTED_LIGHT)))
         if self._place not in [r.id for r in rows]:
             self._place = next((v.category for v in self.views if not v.ready), rows[0].id)
         self._tools.show(rows, keep=self._place)
@@ -234,8 +190,8 @@ class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, Horizontal):
         status: Text = Text("")
         if place == ADD:
             title = "Welcome" if not self._views else "Add a tool"
-            rows = [R.Row("info", Text("  Pick the tools you use. Each one asks only for what it needs.")),
-                    R.action(ADD, "+ Add a tool")]
+            rows = [Row("info", Text("  Pick the tools you use. Each one asks only for what it needs.")),
+                    action(ADD, "+ Add a tool")]
         elif place == UPLOAD:
             title = "Upload settings"
             source = api.value_sources(self.app.root_path, [UPLOAD_TOKEN_ENV]).get(UPLOAD_TOKEN_ENV)
@@ -341,7 +297,7 @@ class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, Horizontal):
     def _on_row_selected(self, event: OptionList.OptionSelected) -> None:
         kind, _, rest = (event.option_id or "").partition(":")
         run = {
-            "cred": lambda: self._ask_credential(rest),
+            "cred": lambda: self.ask_credential(rest),
             "target": lambda: self._ask_target(None if rest == "add" else int(rest)),
             "setting": lambda: self._ask_setting(rest),
             "fetcher": lambda: self._open_fetcher(rest),
@@ -483,7 +439,7 @@ class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, Horizontal):
                         f"Unset it to use the saved value.", severity="warning", timeout=12)
         return True
 
-    def _ask_credential(self, env: str, after: Optional[Callable[[], None]] = None) -> None:
+    def ask_credential(self, env: str, after: Optional[Callable[[], None]] = None) -> None:
         """Ask for one credential and save it. `after` runs once it is saved."""
         view = self._views.get(self._place)
         c = next((c for c in view.credentials if c.env == env), None) if view else None
@@ -727,7 +683,7 @@ class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, Horizontal):
         self.app.push_screen(
             AddToolModal([c for n, c in self._categories.items() if n not in have],
                          find=lambda: api.find_tools(root, categories=categories),
-                         ask_key=lambda after: self._ask_credential(key, after),
+                         ask_key=lambda after: self.ask_credential(key, after),
                          has_key=bool(held)), done)
 
     def search(self) -> None:
