@@ -262,3 +262,17 @@ def test_capability_view_keeps_its_rows_on_a_short_terminal(size, demo_workspace
     else:
         assert pairs >= 5
     assert [p for p in problems if "too wide" not in p] == []
+
+
+def test_the_key_hints_fit_on_one_line_at_90_columns(demo_workspace, no_network):
+    async def drive() -> str:
+        app = FetcherApp(manifest_path="manifests/demo.yaml", root_override=str(demo_workspace.root))
+        async with app.run_test(size=(90, 24)) as pilot:
+            await pilot.pause()
+            await pilot.pause()
+            footer = app.screen.query_one("#app-footer")
+            assert len(str(footer.content)) <= footer.content_size.width
+            return str(footer.content)
+
+    hints = asyncio.run(asyncio.wait_for(drive(), 60))
+    assert "i details" in hints and hints.endswith("q quit")

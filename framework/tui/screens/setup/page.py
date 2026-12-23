@@ -55,7 +55,7 @@ ADD, BROWSE, UPLOAD = "add", "browse", "upload"  # the lines on the left that ar
 
 
 class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, ToolCheck, Horizontal):
-    HINTS = [("↑↓←→", "move"), ("enter", "open"), ("space", "tick")]
+    HINTS = [("↑↓←→", "move"), ("enter", "open"), ("space", "tick"), ("i", "details")]
 
     BINDINGS = [
         Binding("left", "to_tools", "Back to the tools", show=False),
@@ -320,7 +320,7 @@ class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, ToolCheck, Ho
             "target": lambda: self._ask_target(None if rest == "add" else int(rest)),
             "setting": lambda: self._ask_setting(rest),
             "fetcher": lambda: self._open_fetcher(rest),
-            "pick": lambda: self._browse(rest),
+            "pick": lambda: self._tick(rest),
             "about": self.action_about,
             "find": lambda: self.action_add_tool(ask=True),
             BROWSE: self.action_browse,

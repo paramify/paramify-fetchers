@@ -131,12 +131,24 @@ class HintFooter(Static):
 
     def __init__(self) -> None:
         super().__init__("", id="app-footer")
+        self._hints: List[Tuple[str, str]] = []
 
     def set_hints(self, hints: List[Tuple[str, str]]) -> None:
+        self._hints = hints
+        self._draw()
+
+    def on_resize(self) -> None:
+        self._draw()
+
+    def _draw(self) -> None:
+        """The hints on one line, closer together where the terminal is narrow."""
+        used = sum(len(key) + 1 + len(desc) for key, desc in self._hints)
+        room = (self.content_size.width - used) // max(len(self._hints) - 1, 1)
+        gap = " " * (min(max(room, 2), 4) if self.content_size.width else 4)
         text = Text()
-        for i, (key, desc) in enumerate(hints):
+        for i, (key, desc) in enumerate(self._hints):
             if i:
-                text.append("    ")
+                text.append(gap)
             text.append(key, style=f"{palette.ACCENT} bold")
             text.append(" ")
             text.append(desc, style=palette.MUTED)

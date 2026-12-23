@@ -102,8 +102,8 @@ Type a tool, a name or a word from the description to filter the list. Press
 to scroll the details. Press `enter` to go to the page of the fetcher. If the
 fetcher is not ticked, `enter` also ticks it.
 
-To read about one fetcher on the page of a tool, press `i`, or press `enter` on
-a fetcher that is not ticked. The CLI equivalent is `paramify describe`.
+To read about one fetcher on the page of a tool, press `i`. The CLI equivalent
+is `paramify describe`.
 
 ### Sign in
 

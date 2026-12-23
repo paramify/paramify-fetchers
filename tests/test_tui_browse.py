@@ -88,12 +88,12 @@ def test_space_in_browse_ticks_at_once_and_leaves_no_empty_tool(path, run_tui):
     assert new == [] and place == "add" and not still
 
 
-def test_enter_on_an_unticked_fetcher_opens_its_details_and_again_adds_it(path, run_tui):
+def test_i_opens_the_details_of_a_fetcher_and_enter_there_adds_it(path, run_tui):
     async def body(app, pilot):
         page = app.screen.query_one(SetupPage)
         page.open_tool("okta")
         page._list.highlighted = page._list.get_option_index("pick:okta_authenticators")
-        await _press(app, pilot, "enter")
+        await _press(app, pilot, "i")
         assert app.screen._current() == "okta_authenticators" and _uses(path) == []
         assert "Sign in" in _about(app) and "What you get" in _about(app)
         await _press(app, pilot, "enter")
@@ -110,6 +110,24 @@ def test_enter_on_an_unticked_fetcher_opens_its_details_and_again_adds_it(path, 
         return page._fetcher
 
     assert run_tui(body, path) == "okta_authenticators"
+
+
+@pytest.mark.parametrize("how", ["enter", "space", "click"])
+def test_enter_space_or_a_click_on_an_unticked_fetcher_ticks_it(path, run_tui, how):
+    async def body(app, pilot):
+        page = app.screen.query_one(SetupPage)
+        page.open_tool("demo")
+        page._list.highlighted = page._list.get_option_index("pick:demo_hello")
+        await _settle(app, pilot)
+        if how == "click":
+            lines = [page._list.render_line(y).text for y in range(page._list.size.height)]
+            await pilot.click("#setup-rows", offset=(8, next(y for y, t in enumerate(lines) if "[ ] Hello" in t)))
+            await _settle(app, pilot)
+        else:
+            await _press(app, pilot, how)
+        return isinstance(app.screen, BrowseModal), page._list.current
+
+    assert run_tui(body, path) == (False, "fetcher:demo_hello") and _uses(path) == ["demo_hello"]
 
 
 def test_unticking_a_customized_fetcher_in_browse_asks_first(path, run_tui, categories):
