@@ -33,6 +33,7 @@ import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from framework.code_stamp import CodeStamp, unknown
 from framework.contract import ConfigField, Fetcher, InvocationResult
 
 logger = logging.getLogger("framework.issue_reports")
@@ -88,6 +89,8 @@ CLOSE_CYCLE_FIELD = "close_cycle"
 CLOSE_AFTER_RUN = "after_run"
 CLOSE_NEVER = "never"
 CLOSE_CYCLE_VALUES = (CLOSE_AFTER_RUN, CLOSE_NEVER)
+
+_NO_STAMP = unknown("the caller passed no code stamp")
 
 
 def reserved_config_schema() -> Dict[str, ConfigField]:
@@ -172,6 +175,7 @@ def build_record(
     run_id: str,
     run_dir: Path,
     assessment: Optional[Dict[str, Any]] = None,
+    code: Optional[CodeStamp] = None,
 ) -> dict:
     """One sidecar record. Mirrors envelope.build_metadata field for field, so a
     reader who knows the envelope can read this without a second reference."""
@@ -206,6 +210,7 @@ def build_record(
             record["error"] = error
         if result.error_code:
             record["error_code"] = result.error_code
+    record.update((code or _NO_STAMP).fields())
     return record
 
 
@@ -215,6 +220,7 @@ def record_outputs(
     run_id: str,
     run_dir: Path,
     assessment: Optional[Dict[str, Any]] = None,
+    code: Optional[CodeStamp] = None,
 ) -> List[dict]:
     """Append this invocation, and any reports it wrote, to the run's sidecar.
 
@@ -237,7 +243,7 @@ def record_outputs(
         if name.startswith(prefix) and Path(name).name not in RESERVED_NAMES
     ]
     added = [
-        build_record(name, result, fetcher, run_id, run_dir, assessment) for name in names
+        build_record(name, result, fetcher, run_id, run_dir, assessment, code) for name in names
     ]
     invocation = _invocation(
         result.fetcher_name,

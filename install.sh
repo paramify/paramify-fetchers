@@ -78,6 +78,8 @@ main() {
   [ -z "$extras" ] || target=".[$extras]"
   run_step "Installing dependencies with $installer" install_deps "$dir" "$target" "$installer"
   ok "Installed dependencies with $installer" "$STEP_SECS"
+  # Which code this is, for the evidence. A release from before the stamp has no script.
+  "$venv/bin/python" -I -B "$dir/framework/code_stamp.py" --write >/dev/null 2>&1 || true
 
   # The link onto PATH.
   mkdir -p "$bin_dir"
