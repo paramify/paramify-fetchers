@@ -1,7 +1,10 @@
-"""install.sh: which release the installer picks."""
+"""install.sh: which release the installer picks, and the code stamp it writes."""
 
+import json
 import os
+import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -59,3 +62,30 @@ def test_newest_release(git_env, tmp_path, tags, expected):
 def test_no_tags_or_unreachable_repo_prints_nothing(git_env, tmp_path):
     assert newest_release(make_repo(tmp_path / "repo", [])) == ""
     assert newest_release(tmp_path / "missing") == ""
+
+
+@pytest.mark.parametrize("has_script", [True, False])
+def test_an_install_stamps_the_code(git_env, tmp_path, has_script):
+    clone = make_repo(tmp_path / "clone", [])
+    run = lambda *a: subprocess.run(["git", *a], cwd=clone, check=True, capture_output=True, text=True).stdout.strip()  # noqa: E731
+    (clone / "framework").mkdir()
+    (clone / "framework" / "api.py").write_text("x")
+    if has_script:
+        shutil.copy(INSTALL.parent / "framework" / "code_stamp.py", clone / "framework")
+    run("add", "-A")
+    run("commit", "-qm", "code")
+    run("remote", "add", "origin", "https://github.com/paramify/paramify-fetchers.git")
+    run("update-ref", "refs/remotes/origin/main", "HEAD")
+    # A venv that is already there, and a uv that installs nothing, so no network.
+    for path, body in ((clone / ".venv/bin/python", f'exec "{sys.executable}" "$@"'), (tmp_path / "bin/uv", "exit 0")):
+        path.parent.mkdir(parents=True)
+        path.write_text(f"#!/bin/sh\n{body}\n")
+        path.chmod(0o755)
+    env = {**os.environ, "PARAMIFY_DIR": str(clone), "PARAMIFY_EXTRAS": "", "CI": "1",
+           "PATH": f"{tmp_path / 'bin'}{os.pathsep}{os.environ['PATH']}"}
+    out = subprocess.run(["bash", str(INSTALL)], env=env, capture_output=True, text=True, stdin=subprocess.DEVNULL)
+    assert out.returncode == 0, out.stderr
+    stamp = clone / "framework" / "_code_stamp.json"
+    assert stamp.exists() == has_script
+    if has_script:
+        assert json.loads(stamp.read_text())["code_commit"] == run("rev-parse", "HEAD")

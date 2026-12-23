@@ -12,6 +12,398 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`github_pull_request_checks` 0.4.0: change records on merged pull requests.** With `include_change_records`, each
+  merged pull request reports which `change_record_sections` it filled in (an unchanged template prompt reads as not
+  filled, and text under a subheading counts toward its section) and the work items it links, closing or not: GitHub
+  issues are looked up and read as verified, broken (no such issue) or unverified, and Linear links as unverified. A
+  pull request link, or a `#number` that is a pull request, is listed under `pull_request_references`, not as a broken
+  link. Markdown and HTML links are read by their destination, so a `#553` label on a link to another repository is
+  not read as `#553` in this one; code blocks and inline code are not read for links. The template is the repository's
+  own, or the organization's default in a public or internal `.github` repository (`pull_request_template_repository`
+  says which). `max_work_item_lookups` (2000) limits the lookups in one run, and reaching it fails the run. A lookup
+  another organization denies (for example with an IP allow list) leaves that link unverified and the run continues. A
+  pull request is traceable with a verified work item or with every section filled; the summary counts untraceable
+  merges, split by human and bot authors, merges with broken links, merges with unverified links (with
+  `unverified_work_item_links_by_reason`) and merges that reference pull requests. The description text is not kept.
+- **Admitted Kubernetes Pod security validators.** For `EVD-KUBERNETES-ADMITTED-POD-SECURITY`, the
+  configuration validator requires one versioned comparison with equal security-setting fingerprints.
+  The existing collection-health validator checks the report's exit code. See the
+  [evidence format and synthetic sample](docs/admitted_pod_security_evidence.md).
+- **`k8s_admission_policies` 0.1.0 (beta): the admission policies of each EKS cluster.** One record per cluster
+  (`EVD-K8S-ADMISSION-POLICIES`) with native ValidatingAdmissionPolicies and their bindings (v1, else v1beta1), Kyverno
+  ClusterPolicies, Policies and PolicyExceptions with each rule's type, failure action and image patterns, the Kyverno
+  CEL policies (ValidatingPolicy, ImageValidatingPolicy, their namespaced kinds and their PolicyExceptions, read only
+  when the cluster serves `policies.kyverno.io`), Gatekeeper ConstraintTemplates and every constraint with its
+  enforcement action, parameters and audit violations, and the Pod Security Admission enforce, audit and warn labels
+  of each namespace. Each policy has a best-effort `allowed_registries` list beside its raw rule; a negated CEL
+  expression and the variables it uses give no registries. Kyverno `generate` and `mutate` rules and `context` entries
+  are not copied, and string literals in CEL that uses `http.Get` or `http.Post` are replaced with `"REDACTED"`,
+  because they can hold secret values. An engine that the cluster does not serve is `installed: false` and the run succeeds; a
+  list that could not be read is `null` and the run exits 1. The violation total is `null` when a constraint was not
+  audited, and every summary count is `null` when no cluster was read because of a failure. Needs `list` only
+  (ClusterRole in the fetcher's README). Maps to KSI-CNA-DFP and KSI-SCR-MIT.
+- **Every evidence artifact records which code produced it.** The runner stamps each envelope's `metadata`, each
+  issue-report record in `_issue_reports.json`, and `_run_metadata.json` with `code_commit`, the newest commit of
+  the code that is on github.com/paramify/paramify-fetchers (never a local-only commit); `code_local_commits`, how
+  many local commits on top touch `fetchers/`, `comparators/` or `framework/`; `code_dirty`, whether those folders
+  held uncommitted changes or files not in git; and `code_tag`, only on an exact release. The Paramify artifact note gains
+  `code=<commit>[+N][-dirty]`. `install.sh` and `paramify update` work the stamp out from git and store it in
+  `framework/_code_stamp.json`, which git ignores; a container or a pipeline can pass it in `PARAMIFY_CODE_STAMP`.
+  The runner never calls git. It checks a fingerprint of those folders instead: when the code has changed since it
+  was stamped (a manual `git pull`, a local commit, an edited fetcher), or another clone's `paramify` ran it,
+  `code_commit` is `unknown` and `code_dirty` is `true`. With no stamp every field is `unknown`. Either way the run prints why and goes on. After the update that
+  brings this in, run `paramify update` once more to write the first stamp.
+- **Container images carry the code stamp.** `deploy/Dockerfile` and `deploy/Dockerfile.wolfi` take a
+  `PARAMIFY_CODE_STAMP` build argument and keep it in the image, and `deploy/docker-compose.yml` passes it from the
+  shell. Build with `PARAMIFY_CODE_STAMP="$(python3 -I framework/code_stamp.py)" docker compose -f
+  deploy/docker-compose.yml build`; the host needs `python3`, not the virtualenv. `paramify update` prints that
+  command when it says to rebuild the image. An image built without it uses the stamp that `install.sh` or
+  `paramify update` stored in the clone. If there is none, or the code has changed since, the image still works: the
+  build prints a warning, and each run says the stamp is unknown.
+- **`qualys_was_findings_csv` 0.1.0: Qualys WAS findings in the layout of the Detections list download.** For an
+  assessment that already has an intake preset for the CSV people download from Qualys by hand: 11 lines, the header on
+  line 12, and the same 50 columns. It reads the same findings as `qualys_was_findings`, with the same settings and
+  checks. The search does not return a finding's group, so the fetcher reads one finding for each QID to fill `Group`
+  and `Group Title`. A group that cannot be read fails the run, and a run that needs more of these calls than its
+  timeout allows stops before the first one. Dates are in UTC. `Fixed Date` is filled for fixed findings only, and a
+  fixed finding with no date fails the run. 20 columns stay empty and are listed in the README. `Criticality` is empty
+  for severity 4 and `Is Found` for `PROTECTED`, with a warning in the log. Finding names are written exactly as Qualys
+  gives them, with no guard against spreadsheet formulas.
+- `qualys_was_findings` now reads through the new `fetchers/qualys/_shared/qualys_was.py`. Its requests and its report
+  are unchanged.
+- **42 community validators on 18 Azure, Checkov and Istio evidence sets.** Each one fails when a field it reads is null
+  or absent. The checks that count "every X" also fail when nothing is in scope, except the scale-set Trusted Launch
+  and Policy exemptions checks. The PIM and Entra role-assignable group checks also pass when there is nothing to
+  count. The sets that had no validator before are Bastion (`EVD-AZURE-BASTION-CONFIGURATION`), resource PIM
+  (`EVD-AZURE-PIM-ACTIVATIONS`), Azure Firewall (`EVD-AZURE-FIREWALL-CONFIGURATION`), MySQL (`EVD-AZURE-MYSQL-CONFIG`),
+  managed disks (`EVD-AZURE-DISK-ENC`), VM hardening (`EVD-AZURE-VM-HARDENING`), Checkov Terraform
+  (`EVD-CHECKOV-TERRAFORM`) and Istio encryption coverage (`EVD-ISTIO-ENCRYPTION-COVERAGE`: STRICT namespace defaults
+  and workload policies, no unapproved workload outside the mesh or weakened port, gateways on TLS 1.3 that redirect
+  HTTP). These eight sets now also list `collection_succeeded`. The other validators add checks that the existing
+  validators on AKS, Defender for Cloud vulnerabilities and plans, Entra (dormant users, authentication methods,
+  groups, legacy authentication), Key Vault rotation, Policy exemptions and Sentinel analytics rules do not make. On
+  Entra groups, a new integrity check fails when the members of a hidden-membership group could not be read.
+- **`gitlab_access_tickets` 0.1.0: access tickets and their approvals.** One record per issue in the project that has
+  a configured access label (`EVD-GITLAB-ACCESS-TICKETS`): its state, author, assignees, dates, who closed it, labels
+  and label events, `confidential`, `kinds` (the access labels it has), linked issues and closing merge requests.
+  With `approval_label` set, the fetcher replays the add and remove events of that label in order. The approval is
+  the add that was in place at the close, so a removed label takes the approval back. Each ticket records when, by
+  whom, `approved_before_close` and `self_approved` (the author added the label). A ticket that has the label but no
+  add event has an unknown approval (`approval_event_missing`). The summary counts `closed_without_approval`,
+  `approved_after_close` and `self_approved`, with `median_days_to_close`. GitLab's `labels` filter needs every
+  label it names, so the fetcher makes one list call for each label and keeps each issue once. A configured label
+  that does not exist in the project or its groups is a `LabelNotFound` failure. Only the configured description
+  sections are kept; comment text is not. A per-issue list that could not be read is null and the run exits 1. Needs
+  `read_api` and the Reporter role. Maps to KSI-IAM-ELP, KSI-IAM-JIT, KSI-IAM-AAM and KSI-IAM-APM.
+- **`gitlab_incidents` 0.1.0: incidents, their reviews and corrective actions.** One record per issue of type
+  incident, or with a configured incident label (`EVD-GITLAB-INCIDENTS`): severity (from a label prefix, else the
+  incident's severity field), dates, labels with the date each was added, linked issues, the linked post-incident
+  review (`review_label`) and corrective actions (`action_label`) with their due dates, and the sections Root cause,
+  Timeline, Impact and Corrective actions of the description. A task list in a section is content, and its lines
+  stay in the text. The summary counts incidents by severity, `closed_without_review`, `missing_sections` and
+  `open_corrective_actions_past_due`. A configured incident label that does not exist is a `LabelNotFound` failure.
+  Incident timeline events are GraphQL-only and are not read. Needs `read_api` and the Reporter role. Maps to
+  KSI-INR-RIR, KSI-INR-AAR and KSI-INR-RPI.
+- Both read issues through the new `fetchers/gitlab/_shared/`. `gitlab_merge_request_summary` now imports its
+  description-section parser and its rate-limited GET from there, and lists them under `Shared code:`. Its evidence
+  changes only for a code block in a description (see Fixed).
+- **`gitlab_project_settings` 0.1.0: the settings that control how a change reaches a GitLab project's default branch
+  and environments.** One record per project (`EVD-GITLAB-PROJECT-SETTINGS`) with the merge checks (pipeline must
+  succeed, discussions resolved, merge method, squash option), each protected branch with who can push, merge and
+  unprotect, the approval settings and approval rules with approver user names, group paths and branches, the merge
+  request approval setting with its group locks, each protected environment with its deployers and approvals, and
+  the name and flags of each CI/CD variable. Variable values and descriptions are never kept. Summary counts, no
+  verdicts. GitLab answers 403 or 404 both for a Premium feature on the Free tier and for a token without the role,
+  so the fetcher reads `not_available_on_tier` only when the project's own answer shows that the tier lacks the
+  feature and the token is a Maintainer; any other refusal fails the run. Approval rules that GitLab returns on a
+  tier without approvals also read `not_available_on_tier` and are not counted, because that tier does not enforce
+  them. All calls share one 480-second deadline. Needs a `read_api` token with the Maintainer role. Maps to
+  KSI-CMT-VTD, KSI-CMT-LMC, KSI-IAM-JIT, KSI-PIY-RSD, KSI-IAM-SNU and KSI-SVC-ASM.
+- **`aws_cloudhsm_clusters` 0.1.0 (beta): CloudHSM clusters, their HSMs and their backups.** One record per CloudHSM
+  cluster in the region (`EVD-AWS-CLOUDHSM-CLUSTERS`) with its state, mode (FIPS or NON_FIPS), VPC, subnet mapping,
+  security group, network type, backup policy and retention, source backup, and each HSM with its Availability Zone,
+  subnet and ENI. Each cluster also has its backup count, its `READY` backup count and its 10 newest backups. The
+  summary counts clusters, HSMs and clusters with `ACTIVE` HSMs in 2 or more Availability Zones. An HSM that is not
+  `ACTIVE` stays in `hsms`, but its zone does not count. `cluster_id` is kept as AWS returns it, so a validator can
+  join it to `cloud_hsm_cluster_id` in `aws_kms_key_rotation`. The cluster certificates and the PRECO password are not
+  kept. A region where AWS does not offer CloudHSM (by AWS's published region list, read only when the standard, FIPS
+  or dual-stack endpoint cannot be reached) records `service_status: unsupported` and succeeds. A region with no
+  clusters succeeds with an empty result. A list whose call failed reads null and the run exits 1. Needs
+  `cloudhsm:DescribeClusters` and `cloudhsm:DescribeBackups` (optional `ssm:GetParametersByPath`).
+  `aws_discovery_beta` now lists CloudHSM clusters too. Supports profile/region targets. Maps to KSI-SVC-ASM.
+- **`aws_direct_connect_vpn` 0.1.0 (beta): Direct Connect and site-to-site VPN in one region.** One file per region
+  (`EVD-AWS-DX-VPN`) with each Direct Connect connection and LAG and its MACsec encryption mode, port encryption
+  status and key states, each virtual interface with its type, VLAN, gateways and BGP peer state, each Direct Connect
+  gateway with its associations, and each VPN connection with its routes, per-tunnel IKE and phase 1 and 2 settings,
+  logging and tunnel status, plus customer gateways and a count of each. The pre-shared key, the customer gateway
+  configuration and the BGP authentication key are left out by the CLI query and again by the jq step. A failed call
+  reads null and the run exits 1; none configured is an empty list. A Direct Connect endpoint that cannot be reached
+  is `unsupported`, not a failure, only when the public SSM region list confirms that the region does not offer
+  Direct Connect; otherwise it is a failure. Cloud WAN gateway associations and VPN concentrator attachments are
+  recorded. Maps to KSI-CNA-MAT, KSI-CNA-RNT and KSI-SVC-SIN.
+
+### Changed
+
+- **`azure_key_vault_key_rotation` 0.8.0: keys and secrets of vaults that refuse ARM come from the data plane.**
+  When a vault's network rules (a private endpoint with public network access disabled) make ARM answer `ForbiddenByConnection` to
+  `keys.list()` or `secrets.list()`, the fetcher lists that vault's keys with `KeyClient.list_properties_of_keys()`
+  and its secrets with `SecretClient.list_properties_of_secrets()` instead: names, dates and expiry, never a secret's
+  value. Run it from inside the vault's network for this to work; if the data plane can't list them either, the run
+  fails and the counts read unknown, not 0. Keys listed this way have `key_type` and `key_size` null. Each vault
+  gains `management_plane_status`, `keys_source` and `secrets_source`, and the summary gains
+  `management_plane_forbidden_by_connection_vaults`. `management_plane_status` reads `failed` when ARM's list failed
+  for any other reason, a vault firewall included; those runs still fail. An `id:` exclusion for one key or secret
+  matches whichever plane listed it. Adds the `azure-keyvault-secrets` dependency.
+- **`aws_alb_waf_coverage` 0.2.0 confirms each ALB's Web ACL from both sides.** For each attached Web ACL it also
+  calls `list-resources-for-web-acl`, so each ALB's new `ListedByWebAcl` says whether its Web ACL lists it back, and
+  each Web ACL gains `LoadBalancers`, the ALBs it lists. New summary fields count the ALBs and internet-facing ALBs
+  confirmed both ways, and `all_internet_facing_albs_confirmed_both_ways` is true when every internet-facing ALB is
+  (`null` when the region has no internet-facing ALB, so an empty or wrong region does not pass).
+  The fetcher needs `wafv2:ListResourcesForWebACL` (`AWSWAFReadOnlyAccess` has it). Without it, those fields read
+  `null` and the run fails (exit 1); so do the one-sided counts `albs_not_listed_by_their_web_acl` and
+  `web_acl_listings_not_matched` when any ALB is unread from either side. The existing fields do not change.
+
+### Fixed
+
+- **`okta_least_privilege` 0.3.1 writes the same evidence on every run.** The admins found in the System Log (admin
+  actions, strict admin activity and resource creators) were added in set order. Python seeds string hashing
+  differently in each process, so that order changed from run to run on the same tenant, and so did the event type in
+  `detection_method` for a user seen for two. They are now added sorted by user id, then event type.
+- **`keycloak_users_and_roles` 0.1.1: resolve inactivity for newly created accounts.** An enabled account
+  created within the configured window cannot have been inactive for the full window. A successful read
+  of a realm with no enabled accounts reports zero inactive accounts. Older accounts still require
+  sufficient sign-in history, and unknown creation times stay unknown.
+- **39 bash fetchers no longer need `/dev/fd`, so they collect all their evidence on a runner without it, such as AWS
+  Lambda.** They read lists through process substitution (`done < <(cmd)` or `jq --slurpfile x <(cmd)`), which needs
+  `/dev/fd`. Without `/dev/fd`, the redirect failed with `/dev/fd/63: No such file or directory`. The loop then ran 0
+  times, the fetcher recorded no failure, and the run exited 0 with evidence that was not complete. For example,
+  `aws_cloudtrail_configuration` read no trails and reported `no_trails_logging`. The fetchers now write each list to a
+  temp file and read the loop from that file. Where `/dev/fd` exists, the evidence is unchanged. A test now fails when a
+  fetcher shell script uses process substitution. The new versions: `aws_access_analyzer_findings` 0.3.1,
+  `aws_alb_waf_coverage` 0.1.1, `aws_apigateway_tls_enforcement` 0.2.1, `aws_backup_validation` 0.3.1,
+  `aws_cloudformation_drift` 0.2.1, `aws_cloudfront_distribution_security` 0.2.1, `aws_cloudtrail_configuration` 0.2.1,
+  `aws_cloudwatch_detections` 0.1.1, `aws_codebuild_pipeline_config` 0.2.2, `aws_codecommit_repositories` 0.1.1,
+  `aws_dlm_lifecycle_policies` 0.2.1, `aws_ec2_instance_inventory` 0.2.1, `aws_efs_high_availability` 0.2.1,
+  `aws_eks_addon_currency` 0.1.1, `aws_eks_cluster_version_support` 0.1.1, `aws_eks_high_availability` 0.1.1,
+  `aws_eks_least_privilege` 0.2.1, `aws_eks_node_ami_currency` 0.1.1, `aws_guard_duty` 0.2.1, `aws_guard_duty_findings`
+  0.2.1, `aws_iam_role_detail` 0.1.1, `aws_iam_users_groups` 0.3.1, `aws_load_balancer_encryption_status` 0.4.2,
+  `aws_load_balancer_high_availability` 0.2.1, `aws_opensearch_encryption_status` 0.2.2, `aws_organizations_scp` 0.3.1,
+  `aws_rds_pending_maintenance` 0.1.1, `aws_redshift_encryption_status` 0.2.1, `aws_route53_dnssec` 0.1.1,
+  `aws_route53_high_availability` 0.2.1, `aws_s3_public_access_block` 0.1.1, `aws_transit_gateway_routes` 0.2.1,
+  `k8s_eks_microservice_segmentation` 0.1.2, `k8s_eks_pod_inventory` 0.1.2, `k8s_kubectl_security` 0.2.1,
+  `knowbe4_developer_specific_training` 0.1.1, `knowbe4_high_risk_training` 0.1.1, `knowbe4_module_based_summary` 0.1.1
+  and `knowbe4_security_awareness_training` 0.1.1.
+- **`gitlab_merge_request_summary`: a heading or a rule in a code block no longer ends a description section.** The
+  section parser did not know code blocks. A shell comment such as `# restart the worker` between ```` ``` ```` or
+  `~~~` fences read as a heading, so the section ended there and the text after the code block was lost, with
+  `truncated: false`. A `---` line in a code block did the same. Now the parser ignores headings and rules between
+  fences, and keeps the code block as written in the text. A heading in a code block also no longer starts a section.
+  `gitlab_access_tickets` and `gitlab_incidents` use the same parser.
+
+## [0.11.0-beta] - 2026-12-22
+### Breaking
+
+- **`kubernetes_workload_resilience` 0.2.0 needs `list` on `persistentvolumeclaims`, and shows where workloads keep
+  data.** Add `list` on `persistentvolumeclaims` to the fetcher's ClusterRole before you upgrade (see
+  `fetchers/kubernetes/README.md`). Without it, the claim fields are `null` and the run fails as `not_authorized`, but
+  the other evidence is still written. Each workload lists its `volumes` by type, its `volume_claim_templates`
+  (StatefulSets), and where each one is mounted and whether the mount is read-only. `results.persistent_volume_claims`
+  lists each claim's storage class, size, access modes, bound volume, phase, the workloads that name it, the pods that
+  mount it and the pod that owns it. Secrets and ConfigMaps appear by name only, and an unfamiliar volume type is listed
+  as `unknown`. Seven new summary fields name the workloads that keep data, including
+  `workloads_with_inline_csi_volumes`, and the claims that nothing uses. The existing fields do not change.
+- **`gitlab_ci_cd_pipeline_config` 0.2.0 hides the variable values of `.gitlab-ci.yml` by default.** The new
+  `redact_ci_variables` setting (`GITLAB_CI_REDACT_VARIABLES`) defaults to `true`. `content_raw` is now `null`, with
+  `content_raw_status: withheld_by_setting`, and in `content_parsed` each variable value and each variable option is
+  `[value not shown]`. This covers the top-level `variables:` and `services:`, and the `variables:` of each job,
+  hidden job, `default:`, `workflow:`, rule and service. Any other string or number in `content_parsed` that equals a
+  hidden value is hidden too, which catches values that a YAML anchor copies, and the URLs under `include:` lose their
+  user name, password and query. The names and the `analysis` do not change. `metadata.ci_variables_redacted` says
+  whether the values were hidden. Migration: a validator that reads `content_raw`, or a variable value in
+  `content_parsed`, gets `null` or `[value not shown]`. To keep the file as written, set
+  `GITLAB_CI_REDACT_VARIABLES=false`.
+
+### Added
+
+- **`gitlab_build_provenance` 0.1.0 (beta): how a GitLab project builds and releases software.** One file per project
+  (`EVD-GITLAB-BUILD-PROVENANCE`) for a look-back window (`days_back`, default 30). It records the pipelines (up to
+  `max_pipelines`, default 100) with ref, sha, source, status and user, and their jobs with stage, status,
+  `allow_failure` and the security report types that a job uploads or that its name holds. It records the
+  deployments (up to `max_deployments`) with environment, job, pipeline and approvals, the container image tags and
+  packages created in the window, and the cosign tags and GitLab attestations for each image digest.
+  Child pipelines come from a second list call with `source=parent_pipeline` and share `max_pipelines`.
+  `attestations_available` is `true` when the GitLab attestations API answers (Ultimate 18.5 and later, behind a
+  feature flag), and `null` when every call answers 404. The `container_tags_` counts are `null` when
+  `max_tag_details` left tags unread, and a tag with no creation time (a multi-arch image index) is counted in
+  `container_tags_date_unknown`. GitLab does not record which pipeline pushed an image tag, so the only link is a tag
+  named after a commit sha. The base image digest is not recorded, because the fetcher does not download artifacts.
+  Counts only, no verdicts. A call that fails makes its field null and the run exits 1. Needs `read_api` and the
+  Reporter role. Maps to KSI-CMT-VTD, KSI-SCR-MIT, KSI-CMT-LMC, KSI-SVC-VRI, KSI-SVC-EIS, KSI-CMT-RMV and KSI-CNA-EIS.
+- **`aws_cloudwatch_detections` 0.1.0 (beta): the detections on the CloudTrail log groups, and where their alerts go.**
+  For each CloudWatch Logs log group that a CloudTrail trail delivers to (`EVD-AWS-CLOUDWATCH-DETECTIONS`), the
+  metric filters with their patterns and metrics, the metric and composite alarms on those metrics with their state,
+  threshold and actions (`AlarmActions`, `OKActions`, `InsufficientDataActions`), and the anomaly detectors on the
+  log group with their status and evaluation frequency. Filters with no alarm are listed in
+  `metric_filters_without_alarm`. A trail with no CloudWatch Logs log group is recorded, not failed. The
+  `extra_log_groups` setting (`CLOUDWATCH_DETECTIONS_EXTRA_LOG_GROUPS`) adds more log groups, each given as an ARN.
+  Each log group, its alarms and its anomaly detectors are read in the log group's own region, so one file per
+  profile covers the account. A log group is identified by region, account and name, so an organization trail's
+  log group never hides a local group with the same name. A list whose call failed reads null and the run exits 1.
+  When a log group is in another account, the counts and lists of filters, alarms and detectors read null, not 0.
+  Maps to KSI-IAM-SUS.
+- **`tenable_vuln_export` 0.2.0 (beta): Tenable VM findings from the Vuln Export API as a vulnerability assessment
+  report.** Writes one CSV row for each open or reopened finding last found in the past `last_found_days` days
+  (`TENABLE_EXPORT_LAST_FOUND_DAYS`, default 365). It needs `TENABLE_ACCESS_KEY` and `TENABLE_SECRET_KEY` for a user
+  with the Basic [16] role and Can View on the assets; a key with less access exports fewer assets without an error.
+  `api_base_url` defaults to `https://fedcloud.tenable.com`; for the commercial platform set
+  `https://cloud.tenable.com`. An export with no findings fails the run unless `allow_empty` is set.
+- **`aws_ssm_compliance_summary` 0.2.0 lists the non-compliant items.** The new `results.non_compliant_items` has each
+  failed patch, association or other compliance check, with its resource, compliance type, ID, title, severity and
+  details. The fetcher needs `ssm:ListComplianceItems` (`AmazonSSMReadOnlyAccess` has it). Without it, the list reads
+  `[]`, the other evidence is still written, and the run fails (exit 1).
+
+- **`aws_workspaces` 0.1.0 (beta): Amazon WorkSpaces directories, IP access control groups and WorkSpaces.** One
+  file per region (`EVD-AWS-WORKSPACES`). Each directory has its subnets, the VPCs of those subnets, its security
+  group, DNS addresses, IP groups, the device types that may connect, the creation defaults (default OU, internet
+  access, custom security group, maintenance mode), the self-service permissions, SAML and certificate-based
+  authentication, and the client properties. Each IP group has its rules, and each WorkSpace has its directory, user,
+  state, bundle, subnet, volume encryption, running mode and protocols. The security group, subnet and VPC IDs let a
+  validator join `aws_security_groups` and `aws_route53_resolver_dns_security`. The WorkSpaces API does not return
+  the clipboard, file transfer and printing settings of WorkSpaces Personal (they are in Group Policy), so
+  `DataTransferSettings.Source` reads `not-available-through-api` and the values are null; a WorkSpaces Pools
+  directory gives its clipboard and printing settings. A region that does not offer WorkSpaces reads
+  `region_status: unsupported` and succeeds. A denied or failed call makes its list null and the run exits 1. The
+  registration code is not collected. Maps to KSI-CNA-RNT, KSI-IAM-ELP, KSI-IAM-JIT, KSI-INR-RIR, KSI-SVC-ASM and
+  KSI-SVC-SIN. `aws_discovery_beta` now lists WorkSpaces directories (`workspaces_directory`) per region, so
+  discovery covers the `workspaces` service this fetcher reads.
+- **`aws_route53_dnssec` 0.1.0 (beta): DNSSEC signing of public Route 53 hosted zones.** One record per public hosted
+  zone (`EVD-ROUTE53-DNSSEC`) with its signing status (`serve_signature`) and each key-signing key's status, signing
+  and digest algorithms, key tag, DS record and KMS key ARN. The public key is not kept. Private zones are counted
+  but not read. The summary counts the public zones, the zones that sign and the zones that do not. Whether the parent
+  zone publishes the DS record is not read, because Route 53 cannot show it for an external registrar. A zone whose
+  DNSSEC call failed reads null and the run exits 1; a failed zone list makes `results` null. Route 53 is global, so
+  the file is per profile; in GovCloud, set the region to `us-gov-west-1`. Maps to KSI-SVC-SIN.
+- **`k8s_kubectl_security` 0.2.0 reads the security settings of the whole pod.** The new `podSecurity` field holds, for
+  each cluster, every pod's `securityContext`, `hostNetwork`, `hostPID`, `hostIPC` and `automountServiceAccountToken`.
+  It lists containers, init containers and ephemeral containers with their own `securityContext`. Each one has an
+  `effective` `runAsNonRoot`, `runAsUser` and `seccompProfile`: the container's value, else the pod's value, else
+  `null`. A value that nobody set stays `null`, because the image can then run as root. `pods` is `null` for a cluster
+  whose pods the fetcher could not read, and `podSecurity` is `null` when the cluster list was not read. The fetcher
+  reads the same pod list as before, so it needs no new permission, and the existing fields do not change. An empty
+  or unreadable pod list is now a failure (exit 1); before, that cluster was left out without an error. The
+  instructions are now in the standard form.
+- **`aws_alb_waf_coverage`** (`EVD-AWS-ALB-WAF-COVERAGE`) — whether each Application Load Balancer in the region has a
+  WAFv2 Web ACL attached (`get-web-acl-for-resource`), and for each attached Web ACL its default action, rules
+  (managed rule groups, rule group references, rate limits, actions and overrides), the rules each group reference
+  excludes or overrides (`ExcludedRules`, `RuleActionOverrides`), the Firewall Manager rule groups that run before and
+  after them, and CloudWatch metrics settings (`get-web-acl`). The summary counts ALBs, internet-facing ALBs, and ALBs with and without a Web ACL, including
+  internet-facing ALBs without one. An ALB whose Web ACL could not be read reads null, not unprotected, and the run
+  exits 1. An account with no ALBs succeeds with empty lists. Supports profile/region targets. Maps to KSI-CNA-RVP.
+- **`aws_inspector_findings_coverage`** (`EVD-AWS-INSPECTOR-FINDINGS-COVERAGE`) — Inspector scan coverage
+  (`list-coverage`) and ACTIVE findings (`list-findings`) for EC2 instances and ECR images as evidence, with the
+  account ID and resource ID kept on every coverage record, every finding and every vulnerable package. `packages`
+  has one row per vulnerable package on each affected resource, so OS packages (`packageManager: OS`) are tied to
+  their instance or image. Keeps every account Inspector returns, so a delegated administrator run covers member
+  accounts; `account_ids` narrows it. It reads each account's Inspector, EC2 and ECR scanning status
+  (`batch-get-account-status`), and a count that includes a resource type not `ENABLED` in every account reads null,
+  so an account where Inspector is off does not look clean. Without `account_ids`, every member of the delegated
+  administrator's organization is checked (`list-members`, which needs `inspector2:ListMembers`), including members
+  with no coverage or findings; a member that is not associated counts as not scanning. The summary counts coverage
+  by type, resources not actively scanned, findings by severity and resource type, and findings on resources missing
+  from coverage. A failed read leaves that list
+  and its counts null and exits 1. Unlike `aws_inspector_findings_report`, which writes a vulnerability-assessment
+  CSV, this writes an evidence set. Maps to KSI-SCR-MON.
+- **`servicenow_change_attachments` 0.1.0 (`EVD-SERVICENOW-CHANGE-ATTACHMENTS`): the files attached to change
+  records.** Lists the attachments from the Paramify ITSM change attachments endpoint
+  (`SERVICENOW_CHANGE_ATTACHMENTS_API_URL`), following `hasMore`/`nextSince`, then streams each file from
+  `<api_url>/<attachmentId>/content`. Each attachment records its SHA-256 hash and byte count as received, whether
+  that matches the record's `sizeBytes`, and whether its text (Word `.docx` or UTF-8) is readable. The text itself is
+  written only with `include_text` (off by default; 100,000 characters per file, 2,000,000 in all). A file over
+  `max_attachment_bytes` (default 100 MiB) is recorded as `skipped_too_large` and not read. A failed content call is
+  recorded on its attachment and the run exits 1 with `partial_failure`, or with the shared code when every call
+  failed the same way (`not_authorized` for all 403s, `bad_config` when no record has an `attachmentId`); an HTTP 401
+  fails the run with no evidence. The ServiceNow category now requires `defusedxml`.
+- **`aws_client_vpn_endpoints` 0.1.0: Client VPN associations, authorization rules and routes.** One record per
+  Client VPN endpoint in the region (`EVD-AWS-CLIENT-VPN`) with its split-tunnel setting, client CIDR, authentication
+  options and connection logging, the VPC and subnets it is associated with, the authorization rules that grant
+  groups (or every group) a destination CIDR, and the routes it pushes. `aws_client_vpn_tls`
+  (`EVD-AWS-CLIENT-VPN-TLS`) already reads these endpoints' TLS and authentication configuration from the same call;
+  this fetcher adds the network associations, authorization rules and pushed routes. Active client sessions are not
+  read. A list whose call failed reads null and the run exits 1. An account with no endpoints succeeds with an empty
+  result. Supports profile/region targets. Maps to KSI-CNA-ULN and KSI-SVC-SIN.
+- **Three new validators on `EVD-WIZ-ATTACK-SURFACE`, the first on any Wiz evidence set**, and the set now also
+  lists the shared `collection_succeeded` for its completeness check.
+  `wiz_attack_surface_no_findings_past_remediation_window` (configuration) requires
+  `analysis.open_past_window_by_severity` to hold no non-zero count, so no open Attack Surface Management finding
+  has outlived the remediation window for its severity. The windows are the fetcher's own `WIZ_SLA_*_DAYS` settings
+  and are written into the evidence as `remediation_windows_days`, so the threshold sits beside the verdict instead
+  of inside the regex. `wiz_attack_surface_remediation_tracking_present` (integrity) is its mandatory partner: a
+  violation count of zero cannot tell "nothing is overdue" from "the key is gone".
+  `wiz_attack_surface_finding_ages_readable` (integrity) is the second partner, asserting
+  `analysis.open_findings_without_age` is 0 so the ageing claim covers every open finding rather than only the
+  dateable ones. The set-level case file proves each partner is what catches its own drift.
+  A tenant with no exposed weaknesses passes all four, which is the right reading for a findings-style collector.
+  Nothing reads `payload.status`: `partial_or_empty` is written for any empty result, and the cases where an empty
+  result would be *suspect* — a missing `read:attack_surface` scope, an ASM root field absent from the tenant
+  schema, a null connection — are all recorded as api_failures by `wiz_client.graphql`, so they exit non-zero and
+  `collection_succeeded` already catches them. 26 behaviour cases across four files.
+- **`crowdstrike_hosts` 0.2.0 and `crowdstrike_host_inventory` 0.2.0 take a `host_filter`.** Any Falcon Query
+  Language (FQL) expression, to collect only the hosts that match, for example by platform, host type, hostname,
+  domain, tag or last seen time. The evidence records it as `filter`. Unset still collects every host. See
+  `fetchers/crowdstrike/README.md` for examples.
+- **`aws_shield_dos_protection` 0.3.0 records the Shield Advanced attack history.** The new
+  `results.attack_history` lists the attacks that started in a look-back window, each with its `attack_id`,
+  `resource_arn`, `start_time`, `end_time` (`null` while the attack continues) and `attack_vectors`, and counts them in
+  `attack_count` and `ongoing_attack_count`. The window is set with `attack_lookback_days`
+  (`SHIELD_ATTACK_LOOKBACK_DAYS`, 1 to 3650, default 365, read in base 10). `attack_history.status` is `ok`, `not_subscribed` (Shield
+  Advanced is not active, which is not a failure), `not_read` (the subscription state could not be read) or `failed`;
+  `attacks` and the counts are `null` unless it is `ok`. An answer that cannot be read also gives `failed`, and the run fails. Existing fields are unchanged. The fetcher now needs
+  `shield:ListAttacks`. Without it, `attack_history` is `failed`, the other evidence is still written, and the run
+  fails (exit 1).
+- **`sentinelone_sites`: SentinelOne sites and their groups.** Reads `/web/api/v2.1/sites` and `/web/api/v2.1/groups`
+  and writes each site with its license, data retention settings and groups, to the evidence set `EVD-S1-SITE`. The
+  summary counts the groups that inherit their site's policy and the ones that override it. Both endpoints return a
+  registration token, which can enroll an agent; it is never written. A failed or short read exits non-zero and
+  leaves every summary field null.
+- **`paramify run --only <entry>` runs selected manifest entries.** Repeatable. Names are entry keys
+  (`knowbe4_security_awareness_training`, or `wiz_stig_compliance_report#1` for a second entry of the same fetcher).
+  A bare fetcher name selects every entry of that fetcher. Comparator `depends_on` inputs already listed in the
+  manifest are pulled in; a missing dep fails before a run directory is created. The request is recorded as `only` in
+  `_run_metadata.json` and on `run_start`. Secrets, config, targets, and paramify settings still come from the
+  manifest — no mini-manifest needed for iteration.
+- **`aws_rds_tls_configuration` 0.3.0 reports IAM database authentication for each RDS instance and cluster.** Each
+  instance gains `iam_database_authentication_enabled` and `db_cluster_identifier`, and the new `results.clusters` lists
+  each DB cluster with its own setting. The value is `null`, not `false`, when AWS returns none, because not every engine
+  supports IAM database authentication. The summary gains `total_clusters` and the number of instances and clusters that
+  have it enabled. The fetcher needs one more permission, `rds:DescribeDBClusters`. Without it, `clusters` and its counts
+  are `null`, the rest of the evidence is still written, and the run fails. Existing fields do not change.
+- **`aws_access_analyzer_findings` 0.3.0 reads unused-access analyzers.** For each analyzer of type
+  `ACCOUNT_UNUSED_ACCESS` or `ORGANIZATION_UNUSED_ACCESS`, the evidence now has the configured unused-access age, the
+  exclusion rules, and the active findings for unused roles, access keys, passwords and permissions, with a count for
+  each finding type. The new `unused_access.analyzer_status` is `not_configured` when the account and region have no
+  unused-access analyzer, which is different from an analyzer with no findings. Each analyzer also gains `access_type`
+  and `findings_status`. Before, the fetcher called `list-findings` on every analyzer. That operation supports
+  external-access analyzers only, so an unused-access or internal-access analyzer could make the run a partial failure
+  and still show `findings: []`. The fetcher now lists internal-access analyzers and unknown types without reading
+  their findings. It needs one more permission, `access-analyzer:GetAnalyzer`, and only when an unused-access analyzer
+  exists. Existing fields do not change.
+- **`aws_ec2_instance_inventory` 0.2.0 reports the AMI, boot mode, TPM support and metadata options of each
+  instance.** Each instance gains `ImageId`, `ImageStatus`, `ImageName`, `ImageOwnerId`, `ImageOwnerAlias`, `BootMode`,
+  `CurrentInstanceBootMode`, `TpmSupport` and `MetadataOptions` (with `HttpTokens`). The new `results.images` has one
+  record for each distinct AMI, with its name, owner, creation date, deprecation time, public flag and state, so a
+  validator can compare each instance with a list of approved AMIs. `ImageStatus` is `not_found` for an AMI that AWS no
+  longer returns and `read_failed` when the call failed. The fetcher needs one more permission, `ec2:DescribeImages`.
+  Without it, the instances are still written and the run fails. Existing fields do not change.
+- **`aws_kms_key_rotation` 0.3.0 shows where each key's material is held and whether a scheduled deletion can be
+  cancelled.** Each key gains `origin`, `key_manager` and `deletion_status` (`not_scheduled` or
+  `scheduled_can_be_cancelled`). Where they apply, it also has `custom_key_store_id`, `cloud_hsm_cluster_id`,
+  `deletion_date`, `pending_deletion_window_in_days`, `expiration_model` and `valid_to`. These fields come from the
+  `describe-key` call that the fetcher already made, and all are `null` when that call fails. The new
+  `results.custom_key_stores` lists each custom key store with its type, CloudHSM cluster, connection state and
+  connection error code, without the trust anchor certificate or the external proxy settings. The evidence also gains
+  `metadata.partial_failure` and `metadata.api_failures`. Existing fields and counts are unchanged. The fetcher now needs
+  `kms:DescribeCustomKeyStores`. Without it, `custom_key_stores` is `null`, the other evidence is still written, and the
+  run fails (exit 1).
 - **`qualys_was_findings`: Qualys WAS findings for a vulnerability assessment.** Reads every Web Application
   Scanning finding the API user can see with the Search Findings API (open statuses and `VULNERABILITY` by default)
   and writes one JSON in that API's own `ServiceResponse` shape, sorted by finding id. The total must match the count
@@ -36,9 +428,162 @@ schemas and the `paramify` CLI — not the internal code.
   declares the category's `cert_package_uri` optional for itself, since only the VER reports read it.
 - **`collection_succeeded` now covers `EVD-PARAMIFY-TAGGED-VALIDATOR-RESULTS`**, so a failed run of
   `paramify_validator_results` fails its evidence set. Its regex, statement and rules are unchanged.
+- **`sentinelone_policies`: what the SentinelOne policies enforce.** Reads the protection policy and the automatic
+  agent upgrade policies of every account, site and group, and the agents in each group, to the evidence set
+  `EVD-S1-POLICY`. The summary counts the groups that block and quarantine threats, have the Static and Behavioral AI
+  engines and tamper protection on, and record file changes; the agents that only detect; and the agents with no
+  automatic upgrade. Any failed or short read exits non-zero and leaves every summary field null.
+- **`aws_vpc_network_segmentation` 0.3.0 records the routes and the gateways.** There are four new resource types:
+  `RouteTables`, `InternetGateways`, `NatGateways` and `SubnetRouteTables`. Each route has the type and ID of its target,
+  and `TargetEndpointType` separates a firewall endpoint from an S3 gateway endpoint. `SubnetRouteTables` names the route
+  table that each subnet uses, and whether that is its own (`explicit`) or the main one of its VPC (`main`), and whether
+  it has an active route to an internet gateway. A target in a field that the fetcher does not know has the type `other`,
+  and `TargetField` names that field. `Items` is null when a call failed. If the evidence cannot be written, the run
+  fails. The existing entries do not change.
+  The fetcher now also needs `ec2:DescribeRouteTables`, `ec2:DescribeInternetGateways` and `ec2:DescribeNatGateways`;
+  without them, the run fails and keeps the other evidence.
+- **`gitlab_merge_request_summary` 0.2.0 records the change record of each merge request.** New fields: the issues it
+  closes and the issues it only mentions, the date and user of each label, the date of each approval and its source, and
+  the configured sections of the description (change classification, security impact analysis, emergency change and its
+  justification). `change_records` lists the merged merge requests that lack each part, with two lists for emergency
+  changes: no approval after the merge, and no approval at all. The fetcher keeps no description text unless you set a
+  heading. This adds 2 to 4 calls for each merge request, and `collect_change_records: false`
+  turns them off. A failed read gives `null`, an entry in `metadata.api_failures` and exit 1, and the other evidence is
+  still written. All calls now wait for `Retry-After` on a 429.
+- **`gitlab_project_summary` 0.2.0 records which build inputs are pinned.** The new `pinned_inputs` has the image, tag
+  and digest of each image in a FROM line, `COPY --from` or `RUN --mount=...,from=`, the dependency lock files by
+  ecosystem with the manifests that have none beside them, and for each Terraform directory its `required_version`,
+  `required_providers` and whether `.terraform.lock.hcl` exists. A reference to a build stage is not counted as an
+  image. `resolved_from_arg_default` marks an image that comes from an ARG default, which `--build-arg` can replace. Only
+  a full `sha256`, `sha384` or `sha512` digest pins an image. `Dockerfile-dev` and `Dockerfile_prod` are read too, and
+  files in `vendor` are ignored like `node_modules`. A 429 answer on the file list now waits and tries again. No other file content is kept. The fetcher reads at most 200 files (`max_content_files`; `0` turns this off) of
+  at most 512 KiB, and records when a limit was reached. A failed read gives `null`, an entry in `metadata.api_failures`
+  and exit 1, and the other evidence is still written. Existing fields are unchanged.
+- **`gitlab_ci_cd_pipeline_config` 0.2.0 records the merged configuration, so jobs from `include:` are visible.** The new
+  `merged_config` comes from the project CI lint API: validity and errors, each included file with its source, each
+  job with its stage, `when`, `allow_failure`, environment, image and rules, and `ref_sent`, the branch sent to the
+  lint call. It keeps variable names but no values, and no scripts or merged YAML. A `read_api` token with the Reporter
+  role is sufficient. If the lint call is refused, or GitLab could not read an include (a project the token cannot
+  read, or a remote file that answered with an error or timed out), `merged_config.read_status` is `failed`, the
+  reason is in `metadata.api_failures` and the run exits 1 with the other evidence complete; `collect_merged_config: false`
+  turns the call off. See **Breaking** for the new `redact_ci_variables` setting, which is on by default.
 
 ### Changed
 
+- **A pipeline upload no longer refuses an evidence set that has validators.** The batch is created and takes the entry's `approval`. The default is `SUBMISSION`, so the batch approves on submit and the pipeline runs. `SUBMISSION_WITH_PASSING_VALIDATORS` still holds the batch until its validators pass. The plan warns about the validators: they can FAIL on a large pipeline file, and when they hold the batch, the plan says the pipeline runs only if they pass. `paramify validate` still refuses a registry validator aimed at a pipeline set.
+- **`servicenow_cases` 0.3.0 asks the cases endpoint for at most 100 cases (`limit=100`), and fails when 100 or more
+  come back.** It makes one request and does not page, so a list of 100 may be cut off. The run then exits 1 with
+  `partial_failure` and writes no evidence file. Set `last_run` (`SERVICENOW_CASES_LAST_RUN`) to a more recent time to
+  return fewer cases. If the endpoint pages with `limit` and `offset`, use a `servicenow_scripted_rest` target named
+  `cases` with `page_size` and `records_path` instead. A response that holds no list fails with `bad_config`.
+
+- **`aws_client_vpn_endpoints` 0.2.0 summarizes the destinations each endpoint opens, and maps to KSI-CNA-RNT.**
+  The endpoints move from `results` to `results.client_vpn_endpoints`, next to a new `results.summary`: endpoints and
+  split-tunnel endpoints, authorization rules and routes, rules and routes to any destination (`0.0.0.0/0` or `::/0`),
+  rules that authorize every group, endpoints with no authorization rules, and endpoints with a list that could not be
+  read. A count over an unread list is null, not 0; rules and routes count in every status. This replaces the
+  separate `aws_client_vpn_destination_cidr_segmentation` fetcher proposed in #691, which made the same calls.
+- **`aws_transit_gateway_routes` 0.2.0 records which route table each attachment is on.** Each gateway now lists its
+  attachments (`describe-transit-gateway-attachments`): the account and resource behind each (the VPC ID for a VPC
+  attachment), its Name tag and its associated route table. Each route table now has its Name tag and the attachments
+  associated with it (`get-transit-gateway-route-table-associations`). The summary adds `total_attachments`,
+  `unassociated_attachments` (available attachments with no route table) and `total_associations`. A failed read
+  leaves that list and its count null and fails the run. Existing fields are unchanged.
+- **`aws_network_firewall_rules` 0.3.0 records the rules, their actions and the overrides, and reads AWS-managed rule
+  groups.** AWS answers `describe-rule-group` for some AWS-managed rule groups and rejects it for others with
+  `InvalidRequestException`. For a rejected group, the fetcher now reads `describe-rule-group-metadata` (it needs
+  `network-firewall:DescribeRuleGroupMetadata`). Before, such a group failed the run. Each rule group that a policy uses now has its rules: stateless rules, 5-tuple rules, domain lists or Suricata
+  rules, with the rule order and the rule variables. `StatefulRuleActionCounts` gives the number of rules for each
+  action. `OverrideAction` shows `DROP_TO_ALERT`, which makes the drop rules of a group only send alerts.
+  `StatelessRuleGroupReferences` and `StatefulRuleGroupReferences` list every group in the policy, with its priority and
+  whether the fetcher could read it. `Managed` is `true` for an AWS-managed group and `false` for a group in an account.
+  `RulesCollected` says how much of the rules is in the evidence: `all`, `truncated` (more than 200,000 characters of
+  Suricata text; pass rules are kept first, and `SuricataRulesOmitted` counts the rest), `counts-only` (an AWS-managed
+  group that AWS answered: the counts but not the rules), `metadata-only` (an AWS-managed group that AWS rejected: no
+  rules, and the counts are `null`) or `not-exposed`. For a group that AWS returns with no rules
+  source (`not-exposed`), `StatefulRuleCount` and `StatelessRuleCount` are now `null` (not known) instead of `0`.
+  `FirewallEndpoints` gives the endpoint ID, subnet and status in each Availability Zone, which ties a `vpce-` route to a
+  named firewall. For a firewall attached to a transit gateway, `FirewallEndpoints` is `null`, `FirewallEndpointsReason`
+  is `transit-gateway-attachment`, and `TransitGatewayId` and `TransitGatewayAttachment` give the gateway and the
+  attachment status.
+- **`gitlab_merge_request_summary` 0.2.0 no longer reads a failed call as "none".** Before, a failed approvals,
+  discussions or changes call was silent and read as no approvals, no discussions or no changed files. Now each failed
+  call is recorded in `metadata.api_failures` and the run fails (exit 1), with the other evidence written. When the
+  approvals call fails, that merge request's `approvals` fields, `has_approvals` and `approved_before_merge` are
+  `null`, and it counts in neither `approval_rate` nor `compliance_rate`. When every approvals call fails, both rates
+  are `null`. The discussions are now read page by page, so `discussions.count` is no longer capped at 20. A 403 or 404
+  on `approval_state`, which GitLab Free refuses, is not a failure.
+- **`gitlab_ci_cd_pipeline_config` 0.2.0 can fail where 0.1.0 passed.** It now reads the merged configuration by
+  default. If `.gitlab-ci.yml` includes a file or component from another private project that the token cannot read,
+  the run now exits 1 as `partial_failure`, because the merged view is incomplete. Fix: give the token access to the
+  included project (for example, use a group access token), or set `collect_merged_config: false`
+  (`GITLAB_CI_COLLECT_MERGED_CONFIG=false`).
+- **`aws_iam_users_groups` 0.3.0 keeps the policies set on the user itself and each group's inline policies.** Each user gains `AttachedPolicies` (the
+  name and ARN of each managed policy attached to the user), `InlinePolicies` (`PolicyName` and the full
+  `PolicyDocument`), `HasPermissionsBoundary`, and `PermissionsBoundary` (the `PolicyArn` of the boundary, or `null`).
+  A privilege that reaches a user without a group or a role is now in the evidence. `[]` and `false` mean the user has
+  none. If the read fails, all four fields are `null`. Each group gains `InlinePolicies`, with the same shape and the
+  same meaning of `[]` and `null`. The data comes from the `get-account-authorization-details` call that the fetcher
+  already made, so it needs no new permission. The other fields do not change.
+- **`aws_iam_roles` 0.3.0 keeps each role's inline policies and permissions boundary.** Each role gains `InlinePolicies`, a list of
+  `PolicyName` and the full `PolicyDocument`, so a permission that a role has only through an inline policy is now in
+  the evidence. Each role also gains `HasPermissionsBoundary` and `PermissionsBoundary` (the `PolicyArn` of the
+  boundary, or `null`). `[]` and `false` mean the role has none. If the read fails, all three fields are `null`. The
+  data comes from the `get-account-authorization-details` call that the fetcher already made, so it needs no new
+  permission. The other fields do not change.
+- **`aws_secrets_manager_rotation` 0.3.0 adds each secret's resource policy, owning service and primary region.**
+  `resource_policy` is the full policy as JSON, so a validator can see a wildcard principal or a different account.
+  `has_resource_policy` is `true`, `false` when the secret has no policy, and `null` when the policy can't be read. An
+  unread policy fails the run, and `metadata.partial_failure` and `metadata.api_failures` name the call. The fetcher
+  makes one `get-resource-policy` call for each secret, so its timeout is now 1800 seconds. It needs
+  `secretsmanager:GetResourcePolicy`, which `SecurityAudit` and `ReadOnlyAccess` have. It never reads a secret value.
+  Secrets scheduled for deletion stay out, as before. Existing fields are unchanged.
+- **`aws_backup_validation` 0.3.0 adds backup plans, restore tests and job history.** `backup_plans` shows each rule's
+  schedule, target vault, retention, copies and continuous backup flag, and the resources and tag conditions each plan
+  selects. `restore_testing_plans` shows each plan's schedule, recovery point selection, resource types and validation
+  windows. `restore_jobs` shows each restore's status, validation status, duration in seconds and the restore testing
+  plan that started it. `unsuccessful_backup_jobs` shows failed, aborted, expired and partial jobs with their status
+  message. The new `lookback_days` setting (`BACKUP_JOB_LOOKBACK_DAYS`, default 30, 1 to 365) sets the job window, and
+  `metadata` records it. AWS Backup lists backup jobs of the last 30 days only, so a larger value applies to restore
+  jobs alone. A section that can't be read is `null` and fails the run; `metadata.partial_failure` and
+  `metadata.api_failures` name the call. Existing fields are unchanged. **The fetcher needs new permissions:**
+  `ReadOnlyAccess` has them, but `SecurityAudit` lacks `backup:ListRestoreJobs`, `backup:ListRestoreTestingPlans`,
+  `backup:GetRestoreTestingPlan` and `backup:ListRestoreTestingSelections`. `restore_testing_status` is `read`,
+  `not_available` or `read_failed`, and `restore_testing_error` keeps the AWS error text. AWS doesn't offer restore
+  testing in GovCloud, so there an error from `list-restore-testing-plans`, access denied included, reads as
+  `not_available` and doesn't fail the run. Throttling, bad credentials, network errors and temporary AWS faults still do. Restore jobs are
+  a separate feature and stay a required read in every partition.
+- **`aws_load_balancer_encryption_status` 0.3.0 reports the TLS listener's policy.** `ssl_policy` is the port-443 HTTPS or TLS listener's policy, or the first HTTPS or TLS listener's when 443 is absent. It was the first listener in API order, so an HTTP listener listed first read `none` on a load balancer that also terminates TLS. `encrypted` is unchanged. Each detail appends `listeners`, `all_tls_policies`, and `plaintext_listeners_not_redirecting` after `ssl_policy`. Those three are null when the listener call failed. `plaintext_listeners_not_redirecting` lists the ports of HTTP, TCP, UDP, TCP_UDP and TCP_QUIC listeners that do not redirect to HTTPS. A TCP_QUIC listener's TCP half is pass-through TCP, like a TCP listener. QUIC listeners are not listed, because QUIC has TLS 1.3 built in.
+- **`aws_load_balancer_encryption_status` 0.4.0 shows each listener's certificate and default actions.** Each entry in `listeners` appends `certificate_arn` (the listener's default certificate, null when it has none) and `default_actions` (the types of the default actions, in the order they run, for example `["redirect"]` or `["authenticate-oidc", "forward"]`). `describe-listeners` returns only the default certificate, so other certificates on the listener are not shown. The fetcher makes no new API call. The evidence set instructions now list every field and the summary fields in the standard form.
+- **`aws_eks_least_privilege` 0.2.0 records the IAM roles that workloads get.** Each cluster record now also has
+  `oidcIssuer`, `oidcProviderExists`, `irsaRoles` and `podIdentityRoles`. `irsaRoles` lists each IAM role whose trust
+  policy allows the cluster's OIDC provider (IAM roles for service accounts, IRSA), with the service accounts in its
+  `sub` conditions as written, flags for a wildcard and for a missing `sub` or `aud` condition, and the ARNs and names
+  of its policies, never the policy documents. Only `StringEquals`, `StringEqualsIgnoreCase` and `StringLike` (also
+  with `ForAnyValue:`, `ForAllValues:` or `IfExists`) restrict a service account; a `StringNotLike`, `Null` or `Bool`
+  condition on `sub` counts as no condition, and `*` and `?` are wildcards only under `StringLike`.
+  `podIdentityRoles` gives each pod-identity association its role, its `targetRoleArn` when the association reaches a
+  role in another account, and the policy names of the role when it is in this account. The summary adds
+  `clusters_without_oidc_provider`, `irsa_roles`, `irsa_roles_with_wildcard_service_account`,
+  `irsa_roles_without_sub_condition`, `pod_identity_roles` and `pod_identity_target_roles`. These fields show which
+  service accounts may assume each role, not which pods run as them. The fields that were there before are unchanged.
+  The fetcher now needs `eks:DescribePodIdentityAssociation`, `iam:ListOpenIDConnectProviders`, `iam:ListRoles`,
+  `iam:ListAttachedRolePolicies` and `iam:ListRolePolicies`. Without one of them, or when a trust policy cannot be
+  read, the fields that come from it are `null`, the other evidence is still written, and the run fails (exit 1).
+- **`aws_eks_least_privilege`: `summary.clusters.pod_identities` is `null` when the pod-identity associations of a
+  cluster could not be read.** It read `0`, which looked like "no associations". The run already failed in that case.
+- **`openscap_benchmark_results` 0.2.0 reads the result files from GitLab CI job artifacts.** Set
+  `OPENSCAP_GITLAB_URL`, `OPENSCAP_GITLAB_PROJECT`, `OPENSCAP_GITLAB_JOB` and the new optional `openscap` category
+  secret `OPENSCAP_GITLAB_TOKEN` (a `read_api` token with the Reporter role), and optionally `OPENSCAP_GITLAB_REF`
+  (default: the project's default branch). The fetcher finds the newest successful run of the job on the ref in the
+  project's jobs list (up to 1,000 jobs), so a scan job that runs on a schedule is found after later pipelines, and
+  downloads that run's artifacts archive. It reads the same XCCDF and ARF files from it. `summary.results_source` is then
+  `gitlab_job_artifacts`, and `metadata.gitlab_job` holds the project, job and ref, and the job ID, pipeline ID, commit
+  and finish time of the run it read. A project that is not found, no successful run of the job, and expired artifacts
+  each fail the run with `bad_config` and a message that names the cause; an unreachable host is `target_unreachable`.
+  A URL with a user name or password is refused. The container and directory sources and every existing field are
+  unchanged. Set only one of the three sources. For every source, a gzipped result file that decompresses past 256 MiB
+  now fails as unreadable, instead of being decompressed in full.
 - **`okta_passwordless_authentication` 0.3.0 reads active users' factors with a small worker pool.** Up to
   `factor_read_workers` reads run at once (default 4, 1 to 16; `OKTA_FACTOR_READ_WORKERS` when run directly), so a
   large tenant can finish inside the factor read budget. The reads share one rate limiter. A 429 still gets one retry
@@ -67,16 +612,67 @@ schemas and the `paramify` CLI — not the internal code.
   and `unknown`. With `AZURE_TARGET_SUBSCRIPTION_ONLY=true` the evidence gains `results.read_scope`. A value other
   than `true` or `false`, or `true` without `AZURE_SUBSCRIPTION_ID`, now reads nothing and writes evidence with code
   `bad_config` (exit 1 as before), as on the other `run_subscription` fetchers. The credential is the az CLI login
-  that holds the target subscription, then the default chain. `.env` is read from the working directory and the repo
-  root. Each version moves because the fetcher's own files changed how it collects, and by a patch because no verdict
-  changed.
+  that holds the target subscription, then the default chain. `.env` is the nearest one at or above the script, else
+  the working directory's. Each version moves because the fetcher's own files changed how it collects, and by a
+  patch because no verdict changed.
 
 ### Fixed
 
-- **`okta_least_privilege` 0.3.1 writes the same evidence on every run.** The admins found in the System Log (admin
-  actions, strict admin activity and resource creators) were added in set order. Python seeds string hashing
-  differently in each process, so that order changed from run to run on the same tenant, and so did the event type in
-  `detection_method` for a user seen for two. They are now added sorted by user id, then event type.
+- **Channel routing reads a team-owned channel's name.** A channel whose owner is a team (`type: team`, `name: …`) and has no username used to look ownerless, so a stack with one channel per team refused every upload. The owner is now the team's name, and `paramify upload --owner` / `manifest set-owner` can pick it.
+- **`aws_securityhub_fsbp_findings` 0.1.1 exits 0 after a good run.** It called a log function that it did not define,
+  so every successful run ended with exit 127 and was reported as failed. The evidence is unchanged.
+
+- **`aws_load_balancer_encryption_status` 0.4.1 fails the run when `describe-listeners` answers without a list of
+  listeners.** The AWS CLI can exit 0 and print `null`. The load balancer was then unread, but the run succeeded. Such
+  an answer, or any other that isn't a list of listeners, is now a recorded failure, the same as a non-zero exit, and
+  so is a `describe-load-balancers` answer without a list of load balancers. An unread load balancer was also counted
+  as not encrypted. Its `encrypted` and `ssl_policy` are now `null` (they were `false` and `""`), like its `listeners`,
+  `all_tls_policies` and `plaintext_listeners_not_redirecting`. `alb_encrypted` and `nlb_encrypted`, in `summary` and
+  in `results.load_balancers`, are `null` when any load balancer of that type is unread, and `formatted_summary`
+  reads, for example, `ALB: unknown/4 (1 unread), NLB: 0/3`. A fully read run writes the same evidence as before.
+- **`aws_eks_least_privilege`: `summary.clusters.logging_enabled` counts a cluster that logs any type.** It read only
+  the first `clusterLogging` entry. EKS returns the enabled and the disabled log types as separate entries in no fixed
+  order, so a cluster that logs `api` and `audit` could count as not logging.
+- **`wiz_attack_surface_findings` 0.1.1 no longer reports an undateable finding as one inside its remediation
+  window.** `slim()` reads `firstSeenAt` or `createdAt`; with neither available `age_days` was `None`, and
+  `summarize()` compared `(age_days or 0) > window`, so a finding nobody could date never counted as past its
+  window and `open_past_window_by_severity` stayed empty. The `PUBLISHED` fallback selection — the one used when the
+  tenant schema check cannot read the `AttackSurfaceFinding` type — requested neither field, so on that path *every*
+  finding was undateable and the summary read clean no matter how old the findings were. The fallback now requests
+  both fields, undateable open findings are excluded from the window comparison explicitly rather than by
+  coincidence, and they are counted in the new `analysis.open_findings_without_age`. Findings that *could* be dated
+  are still reported as overdue, so the fix flags the gap without discarding the measurement.
+- **EKS pod inventory 0.1.1, kubectl security 0.1.1, and EKS microservice segmentation 0.1.1** report why a cluster
+  failed. The report names the cluster, the failed step, and the error text from the AWS CLI or `kubectl`, with a
+  classified code. Before, the fetchers discarded that text and reported only "Failed to update kubeconfig" or "No
+  clusters were successfully processed". A `kubectl` 401 adds the IAM identity that needs an EKS access entry. Each
+  run writes its kubeconfig to a temporary file, not `~/.kube/config`, so the operator's current `kubectl` context
+  does not change. When `$HOME` is not writable (a read-only root filesystem), the run moves `HOME` to that temporary
+  directory, because the AWS CLI creates `~/.aws` on every call. `~/.aws/config` and `~/.aws/credentials` stay in use.
+  The kubectl security reducer had a jq syntax error since the first release, so every cluster failed and no summary
+  was made. The fetcher now reads `kubectl get pods -o json` and counts every container of every pod, sidecars
+  included. The summary adds the counts of every cluster and names each container as
+  `cluster/namespace/pod/container`. Each `results` entry keeps its own cluster's counts in `leastPrivilegeSummary`,
+  and `podSecurityContexts` lists each container with its own and its pod's `securityContext`. A `runAsNonRoot` set on
+  the pod counts for each container that does not set its own. A failed cluster no longer removes the clusters that
+  worked from the evidence. `metadata.region` now comes from `AWS_REGION` too, which the IRSA webhook sets; before, it
+  was empty in an EKS pod. When `aws eks get-token` fails, the report says that the credentials failed
+  (`auth_failed`), not that the endpoint is unreachable. The fetchers no longer need `timeout` or the `get nodes`
+  permission to check the connection.
+- **The `aws` and `k8s` categories pass `AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE` and `AWS_STS_REGIONAL_ENDPOINTS`
+  through.** EKS Pod Identity did not work without the token file, because the Pod Identity agent rejects a request
+  without it. The `k8s` README has a new section for IRSA and Pod Identity, and a troubleshooting table.
+- **`aws_iam_identity_center` 0.2.0 no longer calls `aws sso-admin list-identity-providers`.** The AWS CLI has no such command, and the SSO Admin API has no call that lists an instance's identity source. On every account with an Identity Center instance, the call failed and made the run a partial failure. The call and the `results.identity_center.identity_providers` field, which was always empty, are removed. The instances from `list-instances` still carry each instance's status and identity store ID. No permissions change. The permission sets are now read: each ARN was sent to `describe-permission-set` with its JSON quotes, so AWS rejected every one, `permission_sets` was always empty, and the run was a partial failure. The evidence set's instructions now list every command the fetcher runs.
+- **`aws_cloudtrail_configuration` 0.2.0 reads the event selectors of each trail, and `read_write_type` is now correct.**
+  The fetcher took `read_write_type` from the `get-trail` response, which never holds event selectors, so the value was
+  always `All`. It now comes from `get-event-selectors` and covers the management events that the trail records: `All`,
+  `ReadOnly`, `WriteOnly`, `None` when no selector includes management events, or `Unknown` when the selectors could not
+  be read. Basic and advanced selectors both count. Selectors add up, so one `ReadOnly` and one `WriteOnly` selector give
+  `All`. **A validator that expects `All` can now fail for a trail that never recorded all management events.** New in the
+  evidence: `results.trail_event_selectors`, one record per trail, with the basic and advanced selectors as AWS returns
+  them, the excluded management event sources and the data event resource types; and `metadata.partial_failure` and
+  `metadata.api_failures`. Other fields are unchanged. The fetcher now needs `cloudtrail:GetEventSelectors`. Without it,
+  the selector fields are `null`, the other evidence is still written, and the run fails (exit 1).
 - **Okta passwordless authentication 0.5.0, non-user accounts 0.3.0, just-in-time authorization 0.3.0, least privilege
   0.3.0 and automated account management 0.3.0 fail the run on an unexpected error instead of reading "none".** About 30
   `except Exception` handlers in `okta_iam_core` printed the error and carried on. Since failed requests are recorded
@@ -278,6 +874,13 @@ schemas and the `paramify` CLI — not the internal code.
   read are `null`. A ThreatInsight answer that isn't a JSON object counts as one. A 403 still fails the run, and a
   feature Okta says isn't enabled is still absent. The failure lint baseline drops the two ThreatInsight and Behavior
   Detection handlers.
+- **The Azure and Azure DevOps runners find `.env` and read `LOG_LEVEL` as `fetcher_run` does.** `azure_rest` and
+  `devops_rest` read the `.env` in the working directory and at the repo root, after logging had started, so a
+  `LOG_LEVEL` set in `.env` didn't apply, and an unknown `LOG_LEVEL` stopped the run with a traceback before it wrote
+  evidence. They now load the nearest `.env` at or above the fetcher's script before logging starts, and the working
+  directory's only when there is none there. The search goes on above the repo root, so a git worktree inside a
+  checkout that has no `.env` of its own reads the checkout's. An unknown `LOG_LEVEL` falls back to INFO. Evidence is
+  unchanged.
 - **The 31 Azure fetchers on `azure_rest.run_subscription` check the subscription id in strict mode.** With
   `AZURE_TARGET_SUBSCRIPTION_ONLY=true`, an `AZURE_SUBSCRIPTION_ID` that isn't a GUID (a display name, a path) now
   fails the run as `bad_config` before anything is read, with one failure, `config AZURE_SUBSCRIPTION_ID`, in the
@@ -7557,7 +8160,8 @@ change before 1.0 (see [`docs/versioning.md`](https://github.com/paramify/parami
 - TUI restyled — border titles, status pills, denser controls, and hatched empty
   states.
 
-[Unreleased]: https://github.com/paramify/paramify-fetchers/compare/v0.10.0-beta...HEAD
+[Unreleased]: https://github.com/paramify/paramify-fetchers/compare/v0.11.0-beta...HEAD
+[0.11.0-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.10.0-beta...v0.11.0-beta
 [0.10.0-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.9.0-beta...v0.10.0-beta
 [0.9.0-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.8.0-beta...v0.9.0-beta
 [0.8.0-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.7.0-beta...v0.8.0-beta

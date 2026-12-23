@@ -1,6 +1,6 @@
 name: aws_ec2_instance_inventory
-version: 0.1.0
-description: Lists EC2 instances with their state, type, platform, and network configuration as an inventory of compute resources in the target region.
+version: 0.2.1
+description: Lists EC2 instances in the target region with their state, type, platform, network, boot and metadata service configuration, and the AMI that each one was launched from.
 category: aws
 
 supports_targets: true
@@ -37,9 +37,11 @@ evidence_set:
   instructions: |
     Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/ec2_instance_inventory/fetcher.sh
 
-    Access: AmazonEC2ReadOnlyAccess or equivalent read-only permissions on the target account.
+    Access: ec2:DescribeInstances and ec2:DescribeImages. The AWS managed policies AmazonEC2ReadOnlyAccess, SecurityAudit and ReadOnlyAccess include both. sts:GetCallerIdentity needs no permission. Without ec2:DescribeImages, the AMI details are null, ImageStatus is read_failed and the run fails.
 
     Commands Executed:
-    - aws ec2 describe-instances — all EC2 instances with state, instance type, platform, subnet, VPC, IP addresses, and tags
+    - aws sts get-caller-identity — record the account that the evidence comes from
+    - aws ec2 describe-instances — all EC2 instances with state, instance type, platform, subnet, VPC, IP addresses, tags, AMI ID, boot mode, TPM support and metadata options
+    - aws ec2 describe-images — name, owner, creation date, deprecation time, public flag and state of each AMI in use, deprecated and disabled AMIs included (per 100 AMIs)
 
-    Output: aws_ec2_instance_inventory_<profile>-<region>.json — each EC2 instance with its state, type, platform, and network configuration, plus totals for running and stopped instances.
+    Output: aws_ec2_instance_inventory_<profile>_<region>.json — each EC2 instance with its state, type, platform, network, boot and metadata service configuration, one record in images for each distinct AMI, and totals for running and stopped instances. Compare ImageId, ImageName or ImageOwnerId with an approved list. ImageStatus is found, not_found or read_failed. For not_found, AWS answered but did not return the AMI: it was deregistered, it is no longer shared with the account, or the Allowed AMIs setting hides it. For read_failed, the call failed. In both cases the AMI details are null. images is null when the instances could not be listed. DeprecationTime is null when the AMI has none. ImageOwnerAlias is null when the owner is not Amazon, AWS Backup or AWS Marketplace. TpmSupport is v2.0 when the instance is configured for NitroTPM, and null when it is not. BootMode is the boot mode that the AMI specifies, and null when it specifies none. CurrentInstanceBootMode is the boot mode in use. MetadataOptions.HttpTokens is required when the instance accepts IMDSv2 only.

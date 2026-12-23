@@ -1,5 +1,5 @@
 name: aws_s3_public_access_block
-version: 0.1.0
+version: 0.1.1
 status: beta
 description: Reports account-level S3 Block Public Access and, for every bucket, its own block settings and whether its policy makes it public, against an approved allowlist.
 category: aws

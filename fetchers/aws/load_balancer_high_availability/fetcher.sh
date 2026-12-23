@@ -29,9 +29,6 @@ _FETCHER_TMP_JSON="$(mktemp -t aws_load_balancer_high_availability.XXXXXX.json)"
 _FAILURE_LOG="$(mktemp -t aws_load_balancer_high_availability_fail.XXXXXX)"
 trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG"' EXIT
 
-log_info() { printf '%s INFO aws_load_balancer_high_availability %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-log_error() { printf '%s ERROR aws_load_balancer_high_availability %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-
 CALLER_IDENTITY=$(aws sts get-caller-identity --output json 2>/dev/null)
 if [ $? -ne 0 ]; then
     echo "aws sts get-caller-identity failed" >> "$_FAILURE_LOG"
@@ -59,9 +56,11 @@ else
     # per load balancer.
     _LB_JSON="$(mktemp -t aws_load_balancer_high_availability_lbs.XXXXXX.json)"
     _PER_LB_JSON="$(mktemp -t aws_load_balancer_high_availability_per_lb.XXXXXX.json)"
-    trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_LB_JSON" "$_PER_LB_JSON"' EXIT
+    _LB_ARNS="$(mktemp -t aws_load_balancer_high_availability_lb_arns.XXXXXX)"
+    trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_LB_JSON" "$_PER_LB_JSON" "$_LB_ARNS"' EXIT
     printf '%s' "$load_balancers" > "$_LB_JSON"
 
+    jq -r '.[]?.LoadBalancerArn' "$_LB_JSON" > "$_LB_ARNS"
     while read -r lb_arn; do
         target_groups=$(aws elbv2 describe-target-groups --load-balancer-arn "$lb_arn" --query 'TargetGroups[*]' --output json 2>/dev/null)
         if [ $? -ne 0 ] || [ -z "$target_groups" ]; then
@@ -76,7 +75,7 @@ else
         fi
 
         printf '%s\n%s\n' "$target_groups" "$lb_attributes" >> "$_PER_LB_JSON"
-    done < <(jq -r '.[]?.LoadBalancerArn' "$_LB_JSON")
+    done < "$_LB_ARNS"
 
     # "AvailabilityZones" is a string, kept exactly as the old per-LB
     # `jq -r '.AvailabilityZones[]' | tr '\n' ' '` produced it: each AZ object

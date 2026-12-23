@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Decide how much of CI a change needs. Run by the `changes` job in ci.yml.
+"""Decide how much of CI a change needs. Run by the changes, sdk and tui jobs in ci.yml.
 
 Most pull requests add or fix a fetcher: files under fetchers/, their tests and
 their docs. Running two textual versions and both SDK jobs over those re-tests
@@ -13,7 +13,7 @@ every other pull request. So a change gets one of two scopes:
 
 The Pythons the `test` job runs do not depend on the scope: every pull request
 gets the oldest and the deployed Python, each in shards, and a push gets all
-five. The `changes` job in ci.yml builds those rows from the event.
+five. ci.yml writes those rows out for each event.
 
 The list is an ALLOWLIST. A path nobody thought about lands in `full`, so the
 planner can only ever be wrong in the direction of running too much. That is
