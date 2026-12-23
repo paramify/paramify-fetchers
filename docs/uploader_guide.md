@@ -16,7 +16,7 @@ can create API keys. In the TUI, the **Paramify** tab shows what each fetcher in
 manifest has in Paramify, the same table as
 [`paramify status`](cli_guide.md#check-the-setup-in-paramify). From there, `s`
 syncs the scripts, `v` syncs the validators and `u` uploads the newest run. The
-**Pipelines** tab sends scan reports
+**Scan reports** view of the same tab sends scan reports
 ([TUI walkthrough](https://support.paramify.com/hc/en-us/articles/55867428958355-Setup-Fetchers)).
 
 ---

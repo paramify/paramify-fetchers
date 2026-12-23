@@ -106,6 +106,18 @@ paramify describe <category>_<short_name>
 ```
 </details>
 
+### Say what the fetcher applies to
+
+If the category has a discovery fetcher (AWS does), add `applies_to` with the
+resource types that your fetcher reads, for example `applies_to: [rds_instance]`.
+The TUI and `paramify applies` use it to select the fetchers that an account
+needs. Leave it out when the fetcher reads the account itself. See
+[which fetchers apply](discovery.md#which-fetchers-apply).
+
+For a new category, add `known_as` to `fetchers/_categories/<category>.yaml`: the
+names that people use for the tool in Paramify. `paramify tools` uses these names
+to find the tool in a workspace.
+
 ### One evidence set for each target
 
 Usually all the targets of a fetcher send their evidence to the one evidence

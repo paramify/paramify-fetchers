@@ -2118,3 +2118,23 @@ def test_scripts_sync_refuses_a_missing_default_manifest(tmp_path, monkeypatch):
     result = runner.invoke(app, ["scripts", "sync", "--dry-run", "--json"])
     assert result.exit_code == 1
     assert "--all" in json.loads(result.output)["errors"][0]
+
+
+def test_doctor_without_a_manifest_names_categories_not_packages(monkeypatch):
+    """Without a manifest nobody knows which packages matter, so they are one line, not dozens."""
+    groups = [{"category": c, "packages": [{"name": f"{c}-sdk", "status": "missing", "ok": False}],
+               "missing": [f"{c}-sdk"], "conflicts": [], "ok": False} for c in ("azure", "gcp")]
+    real = api.doctor
+    monkeypatch.setattr(api, "doctor", lambda *a, **k: {**real(*a, **k), "packages": groups})
+    plain = runner.invoke(app, ["doctor"]).output
+    assert "Packages are missing for azure, gcp." in plain and "azure-sdk" not in plain
+    named = runner.invoke(app, ["doctor", "examples/demo.yaml"]).output
+    assert "azure-sdk" in named
+
+
+def test_validators_sync_can_pair_existing(monkeypatch):
+    seen = []
+    monkeypatch.setattr(api, "sync_validators", lambda *a, **k: seen.append(k["pair_existing"]) or {"ok": True})
+    for args in ([], ["--pair-existing"]):
+        assert runner.invoke(app, ["validators", "sync", "--json", *args]).exit_code == 0
+    assert seen == [False, True]

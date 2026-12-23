@@ -213,7 +213,7 @@ The manifest is runnable. Next: [run it, then upload](cli_guide.md#collect-then-
 
 By default an entry tracks every Paramify-made validator for its evidence set
 and none of the community-made ones. To change that, open the TUI's
-**Validators** tab (key `4`), pick a fetcher, and tick or untick validators
+**Validators** view of the **Results** tab (keys `3`, then `]`), pick a fetcher, and tick or untick validators
 with `space`. `enter` shows a validator's regex and rules. The tab writes the
 exact list to the entry:
 
@@ -222,7 +222,7 @@ exact list to the entry:
     validators: [collection_succeeded, fedramp_feed_fresh, fedramp_vendor_certified]
 ```
 
-Delete the `validators:` line (or press `a` on the tab) to go back to the
+Delete the `validators:` line (or press `a` in the view) to go back to the
 defaults. The Paramify tab's counts and `paramify validators sync -m` only
 cover tracked validators. Untracking doesn't remove anything from Paramify.
 

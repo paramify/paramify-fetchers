@@ -20,8 +20,9 @@ The TUI reads the `.env` at the repo root, as `paramify run` and
 `paramify upload` do. A variable that you export wins over the `.env` value.
 
 The TUI does not connect to Paramify when it starts. It reads your workspace
-only when you open the **Paramify** tab, the **Validators** tab, or a picker
-that lists workspace items.
+only when you ask for it: on the **Paramify** tab, in the **Validators** view,
+with **Find my tools with a Paramify API token**, or in a list of workspace
+items.
 
 ## The welcome screen
 
@@ -46,134 +47,157 @@ paramify tui
 
 `n` asks for two things: the manifest name, then the Paramify stack that its
 uploads go to. If you have no API token, or you press `esc`, the TUI makes the
-manifest without a stack. You can set the stack later on the **Fetchers** tab.
+manifest without a stack. You can set the stack later on the **Set up** tab,
+under **Upload settings**.
 
-## Keys on every tab
+## How to move
+
+You need few keys. They do the same thing on every tab.
 
 | Key | What it does |
 |---|---|
-| `1` to `6` | Go to a tab: Fetchers, Run, Evidence, Validators, Paramify, Pipelines |
-| `/` | Go to the search box on the **Fetchers** tab |
-| `m` | Open a different manifest |
-| `E` | Open the environment view (see [The environment view](#the-environment-view)) |
-| `U` | Open the update screen (see [Updates](#updates)) |
-| `r` | Read the fetcher catalog again |
-| `esc` | Leave a text field, so that the keys in this table work again |
+| `↑` `↓` `←` `→` | Move |
+| `enter` | Open or change the line that you are on |
+| `space` | Tick or untick a line |
+| `esc` | Go back, or leave a text field |
+| `ctrl+r` | Run the manifest, from any tab |
+| `1` to `4` | Go to a tab: Set up, Run, Results, Paramify |
+| `[` `]` | Change the view on the **Results** and **Paramify** tabs |
+| `/` | Find a fetcher by name or description. On the **Paramify** tab, filter the rows. |
+| `?` | List all the actions that work where you are |
 | `q` | Quit |
 
-The footer shows the keys for the area that you are in. When a text field has
-focus, it takes all typed letters, so press `esc` first.
+Some actions also have a letter key. You do not have to learn these keys: press
+`?` to see each action with its key. When a text field has focus, it takes all
+typed letters, so press `esc` first.
 
-## 1 · Fetchers
+## 1 · Set up
 
-The **Fetchers** tab has three areas:
+The left side lists the tools that you use. A green dot means that the tool is
+ready to run. The right side is the page of the selected tool.
 
-- **Catalog** (top left): all the fetchers in the repo, grouped by kind and
-  category.
-- **Detail** (top right): the contract of the selected fetcher, or the detail
-  of the selected manifest entry.
-- **Manifest** (bottom): the settings and entries of the open manifest.
+Each change saves the manifest immediately. The TUI also adds a line to `.env`
+for each variable that the manifest needs. It does not change a line that has a
+value.
 
-Press `tab` to move between the areas.
+### Add a tool
 
-### Find and add fetchers
+Select **Add a tool**, tick the tools that you use, and press `enter`.
 
-| Key | What it does |
-|---|---|
-| `/` | Filter the catalog. Type part of a name, a category or a platform. |
-| `↑` `↓` or `j` `k` | Move in the catalog |
-| `a` or `enter` | Add the selected fetcher to the manifest |
+If your system is in Paramify, select **Find my tools with a Paramify API
+token**. The TUI reads the components in your workspace and ticks the tools
+that have fetchers. It also shows how many components have no fetchers yet. The
+CLI equivalent is `paramify tools`.
 
-The detail area shows the contract of the selected fetcher: what it collects,
-the secrets and config that it needs, and its evidence set.
+### Sign in
 
-### The manifest settings
+Select a credential and paste it. The field hides a secret value. The TUI saves
+the value in `.env` at the repo root, and the manifest keeps only the name of
+the variable. If the variable already has a value, the TUI asks before it
+replaces the value.
 
-The settings row is above the entries:
+A variable that you export in your shell wins over `.env`. If the two values
+are different, the TUI tells you.
+
+### What to read
+
+Enter an account, organization or project one time. Every fetcher of the tool
+uses it. To read more than one, add another line.
+
+To use a different value for one fetcher, select the fetcher and change the
+value on its page. The page then shows **only here**. To go back, select **Use
+the tool's values again**.
+
+### What to collect
+
+Tick the fetchers that you want. A fetcher that needs one more value shows what
+it needs.
+
+For AWS, the TUI can find what applies to your account. Select **Check what you
+use in AWS**. The check takes about a minute, only reads, and keeps nothing.
+Then:
+
+- **3 in use**: the account has three resources that this fetcher reads.
+- **couldn't check**: your sign-in cannot read this resource type. The fetcher
+  is ticked, because the account may use it.
+- **nothing here**: the account has none. The fetcher is at the end of the list
+  and is not ticked. You can tick it.
+- No text: the fetcher reads the account itself, for example its password
+  policy. It always applies.
+
+If you ticked fetchers before the check, the check does not tick or untick
+anything. It adds a line that ticks the others for you. The CLI equivalent is
+`paramify applies aws`.
+
+### The page of one fetcher
+
+Press `enter` on a ticked fetcher to open its page. It shows the values, the
+evidence set, and the upload settings for this fetcher only. For a scan-report
+fetcher, select **Paramify assessment** to choose where its report goes
+([pipelines guide](pipelines_guide.md#2-point-it-at-an-assessment)). For a
+pipeline fetcher, select **Show the pipeline preset**
+([pipeline fetchers guide](pipeline_fetchers_guide.md)).
+
+### Upload settings
+
+**Upload settings** is the last line on the left. It holds the settings of the
+whole manifest:
 
 | Setting | What it sets | Read more |
 |---|---|---|
-| **output dir** | The directory that runs write to | [Run manifest guide](run_manifest_guide.md#1-start-a-manifest) |
-| **stack** | The Paramify stack that uploads go to | [Choose the stack](uploader_guide.md#choose-the-stack-in-the-manifest) |
-| **owner** | The owner whose channel uploads use, when a stack has one channel for each owner | [Owner](uploader_guide.md#owner) |
-| **frequency** | How often the manifest runs. Each evidence set uses this frequency, unless an entry sets its own. | [Frequency](uploader_guide.md#set-the-collection-frequency) |
-| **env** | How many variables still need a value. Select it to open the environment view. | [The environment view](#the-environment-view) |
-
-With an API token, **stack** and **owner** show a list from your workspace.
-Without a token, you type the value.
-
-Each change saves the manifest immediately.
-
-### Edit the entries
-
-Select an entry in the manifest list, then press a key:
-
-| Key | What it does |
-|---|---|
-| `a` | Go to the catalog filter, to find a fetcher to add |
-| `e` | Edit the entry: its config, its secrets, and its Paramify settings for this entry only |
-| `x` | Remove the entry (it asks first) |
-| `t` | Edit the targets of a fan-out fetcher. In the targets list, `a` adds, `e` edits and `x` removes a target. |
-| `A` | Scan-report fetchers only: point the entry at a Paramify assessment, and choose how its cycle closes ([pipelines guide](pipelines_guide.md#2-point-it-at-an-assessment)) |
-| `P` | Pipeline fetchers only: show the preset sheet to copy into the Paramify app ([pipeline fetchers guide](pipeline_fetchers_guide.md)) |
-| `v` | Validate the manifest |
-| `p` | Show the manifest YAML |
-
-The line below the entries shows the problems that stop the manifest from
-running, for example a missing secret.
-
-`A` and `P` show in the footer only for an entry that can use them.
+| **API token** | The Paramify API token, and the address if you do not use `app.paramify.com` | [API key permissions](../uploaders/paramify_evidence/README.md) |
+| **Stack** | The Paramify stack that uploads go to | [Choose the stack](uploader_guide.md#choose-the-stack-in-the-manifest) |
+| **Owner** | The owner whose channel uploads use, when a stack has one channel for each owner | [Owner](uploader_guide.md#owner) |
+| **How often** | How often Paramify expects new evidence. It does not schedule runs. | [Frequency](uploader_guide.md#set-the-collection-frequency) |
+| **Evidence folder** | The directory that runs write to | [Run manifest guide](run_manifest_guide.md#1-start-a-manifest) |
 
 ## 2 · Run
 
-Press `ctrl+r` or `enter` to run the manifest. The tab shows each fetcher's
-status while it runs, a live log, and a pass, fail and skip count at the end.
+Press `ctrl+r` on any tab to run the manifest. The tab lists the results by
+tool, with the failures first.
 
-Before the run starts, the TUI does two checks:
-
-1. **Variables.** If a variable that a fetcher needs has no value, the run does
-   not start. The environment view opens and names the variables. Give them
-   values, then press `ctrl+r` again.
-2. **Manifest.** If the manifest does not validate, the TUI shows the problems
-   and asks if you want to run anyway.
+- If a tool still needs a value, the run does not start. The tab names each
+  tool and what it needs. Press `enter` on a tool to go to its page, or select
+  **Run what's ready** to run the others.
+- After the run, select **Upload** to send the results to Paramify. If there is
+  no API token, the TUI asks for it.
+- To run only the failures again, select **Run the failed ones again**. This
+  makes a new run directory, which has its own upload line.
 
 The TUI cannot stop a run. Each fetcher stops at its timeout.
 
-## 3 · Evidence
-
-The **Evidence** tab lists the runs in the manifest's output directory. The
-newest run is first.
-
-| Key | What it does |
-|---|---|
-| `↑` `↓` | Select a run |
-| `enter` | On a run: go to its files. On a file: open it. |
-| `ctrl+r` | Read the runs again |
-
-An evidence file opens with its envelope: the metadata, the evidence set and
-the payload. A scan report opens as a preview of its rows.
-
 ### Find why a fetcher failed
 
-The **Run** tab shows the first part of the error. For the full error, open the
-run's `_run_metadata.json` in the run directory. The record for each fetcher
-has an `error` and a `stderr_tail`. The runner removes the secret values from
-both. For each field in the envelope, see the
-[envelope guide](envelope_guide.md).
+Press `enter` on a result. The window says what happened and how to fix it, and
+shows the error. From there you can run the fetcher again, change its settings,
+ask Claude about it, or read its full log.
 
-## 4 · Validators β
+The `_run_metadata.json` file in the run directory has the same error for each
+fetcher. The runner removes the secret values from it.
 
-The **Validators** tab sets which validators each fetcher tracks. The left list
-shows the fetchers in the manifest. The right list shows the validators for the
-selected fetcher, in a Paramify section and a community section. Each validator
-shows its latest result in Paramify.
+## 3 · Results
 
-| Key | What it does |
-|---|---|
-| `←` `→` | Move between the fetchers and the validators |
-| `space` | Track or untrack the selected validator |
-| `a` | Set the fetcher back to its default validators |
-| `enter` | Open the validator window |
+This tab has two views: **Evidence** and **Validators**.
+
+### Evidence
+
+The left side lists the runs in the evidence folder, with the newest first. The
+right side lists the files of the selected run, by tool. Press `enter` on a file
+to open it.
+
+An evidence file opens with its envelope: the metadata, the evidence set and
+the payload. For each field, see the [envelope guide](envelope_guide.md). A scan
+report opens as a preview of its rows.
+
+### Validators β
+
+This view sets which validators each fetcher tracks. The left list shows the
+fetchers in the manifest. The right list shows the validators for the selected
+fetcher, in a Paramify section and a community section. Each validator shows its
+latest result in Paramify.
+
+Press `space` to track or untrack a validator, `enter` to open the validator
+window, and `a` to set the fetcher back to its default validators.
 
 By default, an entry tracks every Paramify-made validator for its evidence set.
 Your first change writes the exact list to the entry's `validators:`. If you
@@ -198,7 +222,7 @@ The validator window shows:
 | `space` | Track or untrack the validator |
 | `esc` or `q` | Close the window. While Claude works, `esc` stops Claude. |
 
-> **Note:** `a` has two meanings. On the tab, `a` sets the defaults. In the
+> **Note:** `a` has two meanings. In the view, `a` sets the defaults. In the
 > window, `a` asks Claude.
 
 The test runs the regex with Node, because Paramify runs validators as
@@ -214,14 +238,14 @@ a different tool.
 
 After `w`, send the fix to Paramify with `v` on the **Paramify** tab.
 
-## 5 · Paramify
+## 4 · Paramify
 
 The **Paramify** tab shows what Paramify has for each evidence fetcher in the
 manifest. It needs `PARAMIFY_API_TOKEN` or `PARAMIFY_UPLOAD_API_TOKEN`. For
 the permissions that each feature needs, see the
 [API key permissions](../uploaders/paramify_evidence/README.md).
 
-The tab has two views. Press `[` and `]` to change the view.
+The tab has three views. Press `[` and `]` to change the view.
 
 - **By fetcher:** one row for each fetcher, with its evidence set, script,
   validators, linked capabilities, artifacts, and if it is ready. Below the
@@ -229,16 +253,18 @@ The tab has two views. Press `[` and `]` to change the view.
   validators prove.
 - **By capability:** the solution capabilities, and the validator and evidence
   pairs that prove each one.
+- **Scan reports:** see [Scan reports](#scan-reports-β).
 
-| Key | What it does |
+Press `enter` to list the actions. If there is no API token, `enter` asks for
+it.
+
+| Action | Key |
 |---|---|
-| `[` `]` | Change the view |
-| `/` | Filter the rows |
-| `w` | Hide the fetchers that are ready. Press again to show all. |
-| `ctrl+r` | Read the workspace again |
-| `u` | Upload the newest run that has evidence |
-| `s` | Sync the fetcher scripts to their evidence sets |
-| `v` | Sync the validators: make, pair and update them |
+| Upload the newest run that has evidence | `u` |
+| Sync the fetcher scripts to their evidence sets | `s` |
+| Sync the validators: make, pair and update them | `v` |
+| Hide the fetchers that are ready, or show them again | `w` |
+| Read the workspace again | `r` |
 
 `u`, `s` and `v` each show a plan first, and change nothing until you confirm.
 Only one of them can run at a time. Read
@@ -248,38 +274,24 @@ Only one of them can run at a time. Read
 Paramify links validator and evidence pairs to capabilities. You make these
 links in the Paramify app. The TUI shows them, but it does not make them.
 
-## 6 · Pipelines β
+### Scan reports β
 
-The **Pipelines** tab sends scan reports into Paramify's assessment pipelines.
-It lists the manifest's scan-report fetchers and the reports from the newest
-run.
+This view sends scan reports into Paramify's assessment pipelines. It lists the
+manifest's scan-report fetchers and the reports from the newest run. Press
+`enter` to list the actions:
 
-| Key | What it does |
+| Action | Key |
 |---|---|
-| `i` | Send the scan reports to their assessments' pipelines, and process them (it asks first) |
-| `j` | Show the recent pipeline jobs, newest first. Press `enter` on a failed or queued job to retry or cancel it. |
-| `C` | Close the current cycle of an assessment (it asks first) |
-| `ctrl+r` | Read the runs again |
+| Send the scan reports to their assessments' pipelines, and process them (it asks first) | `i` |
+| Show the recent pipeline jobs. Press `enter` on a failed or queued job to retry or cancel it. | `j` |
+| Close the current cycle of an assessment (it asks first) | `C` |
+| Read the runs again | `r` |
 
 > **Caution:** A closed cycle cannot open again. When a cycle closes, Paramify
 > closes each open issue that the cycle did not see.
 
-To point a scan-report fetcher at an assessment, use `A` on the **Fetchers**
-tab. Read the [pipelines guide](pipelines_guide.md).
-
-## The environment view
-
-Press `E`, or select **env** on the **Fetchers** tab. The view lists the
-variables that the manifest needs and that have no value. It puts them in two
-groups: variables that stop a run, and variables that stop an upload. It shows
-only the variable names, never the values.
-
-Select **Add blank lines to .env** to write the missing names to the `.env` at
-the repo root. Then put a value after each `=`. When you close the view, the
-TUI reads the environment again.
-
-The CLI equivalent is `paramify env -m <manifest>`
-([CLI guide](cli_guide.md)).
+To choose the assessment for a scan-report fetcher, open the fetcher's page on
+the **Set up** tab. Read the [pipelines guide](pipelines_guide.md).
 
 ## Updates
 
@@ -300,9 +312,10 @@ uploads.
 | Problem | Cause and fix |
 |---|---|
 | A key does nothing | A text field has focus. Press `esc`, then press the key again. |
-| The run does not start, and the environment view opens | A variable has no value. Set it in your shell or in the repo-root `.env`, then press `ctrl+r`. |
-| `A` says "Add a scan report first" | The selected entry is not a scan-report fetcher, or the manifest has none. |
-| The **Paramify** tab shows an error about the token | Set `PARAMIFY_API_TOKEN` or `PARAMIFY_UPLOAD_API_TOKEN`, then press `ctrl+r`. |
+| The run does not start | A tool needs a value. The **Run** tab names it. Press `enter` on the tool. |
+| **Check what you use in AWS** says that your login has expired | Sign in again with the command that it shows, then select the check again. |
+| A saved credential has no effect | Your shell exports the same variable with a different value. Unset it, then start the TUI again. |
+| The **Paramify** tab shows no data | There is no API token. Press `enter` to paste it. |
 | The validator test says Node is not installed | Install Node (`brew install node`), then press `t`. |
 | `a` in the validator window says Claude is not installed | Install Claude Code, or press `c` to copy the report. |
 | After an update, the TUI shows old behavior | Restart the TUI. |

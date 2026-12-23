@@ -185,13 +185,34 @@ Choosing what to list:
 - `regions` in config limits the regions listed; by default every region
   enabled for the account is.
 
+## Which fetchers apply
+
+A fetcher can name the resource types that it reads, with the names that the
+category's discovery fetcher uses:
+
+```yaml
+name: aws_rds_encryption_status
+category: aws
+applies_to: [rds_instance, rds_cluster]
+```
+
+`paramify applies aws` and the TUI run discovery and compare the two. The fetcher
+applies if the account has one of the types. If a type could not be read, the
+answer is "couldn't check", not "nothing here".
+
+Leave `applies_to` out when the fetcher reads the account itself (a password
+policy) or reports if a security service is on. Such a fetcher always applies:
+"GuardDuty is off" is a finding.
+
+A category gets the check when it has a discovery fetcher and at least one
+fetcher with `applies_to`. A test makes sure that each name is a type that
+discovery lists.
+
 ## Not built yet
 
 Discovery deliberately stops at "here is what exists". Each of these reads the
 document rather than changing it:
 
-- **Applicability:** which fetchers apply to this tenant, from which resource
-  types are non-empty.
 - **Config candidates:** offering a `config_schema` field the names it could
   take (the group and campaign titles KnowBe4's fetchers ask for, say), and
   optionally matching them against the field's description.

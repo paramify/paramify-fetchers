@@ -952,7 +952,11 @@ def doctor_cmd(
         if not rep["tools_required"]:
             typer.echo("  (informational — you only need the CLIs for categories you run)")
 
-    for grp in rep.get("packages") or []:
+    if not rep["tools_required"] and (short := [g["category"] for g in rep.get("packages") or [] if not g["ok"]]):
+        # Every category's packages, one by one, buries the checks that matter; a manifest says which are needed.
+        typer.echo(f"\nPackages are missing for {', '.join(short)}. You need them only if you run those.")
+        typer.echo("  see which: paramify doctor <manifest>")
+    for grp in (rep.get("packages") or []) if rep["tools_required"] else []:
         # Only the problems are listed by name: a healthy category is a one-line
         # count, since 23 green azure packages is noise, not information.
         bad = [p for p in grp["packages"] if not p["ok"]]
@@ -1881,6 +1885,7 @@ def validators_sync_cmd(
     config: Optional[str] = typer.Option(None, "--config", help="Syncer config YAML (base_url, lock_path)"),
     lock: Optional[str] = typer.Option(None, "--lock", help="Lock file path (default ./.paramify/validators-sync.lock.json)"),
     update: bool = typer.Option(False, "--update", help="Also PATCH existing validators (overwrites customer tuning)"),
+    pair_existing: bool = typer.Option(False, "--pair-existing", help="Also pair validators already in Paramify with the evidence sets they lack (the TUI's sync does)"),
     dry_run: bool = typer.Option(False, "--dry-run", help="Report planned actions; make no writes"),
     no_tags: bool = typer.Option(False, "--no-tags", help="Skip the default custom tags for this run (PARAMIFY_CUSTOM_TAGS=off does the same from the environment)"),
     json_out: bool = typer.Option(False, "--json", help="Emit JSON summary"),
@@ -1898,6 +1903,7 @@ def validators_sync_cmd(
             Path(config).resolve() if config else None,
             dry_run=dry_run,
             update=update,
+            pair_existing=pair_existing,
             lock_path=lock,
             on_event=None if json_out else _human_validator_printer(),
             custom_tags=not no_tags,

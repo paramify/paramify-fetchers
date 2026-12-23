@@ -52,6 +52,8 @@ paramify describe <fetcher>    # one fetcher's config / secrets / target fields
 paramify ksi                   # FedRAMP KSI coverage
 paramify doctor   [manifest]   # preflight: Python, CLIs/packages, manifest, upload
 paramify manifests             # discovered run manifests (manifests/*.yaml)
+paramify tools                 # which tools in your Paramify workspace have fetchers
+paramify applies  <category>   # which of a tool's fetchers have something to read in your account (aws)
 paramify env      [-m manifest] # the variables a manifest needs; --write adds them to .env for testing
 paramify validate <manifest>   # validate a manifest without running; --structure skips the ${env:} values
 paramify run      <manifest>   # run it
@@ -223,6 +225,14 @@ paramify env --json                   # the same as JSON, for a script that fill
 paramify env --write                  # for local testing: append the missing variables to ./.env
 ```
 
+To save one value without opening the file, use `--set`. The command asks for the
+value and does not show it. It does not replace a value that is there unless you
+add `--replace`.
+
+```bash
+paramify env --set OKTA_API_TOKEN     # asks for the value, saves it to ./.env
+```
+
 `--json` gives one entry per variable (`name`, `tool`, `required`, `default`,
 `note`, the `fetchers` that read it, and whether it is `set` in the
 environment or the file) plus `unmapped`, the required secrets the manifest
@@ -264,6 +274,16 @@ paramify run manifest.yaml          # collect → enveloped JSON in run-<ts>/
 paramify upload                     # upload the latest run (get-or-create evidence
                                     # set by reference_id, multipart artifacts)
 ```
+
+To run only some of the fetchers, use `--only` one time for each:
+
+```bash
+paramify run manifest.yaml --only okta_least_privilege --only aws_iam_roles
+```
+
+This makes a run directory that has only those fetchers. When a manifest has
+two entries of one fetcher, `--only` with its name runs both. To run one of them,
+use its entry key (`aws_iam_roles#2`).
 
 `paramify upload` takes an optional run directory. The default is the latest
 run under `--output-dir`. It sends one batch for each fetcher entry in the run.
