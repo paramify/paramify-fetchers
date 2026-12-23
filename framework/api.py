@@ -28,6 +28,7 @@ import sys
 import tempfile
 import threading
 from concurrent.futures import Future, ThreadPoolExecutor
+from copy import deepcopy
 from datetime import datetime, timezone
 from functools import partial
 from importlib.metadata import PackageNotFoundError
@@ -54,6 +55,7 @@ from packaging.utils import canonicalize_name
 
 from framework import (
     envgen,
+    in_use,
     patterns,
     tool_setup,
     upload_config,
@@ -295,6 +297,8 @@ def _fetcher_descriptor(f, platform_spec=None) -> dict:
         d["pipeline"] = pipeline_dict(f.pipeline)
     if f.is_comparator:
         d["depends_on"] = list(f.depends_on)
+    if f.applies_to:
+        d["applies_to"] = list(f.applies_to)
     return d
 
 
@@ -3889,6 +3893,79 @@ def find_tools(root: Path, base_url: Optional[str] = None, categories: Optional[
     out = workspace_tools.match(names, categories if categories is not None else catalog(root)["categories"])
     return {"workspace": paramify_settings(base_url=base_url, read=True).base_url,
             "found": out.found, "unmatched": out.unmatched}
+
+
+def discovery_of(category: Mapping[str, Any]) -> Optional[dict]:
+    """The fetcher that can say which of a tool's fetchers apply, or None when the tool has none. `category` is a
+    catalog block."""
+    if not any(f.get("applies_to") for f in category["fetchers"]):
+        return None
+    return next((f for f in category["fetchers"] if f["kind"] == "discovery"), None)
+
+
+def _discovery_targets(d: Mapping[str, Any], targets: Sequence[dict]) -> List[Tuple[Optional[dict], Optional[str]]]:
+    """[(target, regions)] to run the discovery fetcher with: one per account, however many of its regions the tool
+    reads, because discovery lists many regions in one run. `regions` is None for every region the account has."""
+    many = "regions" in {c["name"] for c in d["config"]}
+    accounts: List[Tuple[dict, List[Optional[str]]]] = []
+    for t in tool_setup.project(targets, d):
+        account = {k: v for k, v in t.items() if not (many and k == "region")}
+        have = next((regions for a, regions in accounts if a == account), None)
+        if have is None:
+            accounts.append((account, have := []))
+        have.append(t.get("region"))
+    return [({**a, **({"region": rs[0]} if many and rs[0] else {})} or None,
+             ",".join(dict.fromkeys(r for r in rs if r)) if many and all(rs) else None)
+            for a, rs in accounts] or [(None, None)]
+
+
+def check_tool(manifest: dict, category: str, root: Path, targets: Sequence[dict],
+               categories: Optional[List[dict]] = None, on_event: Optional[Callable[[dict], None]] = None) -> dict:
+    """Which of a tool's fetchers have something to read in the accounts `targets` name (none: the ambient login).
+
+    Runs the tool's discovery fetcher into a folder that is deleted again, with the credentials the manifest gives
+    the tool. Read-only, and leaves the manifest alone. Returns {"fetchers": {name: in_use.Verdict},
+    "suggested": [names to tick], "account": who it read as}. Raises ValueError with the reason when an account
+    could not be read at all.
+    """
+    block = next(c for c in categories if c["name"] == category) if categories is not None else \
+        next((c for c in catalog(root)["categories"] if c["name"] == category), None)
+    d = discovery_of(block) if block else None
+    if d is None:
+        raise ValueError(f"{category} has no way to tell which fetchers apply")
+    m = deepcopy(manifest)
+    add_fetchers(m, [d["name"]], root, [block])
+    entry = next(e for e in _entries(m) if e["use"] == d["name"])
+    entries = []
+    for target, regions in _discovery_targets(d, targets):
+        e = deepcopy(entry)
+        e.pop("targets", None)
+        if target:
+            e["targets"] = [target]
+        if regions:
+            e.setdefault("config", {})["regions"] = regions
+        entries.append(e)
+    _run(m)["fetchers"] = entries
+    with tempfile.TemporaryDirectory(prefix="paramify-check-") as folder:
+        set_output_dir(m, folder)
+        errors: List[str] = []
+
+        def watch(ev: dict) -> None:
+            if ev["event"] in ("fetcher_result", "fetcher_error", "fetcher_skip") and ev.get("exit_code", 1):
+                errors.append(str(ev.get("error") or ev.get("reason") or "it failed without a reason"))
+            if on_event is not None:
+                on_event(ev)
+
+        out = run(m, root, on_event=watch)
+        documents = [json.loads(p.read_text()) for p in sorted(Path(out["run_dir"]).glob("discovery/*.json"))]
+    # An account with no document was not read; one with a document says itself what it couldn't read.
+    if len(documents) < len(entries):
+        raise ValueError(errors[0] if errors else "nothing was found")
+    found = in_use.verdicts(documents, block["fetchers"])
+    return {"fetchers": found, "suggested": in_use.suggested(block["fetchers"], found, {k for t in targets for k in t}),
+            "account": ", ".join(doc["identity"] for doc in documents if doc.get("identity"))}
+
+
 _EVIDENCE_SETS_PATH = "/evidence"
 _ARTIFACT_DOWNLOAD_TIMEOUT = 120
 # A pulled artifact is real tenant evidence. 200 MB is well past any enveloped

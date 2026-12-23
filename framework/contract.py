@@ -305,6 +305,8 @@ class Fetcher:
     #: The fetchers whose evidence from the same run this one reads. Non-empty
     #: makes it a comparator (comparators/<category>/<name>/).
     depends_on: List[str] = field(default_factory=list)
+    #: The discovery types it reads; it applies where one exists. Empty = it always applies.
+    applies_to: List[str] = field(default_factory=list)
 
     @property
     def entry_path(self) -> Path:

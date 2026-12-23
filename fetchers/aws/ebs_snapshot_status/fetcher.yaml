@@ -2,6 +2,7 @@ name: aws_ebs_snapshot_status
 version: 0.2.0
 description: Lists EBS volumes in the target region and whether each has at least one snapshot, plus per-snapshot encryption, age, and public-exposure status, as recovery/backup evidence.
 category: aws
+applies_to: [ebs_volume, ebs_snapshot]
 
 supports_targets: true
 

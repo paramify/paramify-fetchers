@@ -2,6 +2,7 @@ name: aws_backup_validation
 version: 0.3.1
 description: Shows RDS and S3 backup settings, and for AWS Backup the vaults, recovery points, plan schedules, retention and coverage, unsuccessful backup jobs, restore testing plans and timed restore jobs.
 category: aws
+applies_to: [backup_vault, rds_instance, s3_bucket]
 
 supports_targets: true
 

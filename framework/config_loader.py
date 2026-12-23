@@ -271,6 +271,7 @@ def _parse_fetcher(data: dict, path: Path) -> Fetcher:
         issue_report=issue_report,
         pipeline=pipeline,
         depends_on=list(data.get("depends_on") or []),
+        applies_to=list(data.get("applies_to") or []),
     )
     if fetcher.per_target_sets:
         _check_per_target_set(fetcher)

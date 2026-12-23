@@ -2,6 +2,7 @@ name: aws_client_vpn_tls
 version: 0.1.0
 description: Lists Client VPN endpoints and their TLS authentication and transport security configuration to confirm admin VPN enforces strong encryption.
 category: aws
+applies_to: [client_vpn_endpoint]
 
 supports_targets: true
 

@@ -2,6 +2,7 @@ name: aws_block_storage_encryption_status
 version: 0.2.0
 description: Reports EBS encryption defaults (account-level encryption-by-default, default KMS key), per-volume EBS encryption status, and per-EFS encryption status. Aggregates a per-account encryption-coverage percentage.
 category: aws
+applies_to: [ebs_volume, efs_file_system]
 
 supports_targets: true
 

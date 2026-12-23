@@ -2,6 +2,7 @@ name: aws_backup_recovery_high_availability
 version: 0.2.0
 description: Lists EBS snapshots (owner=self) and DLM lifecycle policies (backup/recovery evidence).
 category: aws
+applies_to: [ebs_volume, ebs_snapshot, dlm_policy]
 
 supports_targets: true
 

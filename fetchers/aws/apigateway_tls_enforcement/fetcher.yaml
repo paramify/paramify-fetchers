@@ -2,6 +2,7 @@ name: aws_apigateway_tls_enforcement
 version: 0.2.1
 description: Collects API Gateway REST API endpoint configuration, stage-level security settings (client certificate, WAF, logging, tracing, cache encryption), and custom domain name TLS minimum version (securityPolicy).
 category: aws
+applies_to: [api_gateway_rest_api, api_gateway_http_api]
 
 supports_targets: true
 

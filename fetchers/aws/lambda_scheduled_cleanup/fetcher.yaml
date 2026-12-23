@@ -2,6 +2,7 @@ name: aws_lambda_scheduled_cleanup
 version: 0.1.0
 description: Proves a scheduled Lambda-based inactive-user cleanup job exists and is wired to an EventBridge rule, capturing the rule schedule, enabled state, Lambda targets, and function configuration.
 category: aws
+applies_to: [lambda_function]
 
 supports_targets: true
 

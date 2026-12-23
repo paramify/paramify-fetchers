@@ -2,6 +2,7 @@ name: aws_client_vpn_endpoints
 version: 0.2.0
 description: Shows each Client VPN endpoint's split-tunnel setting, the VPC and subnets it attaches to, who is authorized to which networks, and the routes it pushes.
 category: aws
+applies_to: [client_vpn_endpoint]
 
 supports_targets: true
 

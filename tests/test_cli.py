@@ -392,6 +392,8 @@ API_TO_CLI = {
     "value_sources": "<implicit: where each variable's value is; env and doctor report it>",
     "save_secret": "env",  # --set
     "find_tools": "tools",
+    "check_tool": "applies",
+    "discovery_of": "<implicit: applies refuses a category without one>",
     "sync_env": "env",  # --write
     "remove_entry": "manifest remove",
     "add_target": "manifest add-target",

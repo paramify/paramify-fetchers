@@ -3,6 +3,7 @@ version: 0.1.0
 status: beta
 description: Shows each CloudHSM cluster in the region, its state, mode, network and backup settings, each HSM with its Availability Zone, and the latest backups.
 category: aws
+applies_to: [cloudhsm_cluster]
 
 supports_targets: true
 

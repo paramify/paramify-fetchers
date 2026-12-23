@@ -2,6 +2,7 @@ name: aws_waf_all_rules
 version: 0.2.0
 description: Lists all WAFv2 REGIONAL Web ACLs and captures every rule in each WebACL (full rule objects, no filtering).
 category: aws
+applies_to: [waf_web_acl, waf_web_acl_cloudfront]
 
 supports_targets: true
 

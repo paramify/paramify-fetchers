@@ -2,6 +2,7 @@ name: aws_athena_encryption_status
 version: 0.2.0
 description: For each Athena workgroup, reports query-result encryption configuration (SSE_S3/SSE_KMS/CSE_KMS) and whether the workgroup configuration is enforced.
 category: aws
+applies_to: [athena_workgroup]
 
 supports_targets: true
 

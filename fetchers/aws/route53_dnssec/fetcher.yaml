@@ -3,6 +3,7 @@ version: 0.1.1
 status: beta
 description: Shows whether each public Route 53 hosted zone signs its records with DNSSEC, and the algorithm, status and KMS key of each key-signing key.
 category: aws
+applies_to: [route53_hosted_zone]
 
 supports_targets: true
 

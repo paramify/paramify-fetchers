@@ -2,6 +2,7 @@ name: aws_sns_encryption_status
 version: 0.2.0
 description: For each SNS topic in the account/region, reports whether server-side encryption at rest is enabled (KmsMasterKeyId). Aggregates a per-account encryption-coverage percentage.
 category: aws
+applies_to: [sns_topic]
 
 supports_targets: true
 

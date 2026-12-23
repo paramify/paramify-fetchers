@@ -2,6 +2,7 @@ name: aws_ssm_patch_compliance
 version: 0.2.0
 description: Lists SSM managed instances and their patch compliance status, summarizing compliant vs non-compliant counts for patch-management evidence.
 category: aws
+applies_to: [ssm_managed_instance]
 
 supports_targets: true
 

@@ -1666,6 +1666,37 @@ def tools_cmd(json_out: bool = typer.Option(False, "--json", help="Emit JSON")):
         typer.echo(f"No fetchers yet: {', '.join(out['unmatched'])}")
 
 
+@app.command("applies")
+def applies_cmd(
+    category: str = typer.Argument(..., help="Category, for example aws"),
+    values: Optional[List[str]] = typer.Argument(None, help="Where to look, as target field key=value pairs"),
+    file: Optional[str] = typer.Option(None, "--file", "-f", help="Look where this manifest's fetchers read"),
+    json_out: bool = typer.Option(False, "--json", help="Emit JSON"),
+):
+    """Say which of a tool's fetchers have something to read in your account. Read-only; nothing is kept."""
+    root = api.find_repo_root()
+    categories = api.catalog(root)["categories"]
+    path = _resolve_manifest_arg(root, file, json_out) if file else None
+    m = _read_for_edit(path, json_out) if path else api.init_manifest()
+    targets = [dict(_parse_kv(v, path, json_out) for v in values)] if values else next(
+        (t.targets for t in api.tool_views(m, root, categories)["tools"] if t.category == category), [])
+    try:
+        out = api.check_tool(m, category, root, targets, categories)
+    except ValueError as e:
+        _fail(path, str(e), json_out)
+    if json_out:
+        typer.echo(json.dumps({"ok": True, **out, "fetchers": {n: vars(v) for n, v in out["fetchers"].items()}}, indent=2))
+        return
+    said = {"in_use": "in use", "always": "always applies", "unknown": "couldn't check", "nothing": "nothing here"}
+    width = max(len(n) for n in out["fetchers"])
+    typer.echo(f"Read as {out['account']}")
+    for state, word in said.items():
+        for name, v in out["fetchers"].items():
+            if v.state == state:
+                where = f"{v.count} in use" + (f" ({', '.join(v.regions)})" if v.regions else "") if v.count else word
+                typer.echo(f"{name:<{width}}  {where}{style.dim(f'  {v.reason}') if v.reason else ''}")
+
+
 _SCRIPT_LABELS = {"in_sync": "ok", "update": "update", "create": "create", "drift": "drift", "error": "error"}
 
 

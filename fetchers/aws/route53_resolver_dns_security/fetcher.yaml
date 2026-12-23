@@ -2,6 +2,7 @@ name: aws_route53_resolver_dns_security
 version: 0.1.0
 description: Shows, for each VPC, whether Route 53 Resolver validates DNSSEC, which DNS Firewall rule groups and rules filter its queries, and whether its DNS queries are logged.
 category: aws
+applies_to: [vpc]
 
 supports_targets: true
 

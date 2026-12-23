@@ -2,6 +2,7 @@ name: aws_codeartifact_encryption_status
 version: 0.2.0
 description: For each AWS CodeArtifact domain in the region, reports the KMS encryption key used to encrypt domain assets at rest.
 category: aws
+applies_to: [codeartifact_domain]
 
 supports_targets: true
 

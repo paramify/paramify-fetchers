@@ -2,6 +2,7 @@ name: aws_s3_encryption_status
 version: 0.2.0
 description: For each S3 bucket in the account, reports server-side encryption configuration (algorithm, KMS key, bucket key) plus aggregate encryption coverage percentage.
 category: aws
+applies_to: [s3_bucket]
 
 supports_targets: true
 

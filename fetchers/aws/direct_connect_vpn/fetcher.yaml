@@ -3,6 +3,7 @@ version: 0.1.0
 status: beta
 description: Records Direct Connect connections, LAGs, virtual interfaces and gateways, and site-to-site VPN connections with their tunnel encryption settings, in one region.
 category: aws
+applies_to: [direct_connect_connection]
 
 supports_targets: true
 

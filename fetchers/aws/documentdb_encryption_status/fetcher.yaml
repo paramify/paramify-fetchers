@@ -2,6 +2,7 @@ name: aws_documentdb_encryption_status
 version: 0.1.0
 description: For each DocumentDB cluster, reports encryption at rest (StorageEncrypted, KMS key) and the cluster parameter group's TLS setting.
 category: aws
+applies_to: [documentdb_cluster]
 
 supports_targets: true
 

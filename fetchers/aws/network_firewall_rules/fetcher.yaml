@@ -2,6 +2,7 @@ name: aws_network_firewall_rules
 version: 0.3.0
 description: Shows each AWS Network Firewall, its policy's default actions, and the rules, actions and overrides of every rule group the policy uses.
 category: aws
+applies_to: [network_firewall]
 
 supports_targets: true
 

@@ -8,6 +8,7 @@ description: >
   the window, is valid evidence — not a failure. Stateless: each run is a
   fresh windowed snapshot; no local state file is kept between runs.
 category: aws
+applies_to: [guardduty_detector]
 
 supports_targets: true
 

@@ -2,6 +2,7 @@ name: aws_dms_encryption_status
 version: 0.2.0
 description: For each DMS replication instance and endpoint, reports encryption posture (instance KMS key and public accessibility, endpoint SSL mode) demonstrating data protection in transit and at rest.
 category: aws
+applies_to: [dms_replication_instance]
 
 supports_targets: true
 

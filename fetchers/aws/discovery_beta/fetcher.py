@@ -205,6 +205,12 @@ REGIONAL = [
                  fields=["type", "scheme"], summary=by("type", "scheme")),
     aws_resource("network_firewall", "Network Firewall", "network-firewall list-firewalls",
                  "Firewalls[].{id: FirewallName, name: FirewallName}"),
+    aws_resource("client_vpn_endpoint", "Client VPN endpoint", "ec2 describe-client-vpn-endpoints",
+                 "ClientVpnEndpoints[].{id: ClientVpnEndpointId, name: Description, state: Status.Code}",
+                 fields=["state"]),
+    aws_resource("transit_gateway", "Transit gateway", "ec2 describe-transit-gateways",
+                 f"TransitGateways[].{{id: TransitGatewayId, name: {_NAME_TAG}, state: State}}",
+                 fields=["state"]),
     aws_resource("direct_connect_connection", "Direct Connect connection", "directconnect describe-connections",
                  "connections[].{id: connectionId, name: connectionName, state: connectionState, "
                  "bandwidth: bandwidth}",

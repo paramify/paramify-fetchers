@@ -43,6 +43,7 @@ from framework.tui.modals import ConfirmModal, FormModal, PickerModal
 from framework.tui.screens.setup import rows as R
 from framework.tui.screens.setup.add_tool import AddToolModal
 from framework.tui.screens.setup.assessments import AssessmentPicker
+from framework.tui.screens.setup.checking import ToolCheck
 from framework.tui.screens.setup.editing import ManifestEditing
 from framework.tui.screens.setup.upload_settings import UploadSettings
 from framework.tui.words import agree, plural
@@ -50,7 +51,7 @@ from framework.tui.words import agree, plural
 ADD, UPLOAD = "add", "upload"  # the two lines on the left that are not tools
 
 
-class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, Horizontal):
+class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, ToolCheck, Horizontal):
     HINTS = [("↑↓←→", "move"), ("enter", "open"), ("space", "tick")]
 
     BINDINGS = [
@@ -89,6 +90,7 @@ class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, Horizontal):
         # when every fetcher was unticked and one is ticked again.
         self._shared: Dict[str, List[dict]] = {}
         self._advanced = False
+        self._forget_checks()
 
     def compose(self) -> ComposeResult:
         with Vertical(id="setup-left"):
@@ -101,6 +103,7 @@ class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, Horizontal):
             yield Static("", id="setup-help")
 
     def on_mount(self) -> None:
+        self.set_interval(1, self._tick_clock)
         self.rebuild()
 
     def on_resize(self, event: events.Resize) -> None:
@@ -207,9 +210,10 @@ class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, Horizontal):
             rows = R.fetcher_rows(d, entry, ev, view, config, self._advanced, every)
         else:
             title = self._title(place)
-            status = R.status_line(view)
+            status = self._check_status() if place in self._checking else R.status_line(view)
             config = ((self._run().get("platforms") or {}).get(place) or {}).get("config") or {}
-            rows = R.tool_rows(self._categories[place], view, config, place in self._show_all)
+            rows = R.tool_rows(self._categories[place], view, config, place in self._show_all,
+                               self._found.get(place), len(self._suggested(place)), place in self._checking)
         self._rows = {r.id: r for r in rows}
         self.query_one("#setup-title", Static).update(Text(title))
         self.query_one("#setup-status", Static).update(status)
@@ -289,7 +293,8 @@ class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, Horizontal):
         return f"fetcher:{needy.key}" if needy else None
 
     def _first_pick(self) -> Optional[str]:
-        return next((r for r in self._rows if r.startswith("pick:")), None)
+        """Where to start on a tool with nothing ticked: the check that ticks for you, else the first fetcher."""
+        return "check" if "check" in self._rows else next((r for r in self._rows if r.startswith("pick:")), None)
 
     # -- keys on a line ------------------------------------------------------ #
 
@@ -304,6 +309,8 @@ class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, Horizontal):
             "pick": lambda: self._tick(rest),
             "variable": lambda: self._ask_variable(rest),
             "toggle_all": self._toggle_all,
+            "check": self.check,
+            "suggested": lambda: self._add(self._suggested(self._place)),
             "follow": self._follow,
             "advanced": self._toggle_advanced,
             "assessment": self.action_pick_assessment,
@@ -337,13 +344,13 @@ class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, Horizontal):
 
     # -- fetchers ------------------------------------------------------------- #
 
-    def _add(self, names: List[str]) -> None:
+    def _add(self, names: List[str], category: Optional[str] = None) -> None:
         m = self._manifest
         if m is None or not names:
             return
         added = api.add_fetchers(m, names, self.app.root_path, list(self._categories.values()), self.app.found,
                                  self._shared)
-        self._show_all.add(self._place)
+        self._show_all.add(category or self._place)
         self._sync_env()
         extra = [n for n in added if n not in names]
         self._changed(f"Also added {', '.join(extra)}, which {agree(len(names), 'it reads', 'they read')}." if extra else "")

@@ -2,6 +2,7 @@ name: aws_elasticache_encryption_status
 version: 0.2.0
 description: For each ElastiCache cache cluster and replication group, reports at-rest and in-transit encryption status (AtRestEncryptionEnabled, TransitEncryptionEnabled, AuthTokenEnabled). Aggregates a per-account encryption-coverage percentage.
 category: aws
+applies_to: [elasticache_cluster]
 
 supports_targets: true
 

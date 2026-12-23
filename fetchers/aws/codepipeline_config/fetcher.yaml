@@ -2,6 +2,7 @@ name: aws_codepipeline_config
 version: 0.2.0
 description: Lists AWS CodePipeline pipelines and records their stages, source providers, and artifact-store KMS encryption for change-management evidence.
 category: aws
+applies_to: [codepipeline_pipeline]
 
 supports_targets: true
 

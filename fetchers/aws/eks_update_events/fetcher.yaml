@@ -3,6 +3,7 @@ version: 0.1.0
 status: beta
 description: Records EKS cluster, node group and add-on update events from CloudTrail within a lookback window, with the principal and the version each change requested.
 category: aws
+applies_to: [eks_cluster]
 
 supports_targets: true
 

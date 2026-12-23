@@ -2,6 +2,7 @@ name: aws_cloudfront_distribution_security
 version: 0.2.1
 description: Lists CloudFront distributions with their viewer protocol policy, minimum TLS version, WAF (web ACL) association, and access logging state to report transit-protection posture.
 category: aws
+applies_to: [cloudfront_distribution]
 
 supports_targets: true
 

@@ -2,6 +2,7 @@ name: aws_neptune_encryption_status
 version: 0.2.0
 description: For each Neptune DB cluster, reports encryption at rest (StorageEncrypted flag and KMS key) to demonstrate that graph database storage is encrypted.
 category: aws
+applies_to: [neptune_cluster]
 
 supports_targets: true
 

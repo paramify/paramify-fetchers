@@ -2,6 +2,7 @@ name: aws_backup_vault_encryption
 version: 0.1.0
 description: Lists AWS Backup vaults and their KMS encryption key configuration to confirm backup data is encrypted at rest.
 category: aws
+applies_to: [backup_vault]
 
 supports_targets: true
 

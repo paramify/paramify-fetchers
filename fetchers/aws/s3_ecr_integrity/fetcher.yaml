@@ -2,6 +2,7 @@ name: aws_s3_ecr_integrity
 version: 0.1.0
 description: Checks ECR repositories for SHA-256 image digests and tag immutability, and S3 buckets for versioning, Object Lock, and event notification configuration as evidence of data integrity controls.
 category: aws
+applies_to: [s3_bucket, ecr_repository]
 
 supports_targets: true
 

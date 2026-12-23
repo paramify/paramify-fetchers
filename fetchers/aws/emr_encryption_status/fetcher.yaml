@@ -2,6 +2,7 @@ name: aws_emr_encryption_status
 version: 0.2.0
 description: For each EMR cluster, reports the at-rest and in-transit encryption settings from its associated security configuration (EnableAtRestEncryption, EnableInTransitEncryption).
 category: aws
+applies_to: [emr_cluster]
 
 supports_targets: true
 

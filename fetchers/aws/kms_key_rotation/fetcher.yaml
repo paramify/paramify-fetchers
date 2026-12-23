@@ -2,6 +2,7 @@ name: aws_kms_key_rotation
 version: 0.3.0
 description: Shows each KMS key's rotation status, policy, key material origin and scheduled deletion, and the connection state of each custom key store.
 category: aws
+applies_to: [kms_key]
 
 supports_targets: true
 

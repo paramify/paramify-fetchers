@@ -2,6 +2,7 @@ name: aws_config_conformance_packs
 version: 0.6.0
 description: Shows AWS Config conformance pack deployment status, rule and resource compliance, and the FedRAMP and NIST SP 800-53 Revision 5 controls each rule maps to.
 category: aws
+applies_to: [config_recorder]
 
 supports_targets: true
 

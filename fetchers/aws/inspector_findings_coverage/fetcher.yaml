@@ -2,6 +2,7 @@ name: aws_inspector_findings_coverage
 version: 0.1.0
 description: Lists Inspector scan coverage and active findings for EC2 instances and ECR images, with every finding and vulnerable package tied to its account and resource ID.
 category: aws
+applies_to: [inspector]
 supports_targets: true
 runtime:
   type: python

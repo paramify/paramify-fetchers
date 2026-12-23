@@ -8,6 +8,13 @@
     "version": { "type": "string", "default": "0.1.0" },
     "description": { "type": "string" },
     "category": { "type": "string" },
+    "applies_to": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "type": "string" },
+      "description": "The resource types this fetcher reads, as the category's discovery fetcher names them. It applies to an account that has at least one. Leave it out when the fetcher reads the account itself, or reports whether a security service is on: then it always applies."
+    },
 
     "kind": {
       "type": "string",

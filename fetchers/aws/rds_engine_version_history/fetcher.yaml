@@ -3,6 +3,7 @@ version: 0.1.0
 status: beta
 description: Rebuilds each RDS resource's engine version timeline from snapshot metadata, recording one entry per version change rather than one per snapshot.
 category: aws
+applies_to: [rds_instance, rds_cluster]
 
 supports_targets: true
 

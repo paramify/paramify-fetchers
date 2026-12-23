@@ -2,6 +2,7 @@ name: aws_fsx_encryption_status
 version: 0.2.0
 description: For each FSx file system in the region, reports encryption at rest (KMS key ID and file-system type). Aggregates a per-target encryption-coverage percentage.
 category: aws
+applies_to: [fsx_file_system]
 
 supports_targets: true
 

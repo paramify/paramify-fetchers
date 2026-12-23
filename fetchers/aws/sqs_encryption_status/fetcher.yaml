@@ -2,6 +2,7 @@ name: aws_sqs_encryption_status
 version: 0.2.0
 description: For each SQS queue in the region, reports server-side encryption status (KMS master key id or SQS-managed SSE). Aggregates a per-region encryption-coverage percentage.
 category: aws
+applies_to: [sqs_queue]
 
 supports_targets: true
 

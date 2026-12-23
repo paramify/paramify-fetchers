@@ -59,6 +59,11 @@ def _first(pattern: re.Pattern, text: str) -> Optional[str]:
         return None
     return next((g for g in m.groups() if g), None) if m.groups() else m.group(0)
 
+_EXPIRED_LOGIN = re.compile(r"session has expired|sso session .* (?:is )?expired|ExpiredToken|token included in the "
+                            r"request is expired|Error loading SSO Token|az login|gcloud auth (?:application-default )?login", re.I)
+_NO_PROFILE = re.compile(r"config profile \(([^)]+)\) could not be found")
+_NO_PROGRAM = re.compile(r"No such file or directory: '([\w.-]+)'|(?:^|: )([\w.-]+): command not found")
+
 
 def classify(
     error: Optional[str],
@@ -101,6 +106,20 @@ def classify(
                     f"{'that region' if region else 'that part'} wasn't collected.")
             fix = f"Add {action or 'the missing action'} to {subject}{' for ' + region if region else ''}, then run again."
         return Diagnosis("aws_access_denied", what, fix, terms)
+
+    # The login or the program on this computer, before any API was asked.
+    if _EXPIRED_LOGIN.search(text):
+        profile = (target or {}).get("profile") if isinstance(target, Mapping) else None
+        command = f"aws login{f' --profile {profile}' if profile else ''}" if plat == "AWS" else ""
+        return Diagnosis("login_expired", f"Your {plat} login has expired.",
+                         f"Sign in again{f' with `{command}`' if command else ''} in another terminal, then retry.",
+                         (command,) if command else ())
+    if profile := _first(_NO_PROFILE, text):
+        return Diagnosis("bad_config", f"This computer has no AWS profile called {profile}.",
+                         "Run `aws configure list-profiles` to see the ones it has, and change it on the Set up tab.", (profile,))
+    if program := _first(_NO_PROGRAM, text):
+        return Diagnosis("not_installed", f"{program} isn't installed on this computer.",
+                         f"Install {program}, then run again.", (program,))
 
     # Credentials that are there but wrong.
     if _BAD_CREDS.search(both) or code == "auth_failed" or _status(text, etype) == "401":

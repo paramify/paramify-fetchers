@@ -2,6 +2,7 @@ name: aws_config_inventory
 version: 0.1.0
 description: Lists recorded assets across the accounts and regions of an AWS Config aggregator, with stable identifiers, network details, tags, and source timestamps.
 category: aws
+applies_to: [config_recorder]
 kind: inventory
 pipeline:
   type: inventory

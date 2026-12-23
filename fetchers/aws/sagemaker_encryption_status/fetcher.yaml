@@ -2,6 +2,7 @@ name: aws_sagemaker_encryption_status
 version: 0.2.0
 description: For each SageMaker notebook instance, training job, and endpoint config, reports KMS volume encryption and inter-container traffic encryption.
 category: aws
+applies_to: [sagemaker_notebook, sagemaker_endpoint]
 
 supports_targets: true
 

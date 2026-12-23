@@ -2,6 +2,7 @@ name: aws_rds_encryption_status
 version: 0.2.0
 description: For each RDS instance and Aurora cluster, reports encryption at rest (StorageEncrypted, KMS key, engine). Aggregates a per-account encryption-coverage percentage.
 category: aws
+applies_to: [rds_instance, rds_cluster]
 
 supports_targets: true
 

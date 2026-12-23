@@ -2,6 +2,7 @@ name: aws_vpc_network_segmentation
 version: 0.3.0
 description: Shows each VPC with its subnets, peering connections, endpoints, route tables and gateways, and the route table that each subnet uses.
 category: aws
+applies_to: [vpc]
 
 supports_targets: true
 

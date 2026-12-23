@@ -2,6 +2,7 @@ name: aws_ssm_compliance_summary
 version: 0.2.0
 description: Lists SSM compliance summaries, per-resource compliance status, and individual non-compliant items across all compliance types to show overall managed-node compliance posture.
 category: aws
+applies_to: [ssm_managed_instance]
 
 supports_targets: true
 

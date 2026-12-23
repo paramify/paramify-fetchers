@@ -2,6 +2,7 @@ name: aws_cloudformation_drift
 version: 0.2.1
 description: Lists CloudFormation stacks with their drift status, last drift-check timestamp, and termination-protection setting for change-management evidence.
 category: aws
+applies_to: [cloudformation_stack]
 
 supports_targets: true
 

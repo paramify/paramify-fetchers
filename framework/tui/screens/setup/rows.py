@@ -11,6 +11,7 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence
 from rich.text import Text
 
 from framework import api, patterns
+from framework.in_use import ALWAYS, IN_USE, NOTHING, UNKNOWN, Verdict
 from framework.issue_reports import (
     ASSESSMENT_ID_FIELD,
     ASSESSMENT_NAME_FIELD,
@@ -35,7 +36,7 @@ from framework.tui.components.rows import (
     value_text,
 )
 from framework.tui.render import destination_cell
-from framework.tui.words import frequency, plural
+from framework.tui.words import agree, frequency, plural
 
 _ASSESSMENT = (ASSESSMENT_ID_FIELD, ASSESSMENT_NAME_FIELD, CLOSE_CYCLE_FIELD)
 
@@ -106,7 +107,25 @@ def about(f: Mapping[str, Any]) -> str:
     return " ".join([*notes, *(f.get("description") or "").split()])
 
 
-def _fetcher_row(f: Mapping[str, Any], category: str, entry: Optional[EntryView], note: str = "") -> Row:
+def verdict_note(v: Optional[Verdict]) -> Text:
+    """What a check found for a fetcher, in a word or two."""
+    if v is None or v.state == ALWAYS:
+        return Text("")
+    if v.state == IN_USE:
+        return Text(f"  {v.count} in use", style=palette.OK)
+    return Text("  couldn't check", style=palette.WARN) if v.state == UNKNOWN else \
+        Text("  nothing here", style=palette.MUTED_LIGHT)
+
+
+def _verdict_help(v: Optional[Verdict]) -> str:
+    if v is None or v.state in (ALWAYS, NOTHING):
+        return ""
+    if v.state == UNKNOWN:
+        return f"Couldn't check: {v.reason}. "
+    return f"Found in {', '.join(v.regions[:4])}{' and more' if len(v.regions) > 4 else ''}. " if v.regions else ""
+
+
+def _fetcher_row(f: Mapping[str, Any], category: str, entry: Optional[EntryView], v: Optional[Verdict] = None) -> Row:
     text = Text(no_wrap=True, overflow="ellipsis")
     text.append_text(_tick(entry is not None))
     text.append(fetcher_label(f["name"], category))
@@ -119,15 +138,16 @@ def _fetcher_row(f: Mapping[str, Any], category: str, entry: Optional[EntryView]
         text.append(f"  needs {', '.join(entry.needs)}", style=palette.WARN)
     elif entry is not None and entry.takes_targets and not entry.follows:
         text.append("  its own values", style=palette.MUTED_LIGHT)
-    if note:
-        text.append(f"  {note}", style=palette.MUTED_LIGHT)
+    text.append_text(verdict_note(v))
     return Row(f"fetcher:{entry.key}" if entry else f"pick:{f['name']}", text,
-               f"{f['name']}: {about(f)}")
+               f"{_verdict_help(v)}{f['name']}: {about(f)}")
 
 
 def tool_rows(category: Mapping[str, Any], view: Optional[ToolView], platform_config: Mapping[str, Any],
-              show_all: bool) -> List[Row]:
-    """The page of one tool. `view` is None until one of its fetchers is ticked."""
+              show_all: bool, found: Optional[Mapping[str, Verdict]] = None, more: int = 0,
+              checking: bool = False) -> List[Row]:
+    """The page of one tool. `view` is None until one of its fetchers is ticked. `found` is what a check of the
+    account said (api.check_tool), and `more` how many fetchers it suggests that aren't ticked."""
     rows: List[Row] = []
     title = category.get("display_name") or label(category["name"])
     if view:
@@ -162,11 +182,19 @@ def tool_rows(category: Mapping[str, Any], view: Optional[ToolView], platform_co
     ticked = [f for f in listed if f["name"] in by_use]
     show_all = show_all or not ticked
     rows.append(heading("What to collect", f"{len(ticked)} of {len(listed)}, space to tick"))
-    for f in listed if show_all else ticked:
+    if api.discovery_of(category) and not checking:
+        rows.append(action("check", f"Check {'again ' if found else ''}what you use in {title}",
+                           "Looks at what the account has, about a minute. It reads only, and nothing is kept."))
+    if more:
+        rows.append(action("suggested", f"Tick {more} more that {agree(more, 'has', 'have')} something to read"))
+    found = found or {}
+    # What the account has nothing for goes last.
+    for f in sorted(listed if show_all else ticked,
+                    key=lambda f: f["name"] not in by_use and f["name"] in found and not found[f["name"]].applies):
         if f["name"] in by_use:
-            rows += [_fetcher_row(f, category["name"], e) for e in by_use[f["name"]]]
+            rows += [_fetcher_row(f, category["name"], e, found.get(f["name"])) for e in by_use[f["name"]]]
         else:
-            rows.append(_fetcher_row(f, category["name"], None))
+            rows.append(_fetcher_row(f, category["name"], None, found.get(f["name"])))
     if len(ticked) < len(listed) and ticked:
         rows.append(action("toggle_all", "Show only what is ticked" if show_all else f"Show all {len(listed)}"))
     return rows

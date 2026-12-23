@@ -2,6 +2,7 @@ name: aws_security_groups
 version: 0.4.0
 description: Lists EC2 security groups (ID, name, VPC) and per-group inbound/outbound rules (protocol, port range, IPv4 and IPv6 CIDRs, referenced security groups and prefix lists), including all-traffic rules that have no port range.
 category: aws
+applies_to: [security_group]
 
 supports_targets: true
 

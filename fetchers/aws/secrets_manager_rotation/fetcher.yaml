@@ -2,6 +2,7 @@ name: aws_secrets_manager_rotation
 version: 0.3.0
 description: Shows each Secrets Manager secret's rotation status and interval, last rotation date, KMS key, owning service, primary region and the resource policy that controls who can read it.
 category: aws
+applies_to: [secret]
 
 supports_targets: true
 

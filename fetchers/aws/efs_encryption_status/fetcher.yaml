@@ -2,6 +2,7 @@ name: aws_efs_encryption_status
 version: 0.2.0
 description: For each EFS file system in the account/region, reports encryption at rest (Encrypted flag, KMS key). Aggregates a per-account encryption-coverage percentage.
 category: aws
+applies_to: [efs_file_system]
 
 supports_targets: true
 
