@@ -12,6 +12,10 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **Admitted Kubernetes Pod security validators.** For `EVD-KUBERNETES-ADMITTED-POD-SECURITY`, the
+  configuration validator requires one versioned comparison with equal security-setting fingerprints.
+  The existing collection-health validator checks the report's exit code. See the
+  [evidence format and synthetic sample](docs/admitted_pod_security_evidence.md).
 - **`k8s_admission_policies` 0.1.0 (beta): the admission policies of each EKS cluster.** One record per cluster
   (`EVD-K8S-ADMISSION-POLICIES`) with native ValidatingAdmissionPolicies and their bindings (v1, else v1beta1), Kyverno
   ClusterPolicies, Policies and PolicyExceptions with each rule's type, failure action and image patterns, the Kyverno
