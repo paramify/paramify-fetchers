@@ -16,6 +16,7 @@ pytest.importorskip("pytest_textual_snapshot", reason="snapshot tests need the '
 from textual.widgets import Input  # noqa: E402
 
 from framework import api  # noqa: E402
+from framework.tui import words  # noqa: E402
 from framework.tui.app import FetcherApp  # noqa: E402
 from framework.tui.components import chrome  # noqa: E402
 from framework.tui.screens import welcome  # noqa: E402
@@ -38,7 +39,7 @@ def shot(snap_compare, demo_workspace, no_network, monkeypatch, tui_size):
     Each step is a key, a tuple of keys typed in one go and settled once, or an
     async callable given the pilot (to click a button that has no key)."""
     monkeypatch.setattr(chrome, "datetime", _Frozen)
-    monkeypatch.setattr(welcome, "datetime", _Frozen)
+    monkeypatch.setattr(words, "datetime", _Frozen)
     clock = SimpleNamespace(now=0.0)
     monkeypatch.setattr(welcome, "time", SimpleNamespace(monotonic=lambda: clock.now))
 
@@ -133,7 +134,7 @@ def test_manifest_preview(shot):
 
 
 def test_run_complete(shot, demo_workspace, monkeypatch):
-    def replay(manifest, root, on_event=None, manifest_path=None):
+    def replay(manifest, root, on_event=None, manifest_path=None, only=None):
         for event in demo_workspace.run_events:
             on_event(event)
 
@@ -151,7 +152,7 @@ def test_evidence_file_preview(shot):
 
 def test_paramify_no_token(shot):
     """The demo workspace has no token: the page reads nothing and says why."""
-    assert shot("5")
+    assert shot("4")
 
 
 def _setup_status() -> dict:
@@ -201,17 +202,17 @@ def _setup_status() -> dict:
 def test_paramify_by_fetcher(shot, monkeypatch):
     monkeypatch.setattr(api, "paramify_status", lambda *a, **k: _setup_status())
     monkeypatch.setattr(api, "list_artifacts", lambda set_id: [])
-    assert shot("5")
+    assert shot("4")
 
 
 def test_paramify_by_capability(shot, monkeypatch):
     monkeypatch.setattr(api, "paramify_status", lambda *a, **k: _setup_status())
     monkeypatch.setattr(api, "list_artifacts", lambda set_id: [])
-    assert shot("5", "right_square_bracket")
+    assert shot("4", "right_square_bracket")
 
 
 def test_pipelines(shot):
-    assert shot("6")
+    assert shot("4", "left_square_bracket")
 
 
 @pytest.fixture
@@ -255,7 +256,7 @@ def test_paramify_upload_plan(shot, workspace, demo_workspace, stub_paramify_sta
     }])
     status["workspace"]["base_url"] = "https://api.example.test"  # conftest.FAKE_PARAMIFY_URL
     monkeypatch.setattr(api, "list_artifacts", lambda set_id: [])
-    assert shot("5", "u")
+    assert shot("4", "u")
     assert not [c for c in workspace.calls if c[0] != "GET"]
 
 
@@ -276,4 +277,4 @@ def _write_validator(root, key: str, name: str, source: str) -> None:
 def test_validators(shot, demo_workspace):
     _write_validator(demo_workspace.root, "demo_policies_enabled", "Demo Policies Are Enabled", "paramify")
     _write_validator(demo_workspace.root, "demo_mfa_everyone", "Demo MFA Covers Everyone", "community")
-    assert shot("4", "right")
+    assert shot("3", "right_square_bracket", "right")

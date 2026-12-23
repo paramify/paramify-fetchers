@@ -100,7 +100,7 @@ async def _settle(app, pilot):
 
 
 async def _open(app, pilot) -> ParamifyPage:
-    await pilot.press("5")
+    await pilot.press("4")
     await _settle(app, pilot)
     return app.screen.query_one(ParamifyPage)
 
@@ -290,7 +290,7 @@ def test_only_scan_reports_points_at_pipelines(tmp_path, monkeypatch, run_tui):
         page = await _open(app, pilot)
         return _text(page.query_one("#pf-grid-empty", Static).content)
 
-    assert "They are on the Pipelines tab (6)." in run_tui(body, _manifest(tmp_path))
+    assert "They are under Scan reports" in run_tui(body, _manifest(tmp_path))
 
 
 def test_a_refresh_does_not_pull_the_view_off_pipelines(tmp_path, monkeypatch, run_tui):
@@ -298,13 +298,13 @@ def test_a_refresh_does_not_pull_the_view_off_pipelines(tmp_path, monkeypatch, r
 
     async def body(app, pilot):
         page = await _open(app, pilot)
-        await pilot.press("6")
+        await pilot.press("4", "left_square_bracket")
         await pilot.pause()
         page.request_status()
         await _settle(app, pilot)
-        return app.screen.query_one(TabbedContent).active
+        return app.screen.query_one(TabbedContent).active, page.view
 
-    assert run_tui(body, _manifest(tmp_path)) == "tab-pipelines"
+    assert run_tui(body, _manifest(tmp_path)) == ("tab-paramify", "pipelines-page")
 
 
 def test_a_status_for_another_manifest_is_dropped(tmp_path, monkeypatch, run_tui):
@@ -317,7 +317,7 @@ def test_a_status_for_another_manifest_is_dropped(tmp_path, monkeypatch, run_tui
     _stub(monkeypatch, slow)
 
     async def body(app, pilot):
-        await pilot.press("5")
+        await pilot.press("4")
         await pilot.pause()
         app.manifest_path = tmp_path / "other.yaml"
         gate.set()
@@ -395,30 +395,23 @@ def test_filter_matches_name_and_reference_id(tmp_path, monkeypatch, run_tui):
     assert focused == "pf-filter" and by_name == ["bravo"] and by_ref == ["charlie"]
 
 
-def _w_hint(page) -> str:
-    return dict(page.HINTS)["w"]
-
-
 def test_w_hides_ready_rows_and_totals_say_so(tmp_path, monkeypatch, run_tui):
     _stub(monkeypatch, _status())
 
     async def body(app, pilot):
         page = await _open(app, pilot)
-        before = _w_hint(page)
         await pilot.press("w")
         await pilot.pause()
-        hidden = _keys(page), _text(page.query_one("#pf-totals", Static).content), _w_hint(page)
+        hidden = _keys(page), _text(page.query_one("#pf-totals", Static).content)
         await pilot.press("w")
         await pilot.pause()
-        return before, hidden, _keys(page), _w_hint(page)
+        return hidden, _keys(page)
 
-    before, (keys, totals, hint), again, after = run_tui(body, _manifest(tmp_path))
-    assert before == "hide ready", "the footer must say what w does"
+    (keys, totals), again = run_tui(body, _manifest(tmp_path))
     assert keys == ["bravo", "charlie"]
     assert totals.rstrip().endswith("showing 2 of 3")
     assert "scripts 1/3" in totals  # the totals still count every fetcher
-    assert hint == "show all"
-    assert again == ["alpha", "bravo", "charlie"] and after == "hide ready"
+    assert again == ["alpha", "bravo", "charlie"]
 
 
 def test_a_filter_that_matches_nothing_clears_the_detail(tmp_path, monkeypatch, run_tui):
@@ -576,7 +569,28 @@ def test_actions_are_off_without_a_token(tmp_path, monkeypatch, run_tui):
 
     allowed, footer = run_tui(body, _manifest(tmp_path))
     assert allowed == [False, False, False]
-    assert "sync scripts" not in footer and "upload run" not in footer and "refresh" in footer
+    assert "enter add the API token" in footer
+
+
+def test_enter_without_a_token_asks_for_it_and_reads_again(tmp_path, monkeypatch, run_tui):
+    from framework.tui.modals import FormModal
+
+    monkeypatch.delenv("PARAMIFY_UPLOAD_API_TOKEN", raising=False)
+    _stub(monkeypatch, _status(token=False, capabilities=[]))
+    monkeypatch.setattr(api, "save_secret", lambda *a, **k: {"shell_wins": False})
+
+    async def body(app, pilot):
+        page = await _open(app, pilot)
+        reads = []
+        monkeypatch.setattr(page, "request_status", lambda: reads.append(1))
+        await pilot.press("enter")
+        await pilot.pause()
+        assert isinstance(app.screen, FormModal)
+        await pilot.press(*"tok", "enter")
+        await _settle(app, pilot)
+        return reads, app.screen.query_one(TabbedContent).active
+
+    assert run_tui(body, _manifest(tmp_path)) == ([1], "tab-paramify")
 
 
 def test_an_empty_manifest_keeps_focus_in_the_page(tmp_path, monkeypatch, run_tui):
@@ -976,7 +990,7 @@ def test_coming_back_on_the_capability_view_focuses_it(tmp_path, monkeypatch, ru
         page = await _capability_lens(app, pilot)
         await pilot.press("3")
         await pilot.pause()
-        await pilot.press("5")
+        await pilot.press("4")
         await _settle(app, pilot)
         on_return = app.focused.id
         await pilot.press("escape")
@@ -1103,7 +1117,7 @@ def test_the_capability_view_says_it_is_reading(tmp_path, monkeypatch, run_tui):
     _stub(monkeypatch, slow)
 
     async def body(app, pilot):
-        await pilot.press("5")
+        await pilot.press("4")
         await pilot.pause()
         page = app.screen.query_one(ParamifyPage)
         await pilot.press("right_square_bracket")

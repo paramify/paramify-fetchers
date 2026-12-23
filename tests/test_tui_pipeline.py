@@ -67,7 +67,7 @@ def test_j_lists_pipeline_jobs(tmp_path, monkeypatch, run_tui):
     monkeypatch.setattr(api, "issues_jobs", lambda root, **kw: jobs)
 
     async def body(app, pilot):
-        await pilot.press("6")
+        await pilot.press("4", "left_square_bracket")
         await pilot.pause()
         await pilot.press("j")
         await _settle(app, pilot)
@@ -90,7 +90,7 @@ def test_a_failed_job_offers_retry_and_cancel_behind_a_confirm(tmp_path, monkeyp
     )
 
     async def body(app, pilot):
-        await pilot.press("6")
+        await pilot.press("4", "left_square_bracket")
         await pilot.pause()
         await pilot.press("j")
         await _settle(app, pilot)
@@ -122,7 +122,7 @@ def test_shift_c_closes_a_manifest_assessment_after_a_warning(tmp_path, monkeypa
         app.manifest["run"]["fetchers"][0]["config"] = {
             "assessment_id": "A-1", "assessment_name": "Monthly Scan",
         }
-        await pilot.press("6")
+        await pilot.press("4", "left_square_bracket")
         await pilot.pause()
         await pilot.press("C")
         await pilot.pause()
@@ -141,7 +141,7 @@ def test_shift_c_closes_a_manifest_assessment_after_a_warning(tmp_path, monkeypa
 
 def test_shift_c_with_no_assessment_says_so(tmp_path, run_tui):
     async def body(app, pilot):
-        await pilot.press("6")
+        await pilot.press("4", "left_square_bracket")
         await pilot.pause()
         await pilot.press("C")
         await pilot.pause()
@@ -160,7 +160,7 @@ def test_each_page_picks_the_newest_run_of_its_own_kind(tmp_path, run_tui):
 
     async def body(app, pilot):
         assert latest_run_scoped(app, "evidence")[0]["dir"] == str(evidence)
-        await pilot.press("6")
+        await pilot.press("4", "left_square_bracket")
         await pilot.pause()
         assert app.screen.query_one(PipelinesPage)._issues_run_dir == str(scans)
 
@@ -201,7 +201,7 @@ def test_pipelines_keys_work_on_a_pipeline_only_manifest(tmp_path, monkeypatch, 
     monkeypatch.setenv("PARAMIFY_UPLOAD_API_TOKEN", "t")
 
     async def body(app, pilot):
-        await pilot.press("6")
+        await pilot.press("4", "left_square_bracket")
         await pilot.pause()
         page = app.screen.query_one(PipelinesPage)
         assert app.focused is not None and app.focused in page.walk_children()
@@ -223,7 +223,7 @@ def test_pipelines_tab_lists_the_scan_report_fetchers(tmp_path, run_tui):
     async def body(app, pilot):
         from framework.tui.components.table import DataTable
 
-        await pilot.press("6")
+        await pilot.press("4", "left_square_bracket")
         await pilot.pause()
         table = app.screen.query_one("#pipelines-fetchers", DataTable)
         return [str(table.get_row_at(i)[0]) for i in range(table.row_count)]
@@ -243,7 +243,7 @@ def _sends_to(tmp_path, run_tui, edit) -> list:
     async def body(app, pilot):
         from framework.tui.components.table import DataTable
 
-        await pilot.press("6")
+        await pilot.press("4", "left_square_bracket")
         await pilot.pause()
         table = app.screen.query_one("#pipelines-fetchers", DataTable)
         return [str(table.get_row_at(i)[1]) for i in range(table.row_count)]
@@ -292,7 +292,7 @@ def test_focus_returns_to_the_pipelines_page_after_a_send(tmp_path, monkeypatch,
          "created_at": "", "counts": None, "blocked_by": None}])
 
     async def body(app, pilot):
-        await pilot.press("6")
+        await pilot.press("4", "left_square_bracket")
         await pilot.pause()
         page = app.screen.query_one(PipelinesPage)
         await pilot.press("i")
@@ -342,7 +342,7 @@ def test_a_broken_catalog_does_not_stop_the_tui(tmp_path, monkeypatch, run_tui):
         from framework.tui.components.table import DataTable
         from framework.tui.screens.workspace import WorkspaceScreen
 
-        for key in ("6", "1", "6"):
+        for key in ("4", "left_square_bracket", "1", "4"):
             await pilot.press(key)
             await pilot.pause()
         table = app.screen.query_one("#pipelines-fetchers", DataTable)
@@ -356,20 +356,20 @@ def test_a_broken_catalog_does_not_stop_the_tui(tmp_path, monkeypatch, run_tui):
 
 
 @pytest.mark.parametrize(
-    "busy_page, busy_flag, tab, keys",
+    "busy_page, busy_flag, view, keys",
     [
-        (ParamifyPage, "_acting", "6", ("i",)),     # upload or sync running: no scan send
-        (ParamifyPage, "_acting", "6", ("C",)),     # ... and no cycle close
-        (ParamifyPage, "_planning", "6", ("i",)),   # a preview being planned: no scan send
-        (PipelinesPage, "_uploading", "5", ("u",)),  # scan send running: no evidence upload
-        (PipelinesPage, "_uploading", "5", ("s",)),  # ... no scripts preview
-        (PipelinesPage, "_uploading", "5", ("v",)),  # ... and no validators preview
+        (ParamifyPage, "_acting", "pipelines-page", ("i",)),     # upload or sync running: no scan send
+        (ParamifyPage, "_acting", "pipelines-page", ("C",)),     # ... and no cycle close
+        (ParamifyPage, "_planning", "pipelines-page", ("i",)),   # a preview being planned: no scan send
+        (PipelinesPage, "_uploading", "pf-by-fetcher", ("u",)),  # scan send running: no evidence upload
+        (PipelinesPage, "_uploading", "pf-by-fetcher", ("s",)),  # ... no scripts preview
+        (PipelinesPage, "_uploading", "pf-by-fetcher", ("v",)),  # ... and no validators preview
     ],
     ids=["action-blocks-send", "action-blocks-close", "planning-blocks-send",
          "send-blocks-upload", "send-blocks-scripts", "send-blocks-validators"],
 )
 def test_one_paramify_write_runs_at_a_time_across_pages(
-    tmp_path, monkeypatch, run_tui, stub_paramify_status, busy_page, busy_flag, tab, keys
+    tmp_path, monkeypatch, run_tui, stub_paramify_status, busy_page, busy_flag, view, keys
 ):
     """The Paramify and Pipelines pages share one busy guard, as they did on one page:
     while either runs a write, the other refuses to start one and says why."""
@@ -386,7 +386,8 @@ def test_one_paramify_write_runs_at_a_time_across_pages(
     async def body(app, pilot):
         app.manifest["run"]["fetchers"][0]["config"] = {"assessment_id": "A-1"}
         setattr(app.screen.query_one(busy_page), busy_flag, True)
-        await pilot.press(tab)
+        await pilot.press("4")
+        app.screen.query_one(ParamifyPage).show_view(view)
         await _settle(app, pilot)  # the Paramify tab reads its status before its keys show
         await pilot.press(*keys)
         await _settle(app, pilot)

@@ -45,7 +45,7 @@ NO_SCANS = "This manifest has no scan-report fetchers. Add one on the Set up tab
 
 
 class PipelinesPage(ParamifyWriter, ButtonRowNav, Vertical):
-    HINTS = [("i", "send reports"), ("j", "jobs"), ("C", "close cycle"), ("r", "refresh")]
+    HINTS = [("enter", "actions")]
 
     BINDINGS = [
         # Not ctrl+i: most terminals send the same byte for ctrl+i and Tab, so
@@ -122,7 +122,7 @@ class PipelinesPage(ParamifyWriter, ButtonRowNav, Vertical):
         """
         if self.screen is not self.app.screen:
             return  # a modal is on top
-        if self.screen.query_one(TabbedContent).active != "tab-pipelines":
+        if self.screen.query_one(TabbedContent).active != "tab-paramify" or not self.display:
             return  # the user went elsewhere; don't pull them back
         focused = self.app.focused
         if focused is not None and not focused.disabled and focused in self.walk_children():

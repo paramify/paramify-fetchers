@@ -21,7 +21,11 @@ from framework.config_loader import discover_fetchers  # noqa: E402
 from framework.contract import Validator  # noqa: E402
 from framework.tui.components.table import DataTable  # noqa: E402
 from framework.tui.screens import validators as page_mod  # noqa: E402
-from framework.tui.screens.validators import ValidatorModal, ValidatorsPage, describe_rule  # noqa: E402
+from framework.tui.screens.validators import (  # noqa: E402
+    ValidatorModal,
+    ValidatorsPage,
+    describe_rule,
+)
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 REF = discover_fetchers(REPO_ROOT)["demo_hello"].evidence_set.reference_id
@@ -66,7 +70,7 @@ def _rows(table: DataTable) -> list:
 
 
 async def _open(pilot) -> ValidatorsPage:
-    await pilot.press("4")
+    await pilot.press("3", "right_square_bracket")
     await pilot.pause()
     return pilot.app.screen.query_one(ValidatorsPage)
 

@@ -25,6 +25,8 @@ from framework.tool_setup import ToolView
 from framework.tui import palette
 from framework.tui.components.rows import TOP, Row, RowList, action
 from framework.tui.modals import ConfirmModal, PreviewModal
+from framework.tui.screens.paramify import ParamifyPage
+from framework.tui.screens.results import ResultsPage
 from framework.tui.screens.run_result import AGAIN, EVIDENCE, SETUP, ResultCard
 from framework.tui.screens.run_state import (
     FAILED,
@@ -137,7 +139,7 @@ class RunPage(Vertical):
         elif kind == "upload":
             self._upload(self.state.folders[int(rest)].dir)
         elif kind == REPORTS:
-            self.post_message(self.Leave("tab-pipelines"))
+            self.post_message(self.Leave("tab-paramify", lambda: self.screen.query_one(ParamifyPage).show_view("pipelines-page")))
         elif kind == "result":
             self._open_result(rest)
         else:  # a tool, or the line that says there is none
@@ -153,7 +155,7 @@ class RunPage(Vertical):
             elif chosen == SETUP:
                 self.post_message(self.Leave("tab-setup", lambda: self._setup.open_tool(r.category, key)))
             elif chosen == EVIDENCE:
-                self.post_message(self.Leave("tab-evidence"))
+                self.post_message(self.Leave("tab-results", lambda: self.screen.query_one(ResultsPage).show_view("evidence-page")))
 
         self.app.push_screen(ResultCard(r, getattr(d, "description", "") or "", self.app.root_path,
                                         can_run=not self.state.running), done)

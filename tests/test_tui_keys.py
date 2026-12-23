@@ -28,10 +28,11 @@ import pytest
 
 pytest.importorskip("textual", reason="TUI tests need the 'tui' extra")
 
-from textual.widgets import Button, DataTable, Input, TabbedContent  # noqa: E402
+from textual.widgets import Button, Input, TabbedContent  # noqa: E402
 
 from framework import api  # noqa: E402
 from framework.tui.modals import ConfirmModal, FormModal  # noqa: E402
+from framework.tui.screens.evidence import EvidencePage  # noqa: E402
 from framework.tui.screens.paramify import ParamifyPage  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -86,7 +87,7 @@ def test_each_tab_focuses_a_widget_in_its_own_page(tmp_path, run_tui, stub_param
 
     async def body(app, pilot):
         landed = {}
-        for key, tab in zip("123456", app.screen.TAB_IDS):
+        for key, tab in zip("1234", app.screen.TAB_IDS):
             await pilot.press(key)
             await pilot.pause()
             assert app.screen.query_one(TabbedContent).active == tab
@@ -102,11 +103,50 @@ def test_each_tab_focuses_a_widget_in_its_own_page(tmp_path, run_tui, stub_param
     assert landed == {
         "tab-setup": "setup-tools",
         "tab-run": "run-rows",
-        "tab-evidence": "evidence-runs",
+        "tab-results": "evidence-runs",
         "tab-paramify": "pf-grid",
-        "tab-pipelines": "issues-summary",
-        "tab-validators": "vs-fetchers",
     }
+
+
+def test_the_brackets_go_through_a_tabs_views(tmp_path, run_tui, stub_paramify_status):
+    stub_paramify_status()
+
+    async def body(app, pilot):
+        landed = {}
+        for key in ("3", "4"):
+            await pilot.press(key)
+            await pilot.pause()
+            landed[key] = []
+            for _ in range(3):
+                await pilot.press("right_square_bracket")
+                await pilot.pause()
+                landed[key].append(_focus_id(app))
+        return landed
+
+    landed = run_tui(body, _write_manifest(tmp_path))
+    assert landed["3"] == ["vs-fetchers", "evidence-runs", "vs-fetchers"]
+    assert landed["4"][1:] == ["issues-summary", "pf-grid"] and landed["4"][0] in ("pf-cap-grid", "pf-cap-error")
+
+
+def test_enter_on_paramify_lists_the_actions_by_name(tmp_path, monkeypatch, run_tui, stub_paramify_status):
+    """Nobody has to know the letters."""
+    stub_paramify_status()
+    calls = []
+    monkeypatch.setattr(ParamifyPage, "action_upload_run", lambda self: calls.append(1))
+
+    async def body(app, pilot):
+        await pilot.press("4")
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+        await pilot.press("enter")
+        await pilot.pause()
+        await pilot.press(*"upload")
+        await pilot.press("enter")
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+
+    run_tui(body, _write_manifest(tmp_path))
+    assert calls == [1]
 
 
 def test_repeat_tab_press_keeps_pane_focus(tmp_path, run_tui):
@@ -141,7 +181,7 @@ def test_ctrl_p_opens_no_palette_and_page_keys_reach_the_page(tmp_path, monkeypa
     monkeypatch.setattr(ParamifyPage, "action_sync_scripts", lambda self: calls.append(1))
 
     async def body(app, pilot):
-        await pilot.press("5")
+        await pilot.press("4")
         await app.workers.wait_for_complete()
         await pilot.pause()
         await pilot.press("ctrl+p")
@@ -177,7 +217,7 @@ def test_enter_on_a_run_drills_into_its_files(tmp_path, run_tui):
         await pilot.press("3")
         await pilot.pause()
         assert _focus_id(app) == "evidence-runs"
-        assert app.screen.query_one("#evidence-files", DataTable).row_count == 2
+        assert len(app.screen.query_one(EvidencePage)._rows) == 3  # a heading and two files
         await pilot.press("enter")
         await pilot.pause()
         return _focus_id(app)

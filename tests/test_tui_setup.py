@@ -380,13 +380,14 @@ def test_every_tool_and_every_fetcher_page_opens(path, run_tui):
 def test_the_tabs_and_their_beta_tags(path, run_tui):
     async def body(app, pilot):
         tabs = app.screen.query_one(TabbedContent)
-        label = tabs.get_tab("tab-pipelines").label
-        return [str(t.label) for t in tabs.query("ContentTab")], \
-            [(label.plain[s.start:s.end], str(s.style)) for s in label.spans]
+        views = [t.label for t in app.screen.query(".views-strip Tab")]
+        return [str(t.label) for t in tabs.query("ContentTab")], [v.plain for v in views], \
+            [(v.plain[s.start:s.end], str(s.style)) for v in views for s in v.spans]
 
-    labels, spans = run_tui(body, path)
-    assert labels == ["Set up", "Run", "Evidence", "Validators beta", "Paramify", "Pipelines beta"]
-    assert spans == [("beta", "$warning")]
+    labels, views, spans = run_tui(body, path)
+    assert labels == ["Set up", "Run", "Results", "Paramify"]
+    assert views == ["Evidence", "Validators beta", "By fetcher", "By capability", "Scan reports beta"]
+    assert spans == [("beta", "$warning")] * 2
 
 
 def test_a_manifest_opens_on_the_tool_that_needs_something_and_forgets_the_last_one(path, tmp_path, run_tui):

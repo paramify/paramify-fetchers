@@ -103,7 +103,7 @@ def test_an_ordinary_fetcher_has_no_community_label(tmp_path, run_tui, on_setup)
 
 def test_validators_tab_labels_a_community_fetcher(tmp_path, demo_hello_is_community, run_tui):
     async def body(app, pilot):
-        await pilot.press("4")
+        await pilot.press("3", "right_square_bracket")
         await pilot.pause()
         row = app.screen.query_one("#vs-fetchers", DataTable).get_row_at(0)
         return _text(row[-1]), str(app.screen.query_one("#vs-right").border_title)

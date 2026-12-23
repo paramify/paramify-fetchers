@@ -16,7 +16,7 @@ from framework.runner.manifest_loader import (
     resolved_paramify,
     schema_errors,
 )
-from framework.tui.screens.welcome import WelcomeScreen
+from framework.tui.words import ago
 
 
 def _entry(use: str) -> ManifestEntry:
@@ -135,10 +135,10 @@ def test_every_target_of_a_fan_out_entry_shares_its_entry_key(tmp_path):
     assert {r.entry_key for r in results} == {"t_fetcher#1"}
 
 
-def test_welcome_relative_reads_old_and_suffixed_run_ids():
+def test_ago_reads_old_and_suffixed_run_ids():
     old = "2020-01-02T03-04-05Z"
-    assert WelcomeScreen._relative(old) != old
-    assert WelcomeScreen._relative(old + "-a1f3") == WelcomeScreen._relative(old)
+    assert ago(old) != old
+    assert ago(old + "-a1f3") == ago(old)
 
 
 def test_a_pipeline_entry_ignores_an_inherited_direct():

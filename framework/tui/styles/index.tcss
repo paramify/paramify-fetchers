@@ -148,30 +148,17 @@ RunPage { height: 1fr; padding: 1 1 0 1; }
 #result-claude.shown { display: block; }
 #result-actions { height: auto; margin-top: 1; border: none; background: transparent; }
 
-/* Evidence browser */
-EvidencePage {
-    height: 1fr;
-}
+/* Evidence: runs on the left, the selected one's files on the right. */
+EvidencePage { height: 1fr; padding: 1 1 0 1; }
+#evidence-left { width: 38%; min-width: 30; max-width: 46; background: $surface; padding: 1 0; }
+#evidence-right { width: 1fr; margin-left: 1; background: $surface; padding: 1 1 0 1; }
+#evidence-title { height: auto; padding: 0 1; margin-bottom: 1; text-style: bold; }
+#evidence-dir { height: auto; padding: 1 2 0 2; }
+#evidence-help { height: 2; padding: 0 1; border-top: solid $panel; color: $text-muted; }
 
-#evidence-top {
-    height: auto;
-    padding: 1 1 0 1;
-    align: left middle;
-}
-
-#evidence-dir {
-    width: 1fr;
-}
-
-#evidence-body {
-    height: 1fr;
-    padding: 1 1 0 1;
-}
-
-#evidence-left { width: 38%; }
-#evidence-right { width: 1fr; margin-left: 1; }
-
-#evidence-runs, #evidence-files { height: 1fr; }
+/* The names of a tab's views, over them (components/views.py). */
+.views-strip { height: 2; }
+ResultsPage, ResultsPage > ContentSwitcher { height: 1fr; }
 
 /* Prose that wraps under a summary table (the Pipelines send panel's
    preflight errors and warnings). */
@@ -192,7 +179,6 @@ ParamifyPage { height: 1fr; padding: 0 1; }
 #pf-summary.problem { color: $warning; border-left: tall $warning; }
 #pf-activity-panel { height: 13; margin-top: 1; }
 #pf-log { height: 1fr; }
-#pf-lens-tabs { margin-top: 1; }
 #pf-lens { height: 1fr; }
 #pf-by-fetcher, #pf-by-capability { height: 1fr; }
 #pf-grid-panel { height: 1fr; min-height: 8; }
@@ -213,14 +199,11 @@ ParamifyPage { height: 1fr; padding: 0 1; }
 #pf-pairs { height: 1fr; }
 /* A short terminal drops the blank rows, so the list keeps its rows (the row
    under it gives way, sized from Python). */
-ParamifyPage.short #pf-summary, ParamifyPage.short #pf-lens-tabs { margin-top: 0; }
+ParamifyPage.short #pf-summary { margin-top: 0; }
 ParamifyPage.short #pf-filter { margin-bottom: 0; }
 ParamifyPage.short #pf-totals { height: 1; border-top: none; }
 ParamifyPage.short #pf-detail, ParamifyPage.short #pf-activity-panel { margin-top: 0; }
 ParamifyPage.short #pf-grid-panel { min-height: 0; }
-/* The view bar gives its two rows to the list; [ and ] still switch views,
-   and the list's title says which one shows. */
-ParamifyPage.short #pf-lens-tabs { display: none; }
 ParamifyPage.short #pf-cap-filter { margin-bottom: 0; }
 ParamifyPage.short #pf-pairs-panel { margin-top: 0; }
 ParamifyPage.short #pf-cap-panel { min-height: 0; }
@@ -398,19 +381,14 @@ SetupPage { height: 1fr; padding: 1 1 0 1; }
 #setup-title { height: auto; padding: 0 1; text-style: bold; }
 #setup-status { height: 1; padding: 0 1; margin-bottom: 1; }
 #setup-overall { height: auto; padding: 1 2 0 2; color: $text-muted; }
-#setup-tools, #setup-rows, #run-rows { height: 1fr; border: none; padding: 0; background: transparent; }
-#setup-tools:focus, #setup-rows:focus, #run-rows:focus { border: none; background: transparent; }
-#setup-tools, #setup-rows, #run-rows, #tools-list { text-wrap: nowrap; text-overflow: ellipsis; }
-#setup-tools > .option-list--option, #setup-rows > .option-list--option, #run-rows > .option-list--option { padding: 0 1; }
-#setup-tools > .option-list--option-highlighted, #setup-rows > .option-list--option-highlighted,
-#run-rows > .option-list--option-highlighted {
-    background: $panel; color: $text; text-style: none;
-}
-#setup-tools:focus > .option-list--option-highlighted, #setup-rows:focus > .option-list--option-highlighted,
-#run-rows:focus > .option-list--option-highlighted {
-    background: $primary 30%; color: $text; text-style: bold;
-}
-#setup-rows > .option-list--option-disabled, #run-rows > .option-list--option-disabled { color: $text; }
+/* The lists of lines that Set up, Run and Evidence are made of. */
+RowList { height: 1fr; border: none; padding: 0; background: transparent; }
+RowList:focus { border: none; background: transparent; }
+RowList, #tools-list { text-wrap: nowrap; text-overflow: ellipsis; }
+RowList > .option-list--option { padding: 0 1; }
+RowList > .option-list--option-highlighted { background: $panel; color: $text; text-style: none; }
+RowList:focus > .option-list--option-highlighted { background: $primary 30%; color: $text; text-style: bold; }
+RowList > .option-list--option-disabled { color: $text; }
 #setup-help { height: 3; padding: 0 1; border-top: solid $panel; color: $text-muted; }
 SetupPage.short { padding: 0; }
 SetupPage.short #setup-help { height: 2; }

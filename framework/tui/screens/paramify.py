@@ -30,15 +30,15 @@ from textual.widgets import (
     Input,
     RichLog,
     Static,
-    Tab,
     TabbedContent,
-    Tabs,
 )
 
 from framework import api
+from framework.paramify_auth import UPLOAD_TOKEN_ENV
 from framework.sync.render import confirm_lines
 from framework.tui import palette
 from framework.tui.components.table import DataTable
+from framework.tui.components.views import VIEW_BINDINGS, Views
 from framework.tui.modals import ConfirmModal
 from framework.tui.screens.paramify_events import (
     BUSY_NOTICE,
@@ -48,11 +48,13 @@ from framework.tui.screens.paramify_events import (
     upload_event_lines,
     upload_summary,
 )
+from framework.tui.screens.pipelines import PipelinesPage
+from framework.tui.screens.setup.page import SetupPage
 from framework.tui.words import agree, host, plural
 
 NO_TOKEN = "No Paramify API token. Paste one under Upload settings on the Set up tab."
 EMPTY = "No fetchers in this manifest yet.\nAdd them on the Set up tab (1)."
-ONLY_SCAN = "This manifest's fetchers all send scan reports. They are on the Pipelines tab (6)."
+ONLY_SCAN = "This manifest's fetchers all send scan reports. They are under Scan reports: press [."
 NO_LINKS = "No capability uses this evidence set yet.\nLink its validators to a capability in Paramify."
 CAPS_OFFLINE = "Capabilities are read from Paramify.\nThey show once a token is set."
 READING = "reading the workspace…"
@@ -255,7 +257,10 @@ def totals_text(rows: list, shown: int, errors: dict | None = None) -> Text:
     return text
 
 
-class ParamifyPage(ParamifyWriter, Vertical):
+class ParamifyPage(ParamifyWriter, Views, Vertical):
+    VIEWS = {"pf-by-fetcher": "By fetcher", "pf-by-capability": "By capability", "pipelines-page": "Scan reports [$warning]beta[/]"}
+    switcher_id = "pf-lens"
+
     class Uploaded(Message):
         """An upload of one run folder ended well."""
 
@@ -266,20 +271,19 @@ class ParamifyPage(ParamifyWriter, Vertical):
     _uploading = ""  # the run folder being sent
 
     BINDINGS = [
-        Binding("r", "refresh_status", "Refresh"),
-        Binding("slash", "focus_filter", "Filter"),
-        Binding("w", "hide_ready", "Hide ready / show all"),
+        # In the order the action list shows them.
+        Binding("u", "upload_run", "Upload the latest run"),
         Binding("s", "sync_scripts", "Sync scripts"),
         Binding("v", "sync_validators", "Sync validators"),
-        Binding("u", "upload_run", "Upload run"),
-        Binding("left_square_bracket", "lens(-1)", "Previous view", show=False),
-        Binding("right_square_bracket", "lens(1)", "Next view", show=False),
+        Binding("w", "hide_ready", "Hide what is ready, or show it again"),
+        Binding("slash", "focus_filter", "Filter"),
+        Binding("r", "refresh_status", "Read Paramify again"),
+        *VIEW_BINDINGS,
     ]
 
     def compose(self) -> ComposeResult:
         yield Static("", id="pf-summary")
-        yield Tabs(Tab("by fetcher", id="lens-fetcher"), Tab("by capability", id="lens-capability"),
-                   id="pf-lens-tabs")
+        yield from self.compose_strip()
         with ContentSwitcher(initial="pf-by-fetcher", id="pf-lens"):
             with Vertical(id="pf-by-fetcher"):
                 with Vertical(id="pf-grid-panel", classes="panel"):
@@ -306,6 +310,7 @@ class ParamifyPage(ParamifyWriter, Vertical):
                     yield Static("", id="pf-cap-error")
                 with Vertical(id="pf-pairs-panel", classes="panel"):
                     yield DataTable(id="pf-pairs", cursor_type="row")
+            yield PipelinesPage(id="pipelines-page")
 
     def on_mount(self) -> None:
         self._status: dict | None = None
@@ -328,7 +333,6 @@ class ParamifyPage(ParamifyWriter, Vertical):
         activity = self.query_one("#pf-activity-panel", Vertical)
         activity.border_title = "activity"
         activity.display = False
-        self.query_one("#pf-lens-tabs", Tabs).can_focus = False
         # Without a token or a capabilities read the view shows only this text,
         # and it takes focus, so [ ] and the tab keys still reach the page.
         self.query_one("#pf-cap-error", Static).can_focus = True
@@ -397,8 +401,9 @@ class ParamifyPage(ParamifyWriter, Vertical):
             self.set_class(short, "short")
             self.call_after_refresh(self.call_after_refresh, self._fit)
             return
-        view = self.query_one("#pf-lens", ContentSwitcher).current or "pf-by-fetcher"
-        panel_id, list_id, slots = self._VIEW_LAYOUT[view]
+        if self.view not in self._VIEW_LAYOUT:
+            return  # the scan reports size themselves
+        panel_id, list_id, slots = self._VIEW_LAYOUT[self.view]
         panel, table = self.query_one(panel_id), self.query_one(list_id)
         rows = self.DETAIL_ROWS_TALL if self.app.size.height >= self.TALL_TERMINAL else self.DETAIL_ROWS
         if panel.display and table.display and panel.outer_size.height:  # laid out; the list may have no rows
@@ -430,17 +435,14 @@ class ParamifyPage(ParamifyWriter, Vertical):
 
     @property
     def HINTS(self) -> list:  # noqa: N802 — the workspace reads HINTS off every page
-        hints = [("↑↓", "row"), ("/", "filter")]
-        if self._by_fetcher():
-            hints.append(("w", "show all" if self._hide_ready else "hide ready"))
-        hints.append(("[ ]", "view"))
-        if self._actions_on():
-            hints += [("s", "sync scripts"), ("v", "sync validators"), ("u", "upload run")]
-        return hints + [("r", "refresh")]
+        if self.view == "pipelines-page":
+            return [self.VIEW_HINT]
+        no_token = self._status is not None and not self._status["workspace"].get("token")
+        return [("enter", "add the API token" if no_token else "actions"), ("/", "filter"), self.VIEW_HINT]
 
     def _actions_on(self) -> bool:
-        # Only this page's own work hides the keys. While the Pipelines tab
-        # sends, they stay and answer with BUSY_NOTICE (see ParamifyWriter).
+        # Only this page's own work hides the keys. While the scan reports
+        # send, they stay and answer with BUSY_NOTICE (see ParamifyWriter).
         return self._online() and not self._own_busy
 
     @property
@@ -448,9 +450,12 @@ class ParamifyPage(ParamifyWriter, Vertical):
         return self._planning or self._acting
 
     def _by_fetcher(self) -> bool:
-        return self.query_one("#pf-lens", ContentSwitcher).current != "pf-by-capability"
+        return self.view == "pf-by-fetcher"
 
     def check_action(self, action: str, parameters) -> bool | None:
+        if self.view == "pipelines-page" and action in ("focus_filter", "sync_scripts", "sync_validators", "upload_run",
+                                                        "refresh_status"):
+            return False
         if action in ("sync_scripts", "sync_validators", "upload_run"):
             return self._actions_on()
         if action == "hide_ready":
@@ -613,7 +618,7 @@ class ParamifyPage(ParamifyWriter, Vertical):
                     ready = sum(r["ready"] for r in rows)
                     line.append(f"    {ready}/{len(rows)} ready", style=palette.OK if ready == len(rows) else palette.WARN)
             if status["pipelines_count"]:
-                line.append(f"    {status['pipelines_count']} scan-report fetchers → Pipelines (6)", style=palette.MUTED)
+                line.append(f"    {status['pipelines_count']} under Scan reports", style=palette.MUTED)
             if status["skipped"]:
                 line.append(f"    skipped: {', '.join(status['skipped'])}", style=palette.WARN)
         if self._reading:
@@ -690,34 +695,26 @@ class ParamifyPage(ParamifyWriter, Vertical):
 
     # -- views ------------------------------------------------------------ #
 
-    _LENSES = ("pf-by-fetcher", "pf-by-capability")
-    _LENS_TABS = {"pf-by-fetcher": "lens-fetcher", "pf-by-capability": "lens-capability"}
-
-    def action_lens(self, step: int) -> None:
-        current = self.query_one("#pf-lens", ContentSwitcher).current or self._LENSES[0]
-        target = self._LENSES[(self._LENSES.index(current) + step) % len(self._LENSES)]
-        self._show_lens(target, focus=True)
-
-    def on_tabs_tab_activated(self, event: Tabs.TabActivated) -> None:
-        if event.tabs.id != "pf-lens-tabs" or event.tab is None:
-            return
-        event.stop()  # the workspace's own tab bar must not see this
-        target = next(k for k, v in self._LENS_TABS.items() if v == event.tab.id)
-        if self.query_one("#pf-lens", ContentSwitcher).current != target:
-            self._show_lens(target, focus=True)
-
-    def _show_lens(self, target: str, *, focus: bool) -> None:
-        self.query_one("#pf-lens", ContentSwitcher).current = target
-        self.query_one("#pf-lens-tabs", Tabs).active = self._LENS_TABS[target]
+    def view_shown(self, focus: bool) -> None:
         self._refresh_hints()
         self.call_after_refresh(self._fit)  # each view fits its own list and the row under it
-        if focus:  # only on a key or click on this page, so never from another tab
+        if focus:
             self._focus_lens()
+
+    def on_data_table_row_selected(self, event: DataTable.RowSelected) -> None:
+        """Enter on a line: what can be done here, by name. Without a token that is one thing: paste it."""
+        if self._status is not None and not self._status["workspace"].get("token"):
+            self.screen.query_one(SetupPage).ask_credential(UPLOAD_TOKEN_ENV, self.request_status)
+        else:
+            self.screen.action_actions()
 
     def _focus_lens(self) -> None:
         """Focus the list of the view that shows, never one in the hidden view."""
         if self._by_fetcher():
             self._focus_target().focus()
+            return
+        if self.view == "pipelines-page":
+            self.query_one(PipelinesPage).focus_default()
             return
         grid = self.query_one("#pf-cap-grid", DataTable)
         (grid if grid.display else self.query_one("#pf-cap-error", Static)).focus()

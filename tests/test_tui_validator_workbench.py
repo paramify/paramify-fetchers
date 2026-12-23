@@ -165,7 +165,7 @@ async def _settle(app, pilot) -> None:
 
 async def open_validator(app, pilot, row: int) -> ValidatorModal:
     """Tab 4, into the validators, onto `row` (1 = the first under PARAMIFY), enter."""
-    await pilot.press("4")
+    await pilot.press("3", "right_square_bracket")
     await _settle(app, pilot)
     await pilot.press("right")
     page = app.screen.query_one(ValidatorsPage)
@@ -188,7 +188,7 @@ def test_the_list_shows_each_validators_latest_result_in_paramify(tmp_path, monk
     stub(monkeypatch, registry)
 
     async def body(app, pilot):
-        await pilot.press("4")
+        await pilot.press("3", "right_square_bracket")
         await _settle(app, pilot)
         page = app.screen.query_one(ValidatorsPage)
         table = page.query_one("#vs-validators", DataTable)
@@ -352,7 +352,7 @@ def test_after_w_it_points_at_the_paramify_tabs_sync(tmp_path, monkeypatch, run_
     saved = next(n for n in seen["notices"] if n.startswith("Saved "))
     assert "paramify validators sync" not in seen["claude"] and "paramify validators sync" not in saved
     if tracked:
-        hint = "To send it, press v on the Paramify tab (5): it shows what changed and updates it on a yes."
+        hint = "To send it, press v on the Paramify tab (4): it shows what changed and updates it on a yes."
         assert hint in seen["claude"] and saved.endswith(hint)
     else:
         assert "This manifest doesn't track it, so press space to track it." in saved

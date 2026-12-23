@@ -1,4 +1,4 @@
-"""The Validators tab (4): choose which validators each fetcher tracks.
+"""Validators, on the Results tab (3): choose which validators each fetcher tracks.
 
 Left: the manifest's fetchers, with how many Paramify-made and community-made
 validators each one tracks. Right: every validator available for the
@@ -360,8 +360,8 @@ class ValidatorModal(AskClaude, ModalScreen[bool]):
         previews it as an update and sends it on a yes."""
         if not self.tracked:
             return ("This manifest doesn't track it, so press space to track it. Then press v on the "
-                    "Paramify tab (5) to send it.")
-        return "To send it, press v on the Paramify tab (5): it shows what changed and updates it on a yes."
+                    "Paramify tab (4) to send it.")
+        return "To send it, press v on the Paramify tab (4): it shows what changed and updates it on a yes."
 
     def _failing(self) -> bool:
         local = self.local or {}
@@ -542,12 +542,11 @@ class ValidatorModal(AskClaude, ModalScreen[bool]):
 
 
 class ValidatorsPage(Vertical):
-    HINTS = [("space", "track / untrack"), ("enter", "test & details"), ("a", "back to defaults"),
-             ("←→", "fetchers / validators")]
+    HINTS = [("↑↓←→", "move"), ("enter", "test"), ("space", "track")]
 
     BINDINGS = [
         Binding("space", "toggle", "Track", show=False),
-        Binding("a", "defaults", "Defaults", show=False),
+        Binding("a", "defaults", "Track the default validators again", show=False),
         # Priority: the tables bind left / right to their own cell cursor.
         Binding("right", "to_validators", show=False, priority=True),
         Binding("left", "to_fetchers", show=False, priority=True),

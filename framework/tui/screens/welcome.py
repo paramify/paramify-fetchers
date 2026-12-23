@@ -14,9 +14,7 @@ from __future__ import annotations
 
 import colorsys
 import math
-import re
 import time
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
@@ -35,7 +33,7 @@ from framework.tui import palette
 from framework.tui.components.chrome import UpdateNotice
 from framework.tui.components.table import DataTable
 from framework.tui.modals import ConfirmModal, FormModal, PickerModal
-from framework.tui.words import plural
+from framework.tui.words import ago, plural
 
 # The stack step's "skip" choice; no stack id can contain a NUL.
 _NO_STACK = "\0none"
@@ -296,33 +294,12 @@ class WelcomeScreen(Screen):
         return Text("✓ runnable", style="#9ECE6A")
 
     @staticmethod
-    def _relative(ts: str) -> str:
-        """Humanize a last-run stamp (run_id format or plain date); raw on mismatch."""
-        ts = re.sub(r"(?<=Z)-[0-9a-f]{4}$", "", ts)  # run ids carry a 4-hex suffix
-        for fmt in ("%Y-%m-%dT%H-%M-%SZ", "%Y-%m-%dT%H:%M:%SZ", "%Y-%m-%d"):
-            try:
-                then = datetime.strptime(ts, fmt).replace(tzinfo=timezone.utc)
-                break
-            except ValueError:
-                continue
-        else:
-            return ts
-        seconds = int((datetime.now(timezone.utc) - then).total_seconds())
-        if seconds < 60:
-            return "just now"
-        if seconds < 3600:
-            return f"{seconds // 60}m ago"
-        if seconds < 86400:
-            return f"{seconds // 3600}h ago"
-        return f"{seconds // 86400}d ago"
-
-    @staticmethod
     def _last_run_cell(m: dict) -> Text:
         if not m.get("last_run"):
             return Text("— never run", style="#565F89")
         result = m.get("last_result") or ""
         style = "#F7768E" if result.startswith("0/") else "#9ECE6A"
-        t = Text(f"{WelcomeScreen._relative(m['last_run'])}  ", style="#565F89")
+        t = Text(f"{ago(m['last_run'])}  ", style="#565F89")
         t.append(result, style=style)
         return t
 

@@ -1,7 +1,6 @@
 """WorkspaceScreen — the fetcher workspace.
 
-Hosts the shared chrome (AppHeader + HintFooter) and the Set up / Run /
-Evidence / Validators / Paramify / Pipelines tabs. The App pushes this once a manifest is chosen
+Hosts the shared chrome (AppHeader + HintFooter) and the Set up / Run / Results / Paramify tabs. The App pushes this once a manifest is chosen
 (from the welcome front door, or directly via --manifest). The active manifest can be
 swapped in place with the quick-picker (`m`), which reloads the pages.
 """
@@ -20,6 +19,7 @@ from framework.tui.modals import PickerModal
 from framework.tui.screens.evidence import EvidencePage
 from framework.tui.screens.paramify import ParamifyPage
 from framework.tui.screens.pipelines import PipelinesPage
+from framework.tui.screens.results import ResultsPage
 from framework.tui.screens.run import RunPage
 from framework.tui.screens.setup.page import SetupPage
 from framework.tui.screens.validators import ValidatorsPage
@@ -29,7 +29,7 @@ _MOVEMENT_KEYS = {"up", "down", "left", "right", "home", "end", "pageup", "paged
 
 
 class WorkspaceScreen(Screen):
-    TAB_IDS = ["tab-setup", "tab-run", "tab-evidence", "tab-validators", "tab-paramify", "tab-pipelines"]
+    TAB_IDS = ["tab-setup", "tab-run", "tab-results", "tab-paramify"]
 
     # A one-shot callable that overrides the default focus for the next pane
     # activation (used by the search shortcut to land on the filter box instead
@@ -46,10 +46,8 @@ class WorkspaceScreen(Screen):
     BINDINGS = [
         Binding("1", "go_tab(0)", "Set up"),
         Binding("2", "go_tab(1)", "Run"),
-        Binding("3", "go_tab(2)", "Evidence"),
-        Binding("4", "go_tab(3)", "Validators"),
-        Binding("5", "go_tab(4)", "Paramify"),
-        Binding("6", "go_tab(5)", "Pipelines"),
+        Binding("3", "go_tab(2)", "Results"),
+        Binding("4", "go_tab(3)", "Paramify"),
         Binding("slash", "focus_search", "Find a fetcher"),
         Binding("question_mark", "actions", "All actions", show=False),
         Binding("ctrl+r", "run", "Run"),
@@ -66,15 +64,10 @@ class WorkspaceScreen(Screen):
                 yield SetupPage(id="setup-page")
             with TabPane("Run", id="tab-run"):
                 yield RunPage(id="run-page")
-            with TabPane("Evidence", id="tab-evidence"):
-                yield EvidencePage(id="evidence-page")
-            # "beta": a tag after the name, in the theme's warning color.
-            with TabPane("Validators [$warning]beta[/]", id="tab-validators"):
-                yield ValidatorsPage(id="validators-page")
+            with TabPane("Results", id="tab-results"):
+                yield ResultsPage(id="results-page")
             with TabPane("Paramify", id="tab-paramify"):
                 yield ParamifyPage(id="paramify-page")
-            with TabPane("Pipelines [$warning]beta[/]", id="tab-pipelines"):
-                yield PipelinesPage(id="pipelines-page")
         yield HintFooter()
 
     def on_mount(self) -> None:
@@ -218,7 +211,8 @@ class WorkspaceScreen(Screen):
             b = active.binding
             if active.enabled and b.description and not self._is_movement(b):
                 found.setdefault(b.description, (key, active))
-        names = {"slash": "/", "plus": "+", "minus": "-", "question_mark": "?"}
+        names = {"slash": "/", "plus": "+", "minus": "-", "question_mark": "?",
+                 "left_square_bracket": "[", "right_square_bracket": "]"}
         options = [(text, f"{names.get(key, key):<10} {text}") for text, (key, _) in found.items()]
 
         def done(chosen: Optional[str]) -> None:
