@@ -8,7 +8,7 @@ run:
         api_url: https://qualys.example.com
         page_size: 1000
         allow_empty: false
-        # Optional host limits. qualys_was_findings reads web apps, not hosts, so its entry sets them to ""
+        # Optional host limits. The WAS fetchers read web apps, not hosts, so their entries set them to ""
         exclude_tags: "staging,lab"
         include_tags: "production"
         host_ids: "101,102"
@@ -36,6 +36,17 @@ run:
       config:
         close_cycle: never
         # The platform's host limits would fail this run; "" here keeps them for the fetchers above
+        host_ids: ""
+        asset_group_ids: ""
+        include_tags: ""
+        exclude_tags: ""
+    # The same findings in the layout of the Detections list download. Use this one or the one above, not both
+    - use: qualys_was_findings_csv
+      secrets:
+        username: ${env:QUALYS_USERNAME}
+        password: ${env:QUALYS_PASSWORD}
+      config:
+        close_cycle: never
         host_ids: ""
         asset_group_ids: ""
         include_tags: ""

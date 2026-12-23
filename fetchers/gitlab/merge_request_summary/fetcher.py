@@ -3,7 +3,9 @@
 KSI-CMT-LMC: GitLab Merge Request Summary
 
 Pulls recent merge requests for a single GitLab project with approval,
-discussion, and timing metadata — evidence of change-management process.
+discussion, and timing metadata — evidence of change-management process. Each
+merge request also carries its change record: linked issues, label dates,
+approval dates, and the configured sections of its description.
 
 Single-target per invocation; fanout across multiple projects happens at the
 runner layer (see fetcher.yaml: supports_targets: true).
@@ -14,22 +16,45 @@ import logging
 import os
 import re
 import sys
+import time
 from datetime import datetime, timedelta, timezone
+from functools import partial
 from pathlib import Path
-from typing import Any, Dict, List, Optional
-from urllib.parse import quote
+from typing import Any, Dict, Iterator, List, NamedTuple, Optional, Tuple
+from urllib.parse import quote, urlparse
 
 import requests
 from dotenv import load_dotenv
 
-# The shared failure-reporting helper lives in fetchers/_lib/ — the same import
-# mechanism as a category `_shared` module, one directory up.
+# The shared failure-reporting helper lives in fetchers/_lib/, and the GitLab helpers in the category's _shared/.
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parents[1] / "_lib"))
+sys.path.insert(0, str(SCRIPT_DIR.parent / "_shared"))
 
+import gitlab_api  # noqa: E402
+from fedramp_scn import CHECKBOX_RE, normalize, strip_comments  # noqa: E402
 from fetcher_status import report_failure  # noqa: E402
+from gitlab_sections import read_description_section  # noqa: E402
 
 logger = logging.getLogger("gitlab_merge_request_summary")
+# The rate-limit warning keeps this fetcher's logger name.
+http_get = partial(gitlab_api.http_get, log=logger)
+
+# The runner kills a fetcher at 600 seconds and its evidence is lost, so no call or wait starts after this.
+COLLECTION_BUDGET_SECONDS = 480
+MAX_PAGES = 50
+
+
+class Settings(NamedTuple):
+    """How to read each merge request's change record. An empty heading or label is not configured."""
+
+    collect_change_records: bool = True
+    classification_heading: str = ""
+    impact_analysis_heading: str = ""
+    emergency_checkbox: str = ""
+    emergency_justification_heading: str = ""
+    post_approval_label: str = ""
+    section_max_chars: int = 2000
 
 
 def current_timestamp() -> str:
@@ -41,10 +66,6 @@ def get_env(name: str) -> str:
     if not value:
         raise RuntimeError(f"Missing required env var: {name}")
     return value
-
-
-def http_get(url: str, headers: Dict[str, str], params: Optional[Dict[str, Any]] = None) -> requests.Response:
-    return requests.get(url, headers=headers, params=params, timeout=30)
 
 
 def parse_datetime(s: str) -> Optional[datetime]:
@@ -124,6 +145,371 @@ def check_approval_before_merge(
     return all(t < merge_time for t in times)
 
 
+class ReadFailed(Exception):
+    """A change-record read failed. The ledger already holds the reason."""
+
+
+class ChangeRecordReader:
+    """Reads the per-merge-request lists behind the change record, and keeps a ledger of failed reads."""
+
+    def __init__(self, project_url: str, headers: Dict[str, str], deadline: float) -> None:
+        self.project_url = project_url
+        self.headers = headers
+        self.deadline = deadline
+        self.failures: List[Dict[str, Any]] = []
+        self.out_of_time = False
+
+    def fail(self, operation: str, kind: str, message: str) -> ReadFailed:
+        self.failures.append({"operation": operation, "type": kind, "message": message})
+        return ReadFailed(message)
+
+    def pages(self, iid: Any, resource: str) -> Iterator[List[Dict[str, Any]]]:
+        """Each page of merge_requests/:iid/<resource>. Raises ReadFailed on the first page that can't be read,
+        and FileNotFoundError on a 404, which an older GitLab answers for a resource it doesn't have."""
+        operation = f"list merge request {resource}"
+        url = f"{self.project_url}/merge_requests/{iid}/{resource}"
+        page = 1
+        while True:
+            if time.monotonic() >= self.deadline:
+                if not self.out_of_time:  # one entry covers every read skipped from here on
+                    self.out_of_time = True
+                    self.fail("read change records", "TimeBudgetExceeded",
+                              f"stopped at !{iid} {resource} after {COLLECTION_BUDGET_SECONDS} seconds; "
+                              "lower max_results or days_back, or set collect_change_records to false")
+                raise ReadFailed("time budget exceeded")
+            if page > MAX_PAGES:
+                raise self.fail(operation, "PageLimitExceeded", f"!{iid} has more than {MAX_PAGES} pages of {resource}")
+            try:
+                response = http_get(url, self.headers, {"per_page": 100, "page": page}, self.deadline)
+                if response.status_code == 404 and page == 1:
+                    raise FileNotFoundError(resource)
+                if response.status_code != 200:
+                    raise self.fail(operation, "HTTPError", f"!{iid}: {response.status_code} {response.text[:200]}")
+                items = response.json()
+            except (requests.exceptions.RequestException, ValueError) as e:
+                raise self.fail(operation, type(e).__name__, f"!{iid}: {e}") from e
+            if not isinstance(items, list) or not all(isinstance(item, dict) for item in items):
+                raise self.fail(operation, "TypeError", f"!{iid}: expected a list of objects")
+            yield items
+            next_page = response.headers.get("x-next-page") or response.headers.get("X-Next-Page")
+            if not next_page:
+                return
+            page = int(next_page)
+
+    def read(self, iid: Any, resource: str, optional: bool = False) -> Tuple[Optional[List[Dict[str, Any]]], str]:
+        """(items, "read"), or (None, "failed"), or (None, "not_available") for an `optional` resource GitLab
+        answers 404 for: this version doesn't have it."""
+        try:
+            return [item for page in self.pages(iid, resource) for item in page], "read"
+        except ReadFailed:
+            return None, "failed"
+        except FileNotFoundError:
+            if optional:
+                return None, "not_available"
+            self.fail(f"list merge request {resource}", "HTTPError", f"!{iid}: 404")
+            return None, "failed"
+
+
+def read_all_pages(
+    reader: "ChangeRecordReader", url: str, operation: str, iid: Any
+) -> Optional[List[Dict[str, Any]]]:
+    """Every page of a list the old evidence uses. None, with a ledger entry, when a page can't be read."""
+    items: List[Dict[str, Any]] = []
+    page = 1
+    while True:
+        if page > MAX_PAGES:
+            reader.fail(operation, "PageLimitExceeded", f"!{iid} has more than {MAX_PAGES} pages")
+            return None
+        response = http_get(url, reader.headers, {"per_page": 100, "page": page}, reader.deadline)
+        if response.status_code != 200:
+            reader.fail(operation, "HTTPError", f"!{iid}: {response.status_code} {response.text[:200]}")
+            return None
+        try:
+            body = response.json()
+        except ValueError as e:
+            reader.fail(operation, "ValueError", f"!{iid}: {e}")
+            return None
+        if not isinstance(body, list):
+            reader.fail(operation, "TypeError", f"!{iid}: expected a list")
+            return None
+        items.extend(body)
+        next_page = response.headers.get("x-next-page") or response.headers.get("X-Next-Page")
+        if not next_page:
+            return items
+        page = int(next_page)
+
+
+def read_object(
+    reader: "ChangeRecordReader", url: str, operation: str, iid: Any, optional: bool = False
+) -> Optional[Dict[str, Any]]:
+    """One object the old evidence uses. None, with a ledger entry, when it can't be read. With `optional`, a 403 or
+    404 is not a failure: approval_state is a paid-tier endpoint, and GitLab Free refuses it."""
+    response = http_get(url, reader.headers, deadline=reader.deadline)
+    if response.status_code in (403, 404) and optional:
+        return None
+    if response.status_code != 200:
+        reader.fail(operation, "HTTPError", f"!{iid}: {response.status_code} {response.text[:200]}")
+        return None
+    try:
+        body = response.json()
+    except ValueError as e:
+        reader.fail(operation, "ValueError", f"!{iid}: {e}")
+        return None
+    if not isinstance(body, dict):
+        reader.fail(operation, "TypeError", f"!{iid}: expected an object")
+        return None
+    return body
+
+
+def describe_issue(issue: Dict[str, Any], base_path: str) -> Dict[str, Any]:
+    """One linked issue by project path and iid. An external tracker's issue (Jira) has only an id and a title."""
+    web_url = issue.get("web_url") or ""
+    project_path = urlparse(web_url).path.partition("/-/")[0] if "/-/" in web_url else ""
+    if base_path and project_path.startswith(base_path + "/"):
+        project_path = project_path[len(base_path):]
+    external = issue.get("iid") is None
+    return {
+        "project_path": project_path.strip("/") or None,
+        "iid": issue.get("iid"),
+        "external_id": str(issue.get("id")) if external else None,
+        "title": issue.get("title"),
+        "issue_state": issue.get("state"),
+    }
+
+
+def collect_linked_issues(reader: Optional[ChangeRecordReader], iid: Any, base_path: str) -> Dict[str, Any]:
+    if reader is None:
+        closing, closes_status, related, references_status = None, "not_collected", None, "not_collected"
+    else:
+        closing, closes_status = reader.read(iid, "closes_issues")
+        related, references_status = reader.read(iid, "related_issues", optional=True)
+        if related is not None:
+            # GitLab lists a closing issue as related too. With the closing list unread, the two can't be told apart.
+            if closing is None:
+                related, references_status = None, "failed"
+            else:
+                closing_ids = {issue.get("id") for issue in closing}
+                related = [issue for issue in related if issue.get("id") not in closing_ids]
+    if closing or related:
+        has_linked_issue: Optional[bool] = True
+    else:
+        has_linked_issue = None if closing is None or related is None else False
+    return {
+        "has_linked_issue": has_linked_issue,
+        "has_closing_issue": None if closing is None else bool(closing),
+        "closes": None if closing is None else [describe_issue(i, base_path) for i in closing],
+        "closes_status": closes_status,
+        "references": None if related is None else [describe_issue(i, base_path) for i in related],
+        "references_status": references_status,
+    }
+
+
+def is_after(value: Optional[str], reference: Optional[str]) -> Optional[bool]:
+    """True when `value` is later than `reference`; None when either date is missing."""
+    later, earlier = parse_datetime(value or ""), parse_datetime(reference or "")
+    return later > earlier if later and earlier else None
+
+
+def collect_labels(reader: Optional[ChangeRecordReader], mr: Dict[str, Any]) -> Dict[str, Any]:
+    """The labels on the merge request now, each with its latest "add" event. The names come from the merge request."""
+    names = mr.get("labels") or []
+    added: Dict[str, Dict[str, Any]] = {}
+    if reader is None:
+        status = "not_collected"
+    elif not names:
+        status = "read"  # no label to date, so no call
+    else:
+        events, status = reader.read(mr.get("iid"), "resource_label_events")
+        for event in sorted(events or [], key=lambda e: e.get("created_at") or ""):
+            name = (event.get("label") or {}).get("name")  # GitLab sends a null label once the label is deleted
+            if name and event.get("action") == "add":
+                added[name] = event
+    return {
+        "dates_status": status,
+        "items": [
+            {
+                "name": name,
+                "added_at": added.get(name, {}).get("created_at"),
+                "added_by": (added.get(name, {}).get("user") or {}).get("username"),
+                "added_after_merge": is_after(added.get(name, {}).get("created_at"), mr.get("merged_at")),
+            }
+            for name in names
+        ],
+    }
+
+
+def approval_note_dates(reader: ChangeRecordReader, iid: Any, usernames: List[str]) -> Dict[str, str]:
+    """Each user's latest "approved this merge request" system note. Notes come newest first, so this stops early."""
+    dates: Dict[str, str] = {}
+    for page in reader.pages(iid, "notes"):
+        for note in page:
+            username = (note.get("author") or {}).get("username")
+            body = (note.get("body") or "").strip().lower()
+            if note.get("system") and body == "approved this merge request" and username in usernames:
+                dates.setdefault(username, note.get("created_at"))
+        if len(dates) == len(usernames):
+            break
+    return dates
+
+
+def collect_approval_records(
+    reader: Optional[ChangeRecordReader], mr: Dict[str, Any], approvals_data: Optional[Dict[str, Any]]
+) -> Dict[str, Any]:
+    """Who approved, when, and which source gave the date. GitLab 18.4 and later date the approval in the approvals
+    API; before that, only the system note has it. `approvals_data` is None when the approvals call failed."""
+    if approvals_data is None:
+        return {"dates_status": "failed", "items": None}
+    items = []
+    for entry in approvals_data.get("approved_by") or []:
+        user = entry.get("user") or {}
+        approved_at = entry.get("approved_at") or entry.get("created_at")
+        items.append({
+            "name": user.get("name"),
+            "username": user.get("username"),
+            "approved_at": approved_at,
+            "approved_at_source": "approvals_api" if approved_at else None,
+        })
+    undated = [i for i in items if not i["approved_at"] and i["username"]]
+    status = "read"
+    if undated and reader is None:
+        status = "not_collected"
+    elif undated and reader is not None:
+        try:
+            dates = approval_note_dates(reader, mr.get("iid"), [i["username"] for i in undated])
+        except ReadFailed:
+            dates, status = {}, "failed"
+        except FileNotFoundError:
+            reader.fail("list merge request notes", "HTTPError", f"!{mr.get('iid')}: 404")
+            dates, status = {}, "failed"
+        for item in undated:
+            if dates.get(item["username"]):
+                item["approved_at"], item["approved_at_source"] = dates[item["username"]], "system_note"
+    for item in items:
+        item["approved_after_merge"] = is_after(item["approved_at"], mr.get("merged_at"))
+    return {"dates_status": status, "items": items}
+
+
+def find_approval_after_merge(
+    mr: Dict[str, Any], approvals: Dict[str, Any], labels: Dict[str, Any], post_approval_label: str
+) -> Dict[str, Any]:
+    """Whether an approval is recorded after the merge: a GitLab approval, or the configured label."""
+    if not mr.get("merged_at"):
+        return {"recorded": None, "source": None}
+    if approvals["items"] is None:
+        by_approval: List[Optional[bool]] = [None]
+    else:
+        by_approval = [item["approved_after_merge"] for item in approvals["items"]]
+    by_label = [
+        item["added_after_merge"] for item in labels["items"]
+        if post_approval_label and item["name"].lower() == post_approval_label.lower()
+    ]
+    if True in by_approval:
+        return {"recorded": True, "source": "approval"}
+    if True in by_label:
+        return {"recorded": True, "source": "label"}
+    return {"recorded": None if None in by_approval + by_label else False, "source": None}
+
+
+def read_description(description: str, settings: Settings) -> Dict[str, Any]:
+    """The configured sections only. The rest of the description is not kept."""
+    description = strip_comments(description)
+    headings = {
+        "classification": settings.classification_heading,
+        "security_impact_analysis": settings.impact_analysis_heading,
+        "emergency_justification": settings.emergency_justification_heading,
+    }
+    sections = {
+        key: read_description_section(
+            description, heading, settings.section_max_chars, [h for k, h in headings.items() if k != key],
+            none_is_answer=key != "classification",
+        )
+        for key, heading in headings.items()
+    }
+    if settings.emergency_checkbox:
+        marker = normalize(settings.emergency_checkbox)
+        boxes = [m for m in map(CHECKBOX_RE.match, description.splitlines()) if m and marker in normalize(m.group("label"))]
+        emergency: Dict[str, Any] = {
+            "configured": True,
+            "checkbox_present": bool(boxes),
+            "declared": any(m.group("mark").lower() == "x" for m in boxes),
+        }
+    else:
+        emergency = {"configured": False}
+    return {
+        "classification": sections["classification"],
+        "security_impact_analysis": sections["security_impact_analysis"],
+        "emergency_change": {**emergency, "justification": sections["emergency_justification"]},
+    }
+
+
+def select_merge_requests(mrs: List[Dict[str, Any]], answers: List[Optional[bool]], state: str) -> Dict[str, Any]:
+    """The merge requests whose answer is True. The count is null while any answer is unknown."""
+    if state != "evaluated":
+        return {"evaluation": state, "count": None, "iids": None, "unknown_iids": None}
+    iids = [mr["iid"] for mr, answer in zip(mrs, answers) if answer]
+    unknown = [mr["iid"] for mr, answer in zip(mrs, answers) if answer is None]
+    return {
+        "evaluation": "incomplete" if unknown else "evaluated",
+        "count": None if unknown else len(iids),
+        "iids": iids,
+        "unknown_iids": unknown,
+    }
+
+
+def invert(value: Optional[bool]) -> Optional[bool]:
+    return None if value is None else not value
+
+
+def lacks_any_approval(mr: Dict[str, Any], post_approval_label: str) -> Optional[bool]:
+    """True when the merge request has no GitLab approval, before or after the merge, and does not carry the
+    post-approval label. None when the approvals could not be read."""
+    if post_approval_label and any(
+        item["name"].lower() == post_approval_label.lower() for item in mr["label_records"]["items"]
+    ):
+        return False
+    items = mr["approval_records"]["items"]
+    return None if items is None else not items
+
+
+def summarize_change_records(merged: List[Dict[str, Any]], settings: Settings) -> Dict[str, Any]:
+    """Which merged merge requests lack each part of a change record."""
+    issues = "evaluated" if settings.collect_change_records else "not_collected"
+
+    def configured(*names: str) -> str:
+        return "evaluated" if all(getattr(settings, n) for n in names) else "not_configured"
+
+    def unfilled(key: str) -> List[Optional[bool]]:
+        return [not mr["description_sections"][key].get("filled_in") for mr in merged]
+
+    def emergency(answer: Any) -> List[Optional[bool]]:
+        return [
+            answer(mr) if mr["description_sections"]["emergency_change"].get("declared") else False for mr in merged
+        ]
+
+    return {
+        "without_linked_issue": select_merge_requests(
+            merged, [invert(mr["linked_issues"]["has_linked_issue"]) for mr in merged], issues),
+        "without_closing_issue": select_merge_requests(
+            merged, [invert(mr["linked_issues"]["has_closing_issue"]) for mr in merged], issues),
+        "without_classification": select_merge_requests(
+            merged, unfilled("classification"), configured("classification_heading")),
+        "without_security_impact_analysis": select_merge_requests(
+            merged, unfilled("security_impact_analysis"), configured("impact_analysis_heading")),
+        "emergency_changes": select_merge_requests(
+            merged, emergency(lambda mr: True), configured("emergency_checkbox")),
+        "emergency_without_justification": select_merge_requests(
+            merged,
+            emergency(lambda mr: not mr["description_sections"]["emergency_change"]["justification"].get("filled_in")),
+            configured("emergency_checkbox", "emergency_justification_heading")),
+        "emergency_without_approval_after_merge": select_merge_requests(
+            merged, emergency(lambda mr: invert(mr["approval_after_merge"]["recorded"])),
+            configured("emergency_checkbox")),
+        "emergency_without_any_approval": select_merge_requests(
+            merged, emergency(lambda mr: lacks_any_approval(mr, settings.post_approval_label)),
+            configured("emergency_checkbox")),
+    }
+
+
 def get_merge_requests_summary(
     gitlab_url: str,
     api_token: str,
@@ -131,7 +517,9 @@ def get_merge_requests_summary(
     state: str,
     days_back: int,
     max_results: int,
+    settings: Settings = Settings(),
 ) -> Dict[str, Any]:
+    deadline = time.monotonic() + COLLECTION_BUDGET_SECONDS
     api_endpoint = f"{gitlab_url.rstrip('/')}/api/v4"
     headers = {
         "PRIVATE-TOKEN": api_token,
@@ -155,7 +543,7 @@ def get_merge_requests_summary(
     try:
         all_mrs: List[Dict[str, Any]] = []
         while len(all_mrs) < max_results:
-            response = http_get(mr_url, headers=headers, params=params)
+            response = http_get(mr_url, headers=headers, params=params, deadline=deadline)
             if response.status_code != 200:
                 raise RuntimeError(f"API Error: {response.status_code} {response.text}")
             page_mrs = response.json()
@@ -171,6 +559,8 @@ def get_merge_requests_summary(
         all_mrs = all_mrs[:max_results]
 
         enriched_mrs: List[Dict[str, Any]] = []
+        approvals_by_mr: List[Optional[Dict[str, Any]]] = []
+        reader = ChangeRecordReader(f"{api_endpoint}/projects/{encoded_project}", headers, deadline)
         for mr in all_mrs:
             iid = mr.get("iid")
             approvals_url = f"{api_endpoint}/projects/{encoded_project}/merge_requests/{iid}/approvals"
@@ -178,17 +568,16 @@ def get_merge_requests_summary(
             discussions_url = f"{api_endpoint}/projects/{encoded_project}/merge_requests/{iid}/discussions"
             changes_url = f"{api_endpoint}/projects/{encoded_project}/merge_requests/{iid}/changes"
 
-            approvals_resp = http_get(approvals_url, headers=headers)
-            approvals_data = approvals_resp.json() if approvals_resp.status_code == 200 else {}
+            approvals_read = read_object(reader, approvals_url, "get merge request approvals", iid)
+            approvals_by_mr.append(approvals_read)
+            approvals_data = approvals_read or {}
+            # A failed approvals read makes the approval fields below null, not "no approvals".
+            approvals_known = approvals_read is not None
 
-            approval_state_resp = http_get(approval_state_url, headers=headers)
-            approval_state_data = approval_state_resp.json() if approval_state_resp.status_code == 200 else {}
-
-            discussions_resp = http_get(discussions_url, headers=headers)
-            discussions = discussions_resp.json() if discussions_resp.status_code == 200 else []
-
-            changes_resp = http_get(changes_url, headers=headers)
-            changes_data = changes_resp.json() if changes_resp.status_code == 200 else {}
+            approval_state_data = read_object(
+                reader, approval_state_url, "get merge request approval state", iid, optional=True) or {}
+            discussions = read_all_pages(reader, discussions_url, "list merge request discussions", iid) or []
+            changes_data = read_object(reader, changes_url, "get merge request changes", iid) or {}
 
             enriched = {
                 "iid": iid,
@@ -204,10 +593,11 @@ def get_merge_requests_summary(
                 "target_branch": mr.get("target_branch"),
                 "web_url": mr.get("web_url"),
                 "approvals": {
-                    "required": approvals_data.get("approvals_required", 0),
-                    "received": len(approvals_data.get("approved_by", []) or []),
-                    "approvers": [a.get("user", {}).get("name") for a in (approvals_data.get("approved_by", []) or [])],
-                    "approved": approvals_data.get("approved", False),
+                    "required": approvals_data.get("approvals_required", 0) if approvals_known else None,
+                    "received": len(approvals_data.get("approved_by", []) or []) if approvals_known else None,
+                    "approvers": [a.get("user", {}).get("name") for a in (approvals_data.get("approved_by", []) or [])]
+                    if approvals_known else None,
+                    "approved": approvals_data.get("approved", False) if approvals_known else None,
                 },
                 "discussions": {
                     "count": len(discussions),
@@ -219,13 +609,25 @@ def get_merge_requests_summary(
                     "deletions": sum(c.get("deletions", 0) for c in (changes_data.get("changes", []) or [])),
                 },
                 "compliance_checks": {
-                    "has_approvals": len(approvals_data.get("approved_by", []) or []) > 0,
+                    "has_approvals": len(approvals_data.get("approved_by", []) or []) > 0 if approvals_known else None,
                     "has_discussion": len(discussions) > 0,
-                    "approved_before_merge": check_approval_before_merge(mr, approvals_data, approval_state_data),
+                    "approved_before_merge": check_approval_before_merge(mr, approvals_data, approval_state_data)
+                    if approvals_known else None,
                     "time_to_merge_hours": calculate_time_to_merge(mr) if mr.get("merged_at") else None,
                 },
             }
             enriched_mrs.append(enriched)
+
+        # After the loop above, so a slow or rate-limited change record can't cost any of that evidence.
+        base_path = urlparse(gitlab_url).path.rstrip("/")
+        optional_reader = reader if settings.collect_change_records else None
+        for mr, approvals_read, enriched in zip(all_mrs, approvals_by_mr, enriched_mrs):
+            enriched["linked_issues"] = collect_linked_issues(optional_reader, mr.get("iid"), base_path)
+            enriched["label_records"] = collect_labels(optional_reader, mr)
+            enriched["approval_records"] = collect_approval_records(optional_reader, mr, approvals_read)
+            enriched["approval_after_merge"] = find_approval_after_merge(
+                mr, enriched["approval_records"], enriched["label_records"], settings.post_approval_label)
+            enriched["description_sections"] = read_description(mr.get("description") or "", settings)
 
         merged_mrs = [mr for mr in enriched_mrs if mr.get("state") == "merged"]
         mrs_with_known_approval_timing = [
@@ -240,6 +642,15 @@ def get_merge_requests_summary(
         else:
             compliance_rate = None
 
+        # A merge request whose approvals could not be read counts in neither rate.
+        mrs_with_known_approvals = [mr for mr in enriched_mrs if mr["compliance_checks"]["has_approvals"] is not None]
+        if mrs_with_known_approvals or not enriched_mrs:
+            approval_rate: Optional[float] = calculate_percentage(
+                sum(1 for mr in mrs_with_known_approvals if mr["compliance_checks"]["has_approvals"]),
+                len(mrs_with_known_approvals),
+            )
+        else:
+            approval_rate = None
         metrics = {
             "total_mrs": len(enriched_mrs),
             "merged_count": len(merged_mrs),
@@ -251,15 +662,12 @@ def get_merge_requests_summary(
             ]),
             "mrs_with_approvals": sum(1 for mr in enriched_mrs if mr["compliance_checks"]["has_approvals"]),
             "mrs_with_discussion": sum(1 for mr in enriched_mrs if mr["compliance_checks"]["has_discussion"]),
-            "approval_rate": calculate_percentage(
-                sum(1 for mr in enriched_mrs if mr["compliance_checks"]["has_approvals"]),
-                len(enriched_mrs),
-            ),
+            "approval_rate": approval_rate,
             "compliance_rate": compliance_rate,
         }
 
         findings: List[Dict[str, Any]] = []
-        if metrics.get("approval_rate", 0) < 80:
+        if approval_rate is not None and approval_rate < 80:
             findings.append({
                 "severity": "warning",
                 "message": f"Only {metrics.get('approval_rate', 0):.1f}% of MRs have approvals",
@@ -292,11 +700,14 @@ def get_merge_requests_summary(
             "merge_requests": enriched_mrs,
             "compliance_summary": {
                 "change_management_active": len(merged_mrs) > 0,
-                "approval_process_enabled": metrics["approval_rate"] > 0,
+                "approval_process_enabled": None if approval_rate is None else approval_rate > 0,
                 "review_process_active": metrics["mrs_with_discussion"] > 0,
-                "meets_minimum_review": metrics["approval_rate"] >= 80,
+                "meets_minimum_review": None if approval_rate is None else approval_rate >= 80,
                 "findings": findings,
             },
+            "change_records": summarize_change_records(merged_mrs, settings),
+            "change_record_settings": settings._asdict(),
+            "api_failures": reader.failures,
             "retrieved_at": current_timestamp(),
         }
     except Exception as e:
@@ -311,6 +722,25 @@ def get_merge_requests_summary(
 def sanitize_for_filename(value: str) -> str:
     sanitized = value.replace("/", "_").replace(" ", "_")
     return re.sub(r"[^a-zA-Z0-9_-]", "_", sanitized)
+
+
+def read_settings() -> Settings:
+    """Raises RuntimeError, naming the variable, for a value it can't use."""
+    collect = os.environ.get("GITLAB_MR_COLLECT_CHANGE_RECORDS", "").strip().lower() or "true"
+    if collect not in ("true", "false"):
+        raise RuntimeError(f"GITLAB_MR_COLLECT_CHANGE_RECORDS must be true or false, not {collect!r}")
+    max_chars = os.environ.get("GITLAB_MR_SECTION_MAX_CHARS", "").strip() or "2000"
+    if not max_chars.isdigit() or int(max_chars) < 1:
+        raise RuntimeError(f"GITLAB_MR_SECTION_MAX_CHARS must be a whole number above 0, not {max_chars!r}")
+    return Settings(
+        collect_change_records=collect == "true",
+        classification_heading=os.environ.get("GITLAB_MR_CLASSIFICATION_HEADING", "").strip(),
+        impact_analysis_heading=os.environ.get("GITLAB_MR_IMPACT_ANALYSIS_HEADING", "").strip(),
+        emergency_checkbox=os.environ.get("GITLAB_MR_EMERGENCY_CHECKBOX", "").strip(),
+        emergency_justification_heading=os.environ.get("GITLAB_MR_EMERGENCY_JUSTIFICATION_HEADING", "").strip(),
+        post_approval_label=os.environ.get("GITLAB_MR_POST_APPROVAL_LABEL", "").strip(),
+        section_max_chars=int(max_chars),
+    )
 
 
 def main() -> int:
@@ -329,6 +759,7 @@ def main() -> int:
         gitlab_url = get_env("GITLAB_URL")
         api_token = get_env("GITLAB_API_TOKEN")
         project_id = get_env("GITLAB_PROJECT_ID")
+        settings = read_settings()
     except RuntimeError as e:
         report_failure(str(e), "bad_config")
         return 1
@@ -337,7 +768,8 @@ def main() -> int:
     days_back = int(os.environ.get("GITLAB_MR_DAYS_BACK", "30"))
     max_results = int(os.environ.get("GITLAB_MR_MAX_RESULTS", "50"))
 
-    result = get_merge_requests_summary(gitlab_url, api_token, project_id, state, days_back, max_results)
+    result = get_merge_requests_summary(gitlab_url, api_token, project_id, state, days_back, max_results, settings)
+    api_failures = result.pop("api_failures", [])
 
     result_with_metadata = {
         "metadata": {
@@ -346,6 +778,8 @@ def main() -> int:
             "project_group": project_id.split("/")[0] if "/" in project_id else "unknown",
             "gitlab_url": gitlab_url,
             "scan_timestamp": current_timestamp(),
+            "partial_failure": bool(api_failures),
+            "api_failures": api_failures,
         },
         **result,
     }
@@ -359,6 +793,13 @@ def main() -> int:
     if result.get("status") != "success":
         reason = result.get("message", "unknown error")
         report_failure(reason)
+        return 1
+    if api_failures:
+        first = api_failures[0]
+        report_failure(
+            f"{len(api_failures)} change-record read(s) failed; the first: {first['operation']}, {first['message']}",
+            "partial_failure",
+        )
         return 1
     return 0
 

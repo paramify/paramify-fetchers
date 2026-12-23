@@ -1,5 +1,5 @@
 name: aws_organizations_scp
-version: 0.3.0
+version: 0.3.1
 description: Lists AWS Organizations service control policies (SCPs) with their JSON content and the OUs/accounts they attach to, plus the organization and its roots. Records whether the SCPs could be read (PolicyRead) and, optionally, the SCPs that apply to each named account. Needs the management account or a delegated administrator; see fetchers/aws/README.md.
 category: aws
 

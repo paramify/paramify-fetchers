@@ -338,6 +338,8 @@ def _human_run_printer(err: bool = False):
         kind = ev["event"]
         if kind == "run_start":
             out(f"Run {style.head(ev['run_id'])} → {style.path(ev['run_dir'])}\n")
+            if ev.get("code_note"):
+                _err(f"  {style.mark('NOTE')}  {style.dim(ev['code_note'])}")
         elif kind == "fetcher_skip":
             _err(f"  {style.mark('SKIP')}  {style.name(ev['fetcher'])} {style.dim('(' + ev['reason'] + ')')}")
         elif kind == "fetcher_start":
@@ -1478,6 +1480,12 @@ def env_cmd(
 @app.command("run")
 def run_cmd(
     manifest: str = typer.Argument(..., help="Path to manifest yaml"),
+    only: Optional[List[str]] = typer.Option(
+        None, "--only",
+        help="Run only this manifest entry (entry key, or bare fetcher name for every "
+             "entry of that fetcher). Repeatable. Comparator depends_on already in the "
+             "manifest are pulled in.",
+    ),
     json_out: bool = typer.Option(False, "--json", help="Emit JSON summary"),
     print_run_dir: bool = typer.Option(
         False, "--print-run-dir",
@@ -1524,6 +1532,7 @@ def run_cmd(
                 m, root,
                 on_event=None if json_out else _human_run_printer(err=print_run_dir),
                 manifest_path=mpath,
+                only=only,
             )
     except (ValueError, RuntimeError) as e:
         if json_out:

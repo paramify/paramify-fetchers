@@ -11,6 +11,11 @@ answered. Contrary to Prowler's premise, verified live: the management plane's p
 so ARM Reader alone yields rotation policies. A vault whose data plane the credential
 cannot open answers 403 — recorded as `data_plane_status` inaccessible, a posture, not a
 failed run.
+
+A vault whose network rules (a private endpoint with public network access disabled) refuse ARM's key or secret list
+answers `ForbiddenByConnection`. That vault's keys and secrets are then listed on its data
+plane instead, which a collector inside the vault's network can reach; only when neither
+plane lists them is the read a failure.
 """
 
 import logging
@@ -65,6 +70,12 @@ ROTATE_ACTION = "rotate"
 # Which plane a merged policy came from: "no policy" vs "we could not see it".
 SOURCE_DATA_PLANE = "data_plane"
 SOURCE_MANAGEMENT_PLANE = "management_plane"
+
+# ARM's answer when the vault's network rules refuse the request ARM forwards to the vault.
+FORBIDDEN_BY_CONNECTION = "ForbiddenByConnection"
+MANAGEMENT_PLANE_ACCESSIBLE = "accessible"
+MANAGEMENT_PLANE_FORBIDDEN_BY_CONNECTION = "forbidden_by_connection"
+MANAGEMENT_PLANE_FAILED = "failed"
 
 # Cloud-specific fallback, used only when ARM returned no `vault_uri`.
 # ARM-provided URI remains preferred; derive the fallback from the same authority
@@ -231,6 +242,24 @@ def project_key_properties(properties) -> dict:
         "key_size": None,
         "curve_name": None,
         "rotation_policy": None,
+    }
+
+
+def project_secret_properties(properties) -> dict:
+    """Read a data-plane `SecretProperties` into `project_management_secret`'s shape.
+
+    Names and dates only: the value is never requested (no get_secret call), and
+    `content_type` and `tags` are not read.
+    """
+    return {
+        "id": model_attr(properties, "id"),
+        "name": model_attr(properties, "name"),
+        "location": None,
+        "enabled": model_attr(properties, "enabled"),
+        "created": model_attr(properties, "created_on"),
+        "updated": model_attr(properties, "updated_on"),
+        "expires": model_attr(properties, "expires_on"),
+        "not_before": model_attr(properties, "not_before"),
     }
 
 
@@ -571,18 +600,22 @@ def app_service_certificate_record(
     }
 
 
-def merge_rotation_policies(keys: list[dict], data_plane_policies: dict) -> list[dict]:
+def merge_rotation_policies(
+    keys: list[dict], data_plane_policies: dict, data_plane_keys: dict | None = None
+) -> list[dict]:
     """Attach each data-plane rotation policy to its management-plane key, by name.
 
     Prowler's merge plus one addition: a key the data plane knows but the
     management-plane list did not return is still emitted, never quietly dropped the
-    way Prowler's `keys_dict[name]` lookup drops it.
+    way Prowler's `keys_dict[name]` lookup drops it. Its dates come from the data
+    plane's key properties (`data_plane_keys`, projected), when given.
     """
+    data_plane_keys = data_plane_keys or {}
     by_name = {key["name"]: key for key in keys if key.get("name")}
     for name, policy in sorted(data_plane_policies.items()):
         record = by_name.get(name)
         if record is None:
-            record = key_record({"name": name})
+            record = key_record(data_plane_keys.get(name) or {"name": name})
             keys.append(record)
             by_name[name] = record
         if policy is None:
@@ -612,6 +645,12 @@ def vault_record(vault: dict) -> dict:
         # configured" vs "not visible to this credential".
         "data_plane_status": vault.get("data_plane_status") or DATA_PLANE_NOT_ATTEMPTED,
         "data_plane_message": vault.get("data_plane_message"),
+        # failed: ARM's key or secret list failed for another reason, recorded in api_failures.
+        # forbidden_by_connection: the vault's network rules refused ARM's key or secret
+        # list, so `keys_source`/`secrets_source` say which plane listed them instead.
+        "management_plane_status": vault.get("management_plane_status") or MANAGEMENT_PLANE_ACCESSIBLE,
+        "keys_source": vault.get("keys_source"),
+        "secrets_source": vault.get("secrets_source"),
         "keys": vault.get("keys") or [],
         "secrets": vault.get("secrets") or [],
         # not_authorized is "could not see", never "holds no certificates".
@@ -692,6 +731,9 @@ def summarize(vaults: list[dict]) -> dict:
             1 for v in vaults if v["data_plane_status"] == DATA_PLANE_INACCESSIBLE
         ),
         "rbac_authorization_vaults": sum(1 for v in vaults if v["rbac_authorization_enabled"]),
+        "management_plane_forbidden_by_connection_vaults": sum(
+            1 for v in vaults if v["management_plane_status"] == MANAGEMENT_PLANE_FORBIDDEN_BY_CONNECTION
+        ),
         "total_keys": len(keys),
         "enabled_keys": sum(1 for key in keys if key["enabled"]),
         "keys_with_readable_rotation_policy": len(visible_keys),
@@ -723,6 +765,20 @@ def is_data_plane_inaccessible(exc: BaseException) -> bool:
     Collector and exits 1 — unreachable is a broken run, no data action is a posture.
     """
     return any(cls.__name__ == "HttpResponseError" for cls in type(exc).__mro__)
+
+
+def is_forbidden_by_connection(exc: BaseException) -> bool:
+    """Did ARM refuse because the vault's network rules (a private endpoint) block it?
+
+    A vault firewall answers ForbiddenByFirewall instead, which stays a failure.
+
+    Matched on the error code ARM returns, read from the parsed error when there is
+    one and from the message otherwise.
+    """
+    if not is_data_plane_inaccessible(exc):
+        return False
+    code = model_attr(getattr(exc, "error", None), "code")
+    return code == FORBIDDEN_BY_CONNECTION or FORBIDDEN_BY_CONNECTION in str(exc)
 
 
 def vault_data_plane_uri(vault: dict) -> str | None:
@@ -795,32 +851,58 @@ def collect_management_plane(subscription_id, cred, collector: Collector) -> lis
     for vault in vaults:
         group, name = resource_group_from_id(vault.get("id")), vault.get("name")
         if not group or not name:
+            vault.setdefault("management_plane_status", MANAGEMENT_PLANE_FAILED)
             collector.record(
                 "keyvault.keys.list",
                 RuntimeError(f"key vault {name!r} has no resource group in its id"),
             )
             vault["keys"], vault["secrets"] = [], []
             continue
-        vault["keys"] = collector.guard(
-            f"keyvault.keys.list ({name})",
+        vault["keys"] = management_list(
+            vault, "keys", f"keyvault.keys.list ({name})", collector,
             lambda group=group, name=name: collect_management_plane_keys(
                 client, collector, group, name
             ),
-            default=[],
         )
         vault["secrets"] = sorted(
-            collector.guard(
-                f"keyvault.secrets.list ({name})",
+            management_list(
+                vault, "secrets", f"keyvault.secrets.list ({name})", collector,
                 lambda group=group, name=name: [
                     secret_record(project_management_secret(s))
                     for s in client.secrets.list(group, name)
                 ],
-                default=[],
             ),
             key=lambda r: r.get("name") or "",
         )
 
     return vaults
+
+
+def management_list(vault: dict, field: str, operation: str, collector: Collector, fn) -> list[dict]:
+    """Run one vault's ARM key or secret list.
+
+    ForbiddenByConnection is the vault's network rules refusing ARM, not a failed run:
+    the list is left to the data plane (`<field>_source` stays unset until it answers).
+    Other failures mark ARM listing as failed and are recorded in the run.
+    """
+    try:
+        records = fn()
+    except Exception as exc:  # noqa: BLE001 — boundary: classify, don't crash the run
+        if is_forbidden_by_connection(exc):
+            logger.warning(
+                "key vault %s: ARM %s list refused by the vault's network rules "
+                "(ForbiddenByConnection); listing them on the data plane instead",
+                vault.get("name"),
+                field,
+            )
+            vault["management_plane_status"] = MANAGEMENT_PLANE_FORBIDDEN_BY_CONNECTION
+            vault[f"{field}_from_data_plane"] = True
+            return []
+        vault.setdefault("management_plane_status", MANAGEMENT_PLANE_FAILED)
+        collector.record(operation, exc)
+        return []
+    vault[f"{field}_source"] = SOURCE_MANAGEMENT_PLANE
+    return records
 
 
 def collect_rotation_policies(vault: dict, cred, collector: Collector) -> None:
@@ -835,6 +917,7 @@ def collect_rotation_policies(vault: dict, cred, collector: Collector) -> None:
     if not vault_uri:
         vault["data_plane_status"] = DATA_PLANE_NOT_ATTEMPTED
         vault["data_plane_message"] = "no vault uri and no vault name to derive one from"
+        record_unlisted(vault, "keys", collector)
         return
 
     name = vault.get("name")
@@ -843,6 +926,7 @@ def collect_rotation_policies(vault: dict, cred, collector: Collector) -> None:
         # list() forces the ItemPaged: a 403 surfaces on the first page, not here.
         properties = list(key_client.list_properties_of_keys())
     except Exception as exc:  # noqa: BLE001 — boundary: classify, don't crash the run
+        record_unlisted(vault, "keys", collector, exc)
         if is_data_plane_inaccessible(exc):
             # Prowler's exact reading: a vault the credential holds no data action on
             # is a posture to report, not a failed collection.
@@ -885,7 +969,50 @@ def collect_rotation_policies(vault: dict, cred, collector: Collector) -> None:
             collector.record(f"keyvault.keys.get_key_rotation_policy ({name}/{key_name})", exc)
 
     vault["data_plane_status"] = DATA_PLANE_ACCESSIBLE
-    vault["keys"] = merge_rotation_policies(vault.get("keys") or [], policies)
+    data_plane_keys = {
+        model_attr(p, "name"): project_key_properties(p) for p in properties if model_attr(p, "name")
+    }
+    vault["keys"] = merge_rotation_policies(vault.get("keys") or [], policies, data_plane_keys)
+    if vault.get("keys_from_data_plane"):
+        vault["keys_source"] = SOURCE_DATA_PLANE
+
+
+def record_unlisted(vault: dict, field: str, collector: Collector, exc: BaseException | None = None) -> None:
+    """A vault whose ARM list was refused by its network rules, and whose data plane did not list
+    `field` either: the list is unread, so it is recorded as the failure it is (never 0)."""
+    if not vault.get(f"{field}_from_data_plane"):
+        return
+    reason = " ".join(str(exc).split())[:300] if exc is not None else "no vault uri to reach the data plane"
+    collector.record(
+        f"keyvault.{field}.list ({vault.get('name')})",
+        RuntimeError(
+            f"ARM answered ForbiddenByConnection and the data plane could not list the {field} either "
+            f"(run the collector from inside the vault's network): {reason}"
+        ),
+    )
+
+
+def collect_data_plane_secrets(vault: dict, cred, collector: Collector) -> None:
+    """For a vault whose ARM secret list was refused by its network rules: list the secrets'
+    names and dates on the data plane. The value of a secret is never requested."""
+    if not vault.get("secrets_from_data_plane"):
+        return
+    vault_uri = vault_data_plane_uri(vault)
+    if not vault_uri:
+        record_unlisted(vault, "secrets", collector)
+        return
+    from azure.keyvault.secrets import SecretClient
+
+    try:
+        client = SecretClient(vault_url=vault_uri, credential=cred)
+        listed = list(client.list_properties_of_secrets())
+    except Exception as exc:  # noqa: BLE001 — boundary: classify, don't crash the run
+        record_unlisted(vault, "secrets", collector, exc)
+        return
+    vault["secrets"] = sorted(
+        (secret_record(project_secret_properties(p)) for p in listed), key=lambda r: r.get("name") or ""
+    )
+    vault["secrets_source"] = SOURCE_DATA_PLANE
 
 
 def http_status(exc: BaseException) -> int | None:
@@ -967,6 +1094,7 @@ def collect_key_vaults(subscription_id, cred, collector: Collector, now: datetim
     vaults = collect_management_plane(subscription_id, cred, collector)
     for vault in vaults:
         collect_rotation_policies(vault, cred, collector)
+        collect_data_plane_secrets(vault, cred, collector)
         collect_certificates(vault, cred, collector, now)
     return sorted((vault_record(v) for v in vaults), key=lambda r: r.get("id") or "")
 
@@ -995,10 +1123,15 @@ def collect_app_service_certificates(
     )
 
 
-def _child_resource_id(vault: dict, child: dict) -> str | None:
-    """A child's ARM id, which sits under its vault's; a certificate or data-plane-only key has none, so its vault's."""
+def _child_resource_id(vault: dict, child: dict, *, field: str) -> str | None:
+    """Use the same ARM exclusion ID for a key or secret listed on either plane."""
     child_id = child.get("id")
-    return child_id if str(child_id or "").startswith("/") else vault.get("id")
+    if str(child_id or "").startswith("/"):
+        return child_id
+    vault_id, name = vault.get("id"), child.get("name")
+    if vault_id and name and field in ("keys", "secrets"):
+        return f"{vault_id.rstrip('/')}/{field}/{name}"
+    return vault_id
 
 
 def exclude_vaults(exclusions: ResourceExclusions, vaults: list[dict]) -> tuple[list[dict], list[dict]]:
@@ -1009,7 +1142,8 @@ def exclude_vaults(exclusions: ResourceExclusions, vaults: list[dict]) -> tuple[
     for field, kind in VAULT_CHILD_KINDS:
         children = [(vault, child) for vault in vaults for child in vault.get(field) or []]
         in_scope, out = exclusions.split(
-            children, kind, resource_id=lambda p: _child_resource_id(*p), location=lambda p: p[0].get("location"),
+            children, kind, resource_id=lambda p: _child_resource_id(*p, field=field),
+            location=lambda p: p[0].get("location"),
             resource_group=lambda p: p[0].get("resource_group"), name=lambda p: p[1].get("name"))
         excluded += out
         for copy in copies.values():

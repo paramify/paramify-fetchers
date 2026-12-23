@@ -18,9 +18,6 @@ _ERR="$(mktemp -t aws_rds_auto_minor_upgrade_err.XXXXXX)"
 _RENDER="$(mktemp -t aws_rds_auto_minor_upgrade_render.XXXXXX)"
 trap 'rm -f "$_FAILURE_LOG" "$_API_FAILURES" "$_ERR" "$_RENDER" "$_AWS_ERR_LOG"' EXIT
 
-log_info() { printf '%s INFO aws_rds_auto_minor_upgrade %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-log_error() { printf '%s ERROR aws_rds_auto_minor_upgrade %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-
 # record_failure <operation> <label> -- log the call for aws_finish and keep
 # {operation, type, message} for the evidence file's metadata.api_failures.
 record_failure() {

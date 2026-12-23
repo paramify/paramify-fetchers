@@ -105,6 +105,15 @@ def _no_dotenv_from_the_working_tree(monkeypatch):
     monkeypatch.setattr(api, "refresh_env", refresh_env)
 
 
+@pytest.fixture(autouse=True)
+def _no_real_dotenv(monkeypatch, tmp_path_factory):
+    """No test loads a real .env: a test that needs one deletes PYTHON_DOTENV_DISABLED and writes its own."""
+    monkeypatch.setenv("PYTHON_DOTENV_DISABLED", "1")  # python-dotenv 1.2+ and api.refresh_env honour it
+    # For those, a fetcher's search starts at an empty folder, not pytest's entry, whose parents can hold a real .env.
+    entry = tmp_path_factory.getbasetemp() / "entry.py"
+    monkeypatch.setattr(sys.modules["__main__"], "__file__", str(entry), raising=False)
+
+
 # --------------------------------------------------------------------------- #
 # --fail-on-skip: the tui job's guard against a missing textual passing as skips.
 # --------------------------------------------------------------------------- #
@@ -575,6 +584,7 @@ def _offline(mp: pytest.MonkeyPatch) -> None:
 @pytest.fixture(scope="session")
 def _demo_template(tmp_path_factory):
     from framework import api
+    from framework.code_stamp import CodeStamp, fingerprint
 
     root = tmp_path_factory.mktemp("demo-root")
     no_cache = shutil.ignore_patterns("__pycache__")
@@ -591,6 +601,9 @@ def _demo_template(tmp_path_factory):
     events: list = []
     with pytest.MonkeyPatch.context() as mp:
         _offline(mp)
+        # A stamp keeps the replayed run free of the "unknown" note.
+        code = CodeStamp("0123456789abcdef0123456789abcdef01234567", 0, False, fingerprint=fingerprint(root))
+        mp.setenv("PARAMIFY_CODE_STAMP", code.stored())
         mp.chdir(root)
         summary = api.run(api.read_manifest(manifest), root, on_event=events.append, manifest_path=manifest)
     if not summary.get("ok"):

@@ -29,6 +29,9 @@ venv/
 # what this one found. Holds no secret values; credentials stay ${env:VAR}.
 .onboarding/
 
+# --- The code stamp: written by install.sh and `paramify update` ---
+framework/_code_stamp.json*
+
 # --- Generated collect output (runner writes evidence/run-<timestamp>/) ---
 /evidence/
 
@@ -101,3 +104,6 @@ manifests/*
 
 # Downloaded third-party CrowdStrike response captures (tools/crowdstrike_corpus.py)
 tests/fixtures/crowdstrike_corpus/
+
+# tools/generate_chart.py output (published to the charts branch)
+build/charts/

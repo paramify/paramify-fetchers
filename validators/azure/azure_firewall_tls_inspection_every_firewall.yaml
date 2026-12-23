@@ -1,0 +1,26 @@
+key: azure_firewall_tls_inspection_every_firewall
+name: 'Azure Firewall: TLS Inspection Configured on Every Firewall'
+type: AUTOMATED
+role: configuration
+source: community
+statement: >
+  Every in-scope Azure Firewall has a TLS inspection certificate authority configured in its policy.
+  This reads configuration, not working interception (firewalls_with_tls_inspection equals
+  in_scope_firewalls). Fails when no firewall is in scope, or when either count is null or absent.
+  Does not check whether the collection run succeeded.
+
+# Reads only the top level of the evidence summary object: each field is found by a
+# lookahead that skips strings and one level of nested objects, so the same key under
+# results, or a different key order, cannot be read by mistake.
+regex: '"summary":\s*\{(?=(?:[^{}"]|"(?:\\.|[^"\\])*"|\{(?:[^{}"]|"(?:\\.|[^"\\])*")*\})*?"in_scope_firewalls":\s*(?<in_scope_firewalls>[1-9]\d*)(?=\s*[,}]))(?=(?:[^{}"]|"(?:\\.|[^"\\])*"|\{(?:[^{}"]|"(?:\\.|[^"\\])*")*\})*?"firewalls_with_tls_inspection":\s*(?<firewalls_with_tls_inspection>\d+)(?=\s*[,}]))'
+rules_summary: MATCH_COUNT EQUALS 1; MATCH_GROUP[2] EQUALS MATCH_GROUP[1]
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "1" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 2 }   # firewalls_with_tls_inspection
+    criteria: EQUALS
+    value: { type: MATCH_GROUP, groupNumber: 1 }            # in_scope_firewalls
+
+evidence_sets:
+  - EVD-AZURE-FIREWALL-CONFIGURATION

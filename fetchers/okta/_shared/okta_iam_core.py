@@ -2486,7 +2486,7 @@ class OktaIAMEvidenceFetcher:
                     self.client.record_unexpected("/logs", e)
             
             # Get details for users who performed admin actions
-            for user_id in admin_action_users:
+            for user_id in sorted(admin_action_users):
                 user = self.client.found_user(user_id)
                 if user:
                     admin_user_ids.add(user_id)
@@ -2584,7 +2584,7 @@ class OktaIAMEvidenceFetcher:
                     self.client.record_unexpected("/logs", e)
             
             # Get details for users found in logs
-            for user_id, event_type in admin_log_users:
+            for user_id, event_type in sorted(admin_log_users):
                 if user_id not in admin_user_ids:
                     user = self.client.found_user(user_id)
                     if user:
@@ -2624,7 +2624,7 @@ class OktaIAMEvidenceFetcher:
                 except Exception as e:  # _paginated_get records failed requests itself, so this is something else
                     self.client.record_unexpected("/logs", e)
             
-            for user_id in resource_creators:
+            for user_id in sorted(resource_creators):
                 if user_id not in admin_user_ids:
                     user = self.client.found_user(user_id)
                     if user:
