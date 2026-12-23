@@ -165,6 +165,10 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **`okta_least_privilege` 0.3.1 writes the same evidence on every run.** The admins found in the System Log (admin
+  actions, strict admin activity and resource creators) were added in set order. Python seeds string hashing
+  differently in each process, so that order changed from run to run on the same tenant, and so did the event type in
+  `detection_method` for a user seen for two. They are now added sorted by user id, then event type.
 - **`keycloak_users_and_roles` 0.1.1: resolve inactivity for newly created accounts.** An enabled account
   created within the configured window cannot have been inactive for the full window. A successful read
   of a realm with no enabled accounts reports zero inactive accounts. Older accounts still require
