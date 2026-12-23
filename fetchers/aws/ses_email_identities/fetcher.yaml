@@ -42,7 +42,7 @@ evidence_set:
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/_shared/aws.sh — resolves the AWS profile and region and classifies CLI failures
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/status.sh — writes the failure reason and code for the runner
 
-    Access: sts:GetCallerIdentity, ses:GetAccount, ses:ListEmailIdentities and ses:GetEmailIdentity. Read-only; the fetcher makes no write call and does not read SMTP credentials.
+    Access: sts:GetCallerIdentity, ses:GetAccount, ses:ListEmailIdentities and ses:GetEmailIdentity. Read-only; the fetcher makes no write call and does not read SMTP credentials. SES is not offered in every AWS region; a target in a region without it fails with a network error.
 
     Commands Executed:
     - aws sts get-caller-identity — record the account the evidence was collected from
@@ -50,25 +50,25 @@ evidence_set:
     - aws sesv2 list-email-identities — list every email identity in the region
     - aws sesv2 get-email-identity (identity) — read that identity's verification, DKIM attributes, and custom MAIL FROM settings
 
-    Output: aws_ses_email_identities_<profile>_<region>.json — the account sending posture, then one row per identity with verification, sending, DKIM status and key length, DKIM tokens, and custom MAIL FROM domain and status. An identity whose detail call failed is kept with readable false. A missing MAIL FROM domain is null, which means the identity uses the default amazonses.com MAIL FROM. metadata.partial_failure and metadata.api_failures list any call that failed.
+    Output: aws_ses_email_identities_<profile>_<region>.json — the account sending posture, then one row per identity with verification, sending, DKIM status and key length, DKIM tokens, and custom MAIL FROM domain and status. If the identity list cannot be read, results and every identity count are null, which is not the empty list and zeros of a region with no identities. An identity whose detail call failed is kept with readable false. A missing MAIL FROM domain is null, which means the identity uses the default amazonses.com MAIL FROM. metadata.partial_failure and metadata.api_failures list any call that failed.
 
     Summary fields:
 
     Were the SES identities read?
-    - identities — Number of SES identities listed in the region
-    - identities_readable — Number of listed identities whose detail call succeeded
-    - identities_unreadable — Number of listed identities whose detail call failed
+    - identities — Number of SES identities listed in the region; null if the identity list could not be read
+    - identities_readable — Number of listed identities whose detail call succeeded; null if the identity list could not be read
+    - identities_unreadable — Number of listed identities whose detail call failed; null if the identity list could not be read
 
     Is each identity verified and signed?
-    - verified_for_sending — Number of identities verified for sending
-    - sending_enabled — Number of identities with sending enabled
-    - dkim_signing_enabled — Number of identities with DKIM signing enabled
-    - dkim_status_success — Number of identities whose DKIM status is SUCCESS
-    - dkim_rsa_2048 — Number of identities whose current DKIM key length is RSA_2048_BIT
+    - verified_for_sending — Number of identities verified for sending; null if the identity list could not be read
+    - sending_enabled — Number of identities with sending enabled; null if the identity list could not be read
+    - dkim_signing_enabled — Number of identities with DKIM signing enabled; null if the identity list could not be read
+    - dkim_status_success — Number of identities whose DKIM status is SUCCESS; null if the identity list could not be read
+    - dkim_rsa_2048 — Number of identities whose current DKIM key length is RSA_2048_BIT; null if the identity list could not be read
 
     Do domain identities use a custom MAIL FROM domain?
-    - domain_identities — Number of identities whose type is DOMAIN
-    - domain_identities_custom_mail_from — Number of domain identities with a custom MAIL FROM domain whose status is SUCCESS
+    - domain_identities — Number of identities whose type is DOMAIN; null if the identity list could not be read
+    - domain_identities_custom_mail_from — Number of domain identities with a custom MAIL FROM domain whose status is SUCCESS; null if the identity list could not be read
 
     Can the account send mail, and are bounces and complaints suppressed?
     - account_sending_enabled — True if account sending is enabled; false if it is disabled; null if the account call failed

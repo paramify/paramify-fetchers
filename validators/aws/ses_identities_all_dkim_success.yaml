@@ -6,7 +6,8 @@ statement: >-
   Asserts that payload.summary.identities is at least 1 and equals
   payload.summary.dkim_status_success, meaning every SES identity the collector
   listed has DKIM status SUCCESS. Substantiates KSI-SVC-SIN for outbound mail
-  signing. Does not assert the DKIM key length, custom MAIL FROM, identity
+  signing. Email-address identities count too: one on a domain that is not set
+  up for DKIM in SES reports NOT_STARTED and fails this check. Does not assert the DKIM key length, custom MAIL FROM, identity
   verification, or that the collection run succeeded.
 
 regex: '"identities":\s*(?<identities>[1-9][0-9]*)[\s\S]*?"dkim_status_success":\s*(?<dkim_status_success>\d+)'

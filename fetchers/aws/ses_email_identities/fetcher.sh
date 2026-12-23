@@ -16,8 +16,9 @@ _FAILURE_LOG="$(mktemp -t aws_ses_email_fail.XXXXXX)"
 _API_FAILURES="$(mktemp -t aws_ses_email_apifail.XXXXXX)"
 _ERR="$(mktemp -t aws_ses_email_err.XXXXXX)"
 _IDENTITIES="$(mktemp -t aws_ses_email_ids.XXXXXX)"
+_DETAIL="$(mktemp -t aws_ses_email_detail.XXXXXX)"
 _RENDER="$(mktemp -t aws_ses_email_render.XXXXXX)"
-trap 'rm -f "$_FAILURE_LOG" "$_API_FAILURES" "$_ERR" "$_IDENTITIES" "$_RENDER" "$_AWS_ERR_LOG"' EXIT
+trap 'rm -f "$_FAILURE_LOG" "$_API_FAILURES" "$_ERR" "$_IDENTITIES" "$_DETAIL" "$_RENDER" "$_AWS_ERR_LOG"' EXIT
 
 log_info() { printf '%s INFO aws_ses_email_identities %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
 log_error() { printf '%s ERROR aws_ses_email_identities %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
@@ -61,24 +62,28 @@ while :; do
         LIST_OK=0
         break
     fi
-    echo "$page" | jq -c '.EmailIdentities[]?' >> "$_IDENTITIES"
-    NEXT_TOKEN=$(echo "$page" | jq -r '.NextToken // empty')
+    if ! printf '%s\n' "$page" | jq -c '(.EmailIdentities // [])[]' >> "$_IDENTITIES" 2>"$_ERR" \
+        || ! NEXT_TOKEN=$(printf '%s\n' "$page" | jq -r '.NextToken // empty' 2>"$_ERR"); then
+        record_failure "ses:ListEmailIdentities" "could not read the list-email-identities response"
+        LIST_OK=0
+        break
+    fi
     [ -n "$NEXT_TOKEN" ] || break
 done
 
 if [ "$LIST_OK" -eq 1 ]; then
     while IFS= read -r listed; do
         [ -n "$listed" ] || continue
-        name=$(echo "$listed" | jq -r '.IdentityName')
+        name=$(printf '%s\n' "$listed" | jq -r '.IdentityName')
         detail=$(aws sesv2 get-email-identity --email-identity "$name" --output json 2>"$_ERR")
         if [ $? -ne 0 ]; then
             record_failure "ses:GetEmailIdentity" "aws sesv2 get-email-identity failed for $name"
             jq -cn --argjson listed "$listed" \
                 '{identity_name: $listed.IdentityName, identity_type: $listed.IdentityType, readable: false}' \
-                >> "$_IDENTITIES.detail"
+                >> "$_DETAIL"
             continue
         fi
-        jq -cn --argjson listed "$listed" --argjson detail "$detail" '
+        if ! jq -cn --argjson listed "$listed" --argjson detail "$detail" '
             {
                 identity_name: $listed.IdentityName,
                 identity_type: ($detail.IdentityType // $listed.IdentityType),
@@ -96,22 +101,24 @@ if [ "$LIST_OK" -eq 1 ]; then
                 mail_from_domain: ($detail.MailFromAttributes.MailFromDomain // null),
                 mail_from_domain_status: ($detail.MailFromAttributes.MailFromDomainStatus // null),
                 mail_from_behavior_on_mx_failure: ($detail.MailFromAttributes.BehaviorOnMxFailure // null)
-            }' >> "$_IDENTITIES.detail"
+            }' >> "$_DETAIL" 2>"$_ERR"; then
+            record_failure "ses:GetEmailIdentity" "could not read the get-email-identity response for $name"
+            jq -cn --argjson listed "$listed" \
+                '{identity_name: $listed.IdentityName, identity_type: $listed.IdentityType, readable: false}' \
+                >> "$_DETAIL"
+        fi
     done < "$_IDENTITIES"
 fi
 
-if [ -f "$_IDENTITIES.detail" ]; then
-    IDENTITIES_JSON=$(jq -s 'sort_by(.identity_name)' "$_IDENTITIES.detail")
-    rm -f "$_IDENTITIES.detail"
-else
-    IDENTITIES_JSON='[]'
-fi
-
+# The rows go to jq as a file: Linux caps one argument at 128 KB, about 180 identities.
 jq -n \
   --arg profile "$PROFILE" --arg region "$REGION" --arg datetime "$DATETIME" \
   --arg account_id "$ACCOUNT_ID" --arg arn "$ARN" \
-  --argjson account "$ACCOUNT_JSON" --argjson identities "$IDENTITIES_JSON" \
+  --argjson account "$ACCOUNT_JSON" --argjson list_ok "$LIST_OK" --slurpfile rows "$_DETAIL" \
   --slurpfile failures "$_API_FAILURES" '
+    # Null, not empty, when the list was not read: an unread region is not one with no identities.
+    (if $list_ok == 1 then ($rows | sort_by(.identity_name)) else null end) as $identities
+    | def count(f): if $identities == null then null else ($identities | map(select(f)) | length) end;
     def suppression_has($reason):
         (($account.SuppressionAttributes.SuppressedReasons // []) | index($reason)) != null;
     {
@@ -131,16 +138,16 @@ jq -n \
         } end),
         results: $identities,
         summary: {
-            identities: ($identities | length),
-            identities_readable: ($identities | map(select(.readable == true)) | length),
-            identities_unreadable: ($identities | map(select(.readable != true)) | length),
-            verified_for_sending: ($identities | map(select(.verified_for_sending == true)) | length),
-            sending_enabled: ($identities | map(select(.sending_enabled == true)) | length),
-            dkim_signing_enabled: ($identities | map(select(.dkim_signing_enabled == true)) | length),
-            dkim_status_success: ($identities | map(select(.dkim_status == "SUCCESS")) | length),
-            dkim_rsa_2048: ($identities | map(select(.dkim_current_key_length == "RSA_2048_BIT")) | length),
-            domain_identities: ($identities | map(select(.identity_type == "DOMAIN")) | length),
-            domain_identities_custom_mail_from: ($identities | map(select(.identity_type == "DOMAIN" and .mail_from_domain != null and .mail_from_domain_status == "SUCCESS")) | length),
+            identities: count(true),
+            identities_readable: count(.readable == true),
+            identities_unreadable: count(.readable != true),
+            verified_for_sending: count(.verified_for_sending == true),
+            sending_enabled: count(.sending_enabled == true),
+            dkim_signing_enabled: count(.dkim_signing_enabled == true),
+            dkim_status_success: count(.dkim_status == "SUCCESS"),
+            dkim_rsa_2048: count(.dkim_current_key_length == "RSA_2048_BIT"),
+            domain_identities: count(.identity_type == "DOMAIN"),
+            domain_identities_custom_mail_from: count(.identity_type == "DOMAIN" and .mail_from_domain != null and .mail_from_domain_status == "SUCCESS"),
             account_sending_enabled: (if $account == null then null else $account.SendingEnabled end),
             production_access_enabled: (if $account == null then null else $account.ProductionAccessEnabled end),
             enforcement_status: (if $account == null then null else $account.EnforcementStatus end),
