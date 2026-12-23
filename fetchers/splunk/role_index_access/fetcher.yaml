@@ -1,5 +1,5 @@
 name: splunk_role_index_access
-version: 0.1.0
+version: 0.1.1
 description: >-
   Every role and user on a Splunk deployment, the indexes each can effectively
   search, and who can delete events.

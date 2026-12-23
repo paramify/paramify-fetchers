@@ -98,7 +98,11 @@ page describes the paging and namespace rules.
   search and `client.expect` when the result can be large.
 
 Transient failures (429, 5xx, a connection that did not open) are retried up
-to four times with backoff. TLS failures are not.
+to four times with backoff. TLS failures are not. A connection gets 10 seconds
+to open and 120 seconds to answer. Once a connection has failed to open on
+every retry, the client stops trying that host: each later call fails at once
+as `target_unreachable`, so an unreachable deployment costs about a minute, not
+minutes per call.
 
 ## Advanced fetchers
 

@@ -49,7 +49,11 @@ from fetcher_status import report_failure  # noqa: E402
 
 logger = logging.getLogger("splunk")
 
-TIMEOUT_SECONDS = 120
+# (connect, read). A host that does not answer within seconds is not going to,
+# e.g. a Splunk Cloud management port this address is not allow-listed for;
+# a search can take minutes to return its first byte.
+CONNECT_TIMEOUT_SECONDS = 10
+READ_TIMEOUT_SECONDS = 120
 RETRY_STATUS = {429, 500, 502, 503, 504}
 MAX_RETRIES = 4
 MAX_BACKOFF_SECONDS = 30
@@ -154,6 +158,7 @@ class SplunkClient:
         self.codes: List[str] = []
         self.info: Dict[str, Any] = {}  # services/server/info, read by run()
         self.user: Dict[str, Any] = {}  # the token's user and capabilities, read by run()
+        self.unreachable: Optional[str] = None  # set once a connection failed to open on every retry
 
     def fail(self, operation: str, type_: str, message: str, code: str) -> None:
         self.failures.append({"operation": operation, "type": type_, "message": message})
@@ -163,17 +168,27 @@ class SplunkClient:
         return self.codes[0] if len(set(self.codes)) == 1 else "partial_failure"
 
     def _send(self, method: str, path: str, operation: str, **kwargs: Any) -> Optional[requests.Response]:
-        """One request. 429, 5xx and connections that fail to open are retried with backoff; TLS errors are not."""
+        """One request. 429, 5xx and connections that fail to open are retried with backoff; TLS errors are not.
+
+        Once a connection has failed to open on every retry, later requests fail at once without
+        another attempt, so a host that cannot be reached costs one call's retries, not every call's.
+        """
+        if self.unreachable:
+            self.fail(operation, "Skipped", f"target unreachable: {self.unreachable}", "target_unreachable")
+            return None
         url = f"{self.base_url}/{path.lstrip('/')}"
         for attempt in range(MAX_RETRIES + 1):
             try:
-                resp = self.session.request(method, url, timeout=TIMEOUT_SECONDS, **kwargs)
+                resp = self.session.request(method, url, timeout=(CONNECT_TIMEOUT_SECONDS, READ_TIMEOUT_SECONDS),
+                                            **kwargs)
             except requests.exceptions.RequestException as exc:
                 retryable = (isinstance(exc, requests.exceptions.ConnectionError)
                              and not isinstance(exc, requests.exceptions.SSLError))
                 if retryable and attempt < MAX_RETRIES:
                     time.sleep(_backoff(None, attempt))
                     continue
+                if retryable:
+                    self.unreachable = f"{type(exc).__name__}: {exc}"
                 self.fail(operation, type(exc).__name__, str(exc), "target_unreachable")
                 return None
             if resp.status_code in RETRY_STATUS and attempt < MAX_RETRIES:

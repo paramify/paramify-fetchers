@@ -1,5 +1,5 @@
 name: splunk_alert_delivery
-version: 0.1.0
+version: 0.1.1
 description: >-
   Whether Splunk alerts reach anyone: email settings, alert actions, and each
   triggered action's delivery outcome.

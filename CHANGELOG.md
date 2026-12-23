@@ -169,6 +169,14 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **Every Splunk fetcher fails in about a minute when the management port can't be reached.** A connection that never
+  opened, such as a Splunk Cloud port 8089 the runner's address isn't allow-listed for, waited 120 seconds and was
+  tried five times, about 10 minutes for each call. Every fetcher makes at least two calls before it can fail, so one
+  fetcher took over 20 minutes and all seven over two hours. A connection now gets 10 seconds to open (still 120 to
+  answer), and once one has failed to open on every retry, the fetcher's later calls fail at once as
+  `target_unreachable` without trying again. The evidence and exit code are unchanged. The new versions:
+  `splunk_alert_delivery`, `splunk_alert_rules`, `splunk_data_inputs`, `splunk_index_activity`,
+  `splunk_index_retention`, `splunk_log_source_freshness` and `splunk_role_index_access`, each 0.1.1.
 - **`okta_least_privilege` 0.3.1 writes the same evidence on every run.** The admins found in the System Log (admin
   actions, strict admin activity and resource creators) were added in set order. Python seeds string hashing
   differently in each process, so that order changed from run to run on the same tenant, and so did the event type in
