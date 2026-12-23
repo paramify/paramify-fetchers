@@ -25,7 +25,11 @@ Do not use the `paramify_evidence` role. Its access is much too broad for this w
 5. On the **Resources** tab, set the disk space limit for search jobs. We used 500 MB.
 6. Create a user with only this role, and a token for that user. The steps are the same as in the [Splunk README](../fetchers/splunk/README.md#3-create-the-collection-user).
 
-The role must also have read permission on each lookup table and saved search. In Splunk Web, open the object's **Permissions** and give **Read** to `paramify_data`.
+<img src="img/splunk/06-data-role-capabilities.png" width="640" alt="New Role, Capabilities tab, Native filter: the role paramify_data has one capability, search">
+
+The role must also have read permission on each lookup table and saved search. In Splunk Web, open the object's **Permissions** and give **Read** to `paramify_data`. It does not need **Write**.
+
+<img src="img/splunk/07-lookup-permissions.png" width="300" alt="Permissions of the lookup table paramify_servers.csv: paramify_data has Read and does not have Write">
 
 Splunk docs: [Define roles with capabilities](https://help.splunk.com/en/splunk-enterprise/administer/manage-users-and-security/10.4/manage-splunk-platform-users-and-roles/define-roles-on-the-splunk-platform-with-capabilities)
 
@@ -103,7 +107,7 @@ When an asset is no longer in a target's rows, Paramify archives it. This does n
 Each target needs its own pipeline. All the pipelines can use one preset.
 
 1. Create the preset in **Resources → Pipeline Presets → Vulnerability & Configuration**. Use a CSV from the run's `issue-reports/` folder as the sample. The sample must contain every `severity` and `state` that your data uses, because the app offers only the values that it finds there.
-2. Map the fields:
+2. On the **Set Base Properties** page, map the fields:
 
    | Paramify field | Column |
    |---|---|
@@ -114,18 +118,30 @@ Each target needs its own pipeline. All the pipelines can use one preset.
    | Recommendation | `recommendation` |
    | CVE | `cve` |
    | Asset Identifier, and the inventory mapping | `asset_id` |
-   | Mechanism Risk Rating | `severity` |
 
-3. Set the preset to ignore the rows whose `state` is `fixed`. If you do not, they become open issues. Every other state, such as `risk accepted`, also becomes an open issue.
-4. For each target, create a pipeline in **Implementation → Pipelines → Vulnerability**, and apply the preset to it.
-5. Point each target at its pipeline:
+   <img src="img/splunk/08-preset-fields.png" width="640" alt="Key Fields and Aggregate Fields: each Paramify field is mapped to its column">
+
+3. On the same page, set **Unique Record ID** to Weakness Name and Weakness Source Identifier. Paramify uses these fields to match a finding to its issue.
+4. Under **Ignored Records**, select `state` and the value `fixed`. If you do not, these rows become open issues. Every other state, such as `risk accepted`, also becomes an open issue.
+
+   <img src="img/splunk/09-preset-ids-and-ignored.png" width="640" alt="Unique Record ID has Weakness Name and Weakness Source Identifier. Ignored Records has the field state with the value fixed">
+
+5. On the **Set Risk Properties** page, set **Mechanism Risk Rating** to `severity`. Then map each severity to a Paramify value.
+
+   <img src="img/splunk/10-preset-severity.png" width="800" alt="Mechanism Risk Rating uses String Mappings on severity: each severity in the sample is mapped to a Paramify value">
+
+6. For each target, create a pipeline in **Implementation → Pipelines → Vulnerability**, and apply the preset to it.
+
+   <img src="img/splunk/11-one-pipeline-per-target.png" width="640" alt="The Vulnerability pipelines list has one pipeline for system-a and one for system-b">
+
+7. Point each target at its pipeline:
 
    ```bash
    paramify assessments select splunk_vulnerability_report -f manifest.yaml \
      --target system-a --assessment "System A vulnerabilities" --close-cycle never
    ```
 
-6. Run and send:
+8. Run and send:
 
    ```bash
    paramify run manifest.yaml
