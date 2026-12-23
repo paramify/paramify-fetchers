@@ -12,6 +12,12 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`ssllabs_tls_scan` 0.1.0: Qualys SSL Labs TLS grade for each public host.** Scans every host in `SSLLABS_HOSTS` with
+  the SSL Labs API v4 (`EVD-SSLLABS-TLS-SCAN`) and records each endpoint's grade, protocols, forward secrecy, RC4 and
+  known-vulnerability checks, and the certificate expiry. A host passes when every endpoint grades A-, A or A+ with no
+  detected vulnerability and no TLS 1.0 or SSL. If a host cannot be scanned, the pass counts are `null` and the run exits
+  1. Needs an email registered with SSL Labs, not a token. Three validators check that every host passes, that no
+  endpoint offers TLS 1.1 or older, and that the protocol fields are present.
 - **`github_pull_request_checks` 0.4.0: change records on merged pull requests.** With `include_change_records`, each
   merged pull request reports which `change_record_sections` it filled in (an unchanged template prompt reads as not
   filled, and text under a subheading counts toward its section) and the work items it links, closing or not: GitHub

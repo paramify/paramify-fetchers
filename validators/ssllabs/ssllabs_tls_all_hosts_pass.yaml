@@ -1,0 +1,27 @@
+key: ssllabs_tls_all_hosts_pass
+name: SSL Labs All Scanned Hosts Pass TLS Baseline
+type: AUTOMATED
+role: configuration
+statement: >-
+  Asserts that ssllabs_tls_scan scanned at least one configured host and that
+  every host passed the SSL Labs TLS baseline (hosts_passing equals
+  total_hosts): every IP endpoint achieved grade A-, A, or A+ with zero
+  detected TLS vulnerabilities (Heartbleed, POODLE, BEAST, FREAK, DROWN,
+  OpenSSL CCS, LuckyMinus20) and no TLS 1.0, SSL 3.0, or SSL 2.0 support.
+  Substantiates Customer Traffic Encryption (SC-06-05-06-03) and KSI-SVC-SIN.
+  Does not explicitly check TLS 1.1 (covered by
+  ssllabs_tls_no_insecure_protocols), RC4 support, or certificate expiry
+  horizon.
+
+regex: '"total_hosts":\s*(?<total_hosts>[1-9][0-9]*)[\s\S]*?"hosts_passing":\s*(?<hosts_passing>[1-9][0-9]*)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0 AND MATCH_GROUP 1 EQUALS MATCH_GROUP 2
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }
+    criteria: EQUALS
+    value: { type: MATCH_GROUP, groupNumber: 2 }
+
+evidence_sets:
+  - EVD-SSLLABS-TLS-SCAN
