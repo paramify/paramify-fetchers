@@ -99,7 +99,7 @@ def pipeline_reference_ids(fetchers: Dict[str, Fetcher], manifest: Optional[dict
     are named by a manifest's targets, so they are included only when `manifest` is given."""
     refs = {f.evidence_set.reference_id for f in fetchers.values() if f.is_pipeline and f.evidence_set}
     for entry in ((manifest or {}).get("run") or {}).get("fetchers") or []:
-        f = fetchers.get(entry.get("use")) if isinstance(entry, dict) else None
+        f = fetchers.get(str(entry.get("use"))) if isinstance(entry, dict) else None
         if f and f.is_pipeline:
             refs.update(es.reference_id for es in entry_evidence_sets(entry, f))
     return refs
