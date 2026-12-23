@@ -16,6 +16,19 @@ schemas and the `paramify` CLI — not the internal code.
   configuration validator requires one versioned comparison with equal security-setting fingerprints.
   The existing collection-health validator checks the report's exit code. See the
   [evidence format and synthetic sample](docs/admitted_pod_security_evidence.md).
+- **`k8s_admission_policies` 0.1.0 (beta): the admission policies of each EKS cluster.** One record per cluster
+  (`EVD-K8S-ADMISSION-POLICIES`) with native ValidatingAdmissionPolicies and their bindings (v1, else v1beta1), Kyverno
+  ClusterPolicies, Policies and PolicyExceptions with each rule's type, failure action and image patterns, the Kyverno
+  CEL policies (ValidatingPolicy, ImageValidatingPolicy, their namespaced kinds and their PolicyExceptions, read only
+  when the cluster serves `policies.kyverno.io`), Gatekeeper ConstraintTemplates and every constraint with its
+  enforcement action, parameters and audit violations, and the Pod Security Admission enforce, audit and warn labels
+  of each namespace. Each policy has a best-effort `allowed_registries` list beside its raw rule; a negated CEL
+  expression and the variables it uses give no registries. Kyverno `generate` and `mutate` rules and `context` entries
+  are not copied, and string literals in CEL that uses `http.Get` or `http.Post` are replaced with `"REDACTED"`,
+  because they can hold secret values. An engine that the cluster does not serve is `installed: false` and the run succeeds; a
+  list that could not be read is `null` and the run exits 1. The violation total is `null` when a constraint was not
+  audited, and every summary count is `null` when no cluster was read because of a failure. Needs `list` only
+  (ClusterRole in the fetcher's README). Maps to KSI-CNA-DFP and KSI-SCR-MIT.
 - **Every evidence artifact records which code produced it.** The runner stamps each envelope's `metadata`, each
   issue-report record in `_issue_reports.json`, and `_run_metadata.json` with `code_commit`, the newest commit of
   the code that is on github.com/paramify/paramify-fetchers (never a local-only commit); `code_local_commits`, how

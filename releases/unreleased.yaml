@@ -4,6 +4,10 @@
 version: unreleased
 highlights:
   - tag: fetcher
+    title: Kubernetes admission policies from VAP, Kyverno and Gatekeeper
+    detail: Policies, bindings, exceptions, allowed registries and Pod Security Admission labels per EKS cluster
+    try: paramify describe k8s_admission_policies
+    fetchers: [k8s_admission_policies]
     title: Qualys web app findings as the CSV you download by hand
     detail: Same columns as the Detections list, so an existing intake preset reads it
     try: paramify describe qualys_was_findings_csv
