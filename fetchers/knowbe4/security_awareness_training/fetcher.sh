@@ -81,50 +81,7 @@ split_config() {
     done
 }
 
-# printf '%s', never echo: bash's echo leaves backslashes alone but sh's and zsh's
-# do not, and KnowBe4 group and campaign titles are free text.
-make_api_call() {
-    local endpoint=$1
-    local url="https://${KNOWBE4_REGION}.api.knowbe4.com/v1/${endpoint}"
-    local response
-    if ! response=$(curl -sf -H "Authorization: Bearer ${KNOWBE4_API_KEY}" \
-                         -H "Content-Type: application/json" "${url}"); then
-        printf 'GET %s\n' "$endpoint" >> "$_FAILURE_LOG"
-        printf '%s' '[]'
-        return 1
-    fi
-    # Anything that is not a JSON array is an error body, not a page. Recording it
-    # rather than treating it as data is what stops pagination looping forever on a
-    # 200-with-error-payload.
-    if ! printf '%s' "$response" | jq -e 'type == "array"' >/dev/null 2>&1; then
-        printf 'GET %s (response was not a JSON array)\n' "$endpoint" >> "$_FAILURE_LOG"
-        printf '%s' '[]'
-        return 1
-    fi
-    printf '%s' "$response"
-}
-
-_MAX_PAGES=1000
-
-make_paginated_api_call() {
-    local endpoint="$1"
-    local page=1 all_results="[]" response count separator
-    if [[ "$endpoint" == *\?* ]]; then separator="&"; else separator="?"; fi
-
-    while [ "$page" -le "$_MAX_PAGES" ]; do
-        if ! response=$(make_api_call "${endpoint}${separator}page=${page}"); then
-            break
-        fi
-        count=$(printf '%s' "$response" | jq 'length')
-        [ "$count" -eq 0 ] && break
-        all_results=$(printf '%s\n%s' "$all_results" "$response" | jq -s '.[0] + .[1]')
-        page=$((page + 1))
-    done
-    if [ "$page" -gt "$_MAX_PAGES" ]; then
-        printf 'GET %s (stopped at the %s-page cap)\n' "$endpoint" "$_MAX_PAGES" >> "$_FAILURE_LOG"
-    fi
-    printf '%s' "$all_results"
-}
+source "$(dirname "$0")/../_shared/reporting_api.sh"
 
 # Requested vs present, computed by jq from data. The names are never spliced into
 # a jq program, so quotes, backslashes and $ in a title are just text.
@@ -147,7 +104,7 @@ if [ "${#requested_campaigns[@]}" -eq 0 ]; then
 fi
 
 users_response=$(make_paginated_api_call "users")
-campaigns_response=$(make_paginated_api_call "training/campaigns")
+campaigns_response=$(make_paginated_api_call "training/campaigns?exclude_percentages=true")
 enrollments_response=$(make_paginated_api_call \
     "training/enrollments?exclude_archived_users=true&include_campaign_id=true")
 
@@ -259,7 +216,7 @@ fi
 failure_count=$(wc -l < "$_FAILURE_LOG" 2>/dev/null | tr -d ' ')
 failure_count=${failure_count:-0}
 if [ "$failure_count" -gt 0 ]; then
-    report_failure "encountered $failure_count API failure(s) during collection" partial_failure
+    report_failure "$(knowbe4_api_failure_reason)" partial_failure
     exit 1
 fi
 
