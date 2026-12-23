@@ -1,5 +1,5 @@
 #!/bin/bash
-# AWS — which Application Load Balancers have a WAFv2 Web ACL, and each such Web ACL's default action and rules.
+# AWS — which Application Load Balancers have a WAFv2 Web ACL, checked from both sides, and each such Web ACL's rules.
 # Output: $EVIDENCE_DIR/aws_alb_waf_coverage_<target>.json
 
 set -o pipefail
@@ -115,32 +115,62 @@ while IFS=$'\t' read -r acl_name acl_id acl_arn; do
     fi
 done < "$_TMP/web_acls.tsv"
 
+# The other side: Web ACL ARN -> the ALB ARNs it lists. A failed read leaves the ARN out.
+echo '{}' > "$_TMP/listed.json"
+while IFS=$'\t' read -r acl_name _ acl_arn; do
+    [ -n "$acl_arn" ] || continue
+    if aws wafv2 list-resources-for-web-acl --web-acl-arn "$acl_arn" \
+         --resource-type APPLICATION_LOAD_BALANCER --query 'ResourceArns' --output json > "$_TMP/one.json" 2>/dev/null \
+       && jq --arg acl "$acl_arn" --slurpfile r "$_TMP/one.json" '.[$acl] = ($r[0] // [])' "$_TMP/listed.json" > "$_TMP/new"; then
+        mv "$_TMP/new" "$_TMP/listed.json"
+    else
+        fail "aws wafv2 list-resources-for-web-acl ($acl_name) failed"
+    fi
+done < "$_TMP/web_acls.tsv"
+
 if ! jq -n \
   --arg profile "$PROFILE" --arg region "$REGION" --arg datetime "$DATETIME" \
   --arg account_id "$ACCOUNT_ID" --arg arn "$ARN" \
   --argjson albs_ok "$ALBS_OK" \
   --slurpfile albs "$_TMP/albs.json" \
   --slurpfile assoc "$_TMP/assoc.json" \
-  --slurpfile acls "$_TMP/acls.json" '
+  --slurpfile acls "$_TMP/acls.json" \
+  --slurpfile listed "$_TMP/listed.json" '
   ($assoc[0]) as $assoc
+  | ($listed[0]) as $listed
   # count <records> <filter>: null when any record it covers has an unread HasWebAcl.
   | def count(rs; f): if any(rs[]; .HasWebAcl == null) then null else [rs[] | select(f)] | length end;
   (if $albs_ok then [$albs[0][] | .LoadBalancerArn as $lb | . + (
       if $assoc | has($lb)
-      then $assoc[$lb] as $w | {HasWebAcl: ($w != null), WebAclArn: $w.ARN, WebAclName: $w.Name}
-      else {HasWebAcl: null, WebAclArn: null, WebAclName: null} end
+      then $assoc[$lb] as $w | {HasWebAcl: ($w != null), WebAclArn: $w.ARN, WebAclName: $w.Name,
+        # Does the attached Web ACL list this ALB too? null without a Web ACL or when its list was unread.
+        ListedByWebAcl: (if $w != null and ($listed | has($w.ARN)) then ($listed[$w.ARN] | index($lb) != null) else null end)}
+      else {HasWebAcl: null, WebAclArn: null, WebAclName: null, ListedByWebAcl: null} end
     )] else null end) as $lbs
   | ([$lbs[]? | select(.Scheme == "internet-facing")]) as $public
-  | {
+  | ([$lbs[]? | {key: .LoadBalancerArn, value: .}] | from_entries) as $by_arn
+  # Pairs a Web ACL lists whose ALB does not name that Web ACL back.
+  | ([$listed | to_entries[] | .key as $acl | .value[] | select($by_arn[.].WebAclArn != $acl)]) as $one_sided
+  # count2 <records>: ALBs confirmed from both sides; null when any it covers is unread from either side.
+  | def count2(rs): if any(rs[]; .HasWebAcl == null or (.HasWebAcl and .ListedByWebAcl == null)) then null
+      else [rs[] | select(.ListedByWebAcl == true)] | length end;
+  {
       metadata: {profile: $profile, region: $region, datetime: $datetime, account_id: $account_id, arn: $arn},
       results: {
         load_balancers: $lbs,
-        web_acls: (if $albs_ok then $acls[0] else null end),
+        web_acls: (if $albs_ok then [$acls[0][] | .ARN as $acl | . + {LoadBalancers: (
+            if $listed | has($acl)
+            then [$listed[$acl][] | {LoadBalancerArn: ., Name: $by_arn[.].Name, Scheme: $by_arn[.].Scheme}]
+            else null end)}] else null end),
         summary: (if $lbs == null then {
             total_albs: null, internet_facing_albs: null,
             albs_with_web_acl: null, albs_without_web_acl: null,
             internet_facing_albs_without_web_acl: null,
-            albs_unread: null, total_web_acls: null
+            albs_unread: null, total_web_acls: null,
+            albs_confirmed_both_ways: null, internet_facing_albs_confirmed_both_ways: null,
+            all_internet_facing_albs_confirmed_both_ways: null,
+            albs_not_listed_by_their_web_acl: null, web_acl_listings_not_matched: null,
+            web_acl_listings_unread: null
           } else {
             total_albs: ($lbs | length),
             internet_facing_albs: ($public | length),
@@ -148,7 +178,17 @@ if ! jq -n \
             albs_without_web_acl: count($lbs; .HasWebAcl == false),
             internet_facing_albs_without_web_acl: count($public; .HasWebAcl == false),
             albs_unread: ([$lbs[] | select(.HasWebAcl == null)] | length),
-            total_web_acls: ($acls[0] | length)
+            total_web_acls: ($acls[0] | length),
+            albs_confirmed_both_ways: count2($lbs),
+            internet_facing_albs_confirmed_both_ways: count2($public),
+            # null, not true, when there is no internet-facing ALB to confirm.
+            all_internet_facing_albs_confirmed_both_ways:
+              (count2($public) as $n | if $n == null or ($public | length) == 0 then null else $n == ($public | length) end),
+            # Both null when any ALB is unread from either side: an unread list is not an empty one.
+            albs_not_listed_by_their_web_acl:
+              (if count2($lbs) == null then null else [$lbs[] | select(.ListedByWebAcl == false)] | length end),
+            web_acl_listings_not_matched: (if count2($lbs) == null then null else $one_sided | length end),
+            web_acl_listings_unread: ([$acls[0][] | select(.ARN as $acl | $listed | has($acl) | not)] | length)
           } end)
       }
     }' > "$_TMP/out.json"; then
