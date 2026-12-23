@@ -96,7 +96,7 @@ Without that line, the image uses the stamp that `install.sh` or `paramify updat
 last stored in your clone, if the code hasn't changed since. If there is no stamp or
 the code has changed, the image still works, and each run says `code stamp unknown`
 and why. The build logs a warning too, but the default terminal view hides it; CI logs
-and `--progress=plain` show it. Rebuild after each pull or commit, so the image runs
+and `--progress=plain` show it, unless the step is cached. Rebuild after each pull or commit, so the image runs
 your code (and says so). Don't put `PARAMIFY_CODE_STAMP` in `deploy/.env`: compose
 would use it for every build and every run, and it would go stale.
 
@@ -298,7 +298,7 @@ You don't SSH in — use Docker:
 | `secret … must be a flat JSON object` | The secret isn't `{"VAR":"value", …}` — fix its shape |
 | Fetcher exits with "missing secret" | A `${env:VAR}` in the manifest has no matching key in the secret — align the names |
 | Evidence not on host | Run from the repo root so `./evidence` maps correctly |
-| `code stamp unknown: …` | The image was built without a stamp, with one made for other code, or on a host that couldn't stamp, or your clone has no stamp; the note says which. To see why, run `python3 -I framework/code_stamp.py` on the host. Then rebuild with the command in [2. Build](#2-build) |
+| `code stamp unknown: …` | The image was built without a stamp, with one made for other code, or on a host that couldn't stamp, or your clone has no stamp; the note says which. To see why, run `python3 -I framework/code_stamp.py` on the host. If it reports no stamp file, the folder isn't a git clone (for example a downloaded zip), so clone the repo and build from the clone. Then rebuild with the command in [2. Build](#2-build) |
 | `unzip` / `bad CRC` during image build (aws-cli step) | Corrupted download of the ~50MB AWS CLI zip — common on fresh Docker Desktop installs. Retry the build; if it persists, `docker builder prune -f` then rebuild. The Dockerfile retries and tests the zip before installing. |
 
 ## Running this in production
