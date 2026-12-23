@@ -1,0 +1,690 @@
+"""Set up: the user's tools on the left, everything about the selected one on the right.
+
+One page per tool, because that is how the values work: a tool has one set of credentials and one list of
+accounts, and nearly every fetcher of it uses them (framework.tool_setup). Enter opens or edits the line it
+is on, space ticks a fetcher, esc goes back. Every other action is under `?`.
+
+rows.py says what the lines read; this module turns a key on a line into a framework.api call, then saves
+and draws the page again from the manifest.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Dict, List, Optional
+
+from rich.text import Text
+from textual import events, on
+from textual.app import ComposeResult
+from textual.binding import Binding
+from textual.containers import Horizontal, Vertical
+from textual.message import Message
+from textual.widgets import OptionList, Static
+from textual.widgets.option_list import Option
+
+from framework import api, patterns
+from framework.envgen import ValueSet
+from framework.paramify_auth import UPLOAD_TOKEN_ENV
+from framework.secret_resolver import env_var_name
+from framework.tool_setup import EntryView, ToolView, env_for_target, fetcher_label, label
+from framework.tui import palette
+from framework.tui.modals import ConfirmModal, FormModal, PickerModal
+from framework.tui.screens.setup import rows as R
+from framework.tui.screens.setup.add_tool import AddToolModal
+from framework.tui.screens.setup.assessments import AssessmentPicker
+from framework.tui.screens.setup.editing import ManifestEditing
+from framework.tui.screens.setup.entry_form import EntryForm
+from framework.tui.screens.setup.upload_settings import UploadSettings
+from framework.tui.words import agree, plural
+
+ADD, UPLOAD = "add", "upload"  # the two lines on the left that are not tools
+
+
+class RowList(OptionList):
+    """An OptionList whose space ticks, and which can be redrawn without losing the user's place."""
+
+    BINDINGS = [Binding("space", "tick", "Tick or untick", show=False)]
+
+    roomy = True
+
+    class Ticked(Message):
+        def __init__(self, row_id: str) -> None:
+            self.row_id = row_id
+            super().__init__()
+
+    def action_tick(self) -> None:
+        if (row_id := self.current) is not None:
+            self.post_message(self.Ticked(row_id))
+
+    @property
+    def current(self) -> Optional[str]:
+        return self.get_option_at_index(self.highlighted).id if self.highlighted is not None else None
+
+    def show(self, rows: List[R.Row], keep: Optional[str] = None) -> None:
+        """Draw `rows`, with the cursor on the row `keep` (default: the one it is on), else where it was."""
+        keep, index, top = keep or self.current, self.highlighted, self.scroll_offset.y
+        self.clear_options()
+        # Lines that only say something can't take the cursor. A heading after the first has a blank line
+        # above it, where the page has room.
+        self.add_options([Option(Text("\n").append_text(r.text) if r.heading and i and self.roomy else r.text,
+                                 id=f"{r.id}~{i}" if r.heading or r.id == "info" else r.id,
+                                 disabled=r.heading or r.id == "info") for i, r in enumerate(rows)])
+        usable = [i for i, r in enumerate(rows) if not r.heading and r.id != "info"]
+        if not usable:
+            return
+        at = next((i for i in usable if rows[i].id == keep), None)
+        if at is None:
+            at = min(usable, key=lambda i: abs(i - index)) if index is not None else usable[0]
+        self.highlighted = at
+        self.scroll_to(y=top, animate=False)
+        self.call_after_refresh(self.scroll_to_highlight)
+
+
+class SetupPage(ManifestEditing, EntryForm, AssessmentPicker, UploadSettings, Horizontal):
+    HINTS = [("↑↓←→", "move"), ("enter", "open"), ("space", "tick")]
+
+    BINDINGS = [
+        Binding("left", "to_tools", "Back to the tools", show=False),
+        Binding("right", "to_rows", "Into the tool", show=False),
+        Binding("tab", "other_side", "Other side", show=False),
+        Binding("a", "add_tool", "Add a tool"),
+        Binding("x,delete", "remove", "Remove this line"),
+        Binding("plus", "tick_all", "Tick every fetcher of this tool"),
+        Binding("minus", "untick_all", "Untick every fetcher of this tool"),
+        Binding("p", "preview", "Show the manifest file"),
+        Binding("s", "save", "Save the manifest again", show=False),
+    ]
+
+    SHORT = 26  # below this height the page drops its blank rows
+
+    def __init__(self, **kwargs) -> None:
+        super().__init__(**kwargs)
+        self._views: Dict[str, ToolView] = {}
+        self._problems: List[str] = []
+        self._place = ADD  # the left line whose page is on the right
+        self._fetcher: Optional[str] = None  # the entry key whose own page is open
+        self._new: List[str] = []  # tools added here with nothing ticked yet; the manifest can't hold them
+        self._show_all: set = set()
+        # Each tool's shared targets as last shown: they settle a tie between entries, and come back
+        # when every fetcher was unticked and one is ticked again.
+        self._shared: Dict[str, List[dict]] = {}
+        self._advanced = False
+        self._rows: Dict[str, R.Row] = {}
+        # ManifestEditing's selection: the fetcher whose page is open.
+        self._selected: Optional[str] = None
+        self._selected_key: Optional[str] = None
+        self._key_use: Dict[str, str] = {}
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="setup-left"):
+            yield RowList(id="setup-tools")
+            yield Static("", id="setup-overall")
+        with Vertical(id="setup-right"):
+            yield Static("", id="setup-title")
+            yield Static("", id="setup-status")
+            yield RowList(id="setup-rows")
+            yield Static("", id="setup-help")
+
+    def on_mount(self) -> None:
+        self.rebuild()
+
+    def on_resize(self, event: events.Resize) -> None:
+        roomy = event.size.height >= self.SHORT
+        self.set_class(not roomy, "short")
+        if self._list.roomy != roomy:
+            self._list.roomy = roomy
+            self._draw_page()
+
+    # -- what is on screen -------------------------------------------------- #
+
+    @property
+    def _tools(self) -> RowList:
+        return self.query_one("#setup-tools", RowList)
+
+    @property
+    def _list(self) -> RowList:
+        return self.query_one("#setup-rows", RowList)
+
+    @property
+    def _categories(self) -> Dict[str, dict]:
+        return {c["name"]: c for c in (getattr(self.app, "catalog_data", None) or {}).get("categories") or []}
+
+    @property
+    def views(self) -> List[ToolView]:
+        return list(self._views.values())
+
+    def _open_entry(self) -> Optional[EntryView]:
+        view = self._views.get(self._place)
+        return next((e for e in view.entries if e.key == self._fetcher), None) if view else None
+
+    def rebuild(self) -> None:
+        """Read the manifest again and draw both sides."""
+        m = self._manifest
+        if m is None:
+            self._views, self._problems = {}, ["No manifest is open. Press m to pick one."]
+        else:
+            try:
+                out = api.tool_views(m, self.app.root_path, list(self._categories.values()), self.app.found,
+                                     self._shared)
+                self._views = {t.category: t for t in out["tools"]}
+                self._problems = out["problems"]
+                self._shared |= {t.category: t.targets for t in out["tools"]}
+            except Exception as exc:  # never let a manifest the framework can't read kill the UI
+                self._views, self._problems = {}, [f"Couldn't check the manifest: {exc}"]
+        self._new = [c for c in self._new if c not in self._views]
+        self._draw_tools()
+        self._draw_page()
+
+    def _draw_tools(self) -> None:
+        rows = []
+        for name in [*self._views, *self._new]:
+            view = self._views.get(name)
+            text = Text(no_wrap=True, overflow="ellipsis")
+            ready = view is not None and view.ready
+            text.append("● ", style=palette.OK if ready else palette.WARN)
+            text.append(self._title(name).ljust(17))
+            text.append(f" {len(view.entries) if view else 0}", style=palette.MUTED_LIGHT)
+            rows.append(R.Row(name, text))
+        rows.append(R.Row(ADD, Text("+ Add a tool", style=palette.ACCENT)))
+        rows.append(R.Row(UPLOAD, Text("  Upload settings", style=palette.MUTED_LIGHT)))
+        if self._place not in [r.id for r in rows]:
+            self._place = rows[0].id
+        self._tools.show(rows, keep=self._place)
+
+        overall = Text()
+        if self._problems:
+            overall.append(self._problems[0], style=palette.WARN)
+        elif rows[0].id == ADD:
+            overall.append("Start by adding a tool you use.")
+        else:
+            n, ready = len(self._views) + len(self._new), sum(v.ready for v in self.views)
+            overall.append(f"{ready} of {n} ready", style=palette.OK if ready == n else palette.WARN)
+            if ready:
+                overall.append("\nctrl+r runs " + ("them" if ready > 1 else "it"))
+        self.query_one("#setup-overall", Static).update(overall)
+
+    def _draw_page(self, keep: Optional[str] = None) -> None:
+        place, view = self._place, self._views.get(self._place)
+        ev = self._open_entry()
+        if ev is None:
+            self._fetcher = self._selected = self._selected_key = None
+        else:
+            self._selected, self._selected_key, self._key_use = ev.use, ev.key, {ev.key: ev.use}
+        status: Text = Text("")
+        if place == ADD:
+            title = "Welcome" if not self._views else "Add a tool"
+            rows = [R.Row("info", Text("  Pick the tools you use. Each one asks only for what it needs.")),
+                    R.action(ADD, "+ Add a tool")]
+        elif place == UPLOAD:
+            title = "Upload settings"
+            source = api.value_sources(self.app.root_path, [UPLOAD_TOKEN_ENV]).get(UPLOAD_TOKEN_ENV)
+            rows = R.upload_rows(self._run(), self._stack_label(), source, UPLOAD_TOKEN_ENV)
+        elif ev is not None and view is not None:
+            d = self._descriptors()[ev.use]
+            title = f"{view.title}  ›  {fetcher_label(ev.key, place)}"
+            status = Text("esc goes back", style=palette.MUTED_LIGHT)
+            config = api.effective_config(self._manifest, [ev.key], self.app.root_path, **self.app.found)[ev.key]
+            rows = R.fetcher_rows(d, self._keyed_entry(ev.key), ev, view, config, self._advanced)
+        else:
+            title = self._title(place)
+            status = R.status_line(view)
+            config = ((self._run().get("platforms") or {}).get(place) or {}).get("config") or {}
+            rows = R.tool_rows(self._categories[place], view, config, place in self._show_all)
+        self._rows = {r.id: r for r in rows}
+        self.query_one("#setup-title", Static).update(Text(title))
+        self.query_one("#setup-status", Static).update(status)
+        self._list.show(rows, keep=keep)
+
+    def _title(self, category: str) -> str:
+        return self._categories.get(category, {}).get("display_name") or label(category)
+
+    # -- moving ------------------------------------------------------------- #
+
+    @on(OptionList.OptionHighlighted, "#setup-tools")
+    def _on_tool_highlighted(self, event: OptionList.OptionHighlighted) -> None:
+        # Drawing the list moves its cursor too; only a different tool opens another page.
+        if self._tools.current == event.option_id and event.option_id != self._place:
+            self._place, self._fetcher, self._advanced = event.option_id, None, False
+            self._draw_page(keep=self._first_need())
+
+    @on(OptionList.OptionHighlighted, "#setup-rows")
+    def _on_row_highlighted(self, event: OptionList.OptionHighlighted) -> None:
+        row = self._rows.get(event.option_id or "")
+        self.query_one("#setup-help", Static).update(Text(row.help if row else ""))
+
+    @on(OptionList.OptionSelected, "#setup-tools")
+    def _on_tool_selected(self, event: OptionList.OptionSelected) -> None:
+        self.action_add_tool() if event.option_id == ADD else self._list.focus()
+
+    def action_to_tools(self) -> None:
+        self.action_back()
+
+    def action_to_rows(self) -> None:
+        self._list.focus()
+
+    def action_other_side(self) -> None:
+        (self._tools if self._list.has_focus else self._list).focus()
+
+    def action_back(self) -> None:
+        """Out of a fetcher's page to its tool, then to the tools."""
+        if self._fetcher is not None:
+            key, self._fetcher, self._advanced = self._fetcher, None, False
+            self._draw_page(keep=f"fetcher:{key}")
+        else:
+            self._tools.focus()
+
+    def focus_default(self) -> None:
+        if not self._views and not self._new:
+            self._tools.focus()
+        elif self._fetcher is not None or self._list.has_focus:
+            self.action_back()
+        else:
+            self._tools.focus()
+
+    def open_tool(self, category: str, fetcher: Optional[str] = None) -> None:
+        """Show a tool's page, on its first missing value or on one fetcher (search, a run that can't start)."""
+        if category not in self._views and category not in self._new:
+            self._new.append(category)
+        self._place, self._fetcher, self._advanced = category, None, False
+        if fetcher:
+            self._show_all.add(category)
+        self._draw_tools()
+        self._draw_page()
+        row = next((r for r in (f"fetcher:{fetcher}", f"pick:{fetcher}") if r in self._rows), None)
+        self._list.show(list(self._rows.values()), keep=row or self._first_need() or self._first_pick())
+        self._list.focus()
+
+    def _first_need(self) -> Optional[str]:
+        """The first line that stops the tool from being ready."""
+        view = self._views.get(self._place)
+        if view is None:
+            return self._first_pick()
+        for c in view.credentials:
+            if c.required and not c.source:
+                return f"cred:{c.env}"
+        if not view.targets and any(not e.follows or e.needs or not self._keyed_entry(e.key).get("targets")
+                                    for e in view.entries if e.takes_targets) and any(f["required"] for f in view.fields):
+            return "target:add"
+        needy = next((e for e in view.entries if e.needs), None)
+        return f"fetcher:{needy.key}" if needy else None
+
+    def _first_pick(self) -> Optional[str]:
+        return next((r for r in self._rows if r.startswith("pick:")), None)
+
+    # -- keys on a line ------------------------------------------------------ #
+
+    @on(OptionList.OptionSelected, "#setup-rows")
+    def _on_row_selected(self, event: OptionList.OptionSelected) -> None:
+        kind, _, rest = (event.option_id or "").partition(":")
+        run = {
+            "cred": lambda: self._ask_credential(rest),
+            "target": lambda: self._ask_target(None if rest == "add" else int(rest)),
+            "setting": lambda: self._ask_setting(rest),
+            "fetcher": lambda: self._open_fetcher(rest),
+            "pick": lambda: self._tick(rest),
+            "variable": lambda: self._ask_variable(rest),
+            "toggle_all": self._toggle_all,
+            "follow": self._follow,
+            "advanced": self._toggle_advanced,
+            "assessment": self.action_pick_assessment,
+            "preset": self.action_preset_sheet,
+            "remove": self.action_remove,
+            ADD: self.action_add_tool,
+            "stack": self.action_pick_stack,
+            "owner": self.action_pick_owner,
+            "schedule": self.action_pick_schedule,
+            "output": self._ask_output,
+            UPLOAD: self.edit_upload,
+        }.get(kind)
+        if run is not None:
+            run()
+
+    @on(RowList.Ticked)
+    def _on_ticked(self, event: RowList.Ticked) -> None:
+        kind, _, rest = event.row_id.partition(":")
+        if kind == "pick":
+            self._tick(rest)
+        elif kind == "fetcher":
+            self._untick([rest])
+
+    def _changed(self, message: str = "", keep: Optional[str] = None) -> None:
+        self._autosave()
+        self.rebuild()
+        if keep:
+            self._list.show(list(self._rows.values()), keep=keep)
+        if message:
+            self.notify(message)
+
+    # -- fetchers ------------------------------------------------------------- #
+
+    def _add(self, names: List[str]) -> None:
+        m = self._manifest
+        if m is None or not names:
+            return
+        added = api.add_fetchers(m, names, self.app.root_path, list(self._categories.values()), self.app.found,
+                                 self._shared)
+        self._show_all.add(self._place)
+        self._sync_env()
+        extra = [n for n in added if n not in names]
+        self._changed(f"Also added {', '.join(extra)}, which {agree(len(names), 'it reads', 'they read')}." if extra else "")
+
+    def _tick(self, name: str) -> None:
+        self._add([name])
+        self._list.show(list(self._rows.values()), keep=f"fetcher:{name}")
+
+    def _untick(self, keys: List[str]) -> None:
+        m, view = self._manifest, self._views.get(self._place)
+        if m is None or view is None:
+            return
+        entries = {e.key: e for e in view.entries if e.key in keys}
+        last = len(entries) == len(view.entries)
+        left = [self._keyed_entry(e.key).get("targets") for e in view.entries if e.key not in entries]
+        # Its credentials and shared values come back with a tick. What was entered only here does not.
+        own = [k for k, e in entries.items()
+               if (entry := self._keyed_entry(k)).get("config") or entry.get("paramify") or entry.get("validators")
+               or (entry.get("targets") and not (e.follows and (last or entry["targets"] in left)))]
+
+        def remove(ok: Optional[bool]) -> None:
+            if not ok:
+                return
+            self._show_all.add(self._place)
+            # From the last one back: removing `x` renames `x#1`.
+            for key in reversed([k for k, _ in self._keyed() if k in entries]):
+                api.remove_entry(m, entries[key].use, entry_key=key)
+            place = self._place
+            if last and place not in self._new:
+                self._new.append(place)  # still on screen, with nothing ticked
+            self._fetcher = None
+            first = next(iter(entries.values()))
+            self._autosave()
+            self.rebuild()
+            self._list.show(list(self._rows.values()), keep=f"pick:{first.use}")
+
+        if own:
+            what = own[0] if len(own) == 1 else plural(len(own), "fetcher")
+            self.app.push_screen(ConfirmModal(
+                f"{what} {agree(len(own), 'has', 'have')} values entered only there. Untick and lose them?"), remove)
+        else:
+            remove(True)
+
+    def action_tick_all(self) -> None:
+        category = self._categories.get(self._place)
+        if category is None:
+            return
+        have = {e.use for e in self._views[self._place].entries} if self._place in self._views else set()
+        self._add([f["name"] for f in category["fetchers"] if f["name"] not in have and f["kind"] != "discovery"])
+
+    def action_untick_all(self) -> None:
+        view = self._views.get(self._place)
+        if view is not None:
+            self._untick([e.key for e in view.entries])
+
+    def _toggle_all(self) -> None:
+        self._show_all ^= {self._place}
+        self._draw_page(keep="toggle_all")
+
+    def _open_fetcher(self, key: str) -> None:
+        self._fetcher = key
+        self._draw_page(keep="\0top")
+        self._list.show(list(self._rows.values()), keep=next((r.id for r in self._rows.values() if not r.heading and r.id != "info"), None))
+
+    def _toggle_advanced(self) -> None:
+        self._advanced = not self._advanced
+        self._draw_page(keep="advanced")
+
+    def _follow(self) -> None:
+        api.use_shared_targets(self._manifest, self._fetcher, self._place, self.app.root_path,
+                               list(self._categories.values()), self._shared[self._place])
+        self._changed(f"Uses {self._title(self._place)}'s values again.", keep="target:0")
+
+    # -- values ---------------------------------------------------------------- #
+
+    def _sync_env(self) -> None:
+        """Give .env a line for each variable the manifest reads. A .env that can't be written stops nothing."""
+        try:
+            api.sync_env(self.app.root_path, self._manifest, self.app.found)
+        except OSError as exc:
+            self.notify(f"Couldn't write .env: {exc.strerror or exc}", severity="warning")
+
+    def _save_value(self, env: str, value: str, replace: bool = False) -> bool:
+        """Save a credential and say where it went. Never shows the value."""
+        try:
+            out = api.save_secret(self.app.root_path, env, value, replace)
+        except ValueSet:
+            raise
+        except (OSError, ValueError) as exc:
+            self.notify(f"Not saved: {getattr(exc, 'strerror', None) or exc}", severity="error", timeout=12)
+            return False
+        if out["shell_wins"]:
+            self.notify(f"Saved, but your shell sets {env} to something else, and runs use that one. "
+                        f"Unset it to use the saved value.", severity="warning", timeout=12)
+        return True
+
+    def _ask_credential(self, env: str) -> None:
+        view = self._views.get(self._place)
+        c = next((c for c in view.credentials if c.env == env), None) if view else None
+        name, about = (c.name, c.description) if c else ("api_token", "Create it in Paramify under Settings.")
+        held = env in api.value_sources(self.app.root_path, [env])
+        spec = {"key": "value", "label": label(name), "kind": R.hides(name), "must": True, "help": about,
+                "placeholder": "Type or paste a new one to replace it" if held else "Paste it here"}
+
+        def done(result: Optional[dict]) -> None:
+            if result is None:
+                return
+            value = result["value"]["value"]
+            try:
+                saved = self._save_value(env, value)
+            except ValueSet:
+                self.app.push_screen(ConfirmModal(f"Replace the {label(name)} saved in .env?"),
+                                     lambda ok: self._after_credential(env, ok and self._save_value(env, value, True)))
+                return
+            self._after_credential(env, saved)
+
+        self.app.push_screen(FormModal(f"{self._title(self._place) if c else 'Paramify'} {label(name)}",
+                                       {"value": [spec]}, subtitle=f"Saved to .env as {env}. The manifest holds only the name."),
+                             done)
+
+    def _after_credential(self, env: str, saved: Optional[bool]) -> None:
+        if saved:
+            self.rebuild()
+            self._list.show(list(self._rows.values()), keep=self._first_need() if self._place != UPLOAD else None)
+
+    def _ask_target(self, index: Optional[int]) -> None:
+        """Add or change one target: the tool's shared one, or, on a fetcher's page, that fetcher's own."""
+        view, ev = self._views[self._place], self._open_entry()
+        if ev is not None:
+            d = self._descriptors()[ev.use]
+            fields, secrets = d["target_schema"], [s for s in d["secrets"] if s.get("per_target")]
+            targets = list(self._keyed_entry(ev.key).get("targets") or [])
+        else:
+            fields, secrets, targets = view.fields, view.target_secrets, list(view.targets)
+        # A fetcher that needs one more field starts from the values the tool has.
+        start = targets[index] if index is not None else (
+            view.targets[0] if ev is not None and view.targets and not targets else {})
+        refs = start.get("secrets") or {}
+        order = sorted(fields, key=lambda f: not (f["required"] and f.get("default") is None))
+        specs = [R.single_field(f, start.get(f["name"])) | {"must": bool(f["required"]) and f.get("default") is None}
+                 for f in order]
+        needed, extra = [s for s in specs if s["must"]], [s for s in specs if not s["must"]]
+        if not needed:
+            needed, extra = extra, []
+        held = {s["name"]: self._ref(refs.get(s["name"])) for s in secrets}
+        sources = api.value_sources(self.app.root_path, [v for v in held.values() if v])
+        # Asked here only for a new target with no credential to share; later ones are lines of their own.
+        asks = [{"key": s["name"], "label": label(s["name"]), "kind": R.hides(s["name"]), "required": False,
+                 "help": s.get("description") or "",
+                 "placeholder": "Saved. Type to use another one here" if held[s["name"]] in sources
+                 else "Paste it here, or leave blank to use the one you have" if targets else "Paste it here"}
+                for s in secrets]
+
+        def done(result: Optional[dict]) -> None:
+            if result is None:
+                return
+            switches = {f["name"]: bool(f.get("default")) for f in fields if f["type"] == "boolean"}
+            # A switch always has a value; one left at its default isn't written.
+            target: Dict[str, Any] = {k: v for k, v in {**result.get("values", {}), **result.get("optional", {})}.items()
+                                      if k not in switches or v != switches[k]}
+            taken = [c.env for c in view.credentials]
+            wired = {}
+            for s in secrets:
+                typed = (result.get("credentials") or {}).get(s["name"])
+                env = held[s["name"]]
+                if typed and (env is None or (env in sources and self._shared_by_others(env, start, targets))):
+                    env = env_for_target(s["env"], target, taken)
+                env = env or next((self._ref((t.get("secrets") or {}).get(s["name"])) for t in targets), None) or s["env"]
+                wired[s["name"]] = f"${{env:{env}}}"
+                if typed:
+                    self._save_value(env, typed, replace=True)
+            if wired:
+                target["secrets"] = wired
+            if index is None:
+                targets.append(target)
+            else:
+                targets[index] = target
+            self._write_targets(ev, targets)
+
+        what = R.noun(fields)
+        where = "Only for this fetcher." if ev is not None else f"For every {view.title} fetcher."
+        self.app.push_screen(FormModal(f"{'Change this' if index is not None else 'Add a'} {what}",
+                                       {"values": needed, "credentials": asks, "optional": extra}, subtitle=where), done)
+
+    @staticmethod
+    def _ref(value: Any) -> Optional[str]:
+        return env_var_name(value) if value else None
+
+    def _shared_by_others(self, env: str, target: dict, targets: List[dict]) -> bool:
+        """Whether another target reads the same variable, so a new value must not change it."""
+        return any(self._ref(v) == env for t in targets if t is not target for v in (t.get("secrets") or {}).values())
+
+    def _write_targets(self, ev: Optional[EntryView], targets: List[dict]) -> None:
+        if ev is not None:
+            entry = self._keyed_entry(ev.key)
+            if targets:
+                entry["targets"] = targets
+            else:
+                entry.pop("targets", None)
+        else:
+            api.set_shared_targets(self._manifest, self._place, targets, self.app.root_path,
+                                   list(self._categories.values()), self._shared[self._place])
+            self._shared[self._place] = targets
+        self._sync_env()
+        self._changed()
+        self._list.show(list(self._rows.values()), keep=self._first_need() if ev is None else None)
+
+    def _ask_setting(self, name: str) -> None:
+        """One config field: for the whole tool, or on a fetcher's page for that fetcher only."""
+        m, category, ev = self._manifest, self._place, self._open_entry()
+        if ev is not None:
+            field = next(f for f in self._descriptors()[ev.use]["config"] if f["name"] == name)
+            own = (self._keyed_entry(ev.key).get("config") or {}).get(name)
+        else:
+            field = next(f for f in self._views[category].settings if f["name"] == name)
+            own = (((self._run().get("platforms") or {}).get(category) or {}).get("config") or {}).get(name)
+        lists = field["type"] == patterns.TYPE
+        tools = (((self._run().get("platforms") or {}).get(category) or {}).get("config") or {}).get(name)
+        blank_means = tools if ev is not None and tools is not None else field.get("default")
+        shown = blank_means if own is None and field["type"] == "boolean" else own
+        spec = R.single_field(field, shown, lambda: api.category_patterns(m, category, name) if ev is not None else [])
+
+        def done(result: Optional[dict]) -> None:
+            if result is None:
+                return
+            value = (result.get("value") or {}).get(name)
+            if field["type"] == "boolean" and value == bool(blank_means):
+                value = None
+            if lists:
+                if value is not None:
+                    items = patterns.parse(value)[0]
+                    if ev is not None:
+                        api.set_pattern_list(m, ev.use, name, items, category, entry_key=ev.key)
+                    elif items:
+                        api.set_platform_config(m, category, name, [i.as_manifest() for i in items])
+                    else:
+                        api.clear_platform_config(m, category, name)
+            elif value is None and ev is not None:
+                api.clear_fetcher_config(m, ev.use, name, ev.key)
+            elif value is None:
+                api.clear_platform_config(m, category, name)
+            elif ev is not None:
+                api.set_fetcher_config(m, ev.use, name, value, entry_key=ev.key)
+            else:
+                api.set_platform_config(m, category, name, value)
+            self._changed()
+
+        blank = f"Blank uses {self._title(category)}'s setting." if ev is not None else "Blank uses the default."
+        self.app.push_screen(FormModal(label(name), {"value": [spec]}, subtitle="" if lists else blank), done)
+
+    def _ask_variable(self, old: str) -> None:
+        spec = {"key": "name", "label": "Environment variable", "kind": "text", "value": old, "must": True,
+                "pattern": r"[A-Z_][A-Z0-9_]*", "pattern_help": "use capital letters, digits and _"}
+
+        def done(result: Optional[dict]) -> None:
+            new = ((result or {}).get("name") or {}).get("name")
+            if new and new != old:
+                api.rename_variable(self._manifest, self._place, old, new, self.app.root_path,
+                                    list(self._categories.values()))
+                self._sync_env()
+                self._changed(f"{self._title(self._place)} now reads {new}.", keep=f"variable:{new}")
+
+        self.app.push_screen(FormModal("Which variable to read", {"name": [spec]},
+                                       subtitle=f"For every {self._title(self._place)} fetcher."), done)
+
+    def _ask_output(self) -> None:
+        spec = {"key": "dir", "label": "Evidence folder", "kind": "text", "must": True,
+                "value": self._run().get("output_dir") or "./evidence", "help": "Each run gets its own folder in it."}
+        self.app.push_screen(FormModal("Evidence folder", {"dir": [spec]}),
+                             lambda r: self._commit_output_dir(r["dir"]["dir"]) if r else None)
+
+    # -- actions ------------------------------------------------------------- #
+
+    def action_remove(self) -> None:
+        """Remove the target or fetcher the cursor is on; on a tool, stop using it."""
+        if self._tools.has_focus:
+            if self._place in self._new:
+                self._new.remove(self._place)
+                self.rebuild()
+            elif (view := self._views.get(self._place)) is not None:
+                self._remove_tool(view)
+            return
+        row = self._list.current or ""
+        kind, _, rest = row.partition(":")
+        if kind == "target" and rest.isdigit():
+            ev = self._open_entry()
+            targets = list((self._keyed_entry(ev.key).get("targets") or []) if ev else self._views[self._place].targets)
+            del targets[int(rest)]
+            self._write_targets(ev, targets)
+        elif row == "remove" and self._fetcher is not None:
+            self._untick([self._fetcher])
+        elif kind == "fetcher":
+            self._untick([rest])
+
+    def _remove_tool(self, view: ToolView) -> None:
+        def done(ok: Optional[bool]) -> None:
+            if ok:
+                for e in reversed(view.entries):
+                    api.remove_entry(self._manifest, e.use, entry_key=e.key)
+                self._changed(f"Removed {view.title}. Its tokens are still in .env.")
+
+        self.app.push_screen(ConfirmModal(f"Stop using {view.title} and its {plural(len(view.entries), 'fetcher')}?"), done)
+
+    def action_add_tool(self) -> None:
+        have = {*self._views, *self._new}
+
+        def done(chosen: Optional[List[str]]) -> None:
+            if chosen:
+                self._new += [c for c in chosen if c not in have]
+                self.open_tool(chosen[0])
+
+        self.app.push_screen(AddToolModal([c for n, c in self._categories.items() if n not in have]), done)
+
+    def search(self) -> None:
+        """Find any fetcher by name or by what it does, and go to it."""
+        options = [(f"{c['name']}:{f['name']}", f"{self._title(c['name'])}  ›  {f['name']}")
+                   for c in self._categories.values() for f in c["fetchers"] if f["kind"] != "discovery"]
+
+        def done(chosen: Optional[str]) -> None:
+            if chosen:
+                self.open_tool(*chosen.split(":", 1))
+
+        self.app.push_screen(PickerModal("Find a fetcher", options), done)
+
+

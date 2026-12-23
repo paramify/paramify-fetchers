@@ -57,6 +57,7 @@ class FetcherApp(App):
         self.catalog_data: Optional[dict] = None
         self.manifest: Optional[dict] = None
         self.manifest_path: Optional[Path] = None
+        self.found: dict = {"fetchers": {}, "platforms": {}}  # api.discover(), read with the catalog
         self.update_waiting: Optional[str] = None  # "12 new commits on main", once the check is back
         self._opening_update = False
 
@@ -137,14 +138,18 @@ class FetcherApp(App):
     def _discover(self) -> None:
         try:
             self.root_path = api.find_repo_root(self._root_override)
-            self.catalog_data = api.catalog(self.root_path)
+            self._load_catalog()
         except Exception as exc:  # repo-root discovery / fetcher load failures
             self.catalog_data = None
             self.notify(f"Couldn't load the catalog: {exc}", severity="error", timeout=10)
 
+    def _load_catalog(self) -> None:
+        # Together: the fetchers don't change while the app is open, and scanning them on every edit is slow.
+        self.catalog_data, self.found = api.catalog(self.root_path), api.discover(self.root_path)
+
     def refresh_catalog(self) -> None:
         try:
-            self.catalog_data = api.catalog(self.root_path)
+            self._load_catalog()
             self.notify("Catalog reloaded.")
         except Exception as exc:
             self.notify(f"Couldn't reload the catalog: {exc}", severity="error")
@@ -204,7 +209,7 @@ class FetcherApp(App):
 
         def done(_: None) -> None:
             # .env may have changed under the view: the manifest's env button and rows follow it.
-            for panel in self.screen.query("ManifestPanel"):
+            for panel in self.screen.query("SetupPage"):
                 panel.rebuild()
 
         name = self.manifest_path.name if self.manifest_path else "manifest"

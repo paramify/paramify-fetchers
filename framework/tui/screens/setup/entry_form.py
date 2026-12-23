@@ -123,6 +123,39 @@ class EntryForm:
             }
             for s in d.get("secrets", []) if not s.get("per_target")
         ]
+        paramify_specs, shown, opened = self._paramify_specs(d, entry)
+        groups = {"config": config_specs, "secrets": secret_specs, "paramify": paramify_specs}
+
+        def done(result: Optional[dict]) -> None:
+            if result is None:
+                return
+            for k, v in (result.get("config") or {}).items():
+                if k in lists:
+                    api.set_pattern_list(m, use, k, patterns.parse(v)[0], category, entry_key=ekey)
+                else:
+                    api.set_fetcher_config(m, use, k, v, entry_key=ekey)
+            for name, env in (result.get("secrets") or {}).items():
+                api.set_secret(m, use, name, env, entry_key=ekey)
+            self._set_entry_paramify(entry, result.get("paramify") or {}, shown, opened)
+            self._autosave()
+            self.rebuild()
+            self.notify(f"Updated {use}.")
+
+        # Entry level only. 104 of the 138 fanout fetchers declare no entry
+        # config, so for those this form is nothing but secrets — indistinguishable
+        # from the target editor failing to open unless it says where targets live.
+        # Short enough to survive the card width — a subtitle that clips takes the
+        # targets pointer with it, which is the half that answers "why is this
+        # form only secrets?". The ENV-VAR rule is also on the secrets group label.
+        # The env-var rule is said once, on the secrets group's label.
+        subtitle = "Targets are edited with t." if d.get("supports_targets") else ""
+        self.app.push_screen(
+            FormModal(f"Edit {use}", groups, subtitle=subtitle),
+            done,
+        )
+
+    def _paramify_specs(self, d: dict, entry: dict) -> tuple:
+        """(form specs, keys shown, values they opened with) for the entry's upload overrides."""
         pf = entry.get("paramify") or {}
         pipeline = bool(d.get("pipeline"))
         no_requests = PIPELINE_NO_REQUESTS if pipeline else NO_REQUESTS
@@ -154,35 +187,22 @@ class EntryForm:
             paramify_specs = [s for s in paramify_specs if s["key"] != "delivery"]
         shown = [s["key"] for s in paramify_specs]
         opened = {s["key"]: s["value"] for s in paramify_specs}
-        groups = {"config": config_specs, "secrets": secret_specs, "paramify": paramify_specs}
+        return paramify_specs, shown, opened
+
+    def edit_upload(self) -> None:
+        """The upload settings of the selected entry, which override the manifest's."""
+        entry = self._keyed_entry(self._selected_entry_key())
+        specs, shown, opened = self._paramify_specs(self._descriptors()[self._selected], entry)
 
         def done(result: Optional[dict]) -> None:
             if result is None:
                 return
-            for k, v in (result.get("config") or {}).items():
-                if k in lists:
-                    api.set_pattern_list(m, use, k, patterns.parse(v)[0], category, entry_key=ekey)
-                else:
-                    api.set_fetcher_config(m, use, k, v, entry_key=ekey)
-            for name, env in (result.get("secrets") or {}).items():
-                api.set_secret(m, use, name, env, entry_key=ekey)
             self._set_entry_paramify(entry, result.get("paramify") or {}, shown, opened)
             self._autosave()
             self.rebuild()
-            self.notify(f"Updated {use}.")
 
-        # Entry level only. 104 of the 138 fanout fetchers declare no entry
-        # config, so for those this form is nothing but secrets — indistinguishable
-        # from the target editor failing to open unless it says where targets live.
-        # Short enough to survive the card width — a subtitle that clips takes the
-        # targets pointer with it, which is the half that answers "why is this
-        # form only secrets?". The ENV-VAR rule is also on the secrets group label.
-        # The env-var rule is said once, on the secrets group's label.
-        subtitle = "Targets are edited with t." if d.get("supports_targets") else ""
-        self.app.push_screen(
-            FormModal(f"Edit {use}", groups, subtitle=subtitle),
-            done,
-        )
+        self.app.push_screen(FormModal("Upload settings", {"paramify": specs}, subtitle=f"For {self._selected} only."),
+                             done)
 
     def _schedule_words(self) -> str:
         every = (self._run().get("schedule") or {}).get("every")

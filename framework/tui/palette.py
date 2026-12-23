@@ -24,11 +24,13 @@ GREEN = "#9ECE6A"
 YELLOW = "#E0AF68"
 RED = "#F7768E"
 ORANGE = "#FF9E64"
+SLATE = "#9AA5CE"
 
 # semantic roles
 ACCENT = PURPLE    # keys, cursors, primary accents
 INFO = CYAN       # identifiers, breadcrumb
 MUTED = SUBTLE    # dim / secondary text
+MUTED_LIGHT = SLATE  # secondary text that must still be readable, on a highlighted row too
 OK = GREEN
 WARN = YELLOW
 FAIL = RED

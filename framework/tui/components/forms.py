@@ -5,7 +5,7 @@ A field spec is a plain dict:
     {
         "key":         str,          # the config/secret/target key
         "label":       str,          # display label (defaults to key)
-        "kind":        "text" | "int" | "bool" | "secret" | "select" | "patterns",
+        "kind":        "text" | "int" | "bool" | "secret" | "password" | "select" | "patterns",
         "options":     [(label, value), ...]   # select only; blank is always allowed
         "value":       initial value (str/int/bool/None),
         "placeholder": str,          # e.g. a default or the suggested env var
@@ -15,6 +15,11 @@ A field spec is a plain dict:
 
 `kind == "secret"` is a text input that collects an ENV VAR NAME (never a
 secret value); the caller turns it into a ${env:VAR} reference via api.set_secret.
+
+`kind == "password"` takes the credential itself, masked. The caller saves it to .env
+(api.save_secret); it never goes in the manifest.
+
+A spec with "must" can't be saved empty.
 
 `kind == "patterns"` is a text area, one `pattern  # reason` per line (see
 patterns.to_lines). Its spec adds "prefixes", "bare" and "globs" (the field's grammar)
@@ -29,6 +34,8 @@ from __future__ import annotations
 import re
 from typing import Any, Optional
 
+from rich.text import Text
+from textual import events
 from textual.app import ComposeResult
 from textual.containers import Vertical
 from textual.widgets import Input, Label, Select, Switch, TextArea
@@ -52,6 +59,29 @@ def env_name_from_ref(ref: Optional[str]) -> str:
     return env_var_name(ref) or str(ref)
 
 
+class PasteInput(Input):
+    """An Input that keeps a pasted value whole. Textual's keeps only the first line, which would silently
+    cut a private key; here the field shows how many lines it holds, and value_or_paste() returns them all."""
+
+    _pasted: Optional[str] = None
+    _stand_in = ""
+
+    def _on_paste(self, event: events.Paste) -> None:
+        text = event.text.strip()
+        if "\n" not in text:
+            super()._on_paste(events.Paste(text))
+        else:
+            self._pasted = text
+            self._stand_in = "x" * 24
+            self.value = self._stand_in
+            self.notify(f"Pasted {len(text.splitlines())} lines.")
+        event.stop()
+        event.prevent_default()
+
+    def value_or_paste(self) -> str:
+        return self._pasted if self._pasted is not None and self.value == self._stand_in else self.value
+
+
 class FieldRow(Vertical):
     """A labelled input for one field spec. Read the typed value with get_value()."""
 
@@ -67,12 +97,10 @@ class FieldRow(Vertical):
         req = " [b red]*[/]" if spec.get("required") else ""
         help_text = spec.get("help") or ""
 
-        if kind == "secret" and not help_text:
-            # The group label already says this field holds an env var's name, not the secret.
-            yield Label(f"{head}{req}", classes="field-label")
-        else:
-            suffix = f"  [dim]{help_text}[/]" if help_text else ""
-            yield Label(f"{head}{req}{suffix}", classes="field-label")
+        yield Label(f"{head}{req}", classes="field-label")
+        if help_text:
+            # On its own line: beside the label a long one was cut at the card's edge.
+            yield Label(Text(" ".join(help_text.split())), classes="field-help")
 
         if kind == "patterns":
             if spec.get("note"):
@@ -93,7 +121,8 @@ class FieldRow(Vertical):
             )
         else:
             value = spec.get("value")
-            yield Input(
+            yield PasteInput(
+                password=kind == "password",
                 value="" if value is None else str(value),
                 placeholder=spec.get("placeholder", ""),
                 type="integer" if kind == "int" else "text",
@@ -103,6 +132,8 @@ class FieldRow(Vertical):
     def problems(self) -> list:
         """What stops this row from being saved: a text value that misses the spec's
         `pattern` (its `pattern_help` says why), or a bad pattern list."""
+        if self.spec.get("must") and self.get_value() in (None, ""):
+            return ["needs a value"]
         if self.spec.get("pattern"):
             value = self.get_value()
             if value and not re.fullmatch(self.spec["pattern"], str(value)):
@@ -131,7 +162,7 @@ class FieldRow(Vertical):
         if kind == "select":
             value = self.query_one(Select).value
             return None if value is _NULL or value == _NULL else value
-        raw = self.query_one(Input).value.strip()
+        raw = self.query_one(PasteInput).value_or_paste().strip()
         if raw == "":
             return None
         if kind == "int":

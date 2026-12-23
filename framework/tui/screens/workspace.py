@@ -1,13 +1,14 @@
-"""WorkspaceScreen — the five-tab fetcher workspace.
+"""WorkspaceScreen — the fetcher workspace.
 
-Hosts the shared chrome (AppHeader + HintFooter) and the Fetchers / Run /
-Evidence / Paramify / Pipelines tabs. Fetchers holds the catalog and the manifest on one
-page. The App pushes this once a manifest is chosen
+Hosts the shared chrome (AppHeader + HintFooter) and the Set up / Run /
+Evidence / Validators / Paramify / Pipelines tabs. The App pushes this once a manifest is chosen
 (from the welcome front door, or directly via --manifest). The active manifest can be
 swapped in place with the quick-picker (`m`), which reloads the pages.
 """
 
 from __future__ import annotations
+
+from typing import Optional
 
 from textual.app import ComposeResult
 from textual.binding import Binding
@@ -15,17 +16,21 @@ from textual.screen import Screen
 from textual.widgets import Input, TabbedContent, TabPane, TextArea
 
 from framework.tui.components.chrome import AppHeader, HintFooter
-from framework.tui.screens.catalog import CatalogPanel
+from framework.tui.modals import PickerModal
 from framework.tui.screens.evidence import EvidencePage
-from framework.tui.screens.fetchers import FetchersPage
 from framework.tui.screens.paramify import ParamifyPage
 from framework.tui.screens.pipelines import PipelinesPage
 from framework.tui.screens.run import RunPage
+from framework.tui.screens.setup.page import SetupPage
 from framework.tui.screens.validators import ValidatorsPage
 
 
+_MOVEMENT_KEYS = {"up", "down", "left", "right", "home", "end", "pageup", "pagedown", "tab", "shift+tab", "enter", "escape",
+                  "space", "question_mark", "ctrl+q", "ctrl+c", "super+c", "j", "k"}
+
+
 class WorkspaceScreen(Screen):
-    TAB_IDS = ["tab-fetchers", "tab-run", "tab-evidence", "tab-validators", "tab-paramify", "tab-pipelines"]
+    TAB_IDS = ["tab-setup", "tab-run", "tab-evidence", "tab-validators", "tab-paramify", "tab-pipelines"]
 
     # A one-shot callable that overrides the default focus for the next pane
     # activation (used by the search shortcut to land on the filter box instead
@@ -34,32 +39,34 @@ class WorkspaceScreen(Screen):
 
     # Screen-level bindings shown on every tab's footer (after the page-specific
     # hints). Keep in sync with BINDINGS below.
-    WORKSPACE_HINTS = [("1-6", "tabs"), ("m", "manifest"), ("q", "quit")]
+    WORKSPACE_HINTS = [("ctrl+r", "run"), ("/", "search"), ("?", "more"), ("q", "quit")]
     # While a text field has focus it takes every printable key, so the keys
     # above do nothing and esc (back to them) is the one worth showing.
     FIELD_HINTS = [("esc", "leave field")]
 
     BINDINGS = [
-        Binding("1", "go_tab(0)", "Fetchers"),
+        Binding("1", "go_tab(0)", "Set up"),
         Binding("2", "go_tab(1)", "Run"),
         Binding("3", "go_tab(2)", "Evidence"),
         Binding("4", "go_tab(3)", "Validators"),
         Binding("5", "go_tab(4)", "Paramify"),
         Binding("6", "go_tab(5)", "Pipelines"),
-        Binding("slash", "focus_search", "Search"),
+        Binding("slash", "focus_search", "Find a fetcher"),
+        Binding("question_mark", "actions", "All actions", show=False),
+        Binding("ctrl+r", "run", "Run"),
         Binding("escape", "unfocus", "Unfocus", show=False),
-        Binding("m", "switch_manifest", "Manifest…"),
+        Binding("m", "switch_manifest", "Open another manifest"),
         # Not in the hints: the manifest's issues line and the Run tab name it where it matters.
-        Binding("E", "environment", "Environment"),
+        Binding("E", "environment", "Show the variables a run reads"),
         Binding("r", "refresh", "Refresh", show=False),
         Binding("q", "app.quit", "Quit"),  # app.* — a bare "quit" resolves in the screen namespace (no-op)
     ]
 
     def compose(self) -> ComposeResult:
         yield AppHeader()
-        with TabbedContent(initial="tab-fetchers"):
-            with TabPane("Fetchers", id="tab-fetchers"):
-                yield FetchersPage(id="fetchers-page")
+        with TabbedContent(initial="tab-setup"):
+            with TabPane("Set up", id="tab-setup"):
+                yield SetupPage(id="setup-page")
             with TabPane("Run", id="tab-run"):
                 yield RunPage(id="run-page")
             with TabPane("Evidence", id="tab-evidence"):
@@ -74,7 +81,6 @@ class WorkspaceScreen(Screen):
         yield HintFooter()
 
     def on_mount(self) -> None:
-        self.query_one(CatalogPanel).rebuild()
         self.reload()
         # Land focus inside the opening pane so its key bindings are live from
         # the first keystroke (not only after the user clicks into it).
@@ -82,7 +88,7 @@ class WorkspaceScreen(Screen):
 
     def reload(self) -> None:
         """Refresh the manifest-dependent pages + chrome (after load / switch)."""
-        self.query_one(FetchersPage).rebuild()
+        self.query_one(SetupPage).rebuild()
         try:
             self.query_one(EvidencePage).rebuild_runs()
         except Exception:
@@ -179,17 +185,38 @@ class WorkspaceScreen(Screen):
 
     def action_refresh(self) -> None:
         self.app.refresh_catalog()
-        self.query_one(CatalogPanel).rebuild()
+        self.query_one(SetupPage).rebuild()
 
     def action_focus_search(self) -> None:
-        self._focus_override = lambda: self.query_one(CatalogPanel).focus_search()
-        tabs = self.query_one(TabbedContent)
-        if tabs.active == "tab-fetchers":
-            # No TabActivated fires when already here; run the override directly.
-            self.call_after_refresh(self._focus_active_pane)
-        else:
-            self.set_focus(None)
-            tabs.active = "tab-fetchers"  # TabActivated → _focus_active_pane consumes the override
+        self._go_to_tab("tab-setup")
+        self.query_one(SetupPage).search()
+
+    def action_run(self) -> None:
+        """Run from any tab: show the Run tab, then start."""
+        self._go_to_tab("tab-run")
+        self.query_one(RunPage).action_run_manifest()
+
+    @staticmethod
+    def _is_movement(b: Binding) -> bool:
+        """Keys a list or field needs, and that nobody looks for in a menu."""
+        return b.system or b.key in _MOVEMENT_KEYS or b.action.startswith(("cursor", "scroll", "page_", "go_tab"))
+
+    def action_actions(self) -> None:
+        """Every action that works where the cursor is, searchable: the letter keys need not be known."""
+        found = {}
+        for key, active in self.active_bindings.items():
+            b = active.binding
+            if active.enabled and b.description and not self._is_movement(b):
+                found.setdefault(b.description, (key, active))
+        names = {"slash": "/", "plus": "+", "minus": "-", "question_mark": "?"}
+        options = [(text, f"{names.get(key, key):<10} {text}") for text, (key, _) in found.items()]
+
+        def done(chosen: Optional[str]) -> None:
+            if chosen is not None:
+                active = found[chosen][1]
+                self.run_worker(self.app.run_action(active.binding.action, active.node))
+
+        self.app.push_screen(PickerModal("What do you want to do?", options), done)
 
     def action_switch_manifest(self) -> None:
         self.app.open_manifest_picker()

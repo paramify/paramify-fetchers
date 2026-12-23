@@ -972,6 +972,37 @@ def set_fetcher_config(m: dict, use: str, key: str, value: Any, entry_key: Optio
     return m
 
 
+def clear_fetcher_config(m: dict, use: str, key: str, entry_key: Optional[str] = None) -> dict:
+    """Drop the entry's own value for `key`, so the tool's setting or the default applies again."""
+    entry = _entry_for(m, use, entry_key)
+    (entry.get("config") or {}).pop(key, None)
+    if not entry.get("config"):
+        entry.pop("config", None)
+    return m
+
+
+def clear_platform_config(m: dict, category: str, key: str) -> dict:
+    """Drop the tool-wide value for `key`, and the blocks that leaves empty."""
+    platforms = _run(m).get("platforms") or {}
+    block = platforms.get(category) or {}
+    (block.get("config") or {}).pop(key, None)
+    if "config" in block and not block["config"]:
+        del block["config"]
+    if category in platforms and not block:
+        del platforms[category]
+    if not platforms:
+        _run(m).pop("platforms", None)
+    return m
+
+
+def rename_variable(m: dict, category: str, old: str, new: str, root: Path,
+                    categories: Optional[List[dict]] = None) -> None:
+    """Make every entry of a tool read the variable `new` where it reads `old`."""
+    if not re.fullmatch(r"[A-Z_][A-Z0-9_]*", new):
+        raise ValueError("Use capital letters, digits and _")
+    tool_setup.rename_variable(m, old, new, _tool_of(root, category, categories))
+
+
 def set_secret(m: dict, use: str, name: str, env_var: str, entry_key: Optional[str] = None) -> dict:
     """Set a (non-per-target) secret reference for a fetcher entry. Stores a
     ${env:VAR} reference — never the secret value. `entry_key` (`x#1`) picks one of
@@ -4603,12 +4634,14 @@ def bucket_errors(errors: Iterable[str], manifest: dict) -> Dict[str, List[str]]
 
 
 def tool_views(manifest: dict, root: Path, categories: Optional[List[dict]] = None,
-               found: Optional[Mapping[str, Any]] = None) -> dict:
+               found: Optional[Mapping[str, Any]] = None,
+               before: Optional[Mapping[str, List[dict]]] = None) -> dict:
     """The manifest by tool: {"tools": [tool_setup.ToolView], "problems": [...], "upload_needs": [...]}.
 
     One view per tool with an entry, in catalog order. `problems` is what validate() says about no known
     tool (an unknown fetcher, a bad run setting). `upload_needs` names the variables only an upload reads
-    that have no value. `categories` (catalog()["categories"]) and `found` (discover()) save a scan.
+    that have no value. `before` is each tool's shared targets as last shown, which settles a tie
+    (tool_setup.shared_targets); the edits below take the same. `categories` (catalog()["categories"]) and `found` (discover()) save a scan.
     """
     found = found or discover(root)
     categories = categories if categories is not None else catalog(root)["categories"]
@@ -4617,9 +4650,9 @@ def tool_views(manifest: dict, root: Path, categories: Optional[List[dict]] = No
     keyed = _keyed_entries(manifest)
     config = effective_config(manifest, [k for k, _ in keyed], root, **found)
     variables = generate_env(root, manifest, found=found)["variables"]
-    has_value = [v["name"] for v in variables if v["set"]]
+    sources = value_sources(root, [v["name"] for v in variables])
     uses = {e.get("use") for _, e in keyed}
-    tools = [tool_setup.view(manifest, c, has_value, config, errors) for c in categories
+    tools = [tool_setup.view(manifest, c, sources, config, errors, (before or {}).get(c["name"], ())) for c in categories
              if any(f["name"] in uses for f in c["fetchers"])]
     known = {e.key for t in tools for e in t.entries}
     return {
@@ -4638,7 +4671,8 @@ def _tool_of(root: Path, category: str, categories: Optional[List[dict]]) -> Dic
 
 
 def add_fetchers(m: dict, names: Iterable[str], root: Path, categories: Optional[List[dict]] = None,
-                 found: Optional[Mapping[str, Any]] = None) -> List[str]:
+                 found: Optional[Mapping[str, Any]] = None,
+                 before: Optional[Mapping[str, List[dict]]] = None) -> List[str]:
     """Add fetchers (and any comparator's inputs), each set up like the rest of its tool: the same
     credential variables and the shared targets. Returns the names added."""
     fetchers = (found or discover(root))["fetchers"]
@@ -4647,20 +4681,20 @@ def add_fetchers(m: dict, names: Iterable[str], root: Path, categories: Optional
         added += add_entry(m, name, fetchers)
     categories = categories or catalog(root)["categories"]
     for category in {fetchers[n].category or "_uncategorized" for n in added}:
-        tool_setup.wire(m, added, _tool_of(root, category, categories))
+        tool_setup.wire(m, added, _tool_of(root, category, categories), (before or {}).get(category, ()))
     return added
 
 
 def set_shared_targets(m: dict, category: str, targets: List[dict], root: Path,
-                       categories: Optional[List[dict]] = None) -> List[str]:
+                       categories: Optional[List[dict]] = None, before: Sequence[dict] = ()) -> List[str]:
     """Give `targets` to each of the tool's entries that has no targets of its own. Returns the keys changed."""
-    return tool_setup.set_shared_targets(m, targets, _tool_of(root, category, categories))
+    return tool_setup.set_shared_targets(m, targets, _tool_of(root, category, categories), before)
 
 
 def use_shared_targets(m: dict, entry_key: str, category: str, root: Path,
-                       categories: Optional[List[dict]] = None) -> None:
+                       categories: Optional[List[dict]] = None, before: Sequence[dict] = ()) -> None:
     """Replace the entry's own targets with its tool's shared ones."""
-    tool_setup.use_shared_targets(m, entry_key, _tool_of(root, category, categories))
+    tool_setup.use_shared_targets(m, entry_key, _tool_of(root, category, categories), before)
 
 
 def env_file(root: Path) -> Path:
@@ -4736,6 +4770,37 @@ def save_secret(root: Path, name: str, value: str, replace: bool = False) -> dic
     refresh_env(root)
     exported = (os.environ.get(name) or "").strip()
     return {"name": name, "path": str(path), "shell_wins": exported not in ("", envgen.assigned(text)[name])}
+
+
+def value_sources(root: Path, names: Iterable[str]) -> Dict[str, str]:
+    """Where each variable's value comes from, for those that have one: "shell" (exported, which always
+    wins) or ".env"."""
+    held = envgen.assigned(_read_env(env_file(root))[1])
+    out = {}
+    for name in names:
+        exported = (os.environ.get(name) or "").strip()
+        if exported and name not in _FILLED_FROM_DOTENV:
+            out[name] = "shell"
+        elif held.get(name, "").strip():
+            out[name] = ".env"
+    return out
+
+
+def sync_env(root: Path, manifest: Mapping[str, Any], found: Optional[Mapping[str, Any]] = None) -> List[str]:
+    """Add a line to `.env` for each variable the manifest reads that has none yet, and return their names.
+
+    What the TUI does after a fetcher is added. Like `paramify env --write` it changes no line that is
+    there; unlike it, a variable the shell already sets gets no line.
+    """
+    found = found or discover(root)
+    groups, _ = envgen.env_groups(found["fetchers"], found["platforms"], manifest)
+    for g in groups:
+        g.vars = [v for v in g.vars if v.name in _FILLED_FROM_DOTENV or not _secret_value_present(v.name)]
+    target, existing = _read_env(env_file(root))
+    text, result = envgen.merged(existing, groups)
+    if result.text:
+        _atomic_write(target, text)
+    return result.added
 
 
 def generate_env(root: Path, manifest: Mapping[str, Any], write: bool = False, path: Optional[Path] = None,

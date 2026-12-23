@@ -142,4 +142,5 @@ def test_a_second_target_gets_its_own_variable(target, taken, want):
 def test_labels_read_as_words():
     assert [tool_setup.label(n) for n in ("api_token", "org", "project_id")] == ["API token", "Organization",
                                                                                  "Project ID"]
+    assert tool_setup.fetcher_label("aws_acm_certificate_status", "aws") == "ACM certificate status"
     assert tool_setup.holds_credential("api_token") and not tool_setup.holds_credential("org_url")

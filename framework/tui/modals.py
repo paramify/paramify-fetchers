@@ -46,9 +46,9 @@ class FormModal(ButtonRowNav, ModalScreen[dict]):
 
     # Friendlier section headings; the dict key stays the result key.
     GROUP_LABELS = {
-        "config": "config",
         "secrets": "secrets  ·  env var names, not the values",
-        "values": "target fields",
+        "credentials": "Sign in",
+        "optional": "Optional",
     }
 
     BINDINGS = [
@@ -80,7 +80,7 @@ class FormModal(ButtonRowNav, ModalScreen[dict]):
                     any_fields = True
                     # One section: the title already says what it is (secrets keep theirs: it says
                     # the fields take env var names).
-                    if len(shown) > 1 or gname == "secrets":
+                    if gname != "values" and (len(shown) > 1 or gname == "secrets"):
                         yield Label(self.GROUP_LABELS.get(gname, gname), classes="group-label")
                     for spec in fields:
                         yield FieldRow(spec, group=gname)
@@ -96,6 +96,19 @@ class FormModal(ButtonRowNav, ModalScreen[dict]):
         rows = self.query(FieldRow)
         if rows:
             rows.first().query_one("#field-input").focus()
+
+    @on(Input.Submitted)
+    def _next_field(self, event: Input.Submitted) -> None:
+        """Enter goes to the next field, and saves from the last one. It passes over the "optional" group: a
+        form is done once what it needs is in."""
+        event.stop()
+        rows = list(self.query(FieldRow))
+        here = next((i for i, row in enumerate(rows) if event.input in row.query(Input)), len(rows) - 1)
+        following = next((r for r in rows[here + 1:] if r.group != "optional" or rows[here].group == "optional"), None)
+        if following is not None:
+            following.query_one("#field-input").focus()
+        else:
+            self.action_save()
 
     @on(Button.Pressed, "#save")
     def action_save(self) -> None:

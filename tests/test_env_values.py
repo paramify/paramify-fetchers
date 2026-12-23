@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import os
 import stat
+from pathlib import Path
 
 import pytest
 
 from framework import api, envgen
 
+REPO = Path(__file__).resolve().parents[1]
 AWKWARD = ["plain-Token_123", "has#hash", "a b  c", "it's", 'say "hi"', "back\\slash", "$HOME", "ends=", " # x",
            "`cmd`", "ünï", "-----BEGIN KEY-----\nabc\n-----END KEY-----"]
 
@@ -96,3 +98,21 @@ def test_save_secret_writes_through_a_symlink(tmp_path):
     api.save_secret(tmp_path, "DEMO_TOKEN", "abc")
     assert (tmp_path / ".env").is_symlink()
     assert envgen.assigned(real.read_text()) == {"A": "1", "DEMO_TOKEN": "abc"}
+
+
+def test_adding_a_fetcher_adds_lines_and_changes_none(tmp_path, monkeypatch):
+    root = tmp_path
+    monkeypatch.setattr(api, "env_file", lambda _: root / ".env")
+    monkeypatch.delenv("OKTA_API_TOKEN", raising=False)
+    monkeypatch.setenv("OKTA_ORG_URL", "https://exported.example.com")
+    (root / ".env").write_text("OKTA_API_TOKEN=mine\nZ=1\n")
+    m = api.init_manifest()
+    api.add_fetchers(m, ["okta_authenticators"], REPO)
+    added = api.sync_env(REPO, m)
+    text = (root / ".env").read_text()
+    assert text.startswith("OKTA_API_TOKEN=mine\nZ=1\n")
+    assert "OKTA_ORG_URL" not in text, "the shell already sets it"
+    assert "PARAMIFY_UPLOAD_API_TOKEN" in added
+    assert api.sync_env(REPO, m) == [] and (root / ".env").read_text() == text
+    assert api.value_sources(REPO, ["OKTA_API_TOKEN", "OKTA_ORG_URL", "NOPE"]) == {
+        "OKTA_API_TOKEN": ".env", "OKTA_ORG_URL": "shell"}

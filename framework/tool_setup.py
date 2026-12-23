@@ -24,13 +24,22 @@ from framework.secret_resolver import env_var_name
 Descriptor = Mapping[str, Any]  # one fetcher, as api.catalog describes it
 
 _WORDS = {"api": "API", "url": "URL", "id": "ID", "ocid": "OCID", "uid": "UID", "ssl": "SSL", "pat": "access token",
-          "org": "organization", "uri": "URI", "ca": "CA"}
+          "org": "organization", "apigateway": "API Gateway", "cloudtrail": "CloudTrail", "cloudwatch": "CloudWatch",
+          "guardduty": "GuardDuty", "dynamodb": "DynamoDB", "aks": "AKS", "github": "GitHub", "gitlab": "GitLab",
+          **{w: w.upper() for w in ("acl acm alb aoag aws ca cd ci cve db dms dns ebs ec2 ecr ecs efs eks emr gke iam "
+                                    "ip kms ksi mfa msk nacl nsg oci os rbac rds s3 saml sbom scp sns sqs ssh ssm sso "
+                                    "tls vm vms vpc vpn waf").split()}}
 
 
 def label(name: str) -> str:
     """A field name in words: `api_token` -> "API token", `org` -> "Organization"."""
     text = " ".join(_WORDS.get(w, w) for w in name.split("_") if w)
     return text[:1].upper() + text[1:]
+
+
+def fetcher_label(name: str, category: str) -> str:
+    """`github_branch_protection` under GitHub reads as "Branch protection"."""
+    return label(name.removeprefix(f"{category}_"))
 
 
 def holds_credential(name: str) -> bool:
@@ -47,7 +56,7 @@ class Credential:
     required: bool
     per_target: bool
     description: str
-    set: bool
+    source: Optional[str]  # "shell" or ".env", where its value is; None when it has none
     keys: List[str] = field(default_factory=list)  # the entries that read it
 
 
@@ -128,15 +137,17 @@ def shared_fields(descriptors: Sequence[Descriptor]) -> Tuple[List[dict], List[d
             _common([[s for s in d["secrets"] if s.get("per_target")] for d in takers]))
 
 
-def shared_targets(entries: Sequence[Mapping[str, Any]], descriptors: Mapping[str, Descriptor]) -> List[dict]:
-    """The targets most of a tool's entries have: the entry's list that explains the most entries, the
-    fuller one on a tie. Empty when no entry has targets."""
+def shared_targets(entries: Sequence[Mapping[str, Any]], descriptors: Mapping[str, Descriptor],
+                   before: Sequence[dict] = ()) -> List[dict]:
+    """The targets most of a tool's entries have: the entry's list that explains the most entries. On a tie
+    it is the one they shared `before` (with two entries, changing one is a tie), else the fuller one.
+    Empty when no entry has targets."""
     fields, secrets = shared_fields([d for d in descriptors.values()])
     allowed = {f["name"] for f in fields}
     allowed_secrets = {s["name"] for s in secrets}
     takers = [(e, descriptors[e["use"]]) for e in entries
               if e.get("targets") and descriptors.get(e.get("use"), {}).get("supports_targets")]
-    best: Tuple[int, int, List[dict]] = (0, 0, [])
+    best: Tuple[int, bool, int, List[dict]] = (0, False, 0, [])
     tried: List[List[dict]] = []
     for e, _ in takers:
         mine = e["targets"]
@@ -144,10 +155,11 @@ def shared_targets(entries: Sequence[Mapping[str, Any]], descriptors: Mapping[st
                                 for t in mine):
             continue
         tried.append(mine)
-        score = (sum(other["targets"] == project(mine, d) for other, d in takers), sum(len(t) for t in mine))
-        if score > best[:2]:
+        score = (sum(other["targets"] == project(mine, d) for other, d in takers), mine == list(before),
+                 sum(len(t) for t in mine))
+        if score[0] and score > best[:3]:
             best = (*score, mine)
-    return deepcopy(best[2])
+    return deepcopy(best[3])
 
 
 def _follows(entry: Mapping[str, Any], d: Descriptor, shared: Sequence[dict]) -> bool:
@@ -169,11 +181,12 @@ def _write_targets(entry: dict, targets: List[dict]) -> None:
         entry.pop("targets", None)
 
 
-def set_shared_targets(manifest: dict, targets: Sequence[dict], descriptors: Mapping[str, Descriptor]) -> List[str]:
+def set_shared_targets(manifest: dict, targets: Sequence[dict], descriptors: Mapping[str, Descriptor],
+                       before: Sequence[dict] = ()) -> List[str]:
     """Give `targets` to every entry of the tool that follows the shared ones. Returns the entry keys changed.
     `descriptors` is the tool's fetchers by name."""
     entries = _of_tool(manifest, descriptors)
-    old = shared_targets([e for _, e in entries], descriptors)
+    old = shared_targets([e for _, e in entries], descriptors, before)
     changed = []
     for key, e in entries:
         d = descriptors[e["use"]]
@@ -183,20 +196,23 @@ def set_shared_targets(manifest: dict, targets: Sequence[dict], descriptors: Map
     return changed
 
 
-def use_shared_targets(manifest: dict, key: str, descriptors: Mapping[str, Descriptor]) -> None:
+def use_shared_targets(manifest: dict, key: str, descriptors: Mapping[str, Descriptor],
+                       before: Sequence[dict] = ()) -> None:
     """Drop the entry's own targets for the tool's shared ones."""
     entries = dict(_of_tool(manifest, descriptors))
     others = [e for k, e in entries.items() if k != key]
-    _write_targets(entries[key], project(shared_targets(others, descriptors), descriptors[entries[key]["use"]]))
+    _write_targets(entries[key], project(shared_targets(others, descriptors, before), descriptors[entries[key]["use"]]))
 
 
-def wire(manifest: dict, names: Sequence[str], descriptors: Mapping[str, Descriptor]) -> None:
+def wire(manifest: dict, names: Sequence[str], descriptors: Mapping[str, Descriptor],
+         before: Sequence[dict] = ()) -> None:
     """Give newly added entries what their tool's other entries already use: the same variable for each
-    credential (its suggested name when the tool has none yet), and the shared targets."""
+    credential (its suggested name when the tool has none yet), and the shared targets (those from
+    `before` when no other entry is left to take them from)."""
     new = set(names)
     entries = _of_tool(manifest, descriptors)
     others = [e for _, e in entries if e["use"] not in new]
-    shared = shared_targets(others, descriptors)
+    shared = shared_targets(others, descriptors, before) or list(before)
     used: Dict[Tuple[str, str], str] = {}
     for e in others:
         for s in descriptors[e["use"]]["secrets"]:
@@ -229,8 +245,17 @@ def env_for_target(env: str, target: Mapping[str, Any], taken: Sequence[str]) ->
     return name
 
 
+def rename_variable(manifest: dict, old: str, new: str, descriptors: Mapping[str, Descriptor]) -> None:
+    """Make the tool's entries read `new` wherever they read `old`."""
+    for _, e in _of_tool(manifest, descriptors):
+        for holder in [e, *(e.get("targets") or [])]:
+            for name, ref in (holder.get("secrets") or {}).items():
+                if env_var_name(ref) == old:
+                    holder["secrets"][name] = f"${{env:{new}}}"
+
+
 def _credentials(entries: Sequence[Tuple[str, dict]], descriptors: Mapping[str, Descriptor],
-                 has_value: Sequence[str]) -> List[Credential]:
+                 sources: Mapping[str, str]) -> List[Credential]:
     out: Dict[str, Credential] = {}
     for key, e in entries:
         for s in descriptors[e["use"]]["secrets"]:
@@ -240,7 +265,7 @@ def _credentials(entries: Sequence[Tuple[str, dict]], descriptors: Mapping[str, 
                 if env is None:
                     continue
                 c = out.setdefault(env, Credential(s["name"], env, False, bool(s.get("per_target")),
-                                                   s.get("description") or "", env in has_value))
+                                                   s.get("description") or "", sources.get(env)))
                 c.required = c.required or bool(s["required"])
                 if key not in c.keys:
                     c.keys.append(key)
@@ -251,21 +276,23 @@ def _one_target(names: Sequence[str]) -> str:
     return " and ".join(label(n)[0].lower() + label(n)[1:] if label(n)[1:2].islower() else label(n) for n in names)
 
 
-def view(manifest: Mapping[str, Any], category: Mapping[str, Any], has_value: Sequence[str],
-         config: Mapping[str, List[dict]], errors: Mapping[str, List[str]]) -> ToolView:
+def view(manifest: Mapping[str, Any], category: Mapping[str, Any], sources: Mapping[str, str],
+         config: Mapping[str, List[dict]], errors: Mapping[str, List[str]],
+         before: Sequence[dict] = ()) -> ToolView:
     """One tool as the Set up page shows it.
 
-    `category` is its api.catalog block, `has_value` the variables with a value, `config` is
+    `category` is its api.catalog block, `sources` says where each variable's value is
+    (api.value_sources), `config` is
     api.effective_config by entry key, `errors` is api.validate's messages by entry key: anything
     not said more plainly here is passed on, so a tool never reads as ready when a run would refuse it.
     """
     descriptors = {f["name"]: f for f in category["fetchers"]}
     entries = _of_tool(manifest, descriptors)
     fields, target_secrets = shared_fields(list(descriptors.values()))
-    shared = shared_targets([e for _, e in entries], descriptors)
-    credentials = _credentials(entries, descriptors, has_value)
+    shared = shared_targets([e for _, e in entries], descriptors, before)
+    credentials = _credentials(entries, descriptors, sources)
 
-    needs = [label(c.name) for c in credentials if c.required and not c.set]
+    needs = [label(c.name) for c in credentials if c.required and not c.source]
     views = []
     for key, e in entries:
         d = descriptors[e["use"]]
@@ -288,10 +315,12 @@ def view(manifest: Mapping[str, Any], category: Mapping[str, Any], has_value: Se
         mine += [label(s["name"]) for s in d["secrets"]
                  if not s.get("per_target") and s["required"] and not (e.get("secrets") or {}).get(s["name"])]
         mine += [label(c["name"]) for c in config.get(key) or [] if c.get("required") and c.get("source") is None]
+        if d["kind"] == "issue_report" and any("assessment_id" in m for m in errors.get(key) or []):
+            mine.append("a Paramify assessment")
         said = mine or (required and not e.get("targets"))
         if not said:
             mine += [m.removeprefix(f"{key}: ") for m in errors.get(key) or []]
-        needs += [f"{key}: {', '.join(mine)}"] if mine else []
+        needs += [f"{', '.join(mine)} for {fetcher_label(key, category['name'])}"] if mine else []
         views.append(EntryView(key, e["use"], bool(d.get("supports_targets")), _follows(e, d, shared), mine))
     return ToolView(
         category["name"], category.get("display_name") or label(category["name"]), views, credentials, fields,
