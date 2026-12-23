@@ -1,0 +1,73 @@
+name: rippling_vs_knowbe4_training
+version: 0.1.0
+description: >-
+  Cross-references active Rippling employees against KnowBe4 users and training
+  enrollments to flag missing accounts, overdue training, and stale KnowBe4
+  accounts.
+category: rippling
+
+depends_on:
+  - rippling_current_employees
+  - knowbe4_security_awareness_training
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: rippling_vs_knowbe4_training.json
+
+secrets: []
+
+config_schema:
+  default_grace_days:
+    type: integer
+    required: false
+    default: 30
+    env: KNOWBE4_DEFAULT_GRACE_DAYS
+    description: >-
+      Days after enrollment before an unfinished enrollment counts as overdue
+      when no campaign due date is available.
+  campaign_id:
+    type: string
+    required: false
+    env: KNOWBE4_CAMPAIGN_ID
+    description: >-
+      Optional KnowBe4 campaign ID to scope training enrollments to. Leave
+      empty to evaluate all enrollments present in the KnowBe4 evidence.
+
+ksis:
+  - KSI-MLA-SAT
+
+evidence_set:
+  reference_id: EVD-RIPPLING-VS-KNOWBE4-TRAINING
+  name: Rippling vs KnowBe4 Security Awareness Training
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/comparators/rippling/vs_knowbe4_training/fetcher.py
+
+    Access: None of its own. It reads rippling_current_employees and knowbe4_security_awareness_training evidence from the same run, which need their own access.
+
+    Commands Executed:
+    - Read rippling_current_employees from the same run — active employee roster with work email addresses
+    - Read knowbe4_security_awareness_training from the same run — KnowBe4 users and training enrollments with completion status and enrollment dates
+
+    Output: rippling_vs_knowbe4_training.json — one verdict per email across Rippling and KnowBe4 classifying completed training, overdue enrollments, within-grace enrollments, missing KnowBe4 accounts, and stale KnowBe4 accounts.
+
+    Summary fields:
+
+    What populations were compared?
+    - rippling_active_employees — Number of active Rippling employees with a work email address
+    - knowbe4_active_users — Number of KnowBe4 users with an email address in the KnowBe4 evidence
+    - training_enrollments_checked — Number of KnowBe4 training enrollment records evaluated after any campaign_id filter
+
+    Did every active employee complete required training on time?
+    - passed_training — Number of active Rippling employees with a completed or passed KnowBe4 training enrollment
+    - not_in_knowbe4_at_all — Number of active Rippling employees with no matching KnowBe4 user account
+    - in_knowbe4_not_enrolled — Number of active Rippling employees present in KnowBe4 who have no evaluated training enrollment
+    - enrolled_but_not_passed — Number of active Rippling employees enrolled in training who have not yet passed
+    - enrolled_not_passed_overdue — Number of active Rippling employees enrolled but not passed whose enrollment is past due, marked Past Due by KnowBe4, or has an unknown due date
+    - enrolled_not_passed_within_grace — Number of active Rippling employees enrolled but not passed who are still within their due date or grace period
+    - stale_kb4_accounts_not_in_rippling — Number of KnowBe4 users with no matching active Rippling employee
+    - percent_completed — Percentage of active Rippling employees who passed training = passed_training / rippling_active_employees * 100 (rounded to 1 decimal); 0.0 when rippling_active_employees is 0
+    - inputs_complete — True if every declared input fetcher succeeded with complete evidence; false if any input failed, was partial, or was missing

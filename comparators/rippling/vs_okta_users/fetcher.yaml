@@ -1,0 +1,72 @@
+name: rippling_vs_okta_users
+version: 0.1.0
+description: >-
+  Cross-references active Rippling employees against Okta users and groups to
+  flag orphaned accounts, missing SSO users, and human least-privilege metrics.
+category: rippling
+
+depends_on:
+  - rippling_current_employees
+  - okta_least_privilege
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: rippling_vs_okta_users.json
+
+secrets: []
+
+config_schema:
+  service_account_emails:
+    type: string
+    required: false
+    env: OKTA_SERVICE_ACCOUNT_EMAILS
+    description: >-
+      Comma-separated Okta email addresses of service accounts. Only these are
+      treated as service accounts; any other Okta account that is not in
+      Rippling counts as orphaned, including admins and API token owners.
+
+ksis:
+  - KSI-IAM-AAM
+  - KSI-IAM-LGP
+
+evidence_set:
+  reference_id: EVD-RIPPLING-VS-OKTA-USERS
+  name: Rippling vs Okta User Access Cross-Reference
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/comparators/rippling/vs_okta_users/fetcher.py
+
+    Access: None of its own. It reads rippling_current_employees and okta_least_privilege evidence from the same run, which need their own access.
+
+    Commands Executed:
+    - Read rippling_current_employees from the same run — active employee roster with work email addresses
+    - Read okta_least_privilege from the same run — active Okta admin users, regular users, and group memberships
+
+    Output: rippling_vs_okta_users.json — one verdict per email across Rippling and Okta classifying matched human users, service accounts, Okta accounts absent from Rippling, and Rippling employees absent from Okta, plus least-privilege percentages and per-group employee coverage.
+
+    Summary fields:
+
+    What populations were compared?
+    - rippling_active_employees — Number of active Rippling employees with a work email address
+    - okta_active_users — Number of active Okta users with an email address
+    - matched_both_systems — Number of emails present in both Rippling and Okta
+
+    Are there orphaned Okta accounts or employees missing Okta access?
+    - in_okta_not_in_rippling — Number of active Okta accounts (including service accounts) whose email is not in active Rippling employees
+    - orphaned_okta_humans — Number of active Okta accounts, including admins, whose email is not in active Rippling employees and not in service_account_emails
+    - in_rippling_not_in_okta — Number of active Rippling employees with no active Okta account
+    - service_accounts_detected — Number of active Okta accounts listed in service_account_emails
+
+    How broadly are Okta access, admin roles, and groups granted across employees?
+    - okta_human_employees — Number of active Rippling employees who have a human Okta account
+    - okta_admin_employees — Number of active Rippling employees who hold an Okta admin role
+    - okta_super_admin_employees — Number of active Rippling employees who hold an Okta SUPER_ADMIN role
+    - okta_access_pct_display — Percentage of active Rippling employees with human Okta access formatted as a percentage string = okta_human_employees / rippling_active_employees * 100 (rounded to 1 decimal); n/a when rippling_active_employees is 0
+    - okta_admin_pct_display — Percentage of active Rippling employees with Okta admin access formatted as a percentage string = okta_admin_employees / rippling_active_employees * 100 (rounded to 1 decimal); n/a when rippling_active_employees is 0
+    - okta_super_admin_pct_display — Percentage of active Rippling employees with Okta super-admin access formatted as a percentage string = okta_super_admin_employees / rippling_active_employees * 100 (rounded to 1 decimal); n/a when rippling_active_employees is 0
+    - okta_groups_analyzed — Number of Okta groups included in okta_group_breakdown
+    - okta_group_breakdown — List of Okta groups formatted as name, group type, and percentage of active Rippling employees in the group, sorted by member count descending
+    - inputs_complete — True if every declared input fetcher succeeded with complete evidence; false if any input failed, was partial, or was missing
