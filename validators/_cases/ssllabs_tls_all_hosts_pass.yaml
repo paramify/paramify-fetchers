@@ -1,0 +1,23 @@
+validator: ssllabs_tls_all_hosts_pass
+cases:
+  - name: all_hosts_pass
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"total_hosts":1,"hosts_scanned_ok":1,"hosts_passing":1,"hosts_failing":0,"hosts_with_errors":0,"all_hosts_pass":true}}}'
+  - name: one_host_fails_baseline
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"total_hosts":2,"hosts_scanned_ok":2,"hosts_passing":1,"hosts_failing":1,"hosts_with_errors":0,"all_hosts_pass":false}}}'
+  - name: zero_hosts_empty_population
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"total_hosts":0,"hosts_scanned_ok":0,"hosts_passing":0,"hosts_failing":0,"hosts_with_errors":0,"all_hosts_pass":false}}}'
+  - name: key_renamed_upstream
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"total_hosts":1,"hosts_scanned_ok":1,"hosts_ok":1,"hosts_failing":0}}}'
+  - name: null_counts_partial_failure
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":1},"payload":{"summary":{"total_hosts":1,"hosts_scanned_ok":null,"hosts_passing":null,"hosts_failing":null,"hosts_with_errors":1,"all_hosts_pass":null}}}'
+  - name: scaled_10x_compliant
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"total_hosts":10,"hosts_scanned_ok":10,"hosts_passing":10,"hosts_failing":0,"hosts_with_errors":0,"all_hosts_pass":true}}}'
+  - name: scaled_10x_one_failing
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"total_hosts":10,"hosts_scanned_ok":10,"hosts_passing":9,"hosts_failing":1,"hosts_with_errors":0,"all_hosts_pass":false}}}'

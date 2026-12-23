@@ -1,0 +1,17 @@
+validator: ssllabs_tls_protocol_fields_present
+cases:
+  - name: protocol_fields_present_false
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0},"payload":{"results":[{"host":"app.example.com","endpoints":[{"protocols":{"tls_1_1_insecure":false,"tls_1_0_insecure":false,"ssl_3_0_insecure":false,"ssl_2_0_insecure":false}}]}]}}'
+  - name: protocol_fields_present_true
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0},"payload":{"results":[{"host":"app.example.com","endpoints":[{"protocols":{"tls_1_1_insecure":true,"tls_1_0_insecure":false,"ssl_3_0_insecure":false,"ssl_2_0_insecure":false}}]}]}}'
+  - name: protocol_fields_renamed_upstream
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"results":[{"host":"app.example.com","endpoints":[{"protocols":{"tls_1_1_deprecated":true,"tls_1_0_deprecated":false}}]}]}}'
+  - name: protocol_fields_null_values
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"results":[{"host":"app.example.com","endpoints":[{"protocols":{"tls_1_1_insecure":null,"tls_1_0_insecure":null,"ssl_3_0_insecure":null,"ssl_2_0_insecure":null}}]}]}}'
+  - name: scaled_10x_endpoints_present
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0},"payload":{"results":[{"host":"a.example.com","endpoints":[{"protocols":{"tls_1_1_insecure":false,"tls_1_0_insecure":false}},{"protocols":{"tls_1_1_insecure":false,"tls_1_0_insecure":false}}]}]}}'

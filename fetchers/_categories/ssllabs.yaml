@@ -1,1 +1,18 @@
+# SSL Labs fetchers are python (requests) against the public Qualys SSL Labs
+# API v4. One registered email identity per tenant; no API token required.
 display_name: SSL Labs
+description: >-
+  Qualys SSL Labs API v4 public TLS/SSL certificate, protocol, and
+  vulnerability analysis. One registered email identity per tenant.
+
+requires:
+  python_packages:
+    - requests
+
+secrets:
+  - name: email
+    env: SSLLABS_EMAIL
+    description: >-
+      Email address registered with Qualys SSL Labs API v4
+      (https://api.ssllabs.com/api/v4/register). Sent in the `email` request
+      header.

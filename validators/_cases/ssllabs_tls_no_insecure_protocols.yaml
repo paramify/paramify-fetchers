@@ -1,0 +1,23 @@
+validator: ssllabs_tls_no_insecure_protocols
+cases:
+  - name: all_insecure_protocols_disabled
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0},"payload":{"results":[{"host":"app.example.com","endpoints":[{"protocols":{"tls_1_3":true,"tls_1_2":true,"tls_1_1_insecure":false,"tls_1_0_insecure":false,"ssl_3_0_insecure":false,"ssl_2_0_insecure":false}}]}]}}'
+  - name: tls_1_1_enabled_fails
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"results":[{"host":"app.example.com","endpoints":[{"protocols":{"tls_1_3":true,"tls_1_2":true,"tls_1_1_insecure":true,"tls_1_0_insecure":false,"ssl_3_0_insecure":false,"ssl_2_0_insecure":false}}]}]}}'
+  - name: tls_1_0_enabled_fails
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"results":[{"host":"app.example.com","endpoints":[{"protocols":{"tls_1_3":false,"tls_1_2":true,"tls_1_1_insecure":false,"tls_1_0_insecure":true,"ssl_3_0_insecure":false,"ssl_2_0_insecure":false}}]}]}}'
+  - name: ssl_3_0_enabled_fails
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"results":[{"host":"app.example.com","endpoints":[{"protocols":{"tls_1_3":false,"tls_1_2":true,"tls_1_1_insecure":false,"tls_1_0_insecure":false,"ssl_3_0_insecure":true,"ssl_2_0_insecure":false}}]}]}}'
+  - name: scaled_multiple_endpoints_all_disabled
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0},"payload":{"results":[{"host":"a.example.com","endpoints":[{"protocols":{"tls_1_1_insecure":false,"tls_1_0_insecure":false,"ssl_3_0_insecure":false,"ssl_2_0_insecure":false}},{"protocols":{"tls_1_1_insecure":false,"tls_1_0_insecure":false,"ssl_3_0_insecure":false,"ssl_2_0_insecure":false}}]}]}}'
+  - name: scaled_second_endpoint_enables_tls_1_1
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"results":[{"host":"a.example.com","endpoints":[{"protocols":{"tls_1_1_insecure":false,"tls_1_0_insecure":false,"ssl_3_0_insecure":false,"ssl_2_0_insecure":false}},{"protocols":{"tls_1_1_insecure":true,"tls_1_0_insecure":false,"ssl_3_0_insecure":false,"ssl_2_0_insecure":false}}]}]}}'
+  - name: keys_renamed_passes_alone_caught_by_set_integrity_partner
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0},"payload":{"results":[{"host":"app.example.com","endpoints":[{"protocols":{"tls_1_1_deprecated":true,"tls_1_0_deprecated":true}}]}]}}'
