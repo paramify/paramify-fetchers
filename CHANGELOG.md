@@ -138,6 +138,10 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **`keycloak_users_and_roles` 0.1.1: resolve inactivity for newly created accounts.** An enabled account
+  created within the configured window cannot have been inactive for the full window. A successful read
+  of a realm with no enabled accounts reports zero inactive accounts. Older accounts still require
+  sufficient sign-in history, and unknown creation times stay unknown.
 - **39 bash fetchers no longer need `/dev/fd`, so they collect all their evidence on a runner without it, such as AWS
   Lambda.** They read lists through process substitution (`done < <(cmd)` or `jq --slurpfile x <(cmd)`), which needs
   `/dev/fd`. Without `/dev/fd`, the redirect failed with `/dev/fd/63: No such file or directory`. The loop then ran 0
