@@ -48,6 +48,9 @@ Your AWS identity must be mapped into each cluster (via `aws-auth` ConfigMap or 
 
 A `ClusterRole` with `get`/`list`/`watch` on these resources is sufficient.
 
+`k8s_admission_policies` needs `list` on other resources: ValidatingAdmissionPolicies and their bindings, the Kyverno
+and Gatekeeper policy resources, and Namespaces. Its [README](admission_policies/README.md) has the ClusterRole.
+
 ## Wiring into a manifest
 
 K8s fetchers declare no secrets — credentials flow through the ambient AWS credential chain, not the manifest:
