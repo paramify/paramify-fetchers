@@ -48,7 +48,7 @@ Every `paramify` subcommand at a glance:
 ```bash
 paramify list                  # discovered fetchers (flat)
 paramify catalog               # categories → fetchers → editable fields
-paramify describe <fetcher>    # one fetcher's config / secrets / target fields
+paramify describe <fetcher>    # one fetcher's fields, evidence set, KSIs and how it collects
 paramify ksi                   # FedRAMP KSI coverage
 paramify doctor   [manifest]   # preflight: Python, CLIs/packages, manifest, upload
 paramify manifests             # discovered run manifests (manifests/*.yaml)

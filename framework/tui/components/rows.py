@@ -51,6 +51,10 @@ def dot(ok: Optional[bool]) -> Text:
     return Text("● ", style=palette.OK if ok else palette.WARN) if ok is not None else Text("○ ", style=palette.MUTED)
 
 
+def tick(on: bool) -> Text:
+    return Text("[x] " if on else "[ ] ", style=palette.OK if on else palette.MUTED_LIGHT)
+
+
 def value_text(value: Any) -> str:
     """A config or target value on one line."""
     if isinstance(value, list):

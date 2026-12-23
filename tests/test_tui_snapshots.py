@@ -113,6 +113,10 @@ def test_setup_a_fetchers_page(shot):
     assert shot("1", "right", "enter")
 
 
+def test_setup_browse(shot):
+    assert shot("slash")
+
+
 def test_setup_upload_settings(shot):
     assert shot("1", "end")
 

@@ -389,6 +389,15 @@ RowList > .option-list--option-disabled { color: $text; }
 #setup-help { height: 3; padding: 0 1; border-top: solid $panel; color: $text-muted; }
 SetupPage.short { padding: 0; }
 SetupPage.short #setup-help { height: 2; }
+/* Browse: every fetcher on the left, the details of one on the right. */
+#modal-card.browse { width: 150; max-width: 96%; height: 92%; max-height: 92%; }
+#browse-body { height: 1fr; }
+#browse-left { width: 40%; min-width: 34; max-width: 56; }
+#browse-list { margin-top: 1; }
+#browse-count { height: 1; padding: 0 1; color: $text-muted; }
+#browse-right { width: 1fr; margin-left: 1; padding: 0 1; border-left: solid $panel; }
+#browse-right:focus { border-left: solid $primary; }
+#browse-about { height: auto; }
 #tools-status { height: auto; max-height: 2; }
 #tools-unmatched { height: 1; }
 #tools-list { height: 1fr; margin-top: 1; border: none; background: transparent; }

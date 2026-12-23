@@ -147,7 +147,7 @@ def shared_targets(entries: Sequence[Mapping[str, Any]], descriptors: Mapping[st
     allowed = {f["name"] for f in fields}
     allowed_secrets = {s["name"] for s in secrets}
     takers = [(e, descriptors[e["use"]]) for e in entries
-              if e.get("targets") and descriptors.get(e.get("use"), {}).get("supports_targets")]
+              if e.get("targets") and descriptors.get(e.get("use") or "", {}).get("supports_targets")]
     best: Tuple[int, bool, int, List[dict]] = (0, False, 0, [])
     tried: List[List[dict]] = []
     for e, _ in takers:

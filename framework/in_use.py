@@ -39,7 +39,7 @@ def _verdict(types: Sequence[str], by_type: Mapping[str, Sequence[Mapping[str, A
     read = [r for t in types for r in by_type.get(t, [])]
     found = [r for r in read if r.get("count")]
     if found:
-        regions = {(r.get("scope") or {}).get("region") for r in found} - {None}
+        regions = {region for r in found if (region := (r.get("scope") or {}).get("region")) is not None}
         return Verdict(IN_USE, sum(r["count"] for r in found), sorted(regions))
     unread = [r for r in read if r["status"] not in ("ok", "not_enabled")]
     if unread or any(t not in by_type for t in types):

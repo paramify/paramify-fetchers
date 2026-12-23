@@ -39,17 +39,19 @@ from framework.tool_setup import (
     label,
 )
 from framework.tui import palette
-from framework.tui.components.rows import TOP, Row, RowList, action
-from framework.tui.modals import ConfirmModal, FormModal, PickerModal
+from framework.tui.components.rows import TOP, Row, RowList
+from framework.tui.modals import ConfirmModal, FormModal
 from framework.tui.screens.setup import rows as R
+from framework.tui.screens.setup.about import about_text
 from framework.tui.screens.setup.add_tool import AddToolModal
 from framework.tui.screens.setup.assessments import AssessmentPicker
+from framework.tui.screens.setup.browse import BrowseModal, Found
 from framework.tui.screens.setup.checking import ToolCheck
 from framework.tui.screens.setup.editing import ManifestEditing
 from framework.tui.screens.setup.upload_settings import UploadSettings
 from framework.tui.words import agree, plural
 
-ADD, UPLOAD = "add", "upload"  # the two lines on the left that are not tools
+ADD, BROWSE, UPLOAD = "add", "browse", "upload"  # the lines on the left that are not tools
 
 
 class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, ToolCheck, Horizontal):
@@ -60,6 +62,8 @@ class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, ToolCheck, Ho
         Binding("right", "to_rows", "Into the tool", show=False),
         Binding("tab", "other_side", "Other side", show=False),
         Binding("a", "add_tool", "Add a tool"),
+        Binding("b", "browse", "Browse all fetchers"),
+        Binding("i", "about", "About this fetcher"),
         Binding("x,delete", "remove", "Remove this line"),
         Binding("plus", "tick_all", "Tick every fetcher of this tool"),
         Binding("minus", "untick_all", "Untick every fetcher of this tool"),
@@ -75,6 +79,7 @@ class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, ToolCheck, Ho
         # ManifestEditing's selection: the fetcher whose page is open.
         self._selected: Optional[str] = None
         self._selected_key: Optional[str] = None
+        self._browsing: Optional[BrowseModal] = None  # open over this page
         self._key_use: Dict[str, str] = {}
         self._start()
 
@@ -156,6 +161,8 @@ class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, ToolCheck, Ho
         self._new = [c for c in self._new if c not in self._views]
         self._draw_tools()
         self._draw_page()
+        if self._browsing is not None:
+            self._browsing.redraw()
 
     def _draw_tools(self) -> None:
         rows = []
@@ -168,6 +175,7 @@ class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, ToolCheck, Ho
             text.append(f" {len(view.entries) if view else 0}", style=palette.MUTED_LIGHT)
             rows.append(Row(name, text))
         rows.append(Row(ADD, Text("+ Add a tool", style=palette.ACCENT)))
+        rows.append(Row(BROWSE, Text("  Browse all fetchers", style=palette.ACCENT)))
         rows.append(Row(UPLOAD, Text("  Upload settings", style=palette.MUTED_LIGHT)))
         if self._place not in [r.id for r in rows]:
             self._place = next((v.category for v in self.views if not v.ready), rows[0].id)
@@ -193,10 +201,9 @@ class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, ToolCheck, Ho
         else:
             self._selected, self._selected_key, self._key_use = ev.use, ev.key, {ev.key: ev.use}
         status: Text = Text("")
-        if place == ADD:
-            title = "Welcome" if not self._views else "Add a tool"
-            rows = [Row("info", Text("  Pick the tools you use. Each one asks only for what it needs.")),
-                    action(ADD, "+ Add a tool")]
+        if place in (ADD, BROWSE):
+            title = "Welcome" if not self._views else "Add a tool" if place == ADD else "Browse all fetchers"
+            rows = R.add_rows(len(self._categories), len(self._listed()), bool(self._key_held()))
         elif place == UPLOAD:
             title = "Upload settings"
             source = api.value_sources(self.app.root_path, [UPLOAD_TOKEN_ENV]).get(UPLOAD_TOKEN_ENV)
@@ -231,7 +238,7 @@ class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, ToolCheck, Ho
         # Drawing the list moves its cursor too; only a different tool opens another page.
         if self._tools.current == event.option_id and event.option_id != self._place:
             self._place, self._fetcher, self._advanced = event.option_id, None, False
-            self._draw_page(keep=self._first_need() or TOP)
+            self._draw_page(keep=BROWSE if self._place == BROWSE else self._first_need() or TOP)
 
     @on(OptionList.OptionHighlighted, "#setup-rows")
     def _on_row_highlighted(self, event: OptionList.OptionHighlighted) -> None:
@@ -240,7 +247,7 @@ class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, ToolCheck, Ho
 
     @on(OptionList.OptionSelected, "#setup-tools")
     def _on_tool_selected(self, event: OptionList.OptionSelected) -> None:
-        self.action_add_tool() if event.option_id == ADD else self._list.focus()
+        {ADD: self.action_add_tool, BROWSE: self.action_browse}.get(event.option_id, self._list.focus)()
 
     def action_to_tools(self) -> None:
         self.action_back()
@@ -313,7 +320,10 @@ class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, ToolCheck, Ho
             "target": lambda: self._ask_target(None if rest == "add" else int(rest)),
             "setting": lambda: self._ask_setting(rest),
             "fetcher": lambda: self._open_fetcher(rest),
-            "pick": lambda: self._tick(rest),
+            "pick": lambda: self._browse(rest),
+            "about": self.action_about,
+            "find": lambda: self.action_add_tool(ask=True),
+            BROWSE: self.action_browse,
             "variable": lambda: self._ask_variable(rest),
             "toggle_all": self._toggle_all,
             "check": self.check,
@@ -716,7 +726,7 @@ class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, ToolCheck, Ho
 
         self.app.push_screen(ConfirmModal(f"Stop using {view.title} and its {plural(len(view.entries), 'fetcher')}?"), done)
 
-    def action_add_tool(self) -> None:
+    def action_add_tool(self, ask: bool = False) -> None:
         have = {*self._views, *self._new}
 
         def done(chosen: Optional[List[str]]) -> None:
@@ -725,23 +735,70 @@ class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, ToolCheck, Ho
                 self.open_tool(chosen[0])
 
         root, categories = self.app.root_path, list(self._categories.values())
-        held = api.value_sources(root, [READ_TOKEN_ENV, UPLOAD_TOKEN_ENV])
+        held = self._key_held()
         key = READ_TOKEN_ENV if READ_TOKEN_ENV in held else UPLOAD_TOKEN_ENV  # the one a read uses
         self.app.push_screen(
             AddToolModal([c for n, c in self._categories.items() if n not in have],
                          find=lambda: api.find_tools(root, categories=categories),
                          ask_key=lambda after: self.ask_credential(key, after),
-                         has_key=bool(held)), done)
+                         has_key=bool(held), ask=ask), done)
 
-    def search(self) -> None:
-        """Find any fetcher by name or by what it does, and go to it."""
-        options = [(f"{c['name']}:{f['name']}", f"{self._title(c['name'])}  ›  {f['name']}")
-                   for c in self._categories.values() for f in c["fetchers"] if f["kind"] != "discovery"]
+    def _key_held(self) -> Dict[str, str]:
+        """The Paramify tokens that have a value, and where."""
+        return api.value_sources(self.app.root_path, [READ_TOKEN_ENV, UPLOAD_TOKEN_ENV])
 
-        def done(chosen: Optional[str]) -> None:
-            if chosen:
-                self.open_tool(*chosen.split(":", 1))
+    def _listed(self) -> List[str]:
+        """Every fetcher there is to choose from."""
+        return [f["name"] for c in self._categories.values() for f in c["fetchers"] if f["kind"] != "discovery"]
 
-        self.app.push_screen(PickerModal("Find a fetcher", options), done)
+    def action_browse(self) -> None:
+        self._browse()
 
+    def action_about(self) -> None:
+        """All the details of the fetcher the cursor is on, or whose page is open."""
+        kind, _, rest = (self._list.current or "").partition(":")
+        view = self._views.get(self._place)
+        key = self._fetcher or (rest if kind == "fetcher" else None)
+        if kind == "pick" and self._fetcher is None:
+            self._browse(rest)
+        elif view is not None:
+            self._browse(next((e.use for e in view.entries if e.key == key), view.entries[0].use))
+        elif self._place in self._categories:
+            self._browse(next(f["name"] for f in self._categories[self._place]["fetchers"] if f["kind"] != "discovery"))
+        else:
+            self._browse()
 
+    def _browse(self, start: Optional[str] = None) -> None:
+        """Every fetcher with its details, on `start`. Ticking there is ticking here."""
+        if self._manifest is None:
+            self.notify("Pick a manifest first: press m.", severity="warning")
+            return
+        before, had = (self._place, self._fetcher), {*self._views, *self._new}
+
+        def ticked() -> set:
+            return {e.use for v in self.views for e in v.entries}
+
+        def toggle(category: str, name: str) -> None:
+            self._place, self._fetcher = category, None
+            keys = [e.key for e in self._views[category].entries if e.use == name] if category in self._views else []
+            self._untick(keys) if keys else self._add([name], category)
+
+        def done(chosen: Optional[Found]) -> None:
+            self._browsing = None
+            # A tool ticked and unticked in there was only looked at.
+            self._new = [c for c in self._new if c in had]
+            if chosen is None:
+                self._place, self._fetcher = before
+                self.rebuild()
+                return
+            category, name = chosen
+            if name not in ticked():
+                self._add([name], category)
+            self.open_tool(category, next((e.key for e in self._views[category].entries if e.use == name), name))
+
+        self._browsing = BrowseModal(
+            list(self._categories.values()), ticked, toggle,
+            about=lambda c, f: about_text(f, self._title(c["name"]), api.fetcher_details(
+                self.app.root_path, f["name"], self.app.found["fetchers"])),
+            start=start)
+        self.app.push_screen(self._browsing, done)

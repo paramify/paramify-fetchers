@@ -16,6 +16,9 @@ schemas and the `paramify` CLI — not the internal code.
   of them have fetchers. Categories can list the names a tool goes by (`known_as`, `not_known_as`).
 - **`paramify applies aws` and "Check what you use in AWS" in the TUI.** They run AWS discovery and say which fetchers have
   something to read in your account. A fetcher names the resource types it reads in the new optional `applies_to`.
+- **Browse in the TUI, and more in `paramify describe`.** Browse lists every fetcher with what it collects, what it needs,
+  how it collects and sample evidence. `describe` also shows the evidence set, the KSIs and how the fetcher collects, and
+  its `--json` has `ksis`, `instructions` and `sample`.
 - **`paramify env --set NAME`** asks for a value without showing it and saves it to `.env`. It does not replace a value
   without `--replace`.
 - **`paramify manifest unset-config` and `unset-platform-config`** take a config value out again. `run --only name#0` runs

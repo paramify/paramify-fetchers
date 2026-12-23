@@ -33,6 +33,7 @@ from framework.tui.components.rows import (
     dot,
     heading,
     target_text,
+    tick,
     value_text,
 )
 from framework.tui.render import destination_cell
@@ -96,10 +97,6 @@ def noun(fields: Sequence[Mapping[str, Any]]) -> str:
     return name if name[:2].isupper() else name[0].lower() + name[1:]
 
 
-def _tick(on: bool) -> Text:
-    return Text("[x] " if on else "[ ] ", style=palette.OK if on else palette.MUTED_LIGHT)
-
-
 def about(f: Mapping[str, Any]) -> str:
     """What a fetcher does, after what to know before trusting it."""
     notes = [note for on, note in ((f.get("source") == "community", palette.COMMUNITY_NOTE),
@@ -127,7 +124,7 @@ def _verdict_help(v: Optional[Verdict]) -> str:
 
 def _fetcher_row(f: Mapping[str, Any], category: str, entry: Optional[EntryView], v: Optional[Verdict] = None) -> Row:
     text = Text(no_wrap=True, overflow="ellipsis")
-    text.append_text(_tick(entry is not None))
+    text.append_text(tick(entry is not None))
     text.append(fetcher_label(f["name"], category))
     if entry is not None and "#" in entry.key:
         text.append(f"  #{entry.key.split('#')[1]}", style=palette.MUTED_LIGHT)
@@ -237,6 +234,7 @@ def fetcher_rows(d: Mapping[str, Any], entry: Mapping[str, Any], ev: EntryView, 
         rows.append(Row("info", cells("Evidence set", goes)))
     if d.get("pipeline"):
         rows.append(action("preset", "Show the pipeline preset to create in Paramify"))
+    rows.append(action("about", "About this fetcher", "What it collects and how, the access it needs, and sample evidence."))
     rows.append(action("advanced", "Hide upload settings and variable names" if advanced
                        else "Upload settings and variable names"))
     if advanced:
@@ -250,6 +248,20 @@ def fetcher_rows(d: Mapping[str, Any], entry: Mapping[str, Any], ev: EntryView, 
                                 f"Which environment variable every {view.title} fetcher reads this from."))
     rows.append(action("remove", "Stop collecting this"))
     return rows
+
+
+def add_rows(tools: int, fetchers: int, has_key: bool) -> List[Row]:
+    """The ways to choose what to collect."""
+    return [
+        Row("info", Text("  Each tool asks only for what it needs.")),
+        heading("By tool"),
+        action("add", "+ Pick the tools you use", f"{tools} tools. Then tick what to collect from each."),
+        heading("From Paramify"),
+        action("find", "Find my tools" + ("" if has_key else " with a Paramify API token"),
+               "Reads the components in your workspace and ticks the tools that have fetchers. It changes nothing there."),
+        heading("One by one"),
+        action("browse", f"Browse all {fetchers} fetchers", "What each one collects, the access it needs, and sample evidence."),
+    ]
 
 
 def upload_rows(run: Mapping[str, Any], stack: str, token: Optional[str], upload_env: str) -> List[Row]:

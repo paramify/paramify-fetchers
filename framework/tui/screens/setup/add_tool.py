@@ -22,6 +22,7 @@ from textual.worker import get_current_worker
 from framework.tool_setup import label
 from framework.tui import palette
 from framework.tui.components.keys import FILTER_NAV_BINDINGS, FilterListNav
+from framework.tui.components.rows import tick
 from framework.tui.words import plural
 
 FIND = "\0find"  # the row that asks for a key; no category has this name
@@ -39,7 +40,7 @@ class AddToolModal(FilterListNav, ModalScreen[Optional[List[str]]]):
     """A filter box over the tools. Space ticks one, enter adds what is ticked, or the one it is on.
 
     `find` reads the workspace (api.find_tools; it blocks). `ask_key(after)` asks for a key and calls `after` once one
-    is saved. `has_key`: look right away.
+    is saved. `has_key`: look right away. `ask`: without one, ask for it right away.
     """
 
     BINDINGS = [Binding("escape", "cancel", "Cancel"), Binding("space", "tick", "Tick", priority=True),
@@ -47,9 +48,11 @@ class AddToolModal(FilterListNav, ModalScreen[Optional[List[str]]]):
     FILTER_NAV = ("#tools-filter", "#tools-list")
 
     def __init__(self, categories: Sequence[Mapping], find: Callable[[], dict],
-                 ask_key: Callable[[Callable[[], None]], None], has_key: bool) -> None:
+                 ask_key: Callable[[Callable[[], None]], None], has_key: bool,
+                 ask: bool = False) -> None:
         super().__init__()
         self._find, self._ask_key, self._has_key = find, ask_key, has_key
+        self._ask = ask
         self._offer = not has_key  # show the row that asks for a key
         self._found: Dict[str, List[str]] = {}
         self._categories = sorted(categories, key=lambda c: self._title(c).lower())
@@ -76,6 +79,8 @@ class AddToolModal(FilterListNav, ModalScreen[Optional[List[str]]]):
         self.query_one("#tools-filter", Input).focus()
         if self._has_key:
             self._look()
+        elif self._ask:
+            self._ask_key(self._look)
 
     # -- the client's own tools ------------------------------------------------ #
 
@@ -134,8 +139,7 @@ class AddToolModal(FilterListNav, ModalScreen[Optional[List[str]]]):
             ol.add_option(Option(Text("Find my tools with a Paramify API token", style=palette.BLUE), id=FIND))
         for c in shown:
             line = Text(no_wrap=True, overflow="ellipsis")
-            on_ = c["name"] in self._ticked
-            line.append("[x] " if on_ else "[ ] ", style=palette.OK if on_ else palette.MUTED_LIGHT)
+            line.append_text(tick(c["name"] in self._ticked))
             line.append(self._title(c).ljust(26))
             parts = self._found.get(c["name"])
             line.append(", ".join(parts) if parts else plural(len(c["fetchers"]), "fetcher"), style=palette.MUTED_LIGHT)

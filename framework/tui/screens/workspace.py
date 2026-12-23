@@ -180,7 +180,7 @@ class WorkspaceScreen(Screen):
 
     def action_focus_search(self) -> None:
         self._go_to_tab("tab-setup")
-        self.query_one(SetupPage).search()
+        self.query_one(SetupPage).action_browse()
 
     def on_run_page_leave(self, event: RunPage.Leave) -> None:
         def land() -> None:

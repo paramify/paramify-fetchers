@@ -201,7 +201,7 @@ def test_a_focused_field_swallows_the_global_keys(tmp_path, run_tui):
     async def body(app, pilot):
         await pilot.press("slash", "3", "q")
         await pilot.pause()
-        typed = app.screen.query_one("#picker-filter", Input).value
+        typed = app.screen.query_one("#browse-filter", Input).value
         await pilot.press("escape")
         await pilot.pause()
         return typed, app.screen.query_one(TabbedContent).active, app.is_running

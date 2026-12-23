@@ -359,6 +359,7 @@ API_TO_CLI = {
     "rollback_update": "update",
     "discover": "<implicit: one fetcher-tree scan shared across a redraw>",
     "catalog": "list / catalog / describe",
+    "fetcher_details": "describe",
     "list_manifests": "manifests",
     "read_manifest": "manifest show",
     # Read-only render helper: the runner's merged config view (platform <- entry)

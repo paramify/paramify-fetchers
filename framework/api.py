@@ -314,6 +314,15 @@ def discover(root: Path) -> Dict[str, dict]:
     return {"fetchers": discover_fetchers(root), "platforms": discover_platforms(root)}
 
 
+def fetcher_details(root: Path, name: str, fetchers: Optional[dict] = None) -> dict:
+    """What catalog() leaves out of a fetcher for its size: its KSIs, how it collects (the evidence set's
+    instructions) and the payload of its sample, None without one."""
+    f = (fetchers if fetchers is not None else discover_fetchers(root))[name]
+    sample = _samples.read_sample(f.path)
+    return {"ksis": list(f.ksis), "instructions": (f.evidence_set.instructions if f.evidence_set else None) or "",
+            "sample": sample.get("payload") if sample else None}
+
+
 def catalog(root: Path) -> dict:
     """Discover all fetchers, group them by category, and describe every editable
     field. This single structure is both the UI form schema and the AI-readable
@@ -3931,7 +3940,7 @@ def check_tool(manifest: dict, category: str, root: Path, targets: Sequence[dict
     block = next(c for c in categories if c["name"] == category) if categories is not None else \
         next((c for c in catalog(root)["categories"] if c["name"] == category), None)
     d = discovery_of(block) if block else None
-    if d is None:
+    if block is None or d is None:
         raise ValueError(f"{category} has no way to tell which fetchers apply")
     m = deepcopy(manifest)
     add_fetchers(m, [d["name"]], root, [block])

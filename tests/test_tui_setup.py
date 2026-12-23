@@ -343,7 +343,7 @@ def test_ctrl_r_runs_from_set_up_and_question_mark_lists_what_works_here(path, r
     assert tab == "tab-run"
 
 
-def test_search_finds_a_fetcher_and_lands_on_it(path, run_tui):
+def test_search_adds_the_fetcher_it_finds_and_lands_on_it(path, run_tui):
     async def body(app, pilot):
         await pilot.press("slash")
         await _settle(app, pilot)
@@ -353,7 +353,7 @@ def test_search_finds_a_fetcher_and_lands_on_it(path, run_tui):
         page = app.screen.query_one(SetupPage)
         return page._place, page._list.current
 
-    assert run_tui(body, path) == ("okta", "pick:okta_authenticators")
+    assert run_tui(body, path) == ("okta", "fetcher:okta_authenticators")
 
 
 def test_every_tool_and_every_fetcher_page_opens(path, run_tui):

@@ -801,13 +801,14 @@ def describe_cmd(
     fetcher: str = typer.Argument(..., help="Fetcher name (globally unique)"),
     json_out: bool = typer.Option(False, "--json", help="Emit JSON"),
 ):
-    """Describe one fetcher's config / secrets / target fields."""
+    """Describe one fetcher: its config / secrets / target fields, and how it collects."""
     root = api.find_repo_root()
     cat = api.catalog(root)
     f = _find_fetcher(cat, fetcher)
     if f is None:
         _err(f"Unknown fetcher: {fetcher}")
         raise typer.Exit(1)
+    f = {**f, **api.fetcher_details(root, fetcher)}
     if json_out:
         typer.echo(json.dumps(f, indent=2))
         return
@@ -859,6 +860,16 @@ def describe_cmd(
                         break_on_hyphens=False, break_long_words=False,
                     ):
                         typer.echo(line)
+    if f.get("evidence_set"):
+        typer.echo(f"  {style.head('evidence set')}: {f['evidence_set']['name']} "
+                   f"{style.dim('(' + f['evidence_set']['reference_id'] + ')')}")
+    if f["ksis"]:
+        typer.echo(f"  {style.head('ksis')}: {', '.join(f['ksis'])}")
+    if f["instructions"]:
+        typer.echo(f"  {style.head('how it collects')}:")
+        typer.echo(textwrap.indent(f["instructions"].strip(), " " * 4))
+    if f["sample"] is not None:
+        typer.echo(f"  {style.dim('--json also shows a sample of the evidence')}")
 
 
 @app.command("ksi")
@@ -1438,7 +1449,7 @@ def _save_secret(root: Path, name: str, replace: bool, json_out: bool) -> None:
     if json_out:
         typer.echo(json.dumps({"ok": True, **out}, indent=2, default=str))
         return
-    typer.echo(f"Saved {name} to {style.path(api.env_file(root))}.")
+    typer.echo(f"Saved {name} to {style.path(str(api.env_file(root)))}.")
     if out["shell_wins"]:
         typer.echo(style.warn(f"Your shell sets {name} to something else, and runs use that one."))
 

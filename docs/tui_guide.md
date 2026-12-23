@@ -57,7 +57,7 @@ You need few keys. They do the same thing on every tab.
 | `ctrl+r` | Run the manifest, from any tab |
 | `1` to `4` | Go to a tab: Set up, Run, Results, Paramify |
 | `[` `]` | Change the view on the **Results** and **Paramify** tabs |
-| `/` | Find a fetcher by name or description. On the **Paramify** tab, filter the rows. |
+| `/` | Browse all fetchers, or find one by tool, name or description. On the **Paramify** tab, filter the rows. |
 | `?` | List all the actions that work where you are |
 | `q` | Quit |
 
@@ -74,6 +74,9 @@ Each change saves the manifest immediately. The TUI also adds a line to `.env`
 for each variable that the manifest needs. It does not change a line that has a
 value.
 
+There are three ways to choose what to collect: pick your tools, let Paramify
+find them, or browse all the fetchers.
+
 ### Add a tool
 
 Select **Add a tool**, tick the tools that you use, and press `enter`.
@@ -82,6 +85,25 @@ If your system is in Paramify, select **Find my tools with a Paramify API
 token**. The TUI reads the components in your workspace and ticks the tools
 that have fetchers. It also shows how many components have no fetchers yet. The
 CLI equivalent is `paramify tools`.
+
+### Browse all fetchers
+
+Select **Browse all fetchers**, or press `/` on any tab except **Paramify**. The
+left side lists every fetcher, by tool. The right side shows the details of the
+selected fetcher:
+
+- what it collects, and what it needs
+- the evidence set and the FedRAMP 20x KSIs
+- how it collects, which includes the permissions that it uses
+- its settings, and sample evidence.
+
+Type a tool, a name or a word from the description to filter the list. Press
+`↓` to go back to the list, and `space` to tick or untick a fetcher. Press `→`
+to scroll the details. Press `enter` to go to the page of the fetcher. If the
+fetcher is not ticked, `enter` also ticks it.
+
+To read about one fetcher on the page of a tool, press `i`, or press `enter` on
+a fetcher that is not ticked. The CLI equivalent is `paramify describe`.
 
 ### Sign in
 

@@ -373,14 +373,14 @@ def with_value(existing: str, name: str, value: str, replace: bool = False) -> s
              if b.key is None and (m := _PLACEHOLDER.match(b.original.string)) and m.group(1) == name]
     if held:
         i = held[-1]
-        m = re.match(r"(\s*)(export\s+)?", parts[i])
-        end = re.search(r"\s*\Z", parts[i]).group(0)
+        start = "".join(re.findall(r"\A\s*(?:export\s+)?", parts[i]))
+        end = parts[i][len(parts[i].rstrip()):]
         comment = None if current.strip() else re.search(r"=(\s+#[^\r\n]*)", parts[i])
         note = comment.group(1).rstrip() if comment else ""
-        parts[i] = f"{m.group(1)}{m.group(2) or ''}{line}{note}{end}"
+        parts[i] = f"{start}{line}{note}{end}"
     elif noted:
         i = noted[0]
-        parts[i] = re.match(r"\s*", parts[i]).group(0) + line + re.search(r"\s*\Z", parts[i]).group(0)
+        parts[i] = parts[i][:-len(parts[i].lstrip())] + line + parts[i][len(parts[i].rstrip()):]
     else:
         parts.append((newline if existing and not existing.endswith("\n") else "") + line + newline)
     text = "".join(parts)
