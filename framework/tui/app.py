@@ -34,6 +34,7 @@ class FetcherApp(App):
 
     CSS_PATH = "styles/index.tcss"
     TITLE = "paramify-fetchers"
+
     def _fatal_error(self) -> None:
         """Textual's crash report prints local variables, which here can hold a credential. Leave them out."""
         from rich.segment import Segments
@@ -59,10 +60,11 @@ class FetcherApp(App):
     ]
 
     def __init__(
-        self, manifest_path: Optional[str] = None, root_override: Optional[str] = None
+        self, manifest_path: Optional[str] = None, root_override: Optional[str] = None, new: bool = False
     ) -> None:
         super().__init__()
         self._initial_manifest = manifest_path  # None -> show the welcome front door
+        self._new = new  # open the form for a new manifest over it
         self._root_override = Path(root_override) if root_override else None
         # Shared state read by the screens/pages:
         self.root_path: Optional[Path] = None
@@ -84,7 +86,10 @@ class FetcherApp(App):
         if self._initial_manifest:
             self.enter_workspace(self._initial_manifest)
         else:
-            self.push_screen(WelcomeScreen())
+            welcome = WelcomeScreen()
+            self.push_screen(welcome)
+            if self._new:
+                self.call_after_refresh(welcome.action_new)
         self._load_update_notice()
 
     # -- update ------------------------------------------------------------ #

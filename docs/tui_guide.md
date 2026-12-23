@@ -14,6 +14,7 @@ guide for that task. This guide links to them.
 paramify tui                                # open the welcome screen
 paramify tui --manifest manifests/prod.yaml # open this manifest directly
 paramify tui --at ~/paramify-fetchers       # use the repo at this path
+paramify tui --practice                     # start with a practice run
 paramify tui --theme light                  # use the light colors
 TEXTUAL_ANIMATIONS=none paramify tui        # turn the motion off
 ```
@@ -32,19 +33,37 @@ The welcome screen lists the manifests in the repo: the `.yaml` files in
 `manifests/`, and `manifest.yaml` at the repo root. It also checks the repo,
 the fetcher catalog, the manifests and the uploader.
 
-A new clone has no manifests. Press `enter` to make one. To try the TUI without
-credentials, add the **Demo** tool to it.
+A new clone has no manifests. Press `enter` to make one. Press `t` to try the
+TUI first (see [The practice run](#the-practice-run)).
 
 | Key | What it does |
 |---|---|
 | `enter` | Open the selected manifest, or make one if there are none |
 | `n` | Make a new manifest |
+| `t` | Try it with sample data |
 | `d` | Delete the selected manifest (it asks first) |
 | `q` | Quit |
 
 `n` asks for the manifest name. If you have an API token, it then asks for the
 Paramify stack that its uploads go to. Press `esc` to skip the stack. You can
 set it later on the **Set up** tab, under **Upload settings**.
+
+## The practice run
+
+The practice run shows the full process without an account. It uses the same
+screens, with the data of a company that does not exist. A panel below the header
+tells you what to do next. The six steps are: add a tool, pick what to collect,
+save a credential, run, correct a failure, and upload.
+
+| Key | What it does |
+|---|---|
+| `g` | Do the step for you. At the end, set up your own manifest |
+| `q` | Leave the practice run |
+
+The practice run does not read your `.env`, your manifests or your environment
+variables, and it does not connect to a network. It works in a temporary folder
+and deletes it at the end. Account checks, updates and scan reports are not part
+of it.
 
 ## How to move
 

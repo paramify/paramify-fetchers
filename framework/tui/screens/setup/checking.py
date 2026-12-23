@@ -100,7 +100,7 @@ class ToolCheck:
         nothing = sum(v.state == NOTHING for v in out["fetchers"].values())
         said = f"{plural(nothing, 'fetcher')} would find nothing in this account."
         if category not in self._views and (names := self._suggested(category)):
-            self._add(names, category)
+            self.add(names, category)
             said = f"Ticked {plural(len(names), 'fetcher')}. {said}"
         else:
             self._draw_page()

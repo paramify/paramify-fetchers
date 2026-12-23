@@ -86,3 +86,11 @@ def test_what_was_left_out_is_listed_with_what_it_needs():
     s = _go(RunState(views), {"aws_a": [0], "aws_b": [0]})
     assert _ids(s, views)[-2:] == ["h:Not run", "tool:okta"] and "Needs API token" in _line(s, "tool:okta", views)
     assert "Run what's ready again (2 of 3" in _line(s, "ready", views)
+
+
+def test_a_stamp_note_is_not_why_every_fetcher_failed():
+    s = RunState()
+    s.apply({"event": "run_start", "run_dir": "/x", "fetchers": ["f"], "code_note": "code stamp unknown"})
+    s.apply({"event": "fetcher_result", "fetcher": "f", "exit_code": 1, "error": "401"})
+    s.apply({"event": "run_complete"})
+    assert s.summary().plain == "✗ Run finished: 0 collected, 1 failed"

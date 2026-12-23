@@ -147,9 +147,9 @@ class RunPage(Vertical):
         if kind == RUN:
             self.action_run_manifest()
         elif kind == READY:
-            self._start_run(split(self._views())[0])
+            self.run_ready()
         elif kind == FAILED:
-            self._start_run([r.key for r in self.state.bad], again=True)
+            self.run_failed_again()
         elif kind == "upload":
             self._upload(self.state.folders[int(rest)].dir)
         elif kind == REPORTS:
@@ -167,7 +167,8 @@ class RunPage(Vertical):
             if chosen == AGAIN:
                 self._start_run([key], again=True)
             elif chosen == SETUP:
-                self.post_message(self.Leave("tab-setup", lambda: self._setup.open_tool(r.category, key)))
+                refused = r.why is not None and r.why.kind in ("auth_failed", "missing_credentials")
+                self.post_message(self.Leave("tab-setup", lambda: self._setup.open_tool(r.category, key, sign_in=refused)))
             elif chosen == EVIDENCE:
                 self.post_message(self.Leave("tab-results", lambda: self.screen.query_one(ResultsPage).show_view("evidence-page")))
 
@@ -226,6 +227,12 @@ class RunPage(Vertical):
         stuck = [v for v in views if any(e.blocked for e in v.entries)]
         needs = "; ".join(f"{v.title} needs {', '.join(v.needs[:2])}" for v in stuck[:2])
         return f"Didn't start: {needs}" + (f"; and {plural(len(stuck) - 2, 'more tool')}" if len(stuck) > 2 else "")
+
+    def run_ready(self) -> None:
+        self._start_run(split(self._views())[0])
+
+    def run_failed_again(self) -> None:
+        self._start_run([r.key for r in self.state.bad], again=True)
 
     def _start_run(self, only: Optional[Sequence[str]] = None, again: bool = False) -> None:
         """Run all of the manifest, or the entries `only`. `again` keeps the other results on screen."""

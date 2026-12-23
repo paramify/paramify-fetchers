@@ -226,7 +226,7 @@ You can use the fetchers in three ways. All three go through one facade (`framew
 
 ### The TUI
 
-Run `paramify tui`, tick the tools that you use, and paste their credentials. Then press `ctrl+r` to collect the evidence, and upload it to Paramify. The [TUI guide](docs/tui_guide.md) explains each tab and its keys.
+Run `paramify tui`, tick the tools that you use, and paste their credentials. Then press `ctrl+r` to collect the evidence, and upload it to Paramify. To try it first without an account, run `paramify tui --practice`. The [TUI guide](docs/tui_guide.md) explains each tab and its keys.
 
 ![The paramify TUI: search the catalog, read a fetcher's contract, run a manifest, and open the evidence](docs/demo/tui.gif)
 

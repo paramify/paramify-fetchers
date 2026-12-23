@@ -135,6 +135,11 @@ class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, ToolCheck, Ho
         return {c["name"]: c for c in (getattr(self.app, "catalog_data", None) or {}).get("categories") or []}
 
     @property
+    def placed(self) -> List[str]:
+        """Every tool on the page, with or without a fetcher ticked."""
+        return [*self._views, *self._new]
+
+    @property
     def views(self) -> List[ToolView]:
         return list(self._views.values())
 
@@ -166,7 +171,7 @@ class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, ToolCheck, Ho
 
     def _draw_tools(self) -> None:
         rows = []
-        for name in [*self._views, *self._new]:
+        for name in self.placed:
             view = self._views.get(name)
             text = Text(no_wrap=True, overflow="ellipsis")
             ready = view is not None and view.ready
@@ -279,8 +284,9 @@ class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, ToolCheck, Ho
         else:
             self._tools.focus()
 
-    def open_tool(self, category: str, fetcher: Optional[str] = None) -> None:
-        """Show a tool's page, on its first missing value or on one fetcher (search, a run that can't start)."""
+    def open_tool(self, category: str, fetcher: Optional[str] = None, sign_in: bool = False) -> None:
+        """Show a tool's page, on its first missing value or on one fetcher (search, a run that can't start).
+        `sign_in`: on its credentials when it has them, because they were refused."""
         if category not in self._views and category not in self._new:
             self._new.append(category)
         self._place, self._fetcher, self._advanced = category, None, False
@@ -289,6 +295,8 @@ class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, ToolCheck, Ho
         self._draw_tools()
         self._draw_page()
         row = next((r for r in (f"fetcher:{fetcher}", f"pick:{fetcher}") if r in self._rows), None)
+        if sign_in:
+            row = next((r for r in self._rows if r.startswith("cred:")), row)
         self._list.show(list(self._rows.values()), keep=row or self._first_need() or self._first_pick())
         self._list.focus()
 
@@ -327,7 +335,7 @@ class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, ToolCheck, Ho
             "variable": lambda: self._ask_variable(rest),
             "toggle_all": self._toggle_all,
             "check": self.check,
-            "suggested": lambda: self._add(self._suggested(self._place)),
+            "suggested": lambda: self.add(self._suggested(self._place)),
             "follow": self._follow,
             "advanced": self._toggle_advanced,
             "assessment": self.action_pick_assessment,
@@ -361,7 +369,7 @@ class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, ToolCheck, Ho
 
     # -- fetchers ------------------------------------------------------------- #
 
-    def _add(self, names: List[str], category: Optional[str] = None) -> None:
+    def add(self, names: List[str], category: Optional[str] = None) -> None:
         m = self._manifest
         if m is None or not names:
             return
@@ -373,7 +381,7 @@ class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, ToolCheck, Ho
         self._changed(f"Also added {', '.join(extra)}, which {agree(len(names), 'it reads', 'they read')}." if extra else "")
 
     def _tick(self, name: str) -> None:
-        self._add([name])
+        self.add([name])
         self._list.show(list(self._rows.values()), keep=f"fetcher:{name}")
 
     def _untick(self, keys: List[str]) -> None:
@@ -429,7 +437,7 @@ class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, ToolCheck, Ho
         if category is None:
             return
         have = {e.use for e in self._views[self._place].entries} if self._place in self._views else set()
-        self._add([f["name"] for f in category["fetchers"] if f["name"] not in have and f["kind"] != "discovery"])
+        self.add([f["name"] for f in category["fetchers"] if f["name"] not in have and f["kind"] != "discovery"])
 
     def action_untick_all(self) -> None:
         view = self._views.get(self._place)
@@ -462,7 +470,7 @@ class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, ToolCheck, Ho
         except OSError as exc:
             self.notify(f"Couldn't write .env: {exc.strerror or exc}", severity="warning")
 
-    def _save_value(self, env: str, value: str, replace: bool = False) -> bool:
+    def save_value(self, env: str, value: str, replace: bool = False) -> bool:
         """Save a credential and say where it went. Never shows the value."""
         try:
             out = api.save_secret(self.app.root_path, env, value, replace)
@@ -499,13 +507,13 @@ class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, ToolCheck, Ho
             typed = api_address(result.get("optional", {}).get("address") or "")
             if typed and typed != address:
                 # The old address was on screen, so this edit is meant: no question about replacing it.
-                self._save_value(BASE_URL_ENV, typed, replace=True)
+                self.save_value(BASE_URL_ENV, typed, replace=True)
             try:
-                saved = self._save_value(env, value)
+                saved = self.save_value(env, value)
             except ValueSet:
                 self.app.push_screen(
                     ConfirmModal(f"Replace the {label(name)} saved in .env?"),
-                    lambda ok: self._after_credential(ok and self._save_value(env, value, True), after))
+                    lambda ok: self._after_credential(ok and self.save_value(env, value, True), after))
                 return
             self._after_credential(saved, after)
 
@@ -573,7 +581,7 @@ class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, ToolCheck, Ho
                 wired[s["name"]] = f"${{env:{env}}}"
                 if typed:
                     try:
-                        self._save_value(env, typed)
+                        self.save_value(env, typed)
                     except ValueSet:
                         clashes[env] = typed
             if wired:
@@ -585,7 +593,7 @@ class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, ToolCheck, Ho
             self._write_targets(ev, targets)
             for env, typed in clashes.items():
                 self.app.push_screen(ConfirmModal(f"Replace the value of {env} saved in .env?"),
-                                     lambda ok, env=env, typed=typed: ok and self._save_value(env, typed, True))
+                                     lambda ok, env=env, typed=typed: ok and self.save_value(env, typed, True))
 
         what = R.noun(fields)
         where = "Only for this fetcher." if ev is not None else f"For every {view.title} fetcher."
@@ -781,7 +789,7 @@ class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, ToolCheck, Ho
         def toggle(category: str, name: str) -> None:
             self._place, self._fetcher = category, None
             keys = [e.key for e in self._views[category].entries if e.use == name] if category in self._views else []
-            self._untick(keys) if keys else self._add([name], category)
+            self._untick(keys) if keys else self.add([name], category)
 
         def done(chosen: Optional[Found]) -> None:
             self._browsing = None
@@ -793,7 +801,7 @@ class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, ToolCheck, Ho
                 return
             category, name = chosen
             if name not in ticked():
-                self._add([name], category)
+                self.add([name], category)
             self.open_tool(category, next((e.key for e in self._views[category].entries if e.use == name), name))
 
         self._browsing = BrowseModal(

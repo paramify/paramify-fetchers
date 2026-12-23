@@ -86,6 +86,7 @@ class RunState:
         self.folders: List[RunFolder] = []
         self.running = False
         self.note = ""  # about the run itself: a code stamp that couldn't be read, or why it stopped
+        self.stopped = False  # it ended before its last fetcher
         self.reports = 0
         self._tools = {e.key: (v.title, v.category) for v in views for e in v.entries}
 
@@ -102,7 +103,7 @@ class RunState:
         """Take one api.run event. False when nothing on the list changed (a log line)."""
         kind = ev.get("event")
         if kind == "run_start":
-            self.running, self.note = True, ev.get("code_note") or ""
+            self.running, self.stopped, self.note = True, False, ev.get("code_note") or ""
             self.folders.append(RunFolder(ev.get("run_dir") or ""))
             for key, use in zip(ev.get("entries") or ev["fetchers"], ev["fetchers"]):
                 self.results.pop(key, None)
@@ -112,7 +113,7 @@ class RunState:
             self.running = False
             self.reports += ev.get("issue_reports") or 0
             if kind == "_run_failed":
-                self.note = ev.get("error") or "The run stopped."
+                self.stopped, self.note = True, ev.get("error") or "no reason given"
                 for r in self.results.values():
                     if r.status in ("queued", "running"):
                         r.status = "skipped"
@@ -170,7 +171,7 @@ class RunState:
             done = sum(r.status not in ("queued", "running") for r in results)
             return Text(f"Running: {done} of {len(results)} done", style=palette.WARN)
         good = len(results) - len(self.bad)
-        if self.note and not good:
+        if self.stopped and not good:
             return Text(f"✗ The run stopped: {self.note}", style=palette.FAIL)
         if self.bad:
             return Text(f"✗ Run finished: {good} collected, {len(self.bad)} failed", style=palette.FAIL)

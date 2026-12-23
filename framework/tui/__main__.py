@@ -1,4 +1,4 @@
-"""Launch the TUI: python -m framework.tui [--manifest PATH] [--at ROOT]
+"""Launch the TUI: python -m framework.tui [--manifest PATH] [--at ROOT] [--practice]
 
 Both this module entry point and the unified CLI's `paramify tui` subcommand
 call launch(), so the two paths stay in lock-step.
@@ -10,10 +10,12 @@ from typing import Optional
 
 from framework import api
 from framework.code_stamp import remember_loaded
+from framework.tui import practice as practice_run
 from framework.tui.app import FetcherApp
+from framework.tui.screens.welcome import PRACTICE
 
 
-def launch(manifest: Optional[str] = None, at: Optional[str] = None) -> None:
+def launch(manifest: Optional[str] = None, at: Optional[str] = None, practice: bool = False) -> None:
     """Run the terminal UI. Shared by `paramify tui` and `python -m framework.tui`.
 
     A --manifest value is resolved the same way the CLI resolves -f, and a miss
@@ -31,7 +33,9 @@ def launch(manifest: Optional[str] = None, at: Optional[str] = None) -> None:
             tried = "\n  ".join(str(t) for t in e.tried)
             raise SystemExit(f"{e}\n  looked in:\n  {tried}") from None
     remember_loaded()
-    FetcherApp(manifest_path=manifest, root_override=at).run()
+    new = practice and practice_run.start(api.find_repo_root(Path(at) if at else None))
+    while FetcherApp(manifest_path=manifest, root_override=at, new=new).run() == PRACTICE:
+        new = practice_run.start(api.find_repo_root(Path(at) if at else None))
 
 
 def main() -> None:
@@ -49,8 +53,9 @@ def main() -> None:
         default=None,
         help="repo root override (default: discovered by walking up)",
     )
+    parser.add_argument("--practice", action="store_true", help="start with a practice run on made-up data")
     args = parser.parse_args()
-    launch(args.manifest, args.at)
+    launch(args.manifest, args.at, args.practice)
 
 
 if __name__ == "__main__":

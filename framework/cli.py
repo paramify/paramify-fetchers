@@ -2552,6 +2552,7 @@ def manifest_show(
 def tui_cmd(
     manifest: Optional[str] = typer.Option(None, "--manifest", help="Manifest to open directly, skipping the welcome screen"),
     at: Optional[str] = typer.Option(None, "--at", help="Repo root override (default: discovered by walking up)"),
+    practice: bool = typer.Option(False, "--practice", help="Start with a practice run: made-up data, and nothing leaves your computer"),
     theme: Optional[str] = typer.Option(None, "--theme", help="Colors: dark (the default) or light. PARAMIFY_TUI_THEME sets it for good"),
 ):
     """Launch the interactive terminal UI."""
@@ -2571,7 +2572,7 @@ def tui_cmd(
             f"  ({e})"
         )
         raise typer.Exit(1)
-    launch(manifest, at)
+    launch(manifest, at, practice)
 
 # --------------------------------------------------------------------------- #
 # Paramify workspace — pick programs by name, target them by UUID

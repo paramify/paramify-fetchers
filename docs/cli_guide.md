@@ -72,6 +72,7 @@ paramify manifest <sub>        # build/edit a manifest (see below)
 paramify scripts  <sub>        # sync fetcher entry scripts to Paramify (see below)
 paramify validators <sub>      # check registry validators; sync them to Paramify
 paramify tui                   # the terminal UI
+paramify tui --practice        # try it first on made-up data
 ```
 
 > Back-compat: `python -m framework.runner <cmd>` and `python -m framework.tui`

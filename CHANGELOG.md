@@ -23,6 +23,8 @@ schemas and the `paramify` CLI — not the internal code.
   and red are only for state. Dark is the default. `paramify tui --theme light` or `PARAMIFY_TUI_THEME=light` picks light.
 - **More Paramify in the TUI.** The logo is Paramify blue with a white sheen. On the Run tab each tool has a bar that
   fills, the fetcher that runs shimmers, and one that passes lights up green. `TEXTUAL_ANIMATIONS=none` turns the motion off.
+- **A practice run in the TUI.** `t` on the welcome screen or `paramify tui --practice` goes through the whole loop on made-up
+  data, with a panel that says what to do next. It uses no credential, no `.env` and no network, and deletes its files.
 - **`paramify env --set NAME`** asks for a value without showing it and saves it to `.env`. It does not replace a value
   without `--replace`.
 - **`paramify manifest unset-config` and `unset-platform-config`** take a config value out again. `run --only name#0` runs

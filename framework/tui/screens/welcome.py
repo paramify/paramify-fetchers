@@ -37,6 +37,8 @@ from framework.tui.words import ago, plural
 # The stack step's "skip" choice; no stack id can contain a NUL.
 _NO_STACK = "\0none"
 
+PRACTICE = "practice"  # what the app returns when the user picks the practice run
+
 # PARAMIFY block logo (from the Go prototype's app.LogoLines()).
 LOGO = r"""
  ██████╗  █████╗ ██████╗  █████╗ ███╗   ███╗██╗███████╗██╗   ██╗
@@ -135,6 +137,7 @@ class WelcomeScreen(Screen):
     BINDINGS = [
         Binding("enter", "open", "open"),
         Binding("n", "new", "new"),
+        Binding("t", "practice", "try it with sample data"),
         Binding("d", "delete", "delete"),
         Binding("q", "app.quit", "quit"),  # app.* — a bare "quit" resolves in the screen namespace (no-op)
     ]
@@ -310,14 +313,14 @@ class WelcomeScreen(Screen):
     def _panel_title(self) -> str:
         return (
             "manifests" if self._manifests
-            else "no manifests yet · press enter to create one"
+            else "no manifests yet · t to try it with sample data, enter to create one"
         )
 
     def _hints(self) -> Text:
         if self._manifests:
-            parts = [("enter", "open"), ("n", "new"), ("d", "delete"), ("q", "quit")]
+            parts = [("enter", "open"), ("n", "new"), ("t", "try it with sample data"), ("d", "delete"), ("q", "quit")]
         else:
-            parts = [("enter", "new manifest"), ("q", "quit")]
+            parts = [("t", "try it with sample data"), ("enter", "new manifest"), ("q", "quit")]
         t = Text()
         for i, (key, desc) in enumerate(parts):
             if i:
@@ -438,6 +441,11 @@ class WelcomeScreen(Screen):
             self.notify(f"Couldn't create the manifest: {exc}", severity="error")
             return
         self.post_message(ManifestSelected(str(path)))  # open the new one
+
+    def action_practice(self) -> None:
+        """Leave for the practice run, which is a process of its own. launch() comes back here after it."""
+        if self.app.root_path:
+            self.app.exit(PRACTICE)
 
     def action_delete(self) -> None:
         path = self._selected()
