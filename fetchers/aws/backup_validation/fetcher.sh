@@ -226,6 +226,7 @@ fi
 
 if [ "$(echo "$s3_buckets" | jq -r 'length')" -gt 0 ]; then
     log_info "Found $(echo "$s3_buckets" | jq -r 'length') S3 buckets"
+    echo "$s3_buckets" | jq -r '.[]' > "$_WORK/bucket_list"
     while read -r bucket_name; do
         [ -z "$bucket_name" ] && continue
 
@@ -249,7 +250,7 @@ if [ "$(echo "$s3_buckets" | jq -r 'length')" -gt 0 ]; then
         else
             log_info "Skipping bucket: $bucket_name"
         fi
-    done < <(echo "$s3_buckets" | jq -r '.[]')
+    done < "$_WORK/bucket_list"
 
     # VersioningEnabled / ReplicationEnabled / EncryptionEnabled are the
     # truthiness tests the per-bucket `jq -e` checks made.
@@ -284,6 +285,7 @@ fi
 
 if [ "$(echo "$backup_vaults" | jq -r '.BackupVaultList | length')" -gt 0 ]; then
     log_info "Found $(echo "$backup_vaults" | jq -r '.BackupVaultList | length') backup vaults"
+    echo "$backup_vaults" | jq -c '.BackupVaultList[]' > "$_WORK/vault_list"
     while read -r vault; do
         vault_name=$(echo "$vault" | jq -r '.BackupVaultName')
 
@@ -302,7 +304,7 @@ if [ "$(echo "$backup_vaults" | jq -r '.BackupVaultList | length')" -gt 0 ]; the
         # plan holds thousands of recovery points: as --argjson that overflowed
         # Linux's 128 KiB argv limit and the vault silently fell out.
         printf '%s\n%s\n' "$vault" "$recovery_points" >> "$_VAULT_RESPONSES"
-    done < <(echo "$backup_vaults" | jq -c '.BackupVaultList[]')
+    done < "$_WORK/vault_list"
 
     jq --slurpfile responses "$_VAULT_RESPONSES" '
         .results += [range(0; ($responses | length) / 2) as $i

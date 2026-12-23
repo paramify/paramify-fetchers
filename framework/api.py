@@ -55,6 +55,8 @@ from packaging.utils import canonicalize_name
 from framework import envgen, patterns, upload_config, yaml_io
 from framework import samples as _samples
 from framework.clock import utc_now
+from framework.code_stamp import CodeStamp
+from framework.code_stamp import stamp as code_stamp
 from framework.config_loader import discover_fetchers, discover_platforms
 from framework.contract import (
     SCHEDULE_FREQUENCIES,
@@ -1638,7 +1640,7 @@ def _invocation_record(r) -> dict:
     return record
 
 
-def _wrap_results(results, fetcher, run_id: str, run_dir: Path) -> None:
+def _wrap_results(results, fetcher, run_id: str, run_dir: Path, code: Optional[CodeStamp] = None) -> None:
     """Envelope the outputs of one entry's invocations, all targets at once.
 
     Every target of an entry runs before any is wrapped. So when a later target
@@ -1648,7 +1650,7 @@ def _wrap_results(results, fetcher, run_id: str, run_dir: Path) -> None:
     """
     skip = frozenset(name for r in results for name in r.overwritten)
     for r in results:
-        wrap_outputs(r, fetcher, run_id, run_dir, skip=skip)
+        wrap_outputs(r, fetcher, run_id, run_dir, skip=skip, code=code)
 
 
 def _manifest_id(path, root: Path) -> str:
@@ -1814,6 +1816,8 @@ def run(
     run_id = f"{datetime.now(timezone.utc):%Y-%m-%dT%H-%M-%SZ}-{secrets.token_hex(2)}"
     run_dir = parsed.output_dir.resolve() / f"run-{run_id}"
     run_dir.mkdir(parents=True, exist_ok=False)
+    # Read once per run: every envelope and sidecar record of the run carries the same stamp.
+    code = code_stamp(root)
     # Keys come from full-manifest order; dependency_graph.order only reorders the same objects.
     keys = {id(e): full_keys[id(e)] for e in parsed.entries}
 
@@ -1828,6 +1832,8 @@ def run(
         "run_id": run_id,
         "run_dir": str(run_dir),
         "fetchers": [e.use for e in entries],
+        "code": code.fields(),
+        **({"code_note": code.note} if code.note else {}),
     }
     if only_requested is not None:
         start_event["only"] = only_requested
@@ -1948,10 +1954,10 @@ def run(
         # Exactly one of these applies: an issue report is never enveloped
         # (wrap_outputs returns early on kind), and only an issue report gets
         # a sidecar record.
-        _wrap_results(results, fetcher, run_id, run_dir)
+        _wrap_results(results, fetcher, run_id, run_dir, code)
         for r in results:
             if fetcher.is_issue_report:
-                record_issue_reports(r, fetcher, run_id, run_dir, assessment)
+                record_issue_reports(r, fetcher, run_id, run_dir, assessment, code)
             if r.exit_code != 0:
                 overall_ok = False
             result_event = {
@@ -2071,6 +2077,8 @@ def run(
         "started_at": started_at,
         "completed_at": completed_at,
         "invocations": [_invocation_record(r) for r in all_results],
+        # With the reason when it is unknown; this file is never uploaded.
+        "code": code.record(),
         # The upload reads `every` as the frequency of each set no entry or upload.yaml sets.
         "schedule": dict(parsed.schedule),
         "paramify": {

@@ -714,6 +714,56 @@ def test_generate_mutate_and_context_values_are_not_copied(tmp_path, fakes):
     assert lookup["allowed_registries"] == ["registry.example.com/*"]
 
 
+# A token with no space and with a "/" or ".", so it also looks like a registry.
+HTTP_TOKENS = [f"fake.http/token-{i}" for i in range(12)]
+
+
+def test_tokens_in_cel_http_calls_are_not_copied(tmp_path, fakes):
+    t = HTTP_TOKENS
+
+    def post(token):
+        return f"http.Post('https://policy.example.com/check', object, {{'Authorization': '{token}'}})"
+
+    spec = {
+        "variables": [
+            {"name": "direct", "expression": post(t[0])},
+            # The literal is in a variable that only the http expression uses, one or two steps away.
+            {"name": "token", "expression": f"'{t[1]}'"},
+            {"name": "headers", "expression": f"{{'Authorization': variables.token, 'X-Key': \"{t[2]}\"}}"},
+            {"name": "indirect", "expression": "http.Get('https://policy.example.com', variables.headers).image"},
+            # An apostrophe in a comment, a raw string that ends in a backslash, and a triple-quoted string.
+            {"name": "comment", "expression": f"// don't cache {t[3]}\n{post(t[4])}"},
+            {"name": "raw", "expression": f"http.Get(r'c:\\', {{'A': '{t[5]}'}})"},
+            {"name": "triple", "expression": f"http.Get('u', {{'A': \"\"\"it's \"{t[6]}\" \"\"\"}})"},
+            {"name": "allowed", "expression": "['registry.example.com/']"},
+        ],
+        "matchConditions": [{"name": "remote", "expression": post(t[7])}],
+        "validations": [
+            {"expression": post(t[8]) + ".image.startsWith('x')", "messageExpression": post(t[9])},
+            {"expression": "object.spec.containers.all(c, variables.allowed.exists(r, c.image.startsWith(r)))"}],
+        "auditAnnotations": [{"key": "answer", "valueExpression": post(t[10])}],
+    }
+    exception = {"metadata": {"name": "e", "namespace": "kyverno"},
+                 "spec": {"matchConditions": [{"name": "remote", "expression": post(t[11])}]}}
+    routes = kyverno_cel_routes(
+        validatingpolicies=items({"metadata": {"name": "v"}, "spec": spec}),
+        imagevalidatingpolicies=items({"metadata": {"name": "i"}, "spec": spec}), policyexceptions=items(exception))
+    run = run_fetcher(tmp_path, fakes, {"c1": cluster_api(kyverno_cel=routes)})
+
+    assert run.proc.returncode == 0, run.proc.stderr
+    text = (tmp_path / "evidence" / "k8s_admission_policies.json").read_text()
+    assert [x for x in t if x in text] == []
+    kyv = run.cluster()["kyverno"]
+    (vp,) = [p for p in kyv["validating_policies"] if p["name"] == "v"]
+    (ivp,) = [p for p in kyv["image_validating_policies"] if p["name"] == "i"]
+    for policy in (vp, ivp):
+        variables = {v["name"]: v["expression"] for v in policy["variables"]}
+        assert variables["direct"] == 'http.Post("REDACTED", object, {"REDACTED": "REDACTED"})'
+        assert variables["allowed"] == "['registry.example.com/']", "a literal that no http call uses is kept"
+        assert policy["audit_annotations"][0]["key"] == "answer"
+    assert vp["allowed_registries"] == ["registry.example.com/"]
+
+
 # --------------------------------------------------------------------------- #
 # allowed_registries does not list a registry that the policy blocks
 # --------------------------------------------------------------------------- #
@@ -746,6 +796,52 @@ def test_negated_cel_and_non_registry_patterns_give_no_registries(tmp_path, fake
         "host-regex": ["^registry\\\\.example\\\\.com/.+"],
     }
     assert run.cluster()["validating_admission_policy"]["policies_with_allowed_registries"] == 2
+
+
+HUB = "object.spec.containers.{}(c, c.image.startsWith('docker.io/'))"
+
+
+@pytest.mark.parametrize("validation, variables", [
+    ("!variables.hub", {"hub": HUB.format("exists")}),
+    ("!variables.outer", {"hub": HUB.format("exists"), "outer": "variables.hub"}),
+    ("variables.none", {"hub": HUB.format("exists"), "none": "!variables.hub"}),
+    (HUB.format("filter") + ".size() == 0", {}),
+    ("size(" + HUB.format("filter") + ") < 1", {}),
+    ("0 == " + HUB.format("filter") + ".size()", {}),
+    ("variables.hub.size() == 0", {"hub": HUB.format("filter")}),
+    (HUB.format("exists") + " == false", {}),
+    (HUB.format("exists") + " != true", {}),
+    ("false == " + HUB.format("exists"), {}),
+    (HUB.format("exists") + " ? false : true", {}),
+])
+def test_a_registry_that_a_policy_only_blocks_is_not_allowed(tmp_path, fakes, validation, variables):
+    policy = {"metadata": {"name": "block"}, "spec": {
+        "variables": [{"name": n, "expression": e} for n, e in variables.items()],
+        "validations": [{"expression": validation}]}}
+    run = run_fetcher(tmp_path, fakes, {"c1": cluster_api(vap=(items(policy), items()))})
+
+    assert run.proc.returncode == 0, run.proc.stderr
+    vap = run.cluster()["validating_admission_policy"]
+    assert vap["policies"][0]["allowed_registries"] == []
+    assert vap["policies_with_allowed_registries"] == 0
+
+
+@pytest.mark.parametrize("validation, variables", [
+    ("!has(object.spec.initContainers) || object.spec.initContainers.all(c, c.image.startsWith('registry.example.com/'))", {}),
+    ("object.spec.containers.all(c, c.image.startsWith(variables.reg))", {"reg": "'registry.example.com/'"}),
+    # A name that another variable's name starts with is not that variable.
+    ("object.spec.containers.all(c, c.image.startsWith(variables.regs))",
+     {"reg": "'docker.io/'", "regs": "'registry.example.com/'"}),
+])
+def test_an_allowlist_beside_a_guard_or_in_a_variable_is_found(tmp_path, fakes, validation, variables):
+    policy = {"metadata": {"name": "allow"}, "spec": {
+        "variables": [{"name": n, "expression": e} for n, e in variables.items()],
+        "validations": [{"expression": validation}]}}
+    run = run_fetcher(tmp_path, fakes, {"c1": cluster_api(vap=(items(policy), items()))})
+
+    assert run.proc.returncode == 0, run.proc.stderr
+    (got,) = run.cluster()["validating_admission_policy"]["policies"]
+    assert got["allowed_registries"] == ["registry.example.com/"]
 
 
 def test_kyverno_and_patterns_and_conditional_anchors(tmp_path, fakes):

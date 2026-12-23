@@ -99,6 +99,7 @@ DATETIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
 # trail from any region, and from a member account for an organization trail.
 TRAILS_LISTED=true
 if paged "$_TMP/trail_list" cloudtrail list-trails; then
+    jq -c '.Trails[]? | select(.TrailARN != null)' "$_TMP/trail_list" > "$_TMP/listed_trails"
     while read -r listed; do
         trail_arn=$(printf '%s' "$listed" | jq -r '.TrailARN')
         if aws cloudtrail get-trail --name "$trail_arn" --output json > "$_TMP/trail" 2>"$_ERR" \
@@ -108,7 +109,7 @@ if paged "$_TMP/trail_list" cloudtrail list-trails; then
             record_failure "cloudtrail:GetTrail" "aws cloudtrail get-trail ($trail_arn) failed"
             printf '%s' "$listed" | jq -c '. + {_unread: true}' >> "$_TMP/trails.jsonl"
         fi
-    done < <(jq -c '.Trails[]? | select(.TrailARN != null)' "$_TMP/trail_list")
+    done < "$_TMP/listed_trails"
 else
     record_failure "cloudtrail:ListTrails" "aws cloudtrail list-trails failed"
     TRAILS_LISTED=false
@@ -183,6 +184,7 @@ while read -r group; do
 done < "$_TMP/groups_in.jsonl"
 
 # Alarms and anomaly detectors are regional: read each in the region of the log groups.
+sort -u "$_TMP/regions" > "$_TMP/region_list"
 while read -r region; do
     [ -z "$region" ] && continue
     if paged "$_TMP/alarm_pages" cloudwatch describe-alarms --alarm-types MetricAlarm CompositeAlarm --region "$region"; then
@@ -201,7 +203,7 @@ while read -r region; do
         record_failure "logs:ListLogAnomalyDetectors" "aws logs list-log-anomaly-detectors ($region) failed"
         echo "$region" >> "$_TMP/detector_failed_regions"
     fi
-done < <(sort -u "$_TMP/regions")
+done < "$_TMP/region_list"
 
 if ! jq -n \
   --arg profile "$PROFILE" --arg region "$REGION" --arg datetime "$DATETIME" \

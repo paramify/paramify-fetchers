@@ -19,11 +19,53 @@ schemas and the `paramify` CLI — not the internal code.
   when the cluster serves `policies.kyverno.io`), Gatekeeper ConstraintTemplates and every constraint with its
   enforcement action, parameters and audit violations, and the Pod Security Admission enforce, audit and warn labels
   of each namespace. Each policy has a best-effort `allowed_registries` list beside its raw rule; a negated CEL
-  expression gives no registries. Kyverno `generate` and `mutate` rules and `context` entries are not copied, because
-  they can hold secret values. An engine that the cluster does not serve is `installed: false` and the run succeeds; a
+  expression and the variables it uses give no registries. Kyverno `generate` and `mutate` rules and `context` entries
+  are not copied, and string literals in CEL that uses `http.Get` or `http.Post` are replaced with `"REDACTED"`,
+  because they can hold secret values. An engine that the cluster does not serve is `installed: false` and the run succeeds; a
   list that could not be read is `null` and the run exits 1. The violation total is `null` when a constraint was not
   audited, and every summary count is `null` when no cluster was read because of a failure. Needs `list` only
   (ClusterRole in the fetcher's README). Maps to KSI-CNA-DFP and KSI-SCR-MIT.
+- **Every evidence artifact records which code produced it.** The runner stamps each envelope's `metadata`, each
+  issue-report record in `_issue_reports.json`, and `_run_metadata.json` with `code_commit`, the newest commit of
+  the code that is on github.com/paramify/paramify-fetchers (never a local-only commit); `code_local_commits`, how
+  many local commits on top touch `fetchers/`, `comparators/` or `framework/`; `code_dirty`, whether those folders
+  held uncommitted changes or files not in git; and `code_tag`, only on an exact release. The Paramify artifact note gains
+  `code=<commit>[+N][-dirty]`. `install.sh` and `paramify update` work the stamp out from git and store it in
+  `framework/_code_stamp.json`, which git ignores; a container or a pipeline can pass it in `PARAMIFY_CODE_STAMP`.
+  The runner never calls git. It checks a fingerprint of those folders instead: when the code has changed since it
+  was stamped (a manual `git pull`, a local commit, an edited fetcher), or another clone's `paramify` ran it,
+  `code_commit` is `unknown` and `code_dirty` is `true`. With no stamp every field is `unknown`. Either way the run prints why and goes on. After the update that
+  brings this in, run `paramify update` once more to write the first stamp.
+- **Container images carry the code stamp.** `deploy/Dockerfile` and `deploy/Dockerfile.wolfi` take a
+  `PARAMIFY_CODE_STAMP` build argument and keep it in the image, and `deploy/docker-compose.yml` passes it from the
+  shell. Build with `PARAMIFY_CODE_STAMP="$(python3 -I framework/code_stamp.py)" docker compose -f
+  deploy/docker-compose.yml build`; the host needs `python3`, not the virtualenv. `paramify update` prints that
+  command when it says to rebuild the image. An image built without it uses the stamp that `install.sh` or
+  `paramify update` stored in the clone. If there is none, or the code has changed since, the image still works: the
+  build prints a warning, and each run says the stamp is unknown.
+- **`qualys_was_findings_csv` 0.1.0: Qualys WAS findings in the layout of the Detections list download.** For an
+  assessment that already has an intake preset for the CSV people download from Qualys by hand: 11 lines, the header on
+  line 12, and the same 50 columns. It reads the same findings as `qualys_was_findings`, with the same settings and
+  checks. The search does not return a finding's group, so the fetcher reads one finding for each QID to fill `Group`
+  and `Group Title`. A group that cannot be read fails the run, and a run that needs more of these calls than its
+  timeout allows stops before the first one. Dates are in UTC. `Fixed Date` is filled for fixed findings only, and a
+  fixed finding with no date fails the run. 20 columns stay empty and are listed in the README. `Criticality` is empty
+  for severity 4 and `Is Found` for `PROTECTED`, with a warning in the log. Finding names are written exactly as Qualys
+  gives them, with no guard against spreadsheet formulas.
+- `qualys_was_findings` now reads through the new `fetchers/qualys/_shared/qualys_was.py`. Its requests and its report
+  are unchanged.
+- **42 community validators on 18 Azure, Checkov and Istio evidence sets.** Each one fails when a field it reads is null
+  or absent. The checks that count "every X" also fail when nothing is in scope, except the scale-set Trusted Launch
+  and Policy exemptions checks. The PIM and Entra role-assignable group checks also pass when there is nothing to
+  count. The sets that had no validator before are Bastion (`EVD-AZURE-BASTION-CONFIGURATION`), resource PIM
+  (`EVD-AZURE-PIM-ACTIVATIONS`), Azure Firewall (`EVD-AZURE-FIREWALL-CONFIGURATION`), MySQL (`EVD-AZURE-MYSQL-CONFIG`),
+  managed disks (`EVD-AZURE-DISK-ENC`), VM hardening (`EVD-AZURE-VM-HARDENING`), Checkov Terraform
+  (`EVD-CHECKOV-TERRAFORM`) and Istio encryption coverage (`EVD-ISTIO-ENCRYPTION-COVERAGE`: STRICT namespace defaults
+  and workload policies, no unapproved workload outside the mesh or weakened port, gateways on TLS 1.3 that redirect
+  HTTP). These eight sets now also list `collection_succeeded`. The other validators add checks that the existing
+  validators on AKS, Defender for Cloud vulnerabilities and plans, Entra (dormant users, authentication methods,
+  groups, legacy authentication), Key Vault rotation, Policy exemptions and Sentinel analytics rules do not make. On
+  Entra groups, a new integrity check fails when the members of a hidden-membership group could not be read.
 - **`gitlab_access_tickets` 0.1.0: access tickets and their approvals.** One record per issue in the project that has
   a configured access label (`EVD-GITLAB-ACCESS-TICKETS`): its state, author, assignees, dates, who closed it, labels
   and label events, `confidential`, `kinds` (the access labels it has), linked issues and closing merge requests.
@@ -83,8 +125,39 @@ schemas and the `paramify` CLI — not the internal code.
   Direct Connect; otherwise it is a failure. Cloud WAN gateway associations and VPN concentrator attachments are
   recorded. Maps to KSI-CNA-MAT, KSI-CNA-RNT and KSI-SVC-SIN.
 
+### Changed
+
+- **`aws_alb_waf_coverage` 0.2.0 confirms each ALB's Web ACL from both sides.** For each attached Web ACL it also
+  calls `list-resources-for-web-acl`, so each ALB's new `ListedByWebAcl` says whether its Web ACL lists it back, and
+  each Web ACL gains `LoadBalancers`, the ALBs it lists. New summary fields count the ALBs and internet-facing ALBs
+  confirmed both ways, and `all_internet_facing_albs_confirmed_both_ways` is true when every internet-facing ALB is
+  (`null` when the region has no internet-facing ALB, so an empty or wrong region does not pass).
+  The fetcher needs `wafv2:ListResourcesForWebACL` (`AWSWAFReadOnlyAccess` has it). Without it, those fields read
+  `null` and the run fails (exit 1); so do the one-sided counts `albs_not_listed_by_their_web_acl` and
+  `web_acl_listings_not_matched` when any ALB is unread from either side. The existing fields do not change.
+
 ### Fixed
 
+- **39 bash fetchers no longer need `/dev/fd`, so they collect all their evidence on a runner without it, such as AWS
+  Lambda.** They read lists through process substitution (`done < <(cmd)` or `jq --slurpfile x <(cmd)`), which needs
+  `/dev/fd`. Without `/dev/fd`, the redirect failed with `/dev/fd/63: No such file or directory`. The loop then ran 0
+  times, the fetcher recorded no failure, and the run exited 0 with evidence that was not complete. For example,
+  `aws_cloudtrail_configuration` read no trails and reported `no_trails_logging`. The fetchers now write each list to a
+  temp file and read the loop from that file. Where `/dev/fd` exists, the evidence is unchanged. A test now fails when a
+  fetcher shell script uses process substitution. The new versions: `aws_access_analyzer_findings` 0.3.1,
+  `aws_alb_waf_coverage` 0.1.1, `aws_apigateway_tls_enforcement` 0.2.1, `aws_backup_validation` 0.3.1,
+  `aws_cloudformation_drift` 0.2.1, `aws_cloudfront_distribution_security` 0.2.1, `aws_cloudtrail_configuration` 0.2.1,
+  `aws_cloudwatch_detections` 0.1.1, `aws_codebuild_pipeline_config` 0.2.2, `aws_codecommit_repositories` 0.1.1,
+  `aws_dlm_lifecycle_policies` 0.2.1, `aws_ec2_instance_inventory` 0.2.1, `aws_efs_high_availability` 0.2.1,
+  `aws_eks_addon_currency` 0.1.1, `aws_eks_cluster_version_support` 0.1.1, `aws_eks_high_availability` 0.1.1,
+  `aws_eks_least_privilege` 0.2.1, `aws_eks_node_ami_currency` 0.1.1, `aws_guard_duty` 0.2.1, `aws_guard_duty_findings`
+  0.2.1, `aws_iam_role_detail` 0.1.1, `aws_iam_users_groups` 0.3.1, `aws_load_balancer_encryption_status` 0.4.2,
+  `aws_load_balancer_high_availability` 0.2.1, `aws_opensearch_encryption_status` 0.2.2, `aws_organizations_scp` 0.3.1,
+  `aws_rds_pending_maintenance` 0.1.1, `aws_redshift_encryption_status` 0.2.1, `aws_route53_dnssec` 0.1.1,
+  `aws_route53_high_availability` 0.2.1, `aws_s3_public_access_block` 0.1.1, `aws_transit_gateway_routes` 0.2.1,
+  `k8s_eks_microservice_segmentation` 0.1.2, `k8s_eks_pod_inventory` 0.1.2, `k8s_kubectl_security` 0.2.1,
+  `knowbe4_developer_specific_training` 0.1.1, `knowbe4_high_risk_training` 0.1.1, `knowbe4_module_based_summary` 0.1.1
+  and `knowbe4_security_awareness_training` 0.1.1.
 - **`gitlab_merge_request_summary`: a heading or a rule in a code block no longer ends a description section.** The
   section parser did not know code blocks. A shell comment such as `# restart the worker` between ```` ``` ```` or
   `~~~` fences read as a heading, so the section ended there and the text after the code block was lost, with

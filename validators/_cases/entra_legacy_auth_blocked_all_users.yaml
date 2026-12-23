@@ -1,0 +1,21 @@
+validator: entra_legacy_auth_blocked_all_users
+cases:
+  - name: compliant
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"legacy_authentication_blocked_for_all_users": true, "items": []}, "summary": {"collection_complete": true, "legacy_authentication_blocked_for_all_users": true, "scope_notes": {"source": "resource_graph", "pages": 1}}}}'
+
+  - name: compliant_keys_reordered
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"legacy_authentication_blocked_for_all_users": true, "items": []}, "summary": {"scope_notes": {"source": "resource_graph", "pages": 1}, "legacy_authentication_blocked_for_all_users": true, "collection_complete": true}}}'
+
+  - name: not_blocked
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"legacy_authentication_blocked_for_all_users": false, "items": []}, "summary": {"collection_complete": true, "legacy_authentication_blocked_for_all_users": false, "scope_notes": {"source": "resource_graph", "pages": 1}}}}'
+
+  - name: unread
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"legacy_authentication_blocked_for_all_users": null, "items": []}, "summary": {"collection_complete": true, "legacy_authentication_blocked_for_all_users": null, "scope_notes": {"source": "resource_graph", "pages": 1}}}}'
+
+  - name: key_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"items": []}, "summary": {"collection_complete": true, "legacy_authentication_blocked_for_all_users_v2": true, "scope_notes": {"source": "resource_graph", "pages": 1}}}}'

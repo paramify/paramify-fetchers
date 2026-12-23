@@ -1,5 +1,5 @@
 name: aws_cloudtrail_configuration
-version: 0.2.0
+version: 0.2.1
 description: Shows each CloudTrail trail's configuration, logging status and event selectors, so a reader can see which management events, data events and event sources it records.
 category: aws
 

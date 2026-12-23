@@ -1,5 +1,5 @@
 name: aws_rds_pending_maintenance
-version: 0.1.0
+version: 0.1.1
 status: beta
 description: Reports how many minor engine versions behind the newest available each RDS instance and Aurora cluster runs, with every pending maintenance action and its apply dates.
 category: aws

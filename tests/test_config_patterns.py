@@ -534,7 +534,7 @@ def test_a_run_with_no_patterns_writes_the_envelope_it_always_has(tmp_path):
     for entry, plat in ((ManifestEntry(use="x"), None), (ManifestEntry(use="x", config={"exclusions": []}), platform)):
         meta = run_and_wrap(tmp_path, f, entry, plat)["metadata"]
         assert list(meta) == ["fetcher_name", "fetcher_version", "category", "run_id", "target", "collected_at",
-                              "status", "exit_code"]
+                              "status", "exit_code", "code_commit", "code_local_commits", "code_dirty"]
 
 
 def test_only_pattern_lists_the_fetcher_receives_are_recorded(tmp_path):

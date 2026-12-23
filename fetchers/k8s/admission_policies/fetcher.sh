@@ -246,6 +246,11 @@ collect_gatekeeper() {
         record_read_failure "$cluster" "discover $cg/${cver:-?}"
         return
     fi
+    if ! jq -r '.resources[]? | select(.name | contains("/") | not) | "\(.name) \(.kind)"' \
+            "$_C/disc/$cg.$cver.json" > "$_C/gk_kinds.txt"; then
+        record_read_failure "$cluster" "discover $cg/$cver" "jq could not process the resource list"
+        return
+    fi
     : > "$_C/gk_constraints.ndjson"
     while read -r plural kind; do
         [ -n "$plural" ] || continue
@@ -255,7 +260,7 @@ collect_gatekeeper() {
             continue
         fi
         jq -c --arg kind "$kind" '.[] | . + {kind: $kind}' "$_C/gk_kind.json" >> "$_C/gk_constraints.ndjson"
-    done < <(jq -r '.resources[]? | select(.name | contains("/") | not) | "\(.name) \(.kind)"' "$_C/disc/$cg.$cver.json")
+    done < "$_C/gk_kinds.txt"
     # One unreadable kind makes the whole list unknown: a partial list would
     # read as complete.
     if [ "$failed" = false ]; then
@@ -274,16 +279,53 @@ read -r -d '' CLUSTER_JQ <<'JQ'
 def registry_like:
   type == "string" and length > 0 and (test("\\s") | not) and (test("/") or (split(":")[0] | test("\\.")));
 def lits: [scan("['\"]([^'\"]*)['\"]") | .[0] | select(length > 0)];
+# One CEL comment or string literal: triple-quoted, raw (r"...") or plain. The
+# comment comes first, so an apostrophe in it does not open a literal.
+def cel_token:
+  "(?<comment>//[^\\n]*)"
+  + "|[bB]?[rR][bB]?(?:\"{3}[\\s\\S]*?\"{3}|'{3}[\\s\\S]*?'{3}|\"[^\"]*\"|'[^']*')"
+  + "|[bB]?(?:\"{3}(?:\\\\[\\s\\S]|[^\\\\])*?\"{3}|'{3}(?:\\\\[\\s\\S]|[^\\\\])*?'{3}"
+  + "|\"(?:\\\\[\\s\\S]|[^\"\\\\])*\"|'(?:\\\\[\\s\\S]|[^'\\\\])*')";
 # CEL text without its string literals: a "!" in a literal is not an operator.
-def cel_code: gsub("'(\\\\.|[^'\\\\])*'|\"(\\\\.|[^\"\\\\])*\""; "");
-# A negated call or group ("!" that is not part of "!="). Its literals can name
-# what is blocked, so the expression gives no allowed registries.
-def cel_negated: cel_code | test("!(?!=)");
+def cel_code: gsub(cel_token; "");
+# An expression that is true when its call does not match: a "!" that is not
+# part of "!=", a comparison with false, or a count that must be 0. Its literals
+# can name what is blocked, so it gives no allowed registries. "!has(" is only a
+# guard for an optional field.
+def cel_negated:
+  cel_code | gsub("!\\s*has\\s*\\("; "has(")
+  | test("!(?!=)|==\\s*false\\b|\\bfalse\\s*==|!=\\s*true\\b|\\btrue\\s*!=|\\?\\s*false\\b")
+    or (test("\\bsize\\s*\\(") and test("(?:==|<=)\\s*0\\b|<\\s*1\\b|\\b0\\s*(?:==|>=)|\\b1\\s*>"));
+# The names of the variables that a CEL expression uses.
+def cel_variables: [cel_code | scan("\\bvariables\\s*\\.\\s*([A-Za-z_][A-Za-z0-9_]*)") | .[0]];
+# <names> and every variable that they use, directly or through another variable.
+def with_used_variables($named):
+  . as $names
+  | ([$named[] | select(.name | IN($names[])) | .expression | cel_variables[]] + $names | unique)
+  | if length == ($names | unique | length) then . else with_used_variables($named) end;
+def is_expression_key: test("^(expression|messageExpression|valueExpression)$");
+def cel_http: test("\\bhttp\\s*\\.") or (cel_code | test("\\bhttp\\s*\\."));
+def redact_literals: gsub(cel_token; if .comment then "" else "\"REDACTED\"" end);
+# Kyverno's CEL http.Get and http.Post take request headers, which can hold a
+# token. Replace the string literals of each expression that uses http, and of
+# each variable that such an expression uses.
+def redact_http:
+  [.. | objects | to_entries[] | select(.key | is_expression_key) | .value | strings | select(cel_http)] as $http
+  | if $http == [] then . else
+      [.. | objects | select((.name | type) == "string" and (.expression | type) == "string")] as $named
+      | ([$http[] | cel_variables[]] | unique | with_used_variables($named)) as $used
+      | walk(if type == "object" then
+               (if (.name | type) == "string" then .name else null end) as $n
+               | with_entries(if (.key | is_expression_key) and (.value | type) == "string"
+                                 and ((.value | cel_http) or ($n != null and ($n | IN($used[]))))
+                              then .value |= redact_literals else . end)
+             else . end)
+    end;
 # A matches() pattern names a registry only when it starts with a host name
 # and has a "/" (".+:.+" checks a tag, not a registry).
 def host_pattern: sub("^\\^"; "") | gsub("\\\\"; "") | test("^[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+(:[0-9]+)?/");
-# Allowed registry literals in a CEL expression that mentions image and has no
-# negation: the argument of startsWith, a host pattern in matches, and string
+# Allowed registry literals in a CEL expression that mentions image and is not
+# negated: the argument of startsWith, a host pattern in matches, and string
 # lists used with in, exists or all.
 def cel_registries:
   if (test("image"; "i") | not) or cel_negated then [] else
@@ -294,13 +336,18 @@ def cel_registries:
   end;
 # The allowed registries of a ValidatingAdmissionPolicy or a Kyverno
 # ValidatingPolicy: from its expressions, and from the literals of a variable
-# that a non-negated image expression uses.
+# that a non-negated image expression uses. A variable that a negated expression
+# uses gives none, because it can name what is blocked.
 def cel_spec_registries:
-  ([.spec.validations[]?.expression, .spec.variables[]?.expression] | map(strings)) as $exprs
-  | ([$exprs[] | select(test("image"; "i") and (cel_negated | not))]) as $image_exprs
+  [.spec.variables[]? | select((.name | type) == "string" and (.expression | type) == "string")] as $vars
+  | ([.spec.validations[]?.expression | strings]) as $checks
+  | ([($checks + [$vars[].expression])[] | select(cel_negated) | cel_variables[]] | unique
+     | with_used_variables($vars)) as $blocked
+  | ([$vars[] | select(.name | IN($blocked[]) | not)]) as $usable
+  | ($checks + [$usable[].expression]) as $exprs
+  | ([$exprs[] | select(test("image"; "i") and (cel_negated | not)) | cel_variables[]]) as $image_vars
   | ([$exprs[] | cel_registries[]]
-     + [.spec.variables[]? | select(.name as $n | any($image_exprs[]; contains("variables." + $n)))
-        | .expression | strings | lits[]])
+     + [$usable[] | select(.name | IN($image_vars[])) | .expression | lits[]])
     | map(select(registry_like)) | unique;
 # Kyverno pattern operators: "|" is OR and "&" is AND. Each part is one pattern.
 def split_alts: [splits("[|&]")] | map(gsub("^\\s+|\\s+$"; "")) | map(select(length > 0));
@@ -398,7 +445,9 @@ def kyv_image_policy($kind):
     attestors: .spec.attestors,
     attestations: .spec.attestations,
     validation_configurations: .spec.validationConfigurations,
-    validations: cel_validations };
+    variables: .spec.variables,
+    validations: cel_validations,
+    audit_annotations: .spec.auditAnnotations };
 def vap_binding:
   { name: .metadata.name,
     policy_name: .spec.policyName,
@@ -430,21 +479,23 @@ def psa_namespace:
       warn: $l["pod-security.kubernetes.io/warn"],
       warn_version: $l["pod-security.kubernetes.io/warn-version"] };
 def maplist(f): if . == null then null else map(f) end;
+# Every policy record goes through this, so no http literal reaches the evidence.
+def policies(f): maplist(.spec |= redact_http | f);
 def count: if . == null then null else length end;
 def with_registries: if . == null then null else map(select(.allowed_registries | length > 0)) | length end;
 def both($a; $b): if $a == null or $b == null then null else $a + $b end;
 
-($vap_p[0] | maplist(vap_policy)) as $vp
+($vap_p[0] | policies(vap_policy)) as $vp
 | ($vap_b[0] | maplist(vap_binding)) as $vb
-| ($kyv_cp[0] | maplist(kyv_policy("ClusterPolicy"))) as $kcp
-| ($kyv_p[0] | maplist(kyv_policy("Policy"))) as $kp
+| ($kyv_cp[0] | policies(kyv_policy("ClusterPolicy"))) as $kcp
+| ($kyv_p[0] | policies(kyv_policy("Policy"))) as $kp
 | ($kyv_e[0] | maplist({ name: .metadata.name, namespace: .metadata.namespace, exceptions: .spec.exceptions,
                          match: .spec.match, conditions: .spec.conditions, background: .spec.background })) as $ke
-| both($kcel_vp[0] | maplist(kyv_validating_policy("ValidatingPolicy"));
-       $kcel_nvp[0] | maplist(kyv_validating_policy("NamespacedValidatingPolicy"))) as $kvp
-| both($kcel_ivp[0] | maplist(kyv_image_policy("ImageValidatingPolicy"));
-       $kcel_nivp[0] | maplist(kyv_image_policy("NamespacedImageValidatingPolicy"))) as $kivp
-| ($kcel_e[0] | maplist({ name: .metadata.name, namespace: .metadata.namespace, policy_refs: .spec.policyRefs,
+| both($kcel_vp[0] | policies(kyv_validating_policy("ValidatingPolicy"));
+       $kcel_nvp[0] | policies(kyv_validating_policy("NamespacedValidatingPolicy"))) as $kvp
+| both($kcel_ivp[0] | policies(kyv_image_policy("ImageValidatingPolicy"));
+       $kcel_nivp[0] | policies(kyv_image_policy("NamespacedImageValidatingPolicy"))) as $kivp
+| ($kcel_e[0] | policies({ name: .metadata.name, namespace: .metadata.namespace, policy_refs: .spec.policyRefs,
                           match_conditions: .spec.matchConditions, images: .spec.images,
                           expires_at: .spec.expiresAt })) as $kce
 | ($gk_t[0] | maplist({ name: .metadata.name, kind: .spec.crd.spec.names.kind,
@@ -556,6 +607,13 @@ if ! clusters=$(eks_list_clusters); then
     exit 1
 fi
 
+if ! printf '%s' "$clusters" | jq -r '.[]' > "$_WORK/cluster_names.txt"; then
+    eks_record_failure "all" "cluster list" "jq could not process the cluster list"
+    write_output
+    eks_report_failure "Failed to read the list of EKS clusters" ""
+    exit 1
+fi
+
 any_cluster_successful=false
 _C="$_WORK/cluster"
 
@@ -603,7 +661,7 @@ while read -r cluster_name; do
     fi
 
     any_cluster_successful=true
-done < <(echo "$clusters" | jq -r '.[]')
+done < "$_WORK/cluster_names.txt"
 
 # The clusters and reads that worked are kept even when others failed.
 if ! write_output; then

@@ -60,7 +60,8 @@ jq -n \
 # failed call) and joined in the single jq pass below.
 _DISTS_JSON="$(mktemp -t aws_cloudfront_distribution_security_dists.XXXXXX.json)"
 _CONFIGS_JSON="$(mktemp -t aws_cloudfront_distribution_security_configs.XXXXXX.json)"
-trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_DISTS_JSON" "$_CONFIGS_JSON"' EXIT
+_DIST_IDS="$(mktemp -t aws_cloudfront_distribution_security_dist_ids.XXXXXX)"
+trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_DISTS_JSON" "$_CONFIGS_JSON" "$_DIST_IDS"' EXIT
 aws cloudfront list-distributions --region us-east-1 \
     --query 'DistributionList.Items[*]' --output json > "$_DISTS_JSON" 2>/dev/null
 list_exit=$?
@@ -68,6 +69,7 @@ if [ $list_exit -ne 0 ]; then
     echo "aws cloudfront list-distributions failed (exit=$list_exit)" >> "$_FAILURE_LOG"
     log_error "Failed to list CloudFront distributions"
 else
+    jq -r '.[]?.Id' "$_DISTS_JSON" > "$_DIST_IDS"
     while read -r dist_id; do
         [ -z "$dist_id" ] && continue
         config=$(aws cloudfront get-distribution-config --id "$dist_id" --region us-east-1 --output json 2>/dev/null)
@@ -77,7 +79,7 @@ else
             config='null'
         fi
         printf '%s\n' "$config" >> "$_CONFIGS_JSON"
-    done < <(jq -r '.[]?.Id' "$_DISTS_JSON")
+    done < "$_DIST_IDS"
 
     jq --slurpfile dists "$_DISTS_JSON" --slurpfile configs "$_CONFIGS_JSON" '
         .results += [($dists[0] // []) | to_entries[] | .key as $i | .value

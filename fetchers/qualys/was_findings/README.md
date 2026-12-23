@@ -5,6 +5,8 @@ with the Search Findings API and written as one JSON in that API's own
 `ServiceResponse` shape. It feeds a Paramify VULNERABILITY assessment whose file
 intake preset reads `ServiceResponse.data.Finding.*`. Send it with
 `paramify issues upload` ([guide](../../../docs/pipelines_guide.md)).
+If the assessment has a preset for the CSV you download from the Detections
+list, use [`qualys_was_findings_csv`](../was_findings_csv/README.md) instead.
 
 Output: `qualys_was_findings.json`. This is an API-built report: the pages are
 merged into one response, sorted by finding id, with `count` set to the total and

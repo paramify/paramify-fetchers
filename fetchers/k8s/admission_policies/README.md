@@ -29,6 +29,10 @@ The fetcher does not copy Kyverno `generate` or `mutate` rules, because they can
 value. For those rules, the evidence has only the name and type. The fetcher also removes `context` entries from the
 raw `validate` and `verifyImages` rules, because an API call there can have request headers.
 
+A CEL expression can also send headers, with Kyverno's `http.Get` and `http.Post`. In each expression that uses `http`,
+and in each variable that such an expression uses, the fetcher replaces every string literal with `"REDACTED"` and
+removes the comments. The rest of the expression stays.
+
 ```yaml
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
@@ -105,8 +109,9 @@ normalize them to host names. It finds them in these places:
 - Kyverno `validate.cel`, Kyverno ValidatingPolicy and ValidatingAdmissionPolicy CEL expressions that mention
   `image`: the argument of `startsWith`, string lists used with `in`, `exists` or `all`, and the string literals of a
   variable that such an expression uses. A `matches` pattern counts only when it starts with a host name and has a
-  `/`. An expression with a negated call or group (`!…`, but not `!=`) gives no registries, because its literals can
-  name the registries that it blocks.
+  `/`. A negated expression gives no registries, because its literals can name the registries that it blocks. An
+  expression is negated when it has a `!…` (but not `!=` or `!has(…)`), a comparison with false (`== false`,
+  `!= true`), or a size that must be 0 (`.size() == 0`). A variable that a negated expression uses also gives none.
 - Gatekeeper constraint parameters whose key mentions repos, registries or images (for example, `repos` of
   `K8sAllowedRepos`). A constraint whose kind mentions disallow, block or deny gives no allowed registries.
 
