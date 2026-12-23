@@ -104,7 +104,7 @@ python tools/gen_ksi_mapping.py
 
 *Controls:* `ac-2.4`, `cm-2`, `cm-2.2`, `cm-2.3`, `cm-6`, `cm-7.1`, `pl-9`, `pl-10`, `sa-5`, `si-5`, `sr-10`
 
-*6 fetchers:* [`aws_cloudformation_drift`](../fetchers/aws/cloudformation_drift), [`aws_config_monitoring`](../fetchers/aws/config_monitoring), [`azure_change_work_items`](../comparators/azure/change_work_items), [`azure_policy_assignments`](../fetchers/azure/policy_assignments), [`azure_policy_compliance`](../fetchers/azure/policy_compliance), [`wiz_host_configuration_posture`](../fetchers/wiz/host_configuration_posture)
+*7 fetchers:* [`aws_centralized_config_rules`](../fetchers/aws/centralized_config_rules), [`aws_cloudformation_drift`](../fetchers/aws/cloudformation_drift), [`aws_config_monitoring`](../fetchers/aws/config_monitoring), [`azure_change_work_items`](../comparators/azure/change_work_items), [`azure_policy_assignments`](../fetchers/azure/policy_assignments), [`azure_policy_compliance`](../fetchers/azure/policy_compliance), [`wiz_host_configuration_posture`](../fetchers/wiz/host_configuration_posture)
 
 #### `KSI-SVC-ASM` — Automating Secret Management
 
@@ -178,7 +178,7 @@ python tools/gen_ksi_mapping.py
 
 *Controls:* `ca-7`, `cm-2`, `cm-6`, `si-7.7`
 
-*14 fetchers:* [`aws_cloudformation_drift`](../fetchers/aws/cloudformation_drift), [`aws_config_conformance_packs`](../fetchers/aws/config_conformance_packs), [`aws_config_monitoring`](../fetchers/aws/config_monitoring), [`azure_policy_assignments`](../fetchers/azure/policy_assignments), [`azure_policy_compliance`](../fetchers/azure/policy_compliance), [`azure_resource_inventory`](../fetchers/azure/resource_inventory), [`checkov_bicep`](../fetchers/checkov/bicep), [`checkov_kubernetes`](../fetchers/checkov/kubernetes), [`checkov_terraform`](../fetchers/checkov/terraform), [`datadog_infra_agent_checks`](../fetchers/datadog/infra_agent_checks), [`github_code_scanning_alerts`](../fetchers/github/code_scanning_alerts), [`oci_cloud_guard_posture`](../fetchers/oci/cloud_guard_posture), [`wiz_cloud_configuration_posture`](../fetchers/wiz/cloud_configuration_posture), [`wiz_host_configuration_posture`](../fetchers/wiz/host_configuration_posture)
+*15 fetchers:* [`aws_centralized_config_rules`](../fetchers/aws/centralized_config_rules), [`aws_cloudformation_drift`](../fetchers/aws/cloudformation_drift), [`aws_config_conformance_packs`](../fetchers/aws/config_conformance_packs), [`aws_config_monitoring`](../fetchers/aws/config_monitoring), [`azure_policy_assignments`](../fetchers/azure/policy_assignments), [`azure_policy_compliance`](../fetchers/azure/policy_compliance), [`azure_resource_inventory`](../fetchers/azure/resource_inventory), [`checkov_bicep`](../fetchers/checkov/bicep), [`checkov_kubernetes`](../fetchers/checkov/kubernetes), [`checkov_terraform`](../fetchers/checkov/terraform), [`datadog_infra_agent_checks`](../fetchers/datadog/infra_agent_checks), [`github_code_scanning_alerts`](../fetchers/github/code_scanning_alerts), [`oci_cloud_guard_posture`](../fetchers/oci/cloud_guard_posture), [`wiz_cloud_configuration_posture`](../fetchers/wiz/cloud_configuration_posture), [`wiz_host_configuration_posture`](../fetchers/wiz/host_configuration_posture)
 
 #### `KSI-MLA-LET` — Logging Event Types
 
@@ -418,7 +418,7 @@ python tools/gen_ksi_mapping.py
 
 ## By fetcher
 
-386 of 423 fetchers carry a mapping.
+387 of 424 fetchers carry a mapping.
 
 ### alertmanager  (1)
 
@@ -426,7 +426,7 @@ python tools/gen_ksi_mapping.py
 |---|---|
 | [`alertmanager_alert_delivery`](../fetchers/alertmanager/alert_delivery) | `KSI-INR-RIR`, `KSI-MLA-OSM` |
 
-### aws  (109)
+### aws  (110)
 
 | Fetcher | Indicators |
 |---|---|
@@ -441,6 +441,7 @@ python tools/gen_ksi_mapping.py
 | [`aws_backup_validation`](../fetchers/aws/backup_validation) | `KSI-RPL-ABO` |
 | [`aws_backup_vault_encryption`](../fetchers/aws/backup_vault_encryption) | `KSI-RPL-ABO`, `KSI-SVC-SIN` |
 | [`aws_block_storage_encryption_status`](../fetchers/aws/block_storage_encryption_status) | `KSI-SVC-SIN` |
+| [`aws_centralized_config_rules`](../fetchers/aws/centralized_config_rules) | `KSI-MLA-EVC`, `KSI-SVC-ACM` |
 | [`aws_client_vpn_endpoints`](../fetchers/aws/client_vpn_endpoints) | `KSI-CNA-RNT`, `KSI-CNA-ULN`, `KSI-SVC-SIN` |
 | [`aws_client_vpn_tls`](../fetchers/aws/client_vpn_tls) | `KSI-SVC-SIN` |
 | [`aws_cloudformation_drift`](../fetchers/aws/cloudformation_drift) | `KSI-CMT-RMV`, `KSI-MLA-EVC`, `KSI-SVC-ACM` |
