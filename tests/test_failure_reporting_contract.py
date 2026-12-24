@@ -389,7 +389,8 @@ def test_shared_shell_lib_reports_why_it_exits(path):
 def test_the_scan_actually_covered_the_fetcher_tree():
     """A glob that silently matches nothing would make every test above vacuous."""
     assert len(_fetchers("py")) >= 30
-    assert len(_fetchers("sh")) >= 80
+    # Few bash fetchers will be left: the AWS ones are moving to Python.
+    assert _fetchers("sh") and len(_fetchers("sh") + _fetchers("py")) >= 80
     assert len(_shared_shell_libs()) >= 2
 
 
