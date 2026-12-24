@@ -74,9 +74,11 @@ def names() -> list[str]:
 
 
 def _reason(text: str) -> str:
-    """The failed calls of a reason, without what only the CLI says: its exit code
-    and the error text after ` -- `."""
-    return re.sub(r" ?\(?\bexit=\d+\)?", "", text.split(" -- ")[0])
+    """The failed calls of a reason, without what only the CLI says: its exit code,
+    the prefix of its error text and the error text after ` -- `."""
+    text = re.sub(r" ?\(?\bexit=\d+\)?|aws: \[ERROR\]: ", "", text.split(" -- ")[0])
+    # The CLI's error text has line breaks around it, which some fetchers kept as spaces.
+    return re.sub(r"\s+(?=[\s;]|$)", "", text)
 
 
 def _evidence(text: str) -> Any:
