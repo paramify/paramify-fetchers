@@ -1,0 +1,1378 @@
+{
+ "no_detectors": {
+  "exit": 0,
+  "files": {
+   "aws_guard_duty_findings_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "lookback_days": 7,
+     "since_epoch_ms": 1795521600000
+    },
+    "results": {
+     "detectors": [],
+     "findings": [],
+     "summary": {
+      "total": 0,
+      "by_severity": {
+       "low": 0,
+       "medium": 0,
+       "high": 0
+      },
+      "by_type": {},
+      "archived": 0,
+      "active": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "guardduty",
+    "list_detectors",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_guard_duty_findings_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "lookback_days": 7,
+     "since_epoch_ms": 1795521600000
+    },
+    "results": {
+     "detectors": [
+      "d1"
+     ],
+     "findings": [],
+     "summary": {
+      "total": 0,
+      "by_severity": {
+       "low": 0,
+       "medium": 0,
+       "high": 0
+      },
+      "by_type": {},
+      "archived": 0,
+      "active": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "guardduty",
+    "list_detectors",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "guardduty",
+    "list_findings",
+    "us-gov-west-1",
+    {
+     "DetectorId": "d1",
+     "FindingCriteria": {
+      "Criterion": {
+       "updatedAt": {
+        "Gte": 1795521600000
+       }
+      }
+     },
+     "MaxResults": 50
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_guard_duty_findings_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "lookback_days": 7,
+     "since_epoch_ms": 1795521600000
+    },
+    "results": {
+     "detectors": [
+      "d2",
+      "d1"
+     ],
+     "findings": [
+      {
+       "Id": "f1",
+       "AccountId": "111122223333",
+       "Arn": "arn:aws:guardduty:us-gov-west-1:111122223333:finding/f1",
+       "CreatedAt": "2026-11-28T00:00:00.000Z",
+       "UpdatedAt": "2026-11-29T00:00:00.000Z",
+       "Region": "us-gov-west-1",
+       "Resource": {
+        "ResourceType": "Instance"
+       },
+       "SchemaVersion": "2.0",
+       "Severity": 7,
+       "Type": "Recon:EC2/PortProbe",
+       "Title": "é",
+       "Service": {
+        "Archived": false
+       }
+      },
+      {
+       "Id": "f2",
+       "AccountId": "111122223333",
+       "Arn": "arn:aws:guardduty:us-gov-west-1:111122223333:finding/f2",
+       "CreatedAt": "2026-11-28T00:00:00.000Z",
+       "UpdatedAt": "2026-11-29T00:00:00.000Z",
+       "Region": "us-gov-west-1",
+       "Resource": {
+        "ResourceType": "Instance"
+       },
+       "SchemaVersion": "2.0",
+       "Severity": 6.9,
+       "Type": "Trojan:EC2/A",
+       "Title": "é",
+       "Service": {
+        "Archived": true
+       }
+      },
+      {
+       "Id": "f3",
+       "AccountId": "111122223333",
+       "Arn": "arn:aws:guardduty:us-gov-west-1:111122223333:finding/f3",
+       "CreatedAt": "2026-11-28T00:00:00.000Z",
+       "UpdatedAt": "2026-11-29T00:00:00.000Z",
+       "Region": "us-gov-west-1",
+       "Resource": {
+        "ResourceType": "Instance"
+       },
+       "SchemaVersion": "2.0",
+       "Severity": 3.9,
+       "Type": "Recon:EC2/PortProbe",
+       "Title": "é"
+      },
+      {
+       "Id": "f4",
+       "AccountId": "111122223333",
+       "Arn": "arn:aws:guardduty:us-gov-west-1:111122223333:finding/f4",
+       "CreatedAt": "2026-11-28T00:00:00.000Z",
+       "UpdatedAt": "2026-11-29T00:00:00.000Z",
+       "Region": "us-gov-west-1",
+       "Resource": {
+        "ResourceType": "Instance"
+       },
+       "SchemaVersion": "2.0",
+       "Severity": 4,
+       "Type": "Backdoor:EC2/B",
+       "Title": "é",
+       "Service": {
+        "Count": 2
+       }
+      },
+      {
+       "Id": "f5",
+       "AccountId": "111122223333",
+       "Arn": "arn:aws:guardduty:us-gov-west-1:111122223333:finding/f5",
+       "CreatedAt": "2026-11-28T00:00:00.000Z",
+       "UpdatedAt": "2026-11-29T00:00:00.000Z",
+       "Region": "us-gov-west-1",
+       "Resource": {
+        "ResourceType": "Instance"
+       },
+       "SchemaVersion": "2.0",
+       "Severity": 8.9,
+       "Type": "Recon:EC2/PortProbe",
+       "Title": "é",
+       "Service": {
+        "Archived": true
+       }
+      }
+     ],
+     "summary": {
+      "total": 5,
+      "by_severity": {
+       "low": 1,
+       "medium": 2,
+       "high": 2
+      },
+      "by_type": {
+       "Backdoor:EC2/B": 1,
+       "Recon:EC2/PortProbe": 3,
+       "Trojan:EC2/A": 1
+      },
+      "archived": 2,
+      "active": 3
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "guardduty",
+    "get_findings",
+    "us-gov-west-1",
+    {
+     "DetectorId": "d1",
+     "FindingIds": [
+      "f4",
+      "f5"
+     ]
+    }
+   ],
+   [
+    "guardduty",
+    "get_findings",
+    "us-gov-west-1",
+    {
+     "DetectorId": "d2",
+     "FindingIds": [
+      "f1",
+      "f2",
+      "f3"
+     ]
+    }
+   ],
+   [
+    "guardduty",
+    "list_detectors",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "guardduty",
+    "list_findings",
+    "us-gov-west-1",
+    {
+     "DetectorId": "d1",
+     "FindingCriteria": {
+      "Criterion": {
+       "updatedAt": {
+        "Gte": 1795521600000
+       }
+      }
+     },
+     "MaxResults": 50
+    }
+   ],
+   [
+    "guardduty",
+    "list_findings",
+    "us-gov-west-1",
+    {
+     "DetectorId": "d2",
+     "FindingCriteria": {
+      "Criterion": {
+       "updatedAt": {
+        "Gte": 1795521600000
+       }
+      }
+     },
+     "MaxResults": 50
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "chunks_of_50": {
+  "exit": 1,
+  "files": {
+   "aws_guard_duty_findings_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "lookback_days": 7,
+     "since_epoch_ms": 1795521600000
+    },
+    "results": {
+     "detectors": [
+      "d1"
+     ],
+     "findings": [
+      {
+       "Id": "a",
+       "AccountId": "111122223333",
+       "Arn": "arn:aws:guardduty:us-gov-west-1:111122223333:finding/a",
+       "CreatedAt": "2026-11-28T00:00:00.000Z",
+       "UpdatedAt": "2026-11-29T00:00:00.000Z",
+       "Region": "us-gov-west-1",
+       "Resource": {
+        "ResourceType": "Instance"
+       },
+       "SchemaVersion": "2.0",
+       "Severity": 1,
+       "Type": "Recon:EC2/PortProbe",
+       "Title": "é"
+      },
+      {
+       "Id": "c",
+       "AccountId": "111122223333",
+       "Arn": "arn:aws:guardduty:us-gov-west-1:111122223333:finding/c",
+       "CreatedAt": "2026-11-28T00:00:00.000Z",
+       "UpdatedAt": "2026-11-29T00:00:00.000Z",
+       "Region": "us-gov-west-1",
+       "Resource": {
+        "ResourceType": "Instance"
+       },
+       "SchemaVersion": "2.0",
+       "Severity": 5,
+       "Type": "Recon:EC2/PortProbe",
+       "Title": "é"
+      }
+     ],
+     "summary": {
+      "total": 2,
+      "by_severity": {
+       "low": 1,
+       "medium": 1,
+       "high": 0
+      },
+      "by_type": {
+       "Recon:EC2/PortProbe": 2
+      },
+      "archived": 0,
+      "active": 2
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: aws guardduty get-findings (d1 offset 50) failed"
+  },
+  "requests": [
+   [
+    "guardduty",
+    "get_findings",
+    "us-gov-west-1",
+    {
+     "DetectorId": "d1",
+     "FindingIds": [
+      "f000",
+      "f001",
+      "f002",
+      "f003",
+      "f004",
+      "f005",
+      "f006",
+      "f007",
+      "f008",
+      "f009",
+      "f010",
+      "f011",
+      "f012",
+      "f013",
+      "f014",
+      "f015",
+      "f016",
+      "f017",
+      "f018",
+      "f019",
+      "f020",
+      "f021",
+      "f022",
+      "f023",
+      "f024",
+      "f025",
+      "f026",
+      "f027",
+      "f028",
+      "f029",
+      "f030",
+      "f031",
+      "f032",
+      "f033",
+      "f034",
+      "f035",
+      "f036",
+      "f037",
+      "f038",
+      "f039",
+      "f040",
+      "f041",
+      "f042",
+      "f043",
+      "f044",
+      "f045",
+      "f046",
+      "f047",
+      "f048",
+      "f049"
+     ]
+    }
+   ],
+   [
+    "guardduty",
+    "get_findings",
+    "us-gov-west-1",
+    {
+     "DetectorId": "d1",
+     "FindingIds": [
+      "f050",
+      "f051",
+      "f052",
+      "f053",
+      "f054",
+      "f055",
+      "f056",
+      "f057",
+      "f058",
+      "f059",
+      "f060",
+      "f061",
+      "f062",
+      "f063",
+      "f064",
+      "f065",
+      "f066",
+      "f067",
+      "f068",
+      "f069",
+      "f070",
+      "f071",
+      "f072",
+      "f073",
+      "f074",
+      "f075",
+      "f076",
+      "f077",
+      "f078",
+      "f079",
+      "f080",
+      "f081",
+      "f082",
+      "f083",
+      "f084",
+      "f085",
+      "f086",
+      "f087",
+      "f088",
+      "f089",
+      "f090",
+      "f091",
+      "f092",
+      "f093",
+      "f094",
+      "f095",
+      "f096",
+      "f097",
+      "f098",
+      "f099"
+     ]
+    }
+   ],
+   [
+    "guardduty",
+    "get_findings",
+    "us-gov-west-1",
+    {
+     "DetectorId": "d1",
+     "FindingIds": [
+      "f100"
+     ]
+    }
+   ],
+   [
+    "guardduty",
+    "list_detectors",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "guardduty",
+    "list_findings",
+    "us-gov-west-1",
+    {
+     "DetectorId": "d1",
+     "FindingCriteria": {
+      "Criterion": {
+       "updatedAt": {
+        "Gte": 1795521600000
+       }
+      }
+     },
+     "MaxResults": 50
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "page_limit": {
+  "exit": 0,
+  "files": {
+   "aws_guard_duty_findings_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "lookback_days": 7,
+     "since_epoch_ms": 1795521600000
+    },
+    "results": {
+     "detectors": [
+      "d1"
+     ],
+     "findings": [],
+     "summary": {
+      "total": 0,
+      "by_severity": {
+       "low": 0,
+       "medium": 0,
+       "high": 0
+      },
+      "by_type": {},
+      "archived": 0,
+      "active": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "guardduty",
+    "get_findings",
+    "us-gov-west-1",
+    {
+     "DetectorId": "d1",
+     "FindingIds": [
+      "f0",
+      "f1",
+      "f2",
+      "f3",
+      "f4",
+      "f5",
+      "f6",
+      "f7",
+      "f8",
+      "f9",
+      "f10",
+      "f11",
+      "f12",
+      "f13",
+      "f14",
+      "f15",
+      "f16",
+      "f17",
+      "f18",
+      "f19",
+      "f20",
+      "f21",
+      "f22",
+      "f23",
+      "f24",
+      "f25",
+      "f26",
+      "f27",
+      "f28",
+      "f29",
+      "f30",
+      "f31",
+      "f32",
+      "f33",
+      "f34",
+      "f35",
+      "f36",
+      "f37",
+      "f38",
+      "f39",
+      "f40",
+      "f41",
+      "f42",
+      "f43",
+      "f44",
+      "f45",
+      "f46",
+      "f47",
+      "f48"
+     ]
+    }
+   ],
+   [
+    "guardduty",
+    "list_detectors",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "guardduty",
+    "list_findings",
+    "us-gov-west-1",
+    {
+     "DetectorId": "d1",
+     "FindingCriteria": {
+      "Criterion": {
+       "updatedAt": {
+        "Gte": 1795521600000
+       }
+      }
+     },
+     "MaxResults": 50
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "one_day": {
+  "exit": 0,
+  "files": {
+   "aws_guard_duty_findings_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "lookback_days": 1,
+     "since_epoch_ms": 1796040000000
+    },
+    "results": {
+     "detectors": [
+      "d1"
+     ],
+     "findings": [],
+     "summary": {
+      "total": 0,
+      "by_severity": {
+       "low": 0,
+       "medium": 0,
+       "high": 0
+      },
+      "by_type": {},
+      "archived": 0,
+      "active": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "guardduty",
+    "list_detectors",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "guardduty",
+    "list_findings",
+    "us-gov-west-1",
+    {
+     "DetectorId": "d1",
+     "FindingCriteria": {
+      "Criterion": {
+       "updatedAt": {
+        "Gte": 1796040000000
+       }
+      }
+     },
+     "MaxResults": 50
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "zero_days": {
+  "exit": 0,
+  "files": {
+   "aws_guard_duty_findings_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "lookback_days": 0,
+     "since_epoch_ms": 1796126400000
+    },
+    "results": {
+     "detectors": [
+      "d1"
+     ],
+     "findings": [],
+     "summary": {
+      "total": 0,
+      "by_severity": {
+       "low": 0,
+       "medium": 0,
+       "high": 0
+      },
+      "by_type": {},
+      "archived": 0,
+      "active": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "guardduty",
+    "list_detectors",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "guardduty",
+    "list_findings",
+    "us-gov-west-1",
+    {
+     "DetectorId": "d1",
+     "FindingCriteria": {
+      "Criterion": {
+       "updatedAt": {
+        "Gte": 1796126400000
+       }
+      }
+     },
+     "MaxResults": 50
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "days_not_a_number": {
+  "exit": 0,
+  "files": {
+   "aws_guard_duty_findings_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "lookback_days": 7,
+     "since_epoch_ms": 1795521600000
+    },
+    "results": {
+     "detectors": [
+      "d1"
+     ],
+     "findings": [],
+     "summary": {
+      "total": 0,
+      "by_severity": {
+       "low": 0,
+       "medium": 0,
+       "high": 0
+      },
+      "by_type": {},
+      "archived": 0,
+      "active": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "guardduty",
+    "list_detectors",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "guardduty",
+    "list_findings",
+    "us-gov-west-1",
+    {
+     "DetectorId": "d1",
+     "FindingCriteria": {
+      "Criterion": {
+       "updatedAt": {
+        "Gte": 1795521600000
+       }
+      }
+     },
+     "MaxResults": 50
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "days_empty": {
+  "exit": 0,
+  "files": {
+   "aws_guard_duty_findings_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "lookback_days": 7,
+     "since_epoch_ms": 1795521600000
+    },
+    "results": {
+     "detectors": [
+      "d1"
+     ],
+     "findings": [],
+     "summary": {
+      "total": 0,
+      "by_severity": {
+       "low": 0,
+       "medium": 0,
+       "high": 0
+      },
+      "by_type": {},
+      "archived": 0,
+      "active": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "guardduty",
+    "list_detectors",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "guardduty",
+    "list_findings",
+    "us-gov-west-1",
+    {
+     "DetectorId": "d1",
+     "FindingCriteria": {
+      "Criterion": {
+       "updatedAt": {
+        "Gte": 1795521600000
+       }
+      }
+     },
+     "MaxResults": 50
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "days_with_a_zero": {
+  "exit": 0,
+  "files": {
+   "aws_guard_duty_findings_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "lookback_days": 10,
+     "since_epoch_ms": 1795435200000
+    },
+    "results": {
+     "detectors": [
+      "d1"
+     ],
+     "findings": [],
+     "summary": {
+      "total": 0,
+      "by_severity": {
+       "low": 0,
+       "medium": 0,
+       "high": 0
+      },
+      "by_type": {},
+      "archived": 0,
+      "active": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "guardduty",
+    "list_detectors",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "guardduty",
+    "list_findings",
+    "us-gov-west-1",
+    {
+     "DetectorId": "d1",
+     "FindingCriteria": {
+      "Criterion": {
+       "updatedAt": {
+        "Gte": 1795435200000
+       }
+      }
+     },
+     "MaxResults": 50
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "not_subscribed": {
+  "exit": 0,
+  "files": {
+   "aws_guard_duty_findings_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "lookback_days": 7,
+     "since_epoch_ms": 1795521600000
+    },
+    "results": {
+     "detectors": [],
+     "findings": [],
+     "summary": {
+      "total": 0,
+      "by_severity": {
+       "low": 0,
+       "medium": 0,
+       "high": 0
+      },
+      "by_type": {},
+      "archived": 0,
+      "active": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "guardduty",
+    "list_detectors",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "detectors_denied": {
+  "exit": 1,
+  "files": {
+   "aws_guard_duty_findings_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "lookback_days": 7,
+     "since_epoch_ms": 1795521600000
+    },
+    "results": {
+     "detectors": [],
+     "findings": [],
+     "summary": {
+      "total": 0,
+      "by_severity": {
+       "low": 0,
+       "medium": 0,
+       "high": 0
+      },
+      "by_type": {},
+      "archived": 0,
+      "active": 0
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws guardduty list-detectors failed: An error occurred (AccessDenied) when calling the ListDetectors operation: User is not authorized to perform this action"
+  },
+  "requests": [
+   [
+    "guardduty",
+    "list_detectors",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_guard_duty_findings_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "lookback_days": 7,
+     "since_epoch_ms": 1795521600000
+    },
+    "results": {
+     "detectors": [
+      "d1",
+      "d2"
+     ],
+     "findings": [
+      {
+       "Id": "f",
+       "AccountId": "111122223333",
+       "Arn": "arn:aws:guardduty:us-gov-west-1:111122223333:finding/f",
+       "CreatedAt": "2026-11-28T00:00:00.000Z",
+       "UpdatedAt": "2026-11-29T00:00:00.000Z",
+       "Region": "us-gov-west-1",
+       "Resource": {
+        "ResourceType": "Instance"
+       },
+       "SchemaVersion": "2.0",
+       "Severity": 2,
+       "Type": "Recon:EC2/PortProbe",
+       "Title": "é"
+      },
+      {
+       "Id": "f",
+       "AccountId": "111122223333",
+       "Arn": "arn:aws:guardduty:us-gov-west-1:111122223333:finding/f",
+       "CreatedAt": "2026-11-28T00:00:00.000Z",
+       "UpdatedAt": "2026-11-29T00:00:00.000Z",
+       "Region": "us-gov-west-1",
+       "Resource": {
+        "ResourceType": "Instance"
+       },
+       "SchemaVersion": "2.0",
+       "Severity": 2,
+       "Type": "Recon:EC2/PortProbe",
+       "Title": "é"
+      }
+     ],
+     "summary": {
+      "total": 2,
+      "by_severity": {
+       "low": 2,
+       "medium": 0,
+       "high": 0
+      },
+      "by_type": {
+       "Recon:EC2/PortProbe": 2
+      },
+      "archived": 0,
+      "active": 2
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws guardduty list-findings (d1 page 2) failed"
+  },
+  "requests": [
+   [
+    "guardduty",
+    "get_findings",
+    "us-gov-west-1",
+    {
+     "DetectorId": "d1",
+     "FindingIds": [
+      "f1"
+     ]
+    }
+   ],
+   [
+    "guardduty",
+    "get_findings",
+    "us-gov-west-1",
+    {
+     "DetectorId": "d2",
+     "FindingIds": [
+      "f2"
+     ]
+    }
+   ],
+   [
+    "guardduty",
+    "list_detectors",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "guardduty",
+    "list_findings",
+    "us-gov-west-1",
+    {
+     "DetectorId": "d1",
+     "FindingCriteria": {
+      "Criterion": {
+       "updatedAt": {
+        "Gte": 1795521600000
+       }
+      }
+     },
+     "MaxResults": 50
+    }
+   ],
+   [
+    "guardduty",
+    "list_findings",
+    "us-gov-west-1",
+    {
+     "DetectorId": "d2",
+     "FindingCriteria": {
+      "Criterion": {
+       "updatedAt": {
+        "Gte": 1795521600000
+       }
+      }
+     },
+     "MaxResults": 50
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "findings_denied": {
+  "exit": 1,
+  "files": {
+   "aws_guard_duty_findings_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "lookback_days": 7,
+     "since_epoch_ms": 1795521600000
+    },
+    "results": {
+     "detectors": [
+      "d1"
+     ],
+     "findings": [],
+     "summary": {
+      "total": 0,
+      "by_severity": {
+       "low": 0,
+       "medium": 0,
+       "high": 0
+      },
+      "by_type": {},
+      "archived": 0,
+      "active": 0
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws guardduty list-findings (d1 page 1) failed"
+  },
+  "requests": [
+   [
+    "guardduty",
+    "list_detectors",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "guardduty",
+    "list_findings",
+    "us-gov-west-1",
+    {
+     "DetectorId": "d1",
+     "FindingCriteria": {
+      "Criterion": {
+       "updatedAt": {
+        "Gte": 1795521600000
+       }
+      }
+     },
+     "MaxResults": 50
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "details_denied": {
+  "exit": 1,
+  "files": {
+   "aws_guard_duty_findings_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "lookback_days": 7,
+     "since_epoch_ms": 1795521600000
+    },
+    "results": {
+     "detectors": [
+      "d1"
+     ],
+     "findings": [],
+     "summary": {
+      "total": 0,
+      "by_severity": {
+       "low": 0,
+       "medium": 0,
+       "high": 0
+      },
+      "by_type": {},
+      "archived": 0,
+      "active": 0
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws guardduty get-findings (d1 offset 0) failed"
+  },
+  "requests": [
+   [
+    "guardduty",
+    "get_findings",
+    "us-gov-west-1",
+    {
+     "DetectorId": "d1",
+     "FindingIds": [
+      "f1"
+     ]
+    }
+   ],
+   [
+    "guardduty",
+    "list_detectors",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "guardduty",
+    "list_findings",
+    "us-gov-west-1",
+    {
+     "DetectorId": "d1",
+     "FindingCriteria": {
+      "Criterion": {
+       "updatedAt": {
+        "Gte": 1795521600000
+       }
+      }
+     },
+     "MaxResults": 50
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}
