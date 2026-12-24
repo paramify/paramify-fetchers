@@ -1,0 +1,3082 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_cloudtrail_configuration_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "results": {
+     "trails": [],
+     "trail_details": {},
+     "trail_status": {},
+     "summary": {
+      "trail_count": 0,
+      "enabled_trails": 0,
+      "multi_region_trails": 0,
+      "health_status": "REQUIRES_ATTENTION",
+      "issues": [
+       "no_trails_configured"
+      ],
+      "trails": {}
+     },
+     "trail_event_selectors": []
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "cloudtrail",
+    "list_trails",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "answer_without_trails": {
+  "exit": 0,
+  "files": {
+   "aws_cloudtrail_configuration_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "results": {
+     "trails": [],
+     "trail_details": {},
+     "trail_status": {},
+     "summary": {
+      "trail_count": 0,
+      "enabled_trails": 0,
+      "multi_region_trails": 0,
+      "health_status": "REQUIRES_ATTENTION",
+      "issues": [
+       "no_trails_configured"
+      ],
+      "trails": {}
+     },
+     "trail_event_selectors": []
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "cloudtrail",
+    "list_trails",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_cloudtrail_configuration_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "results": {
+     "trails": [
+      [
+       "b",
+       "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/b"
+      ],
+      [
+       "a",
+       "arn:aws-us-gov:cloudtrail:us-gov-east-1:111122223333:trail/a"
+      ],
+      [
+       "c",
+       "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/c"
+      ]
+     ],
+     "trail_details": {
+      "b": {
+       "Name": "b",
+       "TrailARN": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/b",
+       "HomeRegion": "us-gov-west-1",
+       "S3BucketName": "logs-é",
+       "IncludeGlobalServiceEvents": true,
+       "IsMultiRegionTrail": true,
+       "LogFileValidationEnabled": true,
+       "CloudWatchLogsLogGroupArn": "arn:logs",
+       "KmsKeyId": "arn:kms",
+       "IsOrganizationTrail": true,
+       "HasCustomEventSelectors": true
+      },
+      "a": {
+       "Name": "a",
+       "TrailARN": "arn:aws-us-gov:cloudtrail:us-gov-east-1:111122223333:trail/a",
+       "HomeRegion": "us-gov-east-1",
+       "S3BucketName": "",
+       "IncludeGlobalServiceEvents": false,
+       "IsMultiRegionTrail": false,
+       "LogFileValidationEnabled": false,
+       "CloudWatchLogsLogGroupArn": "",
+       "KmsKeyId": "",
+       "IsOrganizationTrail": false
+      },
+      "c": {
+       "Name": "c",
+       "TrailARN": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/c",
+       "HomeRegion": "us-gov-west-1"
+      }
+     },
+     "trail_status": {
+      "b": {
+       "IsLogging": true,
+       "LatestDeliveryTime": "2026-11-30T00:00:00.123000+00:00",
+       "StartLoggingTime": "2026-01-01T00:00:00+00:00"
+      },
+      "a": {
+       "IsLogging": false
+      },
+      "c": {
+       "LatestDeliveryError": "AccessDenied"
+      }
+     },
+     "summary": {
+      "trail_count": 3,
+      "enabled_trails": 1,
+      "multi_region_trails": 1,
+      "health_status": "HEALTHY",
+      "issues": [],
+      "trails": {
+       "b": {
+        "trail_name": "b",
+        "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/b",
+        "is_logging": true,
+        "is_multi_region": true,
+        "s3_bucket": "logs-é",
+        "include_global_service_events": true,
+        "has_cloudwatch_logs": true,
+        "cloudwatch_logs_arn": "arn:logs",
+        "kms_key_id": "arn:kms",
+        "is_organization_trail": true,
+        "log_file_validation_enabled": true,
+        "read_write_type": "All"
+       },
+       "a": {
+        "trail_name": "a",
+        "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-east-1:111122223333:trail/a",
+        "is_logging": false,
+        "is_multi_region": false,
+        "s3_bucket": "",
+        "include_global_service_events": false,
+        "has_cloudwatch_logs": false,
+        "cloudwatch_logs_arn": "",
+        "kms_key_id": "",
+        "is_organization_trail": false,
+        "log_file_validation_enabled": false,
+        "read_write_type": "All"
+       },
+       "c": {
+        "trail_name": "c",
+        "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/c",
+        "is_logging": false,
+        "is_multi_region": false,
+        "s3_bucket": "N/A",
+        "include_global_service_events": false,
+        "has_cloudwatch_logs": false,
+        "cloudwatch_logs_arn": "N/A",
+        "kms_key_id": "N/A",
+        "is_organization_trail": false,
+        "log_file_validation_enabled": false,
+        "read_write_type": "All"
+       }
+      }
+     },
+     "trail_event_selectors": [
+      {
+       "trail_name": "b",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/b",
+       "event_selectors": [
+        {
+         "ReadWriteType": "All",
+         "IncludeManagementEvents": true,
+         "DataResources": [],
+         "ExcludeManagementEventSources": []
+        }
+       ],
+       "advanced_event_selectors": [],
+       "management_read_write_type": "All",
+       "excluded_management_event_sources": [],
+       "data_event_resource_types": []
+      },
+      {
+       "trail_name": "a",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-east-1:111122223333:trail/a",
+       "event_selectors": [
+        {
+         "ReadWriteType": "All",
+         "IncludeManagementEvents": true,
+         "DataResources": [],
+         "ExcludeManagementEventSources": []
+        }
+       ],
+       "advanced_event_selectors": [],
+       "management_read_write_type": "All",
+       "excluded_management_event_sources": [],
+       "data_event_resource_types": []
+      },
+      {
+       "trail_name": "c",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/c",
+       "event_selectors": [
+        {
+         "ReadWriteType": "All",
+         "IncludeManagementEvents": true,
+         "DataResources": [],
+         "ExcludeManagementEventSources": []
+        }
+       ],
+       "advanced_event_selectors": [],
+       "management_read_write_type": "All",
+       "excluded_management_event_sources": [],
+       "data_event_resource_types": []
+      }
+     ]
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "cloudtrail",
+    "get_event_selectors",
+    "us-gov-west-1",
+    {
+     "TrailName": "arn:aws-us-gov:cloudtrail:us-gov-east-1:111122223333:trail/a"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_event_selectors",
+    "us-gov-west-1",
+    {
+     "TrailName": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/b"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_event_selectors",
+    "us-gov-west-1",
+    {
+     "TrailName": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/c"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-east-1:111122223333:trail/a"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/b"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/c"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail_status",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-east-1:111122223333:trail/a"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail_status",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/b"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail_status",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/c"
+    }
+   ],
+   [
+    "cloudtrail",
+    "list_trails",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "same_name_in_two_regions": {
+  "exit": 0,
+  "files": {
+   "aws_cloudtrail_configuration_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "results": {
+     "trails": [
+      [
+       "main",
+       "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main"
+      ],
+      [
+       "z",
+       "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/z"
+      ],
+      [
+       "main",
+       "arn:aws-us-gov:cloudtrail:us-gov-east-1:111122223333:trail/main"
+      ]
+     ],
+     "trail_details": {
+      "main": {
+       "Name": "main",
+       "TrailARN": "arn:aws-us-gov:cloudtrail:us-gov-east-1:111122223333:trail/main",
+       "HomeRegion": "us-gov-east-1",
+       "S3BucketName": "logs-é",
+       "IncludeGlobalServiceEvents": true,
+       "IsMultiRegionTrail": true,
+       "LogFileValidationEnabled": true,
+       "CloudWatchLogsLogGroupArn": "arn:logs",
+       "KmsKeyId": "arn:kms",
+       "IsOrganizationTrail": true,
+       "HasCustomEventSelectors": true
+      },
+      "z": {
+       "Name": "main",
+       "TrailARN": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main",
+       "HomeRegion": "us-gov-west-1",
+       "S3BucketName": "",
+       "IncludeGlobalServiceEvents": false,
+       "IsMultiRegionTrail": false,
+       "LogFileValidationEnabled": false,
+       "CloudWatchLogsLogGroupArn": "",
+       "KmsKeyId": "",
+       "IsOrganizationTrail": false
+      }
+     },
+     "trail_status": {
+      "main": {
+       "IsLogging": true
+      },
+      "z": {
+       "IsLogging": true
+      }
+     },
+     "summary": {
+      "trail_count": 3,
+      "enabled_trails": 2,
+      "multi_region_trails": 1,
+      "health_status": "HEALTHY",
+      "issues": [],
+      "trails": {
+       "main": {
+        "trail_name": "main",
+        "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-east-1:111122223333:trail/main",
+        "is_logging": true,
+        "is_multi_region": true,
+        "s3_bucket": "logs-é",
+        "include_global_service_events": true,
+        "has_cloudwatch_logs": true,
+        "cloudwatch_logs_arn": "arn:logs",
+        "kms_key_id": "arn:kms",
+        "is_organization_trail": true,
+        "log_file_validation_enabled": true,
+        "read_write_type": "All"
+       },
+       "z": {
+        "trail_name": "z",
+        "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/z",
+        "is_logging": true,
+        "is_multi_region": false,
+        "s3_bucket": "",
+        "include_global_service_events": false,
+        "has_cloudwatch_logs": false,
+        "cloudwatch_logs_arn": "",
+        "kms_key_id": "",
+        "is_organization_trail": false,
+        "log_file_validation_enabled": false,
+        "read_write_type": "All"
+       }
+      }
+     },
+     "trail_event_selectors": [
+      {
+       "trail_name": "main",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main",
+       "event_selectors": [
+        {
+         "ReadWriteType": "All",
+         "IncludeManagementEvents": true,
+         "DataResources": [],
+         "ExcludeManagementEventSources": []
+        }
+       ],
+       "advanced_event_selectors": [],
+       "management_read_write_type": "All",
+       "excluded_management_event_sources": [],
+       "data_event_resource_types": []
+      },
+      {
+       "trail_name": "z",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/z",
+       "event_selectors": [
+        {
+         "ReadWriteType": "All",
+         "IncludeManagementEvents": true,
+         "DataResources": [],
+         "ExcludeManagementEventSources": []
+        }
+       ],
+       "advanced_event_selectors": [],
+       "management_read_write_type": "All",
+       "excluded_management_event_sources": [],
+       "data_event_resource_types": []
+      },
+      {
+       "trail_name": "main",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-east-1:111122223333:trail/main",
+       "event_selectors": [
+        {
+         "ReadWriteType": "All",
+         "IncludeManagementEvents": true,
+         "DataResources": [],
+         "ExcludeManagementEventSources": []
+        }
+       ],
+       "advanced_event_selectors": [],
+       "management_read_write_type": "All",
+       "excluded_management_event_sources": [],
+       "data_event_resource_types": []
+      }
+     ]
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "cloudtrail",
+    "get_event_selectors",
+    "us-gov-west-1",
+    {
+     "TrailName": "arn:aws-us-gov:cloudtrail:us-gov-east-1:111122223333:trail/main"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_event_selectors",
+    "us-gov-west-1",
+    {
+     "TrailName": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_event_selectors",
+    "us-gov-west-1",
+    {
+     "TrailName": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/z"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-east-1:111122223333:trail/main"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/z"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail_status",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-east-1:111122223333:trail/main"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail_status",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail_status",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/z"
+    }
+   ],
+   [
+    "cloudtrail",
+    "list_trails",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "none_logging": {
+  "exit": 0,
+  "files": {
+   "aws_cloudtrail_configuration_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "results": {
+     "trails": [
+      [
+       "b",
+       "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/b"
+      ],
+      [
+       "a",
+       "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/a"
+      ]
+     ],
+     "trail_details": {
+      "b": {
+       "Name": "a",
+       "TrailARN": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/a",
+       "HomeRegion": "us-gov-west-1",
+       "S3BucketName": "logs-é",
+       "IncludeGlobalServiceEvents": true,
+       "IsMultiRegionTrail": true,
+       "LogFileValidationEnabled": true,
+       "CloudWatchLogsLogGroupArn": "arn:logs",
+       "KmsKeyId": "arn:kms",
+       "IsOrganizationTrail": true,
+       "HasCustomEventSelectors": true
+      },
+      "a": {
+       "Name": "a",
+       "TrailARN": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/a",
+       "HomeRegion": "us-gov-west-1",
+       "S3BucketName": "logs-é",
+       "IncludeGlobalServiceEvents": true,
+       "IsMultiRegionTrail": true,
+       "LogFileValidationEnabled": true,
+       "CloudWatchLogsLogGroupArn": "arn:logs",
+       "KmsKeyId": "arn:kms",
+       "IsOrganizationTrail": true,
+       "HasCustomEventSelectors": true
+      }
+     },
+     "trail_status": {
+      "b": {
+       "IsLogging": false
+      },
+      "a": {
+       "IsLogging": false
+      }
+     },
+     "summary": {
+      "trail_count": 2,
+      "enabled_trails": 0,
+      "multi_region_trails": 2,
+      "health_status": "REQUIRES_ATTENTION",
+      "issues": [
+       "no_trails_logging"
+      ],
+      "trails": {
+       "b": {
+        "trail_name": "b",
+        "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/b",
+        "is_logging": false,
+        "is_multi_region": true,
+        "s3_bucket": "logs-é",
+        "include_global_service_events": true,
+        "has_cloudwatch_logs": true,
+        "cloudwatch_logs_arn": "arn:logs",
+        "kms_key_id": "arn:kms",
+        "is_organization_trail": true,
+        "log_file_validation_enabled": true,
+        "read_write_type": "All"
+       },
+       "a": {
+        "trail_name": "a",
+        "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/a",
+        "is_logging": false,
+        "is_multi_region": true,
+        "s3_bucket": "logs-é",
+        "include_global_service_events": true,
+        "has_cloudwatch_logs": true,
+        "cloudwatch_logs_arn": "arn:logs",
+        "kms_key_id": "arn:kms",
+        "is_organization_trail": true,
+        "log_file_validation_enabled": true,
+        "read_write_type": "All"
+       }
+      }
+     },
+     "trail_event_selectors": [
+      {
+       "trail_name": "b",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/b",
+       "event_selectors": [
+        {
+         "ReadWriteType": "All",
+         "IncludeManagementEvents": true,
+         "DataResources": [],
+         "ExcludeManagementEventSources": []
+        }
+       ],
+       "advanced_event_selectors": [],
+       "management_read_write_type": "All",
+       "excluded_management_event_sources": [],
+       "data_event_resource_types": []
+      },
+      {
+       "trail_name": "a",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/a",
+       "event_selectors": [
+        {
+         "ReadWriteType": "All",
+         "IncludeManagementEvents": true,
+         "DataResources": [],
+         "ExcludeManagementEventSources": []
+        }
+       ],
+       "advanced_event_selectors": [],
+       "management_read_write_type": "All",
+       "excluded_management_event_sources": [],
+       "data_event_resource_types": []
+      }
+     ]
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "cloudtrail",
+    "get_event_selectors",
+    "us-gov-west-1",
+    {
+     "TrailName": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/a"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_event_selectors",
+    "us-gov-west-1",
+    {
+     "TrailName": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/b"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/a"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/b"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail_status",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/a"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail_status",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/b"
+    }
+   ],
+   [
+    "cloudtrail",
+    "list_trails",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_selectors": {
+  "exit": 0,
+  "files": {
+   "aws_cloudtrail_configuration_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "results": {
+     "trails": [
+      [
+       "main",
+       "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main"
+      ]
+     ],
+     "trail_details": {
+      "main": {
+       "Name": "main",
+       "TrailARN": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main",
+       "HomeRegion": "us-gov-west-1"
+      }
+     },
+     "trail_status": {
+      "main": {
+       "IsLogging": true
+      }
+     },
+     "summary": {
+      "trail_count": 1,
+      "enabled_trails": 1,
+      "multi_region_trails": 0,
+      "health_status": "HEALTHY",
+      "issues": [],
+      "trails": {
+       "main": {
+        "trail_name": "main",
+        "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main",
+        "is_logging": true,
+        "is_multi_region": false,
+        "s3_bucket": "N/A",
+        "include_global_service_events": false,
+        "has_cloudwatch_logs": false,
+        "cloudwatch_logs_arn": "N/A",
+        "kms_key_id": "N/A",
+        "is_organization_trail": false,
+        "log_file_validation_enabled": false,
+        "read_write_type": "None"
+       }
+      }
+     },
+     "trail_event_selectors": [
+      {
+       "trail_name": "main",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main",
+       "event_selectors": [],
+       "advanced_event_selectors": [],
+       "management_read_write_type": "None",
+       "excluded_management_event_sources": [],
+       "data_event_resource_types": []
+      }
+     ]
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "cloudtrail",
+    "get_event_selectors",
+    "us-gov-west-1",
+    {
+     "TrailName": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail_status",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main"
+    }
+   ],
+   [
+    "cloudtrail",
+    "list_trails",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "basic_read_and_write": {
+  "exit": 0,
+  "files": {
+   "aws_cloudtrail_configuration_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "results": {
+     "trails": [
+      [
+       "main",
+       "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main"
+      ]
+     ],
+     "trail_details": {
+      "main": {
+       "Name": "main",
+       "TrailARN": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main",
+       "HomeRegion": "us-gov-west-1"
+      }
+     },
+     "trail_status": {
+      "main": {
+       "IsLogging": true
+      }
+     },
+     "summary": {
+      "trail_count": 1,
+      "enabled_trails": 1,
+      "multi_region_trails": 0,
+      "health_status": "HEALTHY",
+      "issues": [],
+      "trails": {
+       "main": {
+        "trail_name": "main",
+        "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main",
+        "is_logging": true,
+        "is_multi_region": false,
+        "s3_bucket": "N/A",
+        "include_global_service_events": false,
+        "has_cloudwatch_logs": false,
+        "cloudwatch_logs_arn": "N/A",
+        "kms_key_id": "N/A",
+        "is_organization_trail": false,
+        "log_file_validation_enabled": false,
+        "read_write_type": "All"
+       }
+      }
+     },
+     "trail_event_selectors": [
+      {
+       "trail_name": "main",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main",
+       "event_selectors": [
+        {
+         "ReadWriteType": "WriteOnly",
+         "IncludeManagementEvents": true,
+         "DataResources": [
+          {
+           "Type": "AWS::DynamoDB::Table",
+           "Values": [
+            "arn:aws:s3"
+           ]
+          },
+          {
+           "Type": "AWS::S3::Object",
+           "Values": [
+            "arn:aws:s3"
+           ]
+          }
+         ],
+         "ExcludeManagementEventSources": [
+          "kms.amazonaws.com"
+         ]
+        },
+        {
+         "ReadWriteType": "ReadOnly",
+         "IncludeManagementEvents": true,
+         "DataResources": [
+          {
+           "Type": "AWS::S3::Object",
+           "Values": [
+            "arn:aws:s3"
+           ]
+          }
+         ],
+         "ExcludeManagementEventSources": [
+          "a.amazonaws.com",
+          "kms.amazonaws.com"
+         ]
+        }
+       ],
+       "advanced_event_selectors": [],
+       "management_read_write_type": "All",
+       "excluded_management_event_sources": [
+        "a.amazonaws.com",
+        "kms.amazonaws.com"
+       ],
+       "data_event_resource_types": [
+        "AWS::DynamoDB::Table",
+        "AWS::S3::Object"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "cloudtrail",
+    "get_event_selectors",
+    "us-gov-west-1",
+    {
+     "TrailName": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail_status",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main"
+    }
+   ],
+   [
+    "cloudtrail",
+    "list_trails",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "basic_write_twice": {
+  "exit": 0,
+  "files": {
+   "aws_cloudtrail_configuration_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "results": {
+     "trails": [
+      [
+       "main",
+       "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main"
+      ]
+     ],
+     "trail_details": {
+      "main": {
+       "Name": "main",
+       "TrailARN": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main",
+       "HomeRegion": "us-gov-west-1"
+      }
+     },
+     "trail_status": {
+      "main": {
+       "IsLogging": true
+      }
+     },
+     "summary": {
+      "trail_count": 1,
+      "enabled_trails": 1,
+      "multi_region_trails": 0,
+      "health_status": "HEALTHY",
+      "issues": [],
+      "trails": {
+       "main": {
+        "trail_name": "main",
+        "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main",
+        "is_logging": true,
+        "is_multi_region": false,
+        "s3_bucket": "N/A",
+        "include_global_service_events": false,
+        "has_cloudwatch_logs": false,
+        "cloudwatch_logs_arn": "N/A",
+        "kms_key_id": "N/A",
+        "is_organization_trail": false,
+        "log_file_validation_enabled": false,
+        "read_write_type": "WriteOnly"
+       }
+      }
+     },
+     "trail_event_selectors": [
+      {
+       "trail_name": "main",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main",
+       "event_selectors": [
+        {
+         "ReadWriteType": "WriteOnly",
+         "IncludeManagementEvents": true,
+         "DataResources": [],
+         "ExcludeManagementEventSources": []
+        },
+        {
+         "ReadWriteType": "WriteOnly",
+         "IncludeManagementEvents": true,
+         "DataResources": [],
+         "ExcludeManagementEventSources": []
+        }
+       ],
+       "advanced_event_selectors": [],
+       "management_read_write_type": "WriteOnly",
+       "excluded_management_event_sources": [],
+       "data_event_resource_types": []
+      }
+     ]
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "cloudtrail",
+    "get_event_selectors",
+    "us-gov-west-1",
+    {
+     "TrailName": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail_status",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main"
+    }
+   ],
+   [
+    "cloudtrail",
+    "list_trails",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "basic_data_only": {
+  "exit": 0,
+  "files": {
+   "aws_cloudtrail_configuration_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "results": {
+     "trails": [
+      [
+       "main",
+       "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main"
+      ]
+     ],
+     "trail_details": {
+      "main": {
+       "Name": "main",
+       "TrailARN": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main",
+       "HomeRegion": "us-gov-west-1"
+      }
+     },
+     "trail_status": {
+      "main": {
+       "IsLogging": true
+      }
+     },
+     "summary": {
+      "trail_count": 1,
+      "enabled_trails": 1,
+      "multi_region_trails": 0,
+      "health_status": "HEALTHY",
+      "issues": [],
+      "trails": {
+       "main": {
+        "trail_name": "main",
+        "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main",
+        "is_logging": true,
+        "is_multi_region": false,
+        "s3_bucket": "N/A",
+        "include_global_service_events": false,
+        "has_cloudwatch_logs": false,
+        "cloudwatch_logs_arn": "N/A",
+        "kms_key_id": "N/A",
+        "is_organization_trail": false,
+        "log_file_validation_enabled": false,
+        "read_write_type": "None"
+       }
+      }
+     },
+     "trail_event_selectors": [
+      {
+       "trail_name": "main",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main",
+       "event_selectors": [
+        {
+         "ReadWriteType": "All",
+         "IncludeManagementEvents": false,
+         "DataResources": [
+          {
+           "Type": "AWS::S3::Object",
+           "Values": [
+            "arn:aws:s3"
+           ]
+          }
+         ],
+         "ExcludeManagementEventSources": [
+          "kms.amazonaws.com"
+         ]
+        }
+       ],
+       "advanced_event_selectors": [],
+       "management_read_write_type": "None",
+       "excluded_management_event_sources": [],
+       "data_event_resource_types": [
+        "AWS::S3::Object"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "cloudtrail",
+    "get_event_selectors",
+    "us-gov-west-1",
+    {
+     "TrailName": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail_status",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main"
+    }
+   ],
+   [
+    "cloudtrail",
+    "list_trails",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "basic_data_then_read": {
+  "exit": 0,
+  "files": {
+   "aws_cloudtrail_configuration_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "results": {
+     "trails": [
+      [
+       "main",
+       "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main"
+      ]
+     ],
+     "trail_details": {
+      "main": {
+       "Name": "main",
+       "TrailARN": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main",
+       "HomeRegion": "us-gov-west-1"
+      }
+     },
+     "trail_status": {
+      "main": {
+       "IsLogging": true
+      }
+     },
+     "summary": {
+      "trail_count": 1,
+      "enabled_trails": 1,
+      "multi_region_trails": 0,
+      "health_status": "HEALTHY",
+      "issues": [],
+      "trails": {
+       "main": {
+        "trail_name": "main",
+        "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main",
+        "is_logging": true,
+        "is_multi_region": false,
+        "s3_bucket": "N/A",
+        "include_global_service_events": false,
+        "has_cloudwatch_logs": false,
+        "cloudwatch_logs_arn": "N/A",
+        "kms_key_id": "N/A",
+        "is_organization_trail": false,
+        "log_file_validation_enabled": false,
+        "read_write_type": "ReadOnly"
+       }
+      }
+     },
+     "trail_event_selectors": [
+      {
+       "trail_name": "main",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main",
+       "event_selectors": [
+        {
+         "ReadWriteType": "All",
+         "IncludeManagementEvents": false,
+         "DataResources": [],
+         "ExcludeManagementEventSources": []
+        },
+        {
+         "ReadWriteType": "ReadOnly",
+         "IncludeManagementEvents": true,
+         "DataResources": [],
+         "ExcludeManagementEventSources": []
+        }
+       ],
+       "advanced_event_selectors": [],
+       "management_read_write_type": "ReadOnly",
+       "excluded_management_event_sources": [],
+       "data_event_resource_types": []
+      }
+     ]
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "cloudtrail",
+    "get_event_selectors",
+    "us-gov-west-1",
+    {
+     "TrailName": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail_status",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main"
+    }
+   ],
+   [
+    "cloudtrail",
+    "list_trails",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "basic_bare": {
+  "exit": 0,
+  "files": {
+   "aws_cloudtrail_configuration_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "results": {
+     "trails": [
+      [
+       "main",
+       "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main"
+      ]
+     ],
+     "trail_details": {
+      "main": {
+       "Name": "main",
+       "TrailARN": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main",
+       "HomeRegion": "us-gov-west-1"
+      }
+     },
+     "trail_status": {
+      "main": {
+       "IsLogging": true
+      }
+     },
+     "summary": {
+      "trail_count": 1,
+      "enabled_trails": 1,
+      "multi_region_trails": 0,
+      "health_status": "HEALTHY",
+      "issues": [],
+      "trails": {
+       "main": {
+        "trail_name": "main",
+        "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main",
+        "is_logging": true,
+        "is_multi_region": false,
+        "s3_bucket": "N/A",
+        "include_global_service_events": false,
+        "has_cloudwatch_logs": false,
+        "cloudwatch_logs_arn": "N/A",
+        "kms_key_id": "N/A",
+        "is_organization_trail": false,
+        "log_file_validation_enabled": false,
+        "read_write_type": "All"
+       }
+      }
+     },
+     "trail_event_selectors": [
+      {
+       "trail_name": "main",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main",
+       "event_selectors": [
+        {}
+       ],
+       "advanced_event_selectors": [],
+       "management_read_write_type": "All",
+       "excluded_management_event_sources": [],
+       "data_event_resource_types": []
+      }
+     ]
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "cloudtrail",
+    "get_event_selectors",
+    "us-gov-west-1",
+    {
+     "TrailName": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail_status",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main"
+    }
+   ],
+   [
+    "cloudtrail",
+    "list_trails",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "advanced": {
+  "exit": 0,
+  "files": {
+   "aws_cloudtrail_configuration_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "results": {
+     "trails": [
+      [
+       "main",
+       "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main"
+      ]
+     ],
+     "trail_details": {
+      "main": {
+       "Name": "main",
+       "TrailARN": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main",
+       "HomeRegion": "us-gov-west-1"
+      }
+     },
+     "trail_status": {
+      "main": {
+       "IsLogging": true
+      }
+     },
+     "summary": {
+      "trail_count": 1,
+      "enabled_trails": 1,
+      "multi_region_trails": 0,
+      "health_status": "HEALTHY",
+      "issues": [],
+      "trails": {
+       "main": {
+        "trail_name": "main",
+        "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main",
+        "is_logging": true,
+        "is_multi_region": false,
+        "s3_bucket": "N/A",
+        "include_global_service_events": false,
+        "has_cloudwatch_logs": false,
+        "cloudwatch_logs_arn": "N/A",
+        "kms_key_id": "N/A",
+        "is_organization_trail": false,
+        "log_file_validation_enabled": false,
+        "read_write_type": "WriteOnly"
+       }
+      }
+     },
+     "trail_event_selectors": [
+      {
+       "trail_name": "main",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main",
+       "event_selectors": [],
+       "advanced_event_selectors": [
+        {
+         "Name": "Management",
+         "FieldSelectors": [
+          {
+           "Field": "eventCategory",
+           "Equals": [
+            "Management"
+           ]
+          },
+          {
+           "Field": "readOnly",
+           "Equals": [
+            "false"
+           ]
+          },
+          {
+           "Field": "eventSource",
+           "NotEquals": [
+            "rds",
+            "kms",
+            "rds"
+           ]
+          }
+         ]
+        },
+        {
+         "Name": "Data",
+         "FieldSelectors": [
+          {
+           "Field": "eventCategory",
+           "Equals": [
+            "Data"
+           ]
+          },
+          {
+           "Field": "resources.type",
+           "Equals": [
+            "AWS::S3::Object",
+            "AWS::DynamoDB::Table"
+           ]
+          },
+          {
+           "Field": "readOnly",
+           "Equals": [
+            "true"
+           ]
+          },
+          {
+           "Field": "eventSource",
+           "NotEquals": [
+            "data-only"
+           ]
+          }
+         ]
+        },
+        {
+         "Name": "NetworkActivity",
+         "FieldSelectors": [
+          {
+           "Field": "eventCategory",
+           "Equals": [
+            "NetworkActivity"
+           ]
+          },
+          {
+           "Field": "resources.type",
+           "Equals": [
+            "network-only"
+           ]
+          }
+         ]
+        }
+       ],
+       "management_read_write_type": "WriteOnly",
+       "excluded_management_event_sources": [
+        "kms",
+        "rds"
+       ],
+       "data_event_resource_types": [
+        "AWS::DynamoDB::Table",
+        "AWS::S3::Object"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "cloudtrail",
+    "get_event_selectors",
+    "us-gov-west-1",
+    {
+     "TrailName": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail_status",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main"
+    }
+   ],
+   [
+    "cloudtrail",
+    "list_trails",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "advanced_read": {
+  "exit": 0,
+  "files": {
+   "aws_cloudtrail_configuration_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "results": {
+     "trails": [
+      [
+       "main",
+       "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main"
+      ]
+     ],
+     "trail_details": {
+      "main": {
+       "Name": "main",
+       "TrailARN": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main",
+       "HomeRegion": "us-gov-west-1"
+      }
+     },
+     "trail_status": {
+      "main": {
+       "IsLogging": true
+      }
+     },
+     "summary": {
+      "trail_count": 1,
+      "enabled_trails": 1,
+      "multi_region_trails": 0,
+      "health_status": "HEALTHY",
+      "issues": [],
+      "trails": {
+       "main": {
+        "trail_name": "main",
+        "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main",
+        "is_logging": true,
+        "is_multi_region": false,
+        "s3_bucket": "N/A",
+        "include_global_service_events": false,
+        "has_cloudwatch_logs": false,
+        "cloudwatch_logs_arn": "N/A",
+        "kms_key_id": "N/A",
+        "is_organization_trail": false,
+        "log_file_validation_enabled": false,
+        "read_write_type": "ReadOnly"
+       }
+      }
+     },
+     "trail_event_selectors": [
+      {
+       "trail_name": "main",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main",
+       "event_selectors": [],
+       "advanced_event_selectors": [
+        {
+         "Name": "Management",
+         "FieldSelectors": [
+          {
+           "Field": "eventCategory",
+           "Equals": [
+            "Management"
+           ]
+          },
+          {
+           "Field": "readOnly",
+           "Equals": [
+            "true"
+           ]
+          }
+         ]
+        }
+       ],
+       "management_read_write_type": "ReadOnly",
+       "excluded_management_event_sources": [],
+       "data_event_resource_types": []
+      }
+     ]
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "cloudtrail",
+    "get_event_selectors",
+    "us-gov-west-1",
+    {
+     "TrailName": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail_status",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main"
+    }
+   ],
+   [
+    "cloudtrail",
+    "list_trails",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "advanced_read_and_write": {
+  "exit": 0,
+  "files": {
+   "aws_cloudtrail_configuration_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "results": {
+     "trails": [
+      [
+       "main",
+       "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main"
+      ]
+     ],
+     "trail_details": {
+      "main": {
+       "Name": "main",
+       "TrailARN": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main",
+       "HomeRegion": "us-gov-west-1"
+      }
+     },
+     "trail_status": {
+      "main": {
+       "IsLogging": true
+      }
+     },
+     "summary": {
+      "trail_count": 1,
+      "enabled_trails": 1,
+      "multi_region_trails": 0,
+      "health_status": "HEALTHY",
+      "issues": [],
+      "trails": {
+       "main": {
+        "trail_name": "main",
+        "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main",
+        "is_logging": true,
+        "is_multi_region": false,
+        "s3_bucket": "N/A",
+        "include_global_service_events": false,
+        "has_cloudwatch_logs": false,
+        "cloudwatch_logs_arn": "N/A",
+        "kms_key_id": "N/A",
+        "is_organization_trail": false,
+        "log_file_validation_enabled": false,
+        "read_write_type": "All"
+       }
+      }
+     },
+     "trail_event_selectors": [
+      {
+       "trail_name": "main",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main",
+       "event_selectors": [],
+       "advanced_event_selectors": [
+        {
+         "Name": "Management",
+         "FieldSelectors": [
+          {
+           "Field": "eventCategory",
+           "Equals": [
+            "Management"
+           ]
+          },
+          {
+           "Field": "readOnly",
+           "Equals": [
+            "true",
+            "false"
+           ]
+          }
+         ]
+        }
+       ],
+       "management_read_write_type": "All",
+       "excluded_management_event_sources": [],
+       "data_event_resource_types": []
+      }
+     ]
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "cloudtrail",
+    "get_event_selectors",
+    "us-gov-west-1",
+    {
+     "TrailName": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail_status",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main"
+    }
+   ],
+   [
+    "cloudtrail",
+    "list_trails",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "advanced_all": {
+  "exit": 0,
+  "files": {
+   "aws_cloudtrail_configuration_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "results": {
+     "trails": [
+      [
+       "main",
+       "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main"
+      ]
+     ],
+     "trail_details": {
+      "main": {
+       "Name": "main",
+       "TrailARN": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main",
+       "HomeRegion": "us-gov-west-1"
+      }
+     },
+     "trail_status": {
+      "main": {
+       "IsLogging": true
+      }
+     },
+     "summary": {
+      "trail_count": 1,
+      "enabled_trails": 1,
+      "multi_region_trails": 0,
+      "health_status": "HEALTHY",
+      "issues": [],
+      "trails": {
+       "main": {
+        "trail_name": "main",
+        "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main",
+        "is_logging": true,
+        "is_multi_region": false,
+        "s3_bucket": "N/A",
+        "include_global_service_events": false,
+        "has_cloudwatch_logs": false,
+        "cloudwatch_logs_arn": "N/A",
+        "kms_key_id": "N/A",
+        "is_organization_trail": false,
+        "log_file_validation_enabled": false,
+        "read_write_type": "All"
+       }
+      }
+     },
+     "trail_event_selectors": [
+      {
+       "trail_name": "main",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main",
+       "event_selectors": [],
+       "advanced_event_selectors": [
+        {
+         "Name": "Management",
+         "FieldSelectors": [
+          {
+           "Field": "eventCategory",
+           "Equals": [
+            "Management"
+           ]
+          },
+          {
+           "Field": "readOnly",
+           "NotEquals": [
+            "true"
+           ]
+          }
+         ]
+        }
+       ],
+       "management_read_write_type": "All",
+       "excluded_management_event_sources": [],
+       "data_event_resource_types": []
+      }
+     ]
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "cloudtrail",
+    "get_event_selectors",
+    "us-gov-west-1",
+    {
+     "TrailName": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail_status",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main"
+    }
+   ],
+   [
+    "cloudtrail",
+    "list_trails",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "advanced_data_only": {
+  "exit": 0,
+  "files": {
+   "aws_cloudtrail_configuration_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "results": {
+     "trails": [
+      [
+       "main",
+       "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main"
+      ]
+     ],
+     "trail_details": {
+      "main": {
+       "Name": "main",
+       "TrailARN": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main",
+       "HomeRegion": "us-gov-west-1"
+      }
+     },
+     "trail_status": {
+      "main": {
+       "IsLogging": true
+      }
+     },
+     "summary": {
+      "trail_count": 1,
+      "enabled_trails": 1,
+      "multi_region_trails": 0,
+      "health_status": "HEALTHY",
+      "issues": [],
+      "trails": {
+       "main": {
+        "trail_name": "main",
+        "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main",
+        "is_logging": true,
+        "is_multi_region": false,
+        "s3_bucket": "N/A",
+        "include_global_service_events": false,
+        "has_cloudwatch_logs": false,
+        "cloudwatch_logs_arn": "N/A",
+        "kms_key_id": "N/A",
+        "is_organization_trail": false,
+        "log_file_validation_enabled": false,
+        "read_write_type": "None"
+       }
+      }
+     },
+     "trail_event_selectors": [
+      {
+       "trail_name": "main",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main",
+       "event_selectors": [],
+       "advanced_event_selectors": [
+        {
+         "Name": "Data",
+         "FieldSelectors": [
+          {
+           "Field": "eventCategory",
+           "Equals": [
+            "Data"
+           ]
+          },
+          {
+           "Field": "resources.type",
+           "Equals": [
+            "AWS::S3::Object"
+           ]
+          }
+         ]
+        },
+        {
+         "FieldSelectors": []
+        }
+       ],
+       "management_read_write_type": "None",
+       "excluded_management_event_sources": [],
+       "data_event_resource_types": [
+        "AWS::S3::Object"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "cloudtrail",
+    "get_event_selectors",
+    "us-gov-west-1",
+    {
+     "TrailName": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail_status",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/main"
+    }
+   ],
+   [
+    "cloudtrail",
+    "list_trails",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_denied": {
+  "exit": 1,
+  "files": {
+   "aws_cloudtrail_configuration_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "cloudtrail:ListTrails",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the ListTrails operation: User is not authorized to perform this action"
+      }
+     ]
+    },
+    "results": {
+     "trails": [],
+     "trail_details": {},
+     "trail_status": {},
+     "summary": {
+      "trail_count": 0,
+      "enabled_trails": 0,
+      "multi_region_trails": 0,
+      "health_status": "REQUIRES_ATTENTION",
+      "issues": [
+       "no_trails_configured"
+      ],
+      "trails": {}
+     },
+     "trail_event_selectors": null
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws cloudtrail list-trails failed"
+  },
+  "requests": [
+   [
+    "cloudtrail",
+    "list_trails",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_cloudtrail_configuration_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "cloudtrail:ListTrails",
+       "type": "rate_limited",
+       "message": "An error occurred (ThrottlingException) when calling the ListTrails operation: example message"
+      }
+     ]
+    },
+    "results": {
+     "trails": [],
+     "trail_details": {},
+     "trail_status": {},
+     "summary": {
+      "trail_count": 0,
+      "enabled_trails": 0,
+      "multi_region_trails": 0,
+      "health_status": "REQUIRES_ATTENTION",
+      "issues": [
+       "no_trails_configured"
+      ],
+      "trails": {}
+     },
+     "trail_event_selectors": null
+    }
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws cloudtrail list-trails failed"
+  },
+  "requests": [
+   [
+    "cloudtrail",
+    "list_trails",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "selectors_denied": {
+  "exit": 1,
+  "files": {
+   "aws_cloudtrail_configuration_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "cloudtrail:GetEventSelectors",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the GetEventSelectors operation: User is not authorized to perform this action"
+      }
+     ]
+    },
+    "results": {
+     "trails": [
+      [
+       "b",
+       "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/b"
+      ],
+      [
+       "a",
+       "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/a"
+      ]
+     ],
+     "trail_details": {
+      "b": {
+       "Name": "a",
+       "TrailARN": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/a",
+       "HomeRegion": "us-gov-west-1",
+       "S3BucketName": "logs-é",
+       "IncludeGlobalServiceEvents": true,
+       "IsMultiRegionTrail": true,
+       "LogFileValidationEnabled": true,
+       "CloudWatchLogsLogGroupArn": "arn:logs",
+       "KmsKeyId": "arn:kms",
+       "IsOrganizationTrail": true,
+       "HasCustomEventSelectors": true
+      },
+      "a": {
+       "Name": "a",
+       "TrailARN": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/a",
+       "HomeRegion": "us-gov-west-1",
+       "S3BucketName": "logs-é",
+       "IncludeGlobalServiceEvents": true,
+       "IsMultiRegionTrail": true,
+       "LogFileValidationEnabled": true,
+       "CloudWatchLogsLogGroupArn": "arn:logs",
+       "KmsKeyId": "arn:kms",
+       "IsOrganizationTrail": true,
+       "HasCustomEventSelectors": true
+      }
+     },
+     "trail_status": {
+      "b": {
+       "IsLogging": true
+      },
+      "a": {
+       "IsLogging": true
+      }
+     },
+     "summary": {
+      "trail_count": 2,
+      "enabled_trails": 2,
+      "multi_region_trails": 2,
+      "health_status": "HEALTHY",
+      "issues": [],
+      "trails": {
+       "b": {
+        "trail_name": "b",
+        "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/b",
+        "is_logging": true,
+        "is_multi_region": true,
+        "s3_bucket": "logs-é",
+        "include_global_service_events": true,
+        "has_cloudwatch_logs": true,
+        "cloudwatch_logs_arn": "arn:logs",
+        "kms_key_id": "arn:kms",
+        "is_organization_trail": true,
+        "log_file_validation_enabled": true,
+        "read_write_type": "Unknown"
+       },
+       "a": {
+        "trail_name": "a",
+        "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/a",
+        "is_logging": true,
+        "is_multi_region": true,
+        "s3_bucket": "logs-é",
+        "include_global_service_events": true,
+        "has_cloudwatch_logs": true,
+        "cloudwatch_logs_arn": "arn:logs",
+        "kms_key_id": "arn:kms",
+        "is_organization_trail": true,
+        "log_file_validation_enabled": true,
+        "read_write_type": "All"
+       }
+      }
+     },
+     "trail_event_selectors": [
+      {
+       "trail_name": "b",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/b",
+       "event_selectors": null,
+       "advanced_event_selectors": null,
+       "management_read_write_type": null,
+       "excluded_management_event_sources": null,
+       "data_event_resource_types": null
+      },
+      {
+       "trail_name": "a",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/a",
+       "event_selectors": [
+        {
+         "ReadWriteType": "All",
+         "IncludeManagementEvents": true,
+         "DataResources": [],
+         "ExcludeManagementEventSources": []
+        }
+       ],
+       "advanced_event_selectors": [],
+       "management_read_write_type": "All",
+       "excluded_management_event_sources": [],
+       "data_event_resource_types": []
+      }
+     ]
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws cloudtrail get-event-selectors failed for b"
+  },
+  "requests": [
+   [
+    "cloudtrail",
+    "get_event_selectors",
+    "us-gov-west-1",
+    {
+     "TrailName": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/a"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_event_selectors",
+    "us-gov-west-1",
+    {
+     "TrailName": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/b"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/a"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/b"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail_status",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/a"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail_status",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/b"
+    }
+   ],
+   [
+    "cloudtrail",
+    "list_trails",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "trail_denied": {
+  "exit": 1,
+  "files": {
+   "aws_cloudtrail_configuration_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "cloudtrail:GetTrail",
+       "type": "partial_failure",
+       "message": "An error occurred (TrailNotFoundException) when calling the GetTrail operation: example message"
+      }
+     ]
+    },
+    "results": {
+     "trails": [
+      [
+       "b",
+       "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/b"
+      ],
+      [
+       "a",
+       "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/a"
+      ]
+     ],
+     "trail_details": {
+      "a": {
+       "Name": "a",
+       "TrailARN": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/a",
+       "HomeRegion": "us-gov-west-1"
+      }
+     },
+     "trail_status": {
+      "a": {
+       "IsLogging": true
+      }
+     },
+     "summary": {
+      "trail_count": 2,
+      "enabled_trails": 1,
+      "multi_region_trails": 0,
+      "health_status": "HEALTHY",
+      "issues": [],
+      "trails": {
+       "a": {
+        "trail_name": "a",
+        "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/a",
+        "is_logging": true,
+        "is_multi_region": false,
+        "s3_bucket": "N/A",
+        "include_global_service_events": false,
+        "has_cloudwatch_logs": false,
+        "cloudwatch_logs_arn": "N/A",
+        "kms_key_id": "N/A",
+        "is_organization_trail": false,
+        "log_file_validation_enabled": false,
+        "read_write_type": "All"
+       }
+      }
+     },
+     "trail_event_selectors": [
+      {
+       "trail_name": "b",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/b",
+       "event_selectors": [
+        {
+         "ReadWriteType": "All",
+         "IncludeManagementEvents": true,
+         "DataResources": [],
+         "ExcludeManagementEventSources": []
+        }
+       ],
+       "advanced_event_selectors": [],
+       "management_read_write_type": "All",
+       "excluded_management_event_sources": [],
+       "data_event_resource_types": []
+      },
+      {
+       "trail_name": "a",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/a",
+       "event_selectors": [
+        {
+         "ReadWriteType": "All",
+         "IncludeManagementEvents": true,
+         "DataResources": [],
+         "ExcludeManagementEventSources": []
+        }
+       ],
+       "advanced_event_selectors": [],
+       "management_read_write_type": "All",
+       "excluded_management_event_sources": [],
+       "data_event_resource_types": []
+      }
+     ]
+    }
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: aws cloudtrail get-trail failed for b"
+  },
+  "requests": [
+   [
+    "cloudtrail",
+    "get_event_selectors",
+    "us-gov-west-1",
+    {
+     "TrailName": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/a"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_event_selectors",
+    "us-gov-west-1",
+    {
+     "TrailName": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/b"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/a"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/b"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail_status",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/a"
+    }
+   ],
+   [
+    "cloudtrail",
+    "list_trails",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "status_denied": {
+  "exit": 1,
+  "files": {
+   "aws_cloudtrail_configuration_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "cloudtrail:GetTrailStatus",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the GetTrailStatus operation: User is not authorized to perform this action"
+      },
+      {
+       "operation": "cloudtrail:GetTrailStatus",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the GetTrailStatus operation: User is not authorized to perform this action"
+      }
+     ]
+    },
+    "results": {
+     "trails": [
+      [
+       "b",
+       "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/b"
+      ],
+      [
+       "a",
+       "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/a"
+      ]
+     ],
+     "trail_details": {},
+     "trail_status": {},
+     "summary": {
+      "trail_count": 2,
+      "enabled_trails": 0,
+      "multi_region_trails": 0,
+      "health_status": "REQUIRES_ATTENTION",
+      "issues": [
+       "no_trails_logging"
+      ],
+      "trails": {}
+     },
+     "trail_event_selectors": [
+      {
+       "trail_name": "b",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/b",
+       "event_selectors": [
+        {
+         "ReadWriteType": "All",
+         "IncludeManagementEvents": true,
+         "DataResources": [],
+         "ExcludeManagementEventSources": []
+        }
+       ],
+       "advanced_event_selectors": [],
+       "management_read_write_type": "All",
+       "excluded_management_event_sources": [],
+       "data_event_resource_types": []
+      },
+      {
+       "trail_name": "a",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/a",
+       "event_selectors": [
+        {
+         "ReadWriteType": "All",
+         "IncludeManagementEvents": true,
+         "DataResources": [],
+         "ExcludeManagementEventSources": []
+        }
+       ],
+       "advanced_event_selectors": [],
+       "management_read_write_type": "All",
+       "excluded_management_event_sources": [],
+       "data_event_resource_types": []
+      }
+     ]
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "2 AWS API failure(s); first: aws cloudtrail get-trail-status failed for b; aws cloudtrail get-trail-status failed for a"
+  },
+  "requests": [
+   [
+    "cloudtrail",
+    "get_event_selectors",
+    "us-gov-west-1",
+    {
+     "TrailName": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/a"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_event_selectors",
+    "us-gov-west-1",
+    {
+     "TrailName": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/b"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/a"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/b"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail_status",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/a"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail_status",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/b"
+    }
+   ],
+   [
+    "cloudtrail",
+    "list_trails",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "everything_denied": {
+  "exit": 1,
+  "files": {
+   "aws_cloudtrail_configuration_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "cloudtrail:GetEventSelectors",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the GetEventSelectors operation: User is not authorized to perform this action"
+      },
+      {
+       "operation": "cloudtrail:GetTrail",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the GetTrail operation: User is not authorized to perform this action"
+      },
+      {
+       "operation": "cloudtrail:GetEventSelectors",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the GetEventSelectors operation: User is not authorized to perform this action"
+      },
+      {
+       "operation": "cloudtrail:GetTrail",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the GetTrail operation: User is not authorized to perform this action"
+      }
+     ]
+    },
+    "results": {
+     "trails": [
+      [
+       "b",
+       "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/b"
+      ],
+      [
+       "a",
+       "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/a"
+      ]
+     ],
+     "trail_details": {},
+     "trail_status": {},
+     "summary": {
+      "trail_count": 2,
+      "enabled_trails": 0,
+      "multi_region_trails": 0,
+      "health_status": "REQUIRES_ATTENTION",
+      "issues": [
+       "no_trails_logging"
+      ],
+      "trails": {}
+     },
+     "trail_event_selectors": [
+      {
+       "trail_name": "b",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/b",
+       "event_selectors": null,
+       "advanced_event_selectors": null,
+       "management_read_write_type": null,
+       "excluded_management_event_sources": null,
+       "data_event_resource_types": null
+      },
+      {
+       "trail_name": "a",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/a",
+       "event_selectors": null,
+       "advanced_event_selectors": null,
+       "management_read_write_type": null,
+       "excluded_management_event_sources": null,
+       "data_event_resource_types": null
+      }
+     ]
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "4 AWS API failure(s); first: aws cloudtrail get-event-selectors failed for b; aws cloudtrail get-trail failed for b; aws cloudtrail get-event-selectors failed for a(+1 more)"
+  },
+  "requests": [
+   [
+    "cloudtrail",
+    "get_event_selectors",
+    "us-gov-west-1",
+    {
+     "TrailName": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/a"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_event_selectors",
+    "us-gov-west-1",
+    {
+     "TrailName": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/b"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/a"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/b"
+    }
+   ],
+   [
+    "cloudtrail",
+    "list_trails",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_identity": {
+  "exit": 1,
+  "files": {
+   "aws_cloudtrail_configuration_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "sts:GetCallerIdentity",
+       "type": "auth_failed",
+       "message": "An error occurred (ExpiredToken) when calling the GetCallerIdentity operation: example message"
+      }
+     ]
+    },
+    "results": {
+     "trails": [],
+     "trail_details": {},
+     "trail_status": {},
+     "summary": {
+      "trail_count": 0,
+      "enabled_trails": 0,
+      "multi_region_trails": 0,
+      "health_status": "REQUIRES_ATTENTION",
+      "issues": [
+       "no_trails_configured"
+      ],
+      "trails": {}
+     },
+     "trail_event_selectors": []
+    }
+   }
+  },
+  "failure": {
+   "code": "auth_failed",
+   "error": "1 AWS API failure(s); first: aws sts get-caller-identity failed"
+  },
+  "requests": [
+   [
+    "cloudtrail",
+    "list_trails",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}
