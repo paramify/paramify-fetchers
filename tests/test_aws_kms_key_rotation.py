@@ -1,23 +1,20 @@
 """aws_kms_key_rotation says where each key's material is held and whether a deletion can still be cancelled.
 
-Each test runs the real fetcher against the fake `aws` in aws_cli_fake.py.
+Each test runs the real fetcher against the fake AWS in aws_fake.py.
 """
 from __future__ import annotations
 
 import json
-import shutil
 from pathlib import Path
 
 import pytest
 
-from tests.aws_cli_fake import IDENTITY_RULE, run_fetcher
+pytest.importorskip("boto3")
 
-pytestmark = [pytest.mark.shell_only, pytest.mark.skipif(
-    not (shutil.which("bash") and shutil.which("jq")), reason="requires bash and jq"
-)]
+from tests import aws_parity  # noqa: E402
+from tests.aws_fake import on  # noqa: E402
 
 FETCHER = "kms_key_rotation"
-DENIED = "An error occurred (AccessDeniedException) when calling the {} operation: User is not authorized"
 CERTIFICATE = "-----BEGIN CERTIFICATE-----EXAMPLE-----END CERTIFICATE-----"
 CONDITIONAL = {"custom_key_store_id", "cloud_hsm_cluster_id", "deletion_date", "pending_deletion_window_in_days",
                "expiration_model", "valid_to"}
@@ -52,26 +49,38 @@ KEYS = [
     _key("imported", origin="EXTERNAL", ExpirationModel="KEY_MATERIAL_EXPIRES", ValidTo="2027-06-01T00:00:00+00:00"),
     _key("forever-imported", origin="EXTERNAL", ExpirationModel="KEY_MATERIAL_DOES_NOT_EXPIRE"),
 ]
-STORES = {"match": ["kms describe-custom-key-stores"], "body": {"CustomKeyStores": [HSM_STORE, XKS_STORE]}}
+STORES = on("kms", "describe_custom_key_stores", {"CustomKeyStores": [HSM_STORE, XKS_STORE]})
 
 
-def _run(tmp_path: Path, keys: list | None = None, first: list | None = None, stores: dict = STORES):
+class _Run:
+    """One run of the fetcher: its evidence, the operations it called and what it reported."""
+
+    def __init__(self, tmp_path: Path, rules: list[dict]) -> None:
+        tmp_path.mkdir(exist_ok=True)
+        outcome = aws_parity.run_python(FETCHER, aws_parity.case(*rules), tmp_path)
+        self.exit, self.stderr, self.status = outcome["exit"], outcome["stderr"], outcome["failure"]
+        self.requests, self.called = outcome["requests"], {operation for _, operation, *_ in outcome["requests"]}
+        (self.evidence,) = outcome["files"].values()
+        self.metadata = self.evidence["metadata"]
+
+
+def _run(tmp_path: Path, keys: list | None = None, first: list | None = None, stores: dict = STORES) -> _Run:
     """`first` rules win over the ones that answer for `keys`."""
     keys = KEYS if keys is None else keys
-    rules = [*(first or []), IDENTITY_RULE, stores,
-             {"match": ["describe-compliance-by-config-rule"], "body": {"ComplianceByConfigRules": []}},
-             # --output text prints one line for each page; here a page holds three keys.
-             {"match": ["kms list-keys"],
-              "body": "\n".join("\t".join(k["KeyId"] for k in keys[i:i + 3]) for i in range(0, len(keys), 3))}]
+    rules = [*(first or []), stores,
+             on("config", "describe_compliance_by_config_rule", {"ComplianceByConfigRules": []}),
+             # A page holds three keys.
+             on("kms", "list_keys", *({"Keys": [{"KeyId": k["KeyId"]} for k in keys[i:i + 3]]}
+                                      for i in range(0, len(keys), 3)))]
     for key in keys:
-        at = f"--key-id {key['KeyId']}"
-        rules += [{"match": ["kms describe-key", at], "body": {"KeyMetadata": key}},
-                  {"match": ["kms get-key-rotation-status", at], "body": {"KeyRotationEnabled": key["KeyId"] == "plain"}},
-                  {"match": ["kms get-key-policy", at], "body": {"Policy": "{}", "PolicyName": "default"}}]
-    return run_fetcher(FETCHER, tmp_path, rules)
+        at = {"KeyId": key["KeyId"]}
+        rules += [on("kms", "describe_key", {"KeyMetadata": key}, when=at),
+                  on("kms", "get_key_rotation_status", {"KeyRotationEnabled": key["KeyId"] == "plain"}, when=at),
+                  on("kms", "get_key_policy", {"Policy": "{}", "PolicyName": "default"}, when=at)]
+    return _Run(tmp_path, rules)
 
 
-def _by_id(run) -> dict:
+def _by_id(run: _Run) -> dict:
     return {k["key_id"]: k for k in run.evidence["results"]["kms_keys"]["object"]}
 
 
@@ -81,7 +90,7 @@ def _conditional(key: dict) -> dict:
 
 def test_each_key_says_where_its_material_is_held(tmp_path):
     run = _run(tmp_path)
-    assert run.proc.returncode == 0, run.proc.stderr
+    assert run.exit == 0, run.stderr
     keys = _by_id(run)
     assert {i: (k["origin"], k["key_manager"]) for i, k in keys.items()} == {
         "plain": ("AWS_KMS", "CUSTOMER"), "managed": ("AWS_KMS", "AWS"),
@@ -121,30 +130,31 @@ def test_custom_key_stores_are_listed_without_the_certificate_or_proxy_settings(
         {"custom_key_store_id": "cks-00000000000000002", "name": "example-external-store",
          "type": "EXTERNAL_KEY_STORE", "connection_state": "CONNECTED"},
     ]
-    written = json.dumps(run.evidence) + run.proc.stderr
+    written = json.dumps(run.evidence) + run.stderr
     assert "CERTIFICATE" not in written and "EXAMPLEACCESSKEYID00" not in written
-    # The CLI reads every page unless one of these limits it.
-    (call,) = [c for c in run.calls if "describe-custom-key-stores" in c]
-    assert not any(flag in call for flag in ("--no-paginate", "--max-items", "--limit", "--page-size"))
+    # Nothing limits the call, so every page is read.
+    (asked,) = [asked for _, operation, _, asked in run.requests if operation == "describe_custom_key_stores"]
+    assert asked == {}
 
 
 def test_no_custom_key_stores_is_an_empty_list_and_not_a_failure(tmp_path):
-    run = _run(tmp_path, stores={"match": ["kms describe-custom-key-stores"], "body": {"CustomKeyStores": []}})
-    assert run.proc.returncode == 0, run.proc.stderr
+    run = _run(tmp_path, stores=on("kms", "describe_custom_key_stores", {"CustomKeyStores": []}))
+    assert run.exit == 0, run.stderr
     assert run.evidence["results"]["custom_key_stores"] == []
     assert run.metadata["partial_failure"] is False
     assert run.metadata["api_failures"] == []
 
 
 @pytest.mark.parametrize("answer, kind", [
-    ({"error": DENIED.format("DescribeCustomKeyStores")}, "not_authorized"),
-    ({"error": "An error occurred (ThrottlingException) when calling the operation: Rate exceeded"}, "rate_limited"),
-    ({"body": "not json"}, "partial_failure"),
-    ({"body": {}}, "partial_failure"),
+    ({"error": "AccessDeniedException"}, "not_authorized"),
+    ({"error": "ThrottlingException", "message": "Rate exceeded"}, "rate_limited"),
+    # boto3 raises for an answer that is not JSON; it never reaches the fetcher as text.
+    ({"error": "InternalFailure", "message": "Unable to parse response"}, "partial_failure"),
+    ({}, "partial_failure"),
 ], ids=["denied", "throttled", "not-json", "no-list"])
 def test_unread_custom_key_stores_are_null_and_fail_the_run_but_keep_the_keys(tmp_path, answer, kind):
-    run = _run(tmp_path, stores={"match": ["kms describe-custom-key-stores"], **answer})
-    assert run.proc.returncode == 1
+    run = _run(tmp_path, stores=on("kms", "describe_custom_key_stores", **answer))
+    assert run.exit == 1
     assert run.evidence["results"]["custom_key_stores"] is None
     assert len(_by_id(run)) == 7
     assert run.evidence["results"]["summary"]["readable_keys"] == 7
@@ -156,9 +166,9 @@ def test_unread_custom_key_stores_are_null_and_fail_the_run_but_keep_the_keys(tm
 
 
 def test_a_key_that_cannot_be_described_has_null_details_and_does_not_fail_the_run(tmp_path):
-    denied = {"match": ["kms describe-key", "--key-id plain"], "error": DENIED.format("DescribeKey")}
+    denied = on("kms", "describe_key", when={"KeyId": "plain"}, error="AccessDeniedException")
     run = _run(tmp_path, first=[denied])
-    assert run.proc.returncode == 0, run.proc.stderr
+    assert run.exit == 0, run.stderr
     key = _by_id(run)["plain"]
     assert key["collection_error"] == "AccessDeniedException on DescribeKey"
     assert key["key_state"] == "Unknown"
@@ -172,7 +182,7 @@ def test_every_page_of_keys_is_read(tmp_path):
 
 
 def test_unlisted_keys_are_recorded_as_a_failed_call(tmp_path):
-    run = _run(tmp_path, first=[{"match": ["kms list-keys"], "error": DENIED.format("ListKeys")}])
-    assert run.proc.returncode == 1
+    run = _run(tmp_path, first=[on("kms", "list_keys", error="AccessDeniedException")])
+    assert run.exit == 1
     assert [f["operation"] for f in run.metadata["api_failures"]] == ["kms:ListKeys"]
     assert len(run.evidence["results"]["custom_key_stores"]) == 2

@@ -1,13 +1,13 @@
 name: aws_access_analyzer_findings
-version: 0.3.1
+version: 0.3.2
 description: Lists IAM Access Analyzer analyzers with their type and status, the active external-access findings, and the active unused-access findings with the configured unused-access age.
 category: aws
 
 supports_targets: true
 
 runtime:
-  type: bash
-  entry: fetcher.sh
+  type: python
+  entry: fetcher.py
 
 output:
   type: json
@@ -34,7 +34,7 @@ evidence_set:
   reference_id: EVD-ACCESS-ANALYZER
   name: IAM Access Analyzer Findings
   instructions: |
-    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/access_analyzer_findings/fetcher.sh
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/access_analyzer_findings/fetcher.py
 
     Access: access-analyzer:ListAnalyzers, access-analyzer:ListFindings and access-analyzer:GetAnalyzer. The AWS managed policies SecurityAudit and ReadOnlyAccess include all three. sts:GetCallerIdentity needs no permission. Without access-analyzer:GetAnalyzer, unused_access_age_days and unused_access_exclusions are null and the run fails.
 
