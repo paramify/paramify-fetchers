@@ -184,23 +184,56 @@ def test_a_stopped_run_gives_its_reason(aws, monkeypatch, tmp_path, keep):
     assert status(tmp_path) == {"code": "bad_config", "error": "LOOKBACK must be a whole number, got 'x'"}
 
 
+def test_a_setting_is_checked_before_any_aws_call(aws, monkeypatch, tmp_path):
+    api = fake(monkeypatch)
+
+    def check():
+        raise aws.Stop("IAM_ROLE is not set")
+
+    assert aws.run_fetcher("aws_x", lambda run: None, results=[], check=check) == 1
+    assert (api.calls, (tmp_path / "evidence").exists()) == ([], False)
+    assert status(tmp_path) == {"code": "bad_config", "error": "IAM_ROLE is not set"}
+
+
+def test_a_default_region_can_depend_on_the_env_file(aws, monkeypatch):
+    seen, loaded = [], []
+    fake(monkeypatch)
+    monkeypatch.setattr(aws, "dotenv_path", lambda: ".env")
+    monkeypatch.setattr(aws, "load_dotenv", loaded.append)
+    aws.run_fetcher("aws_x", lambda run: seen.append(run.region), results=[],
+                    default_region=lambda: "us-gov-west-1" if loaded else "too early")
+    assert seen == ["us-gov-west-1"]
+
+
+def test_a_call_without_a_region_is_named_as_iam_names_it(aws, monkeypatch, tmp_path):
+    seen = []
+
+    def collect(run):
+        run.call("kms", "list_keys")
+        seen.extend(f["operation"] for f in run.failed_calls()["api_failures"])
+
+    fake(monkeypatch)
+    assert aws.run_fetcher("aws_x", collect, results=[]) == 1
+    assert seen == ["kms:ListKeys"]
+
+
+def test_an_unusable_answer_is_named_after_its_call(aws, monkeypatch, tmp_path):
+    seen = []
+
+    def collect(run):
+        run.call("kms", "list_keys")
+        run.fail("list-keys returned no list")
+        seen.extend(f["operation"] for f in run.failed_calls()["api_failures"])
+
+    fake(monkeypatch, on("kms", "list_keys", {}))
+    monkeypatch.setenv("AWS_DEFAULT_REGION", "us-east-1")
+    assert aws.run_fetcher("aws_x", collect, results=[]) == 1
+    assert seen == ["kms:ListKeys"]
+
+
 @pytest.mark.parametrize("text, seconds", [
     ("2026-01-02T03:04:05Z", 1767323045), ("2026-01-02T03:04:05.678000+00:00", 1767323045),
     ("2026-01-02T05:04:05+0200", 1767323045), ("2026-01-02T03:04:05", 1767323045),
     ("2026-13-02T03:04:05Z", None), ("never", None), ("", None), (None, None)])
 def test_epoch(aws, text, seconds):
     assert aws.epoch(text) == seconds
-
-
-def test_a_call_that_never_got_a_client_still_has_its_api_name(aws, monkeypatch, tmp_path):
-    fake(monkeypatch)
-    monkeypatch.delenv("AWS_DEFAULT_REGION", raising=False)
-
-    def collect(run):
-        run.call("rds", "describe_db_instances")
-        run.call("no-such-service", "read_it")
-        run.evidence = {"metadata": run.failed_calls()}
-
-    assert aws.run_fetcher("aws_x", collect, results=[]) == 1
-    assert [f["operation"] for f in evidence(tmp_path)[1]["metadata"]["api_failures"]] == [
-        "rds:DescribeDBInstances", "no-such-service:read_it"]

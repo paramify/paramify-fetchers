@@ -108,17 +108,15 @@ def classify(errors: List[str]) -> str:
 
 
 def api_name(service: str, operation: str) -> str:
-    """The API's own name, DescribeDBInstances for describe_db_instances. It needs no
-    client, which a run with no region or an unknown profile cannot make."""
+    """An operation as IAM names it, "kms:ListKeys" for kms list_keys, without a client."""
+    import botocore.session
     from botocore import xform_name
-    from botocore.exceptions import DataNotFoundError
-    from botocore.loaders import create_loader
 
     try:
-        names = create_loader().load_service_model(service, "service-2")["operations"]
-    except DataNotFoundError:
-        return operation
-    return next((name for name in names if xform_name(name) == operation), operation)
+        names = botocore.session.get_session().get_service_model(service).operation_names
+    except Exception:  # noqa: BLE001 -- only a label: the call's own error is what gets reported
+        names = []
+    return f"{service}:{next((n for n in names if xform_name(n) == operation), operation)}"
 
 
 class Run:
@@ -211,9 +209,9 @@ class Run:
             else:
                 response = dict(getattr(client, operation)(**params))
         except Exception as exc:  # noqa: BLE001 -- recorded: one failed call never loses the rest
-            self.operation = self.operation or f"{service}:{api_name(service, operation)}"
             self.error = " ".join(str(exc).split())[:500] or type(exc).__name__
             self.errors.append(self.error)
+            self.operation = self.operation or api_name(service, operation)
             if label is not False:
                 self.fail(label or f"aws {service} {operation.replace('_', '-')} failed")
             return None
@@ -249,12 +247,15 @@ def write_json(path: Path, payload: Any) -> None:
 
 
 def run_fetcher(name: str, collect: Callable[[Run], None], *, results: Any,
-                regional: bool = True, default_region: str = "") -> int:
+                regional: bool = True, default_region: Union[str, Callable[[], str]] = "",
+                check: Optional[Callable[[], None]] = None) -> int:
     """Everything an AWS fetcher does around `collect`; returns the exit code.
 
     `results` is the evidence body before anything is read; `collect` fills or
     replaces `run.results`. A global service passes regional=False, which keeps
-    the region out of the file name.
+    the region out of the file name. `default_region` applies without AWS_DEFAULT_REGION;
+    a function is called once .env is loaded. `check` runs before any AWS call and raises Stop
+    when a setting the fetcher cannot run without is missing or wrong.
     """
     env_file = dotenv_path()
     if env_file:
@@ -263,11 +264,17 @@ def run_fetcher(name: str, collect: Callable[[Run], None], *, results: Any,
     for noisy in ("boto3", "botocore", "urllib3"):
         logging.getLogger(noisy).setLevel(logging.WARNING)
 
+    if check:
+        try:
+            check()
+        except Stop as stop:
+            report_failure(stop.reason, stop.code)
+            return 1
     if importlib.util.find_spec("boto3") is None:
         report_failure("boto3 is not installed: run pip install -e '.[aws]' in the clone", "bad_config")
         return 1
 
-    run = Run(name, results, regional, default_region)
+    run = Run(name, results, regional, default_region() if callable(default_region) else default_region)
     crashed = ""
     stopped: Optional[Stop] = None
     identity = run.call("sts", "get_caller_identity")
