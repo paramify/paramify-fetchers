@@ -1,13 +1,13 @@
 name: aws_efs_high_availability
-version: 0.2.1
+version: 0.2.2
 description: For the configured AWS account/region, lists EFS file systems and their mount targets (per-AZ distribution evidence for high availability).
 category: aws
 
 supports_targets: true
 
 runtime:
-  type: bash
-  entry: fetcher.sh
+  type: python
+  entry: fetcher.py
 
 output:
   type: json
@@ -34,4 +34,4 @@ ksis:
 evidence_set:
   reference_id: EVD-EFS-HA
   name: EFS High Availability
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/efs_high_availability/fetcher.sh. Commands executed: aws efs describe-file-systems, aws efs describe-mount-targets'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/efs_high_availability/fetcher.py. Commands executed: aws efs describe-file-systems, aws efs describe-mount-targets'

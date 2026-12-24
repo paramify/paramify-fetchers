@@ -1,0 +1,587 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_efs_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "efs",
+    "describe_file_systems",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_efs_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Type": "EFS_FileSystem",
+      "EFSInfo": {
+       "OwnerId": "111122223333",
+       "CreationToken": "fs-2",
+       "FileSystemId": "fs-2",
+       "CreationTime": "2026-01-01T00:00:00+00:00",
+       "LifeCycleState": "available",
+       "NumberOfMountTargets": 0,
+       "SizeInBytes": {
+        "Value": 6144
+       },
+       "PerformanceMode": "generalPurpose",
+       "Tags": [],
+       "Encrypted": false
+      },
+      "MountTargets": []
+     },
+     {
+      "Type": "EFS_FileSystem",
+      "EFSInfo": {
+       "OwnerId": "111122223333",
+       "CreationToken": "fs-1",
+       "FileSystemId": "fs-1",
+       "CreationTime": "2026-01-01T00:00:00+00:00",
+       "LifeCycleState": "available",
+       "NumberOfMountTargets": 0,
+       "SizeInBytes": {
+        "Value": 6144
+       },
+       "PerformanceMode": "generalPurpose",
+       "Tags": [],
+       "Name": "é",
+       "Encrypted": true
+      },
+      "MountTargets": [
+       {
+        "MountTargetId": "b",
+        "FileSystemId": "fs-1",
+        "SubnetId": "subnet-1",
+        "LifeCycleState": "available",
+        "AvailabilityZoneName": "us-gov-west-1b"
+       },
+       {
+        "MountTargetId": "a",
+        "FileSystemId": "fs-1",
+        "SubnetId": "subnet-1",
+        "LifeCycleState": "available",
+        "AvailabilityZoneName": "us-gov-west-1a"
+       }
+      ]
+     },
+     {
+      "Type": "EFS_FileSystem",
+      "EFSInfo": {
+       "OwnerId": "111122223333",
+       "CreationToken": "fs-3",
+       "FileSystemId": "fs-3",
+       "CreationTime": "2026-01-01T00:00:00+00:00",
+       "LifeCycleState": "available",
+       "NumberOfMountTargets": 0,
+       "SizeInBytes": {
+        "Value": 6144
+       },
+       "PerformanceMode": "generalPurpose",
+       "Tags": []
+      },
+      "MountTargets": [
+       {
+        "MountTargetId": "c",
+        "FileSystemId": "fs-1",
+        "SubnetId": "subnet-1",
+        "LifeCycleState": "available",
+        "AvailabilityZoneName": "us-gov-west-1a"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "efs",
+    "describe_file_systems",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "efs",
+    "describe_mount_targets",
+    "us-gov-west-1",
+    {
+     "FileSystemId": "fs-1"
+    }
+   ],
+   [
+    "efs",
+    "describe_mount_targets",
+    "us-gov-west-1",
+    {
+     "FileSystemId": "fs-2"
+    }
+   ],
+   [
+    "efs",
+    "describe_mount_targets",
+    "us-gov-west-1",
+    {
+     "FileSystemId": "fs-3"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_left_out": {
+  "exit": 0,
+  "files": {
+   "aws_efs_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "efs",
+    "describe_file_systems",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "mount_targets_left_out": {
+  "exit": 0,
+  "files": {
+   "aws_efs_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Type": "EFS_FileSystem",
+      "EFSInfo": {
+       "OwnerId": "111122223333",
+       "CreationToken": "fs-1",
+       "FileSystemId": "fs-1",
+       "CreationTime": "2026-01-01T00:00:00+00:00",
+       "LifeCycleState": "available",
+       "NumberOfMountTargets": 0,
+       "SizeInBytes": {
+        "Value": 6144
+       },
+       "PerformanceMode": "generalPurpose",
+       "Tags": []
+      },
+      "MountTargets": null
+     },
+     {
+      "Type": "EFS_FileSystem",
+      "EFSInfo": {
+       "OwnerId": "111122223333",
+       "CreationToken": "fs-2",
+       "FileSystemId": "fs-2",
+       "CreationTime": "2026-01-01T00:00:00+00:00",
+       "LifeCycleState": "available",
+       "NumberOfMountTargets": 0,
+       "SizeInBytes": {
+        "Value": 6144
+       },
+       "PerformanceMode": "generalPurpose",
+       "Tags": []
+      },
+      "MountTargets": []
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "efs",
+    "describe_file_systems",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "efs",
+    "describe_mount_targets",
+    "us-gov-west-1",
+    {
+     "FileSystemId": "fs-1"
+    }
+   ],
+   [
+    "efs",
+    "describe_mount_targets",
+    "us-gov-west-1",
+    {
+     "FileSystemId": "fs-2"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_denied": {
+  "exit": 1,
+  "files": {
+   "aws_efs_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws efs describe-file-systems failed"
+  },
+  "requests": [
+   [
+    "efs",
+    "describe_file_systems",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "mount_targets_denied": {
+  "exit": 1,
+  "files": {
+   "aws_efs_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Type": "EFS_FileSystem",
+      "EFSInfo": {
+       "OwnerId": "111122223333",
+       "CreationToken": "fs-1",
+       "FileSystemId": "fs-1",
+       "CreationTime": "2026-01-01T00:00:00+00:00",
+       "LifeCycleState": "available",
+       "NumberOfMountTargets": 0,
+       "SizeInBytes": {
+        "Value": 6144
+       },
+       "PerformanceMode": "generalPurpose",
+       "Tags": []
+      },
+      "MountTargets": [
+       {
+        "MountTargetId": "a",
+        "FileSystemId": "fs-1",
+        "SubnetId": "subnet-1",
+        "LifeCycleState": "available",
+        "AvailabilityZoneName": "us-gov-west-1a"
+       }
+      ]
+     },
+     {
+      "Type": "EFS_FileSystem",
+      "EFSInfo": {
+       "OwnerId": "111122223333",
+       "CreationToken": "fs-2",
+       "FileSystemId": "fs-2",
+       "CreationTime": "2026-01-01T00:00:00+00:00",
+       "LifeCycleState": "available",
+       "NumberOfMountTargets": 0,
+       "SizeInBytes": {
+        "Value": 6144
+       },
+       "PerformanceMode": "generalPurpose",
+       "Tags": []
+      },
+      "MountTargets": []
+     },
+     {
+      "Type": "EFS_FileSystem",
+      "EFSInfo": {
+       "OwnerId": "111122223333",
+       "CreationToken": "fs-3",
+       "FileSystemId": "fs-3",
+       "CreationTime": "2026-01-01T00:00:00+00:00",
+       "LifeCycleState": "available",
+       "NumberOfMountTargets": 0,
+       "SizeInBytes": {
+        "Value": 6144
+       },
+       "PerformanceMode": "generalPurpose",
+       "Tags": []
+      },
+      "MountTargets": []
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws efs describe-mount-targets (fs-2) failed"
+  },
+  "requests": [
+   [
+    "efs",
+    "describe_file_systems",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "efs",
+    "describe_mount_targets",
+    "us-gov-west-1",
+    {
+     "FileSystemId": "fs-1"
+    }
+   ],
+   [
+    "efs",
+    "describe_mount_targets",
+    "us-gov-west-1",
+    {
+     "FileSystemId": "fs-2"
+    }
+   ],
+   [
+    "efs",
+    "describe_mount_targets",
+    "us-gov-west-1",
+    {
+     "FileSystemId": "fs-3"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_efs_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws efs describe-file-systems failed"
+  },
+  "requests": [
+   [
+    "efs",
+    "describe_file_systems",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "second_page_of_targets_fails": {
+  "exit": 1,
+  "files": {
+   "aws_efs_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Type": "EFS_FileSystem",
+      "EFSInfo": {
+       "OwnerId": "111122223333",
+       "CreationToken": "fs-1",
+       "FileSystemId": "fs-1",
+       "CreationTime": "2026-01-01T00:00:00+00:00",
+       "LifeCycleState": "available",
+       "NumberOfMountTargets": 0,
+       "SizeInBytes": {
+        "Value": 6144
+       },
+       "PerformanceMode": "generalPurpose",
+       "Tags": []
+      },
+      "MountTargets": []
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws efs describe-mount-targets (fs-1) failed"
+  },
+  "requests": [
+   [
+    "efs",
+    "describe_file_systems",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "efs",
+    "describe_mount_targets",
+    "us-gov-west-1",
+    {
+     "FileSystemId": "fs-1"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_identity": {
+  "exit": 1,
+  "files": {
+   "aws_efs_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "auth_failed",
+   "error": "2 AWS API failure(s); first: aws sts get-caller-identity failed; aws efs describe-file-systems failed"
+  },
+  "requests": [
+   [
+    "efs",
+    "describe_file_systems",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_region": {
+  "exit": 1,
+  "files": {
+   "aws_efs_high_availability_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: aws efs describe-file-systems failed"
+  },
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "aws-global",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}
