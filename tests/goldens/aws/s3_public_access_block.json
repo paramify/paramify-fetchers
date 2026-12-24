@@ -1,0 +1,1671 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_s3_public_access_block_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "account_bpa": {
+     "block_public_acls": true,
+     "ignore_public_acls": true,
+     "block_public_policy": true,
+     "restrict_public_buckets": true
+    },
+    "summary": {
+     "account_bpa_configured": true,
+     "account_bpa_full": true,
+     "buckets": 0,
+     "public_buckets": 0,
+     "public_not_allowlisted": 0,
+     "public_not_allowlisted_buckets": [],
+     "buckets_without_full_bpa": 0,
+     "buckets_unreadable": 0,
+     "buckets_unreadable_names": [],
+     "allowlisted_buckets": []
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "s3",
+    "list_buckets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "s3control",
+    "get_public_access_block",
+    "us-gov-west-1",
+    {
+     "AccountId": "111122223333"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_s3_public_access_block_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "account_bpa": {
+     "block_public_acls": true,
+     "ignore_public_acls": true,
+     "block_public_policy": true,
+     "restrict_public_buckets": true
+    },
+    "summary": {
+     "account_bpa_configured": true,
+     "account_bpa_full": true,
+     "buckets": 5,
+     "public_buckets": 2,
+     "public_not_allowlisted": 2,
+     "public_not_allowlisted_buckets": [
+      "site",
+      "leak"
+     ],
+     "buckets_without_full_bpa": 4,
+     "buckets_unreadable": 0,
+     "buckets_unreadable_names": [],
+     "allowlisted_buckets": []
+    },
+    "results": [
+     {
+      "name": "app",
+      "bucket_bpa": {
+       "block_public_acls": true,
+       "ignore_public_acls": false,
+       "block_public_policy": true,
+       "restrict_public_buckets": true
+      },
+      "bucket_bpa_configured": true,
+      "bucket_bpa_readable": true,
+      "policy_is_public": false,
+      "allowlisted": false,
+      "bucket_bpa_full": false,
+      "status": "not-public"
+     },
+     {
+      "name": "leak",
+      "bucket_bpa": {
+       "block_public_acls": false,
+       "ignore_public_acls": false,
+       "block_public_policy": false,
+       "restrict_public_buckets": false
+      },
+      "bucket_bpa_configured": true,
+      "bucket_bpa_readable": true,
+      "policy_is_public": true,
+      "allowlisted": false,
+      "bucket_bpa_full": false,
+      "status": "public"
+     },
+     {
+      "name": "logs",
+      "bucket_bpa": {
+       "block_public_acls": true,
+       "ignore_public_acls": true,
+       "block_public_policy": true,
+       "restrict_public_buckets": true
+      },
+      "bucket_bpa_configured": true,
+      "bucket_bpa_readable": true,
+      "policy_is_public": false,
+      "allowlisted": false,
+      "bucket_bpa_full": true,
+      "status": "not-public"
+     },
+     {
+      "name": "site",
+      "bucket_bpa": {
+       "block_public_acls": false,
+       "ignore_public_acls": false,
+       "block_public_policy": false,
+       "restrict_public_buckets": false
+      },
+      "bucket_bpa_configured": true,
+      "bucket_bpa_readable": true,
+      "policy_is_public": true,
+      "allowlisted": false,
+      "bucket_bpa_full": false,
+      "status": "public"
+     },
+     {
+      "name": "unset",
+      "bucket_bpa": null,
+      "bucket_bpa_configured": false,
+      "bucket_bpa_readable": true,
+      "policy_is_public": false,
+      "allowlisted": false,
+      "bucket_bpa_full": false,
+      "status": "not-public"
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "s3",
+    "get_bucket_policy_status",
+    "us-gov-west-1",
+    {
+     "Bucket": "app"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_policy_status",
+    "us-gov-west-1",
+    {
+     "Bucket": "leak"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_policy_status",
+    "us-gov-west-1",
+    {
+     "Bucket": "logs"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_policy_status",
+    "us-gov-west-1",
+    {
+     "Bucket": "site"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_policy_status",
+    "us-gov-west-1",
+    {
+     "Bucket": "unset"
+    }
+   ],
+   [
+    "s3",
+    "get_public_access_block",
+    "us-gov-west-1",
+    {
+     "Bucket": "app"
+    }
+   ],
+   [
+    "s3",
+    "get_public_access_block",
+    "us-gov-west-1",
+    {
+     "Bucket": "leak"
+    }
+   ],
+   [
+    "s3",
+    "get_public_access_block",
+    "us-gov-west-1",
+    {
+     "Bucket": "logs"
+    }
+   ],
+   [
+    "s3",
+    "get_public_access_block",
+    "us-gov-west-1",
+    {
+     "Bucket": "site"
+    }
+   ],
+   [
+    "s3",
+    "get_public_access_block",
+    "us-gov-west-1",
+    {
+     "Bucket": "unset"
+    }
+   ],
+   [
+    "s3",
+    "list_buckets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "s3control",
+    "get_public_access_block",
+    "us-gov-west-1",
+    {
+     "AccountId": "111122223333"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "allowlist": {
+  "exit": 0,
+  "files": {
+   "aws_s3_public_access_block_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "account_bpa": null,
+    "summary": {
+     "account_bpa_configured": false,
+     "account_bpa_full": false,
+     "buckets": 5,
+     "public_buckets": 2,
+     "public_not_allowlisted": 1,
+     "public_not_allowlisted_buckets": [
+      "leak"
+     ],
+     "buckets_without_full_bpa": 4,
+     "buckets_unreadable": 0,
+     "buckets_unreadable_names": [],
+     "allowlisted_buckets": [
+      "site",
+      "logs"
+     ]
+    },
+    "results": [
+     {
+      "name": "app",
+      "bucket_bpa": {
+       "block_public_acls": true,
+       "ignore_public_acls": false,
+       "block_public_policy": true,
+       "restrict_public_buckets": true
+      },
+      "bucket_bpa_configured": true,
+      "bucket_bpa_readable": true,
+      "policy_is_public": false,
+      "allowlisted": false,
+      "bucket_bpa_full": false,
+      "status": "not-public"
+     },
+     {
+      "name": "leak",
+      "bucket_bpa": {
+       "block_public_acls": false,
+       "ignore_public_acls": false,
+       "block_public_policy": false,
+       "restrict_public_buckets": false
+      },
+      "bucket_bpa_configured": true,
+      "bucket_bpa_readable": true,
+      "policy_is_public": true,
+      "allowlisted": false,
+      "bucket_bpa_full": false,
+      "status": "public"
+     },
+     {
+      "name": "logs",
+      "bucket_bpa": {
+       "block_public_acls": true,
+       "ignore_public_acls": true,
+       "block_public_policy": true,
+       "restrict_public_buckets": true
+      },
+      "bucket_bpa_configured": true,
+      "bucket_bpa_readable": true,
+      "policy_is_public": false,
+      "allowlisted": true,
+      "bucket_bpa_full": true,
+      "status": "not-public"
+     },
+     {
+      "name": "site",
+      "bucket_bpa": {
+       "block_public_acls": false,
+       "ignore_public_acls": false,
+       "block_public_policy": false,
+       "restrict_public_buckets": false
+      },
+      "bucket_bpa_configured": true,
+      "bucket_bpa_readable": true,
+      "policy_is_public": true,
+      "allowlisted": true,
+      "bucket_bpa_full": false,
+      "status": "public"
+     },
+     {
+      "name": "unset",
+      "bucket_bpa": null,
+      "bucket_bpa_configured": false,
+      "bucket_bpa_readable": true,
+      "policy_is_public": false,
+      "allowlisted": false,
+      "bucket_bpa_full": false,
+      "status": "not-public"
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "s3",
+    "get_bucket_policy_status",
+    "us-gov-west-1",
+    {
+     "Bucket": "app"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_policy_status",
+    "us-gov-west-1",
+    {
+     "Bucket": "leak"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_policy_status",
+    "us-gov-west-1",
+    {
+     "Bucket": "logs"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_policy_status",
+    "us-gov-west-1",
+    {
+     "Bucket": "site"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_policy_status",
+    "us-gov-west-1",
+    {
+     "Bucket": "unset"
+    }
+   ],
+   [
+    "s3",
+    "get_public_access_block",
+    "us-gov-west-1",
+    {
+     "Bucket": "app"
+    }
+   ],
+   [
+    "s3",
+    "get_public_access_block",
+    "us-gov-west-1",
+    {
+     "Bucket": "leak"
+    }
+   ],
+   [
+    "s3",
+    "get_public_access_block",
+    "us-gov-west-1",
+    {
+     "Bucket": "logs"
+    }
+   ],
+   [
+    "s3",
+    "get_public_access_block",
+    "us-gov-west-1",
+    {
+     "Bucket": "site"
+    }
+   ],
+   [
+    "s3",
+    "get_public_access_block",
+    "us-gov-west-1",
+    {
+     "Bucket": "unset"
+    }
+   ],
+   [
+    "s3",
+    "list_buckets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "s3control",
+    "get_public_access_block",
+    "us-gov-west-1",
+    {
+     "AccountId": "111122223333"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "allowlist_is_whole_names": {
+  "exit": 0,
+  "files": {
+   "aws_s3_public_access_block_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "account_bpa": {
+     "block_public_acls": true,
+     "ignore_public_acls": true,
+     "block_public_policy": true,
+     "restrict_public_buckets": true
+    },
+    "summary": {
+     "account_bpa_configured": true,
+     "account_bpa_full": true,
+     "buckets": 5,
+     "public_buckets": 2,
+     "public_not_allowlisted": 2,
+     "public_not_allowlisted_buckets": [
+      "site",
+      "leak"
+     ],
+     "buckets_without_full_bpa": 4,
+     "buckets_unreadable": 0,
+     "buckets_unreadable_names": [],
+     "allowlisted_buckets": []
+    },
+    "results": [
+     {
+      "name": "app",
+      "bucket_bpa": {
+       "block_public_acls": true,
+       "ignore_public_acls": false,
+       "block_public_policy": true,
+       "restrict_public_buckets": true
+      },
+      "bucket_bpa_configured": true,
+      "bucket_bpa_readable": true,
+      "policy_is_public": false,
+      "allowlisted": false,
+      "bucket_bpa_full": false,
+      "status": "not-public"
+     },
+     {
+      "name": "leak",
+      "bucket_bpa": {
+       "block_public_acls": false,
+       "ignore_public_acls": false,
+       "block_public_policy": false,
+       "restrict_public_buckets": false
+      },
+      "bucket_bpa_configured": true,
+      "bucket_bpa_readable": true,
+      "policy_is_public": true,
+      "allowlisted": false,
+      "bucket_bpa_full": false,
+      "status": "public"
+     },
+     {
+      "name": "logs",
+      "bucket_bpa": {
+       "block_public_acls": true,
+       "ignore_public_acls": true,
+       "block_public_policy": true,
+       "restrict_public_buckets": true
+      },
+      "bucket_bpa_configured": true,
+      "bucket_bpa_readable": true,
+      "policy_is_public": false,
+      "allowlisted": false,
+      "bucket_bpa_full": true,
+      "status": "not-public"
+     },
+     {
+      "name": "site",
+      "bucket_bpa": {
+       "block_public_acls": false,
+       "ignore_public_acls": false,
+       "block_public_policy": false,
+       "restrict_public_buckets": false
+      },
+      "bucket_bpa_configured": true,
+      "bucket_bpa_readable": true,
+      "policy_is_public": true,
+      "allowlisted": false,
+      "bucket_bpa_full": false,
+      "status": "public"
+     },
+     {
+      "name": "unset",
+      "bucket_bpa": null,
+      "bucket_bpa_configured": false,
+      "bucket_bpa_readable": true,
+      "policy_is_public": false,
+      "allowlisted": false,
+      "bucket_bpa_full": false,
+      "status": "not-public"
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "s3",
+    "get_bucket_policy_status",
+    "us-gov-west-1",
+    {
+     "Bucket": "app"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_policy_status",
+    "us-gov-west-1",
+    {
+     "Bucket": "leak"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_policy_status",
+    "us-gov-west-1",
+    {
+     "Bucket": "logs"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_policy_status",
+    "us-gov-west-1",
+    {
+     "Bucket": "site"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_policy_status",
+    "us-gov-west-1",
+    {
+     "Bucket": "unset"
+    }
+   ],
+   [
+    "s3",
+    "get_public_access_block",
+    "us-gov-west-1",
+    {
+     "Bucket": "app"
+    }
+   ],
+   [
+    "s3",
+    "get_public_access_block",
+    "us-gov-west-1",
+    {
+     "Bucket": "leak"
+    }
+   ],
+   [
+    "s3",
+    "get_public_access_block",
+    "us-gov-west-1",
+    {
+     "Bucket": "logs"
+    }
+   ],
+   [
+    "s3",
+    "get_public_access_block",
+    "us-gov-west-1",
+    {
+     "Bucket": "site"
+    }
+   ],
+   [
+    "s3",
+    "get_public_access_block",
+    "us-gov-west-1",
+    {
+     "Bucket": "unset"
+    }
+   ],
+   [
+    "s3",
+    "list_buckets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "s3control",
+    "get_public_access_block",
+    "us-gov-west-1",
+    {
+     "AccountId": "111122223333"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_region": {
+  "exit": 1,
+  "files": {
+   "aws_s3_public_access_block_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "s3control:GetPublicAccessBlock",
+       "type": "partial_failure",
+       "message": "You must specify a region."
+      }
+     ]
+    },
+    "account_bpa": null,
+    "summary": {
+     "account_bpa_configured": false,
+     "account_bpa_full": false,
+     "buckets": 5,
+     "public_buckets": 2,
+     "public_not_allowlisted": 2,
+     "public_not_allowlisted_buckets": [
+      "site",
+      "leak"
+     ],
+     "buckets_without_full_bpa": 4,
+     "buckets_unreadable": 0,
+     "buckets_unreadable_names": [],
+     "allowlisted_buckets": []
+    },
+    "results": [
+     {
+      "name": "app",
+      "bucket_bpa": {
+       "block_public_acls": true,
+       "ignore_public_acls": false,
+       "block_public_policy": true,
+       "restrict_public_buckets": true
+      },
+      "bucket_bpa_configured": true,
+      "bucket_bpa_readable": true,
+      "policy_is_public": false,
+      "allowlisted": false,
+      "bucket_bpa_full": false,
+      "status": "not-public"
+     },
+     {
+      "name": "leak",
+      "bucket_bpa": {
+       "block_public_acls": false,
+       "ignore_public_acls": false,
+       "block_public_policy": false,
+       "restrict_public_buckets": false
+      },
+      "bucket_bpa_configured": true,
+      "bucket_bpa_readable": true,
+      "policy_is_public": true,
+      "allowlisted": false,
+      "bucket_bpa_full": false,
+      "status": "public"
+     },
+     {
+      "name": "logs",
+      "bucket_bpa": {
+       "block_public_acls": true,
+       "ignore_public_acls": true,
+       "block_public_policy": true,
+       "restrict_public_buckets": true
+      },
+      "bucket_bpa_configured": true,
+      "bucket_bpa_readable": true,
+      "policy_is_public": false,
+      "allowlisted": false,
+      "bucket_bpa_full": true,
+      "status": "not-public"
+     },
+     {
+      "name": "site",
+      "bucket_bpa": {
+       "block_public_acls": false,
+       "ignore_public_acls": false,
+       "block_public_policy": false,
+       "restrict_public_buckets": false
+      },
+      "bucket_bpa_configured": true,
+      "bucket_bpa_readable": true,
+      "policy_is_public": true,
+      "allowlisted": false,
+      "bucket_bpa_full": false,
+      "status": "public"
+     },
+     {
+      "name": "unset",
+      "bucket_bpa": null,
+      "bucket_bpa_configured": false,
+      "bucket_bpa_readable": true,
+      "policy_is_public": false,
+      "allowlisted": false,
+      "bucket_bpa_full": false,
+      "status": "not-public"
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: aws s3control get-public-access-block failed"
+  },
+  "requests": [
+   [
+    "s3",
+    "get_bucket_policy_status",
+    "us-east-1",
+    {
+     "Bucket": "app"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_policy_status",
+    "us-east-1",
+    {
+     "Bucket": "leak"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_policy_status",
+    "us-east-1",
+    {
+     "Bucket": "logs"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_policy_status",
+    "us-east-1",
+    {
+     "Bucket": "site"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_policy_status",
+    "us-east-1",
+    {
+     "Bucket": "unset"
+    }
+   ],
+   [
+    "s3",
+    "get_public_access_block",
+    "us-east-1",
+    {
+     "Bucket": "app"
+    }
+   ],
+   [
+    "s3",
+    "get_public_access_block",
+    "us-east-1",
+    {
+     "Bucket": "leak"
+    }
+   ],
+   [
+    "s3",
+    "get_public_access_block",
+    "us-east-1",
+    {
+     "Bucket": "logs"
+    }
+   ],
+   [
+    "s3",
+    "get_public_access_block",
+    "us-east-1",
+    {
+     "Bucket": "site"
+    }
+   ],
+   [
+    "s3",
+    "get_public_access_block",
+    "us-east-1",
+    {
+     "Bucket": "unset"
+    }
+   ],
+   [
+    "s3",
+    "list_buckets",
+    "us-east-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "aws-global",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "account_partly_on": {
+  "exit": 0,
+  "files": {
+   "aws_s3_public_access_block_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "account_bpa": {
+     "block_public_acls": true,
+     "ignore_public_acls": true,
+     "block_public_policy": true,
+     "restrict_public_buckets": false
+    },
+    "summary": {
+     "account_bpa_configured": true,
+     "account_bpa_full": false,
+     "buckets": 0,
+     "public_buckets": 0,
+     "public_not_allowlisted": 0,
+     "public_not_allowlisted_buckets": [],
+     "buckets_without_full_bpa": 0,
+     "buckets_unreadable": 0,
+     "buckets_unreadable_names": [],
+     "allowlisted_buckets": []
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "s3",
+    "list_buckets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "s3control",
+    "get_public_access_block",
+    "us-gov-west-1",
+    {
+     "AccountId": "111122223333"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "missing_flags": {
+  "exit": 0,
+  "files": {
+   "aws_s3_public_access_block_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "account_bpa": {
+     "block_public_acls": true,
+     "ignore_public_acls": false,
+     "block_public_policy": false,
+     "restrict_public_buckets": false
+    },
+    "summary": {
+     "account_bpa_configured": true,
+     "account_bpa_full": false,
+     "buckets": 4,
+     "public_buckets": 0,
+     "public_not_allowlisted": 0,
+     "public_not_allowlisted_buckets": [],
+     "buckets_without_full_bpa": 2,
+     "buckets_unreadable": 0,
+     "buckets_unreadable_names": [],
+     "allowlisted_buckets": []
+    },
+    "results": [
+     {
+      "name": "no-flag",
+      "bucket_bpa": {
+       "block_public_acls": true,
+       "ignore_public_acls": true,
+       "block_public_policy": true,
+       "restrict_public_buckets": true
+      },
+      "bucket_bpa_configured": true,
+      "bucket_bpa_readable": true,
+      "policy_is_public": false,
+      "allowlisted": false,
+      "bucket_bpa_full": true,
+      "status": "not-public"
+     },
+     {
+      "name": "no-status",
+      "bucket_bpa": {
+       "block_public_acls": true,
+       "ignore_public_acls": true,
+       "block_public_policy": true,
+       "restrict_public_buckets": true
+      },
+      "bucket_bpa_configured": true,
+      "bucket_bpa_readable": true,
+      "policy_is_public": false,
+      "allowlisted": false,
+      "bucket_bpa_full": true,
+      "status": "not-public"
+     },
+     {
+      "name": "none",
+      "bucket_bpa": {
+       "block_public_acls": false,
+       "ignore_public_acls": false,
+       "block_public_policy": false,
+       "restrict_public_buckets": false
+      },
+      "bucket_bpa_configured": true,
+      "bucket_bpa_readable": true,
+      "policy_is_public": false,
+      "allowlisted": false,
+      "bucket_bpa_full": false,
+      "status": "not-public"
+     },
+     {
+      "name": "some",
+      "bucket_bpa": {
+       "block_public_acls": false,
+       "ignore_public_acls": false,
+       "block_public_policy": true,
+       "restrict_public_buckets": false
+      },
+      "bucket_bpa_configured": true,
+      "bucket_bpa_readable": true,
+      "policy_is_public": false,
+      "allowlisted": false,
+      "bucket_bpa_full": false,
+      "status": "not-public"
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "s3",
+    "get_bucket_policy_status",
+    "us-gov-west-1",
+    {
+     "Bucket": "no-flag"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_policy_status",
+    "us-gov-west-1",
+    {
+     "Bucket": "no-status"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_policy_status",
+    "us-gov-west-1",
+    {
+     "Bucket": "none"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_policy_status",
+    "us-gov-west-1",
+    {
+     "Bucket": "some"
+    }
+   ],
+   [
+    "s3",
+    "get_public_access_block",
+    "us-gov-west-1",
+    {
+     "Bucket": "no-flag"
+    }
+   ],
+   [
+    "s3",
+    "get_public_access_block",
+    "us-gov-west-1",
+    {
+     "Bucket": "no-status"
+    }
+   ],
+   [
+    "s3",
+    "get_public_access_block",
+    "us-gov-west-1",
+    {
+     "Bucket": "none"
+    }
+   ],
+   [
+    "s3",
+    "get_public_access_block",
+    "us-gov-west-1",
+    {
+     "Bucket": "some"
+    }
+   ],
+   [
+    "s3",
+    "list_buckets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "s3control",
+    "get_public_access_block",
+    "us-gov-west-1",
+    {
+     "AccountId": "111122223333"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "account_denied": {
+  "exit": 1,
+  "files": {
+   "aws_s3_public_access_block_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "s3control:GetPublicAccessBlock",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the GetPublicAccessBlock operation: User is not authorized to perform this action"
+      }
+     ]
+    },
+    "account_bpa": null,
+    "summary": {
+     "account_bpa_configured": false,
+     "account_bpa_full": false,
+     "buckets": 1,
+     "public_buckets": 0,
+     "public_not_allowlisted": 0,
+     "public_not_allowlisted_buckets": [],
+     "buckets_without_full_bpa": 0,
+     "buckets_unreadable": 0,
+     "buckets_unreadable_names": [],
+     "allowlisted_buckets": []
+    },
+    "results": [
+     {
+      "name": "a",
+      "bucket_bpa": {
+       "block_public_acls": true,
+       "ignore_public_acls": true,
+       "block_public_policy": true,
+       "restrict_public_buckets": true
+      },
+      "bucket_bpa_configured": true,
+      "bucket_bpa_readable": true,
+      "policy_is_public": false,
+      "allowlisted": false,
+      "bucket_bpa_full": true,
+      "status": "not-public"
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws s3control get-public-access-block failed"
+  },
+  "requests": [
+   [
+    "s3",
+    "get_bucket_policy_status",
+    "us-gov-west-1",
+    {
+     "Bucket": "a"
+    }
+   ],
+   [
+    "s3",
+    "get_public_access_block",
+    "us-gov-west-1",
+    {
+     "Bucket": "a"
+    }
+   ],
+   [
+    "s3",
+    "list_buckets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "s3control",
+    "get_public_access_block",
+    "us-gov-west-1",
+    {
+     "AccountId": "111122223333"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "buckets_unreadable": {
+  "exit": 1,
+  "files": {
+   "aws_s3_public_access_block_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "s3:GetBucketPolicyStatus",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the GetBucketPolicyStatus operation: User is not authorized to perform this action"
+      },
+      {
+       "operation": "s3:GetBucketPublicAccessBlock",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the GetPublicAccessBlock operation: User is not authorized to perform this action"
+      },
+      {
+       "operation": "s3:GetBucketPublicAccessBlock",
+       "type": "rate_limited",
+       "message": "An error occurred (SlowDown) when calling the GetPublicAccessBlock operation: example message"
+      },
+      {
+       "operation": "s3:GetBucketPolicyStatus",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the GetBucketPolicyStatus operation: User is not authorized to perform this action"
+      }
+     ]
+    },
+    "account_bpa": {
+     "block_public_acls": true,
+     "ignore_public_acls": true,
+     "block_public_policy": true,
+     "restrict_public_buckets": true
+    },
+    "summary": {
+     "account_bpa_configured": true,
+     "account_bpa_full": true,
+     "buckets": 4,
+     "public_buckets": 0,
+     "public_not_allowlisted": 0,
+     "public_not_allowlisted_buckets": [],
+     "buckets_without_full_bpa": 2,
+     "buckets_unreadable": 3,
+     "buckets_unreadable_names": [
+      "z",
+      "a",
+      "m"
+     ],
+     "allowlisted_buckets": [
+      "a"
+     ]
+    },
+    "results": [
+     {
+      "name": "a",
+      "bucket_bpa": null,
+      "bucket_bpa_configured": false,
+      "bucket_bpa_readable": false,
+      "policy_is_public": true,
+      "allowlisted": true,
+      "bucket_bpa_full": false,
+      "status": "unknown"
+     },
+     {
+      "name": "b",
+      "bucket_bpa": {
+       "block_public_acls": true,
+       "ignore_public_acls": true,
+       "block_public_policy": true,
+       "restrict_public_buckets": true
+      },
+      "bucket_bpa_configured": true,
+      "bucket_bpa_readable": true,
+      "policy_is_public": false,
+      "allowlisted": false,
+      "bucket_bpa_full": true,
+      "status": "not-public"
+     },
+     {
+      "name": "m",
+      "bucket_bpa": null,
+      "bucket_bpa_configured": false,
+      "bucket_bpa_readable": false,
+      "policy_is_public": null,
+      "allowlisted": false,
+      "bucket_bpa_full": false,
+      "status": "unknown"
+     },
+     {
+      "name": "z",
+      "bucket_bpa": {
+       "block_public_acls": true,
+       "ignore_public_acls": true,
+       "block_public_policy": true,
+       "restrict_public_buckets": true
+      },
+      "bucket_bpa_configured": true,
+      "bucket_bpa_readable": true,
+      "policy_is_public": null,
+      "allowlisted": false,
+      "bucket_bpa_full": true,
+      "status": "unknown"
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "4 AWS API failure(s); first: aws s3api get-bucket-policy-status (z) failed; aws s3api get-public-access-block (a) failed; aws s3api get-public-access-block (m) failed(+1 more)"
+  },
+  "requests": [
+   [
+    "s3",
+    "get_bucket_policy_status",
+    "us-gov-west-1",
+    {
+     "Bucket": "a"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_policy_status",
+    "us-gov-west-1",
+    {
+     "Bucket": "b"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_policy_status",
+    "us-gov-west-1",
+    {
+     "Bucket": "m"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_policy_status",
+    "us-gov-west-1",
+    {
+     "Bucket": "z"
+    }
+   ],
+   [
+    "s3",
+    "get_public_access_block",
+    "us-gov-west-1",
+    {
+     "Bucket": "a"
+    }
+   ],
+   [
+    "s3",
+    "get_public_access_block",
+    "us-gov-west-1",
+    {
+     "Bucket": "b"
+    }
+   ],
+   [
+    "s3",
+    "get_public_access_block",
+    "us-gov-west-1",
+    {
+     "Bucket": "m"
+    }
+   ],
+   [
+    "s3",
+    "get_public_access_block",
+    "us-gov-west-1",
+    {
+     "Bucket": "z"
+    }
+   ],
+   [
+    "s3",
+    "list_buckets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "s3control",
+    "get_public_access_block",
+    "us-gov-west-1",
+    {
+     "AccountId": "111122223333"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_denied": {
+  "exit": 1,
+  "files": {
+   "aws_s3_public_access_block_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "s3:ListAllMyBuckets",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the ListBuckets operation: User is not authorized to perform this action"
+      }
+     ]
+    },
+    "account_bpa": {
+     "block_public_acls": true,
+     "ignore_public_acls": true,
+     "block_public_policy": true,
+     "restrict_public_buckets": true
+    },
+    "summary": {
+     "account_bpa_configured": true,
+     "account_bpa_full": true,
+     "buckets": 0,
+     "public_buckets": 0,
+     "public_not_allowlisted": 0,
+     "public_not_allowlisted_buckets": [],
+     "buckets_without_full_bpa": 0,
+     "buckets_unreadable": 0,
+     "buckets_unreadable_names": [],
+     "allowlisted_buckets": []
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws s3api list-buckets failed"
+  },
+  "requests": [
+   [
+    "s3",
+    "list_buckets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "s3control",
+    "get_public_access_block",
+    "us-gov-west-1",
+    {
+     "AccountId": "111122223333"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_s3_public_access_block_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "s3:ListAllMyBuckets",
+       "type": "rate_limited",
+       "message": "An error occurred (SlowDown) when calling the ListBuckets operation: example message"
+      }
+     ]
+    },
+    "account_bpa": {
+     "block_public_acls": true,
+     "ignore_public_acls": true,
+     "block_public_policy": true,
+     "restrict_public_buckets": true
+    },
+    "summary": {
+     "account_bpa_configured": true,
+     "account_bpa_full": true,
+     "buckets": 0,
+     "public_buckets": 0,
+     "public_not_allowlisted": 0,
+     "public_not_allowlisted_buckets": [],
+     "buckets_without_full_bpa": 0,
+     "buckets_unreadable": 0,
+     "buckets_unreadable_names": [],
+     "allowlisted_buckets": []
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws s3api list-buckets failed"
+  },
+  "requests": [
+   [
+    "s3",
+    "list_buckets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "s3control",
+    "get_public_access_block",
+    "us-gov-west-1",
+    {
+     "AccountId": "111122223333"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_identity": {
+  "exit": 1,
+  "files": {
+   "aws_s3_public_access_block_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "sts:GetCallerIdentity",
+       "type": "auth_failed",
+       "message": "An error occurred (ExpiredToken) when calling the GetCallerIdentity operation: example message"
+      }
+     ]
+    },
+    "account_bpa": null,
+    "summary": {
+     "account_bpa_configured": false,
+     "account_bpa_full": false,
+     "buckets": 1,
+     "public_buckets": 0,
+     "public_not_allowlisted": 0,
+     "public_not_allowlisted_buckets": [],
+     "buckets_without_full_bpa": 0,
+     "buckets_unreadable": 0,
+     "buckets_unreadable_names": [],
+     "allowlisted_buckets": []
+    },
+    "results": [
+     {
+      "name": "a",
+      "bucket_bpa": {
+       "block_public_acls": true,
+       "ignore_public_acls": true,
+       "block_public_policy": true,
+       "restrict_public_buckets": true
+      },
+      "bucket_bpa_configured": true,
+      "bucket_bpa_readable": true,
+      "policy_is_public": false,
+      "allowlisted": false,
+      "bucket_bpa_full": true,
+      "status": "not-public"
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "auth_failed",
+   "error": "1 AWS API failure(s); first: aws sts get-caller-identity failed"
+  },
+  "requests": [
+   [
+    "s3",
+    "get_bucket_policy_status",
+    "us-gov-west-1",
+    {
+     "Bucket": "a"
+    }
+   ],
+   [
+    "s3",
+    "get_public_access_block",
+    "us-gov-west-1",
+    {
+     "Bucket": "a"
+    }
+   ],
+   [
+    "s3",
+    "list_buckets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

@@ -60,5 +60,5 @@ the run's region is still read.
 
 ```bash
 AWS_PROFILE=<profile> AWS_DEFAULT_REGION=<region> \
-  EVIDENCE_DIR=./evidence bash fetchers/aws/s3_public_access_block/fetcher.sh
+  EVIDENCE_DIR=./evidence python fetchers/aws/s3_public_access_block/fetcher.py
 ```

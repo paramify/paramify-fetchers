@@ -92,8 +92,8 @@ def _reach(fetchers: List[Tuple[str, Path, str]], name: str) -> Set[str]:
     # Python imports, followed transitively (fetcher_run imports failure_rules and fetcher_status).
     ("datadog/agent_hosts", {"_lib/failure_rules.py", "_lib/fetcher_run.py", "_lib/fetcher_status.py",
                              "datadog/_shared/datadog_client.py", "datadog/_shared/datadog_paging.py"}),
-    # bash `source`, followed into aws.sh, which sources status.sh.
-    ("aws/s3_public_access_block", {"aws/_shared/aws.sh", "_lib/status.sh"}),
+    # bash `source`, followed into eks.sh, which sources aws.sh, which sources status.sh.
+    ("k8s/eks_pod_inventory", {"k8s/_shared/eks.sh", "aws/_shared/aws.sh", "_lib/status.sh"}),
 ])
 def test_reach_follows_imports_and_source(fetchers, fetcher: str, expected: set) -> None:
     assert _reach(fetchers, fetcher) == expected
