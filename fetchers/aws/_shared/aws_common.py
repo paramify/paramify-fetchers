@@ -48,6 +48,8 @@ RETRIES = {"mode": "standard", "total_max_attempts": 5}
 # Most specific first, over the text of every failed call: an expired credential
 # is not reported as a partial failure because a later call was also denied.
 # Kept equal to aws_classify_code in aws.sh while both exist.
+# That includes a gap: "Read timeout on endpoint URL" and "Connect timeout on endpoint URL",
+# the text of a real timeout, match nothing here and give partial_failure.
 _CODES = (
     ("auth_failed", r"ExpiredToken|InvalidClientTokenId|UnrecognizedClientException|SignatureDoesNotMatch|"
                     r"Unable to locate credentials|The security token included in the request is (expired|invalid)|"
@@ -58,8 +60,7 @@ _CODES = (
     ("rate_limited", r"Throttling|ThrottlingException|TooManyRequests|RequestLimitExceeded|SlowDown|"
                      r"Rate exceeded|\(429\)"),
     ("target_unreachable", r"Could not connect to the endpoint URL|EndpointConnectionError|ConnectTimeoutError|"
-                           r"ReadTimeoutError|Connect timeout on endpoint URL|Read timeout on endpoint URL|"
-                           r"Connection was closed|Name or service not known|"
+                           r"ReadTimeoutError|Connection was closed|Name or service not known|"
                            r"temporary failure in name resolution|\(50[34]\)"),
     ("bad_config", r"InvalidParameterValue|ValidationError|ValidationException|MalformedPolicyDocument|"
                    r"Invalid region|Invalid( |-)?ARN|InvalidInput"),
@@ -105,6 +106,18 @@ def classify(errors: List[str]) -> str:
         if re.search(pattern, text, re.IGNORECASE):
             return code
     return "partial_failure"
+
+
+def api_name(service: str, operation: str) -> str:
+    """An operation as IAM names it, "kms:ListKeys" for kms list_keys, without a client."""
+    import botocore.session
+    from botocore import xform_name
+
+    try:
+        names = botocore.session.get_session().get_service_model(service).operation_names
+    except Exception:  # noqa: BLE001 -- only a label: the call's own error is what gets reported
+        names = []
+    return f"{service}:{next((n for n in names if xform_name(n) == operation), operation)}"
 
 
 class Run:
@@ -188,7 +201,7 @@ class Run:
         it is not "<service>:<Operation>".
         """
         self.error = ""
-        self.operation = named or f"{service}:{operation}"
+        self.operation = named
         try:
             client = self.client(service, region)
             self.operation = named or f"{service}:{client.meta.method_to_api_mapping[operation]}"
@@ -199,6 +212,7 @@ class Run:
         except Exception as exc:  # noqa: BLE001 -- recorded: one failed call never loses the rest
             self.error = " ".join(str(exc).split())[:500] or type(exc).__name__
             self.errors.append(self.error)
+            self.operation = self.operation or api_name(service, operation)
             if label is not False:
                 self.fail(label or f"aws {service} {operation.replace('_', '-')} failed")
             return None
@@ -234,12 +248,15 @@ def write_json(path: Path, payload: Any) -> None:
 
 
 def run_fetcher(name: str, collect: Callable[[Run], None], *, results: Any,
-                regional: bool = True, default_region: str = "") -> int:
+                regional: bool = True, default_region: Union[str, Callable[[], str]] = "",
+                check: Optional[Callable[[], Any]] = None) -> int:
     """Everything an AWS fetcher does around `collect`; returns the exit code.
 
     `results` is the evidence body before anything is read; `collect` fills or
     replaces `run.results`. A global service passes regional=False, which keeps
-    the region out of the file name.
+    the region out of the file name. `default_region` applies without AWS_DEFAULT_REGION;
+    a function is called once .env is loaded. `check` runs before any AWS call and raises Stop
+    when a setting the fetcher cannot run without is missing or wrong.
     """
     env_file = dotenv_path()
     if env_file:
@@ -248,11 +265,17 @@ def run_fetcher(name: str, collect: Callable[[Run], None], *, results: Any,
     for noisy in ("boto3", "botocore", "urllib3"):
         logging.getLogger(noisy).setLevel(logging.WARNING)
 
+    if check:
+        try:
+            check()
+        except Stop as stop:
+            report_failure(stop.reason, stop.code)
+            return 1
     if importlib.util.find_spec("boto3") is None:
         report_failure("boto3 is not installed: run pip install -e '.[aws]' in the clone", "bad_config")
         return 1
 
-    run = Run(name, results, regional, default_region)
+    run = Run(name, results, regional, default_region() if callable(default_region) else default_region)
     crashed = ""
     stopped: Optional[Stop] = None
     identity = run.call("sts", "get_caller_identity")
