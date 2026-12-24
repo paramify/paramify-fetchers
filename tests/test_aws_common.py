@@ -195,6 +195,16 @@ def test_a_setting_is_checked_before_any_aws_call(aws, monkeypatch, tmp_path):
     assert status(tmp_path) == {"code": "bad_config", "error": "IAM_ROLE is not set"}
 
 
+def test_a_default_region_can_depend_on_the_env_file(aws, monkeypatch):
+    seen, loaded = [], []
+    fake(monkeypatch)
+    monkeypatch.setattr(aws, "dotenv_path", lambda: ".env")
+    monkeypatch.setattr(aws, "load_dotenv", loaded.append)
+    aws.run_fetcher("aws_x", lambda run: seen.append(run.region), results=[],
+                    default_region=lambda: "us-gov-west-1" if loaded else "too early")
+    assert seen == ["us-gov-west-1"]
+
+
 def test_a_call_without_a_region_is_named_as_iam_names_it(aws, monkeypatch, tmp_path):
     seen = []
 

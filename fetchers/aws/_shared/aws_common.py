@@ -247,13 +247,14 @@ def write_json(path: Path, payload: Any) -> None:
 
 
 def run_fetcher(name: str, collect: Callable[[Run], None], *, results: Any,
-                regional: bool = True, default_region: str = "",
+                regional: bool = True, default_region: Union[str, Callable[[], str]] = "",
                 check: Optional[Callable[[], None]] = None) -> int:
     """Everything an AWS fetcher does around `collect`; returns the exit code.
 
     `results` is the evidence body before anything is read; `collect` fills or
     replaces `run.results`. A global service passes regional=False, which keeps
-    the region out of the file name. `check` runs before any AWS call and raises Stop
+    the region out of the file name. `default_region` applies without AWS_DEFAULT_REGION;
+    a function is called once .env is loaded. `check` runs before any AWS call and raises Stop
     when a setting the fetcher cannot run without is missing or wrong.
     """
     env_file = dotenv_path()
@@ -273,7 +274,7 @@ def run_fetcher(name: str, collect: Callable[[Run], None], *, results: Any,
         report_failure("boto3 is not installed: run pip install -e '.[aws]' in the clone", "bad_config")
         return 1
 
-    run = Run(name, results, regional, default_region)
+    run = Run(name, results, regional, default_region() if callable(default_region) else default_region)
     crashed = ""
     stopped: Optional[Stop] = None
     identity = run.call("sts", "get_caller_identity")
