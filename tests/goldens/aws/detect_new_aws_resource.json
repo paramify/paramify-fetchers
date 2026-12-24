@@ -1,0 +1,3159 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_detect_new_aws_resource_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "aws_config": {
+      "recorders": [],
+      "status": [],
+      "delivery_channels": []
+     },
+     "eventbridge": {
+      "rules": {}
+     },
+     "sns": {
+      "topics": {}
+     },
+     "validation_results": {
+      "interval_checks": {
+       "New-Resource-Launched-Alert-Rule": {
+        "status": "FAIL",
+        "schedule": "",
+        "reason": "No valid event pattern or schedule found."
+       }
+      },
+      "rule_checks": {
+       "New-Resource-Launched-Alert-Rule": {
+        "present": "FAIL",
+        "enabled": "FAIL",
+        "event_pattern": "FAIL",
+        "sns_target": "FAIL",
+        "trigger_type": "unconfigured"
+       }
+      }
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "config",
+    "describe_configuration_recorder_status",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_configuration_recorders",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_delivery_channels",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "events",
+    "list_rules",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sns",
+    "list_topics",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "answers_without_lists": {
+  "exit": 0,
+  "files": {
+   "aws_detect_new_aws_resource_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "aws_config": {
+      "recorders": [],
+      "status": [],
+      "delivery_channels": []
+     },
+     "eventbridge": {
+      "rules": {}
+     },
+     "sns": {
+      "topics": {}
+     },
+     "validation_results": {
+      "interval_checks": {
+       "New-Resource-Launched-Alert-Rule": {
+        "status": "FAIL",
+        "schedule": "",
+        "reason": "No valid event pattern or schedule found."
+       }
+      },
+      "rule_checks": {
+       "New-Resource-Launched-Alert-Rule": {
+        "present": "FAIL",
+        "enabled": "FAIL",
+        "event_pattern": "FAIL",
+        "sns_target": "FAIL",
+        "trigger_type": "unconfigured"
+       }
+      }
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "config",
+    "describe_configuration_recorder_status",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_configuration_recorders",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_delivery_channels",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "events",
+    "list_rules",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sns",
+    "list_topics",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_detect_new_aws_resource_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "aws_config": {
+      "recorders": [
+       {
+        "name": "default",
+        "recordingGroup": {
+         "allSupported": true
+        }
+       }
+      ],
+      "status": [
+       {
+        "name": "default",
+        "recording": true,
+        "lastStartTime": "2026-01-01T00:00:00.123000+00:00"
+       }
+      ],
+      "delivery_channels": [
+       {
+        "name": "default",
+        "s3BucketName": "bucket"
+       }
+      ]
+     },
+     "eventbridge": {
+      "rules": {
+       "New-Resource-Launched-Alert-Rule": {
+        "rule": {
+         "Name": "New-Resource-Launched-Alert-Rule",
+         "State": "ENABLED",
+         "EventPattern": "{\"source\": [\"aws.config\"]}",
+         "Description": "é"
+        },
+        "targets": [
+         {
+          "Id": "t",
+          "Arn": "arn:aws:lambda:x"
+         },
+         {
+          "Id": "t",
+          "Arn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:New_AWS_Resource_Launch_Detected"
+         }
+        ],
+        "schedule": ""
+       }
+      }
+     },
+     "sns": {
+      "topics": {
+       "New_AWS_Resource_Launch_Detected": {
+        "topic": {
+         "TopicArn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:New_AWS_Resource_Launch_Detected"
+        },
+        "subscriptions": [
+         {
+          "Protocol": "email",
+          "Endpoint": "é@example.com"
+         },
+         {
+          "Protocol": "sqs"
+         }
+        ]
+       }
+      }
+     },
+     "validation_results": {
+      "interval_checks": {
+       "New-Resource-Launched-Alert-Rule": {
+        "status": "NOT_APPLICABLE",
+        "schedule": "",
+        "reason": "Event-driven rule; no monitoring schedule is required."
+       }
+      },
+      "rule_checks": {
+       "New-Resource-Launched-Alert-Rule": {
+        "present": "PASS",
+        "enabled": "PASS",
+        "event_pattern": "PASS",
+        "sns_target": "PASS",
+        "trigger_type": "event"
+       }
+      }
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "config",
+    "describe_configuration_recorder_status",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_configuration_recorders",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_delivery_channels",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "events",
+    "describe_rule",
+    "us-gov-west-1",
+    {
+     "Name": "New-Resource-Launched-Alert-Rule"
+    }
+   ],
+   [
+    "events",
+    "list_rules",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "events",
+    "list_targets_by_rule",
+    "us-gov-west-1",
+    {
+     "Rule": "New-Resource-Launched-Alert-Rule"
+    }
+   ],
+   [
+    "sns",
+    "list_subscriptions_by_topic",
+    "us-gov-west-1",
+    {
+     "TopicArn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:New_AWS_Resource_Launch_Detected"
+    }
+   ],
+   [
+    "sns",
+    "list_topics",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "other_names": {
+  "exit": 0,
+  "files": {
+   "aws_detect_new_aws_resource_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "aws_config": {
+      "recorders": [],
+      "status": [],
+      "delivery_channels": []
+     },
+     "eventbridge": {
+      "rules": {
+       "r": {
+        "rule": {
+         "Name": "r",
+         "State": "ENABLED",
+         "EventPattern": "{\"source\": [\"aws.config\"]}"
+        },
+        "targets": [
+         {
+          "Id": "t",
+          "Arn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:t"
+         }
+        ],
+        "schedule": ""
+       }
+      }
+     },
+     "sns": {
+      "topics": {
+       "t": {
+        "topic": {
+         "TopicArn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:t"
+        },
+        "subscriptions": []
+       }
+      }
+     },
+     "validation_results": {
+      "interval_checks": {
+       "r": {
+        "status": "NOT_APPLICABLE",
+        "schedule": "",
+        "reason": "Event-driven rule; no monitoring schedule is required."
+       }
+      },
+      "rule_checks": {
+       "r": {
+        "present": "PASS",
+        "enabled": "PASS",
+        "event_pattern": "PASS",
+        "sns_target": "PASS",
+        "trigger_type": "event"
+       }
+      }
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "config",
+    "describe_configuration_recorder_status",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_configuration_recorders",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_delivery_channels",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "events",
+    "describe_rule",
+    "us-gov-west-1",
+    {
+     "Name": "r"
+    }
+   ],
+   [
+    "events",
+    "list_rules",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "events",
+    "list_targets_by_rule",
+    "us-gov-west-1",
+    {
+     "Rule": "r"
+    }
+   ],
+   [
+    "sns",
+    "list_subscriptions_by_topic",
+    "us-gov-west-1",
+    {
+     "TopicArn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:t"
+    }
+   ],
+   [
+    "sns",
+    "list_topics",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "empty_names": {
+  "exit": 0,
+  "files": {
+   "aws_detect_new_aws_resource_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "aws_config": {
+      "recorders": [],
+      "status": [],
+      "delivery_channels": []
+     },
+     "eventbridge": {
+      "rules": {
+       "New-Resource-Launched-Alert-Rule": {
+        "rule": {
+         "Name": "New-Resource-Launched-Alert-Rule",
+         "State": "ENABLED",
+         "EventPattern": "{\"source\": [\"aws.config\"]}"
+        },
+        "targets": [
+         {
+          "Id": "t",
+          "Arn": "arn:aws:lambda:x"
+         },
+         {
+          "Id": "t",
+          "Arn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:New_AWS_Resource_Launch_Detected"
+         }
+        ],
+        "schedule": ""
+       }
+      }
+     },
+     "sns": {
+      "topics": {
+       "New_AWS_Resource_Launch_Detected": {
+        "topic": {
+         "TopicArn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:New_AWS_Resource_Launch_Detected"
+        },
+        "subscriptions": [
+         {
+          "Protocol": "email",
+          "Endpoint": "é@example.com"
+         },
+         {
+          "Protocol": "sqs"
+         }
+        ]
+       }
+      }
+     },
+     "validation_results": {
+      "interval_checks": {
+       "New-Resource-Launched-Alert-Rule": {
+        "status": "NOT_APPLICABLE",
+        "schedule": "",
+        "reason": "Event-driven rule; no monitoring schedule is required."
+       }
+      },
+      "rule_checks": {
+       "New-Resource-Launched-Alert-Rule": {
+        "present": "PASS",
+        "enabled": "PASS",
+        "event_pattern": "PASS",
+        "sns_target": "PASS",
+        "trigger_type": "event"
+       }
+      }
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "config",
+    "describe_configuration_recorder_status",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_configuration_recorders",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_delivery_channels",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "events",
+    "describe_rule",
+    "us-gov-west-1",
+    {
+     "Name": "New-Resource-Launched-Alert-Rule"
+    }
+   ],
+   [
+    "events",
+    "list_rules",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "events",
+    "list_targets_by_rule",
+    "us-gov-west-1",
+    {
+     "Rule": "New-Resource-Launched-Alert-Rule"
+    }
+   ],
+   [
+    "sns",
+    "list_subscriptions_by_topic",
+    "us-gov-west-1",
+    {
+     "TopicArn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:New_AWS_Resource_Launch_Detected"
+    }
+   ],
+   [
+    "sns",
+    "list_topics",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "disabled_with_another_target": {
+  "exit": 0,
+  "files": {
+   "aws_detect_new_aws_resource_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "aws_config": {
+      "recorders": [],
+      "status": [],
+      "delivery_channels": []
+     },
+     "eventbridge": {
+      "rules": {
+       "New-Resource-Launched-Alert-Rule": {
+        "rule": {
+         "Name": "New-Resource-Launched-Alert-Rule",
+         "State": "DISABLED",
+         "EventPattern": "{\"source\": [\"aws.config\"]}"
+        },
+        "targets": [
+         {
+          "Id": "t",
+          "Arn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:other"
+         }
+        ],
+        "schedule": ""
+       }
+      }
+     },
+     "sns": {
+      "topics": {
+       "New_AWS_Resource_Launch_Detected": {
+        "topic": {
+         "TopicArn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:New_AWS_Resource_Launch_Detected"
+        },
+        "subscriptions": [
+         {
+          "Protocol": "email",
+          "Endpoint": "é@example.com"
+         },
+         {
+          "Protocol": "sqs"
+         }
+        ]
+       }
+      }
+     },
+     "validation_results": {
+      "interval_checks": {
+       "New-Resource-Launched-Alert-Rule": {
+        "status": "NOT_APPLICABLE",
+        "schedule": "",
+        "reason": "Event-driven rule; no monitoring schedule is required."
+       }
+      },
+      "rule_checks": {
+       "New-Resource-Launched-Alert-Rule": {
+        "present": "PASS",
+        "enabled": "FAIL",
+        "event_pattern": "PASS",
+        "sns_target": "FAIL",
+        "trigger_type": "event"
+       }
+      }
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "config",
+    "describe_configuration_recorder_status",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_configuration_recorders",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_delivery_channels",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "events",
+    "describe_rule",
+    "us-gov-west-1",
+    {
+     "Name": "New-Resource-Launched-Alert-Rule"
+    }
+   ],
+   [
+    "events",
+    "list_rules",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "events",
+    "list_targets_by_rule",
+    "us-gov-west-1",
+    {
+     "Rule": "New-Resource-Launched-Alert-Rule"
+    }
+   ],
+   [
+    "sns",
+    "list_subscriptions_by_topic",
+    "us-gov-west-1",
+    {
+     "TopicArn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:New_AWS_Resource_Launch_Detected"
+    }
+   ],
+   [
+    "sns",
+    "list_topics",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "enabled_with_management_events": {
+  "exit": 0,
+  "files": {
+   "aws_detect_new_aws_resource_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "aws_config": {
+      "recorders": [],
+      "status": [],
+      "delivery_channels": []
+     },
+     "eventbridge": {
+      "rules": {
+       "New-Resource-Launched-Alert-Rule": {
+        "rule": {
+         "Name": "New-Resource-Launched-Alert-Rule",
+         "State": "ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS",
+         "EventPattern": "{}"
+        },
+        "targets": [],
+        "schedule": ""
+       }
+      }
+     },
+     "sns": {
+      "topics": {
+       "New_AWS_Resource_Launch_Detected": {
+        "topic": {
+         "TopicArn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:New_AWS_Resource_Launch_Detected"
+        },
+        "subscriptions": [
+         {
+          "Protocol": "email",
+          "Endpoint": "é@example.com"
+         },
+         {
+          "Protocol": "sqs"
+         }
+        ]
+       }
+      }
+     },
+     "validation_results": {
+      "interval_checks": {
+       "New-Resource-Launched-Alert-Rule": {
+        "status": "FAIL",
+        "schedule": "",
+        "reason": "No valid event pattern or schedule found."
+       }
+      },
+      "rule_checks": {
+       "New-Resource-Launched-Alert-Rule": {
+        "present": "PASS",
+        "enabled": "PASS",
+        "event_pattern": "FAIL",
+        "sns_target": "FAIL",
+        "trigger_type": "unconfigured"
+       }
+      }
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "config",
+    "describe_configuration_recorder_status",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_configuration_recorders",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_delivery_channels",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "events",
+    "describe_rule",
+    "us-gov-west-1",
+    {
+     "Name": "New-Resource-Launched-Alert-Rule"
+    }
+   ],
+   [
+    "events",
+    "list_rules",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "events",
+    "list_targets_by_rule",
+    "us-gov-west-1",
+    {
+     "Rule": "New-Resource-Launched-Alert-Rule"
+    }
+   ],
+   [
+    "sns",
+    "list_subscriptions_by_topic",
+    "us-gov-west-1",
+    {
+     "TopicArn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:New_AWS_Resource_Launch_Detected"
+    }
+   ],
+   [
+    "sns",
+    "list_topics",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "missing_topic": {
+  "exit": 0,
+  "files": {
+   "aws_detect_new_aws_resource_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "aws_config": {
+      "recorders": [],
+      "status": [],
+      "delivery_channels": []
+     },
+     "eventbridge": {
+      "rules": {
+       "New-Resource-Launched-Alert-Rule": {
+        "rule": {
+         "Name": "New-Resource-Launched-Alert-Rule",
+         "State": "ENABLED",
+         "EventPattern": "{\"source\": [\"aws.config\"]}"
+        },
+        "targets": [
+         {
+          "Id": "t",
+          "Arn": "arn:aws:lambda:x"
+         },
+         {
+          "Id": "t",
+          "Arn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:New_AWS_Resource_Launch_Detected"
+         }
+        ],
+        "schedule": ""
+       }
+      }
+     },
+     "sns": {
+      "topics": {}
+     },
+     "validation_results": {
+      "interval_checks": {
+       "New-Resource-Launched-Alert-Rule": {
+        "status": "NOT_APPLICABLE",
+        "schedule": "",
+        "reason": "Event-driven rule; no monitoring schedule is required."
+       }
+      },
+      "rule_checks": {
+       "New-Resource-Launched-Alert-Rule": {
+        "present": "PASS",
+        "enabled": "PASS",
+        "event_pattern": "PASS",
+        "sns_target": "FAIL",
+        "trigger_type": "event"
+       }
+      }
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "config",
+    "describe_configuration_recorder_status",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_configuration_recorders",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_delivery_channels",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "events",
+    "describe_rule",
+    "us-gov-west-1",
+    {
+     "Name": "New-Resource-Launched-Alert-Rule"
+    }
+   ],
+   [
+    "events",
+    "list_rules",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "events",
+    "list_targets_by_rule",
+    "us-gov-west-1",
+    {
+     "Rule": "New-Resource-Launched-Alert-Rule"
+    }
+   ],
+   [
+    "sns",
+    "list_topics",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "missing_topic_and_empty_target": {
+  "exit": 0,
+  "files": {
+   "aws_detect_new_aws_resource_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "aws_config": {
+      "recorders": [],
+      "status": [],
+      "delivery_channels": []
+     },
+     "eventbridge": {
+      "rules": {
+       "New-Resource-Launched-Alert-Rule": {
+        "rule": {
+         "Name": "New-Resource-Launched-Alert-Rule",
+         "State": "ENABLED",
+         "EventPattern": "{\"source\": [\"aws.config\"]}"
+        },
+        "targets": [
+         {
+          "Id": "t",
+          "Arn": ""
+         }
+        ],
+        "schedule": ""
+       }
+      }
+     },
+     "sns": {
+      "topics": {}
+     },
+     "validation_results": {
+      "interval_checks": {
+       "New-Resource-Launched-Alert-Rule": {
+        "status": "NOT_APPLICABLE",
+        "schedule": "",
+        "reason": "Event-driven rule; no monitoring schedule is required."
+       }
+      },
+      "rule_checks": {
+       "New-Resource-Launched-Alert-Rule": {
+        "present": "PASS",
+        "enabled": "PASS",
+        "event_pattern": "PASS",
+        "sns_target": "FAIL",
+        "trigger_type": "event"
+       }
+      }
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "config",
+    "describe_configuration_recorder_status",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_configuration_recorders",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_delivery_channels",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "events",
+    "describe_rule",
+    "us-gov-west-1",
+    {
+     "Name": "New-Resource-Launched-Alert-Rule"
+    }
+   ],
+   [
+    "events",
+    "list_rules",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "events",
+    "list_targets_by_rule",
+    "us-gov-west-1",
+    {
+     "Rule": "New-Resource-Launched-Alert-Rule"
+    }
+   ],
+   [
+    "sns",
+    "list_topics",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "missing_rule": {
+  "exit": 0,
+  "files": {
+   "aws_detect_new_aws_resource_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "aws_config": {
+      "recorders": [],
+      "status": [],
+      "delivery_channels": []
+     },
+     "eventbridge": {
+      "rules": {}
+     },
+     "sns": {
+      "topics": {
+       "New_AWS_Resource_Launch_Detected": {
+        "topic": {
+         "TopicArn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:New_AWS_Resource_Launch_Detected"
+        },
+        "subscriptions": [
+         {
+          "Protocol": "email",
+          "Endpoint": "é@example.com"
+         },
+         {
+          "Protocol": "sqs"
+         }
+        ]
+       }
+      }
+     },
+     "validation_results": {
+      "interval_checks": {
+       "New-Resource-Launched-Alert-Rule": {
+        "status": "FAIL",
+        "schedule": "",
+        "reason": "No valid event pattern or schedule found."
+       }
+      },
+      "rule_checks": {
+       "New-Resource-Launched-Alert-Rule": {
+        "present": "FAIL",
+        "enabled": "FAIL",
+        "event_pattern": "FAIL",
+        "sns_target": "FAIL",
+        "trigger_type": "unconfigured"
+       }
+      }
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "config",
+    "describe_configuration_recorder_status",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_configuration_recorders",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_delivery_channels",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "events",
+    "list_rules",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sns",
+    "list_subscriptions_by_topic",
+    "us-gov-west-1",
+    {
+     "TopicArn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:New_AWS_Resource_Launch_Detected"
+    }
+   ],
+   [
+    "sns",
+    "list_topics",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_trigger": {
+  "exit": 0,
+  "files": {
+   "aws_detect_new_aws_resource_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "aws_config": {
+      "recorders": [],
+      "status": [],
+      "delivery_channels": []
+     },
+     "eventbridge": {
+      "rules": {
+       "New-Resource-Launched-Alert-Rule": {
+        "rule": {
+         "Name": "New-Resource-Launched-Alert-Rule",
+         "State": "ENABLED"
+        },
+        "targets": [
+         {
+          "Id": "t",
+          "Arn": "arn:aws:lambda:x"
+         },
+         {
+          "Id": "t",
+          "Arn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:New_AWS_Resource_Launch_Detected"
+         }
+        ],
+        "schedule": ""
+       }
+      }
+     },
+     "sns": {
+      "topics": {
+       "New_AWS_Resource_Launch_Detected": {
+        "topic": {
+         "TopicArn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:New_AWS_Resource_Launch_Detected"
+        },
+        "subscriptions": [
+         {
+          "Protocol": "email",
+          "Endpoint": "é@example.com"
+         },
+         {
+          "Protocol": "sqs"
+         }
+        ]
+       }
+      }
+     },
+     "validation_results": {
+      "interval_checks": {
+       "New-Resource-Launched-Alert-Rule": {
+        "status": "FAIL",
+        "schedule": "",
+        "reason": "No valid event pattern or schedule found."
+       }
+      },
+      "rule_checks": {
+       "New-Resource-Launched-Alert-Rule": {
+        "present": "PASS",
+        "enabled": "PASS",
+        "event_pattern": "FAIL",
+        "sns_target": "PASS",
+        "trigger_type": "unconfigured"
+       }
+      }
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "config",
+    "describe_configuration_recorder_status",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_configuration_recorders",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_delivery_channels",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "events",
+    "describe_rule",
+    "us-gov-west-1",
+    {
+     "Name": "New-Resource-Launched-Alert-Rule"
+    }
+   ],
+   [
+    "events",
+    "list_rules",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "events",
+    "list_targets_by_rule",
+    "us-gov-west-1",
+    {
+     "Rule": "New-Resource-Launched-Alert-Rule"
+    }
+   ],
+   [
+    "sns",
+    "list_subscriptions_by_topic",
+    "us-gov-west-1",
+    {
+     "TopicArn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:New_AWS_Resource_Launch_Detected"
+    }
+   ],
+   [
+    "sns",
+    "list_topics",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "bad_pattern": {
+  "exit": 0,
+  "files": {
+   "aws_detect_new_aws_resource_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "aws_config": {
+      "recorders": [],
+      "status": [],
+      "delivery_channels": []
+     },
+     "eventbridge": {
+      "rules": {
+       "New-Resource-Launched-Alert-Rule": {
+        "rule": {
+         "Name": "New-Resource-Launched-Alert-Rule",
+         "State": "ENABLED",
+         "EventPattern": "{"
+        },
+        "targets": [
+         {
+          "Id": "t",
+          "Arn": "arn:aws:lambda:x"
+         },
+         {
+          "Id": "t",
+          "Arn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:New_AWS_Resource_Launch_Detected"
+         }
+        ],
+        "schedule": ""
+       }
+      }
+     },
+     "sns": {
+      "topics": {
+       "New_AWS_Resource_Launch_Detected": {
+        "topic": {
+         "TopicArn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:New_AWS_Resource_Launch_Detected"
+        },
+        "subscriptions": [
+         {
+          "Protocol": "email",
+          "Endpoint": "é@example.com"
+         },
+         {
+          "Protocol": "sqs"
+         }
+        ]
+       }
+      }
+     },
+     "validation_results": {
+      "interval_checks": {
+       "New-Resource-Launched-Alert-Rule": {
+        "status": "FAIL",
+        "schedule": "",
+        "reason": "No valid event pattern or schedule found."
+       }
+      },
+      "rule_checks": {
+       "New-Resource-Launched-Alert-Rule": {
+        "present": "PASS",
+        "enabled": "PASS",
+        "event_pattern": "FAIL",
+        "sns_target": "PASS",
+        "trigger_type": "unconfigured"
+       }
+      }
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "config",
+    "describe_configuration_recorder_status",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_configuration_recorders",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_delivery_channels",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "events",
+    "describe_rule",
+    "us-gov-west-1",
+    {
+     "Name": "New-Resource-Launched-Alert-Rule"
+    }
+   ],
+   [
+    "events",
+    "list_rules",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "events",
+    "list_targets_by_rule",
+    "us-gov-west-1",
+    {
+     "Rule": "New-Resource-Launched-Alert-Rule"
+    }
+   ],
+   [
+    "sns",
+    "list_subscriptions_by_topic",
+    "us-gov-west-1",
+    {
+     "TopicArn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:New_AWS_Resource_Launch_Detected"
+    }
+   ],
+   [
+    "sns",
+    "list_topics",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "pattern_not_an_object": {
+  "exit": 0,
+  "files": {
+   "aws_detect_new_aws_resource_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "aws_config": {
+      "recorders": [],
+      "status": [],
+      "delivery_channels": []
+     },
+     "eventbridge": {
+      "rules": {
+       "New-Resource-Launched-Alert-Rule": {
+        "rule": {
+         "Name": "New-Resource-Launched-Alert-Rule",
+         "State": "ENABLED",
+         "EventPattern": "[\"aws.config\"]"
+        },
+        "targets": [
+         {
+          "Id": "t",
+          "Arn": "arn:aws:lambda:x"
+         },
+         {
+          "Id": "t",
+          "Arn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:New_AWS_Resource_Launch_Detected"
+         }
+        ],
+        "schedule": ""
+       }
+      }
+     },
+     "sns": {
+      "topics": {
+       "New_AWS_Resource_Launch_Detected": {
+        "topic": {
+         "TopicArn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:New_AWS_Resource_Launch_Detected"
+        },
+        "subscriptions": [
+         {
+          "Protocol": "email",
+          "Endpoint": "é@example.com"
+         },
+         {
+          "Protocol": "sqs"
+         }
+        ]
+       }
+      }
+     },
+     "validation_results": {
+      "interval_checks": {
+       "New-Resource-Launched-Alert-Rule": {
+        "status": "FAIL",
+        "schedule": "",
+        "reason": "No valid event pattern or schedule found."
+       }
+      },
+      "rule_checks": {
+       "New-Resource-Launched-Alert-Rule": {
+        "present": "PASS",
+        "enabled": "PASS",
+        "event_pattern": "FAIL",
+        "sns_target": "PASS",
+        "trigger_type": "unconfigured"
+       }
+      }
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "config",
+    "describe_configuration_recorder_status",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_configuration_recorders",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_delivery_channels",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "events",
+    "describe_rule",
+    "us-gov-west-1",
+    {
+     "Name": "New-Resource-Launched-Alert-Rule"
+    }
+   ],
+   [
+    "events",
+    "list_rules",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "events",
+    "list_targets_by_rule",
+    "us-gov-west-1",
+    {
+     "Rule": "New-Resource-Launched-Alert-Rule"
+    }
+   ],
+   [
+    "sns",
+    "list_subscriptions_by_topic",
+    "us-gov-west-1",
+    {
+     "TopicArn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:New_AWS_Resource_Launch_Detected"
+    }
+   ],
+   [
+    "sns",
+    "list_topics",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "every_minute": {
+  "exit": 0,
+  "files": {
+   "aws_detect_new_aws_resource_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "aws_config": {
+      "recorders": [],
+      "status": [],
+      "delivery_channels": []
+     },
+     "eventbridge": {
+      "rules": {
+       "New-Resource-Launched-Alert-Rule": {
+        "rule": {
+         "Name": "New-Resource-Launched-Alert-Rule",
+         "State": "ENABLED",
+         "ScheduleExpression": "rate(1 minute)"
+        },
+        "targets": [
+         {
+          "Id": "t",
+          "Arn": "arn:aws:lambda:x"
+         },
+         {
+          "Id": "t",
+          "Arn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:New_AWS_Resource_Launch_Detected"
+         }
+        ],
+        "schedule": "rate(1 minute)"
+       }
+      }
+     },
+     "sns": {
+      "topics": {
+       "New_AWS_Resource_Launch_Detected": {
+        "topic": {
+         "TopicArn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:New_AWS_Resource_Launch_Detected"
+        },
+        "subscriptions": [
+         {
+          "Protocol": "email",
+          "Endpoint": "é@example.com"
+         },
+         {
+          "Protocol": "sqs"
+         }
+        ]
+       }
+      }
+     },
+     "validation_results": {
+      "interval_checks": {
+       "New-Resource-Launched-Alert-Rule": {
+        "status": "PASS",
+        "schedule": "rate(1 minute)",
+        "reason": "Scheduled rules must use rate(1 minute) through rate(5 minutes)."
+       }
+      },
+      "rule_checks": {
+       "New-Resource-Launched-Alert-Rule": {
+        "present": "PASS",
+        "enabled": "PASS",
+        "event_pattern": "NOT_APPLICABLE",
+        "sns_target": "PASS",
+        "trigger_type": "schedule"
+       }
+      }
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "config",
+    "describe_configuration_recorder_status",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_configuration_recorders",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_delivery_channels",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "events",
+    "describe_rule",
+    "us-gov-west-1",
+    {
+     "Name": "New-Resource-Launched-Alert-Rule"
+    }
+   ],
+   [
+    "events",
+    "list_rules",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "events",
+    "list_targets_by_rule",
+    "us-gov-west-1",
+    {
+     "Rule": "New-Resource-Launched-Alert-Rule"
+    }
+   ],
+   [
+    "sns",
+    "list_subscriptions_by_topic",
+    "us-gov-west-1",
+    {
+     "TopicArn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:New_AWS_Resource_Launch_Detected"
+    }
+   ],
+   [
+    "sns",
+    "list_topics",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "every_5_minutes": {
+  "exit": 0,
+  "files": {
+   "aws_detect_new_aws_resource_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "aws_config": {
+      "recorders": [],
+      "status": [],
+      "delivery_channels": []
+     },
+     "eventbridge": {
+      "rules": {
+       "New-Resource-Launched-Alert-Rule": {
+        "rule": {
+         "Name": "New-Resource-Launched-Alert-Rule",
+         "State": "ENABLED",
+         "ScheduleExpression": "rate(5 minutes)"
+        },
+        "targets": [
+         {
+          "Id": "t",
+          "Arn": "arn:aws:lambda:x"
+         },
+         {
+          "Id": "t",
+          "Arn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:New_AWS_Resource_Launch_Detected"
+         }
+        ],
+        "schedule": "rate(5 minutes)"
+       }
+      }
+     },
+     "sns": {
+      "topics": {
+       "New_AWS_Resource_Launch_Detected": {
+        "topic": {
+         "TopicArn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:New_AWS_Resource_Launch_Detected"
+        },
+        "subscriptions": [
+         {
+          "Protocol": "email",
+          "Endpoint": "é@example.com"
+         },
+         {
+          "Protocol": "sqs"
+         }
+        ]
+       }
+      }
+     },
+     "validation_results": {
+      "interval_checks": {
+       "New-Resource-Launched-Alert-Rule": {
+        "status": "PASS",
+        "schedule": "rate(5 minutes)",
+        "reason": "Scheduled rules must use rate(1 minute) through rate(5 minutes)."
+       }
+      },
+      "rule_checks": {
+       "New-Resource-Launched-Alert-Rule": {
+        "present": "PASS",
+        "enabled": "PASS",
+        "event_pattern": "NOT_APPLICABLE",
+        "sns_target": "PASS",
+        "trigger_type": "schedule"
+       }
+      }
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "config",
+    "describe_configuration_recorder_status",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_configuration_recorders",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_delivery_channels",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "events",
+    "describe_rule",
+    "us-gov-west-1",
+    {
+     "Name": "New-Resource-Launched-Alert-Rule"
+    }
+   ],
+   [
+    "events",
+    "list_rules",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "events",
+    "list_targets_by_rule",
+    "us-gov-west-1",
+    {
+     "Rule": "New-Resource-Launched-Alert-Rule"
+    }
+   ],
+   [
+    "sns",
+    "list_subscriptions_by_topic",
+    "us-gov-west-1",
+    {
+     "TopicArn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:New_AWS_Resource_Launch_Detected"
+    }
+   ],
+   [
+    "sns",
+    "list_topics",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "every_6_minutes": {
+  "exit": 0,
+  "files": {
+   "aws_detect_new_aws_resource_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "aws_config": {
+      "recorders": [],
+      "status": [],
+      "delivery_channels": []
+     },
+     "eventbridge": {
+      "rules": {
+       "New-Resource-Launched-Alert-Rule": {
+        "rule": {
+         "Name": "New-Resource-Launched-Alert-Rule",
+         "State": "ENABLED",
+         "ScheduleExpression": "rate(6 minutes)"
+        },
+        "targets": [
+         {
+          "Id": "t",
+          "Arn": "arn:aws:lambda:x"
+         },
+         {
+          "Id": "t",
+          "Arn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:New_AWS_Resource_Launch_Detected"
+         }
+        ],
+        "schedule": "rate(6 minutes)"
+       }
+      }
+     },
+     "sns": {
+      "topics": {
+       "New_AWS_Resource_Launch_Detected": {
+        "topic": {
+         "TopicArn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:New_AWS_Resource_Launch_Detected"
+        },
+        "subscriptions": [
+         {
+          "Protocol": "email",
+          "Endpoint": "é@example.com"
+         },
+         {
+          "Protocol": "sqs"
+         }
+        ]
+       }
+      }
+     },
+     "validation_results": {
+      "interval_checks": {
+       "New-Resource-Launched-Alert-Rule": {
+        "status": "FAIL",
+        "schedule": "rate(6 minutes)",
+        "reason": "Scheduled rules must use rate(1 minute) through rate(5 minutes)."
+       }
+      },
+      "rule_checks": {
+       "New-Resource-Launched-Alert-Rule": {
+        "present": "PASS",
+        "enabled": "PASS",
+        "event_pattern": "NOT_APPLICABLE",
+        "sns_target": "PASS",
+        "trigger_type": "schedule"
+       }
+      }
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "config",
+    "describe_configuration_recorder_status",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_configuration_recorders",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_delivery_channels",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "events",
+    "describe_rule",
+    "us-gov-west-1",
+    {
+     "Name": "New-Resource-Launched-Alert-Rule"
+    }
+   ],
+   [
+    "events",
+    "list_rules",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "events",
+    "list_targets_by_rule",
+    "us-gov-west-1",
+    {
+     "Rule": "New-Resource-Launched-Alert-Rule"
+    }
+   ],
+   [
+    "sns",
+    "list_subscriptions_by_topic",
+    "us-gov-west-1",
+    {
+     "TopicArn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:New_AWS_Resource_Launch_Detected"
+    }
+   ],
+   [
+    "sns",
+    "list_topics",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "every_15_minutes": {
+  "exit": 0,
+  "files": {
+   "aws_detect_new_aws_resource_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "aws_config": {
+      "recorders": [],
+      "status": [],
+      "delivery_channels": []
+     },
+     "eventbridge": {
+      "rules": {
+       "New-Resource-Launched-Alert-Rule": {
+        "rule": {
+         "Name": "New-Resource-Launched-Alert-Rule",
+         "State": "ENABLED",
+         "ScheduleExpression": "rate(15 minutes)"
+        },
+        "targets": [
+         {
+          "Id": "t",
+          "Arn": "arn:aws:lambda:x"
+         },
+         {
+          "Id": "t",
+          "Arn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:New_AWS_Resource_Launch_Detected"
+         }
+        ],
+        "schedule": "rate(15 minutes)"
+       }
+      }
+     },
+     "sns": {
+      "topics": {
+       "New_AWS_Resource_Launch_Detected": {
+        "topic": {
+         "TopicArn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:New_AWS_Resource_Launch_Detected"
+        },
+        "subscriptions": [
+         {
+          "Protocol": "email",
+          "Endpoint": "é@example.com"
+         },
+         {
+          "Protocol": "sqs"
+         }
+        ]
+       }
+      }
+     },
+     "validation_results": {
+      "interval_checks": {
+       "New-Resource-Launched-Alert-Rule": {
+        "status": "FAIL",
+        "schedule": "rate(15 minutes)",
+        "reason": "Scheduled rules must use rate(1 minute) through rate(5 minutes)."
+       }
+      },
+      "rule_checks": {
+       "New-Resource-Launched-Alert-Rule": {
+        "present": "PASS",
+        "enabled": "PASS",
+        "event_pattern": "NOT_APPLICABLE",
+        "sns_target": "PASS",
+        "trigger_type": "schedule"
+       }
+      }
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "config",
+    "describe_configuration_recorder_status",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_configuration_recorders",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_delivery_channels",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "events",
+    "describe_rule",
+    "us-gov-west-1",
+    {
+     "Name": "New-Resource-Launched-Alert-Rule"
+    }
+   ],
+   [
+    "events",
+    "list_rules",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "events",
+    "list_targets_by_rule",
+    "us-gov-west-1",
+    {
+     "Rule": "New-Resource-Launched-Alert-Rule"
+    }
+   ],
+   [
+    "sns",
+    "list_subscriptions_by_topic",
+    "us-gov-west-1",
+    {
+     "TopicArn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:New_AWS_Resource_Launch_Detected"
+    }
+   ],
+   [
+    "sns",
+    "list_topics",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "text_before_the_rate": {
+  "exit": 0,
+  "files": {
+   "aws_detect_new_aws_resource_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "aws_config": {
+      "recorders": [],
+      "status": [],
+      "delivery_channels": []
+     },
+     "eventbridge": {
+      "rules": {
+       "New-Resource-Launched-Alert-Rule": {
+        "rule": {
+         "Name": "New-Resource-Launched-Alert-Rule",
+         "State": "ENABLED",
+         "ScheduleExpression": "at rate(5 minutes)"
+        },
+        "targets": [
+         {
+          "Id": "t",
+          "Arn": "arn:aws:lambda:x"
+         },
+         {
+          "Id": "t",
+          "Arn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:New_AWS_Resource_Launch_Detected"
+         }
+        ],
+        "schedule": "at rate(5 minutes)"
+       }
+      }
+     },
+     "sns": {
+      "topics": {
+       "New_AWS_Resource_Launch_Detected": {
+        "topic": {
+         "TopicArn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:New_AWS_Resource_Launch_Detected"
+        },
+        "subscriptions": [
+         {
+          "Protocol": "email",
+          "Endpoint": "é@example.com"
+         },
+         {
+          "Protocol": "sqs"
+         }
+        ]
+       }
+      }
+     },
+     "validation_results": {
+      "interval_checks": {
+       "New-Resource-Launched-Alert-Rule": {
+        "status": "FAIL",
+        "schedule": "at rate(5 minutes)",
+        "reason": "Scheduled rules must use rate(1 minute) through rate(5 minutes)."
+       }
+      },
+      "rule_checks": {
+       "New-Resource-Launched-Alert-Rule": {
+        "present": "PASS",
+        "enabled": "PASS",
+        "event_pattern": "NOT_APPLICABLE",
+        "sns_target": "PASS",
+        "trigger_type": "schedule"
+       }
+      }
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "config",
+    "describe_configuration_recorder_status",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_configuration_recorders",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_delivery_channels",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "events",
+    "describe_rule",
+    "us-gov-west-1",
+    {
+     "Name": "New-Resource-Launched-Alert-Rule"
+    }
+   ],
+   [
+    "events",
+    "list_rules",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "events",
+    "list_targets_by_rule",
+    "us-gov-west-1",
+    {
+     "Rule": "New-Resource-Launched-Alert-Rule"
+    }
+   ],
+   [
+    "sns",
+    "list_subscriptions_by_topic",
+    "us-gov-west-1",
+    {
+     "TopicArn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:New_AWS_Resource_Launch_Detected"
+    }
+   ],
+   [
+    "sns",
+    "list_topics",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "text_after_the_rate": {
+  "exit": 0,
+  "files": {
+   "aws_detect_new_aws_resource_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "aws_config": {
+      "recorders": [],
+      "status": [],
+      "delivery_channels": []
+     },
+     "eventbridge": {
+      "rules": {
+       "New-Resource-Launched-Alert-Rule": {
+        "rule": {
+         "Name": "New-Resource-Launched-Alert-Rule",
+         "State": "ENABLED",
+         "ScheduleExpression": "rate(5 minutes) UTC"
+        },
+        "targets": [
+         {
+          "Id": "t",
+          "Arn": "arn:aws:lambda:x"
+         },
+         {
+          "Id": "t",
+          "Arn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:New_AWS_Resource_Launch_Detected"
+         }
+        ],
+        "schedule": "rate(5 minutes) UTC"
+       }
+      }
+     },
+     "sns": {
+      "topics": {
+       "New_AWS_Resource_Launch_Detected": {
+        "topic": {
+         "TopicArn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:New_AWS_Resource_Launch_Detected"
+        },
+        "subscriptions": [
+         {
+          "Protocol": "email",
+          "Endpoint": "é@example.com"
+         },
+         {
+          "Protocol": "sqs"
+         }
+        ]
+       }
+      }
+     },
+     "validation_results": {
+      "interval_checks": {
+       "New-Resource-Launched-Alert-Rule": {
+        "status": "FAIL",
+        "schedule": "rate(5 minutes) UTC",
+        "reason": "Scheduled rules must use rate(1 minute) through rate(5 minutes)."
+       }
+      },
+      "rule_checks": {
+       "New-Resource-Launched-Alert-Rule": {
+        "present": "PASS",
+        "enabled": "PASS",
+        "event_pattern": "NOT_APPLICABLE",
+        "sns_target": "PASS",
+        "trigger_type": "schedule"
+       }
+      }
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "config",
+    "describe_configuration_recorder_status",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_configuration_recorders",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_delivery_channels",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "events",
+    "describe_rule",
+    "us-gov-west-1",
+    {
+     "Name": "New-Resource-Launched-Alert-Rule"
+    }
+   ],
+   [
+    "events",
+    "list_rules",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "events",
+    "list_targets_by_rule",
+    "us-gov-west-1",
+    {
+     "Rule": "New-Resource-Launched-Alert-Rule"
+    }
+   ],
+   [
+    "sns",
+    "list_subscriptions_by_topic",
+    "us-gov-west-1",
+    {
+     "TopicArn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:New_AWS_Resource_Launch_Detected"
+    }
+   ],
+   [
+    "sns",
+    "list_topics",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "cron": {
+  "exit": 0,
+  "files": {
+   "aws_detect_new_aws_resource_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "aws_config": {
+      "recorders": [],
+      "status": [],
+      "delivery_channels": []
+     },
+     "eventbridge": {
+      "rules": {
+       "New-Resource-Launched-Alert-Rule": {
+        "rule": {
+         "Name": "New-Resource-Launched-Alert-Rule",
+         "State": "ENABLED",
+         "ScheduleExpression": "cron(0/5 * * * ? *)"
+        },
+        "targets": [
+         {
+          "Id": "t",
+          "Arn": "arn:aws:lambda:x"
+         },
+         {
+          "Id": "t",
+          "Arn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:New_AWS_Resource_Launch_Detected"
+         }
+        ],
+        "schedule": "cron(0/5 * * * ? *)"
+       }
+      }
+     },
+     "sns": {
+      "topics": {
+       "New_AWS_Resource_Launch_Detected": {
+        "topic": {
+         "TopicArn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:New_AWS_Resource_Launch_Detected"
+        },
+        "subscriptions": [
+         {
+          "Protocol": "email",
+          "Endpoint": "é@example.com"
+         },
+         {
+          "Protocol": "sqs"
+         }
+        ]
+       }
+      }
+     },
+     "validation_results": {
+      "interval_checks": {
+       "New-Resource-Launched-Alert-Rule": {
+        "status": "FAIL",
+        "schedule": "cron(0/5 * * * ? *)",
+        "reason": "Scheduled rules must use rate(1 minute) through rate(5 minutes)."
+       }
+      },
+      "rule_checks": {
+       "New-Resource-Launched-Alert-Rule": {
+        "present": "PASS",
+        "enabled": "PASS",
+        "event_pattern": "NOT_APPLICABLE",
+        "sns_target": "PASS",
+        "trigger_type": "schedule"
+       }
+      }
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "config",
+    "describe_configuration_recorder_status",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_configuration_recorders",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_delivery_channels",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "events",
+    "describe_rule",
+    "us-gov-west-1",
+    {
+     "Name": "New-Resource-Launched-Alert-Rule"
+    }
+   ],
+   [
+    "events",
+    "list_rules",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "events",
+    "list_targets_by_rule",
+    "us-gov-west-1",
+    {
+     "Rule": "New-Resource-Launched-Alert-Rule"
+    }
+   ],
+   [
+    "sns",
+    "list_subscriptions_by_topic",
+    "us-gov-west-1",
+    {
+     "TopicArn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:New_AWS_Resource_Launch_Detected"
+    }
+   ],
+   [
+    "sns",
+    "list_topics",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "both_triggers": {
+  "exit": 0,
+  "files": {
+   "aws_detect_new_aws_resource_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "aws_config": {
+      "recorders": [],
+      "status": [],
+      "delivery_channels": []
+     },
+     "eventbridge": {
+      "rules": {
+       "New-Resource-Launched-Alert-Rule": {
+        "rule": {
+         "Name": "New-Resource-Launched-Alert-Rule",
+         "State": "ENABLED",
+         "ScheduleExpression": "rate(2 minutes)",
+         "EventPattern": "{\"source\": [\"aws.config\"]}"
+        },
+        "targets": [
+         {
+          "Id": "t",
+          "Arn": "arn:aws:lambda:x"
+         },
+         {
+          "Id": "t",
+          "Arn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:New_AWS_Resource_Launch_Detected"
+         }
+        ],
+        "schedule": "rate(2 minutes)"
+       }
+      }
+     },
+     "sns": {
+      "topics": {
+       "New_AWS_Resource_Launch_Detected": {
+        "topic": {
+         "TopicArn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:New_AWS_Resource_Launch_Detected"
+        },
+        "subscriptions": [
+         {
+          "Protocol": "email",
+          "Endpoint": "é@example.com"
+         },
+         {
+          "Protocol": "sqs"
+         }
+        ]
+       }
+      }
+     },
+     "validation_results": {
+      "interval_checks": {
+       "New-Resource-Launched-Alert-Rule": {
+        "status": "PASS",
+        "schedule": "rate(2 minutes)",
+        "reason": "Scheduled rules must use rate(1 minute) through rate(5 minutes)."
+       }
+      },
+      "rule_checks": {
+       "New-Resource-Launched-Alert-Rule": {
+        "present": "PASS",
+        "enabled": "PASS",
+        "event_pattern": "PASS",
+        "sns_target": "PASS",
+        "trigger_type": "event_and_schedule"
+       }
+      }
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "config",
+    "describe_configuration_recorder_status",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_configuration_recorders",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_delivery_channels",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "events",
+    "describe_rule",
+    "us-gov-west-1",
+    {
+     "Name": "New-Resource-Launched-Alert-Rule"
+    }
+   ],
+   [
+    "events",
+    "list_rules",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "events",
+    "list_targets_by_rule",
+    "us-gov-west-1",
+    {
+     "Rule": "New-Resource-Launched-Alert-Rule"
+    }
+   ],
+   [
+    "sns",
+    "list_subscriptions_by_topic",
+    "us-gov-west-1",
+    {
+     "TopicArn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:New_AWS_Resource_Launch_Detected"
+    }
+   ],
+   [
+    "sns",
+    "list_topics",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "schedule_and_bad_pattern": {
+  "exit": 0,
+  "files": {
+   "aws_detect_new_aws_resource_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "aws_config": {
+      "recorders": [],
+      "status": [],
+      "delivery_channels": []
+     },
+     "eventbridge": {
+      "rules": {
+       "New-Resource-Launched-Alert-Rule": {
+        "rule": {
+         "Name": "New-Resource-Launched-Alert-Rule",
+         "State": "ENABLED",
+         "ScheduleExpression": "rate(2 minutes)",
+         "EventPattern": "{"
+        },
+        "targets": [
+         {
+          "Id": "t",
+          "Arn": "arn:aws:lambda:x"
+         },
+         {
+          "Id": "t",
+          "Arn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:New_AWS_Resource_Launch_Detected"
+         }
+        ],
+        "schedule": "rate(2 minutes)"
+       }
+      }
+     },
+     "sns": {
+      "topics": {
+       "New_AWS_Resource_Launch_Detected": {
+        "topic": {
+         "TopicArn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:New_AWS_Resource_Launch_Detected"
+        },
+        "subscriptions": [
+         {
+          "Protocol": "email",
+          "Endpoint": "é@example.com"
+         },
+         {
+          "Protocol": "sqs"
+         }
+        ]
+       }
+      }
+     },
+     "validation_results": {
+      "interval_checks": {
+       "New-Resource-Launched-Alert-Rule": {
+        "status": "PASS",
+        "schedule": "rate(2 minutes)",
+        "reason": "Scheduled rules must use rate(1 minute) through rate(5 minutes)."
+       }
+      },
+      "rule_checks": {
+       "New-Resource-Launched-Alert-Rule": {
+        "present": "PASS",
+        "enabled": "PASS",
+        "event_pattern": "FAIL",
+        "sns_target": "PASS",
+        "trigger_type": "schedule"
+       }
+      }
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "config",
+    "describe_configuration_recorder_status",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_configuration_recorders",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_delivery_channels",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "events",
+    "describe_rule",
+    "us-gov-west-1",
+    {
+     "Name": "New-Resource-Launched-Alert-Rule"
+    }
+   ],
+   [
+    "events",
+    "list_rules",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "events",
+    "list_targets_by_rule",
+    "us-gov-west-1",
+    {
+     "Rule": "New-Resource-Launched-Alert-Rule"
+    }
+   ],
+   [
+    "sns",
+    "list_subscriptions_by_topic",
+    "us-gov-west-1",
+    {
+     "TopicArn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:New_AWS_Resource_Launch_Detected"
+    }
+   ],
+   [
+    "sns",
+    "list_topics",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "lists_denied": {
+  "exit": 1,
+  "files": {
+   "aws_detect_new_aws_resource_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "aws_config": {
+      "recorders": [],
+      "status": [],
+      "delivery_channels": []
+     },
+     "eventbridge": {
+      "rules": {}
+     },
+     "sns": {
+      "topics": {}
+     },
+     "validation_results": {
+      "interval_checks": {
+       "New-Resource-Launched-Alert-Rule": {
+        "status": "FAIL",
+        "schedule": "",
+        "reason": "No valid event pattern or schedule found."
+       }
+      },
+      "rule_checks": {
+       "New-Resource-Launched-Alert-Rule": {
+        "present": "FAIL",
+        "enabled": "FAIL",
+        "event_pattern": "FAIL",
+        "sns_target": "FAIL",
+        "trigger_type": "unconfigured"
+       }
+      }
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "5 AWS API failure(s); first: aws configservice describe-configuration-recorders failed; aws configservice describe-configuration-recorder-status failed; aws configservice describe-delivery-channels failed(+2 more)"
+  },
+  "requests": [
+   [
+    "config",
+    "describe_configuration_recorder_status",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_configuration_recorders",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_delivery_channels",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "events",
+    "list_rules",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sns",
+    "list_topics",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "details_denied": {
+  "exit": 1,
+  "files": {
+   "aws_detect_new_aws_resource_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "aws_config": {
+      "recorders": [],
+      "status": [],
+      "delivery_channels": []
+     },
+     "eventbridge": {
+      "rules": {
+       "New-Resource-Launched-Alert-Rule": {
+        "rule": {
+         "Name": "New-Resource-Launched-Alert-Rule",
+         "State": "ENABLED",
+         "ScheduleExpression": "rate(5 minutes)"
+        },
+        "targets": [],
+        "schedule": ""
+       }
+      }
+     },
+     "sns": {
+      "topics": {
+       "New_AWS_Resource_Launch_Detected": {
+        "topic": {
+         "TopicArn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:New_AWS_Resource_Launch_Detected"
+        },
+        "subscriptions": []
+       }
+      }
+     },
+     "validation_results": {
+      "interval_checks": {
+       "New-Resource-Launched-Alert-Rule": {
+        "status": "FAIL",
+        "schedule": "",
+        "reason": "No valid event pattern or schedule found."
+       }
+      },
+      "rule_checks": {
+       "New-Resource-Launched-Alert-Rule": {
+        "present": "PASS",
+        "enabled": "PASS",
+        "event_pattern": "FAIL",
+        "sns_target": "FAIL",
+        "trigger_type": "unconfigured"
+       }
+      }
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "3 AWS API failure(s); first: aws events list-targets-by-rule (New-Resource-Launched-Alert-Rule) failed; aws events describe-rule (New-Resource-Launched-Alert-Rule) failed; aws sns list-subscriptions-by-topic (New_AWS_Resource_Launch_Detected) failed"
+  },
+  "requests": [
+   [
+    "config",
+    "describe_configuration_recorder_status",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_configuration_recorders",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_delivery_channels",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "events",
+    "describe_rule",
+    "us-gov-west-1",
+    {
+     "Name": "New-Resource-Launched-Alert-Rule"
+    }
+   ],
+   [
+    "events",
+    "list_rules",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "events",
+    "list_targets_by_rule",
+    "us-gov-west-1",
+    {
+     "Rule": "New-Resource-Launched-Alert-Rule"
+    }
+   ],
+   [
+    "sns",
+    "list_subscriptions_by_topic",
+    "us-gov-west-1",
+    {
+     "TopicArn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:New_AWS_Resource_Launch_Detected"
+    }
+   ],
+   [
+    "sns",
+    "list_topics",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

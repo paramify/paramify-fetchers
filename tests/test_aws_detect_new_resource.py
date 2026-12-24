@@ -1,39 +1,21 @@
-"""Run the real fetcher against AWS fixtures without credentials or network access.
+"""The checks aws_detect_new_aws_resource makes of the rule's trigger and target.
 
-Run: pytest tests/test_aws_detect_new_resource.py
-Requires Bash and jq.
-
-One test per case, not one test with a subTest loop: each case runs the whole
-fetcher, so eleven in a row made this the slowest test in the suite, and
-pytest-xdist can only spread separate tests over its workers.
+Each case runs the real fetcher against a fake AWS.
 """
-import copy
+from __future__ import annotations
+
 import json
-import os
-from pathlib import Path
-import shutil
-import subprocess
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
+pytest.importorskip("boto3")
+
+from tests import aws_parity  # noqa: E402
+from tests.aws_fake import on  # noqa: E402
+
 NAME = "audit-resource-config-changes"
 TOPIC = "arn:aws:sns:us-east-1:123456789012:" + NAME
-
-pytestmark = pytest.mark.skipif(not (shutil.which("bash") and shutil.which("jq")), reason="requires bash and jq")
-
 RULE = {"Name": NAME, "State": "ENABLED", "EventPattern": json.dumps({"source": ["aws.config"]})}
-BASE = {
-    "sts get-caller-identity": {"Account": "123456789012", "Arn": "arn:aws:iam::123456789012:role/test"},
-    "configservice describe-configuration-recorders": [],
-    "configservice describe-configuration-recorder-status": [],
-    "configservice describe-delivery-channels": [],
-    "events list-rules": [RULE],
-    "events describe-rule": RULE,
-    "events list-targets-by-rule": [{"Arn": TOPIC}],
-    "sns list-topics": [{"TopicArn": TOPIC}],
-    "sns list-subscriptions-by-topic": [],
-}
 # label, changes to the rule, then the expected interval, enabled, event_pattern and sns_target statuses.
 CASES = [
     ("event", {}, "NOT_APPLICABLE", "PASS", "PASS", "PASS"),
@@ -49,55 +31,28 @@ CASES = [
     ("both_triggers", {"ScheduleExpression": "rate(10 minutes)"}, "FAIL", "PASS", "PASS", "PASS"),
 ]
 
-# The fake `aws` answers `aws <service> <operation> ...` with the fixture's entry for "<service> <operation>".
-# jq, not Python: the fetcher calls it about ten times a case, and jq starts several times faster. A call with
-# no fixture entry fails, as a KeyError did when this was a Python script.
-FAKE_AWS = """#!/bin/sh
-exec jq -c --arg k "$1 $2" 'if has($k) then .[$k] else error("no fixture for \\($k)") end' "$AWS_FIXTURE"
-"""
-
-
-@pytest.fixture(scope="module")
-def staged(tmp_path_factory):
-    """The fetcher and the fake aws CLI, staged once for every case."""
-    tmp = tmp_path_factory.mktemp("detect_new_resource")
-    # Stage with Unix newlines so Windows checkouts can run under WSL.
-    for relative in ["aws/detect_new_aws_resource/fetcher.sh", "aws/detect_new_aws_resource/validate.jq",
-                     "aws/_shared/aws.sh", "_lib/status.sh"]:
-        dest = tmp / "fetchers" / relative
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_text((ROOT / "fetchers" / relative).read_text())
-    fake_bin = tmp / "bin"
-    fake_bin.mkdir()
-    fake = fake_bin / "aws"
-    fake.write_text(FAKE_AWS)
-    fake.chmod(0o755)
-    return tmp
-
 
 @pytest.mark.parametrize(("label", "changes", "interval", "enabled", "pattern", "target"), CASES,
                          ids=[case[0] for case in CASES])
-def test_trigger_validation(staged, tmp_path, label, changes, interval, enabled, pattern, target):
-    env = dict(os.environ, PATH=str(staged / "bin") + os.pathsep + os.environ["PATH"],
-               AWS_FIXTURE=str(tmp_path / "fixture.json"), EVIDENCE_DIR=str(tmp_path / "evidence"),
-               AWS_PROFILE="", AWS_DEFAULT_REGION="us-east-1",
-               AWS_DETECT_NEW_RESOURCE_RULE_NAME=NAME, AWS_DETECT_NEW_RESOURCE_TOPIC_NAME=NAME)
-    data = copy.deepcopy(BASE)
-    data["events list-rules"][0].update(changes)
-    data["events describe-rule"] = data["events list-rules"][0]
-    if label == "wrong_target":
-        data["events list-targets-by-rule"] = [{"Arn": TOPIC + "-other"}]
-    if label == "missing_topic":
-        data["sns list-topics"] = []
-    if label == "missing_rule":
-        data["events list-rules"] = []
+def test_trigger_validation(tmp_path, label, changes, interval, enabled, pattern, target):
+    rule = RULE | changes
     # A similarly named rule must never be selected.
-    data["events list-rules"].append({"Name": NAME + "-other", "State": "DISABLED"})
-    (tmp_path / "fixture.json").write_text(json.dumps(data))
-    result = subprocess.run(["bash", str(staged / "fetchers/aws/detect_new_aws_resource/fetcher.sh")],
-                            cwd=tmp_path, env=env, text=True, capture_output=True)
-    assert result.returncode == 0, result.stderr
-    output = json.loads(next((tmp_path / "evidence").glob("*.json")).read_text())
+    rules = [] if label == "missing_rule" else [rule]
+    rules.append({"Name": NAME + "-other", "State": "DISABLED"})
+    run = aws_parity.run_python("detect_new_aws_resource", aws_parity.case(
+        on("config", "describe_configuration_recorders", {"ConfigurationRecorders": []}),
+        on("config", "describe_configuration_recorder_status", {"ConfigurationRecordersStatus": []}),
+        on("config", "describe_delivery_channels", {"DeliveryChannels": []}),
+        on("events", "list_rules", {"Rules": rules}),
+        on("events", "describe_rule", rule, when={"Name": NAME}),
+        on("events", "list_targets_by_rule",
+           {"Targets": [{"Id": "topic", "Arn": TOPIC + ("-other" if label == "wrong_target" else "")}]}, when={"Rule": NAME}),
+        on("sns", "list_topics", {"Topics": [] if label == "missing_topic" else [{"TopicArn": TOPIC}]}),
+        on("sns", "list_subscriptions_by_topic", {"Subscriptions": []}, when={"TopicArn": TOPIC}),
+        region="us-east-1",
+        env={"AWS_DETECT_NEW_RESOURCE_RULE_NAME": NAME, "AWS_DETECT_NEW_RESOURCE_TOPIC_NAME": NAME}), tmp_path)
+    assert run["exit"] == 0, run["stderr"]
+    (output,) = run["files"].values()
     checks = output["results"]["validation_results"]
     assert checks["interval_checks"][NAME]["status"] == interval
     actual = checks["rule_checks"][NAME]
