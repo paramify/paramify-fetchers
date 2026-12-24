@@ -1,0 +1,1028 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_component_ssl_enforcement_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "s3": [],
+     "rds": []
+    },
+    "summary": {
+     "s3_total": 0,
+     "s3_ssl_enforced": 0,
+     "rds_total": 0,
+     "rds_ssl_enforced": 0,
+     "formatted_summary": "S3 Buckets: 0, SSL Enforced: 0\nRDS Instances: 0, SSL Enforced: 0\n"
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "s3",
+    "list_buckets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_component_ssl_enforcement_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "s3": [
+      {
+       "bucket": "web",
+       "ssl_enforced": true,
+       "policy_snippet": {
+        "Sid": "TLS",
+        "Effect": "Deny",
+        "Principal": "*",
+        "Action": "s3:*",
+        "Resource": "*",
+        "Condition": {
+         "Bool": {
+          "aws:SecureTransport": "false"
+         }
+        }
+       }
+      },
+      {
+       "bucket": "logs",
+       "ssl_enforced": false,
+       "policy_snippet": null
+      },
+      {
+       "bucket": "app",
+       "ssl_enforced": true,
+       "policy_snippet": {
+        "Sid": "é",
+        "Effect": "Deny",
+        "Principal": "*",
+        "Action": "s3:*",
+        "Resource": "*",
+        "Condition": {
+         "Bool": {
+          "aws:SecureTransport": "false"
+         }
+        }
+       }
+      },
+      {
+       "bucket": "none",
+       "ssl_enforced": false,
+       "policy_snippet": null
+      }
+     ],
+     "rds": [
+      {
+       "db_instance": "db-2",
+       "ssl_enforced": true,
+       "parameter_groups": [
+        "pg-on"
+       ]
+      },
+      {
+       "db_instance": "db-1",
+       "ssl_enforced": true,
+       "parameter_groups": [
+        "pg-off",
+        "pg-on",
+        "pg-never-read"
+       ]
+      },
+      {
+       "db_instance": "db-3",
+       "ssl_enforced": false,
+       "parameter_groups": [
+        "pg-off"
+       ]
+      },
+      {
+       "db_instance": "db-0",
+       "ssl_enforced": false,
+       "parameter_groups": []
+      }
+     ]
+    },
+    "summary": {
+     "s3_total": 4,
+     "s3_ssl_enforced": 2,
+     "rds_total": 4,
+     "rds_ssl_enforced": 2,
+     "formatted_summary": "S3 Buckets: 4, SSL Enforced: 2\nRDS Instances: 4, SSL Enforced: 2\n"
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_parameters",
+    "us-gov-west-1",
+    {
+     "DBParameterGroupName": "pg-off"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_parameters",
+    "us-gov-west-1",
+    {
+     "DBParameterGroupName": "pg-on"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_policy",
+    "us-gov-west-1",
+    {
+     "Bucket": "app"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_policy",
+    "us-gov-west-1",
+    {
+     "Bucket": "logs"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_policy",
+    "us-gov-west-1",
+    {
+     "Bucket": "none"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_policy",
+    "us-gov-west-1",
+    {
+     "Bucket": "web"
+    }
+   ],
+   [
+    "s3",
+    "list_buckets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "policy_shapes": {
+  "exit": 0,
+  "files": {
+   "aws_component_ssl_enforcement_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "s3": [
+      {
+       "bucket": "two",
+       "ssl_enforced": true,
+       "policy_snippet": null
+      },
+      {
+       "bucket": "true",
+       "ssl_enforced": false,
+       "policy_snippet": null
+      },
+      {
+       "bucket": "allow",
+       "ssl_enforced": false,
+       "policy_snippet": null
+      },
+      {
+       "bucket": "no-condition",
+       "ssl_enforced": true,
+       "policy_snippet": {
+        "Sid": "TLS",
+        "Effect": "Deny",
+        "Principal": "*",
+        "Action": "s3:*",
+        "Resource": "*",
+        "Condition": {
+         "Bool": {
+          "aws:SecureTransport": "false"
+         }
+        }
+       }
+      },
+      {
+       "bucket": "other-condition",
+       "ssl_enforced": false,
+       "policy_snippet": null
+      },
+      {
+       "bucket": "list-value",
+       "ssl_enforced": false,
+       "policy_snippet": null
+      },
+      {
+       "bucket": "bool-value",
+       "ssl_enforced": false,
+       "policy_snippet": null
+      },
+      {
+       "bucket": "one-object",
+       "ssl_enforced": false,
+       "policy_snippet": null
+      },
+      {
+       "bucket": "empty",
+       "ssl_enforced": false,
+       "policy_snippet": null
+      },
+      {
+       "bucket": "no-statement",
+       "ssl_enforced": false,
+       "policy_snippet": null
+      },
+      {
+       "bucket": "no-policy",
+       "ssl_enforced": false,
+       "policy_snippet": null
+      }
+     ],
+     "rds": []
+    },
+    "summary": {
+     "s3_total": 11,
+     "s3_ssl_enforced": 2,
+     "rds_total": 0,
+     "rds_ssl_enforced": 0,
+     "formatted_summary": "S3 Buckets: 11, SSL Enforced: 2\nRDS Instances: 0, SSL Enforced: 0\n"
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "s3",
+    "get_bucket_policy",
+    "us-gov-west-1",
+    {
+     "Bucket": "allow"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_policy",
+    "us-gov-west-1",
+    {
+     "Bucket": "bool-value"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_policy",
+    "us-gov-west-1",
+    {
+     "Bucket": "empty"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_policy",
+    "us-gov-west-1",
+    {
+     "Bucket": "list-value"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_policy",
+    "us-gov-west-1",
+    {
+     "Bucket": "no-condition"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_policy",
+    "us-gov-west-1",
+    {
+     "Bucket": "no-policy"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_policy",
+    "us-gov-west-1",
+    {
+     "Bucket": "no-statement"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_policy",
+    "us-gov-west-1",
+    {
+     "Bucket": "one-object"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_policy",
+    "us-gov-west-1",
+    {
+     "Bucket": "other-condition"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_policy",
+    "us-gov-west-1",
+    {
+     "Bucket": "true"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_policy",
+    "us-gov-west-1",
+    {
+     "Bucket": "two"
+    }
+   ],
+   [
+    "s3",
+    "list_buckets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "parameter_values": {
+  "exit": 0,
+  "files": {
+   "aws_component_ssl_enforcement_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "s3": [],
+     "rds": [
+      {
+       "db_instance": "db-force-1",
+       "ssl_enforced": true,
+       "parameter_groups": [
+        "force-1"
+       ]
+      },
+      {
+       "db_instance": "db-force-0",
+       "ssl_enforced": false,
+       "parameter_groups": [
+        "force-0"
+       ]
+      },
+      {
+       "db_instance": "db-force-on",
+       "ssl_enforced": false,
+       "parameter_groups": [
+        "force-on"
+       ]
+      },
+      {
+       "db_instance": "db-force-unset",
+       "ssl_enforced": false,
+       "parameter_groups": [
+        "force-unset"
+       ]
+      },
+      {
+       "db_instance": "db-secure-1",
+       "ssl_enforced": true,
+       "parameter_groups": [
+        "secure-1"
+       ]
+      },
+      {
+       "db_instance": "db-secure-on",
+       "ssl_enforced": true,
+       "parameter_groups": [
+        "secure-on"
+       ]
+      },
+      {
+       "db_instance": "db-secure-true",
+       "ssl_enforced": true,
+       "parameter_groups": [
+        "secure-true"
+       ]
+      },
+      {
+       "db_instance": "db-secure-off",
+       "ssl_enforced": false,
+       "parameter_groups": [
+        "secure-off"
+       ]
+      },
+      {
+       "db_instance": "db-secure-unset",
+       "ssl_enforced": false,
+       "parameter_groups": [
+        "secure-unset"
+       ]
+      },
+      {
+       "db_instance": "db-other",
+       "ssl_enforced": false,
+       "parameter_groups": [
+        "other"
+       ]
+      }
+     ]
+    },
+    "summary": {
+     "s3_total": 0,
+     "s3_ssl_enforced": 0,
+     "rds_total": 10,
+     "rds_ssl_enforced": 4,
+     "formatted_summary": "S3 Buckets: 0, SSL Enforced: 0\nRDS Instances: 10, SSL Enforced: 4\n"
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_parameters",
+    "us-gov-west-1",
+    {
+     "DBParameterGroupName": "force-0"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_parameters",
+    "us-gov-west-1",
+    {
+     "DBParameterGroupName": "force-1"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_parameters",
+    "us-gov-west-1",
+    {
+     "DBParameterGroupName": "force-on"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_parameters",
+    "us-gov-west-1",
+    {
+     "DBParameterGroupName": "force-unset"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_parameters",
+    "us-gov-west-1",
+    {
+     "DBParameterGroupName": "other"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_parameters",
+    "us-gov-west-1",
+    {
+     "DBParameterGroupName": "secure-1"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_parameters",
+    "us-gov-west-1",
+    {
+     "DBParameterGroupName": "secure-off"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_parameters",
+    "us-gov-west-1",
+    {
+     "DBParameterGroupName": "secure-on"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_parameters",
+    "us-gov-west-1",
+    {
+     "DBParameterGroupName": "secure-true"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_parameters",
+    "us-gov-west-1",
+    {
+     "DBParameterGroupName": "secure-unset"
+    }
+   ],
+   [
+    "s3",
+    "list_buckets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "parameters_empty": {
+  "exit": 0,
+  "files": {
+   "aws_component_ssl_enforcement_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "s3": [],
+     "rds": [
+      {
+       "db_instance": "db",
+       "ssl_enforced": false,
+       "parameter_groups": [
+        "none"
+       ]
+      }
+     ]
+    },
+    "summary": {
+     "s3_total": 0,
+     "s3_ssl_enforced": 0,
+     "rds_total": 1,
+     "rds_ssl_enforced": 0,
+     "formatted_summary": "S3 Buckets: 0, SSL Enforced: 0\nRDS Instances: 1, SSL Enforced: 0\n"
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_parameters",
+    "us-gov-west-1",
+    {
+     "DBParameterGroupName": "none"
+    }
+   ],
+   [
+    "s3",
+    "list_buckets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "policy_denied": {
+  "exit": 0,
+  "files": {
+   "aws_component_ssl_enforcement_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "s3": [
+      {
+       "bucket": "a",
+       "ssl_enforced": false,
+       "policy_snippet": null
+      },
+      {
+       "bucket": "b",
+       "ssl_enforced": true,
+       "policy_snippet": {
+        "Sid": "TLS",
+        "Effect": "Deny",
+        "Principal": "*",
+        "Action": "s3:*",
+        "Resource": "*",
+        "Condition": {
+         "Bool": {
+          "aws:SecureTransport": "false"
+         }
+        }
+       }
+      }
+     ],
+     "rds": []
+    },
+    "summary": {
+     "s3_total": 2,
+     "s3_ssl_enforced": 1,
+     "rds_total": 0,
+     "rds_ssl_enforced": 0,
+     "formatted_summary": "S3 Buckets: 2, SSL Enforced: 1\nRDS Instances: 0, SSL Enforced: 0\n"
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "s3",
+    "get_bucket_policy",
+    "us-gov-west-1",
+    {
+     "Bucket": "a"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_policy",
+    "us-gov-west-1",
+    {
+     "Bucket": "b"
+    }
+   ],
+   [
+    "s3",
+    "list_buckets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "parameters_denied": {
+  "exit": 1,
+  "files": {
+   "aws_component_ssl_enforcement_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "s3": [],
+     "rds": [
+      {
+       "db_instance": "db-1",
+       "ssl_enforced": true,
+       "parameter_groups": [
+        "bad",
+        "good"
+       ]
+      },
+      {
+       "db_instance": "db-2",
+       "ssl_enforced": false,
+       "parameter_groups": [
+        "bad"
+       ]
+      }
+     ]
+    },
+    "summary": {
+     "s3_total": 0,
+     "s3_ssl_enforced": 0,
+     "rds_total": 2,
+     "rds_ssl_enforced": 1,
+     "formatted_summary": "S3 Buckets: 0, SSL Enforced: 0\nRDS Instances: 2, SSL Enforced: 1\n"
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws rds describe-db-parameters (bad) failed"
+  },
+  "requests": [
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_parameters",
+    "us-gov-west-1",
+    {
+     "DBParameterGroupName": "bad"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_parameters",
+    "us-gov-west-1",
+    {
+     "DBParameterGroupName": "good"
+    }
+   ],
+   [
+    "s3",
+    "list_buckets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "parameters_second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_component_ssl_enforcement_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "s3": [],
+     "rds": [
+      {
+       "db_instance": "db",
+       "ssl_enforced": false,
+       "parameter_groups": [
+        "g"
+       ]
+      }
+     ]
+    },
+    "summary": {
+     "s3_total": 0,
+     "s3_ssl_enforced": 0,
+     "rds_total": 1,
+     "rds_ssl_enforced": 0,
+     "formatted_summary": "S3 Buckets: 0, SSL Enforced: 0\nRDS Instances: 1, SSL Enforced: 0\n"
+    }
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws rds describe-db-parameters (g) failed"
+  },
+  "requests": [
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_parameters",
+    "us-gov-west-1",
+    {
+     "DBParameterGroupName": "g"
+    }
+   ],
+   [
+    "s3",
+    "list_buckets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "lists_denied": {
+  "exit": 1,
+  "files": {
+   "aws_component_ssl_enforcement_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "s3": [],
+     "rds": []
+    },
+    "summary": {
+     "s3_total": 0,
+     "s3_ssl_enforced": 0,
+     "rds_total": 0,
+     "rds_ssl_enforced": 0,
+     "formatted_summary": "S3 Buckets: 0, SSL Enforced: 0\nRDS Instances: 0, SSL Enforced: 0\n"
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "2 AWS API failure(s); first: aws s3api list-buckets failed; aws rds describe-db-instances failed"
+  },
+  "requests": [
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "s3",
+    "list_buckets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "buckets_denied": {
+  "exit": 1,
+  "files": {
+   "aws_component_ssl_enforcement_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "s3": [],
+     "rds": [
+      {
+       "db_instance": "db",
+       "ssl_enforced": true,
+       "parameter_groups": [
+        "g"
+       ]
+      }
+     ]
+    },
+    "summary": {
+     "s3_total": 0,
+     "s3_ssl_enforced": 0,
+     "rds_total": 1,
+     "rds_ssl_enforced": 1,
+     "formatted_summary": "S3 Buckets: 0, SSL Enforced: 0\nRDS Instances: 1, SSL Enforced: 1\n"
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws s3api list-buckets failed"
+  },
+  "requests": [
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_parameters",
+    "us-gov-west-1",
+    {
+     "DBParameterGroupName": "g"
+    }
+   ],
+   [
+    "s3",
+    "list_buckets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}
