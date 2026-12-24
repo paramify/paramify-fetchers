@@ -53,5 +53,5 @@ in the window, because a resource with none has no history to show.
 
 ```bash
 AWS_PROFILE=<profile> AWS_DEFAULT_REGION=<region> \
-  EVIDENCE_DIR=./evidence bash fetchers/aws/rds_engine_version_history/fetcher.sh
+  EVIDENCE_DIR=./evidence python fetchers/aws/rds_engine_version_history/fetcher.py
 ```

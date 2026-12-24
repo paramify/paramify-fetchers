@@ -1,0 +1,1309 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_rds_engine_version_history_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "lookback_days": 400,
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "lookback_days": 400,
+     "resources": 0,
+     "snapshots_read": 0,
+     "version_changes": 0,
+     "resources_with_one_version": 0
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "rds",
+    "describe_db_cluster_snapshots",
+    "us-gov-west-1",
+    {
+     "SnapshotType": "automated"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_cluster_snapshots",
+    "us-gov-west-1",
+    {
+     "SnapshotType": "awsbackup"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_cluster_snapshots",
+    "us-gov-west-1",
+    {
+     "SnapshotType": "manual"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_snapshots",
+    "us-gov-west-1",
+    {
+     "SnapshotType": "automated"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_snapshots",
+    "us-gov-west-1",
+    {
+     "SnapshotType": "awsbackup"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_snapshots",
+    "us-gov-west-1",
+    {
+     "SnapshotType": "manual"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_rds_engine_version_history_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "lookback_days": 400,
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "lookback_days": 400,
+     "resources": 6,
+     "snapshots_read": 15,
+     "version_changes": 8,
+     "resources_with_one_version": 1
+    },
+    "results": [
+     {
+      "identifier": "c-1",
+      "kind": "cluster",
+      "snapshots_read": 2,
+      "timeline": [
+       {
+        "version": "15.4",
+        "first_seen_at": "2026-11-01T00:00:00+00:00",
+        "snapshot_type": "automated"
+       },
+       {
+        "version": "15.5",
+        "first_seen_at": "2026-11-02T00:00:00+00:00",
+        "snapshot_type": "automated"
+       }
+      ],
+      "window_start_at": "2026-11-01T00:00:00+00:00",
+      "window_end_at": "2026-11-02T00:00:00+00:00",
+      "current_version": "15.5",
+      "last_change_at": "2026-11-02T00:00:00+00:00"
+     },
+     {
+      "identifier": "db-a",
+      "kind": "cluster",
+      "snapshots_read": 3,
+      "timeline": [
+       {
+        "version": "15.0",
+        "first_seen_at": "2026-10-05T00:00:00+00:00",
+        "snapshot_type": "automated"
+       },
+       {
+        "version": "15.1",
+        "first_seen_at": "2026-11-05T00:00:00+00:00",
+        "snapshot_type": "automated"
+       },
+       {
+        "version": "15.2",
+        "first_seen_at": "2026-11-05T00:00:00.900000+00:00",
+        "snapshot_type": "awsbackup"
+       }
+      ],
+      "window_start_at": "2026-10-05T00:00:00+00:00",
+      "window_end_at": "2026-11-05T00:00:00.900000+00:00",
+      "current_version": "15.2",
+      "last_change_at": "2026-11-05T00:00:00.900000+00:00"
+     },
+     {
+      "identifier": "db-b",
+      "kind": "instance",
+      "snapshots_read": 5,
+      "timeline": [
+       {
+        "version": "16.1",
+        "first_seen_at": "2026-10-01T00:00:00+00:00",
+        "snapshot_type": "automated"
+       },
+       {
+        "version": "16.2",
+        "first_seen_at": "2026-11-01T00:00:00+00:00",
+        "snapshot_type": "automated"
+       },
+       {
+        "version": "16.1",
+        "first_seen_at": "2026-11-10T00:00:00+00:00",
+        "snapshot_type": "automated"
+       },
+       {
+        "version": "16.4",
+        "first_seen_at": "2026-11-20T01:02:03.456000+00:00",
+        "snapshot_type": "automated"
+       }
+      ],
+      "window_start_at": "2026-10-01T00:00:00+00:00",
+      "window_end_at": "2026-11-21T00:00:00+00:00",
+      "current_version": "16.4",
+      "last_change_at": "2026-11-20T01:02:03.456000+00:00"
+     },
+     {
+      "identifier": "db-edge",
+      "kind": "instance",
+      "snapshots_read": 1,
+      "timeline": [
+       {
+        "version": "14.1",
+        "first_seen_at": "2025-10-27T12:00:00+00:00",
+        "snapshot_type": "manual"
+       }
+      ],
+      "window_start_at": "2025-10-27T12:00:00+00:00",
+      "window_end_at": "2025-10-27T12:00:00+00:00",
+      "current_version": "14.1",
+      "last_change_at": null
+     },
+     {
+      "identifier": "db-tie",
+      "kind": "instance",
+      "snapshots_read": 2,
+      "timeline": [
+       {
+        "version": "2",
+        "first_seen_at": "2026-11-05T00:00:00.900000+00:00",
+        "snapshot_type": "awsbackup"
+       },
+       {
+        "version": "1",
+        "first_seen_at": "2026-11-05T00:00:00+00:00",
+        "snapshot_type": "awsbackup"
+       }
+      ],
+      "window_start_at": "2026-11-05T00:00:00.900000+00:00",
+      "window_end_at": "2026-11-05T00:00:00+00:00",
+      "current_version": "1",
+      "last_change_at": "2026-11-05T00:00:00+00:00"
+     },
+     {
+      "identifier": "unversioned",
+      "kind": "instance",
+      "snapshots_read": 2,
+      "timeline": [
+       {
+        "version": null,
+        "first_seen_at": "2026-11-01T00:00:00+00:00",
+        "snapshot_type": "manual"
+       },
+       {
+        "version": "8.0",
+        "first_seen_at": "2026-11-02T00:00:00+00:00",
+        "snapshot_type": "manual"
+       }
+      ],
+      "window_start_at": "2026-11-01T00:00:00+00:00",
+      "window_end_at": "2026-11-02T00:00:00+00:00",
+      "current_version": "8.0",
+      "last_change_at": "2026-11-02T00:00:00+00:00"
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "rds",
+    "describe_db_cluster_snapshots",
+    "us-gov-west-1",
+    {
+     "SnapshotType": "automated"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_cluster_snapshots",
+    "us-gov-west-1",
+    {
+     "SnapshotType": "awsbackup"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_cluster_snapshots",
+    "us-gov-west-1",
+    {
+     "SnapshotType": "manual"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_snapshots",
+    "us-gov-west-1",
+    {
+     "SnapshotType": "automated"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_snapshots",
+    "us-gov-west-1",
+    {
+     "SnapshotType": "awsbackup"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_snapshots",
+    "us-gov-west-1",
+    {
+     "SnapshotType": "manual"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "short_window": {
+  "exit": 0,
+  "files": {
+   "aws_rds_engine_version_history_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "lookback_days": 26,
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "lookback_days": 26,
+     "resources": 1,
+     "snapshots_read": 3,
+     "version_changes": 1,
+     "resources_with_one_version": 0
+    },
+    "results": [
+     {
+      "identifier": "db-b",
+      "kind": "instance",
+      "snapshots_read": 3,
+      "timeline": [
+       {
+        "version": "16.1",
+        "first_seen_at": "2026-11-10T00:00:00+00:00",
+        "snapshot_type": "automated"
+       },
+       {
+        "version": "16.4",
+        "first_seen_at": "2026-11-20T01:02:03.456000+00:00",
+        "snapshot_type": "automated"
+       }
+      ],
+      "window_start_at": "2026-11-10T00:00:00+00:00",
+      "window_end_at": "2026-11-21T00:00:00+00:00",
+      "current_version": "16.4",
+      "last_change_at": "2026-11-20T01:02:03.456000+00:00"
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "rds",
+    "describe_db_cluster_snapshots",
+    "us-gov-west-1",
+    {
+     "SnapshotType": "automated"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_cluster_snapshots",
+    "us-gov-west-1",
+    {
+     "SnapshotType": "awsbackup"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_cluster_snapshots",
+    "us-gov-west-1",
+    {
+     "SnapshotType": "manual"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_snapshots",
+    "us-gov-west-1",
+    {
+     "SnapshotType": "automated"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_snapshots",
+    "us-gov-west-1",
+    {
+     "SnapshotType": "awsbackup"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_snapshots",
+    "us-gov-west-1",
+    {
+     "SnapshotType": "manual"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "window_of_zero_days": {
+  "exit": 0,
+  "files": {
+   "aws_rds_engine_version_history_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "lookback_days": 0,
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "lookback_days": 0,
+     "resources": 0,
+     "snapshots_read": 0,
+     "version_changes": 0,
+     "resources_with_one_version": 0
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "rds",
+    "describe_db_cluster_snapshots",
+    "us-gov-west-1",
+    {
+     "SnapshotType": "automated"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_cluster_snapshots",
+    "us-gov-west-1",
+    {
+     "SnapshotType": "awsbackup"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_cluster_snapshots",
+    "us-gov-west-1",
+    {
+     "SnapshotType": "manual"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_snapshots",
+    "us-gov-west-1",
+    {
+     "SnapshotType": "automated"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_snapshots",
+    "us-gov-west-1",
+    {
+     "SnapshotType": "awsbackup"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_snapshots",
+    "us-gov-west-1",
+    {
+     "SnapshotType": "manual"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "leading_zeros": {
+  "exit": 0,
+  "files": {
+   "aws_rds_engine_version_history_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "lookback_days": 30,
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "lookback_days": 30,
+     "resources": 5,
+     "snapshots_read": 9,
+     "version_changes": 3,
+     "resources_with_one_version": 2
+    },
+    "results": [
+     {
+      "identifier": "c-1",
+      "kind": "cluster",
+      "snapshots_read": 1,
+      "timeline": [
+       {
+        "version": "15.5",
+        "first_seen_at": "2026-11-02T00:00:00+00:00",
+        "snapshot_type": "automated"
+       }
+      ],
+      "window_start_at": "2026-11-02T00:00:00+00:00",
+      "window_end_at": "2026-11-02T00:00:00+00:00",
+      "current_version": "15.5",
+      "last_change_at": null
+     },
+     {
+      "identifier": "db-a",
+      "kind": "instance",
+      "snapshots_read": 2,
+      "timeline": [
+       {
+        "version": "15.1",
+        "first_seen_at": "2026-11-05T00:00:00+00:00",
+        "snapshot_type": "automated"
+       },
+       {
+        "version": "15.2",
+        "first_seen_at": "2026-11-05T00:00:00.900000+00:00",
+        "snapshot_type": "awsbackup"
+       }
+      ],
+      "window_start_at": "2026-11-05T00:00:00+00:00",
+      "window_end_at": "2026-11-05T00:00:00.900000+00:00",
+      "current_version": "15.2",
+      "last_change_at": "2026-11-05T00:00:00.900000+00:00"
+     },
+     {
+      "identifier": "db-b",
+      "kind": "instance",
+      "snapshots_read": 3,
+      "timeline": [
+       {
+        "version": "16.1",
+        "first_seen_at": "2026-11-10T00:00:00+00:00",
+        "snapshot_type": "automated"
+       },
+       {
+        "version": "16.4",
+        "first_seen_at": "2026-11-20T01:02:03.456000+00:00",
+        "snapshot_type": "automated"
+       }
+      ],
+      "window_start_at": "2026-11-10T00:00:00+00:00",
+      "window_end_at": "2026-11-21T00:00:00+00:00",
+      "current_version": "16.4",
+      "last_change_at": "2026-11-20T01:02:03.456000+00:00"
+     },
+     {
+      "identifier": "db-tie",
+      "kind": "instance",
+      "snapshots_read": 2,
+      "timeline": [
+       {
+        "version": "2",
+        "first_seen_at": "2026-11-05T00:00:00.900000+00:00",
+        "snapshot_type": "awsbackup"
+       },
+       {
+        "version": "1",
+        "first_seen_at": "2026-11-05T00:00:00+00:00",
+        "snapshot_type": "awsbackup"
+       }
+      ],
+      "window_start_at": "2026-11-05T00:00:00.900000+00:00",
+      "window_end_at": "2026-11-05T00:00:00+00:00",
+      "current_version": "1",
+      "last_change_at": "2026-11-05T00:00:00+00:00"
+     },
+     {
+      "identifier": "unversioned",
+      "kind": "instance",
+      "snapshots_read": 1,
+      "timeline": [
+       {
+        "version": "8.0",
+        "first_seen_at": "2026-11-02T00:00:00+00:00",
+        "snapshot_type": "manual"
+       }
+      ],
+      "window_start_at": "2026-11-02T00:00:00+00:00",
+      "window_end_at": "2026-11-02T00:00:00+00:00",
+      "current_version": "8.0",
+      "last_change_at": null
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "rds",
+    "describe_db_cluster_snapshots",
+    "us-gov-west-1",
+    {
+     "SnapshotType": "automated"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_cluster_snapshots",
+    "us-gov-west-1",
+    {
+     "SnapshotType": "awsbackup"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_cluster_snapshots",
+    "us-gov-west-1",
+    {
+     "SnapshotType": "manual"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_snapshots",
+    "us-gov-west-1",
+    {
+     "SnapshotType": "automated"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_snapshots",
+    "us-gov-west-1",
+    {
+     "SnapshotType": "awsbackup"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_snapshots",
+    "us-gov-west-1",
+    {
+     "SnapshotType": "manual"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "empty_setting_is_the_default": {
+  "exit": 0,
+  "files": {
+   "aws_rds_engine_version_history_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "lookback_days": 400,
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "lookback_days": 400,
+     "resources": 6,
+     "snapshots_read": 15,
+     "version_changes": 8,
+     "resources_with_one_version": 1
+    },
+    "results": [
+     {
+      "identifier": "c-1",
+      "kind": "cluster",
+      "snapshots_read": 2,
+      "timeline": [
+       {
+        "version": "15.4",
+        "first_seen_at": "2026-11-01T00:00:00+00:00",
+        "snapshot_type": "automated"
+       },
+       {
+        "version": "15.5",
+        "first_seen_at": "2026-11-02T00:00:00+00:00",
+        "snapshot_type": "automated"
+       }
+      ],
+      "window_start_at": "2026-11-01T00:00:00+00:00",
+      "window_end_at": "2026-11-02T00:00:00+00:00",
+      "current_version": "15.5",
+      "last_change_at": "2026-11-02T00:00:00+00:00"
+     },
+     {
+      "identifier": "db-a",
+      "kind": "cluster",
+      "snapshots_read": 3,
+      "timeline": [
+       {
+        "version": "15.0",
+        "first_seen_at": "2026-10-05T00:00:00+00:00",
+        "snapshot_type": "automated"
+       },
+       {
+        "version": "15.1",
+        "first_seen_at": "2026-11-05T00:00:00+00:00",
+        "snapshot_type": "automated"
+       },
+       {
+        "version": "15.2",
+        "first_seen_at": "2026-11-05T00:00:00.900000+00:00",
+        "snapshot_type": "awsbackup"
+       }
+      ],
+      "window_start_at": "2026-10-05T00:00:00+00:00",
+      "window_end_at": "2026-11-05T00:00:00.900000+00:00",
+      "current_version": "15.2",
+      "last_change_at": "2026-11-05T00:00:00.900000+00:00"
+     },
+     {
+      "identifier": "db-b",
+      "kind": "instance",
+      "snapshots_read": 5,
+      "timeline": [
+       {
+        "version": "16.1",
+        "first_seen_at": "2026-10-01T00:00:00+00:00",
+        "snapshot_type": "automated"
+       },
+       {
+        "version": "16.2",
+        "first_seen_at": "2026-11-01T00:00:00+00:00",
+        "snapshot_type": "automated"
+       },
+       {
+        "version": "16.1",
+        "first_seen_at": "2026-11-10T00:00:00+00:00",
+        "snapshot_type": "automated"
+       },
+       {
+        "version": "16.4",
+        "first_seen_at": "2026-11-20T01:02:03.456000+00:00",
+        "snapshot_type": "automated"
+       }
+      ],
+      "window_start_at": "2026-10-01T00:00:00+00:00",
+      "window_end_at": "2026-11-21T00:00:00+00:00",
+      "current_version": "16.4",
+      "last_change_at": "2026-11-20T01:02:03.456000+00:00"
+     },
+     {
+      "identifier": "db-edge",
+      "kind": "instance",
+      "snapshots_read": 1,
+      "timeline": [
+       {
+        "version": "14.1",
+        "first_seen_at": "2025-10-27T12:00:00+00:00",
+        "snapshot_type": "manual"
+       }
+      ],
+      "window_start_at": "2025-10-27T12:00:00+00:00",
+      "window_end_at": "2025-10-27T12:00:00+00:00",
+      "current_version": "14.1",
+      "last_change_at": null
+     },
+     {
+      "identifier": "db-tie",
+      "kind": "instance",
+      "snapshots_read": 2,
+      "timeline": [
+       {
+        "version": "2",
+        "first_seen_at": "2026-11-05T00:00:00.900000+00:00",
+        "snapshot_type": "awsbackup"
+       },
+       {
+        "version": "1",
+        "first_seen_at": "2026-11-05T00:00:00+00:00",
+        "snapshot_type": "awsbackup"
+       }
+      ],
+      "window_start_at": "2026-11-05T00:00:00.900000+00:00",
+      "window_end_at": "2026-11-05T00:00:00+00:00",
+      "current_version": "1",
+      "last_change_at": "2026-11-05T00:00:00+00:00"
+     },
+     {
+      "identifier": "unversioned",
+      "kind": "instance",
+      "snapshots_read": 2,
+      "timeline": [
+       {
+        "version": null,
+        "first_seen_at": "2026-11-01T00:00:00+00:00",
+        "snapshot_type": "manual"
+       },
+       {
+        "version": "8.0",
+        "first_seen_at": "2026-11-02T00:00:00+00:00",
+        "snapshot_type": "manual"
+       }
+      ],
+      "window_start_at": "2026-11-01T00:00:00+00:00",
+      "window_end_at": "2026-11-02T00:00:00+00:00",
+      "current_version": "8.0",
+      "last_change_at": "2026-11-02T00:00:00+00:00"
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "rds",
+    "describe_db_cluster_snapshots",
+    "us-gov-west-1",
+    {
+     "SnapshotType": "automated"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_cluster_snapshots",
+    "us-gov-west-1",
+    {
+     "SnapshotType": "awsbackup"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_cluster_snapshots",
+    "us-gov-west-1",
+    {
+     "SnapshotType": "manual"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_snapshots",
+    "us-gov-west-1",
+    {
+     "SnapshotType": "automated"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_snapshots",
+    "us-gov-west-1",
+    {
+     "SnapshotType": "awsbackup"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_snapshots",
+    "us-gov-west-1",
+    {
+     "SnapshotType": "manual"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "bad_setting": {
+  "exit": 1,
+  "files": {},
+  "failure": {
+   "code": "bad_config",
+   "error": "RDS_HISTORY_LOOKBACK_DAYS must be a whole number, got 'a year'"
+  },
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "negative_setting": {
+  "exit": 1,
+  "files": {},
+  "failure": {
+   "code": "bad_config",
+   "error": "RDS_HISTORY_LOOKBACK_DAYS must be a whole number, got '-1'"
+  },
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "some_denied": {
+  "exit": 1,
+  "files": {
+   "aws_rds_engine_version_history_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "lookback_days": 400,
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "rds:DescribeDBSnapshots",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the DescribeDBSnapshots operation: User is not authorized to perform this action"
+      },
+      {
+       "operation": "rds:DescribeDBClusterSnapshots",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the DescribeDBClusterSnapshots operation: User is not authorized to perform this action"
+      }
+     ]
+    },
+    "summary": {
+     "lookback_days": 400,
+     "resources": 4,
+     "snapshots_read": 12,
+     "version_changes": 7,
+     "resources_with_one_version": 0
+    },
+    "results": [
+     {
+      "identifier": "c-1",
+      "kind": "cluster",
+      "snapshots_read": 2,
+      "timeline": [
+       {
+        "version": "15.4",
+        "first_seen_at": "2026-11-01T00:00:00+00:00",
+        "snapshot_type": "automated"
+       },
+       {
+        "version": "15.5",
+        "first_seen_at": "2026-11-02T00:00:00+00:00",
+        "snapshot_type": "automated"
+       }
+      ],
+      "window_start_at": "2026-11-01T00:00:00+00:00",
+      "window_end_at": "2026-11-02T00:00:00+00:00",
+      "current_version": "15.5",
+      "last_change_at": "2026-11-02T00:00:00+00:00"
+     },
+     {
+      "identifier": "db-a",
+      "kind": "cluster",
+      "snapshots_read": 3,
+      "timeline": [
+       {
+        "version": "15.0",
+        "first_seen_at": "2026-10-05T00:00:00+00:00",
+        "snapshot_type": "automated"
+       },
+       {
+        "version": "15.1",
+        "first_seen_at": "2026-11-05T00:00:00+00:00",
+        "snapshot_type": "automated"
+       },
+       {
+        "version": "15.2",
+        "first_seen_at": "2026-11-05T00:00:00.900000+00:00",
+        "snapshot_type": "awsbackup"
+       }
+      ],
+      "window_start_at": "2026-10-05T00:00:00+00:00",
+      "window_end_at": "2026-11-05T00:00:00.900000+00:00",
+      "current_version": "15.2",
+      "last_change_at": "2026-11-05T00:00:00.900000+00:00"
+     },
+     {
+      "identifier": "db-b",
+      "kind": "instance",
+      "snapshots_read": 5,
+      "timeline": [
+       {
+        "version": "16.1",
+        "first_seen_at": "2026-10-01T00:00:00+00:00",
+        "snapshot_type": "automated"
+       },
+       {
+        "version": "16.2",
+        "first_seen_at": "2026-11-01T00:00:00+00:00",
+        "snapshot_type": "automated"
+       },
+       {
+        "version": "16.1",
+        "first_seen_at": "2026-11-10T00:00:00+00:00",
+        "snapshot_type": "automated"
+       },
+       {
+        "version": "16.4",
+        "first_seen_at": "2026-11-20T01:02:03.456000+00:00",
+        "snapshot_type": "automated"
+       }
+      ],
+      "window_start_at": "2026-10-01T00:00:00+00:00",
+      "window_end_at": "2026-11-21T00:00:00+00:00",
+      "current_version": "16.4",
+      "last_change_at": "2026-11-20T01:02:03.456000+00:00"
+     },
+     {
+      "identifier": "db-tie",
+      "kind": "instance",
+      "snapshots_read": 2,
+      "timeline": [
+       {
+        "version": "2",
+        "first_seen_at": "2026-11-05T00:00:00.900000+00:00",
+        "snapshot_type": "awsbackup"
+       },
+       {
+        "version": "1",
+        "first_seen_at": "2026-11-05T00:00:00+00:00",
+        "snapshot_type": "awsbackup"
+       }
+      ],
+      "window_start_at": "2026-11-05T00:00:00.900000+00:00",
+      "window_end_at": "2026-11-05T00:00:00+00:00",
+      "current_version": "1",
+      "last_change_at": "2026-11-05T00:00:00+00:00"
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "2 AWS API failure(s); first: aws rds describe-db-snapshots --snapshot-type manual failed; aws rds describe-db-cluster-snapshots --snapshot-type awsbackup failed"
+  },
+  "requests": [
+   [
+    "rds",
+    "describe_db_cluster_snapshots",
+    "us-gov-west-1",
+    {
+     "SnapshotType": "automated"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_cluster_snapshots",
+    "us-gov-west-1",
+    {
+     "SnapshotType": "awsbackup"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_cluster_snapshots",
+    "us-gov-west-1",
+    {
+     "SnapshotType": "manual"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_snapshots",
+    "us-gov-west-1",
+    {
+     "SnapshotType": "automated"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_snapshots",
+    "us-gov-west-1",
+    {
+     "SnapshotType": "awsbackup"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_snapshots",
+    "us-gov-west-1",
+    {
+     "SnapshotType": "manual"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "all_denied": {
+  "exit": 1,
+  "files": {
+   "aws_rds_engine_version_history_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "lookback_days": 400,
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "rds:DescribeDBSnapshots",
+       "type": "rate_limited",
+       "message": "An error occurred (Throttling) when calling the DescribeDBSnapshots operation: example message"
+      },
+      {
+       "operation": "rds:DescribeDBClusterSnapshots",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the DescribeDBClusterSnapshots operation: User is not authorized to perform this action"
+      },
+      {
+       "operation": "rds:DescribeDBSnapshots",
+       "type": "rate_limited",
+       "message": "An error occurred (Throttling) when calling the DescribeDBSnapshots operation: example message"
+      },
+      {
+       "operation": "rds:DescribeDBClusterSnapshots",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the DescribeDBClusterSnapshots operation: User is not authorized to perform this action"
+      },
+      {
+       "operation": "rds:DescribeDBSnapshots",
+       "type": "rate_limited",
+       "message": "An error occurred (Throttling) when calling the DescribeDBSnapshots operation: example message"
+      },
+      {
+       "operation": "rds:DescribeDBClusterSnapshots",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the DescribeDBClusterSnapshots operation: User is not authorized to perform this action"
+      }
+     ]
+    },
+    "summary": {
+     "lookback_days": 400,
+     "resources": 0,
+     "snapshots_read": 0,
+     "version_changes": 0,
+     "resources_with_one_version": 0
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "6 AWS API failure(s); first: aws rds describe-db-snapshots --snapshot-type automated failed; aws rds describe-db-cluster-snapshots --snapshot-type automated failed; aws rds describe-db-snapshots --snapshot-type manual failed(+3 more)"
+  },
+  "requests": [
+   [
+    "rds",
+    "describe_db_cluster_snapshots",
+    "us-gov-west-1",
+    {
+     "SnapshotType": "automated"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_cluster_snapshots",
+    "us-gov-west-1",
+    {
+     "SnapshotType": "awsbackup"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_cluster_snapshots",
+    "us-gov-west-1",
+    {
+     "SnapshotType": "manual"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_snapshots",
+    "us-gov-west-1",
+    {
+     "SnapshotType": "automated"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_snapshots",
+    "us-gov-west-1",
+    {
+     "SnapshotType": "awsbackup"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_snapshots",
+    "us-gov-west-1",
+    {
+     "SnapshotType": "manual"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_region": {
+  "exit": 1,
+  "files": {
+   "aws_rds_engine_version_history_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "lookback_days": 400,
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "rds:DescribeDBSnapshots",
+       "type": "partial_failure",
+       "message": "You must specify a region."
+      },
+      {
+       "operation": "rds:DescribeDBClusterSnapshots",
+       "type": "partial_failure",
+       "message": "You must specify a region."
+      },
+      {
+       "operation": "rds:DescribeDBSnapshots",
+       "type": "partial_failure",
+       "message": "You must specify a region."
+      },
+      {
+       "operation": "rds:DescribeDBClusterSnapshots",
+       "type": "partial_failure",
+       "message": "You must specify a region."
+      },
+      {
+       "operation": "rds:DescribeDBSnapshots",
+       "type": "partial_failure",
+       "message": "You must specify a region."
+      },
+      {
+       "operation": "rds:DescribeDBClusterSnapshots",
+       "type": "partial_failure",
+       "message": "You must specify a region."
+      }
+     ]
+    },
+    "summary": {
+     "lookback_days": 400,
+     "resources": 0,
+     "snapshots_read": 0,
+     "version_changes": 0,
+     "resources_with_one_version": 0
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "6 AWS API failure(s); first: aws rds describe-db-snapshots --snapshot-type automated failed; aws rds describe-db-cluster-snapshots --snapshot-type automated failed; aws rds describe-db-snapshots --snapshot-type manual failed(+3 more)"
+  },
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "aws-global",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}
