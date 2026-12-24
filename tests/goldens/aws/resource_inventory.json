@@ -1,0 +1,1163 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_resource_inventory_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "indexes": [],
+     "views": [],
+     "default_view_arn": null,
+     "resource_count": 12
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "resource-explorer-2",
+    "get_default_view",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "resource-explorer-2",
+    "list_indexes",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "resource-explorer-2",
+    "list_views",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "resource-explorer-2",
+    "search",
+    "us-gov-west-1",
+    {
+     "MaxResults": 1,
+     "QueryString": "*"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "count_of_zero": {
+  "exit": 0,
+  "files": {
+   "aws_resource_inventory_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "indexes": [],
+     "views": [],
+     "default_view_arn": null,
+     "resource_count": 0
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "resource-explorer-2",
+    "get_default_view",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "resource-explorer-2",
+    "list_indexes",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "resource-explorer-2",
+    "list_views",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "resource-explorer-2",
+    "search",
+    "us-gov-west-1",
+    {
+     "MaxResults": 1,
+     "QueryString": "*"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "count_left_out": {
+  "exit": 0,
+  "files": {
+   "aws_resource_inventory_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "indexes": [],
+     "views": [],
+     "default_view_arn": null,
+     "resource_count": null
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "resource-explorer-2",
+    "get_default_view",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "resource-explorer-2",
+    "list_indexes",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "resource-explorer-2",
+    "list_views",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "resource-explorer-2",
+    "search",
+    "us-gov-west-1",
+    {
+     "MaxResults": 1,
+     "QueryString": "*"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "count_without_total": {
+  "exit": 0,
+  "files": {
+   "aws_resource_inventory_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "indexes": [],
+     "views": [],
+     "default_view_arn": null,
+     "resource_count": null
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "resource-explorer-2",
+    "get_default_view",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "resource-explorer-2",
+    "list_indexes",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "resource-explorer-2",
+    "list_views",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "resource-explorer-2",
+    "search",
+    "us-gov-west-1",
+    {
+     "MaxResults": 1,
+     "QueryString": "*"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "count_has_more_pages": {
+  "exit": 0,
+  "files": {
+   "aws_resource_inventory_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "indexes": [],
+     "views": [],
+     "default_view_arn": null,
+     "resource_count": 7
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "resource-explorer-2",
+    "get_default_view",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "resource-explorer-2",
+    "list_indexes",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "resource-explorer-2",
+    "list_views",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "resource-explorer-2",
+    "search",
+    "us-gov-west-1",
+    {
+     "MaxResults": 1,
+     "QueryString": "*"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "later_count_page_fails": {
+  "exit": 0,
+  "files": {
+   "aws_resource_inventory_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "indexes": [],
+     "views": [],
+     "default_view_arn": null,
+     "resource_count": 7
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "resource-explorer-2",
+    "get_default_view",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "resource-explorer-2",
+    "list_indexes",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "resource-explorer-2",
+    "list_views",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "resource-explorer-2",
+    "search",
+    "us-gov-west-1",
+    {
+     "MaxResults": 1,
+     "QueryString": "*"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_resource_inventory_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "indexes": [
+      {
+       "Arn": "arn:index/us-gov-west-1",
+       "Region": "us-gov-west-1",
+       "Type": "AGGREGATOR"
+      },
+      {
+       "Arn": "arn:index/us-gov-east-1",
+       "Region": "us-gov-east-1",
+       "Type": "LOCAL"
+      },
+      {
+       "Arn": "a",
+       "Region": null,
+       "Type": null
+      }
+     ],
+     "views": [
+      {
+       "ViewArn": "v-é",
+       "Filters": {
+        "FilterString": ""
+       },
+       "IncludedProperties": [
+        {
+         "Name": "tags"
+        }
+       ]
+      },
+      {
+       "ViewArn": "v-1",
+       "Filters": null,
+       "IncludedProperties": null
+      },
+      {
+       "ViewArn": "v-2",
+       "Filters": null,
+       "IncludedProperties": []
+      }
+     ],
+     "default_view_arn": "v-1",
+     "resource_count": null
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "resource-explorer-2",
+    "get_default_view",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "resource-explorer-2",
+    "get_view",
+    "us-gov-west-1",
+    {
+     "ViewArn": "v-1"
+    }
+   ],
+   [
+    "resource-explorer-2",
+    "get_view",
+    "us-gov-west-1",
+    {
+     "ViewArn": "v-2"
+    }
+   ],
+   [
+    "resource-explorer-2",
+    "get_view",
+    "us-gov-west-1",
+    {
+     "ViewArn": "v-é"
+    }
+   ],
+   [
+    "resource-explorer-2",
+    "list_indexes",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "resource-explorer-2",
+    "list_views",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "lists_left_out": {
+  "exit": 0,
+  "files": {
+   "aws_resource_inventory_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "indexes": [],
+     "views": [],
+     "default_view_arn": null,
+     "resource_count": 3
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "resource-explorer-2",
+    "get_default_view",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "resource-explorer-2",
+    "list_indexes",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "resource-explorer-2",
+    "list_views",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "resource-explorer-2",
+    "search",
+    "us-gov-west-1",
+    {
+     "MaxResults": 1,
+     "QueryString": "*"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "view_left_out": {
+  "exit": 0,
+  "files": {
+   "aws_resource_inventory_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "indexes": [
+      {
+       "Arn": "arn:index/us-gov-west-1",
+       "Region": "us-gov-west-1",
+       "Type": "AGGREGATOR"
+      }
+     ],
+     "views": [
+      null
+     ],
+     "default_view_arn": null,
+     "resource_count": null
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "resource-explorer-2",
+    "get_default_view",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "resource-explorer-2",
+    "get_view",
+    "us-gov-west-1",
+    {
+     "ViewArn": "v-1"
+    }
+   ],
+   [
+    "resource-explorer-2",
+    "list_indexes",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "resource-explorer-2",
+    "list_views",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "not_in_use": {
+  "exit": 0,
+  "files": {
+   "aws_resource_inventory_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "indexes": [],
+     "views": [],
+     "default_view_arn": null,
+     "resource_count": null,
+     "status": "not_enabled"
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "resource-explorer-2",
+    "list_indexes",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "not_enabled": {
+  "exit": 0,
+  "files": {
+   "aws_resource_inventory_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "indexes": [],
+     "views": [],
+     "default_view_arn": null,
+     "resource_count": null,
+     "status": "not_enabled"
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "resource-explorer-2",
+    "list_indexes",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "not_in_use_without_identity": {
+  "exit": 0,
+  "files": {
+   "aws_resource_inventory_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown"
+    },
+    "results": {
+     "indexes": [],
+     "views": [],
+     "default_view_arn": null,
+     "resource_count": null,
+     "status": "not_enabled"
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "resource-explorer-2",
+    "list_indexes",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "indexes_denied": {
+  "exit": 1,
+  "files": {
+   "aws_resource_inventory_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "indexes": [],
+     "views": [
+      {
+       "ViewArn": "v-1",
+       "Filters": null,
+       "IncludedProperties": null
+      }
+     ],
+     "default_view_arn": "v-1",
+     "resource_count": 5
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws resource-explorer-2 list-indexes failed"
+  },
+  "requests": [
+   [
+    "resource-explorer-2",
+    "get_default_view",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "resource-explorer-2",
+    "get_view",
+    "us-gov-west-1",
+    {
+     "ViewArn": "v-1"
+    }
+   ],
+   [
+    "resource-explorer-2",
+    "list_indexes",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "resource-explorer-2",
+    "list_views",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "resource-explorer-2",
+    "search",
+    "us-gov-west-1",
+    {
+     "MaxResults": 1,
+     "QueryString": "*"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "views_denied": {
+  "exit": 1,
+  "files": {
+   "aws_resource_inventory_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "indexes": [
+      {
+       "Arn": "arn:index/us-gov-west-1",
+       "Region": "us-gov-west-1",
+       "Type": "AGGREGATOR"
+      }
+     ],
+     "views": [],
+     "default_view_arn": "v-1",
+     "resource_count": null
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws resource-explorer-2 list-views failed"
+  },
+  "requests": [
+   [
+    "resource-explorer-2",
+    "get_default_view",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "resource-explorer-2",
+    "list_indexes",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "resource-explorer-2",
+    "list_views",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "view_denied": {
+  "exit": 1,
+  "files": {
+   "aws_resource_inventory_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "indexes": [
+      {
+       "Arn": "arn:index/us-gov-west-1",
+       "Region": "us-gov-west-1",
+       "Type": "AGGREGATOR"
+      }
+     ],
+     "views": [
+      {
+       "ViewArn": "v-2",
+       "Filters": null,
+       "IncludedProperties": null
+      }
+     ],
+     "default_view_arn": "v-2",
+     "resource_count": null
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws resource-explorer-2 get-view (v-1) failed"
+  },
+  "requests": [
+   [
+    "resource-explorer-2",
+    "get_default_view",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "resource-explorer-2",
+    "get_view",
+    "us-gov-west-1",
+    {
+     "ViewArn": "v-1"
+    }
+   ],
+   [
+    "resource-explorer-2",
+    "get_view",
+    "us-gov-west-1",
+    {
+     "ViewArn": "v-2"
+    }
+   ],
+   [
+    "resource-explorer-2",
+    "list_indexes",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "resource-explorer-2",
+    "list_views",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "default_and_count_denied": {
+  "exit": 0,
+  "files": {
+   "aws_resource_inventory_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "indexes": [],
+     "views": [],
+     "default_view_arn": null,
+     "resource_count": null
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "resource-explorer-2",
+    "get_default_view",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "resource-explorer-2",
+    "list_indexes",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "resource-explorer-2",
+    "list_views",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "resource-explorer-2",
+    "search",
+    "us-gov-west-1",
+    {
+     "MaxResults": 1,
+     "QueryString": "*"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "default_denied_with_a_failure": {
+  "exit": 1,
+  "files": {
+   "aws_resource_inventory_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "indexes": [
+      {
+       "Arn": "arn:index/us-gov-west-1",
+       "Region": "us-gov-west-1",
+       "Type": "AGGREGATOR"
+      }
+     ],
+     "views": [],
+     "default_view_arn": null,
+     "resource_count": null
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws resource-explorer-2 list-views failed"
+  },
+  "requests": [
+   [
+    "resource-explorer-2",
+    "get_default_view",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "resource-explorer-2",
+    "list_indexes",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "resource-explorer-2",
+    "list_views",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_resource_inventory_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "indexes": [],
+     "views": [],
+     "default_view_arn": null,
+     "resource_count": 1
+    }
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "2 AWS API failure(s); first: aws resource-explorer-2 list-indexes failed; aws resource-explorer-2 list-views failed"
+  },
+  "requests": [
+   [
+    "resource-explorer-2",
+    "get_default_view",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "resource-explorer-2",
+    "list_indexes",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "resource-explorer-2",
+    "list_views",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "resource-explorer-2",
+    "search",
+    "us-gov-west-1",
+    {
+     "MaxResults": 1,
+     "QueryString": "*"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_identity": {
+  "exit": 1,
+  "files": {
+   "aws_resource_inventory_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown"
+    },
+    "results": {
+     "indexes": [],
+     "views": [],
+     "default_view_arn": null,
+     "resource_count": null
+    }
+   }
+  },
+  "failure": {
+   "code": "auth_failed",
+   "error": "3 AWS API failure(s); first: aws sts get-caller-identity failed; aws resource-explorer-2 list-indexes failed; aws resource-explorer-2 list-views failed"
+  },
+  "requests": [
+   [
+    "resource-explorer-2",
+    "get_default_view",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "resource-explorer-2",
+    "list_indexes",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "resource-explorer-2",
+    "list_views",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "resource-explorer-2",
+    "search",
+    "us-gov-west-1",
+    {
+     "MaxResults": 1,
+     "QueryString": "*"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_region": {
+  "exit": 1,
+  "files": {
+   "aws_resource_inventory_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "indexes": [],
+     "views": [],
+     "default_view_arn": null,
+     "resource_count": null
+    }
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "2 AWS API failure(s); first: aws resource-explorer-2 list-indexes failed; aws resource-explorer-2 list-views failed"
+  },
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "aws-global",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}
