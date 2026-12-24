@@ -13,6 +13,8 @@ You do these steps:
 7. [Upload to Paramify](#7-upload-to-paramify)
 8. [Run it on a schedule](#8-run-it-on-a-schedule)
 
+To use only commands, do steps 1 to 3, then go to [The same steps with commands](#the-same-steps-with-commands).
+
 The examples use Okta. The steps are the same for the other platforms, but some also need [targets](#fetchers-that-need-targets).
 
 **You need:**
@@ -63,7 +65,7 @@ paramify run examples/demo.yaml
 paramify evidence evidence/run-*/demo_hello.json
 ```
 
-The first command shows `[OK]` for `demo_hello`. The second command shows the evidence file. If both work, your install is correct.
+The first command shows `[OK]` for `demo_hello`. It also notes that no Paramify API token is set. That is correct for now. The second command shows the evidence file. It works only if you ran the demo one time. If both work, your install is correct.
 
 ## 3. Get your credentials
 
@@ -125,7 +127,7 @@ The TUI lists the variables that have no value. It never shows or asks for the v
    ```
 
    On Linux, use `nano .env`.
-5. Type each value directly after the `=`, with no spaces or quotes. Then save the file.
+5. Find each name below in the file. Type its value directly after the `=`, with no spaces or quotes. Do not change the other lines. If you have no Paramify key yet, leave that line empty. Then save the file.
 
    ```text
    PARAMIFY_UPLOAD_API_TOKEN=your-paramify-key
@@ -143,7 +145,7 @@ Now check the setup:
 paramify doctor manifests/okta.yaml
 ```
 
-Each line that starts with ❌ is something to fix, for example a missing tool or an empty variable.
+Each line that starts with ❌ is something to fix, for example a missing tool or an empty variable. There is one exception: without a Paramify key, you can still collect evidence, but you cannot upload it.
 
 > **Caution:** The `.env` file contains your credentials. Do not share it, and do not copy it to a shared folder. It is for work on your own computer. For scheduled runs, use a [secret manager](#8-run-it-on-a-schedule).
 
@@ -153,18 +155,18 @@ Open the TUI again with `paramify tui`. Select your manifest and press `enter`.
 
 1. Press `2` for the **Run** tab, then `ctrl+r`. Each fetcher shows `OK` when it completes.
 2. Press `3` for the **Evidence** tab. The newest run is first.
-3. Press `enter` to go to the files of the run, then `enter` again to open a file.
+3. Press `enter` to go to the files of the run, then `enter` again to open a file. Press `esc` to close it.
 
-Read the evidence before you upload it. Make sure that it is from the correct account, and that it contains nothing that you do not want in Paramify. Until you upload, the files stay in the `evidence` folder on your computer.
+Read the evidence before you upload it. Make sure that it is from the correct account, and that it contains nothing that you do not want in Paramify. Ask if the numbers are possible. For example, zero administrators is not a real answer. It means that the fetcher could not see them. Until you upload, the files stay in the `evidence` folder on your computer.
 
 If a fetcher fails, the log on the **Run** tab gives the reason. A `401` or `403` usually means that the credential is wrong or that it lacks a permission. Compare it with the page of the platform.
 
 ## 7. Upload to Paramify
 
-> **Caution:** By default, Paramify approves the evidence when you upload it, and no person reviews it. To make a person review it first, set the [approval mode](uploader_guide.md#approval-mode) to `MANUAL` before you collect. On the **Fetchers** tab, select the fetcher in the manifest list and press `e`.
+> **Caution:** By default, Paramify approves the evidence when you upload it, and no person reviews it. To make a person review it first, set the [approval mode](uploader_guide.md#approval-mode) to `MANUAL` before you collect. On the **Fetchers** tab, select the fetcher in the manifest list and press `e`. Press `ctrl+s` to save. There is no command for this setting. Without the TUI, add it to the manifest file as the linked guide shows.
 
 1. Press `5` for the **Paramify** tab.
-2. Press `u`. The TUI shows a plan: each file, and the evidence set that it goes to. It has changed nothing yet.
+2. Press `u`. This key works only when `PARAMIFY_UPLOAD_API_TOKEN` has a value. The TUI shows a plan: each file, and the evidence set that it goes to. It has changed nothing yet.
 3. Read the plan and the address in the question at the bottom. Then select **Yes** to upload.
 
 If an evidence set does not exist, the upload makes it. If you upload the same run again, nothing is sent twice.
@@ -191,7 +193,7 @@ Also set **frequency** on the **Fetchers** tab to how often the manifest runs. T
 
 ## The same steps with commands
 
-The TUI and the commands do the same work. Use the commands for scripts, or if you prefer them.
+The TUI and the commands do the same work. Use the commands for scripts, or if you prefer them. After you add a fetcher, `not yet runnable` is normal. It lists what you must still set.
 
 | Step | TUI | Command |
 |---|---|---|
@@ -199,10 +201,14 @@ The TUI and the commands do the same work. Use the commands for scripts, or if y
 | See the fetchers | `/` | `paramify catalog` |
 | See what one fetcher needs | Select it | `paramify describe okta_phishing_resistant_mfa` |
 | Add a fetcher | `a` | `paramify manifest add okta_phishing_resistant_mfa -f okta` |
-| Connect its credentials | Automatic | `paramify manifest set-secret okta_phishing_resistant_mfa api_token OKTA_API_TOKEN -f okta`, and the same for `org_url` with `OKTA_ORG_URL` |
+| Connect its credentials. Do this for each fetcher. | Automatic | `paramify manifest set-secret okta_phishing_resistant_mfa api_token OKTA_API_TOKEN -f okta`<br>`paramify manifest set-secret okta_phishing_resistant_mfa org_url OKTA_ORG_URL -f okta` |
+| Change a setting | `e` | `paramify manifest set-config <fetcher> <setting>=<value> -f okta` |
+| Choose the stack | **stack** | `paramify manifest set-stack manifests/okta.yaml <stack>` |
 | Add the variables to `.env` | `E` | `paramify env -m manifests/okta.yaml --write` |
 | Collect | `2`, then `ctrl+r` | `paramify run manifests/okta.yaml` |
-| Preview the upload | `5`, then `u` | `paramify upload -f manifests/okta.yaml --plan` |
+| List the runs | `3` | `paramify runs` |
+| Read an evidence file | `enter` | `paramify evidence evidence/run-<run>/okta_phishing_resistant_mfa.json`, with a run from the list |
+| Preview the upload. This needs your Paramify key. | `5`, then `u` | `paramify upload -f manifests/okta.yaml --plan` |
 | Upload | Select **Yes** | `paramify upload -f manifests/okta.yaml` |
 
 ## Read next
