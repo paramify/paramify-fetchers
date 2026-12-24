@@ -181,7 +181,7 @@ def test_a_profile_in_the_env_file_keeps_the_profile_region(tmp_path, monkeypatc
     env_file.write_text("AWS_PROFILE=example-govcloud\n")
     monkeypatch.setattr(fetcher["aws"], "dotenv_path", lambda: env_file)
     with mock.patch.dict(os.environ):
-        for name in ("AWS_PROFILE", "AWS_REGION", "AWS_DEFAULT_REGION"):
+        for name in ("AWS_PROFILE", "AWS_REGION", "AWS_DEFAULT_REGION", "PYTHON_DOTENV_DISABLED"):
             os.environ.pop(name, None)
         assert fetcher["default_region"]() == ""
 

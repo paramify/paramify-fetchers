@@ -1,13 +1,13 @@
 name: aws_transit_gateway_routes
-version: 0.2.1
+version: 0.2.2
 description: Lists Transit Gateways with their attachments, each route table's associations and routes, static versus propagated split, and blackhole routes as evidence of network segmentation.
 category: aws
 
 supports_targets: true
 
 runtime:
-  type: bash
-  entry: fetcher.sh
+  type: python
+  entry: fetcher.py
 
 output:
   type: json
@@ -36,7 +36,7 @@ evidence_set:
   reference_id: EVD-AWS-TGW-ROUTES
   name: Transit Gateway Routes
   instructions: |
-    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/transit_gateway_routes/fetcher.sh
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/transit_gateway_routes/fetcher.py
 
     Access: sts:GetCallerIdentity, ec2:DescribeTransitGateways, ec2:DescribeTransitGatewayRouteTables, ec2:DescribeTransitGatewayAttachments, ec2:GetTransitGatewayRouteTableAssociations and ec2:SearchTransitGatewayRoutes on the account that owns the transit gateway. AmazonVPCReadOnlyAccess does not grant the Transit Gateway actions.
 

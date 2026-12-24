@@ -1,0 +1,1904 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_client_vpn_endpoints_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "client_vpn_endpoints": [],
+     "summary": {
+      "total_endpoints": 0,
+      "split_tunnel_endpoints": 0,
+      "total_authorization_rules": 0,
+      "rules_to_any_destination": 0,
+      "rules_authorizing_all_groups": 0,
+      "endpoints_without_authorization_rules": 0,
+      "total_routes": 0,
+      "routes_to_any_destination": 0,
+      "endpoints_with_unread_lists": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "ec2",
+    "describe_client_vpn_endpoints",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_list_in_answer": {
+  "exit": 0,
+  "files": {
+   "aws_client_vpn_endpoints_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "client_vpn_endpoints": [],
+     "summary": {
+      "total_endpoints": 0,
+      "split_tunnel_endpoints": 0,
+      "total_authorization_rules": 0,
+      "rules_to_any_destination": 0,
+      "rules_authorizing_all_groups": 0,
+      "endpoints_without_authorization_rules": 0,
+      "total_routes": 0,
+      "routes_to_any_destination": 0,
+      "endpoints_with_unread_lists": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "ec2",
+    "describe_client_vpn_endpoints",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_client_vpn_endpoints_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "client_vpn_endpoints": [
+      {
+       "Id": "vpn-b",
+       "Name": "staff",
+       "Description": "é",
+       "Status": "available",
+       "StatusMessage": "",
+       "SplitTunnel": true,
+       "VpnProtocol": "openvpn",
+       "TransportProtocol": "udp",
+       "VpnPort": 443,
+       "ClientCidrBlock": "10.1.0.0/22",
+       "DnsServers": [],
+       "DnsName": "vpn-b.example",
+       "VpcId": "vpc-1",
+       "SecurityGroupIds": [
+        "sg-1"
+       ],
+       "ServerCertificateArn": "arn:server",
+       "Authentication": [
+        {
+         "Type": "certificate-authentication",
+         "DirectoryId": null,
+         "ClientRootCertificateChain": "arn:root",
+         "SamlProviderArn": null,
+         "SelfServiceSamlProviderArn": null
+        },
+        {
+         "Type": "directory-service-authentication",
+         "DirectoryId": "d-1",
+         "ClientRootCertificateChain": null,
+         "SamlProviderArn": null,
+         "SelfServiceSamlProviderArn": null
+        },
+        {
+         "Type": "federated-authentication",
+         "DirectoryId": null,
+         "ClientRootCertificateChain": null,
+         "SamlProviderArn": "arn:saml",
+         "SelfServiceSamlProviderArn": "arn:self"
+        }
+       ],
+       "ConnectionLogging": {
+        "Enabled": true,
+        "LogGroup": "g",
+        "LogStream": "s"
+       },
+       "SessionTimeoutHours": 24,
+       "SelfServicePortalUrl": "https://portal.example",
+       "ClientConnectEnabled": false,
+       "RouteEnforcement": false,
+       "DisconnectOnSessionTimeout": true,
+       "TargetNetworks": [
+        {
+         "AssociationId": "a-1",
+         "VpcId": "vpc-1",
+         "SubnetId": "subnet-a",
+         "Status": "associated",
+         "SecurityGroupIds": [
+          "sg-1"
+         ]
+        },
+        {
+         "AssociationId": "a-2",
+         "VpcId": null,
+         "SubnetId": null,
+         "Status": null,
+         "SecurityGroupIds": null
+        }
+       ],
+       "AuthorizationRules": [
+        {
+         "DestinationCidr": "0.0.0.0/0",
+         "AuthorizeAllGroups": true,
+         "AccessGroupId": null,
+         "Description": null,
+         "Status": "active"
+        },
+        {
+         "DestinationCidr": "::/0",
+         "AuthorizeAllGroups": false,
+         "AccessGroupId": "g",
+         "Description": "d",
+         "Status": "revoking"
+        },
+        {
+         "DestinationCidr": "10.0.0.0/8",
+         "AuthorizeAllGroups": true,
+         "AccessGroupId": null,
+         "Description": null,
+         "Status": "active"
+        },
+        {
+         "DestinationCidr": null,
+         "AuthorizeAllGroups": null,
+         "AccessGroupId": null,
+         "Description": null,
+         "Status": null
+        }
+       ],
+       "Routes": [
+        {
+         "DestinationCidr": "0.0.0.0/0",
+         "TargetSubnet": "subnet-a",
+         "Origin": "associate",
+         "Type": "Nat",
+         "Status": "active",
+         "Description": null
+        },
+        {
+         "DestinationCidr": "10.0.0.0/8",
+         "TargetSubnet": "subnet-a",
+         "Origin": "associate",
+         "Type": "Nat",
+         "Status": "active",
+         "Description": "d"
+        },
+        {
+         "DestinationCidr": "::/0",
+         "TargetSubnet": "subnet-a",
+         "Origin": "associate",
+         "Type": "Nat",
+         "Status": "active",
+         "Description": null
+        },
+        {
+         "DestinationCidr": null,
+         "TargetSubnet": null,
+         "Origin": null,
+         "Type": null,
+         "Status": null,
+         "Description": null
+        }
+       ]
+      },
+      {
+       "Id": "vpn-a",
+       "Name": "",
+       "Description": "é",
+       "Status": "available",
+       "StatusMessage": "",
+       "SplitTunnel": false,
+       "VpnProtocol": "openvpn",
+       "TransportProtocol": "udp",
+       "VpnPort": 443,
+       "ClientCidrBlock": "10.1.0.0/22",
+       "DnsServers": [],
+       "DnsName": "vpn-a.example",
+       "VpcId": "vpc-1",
+       "SecurityGroupIds": [
+        "sg-1"
+       ],
+       "ServerCertificateArn": "arn:server",
+       "Authentication": [],
+       "ConnectionLogging": {
+        "Enabled": false,
+        "LogGroup": null,
+        "LogStream": null
+       },
+       "SessionTimeoutHours": null,
+       "SelfServicePortalUrl": null,
+       "ClientConnectEnabled": false,
+       "RouteEnforcement": null,
+       "DisconnectOnSessionTimeout": null,
+       "TargetNetworks": [],
+       "AuthorizationRules": [],
+       "Routes": []
+      },
+      {
+       "Id": "vpn-c",
+       "Name": "",
+       "Description": null,
+       "Status": null,
+       "StatusMessage": null,
+       "SplitTunnel": null,
+       "VpnProtocol": null,
+       "TransportProtocol": null,
+       "VpnPort": null,
+       "ClientCidrBlock": null,
+       "DnsServers": null,
+       "DnsName": null,
+       "VpcId": null,
+       "SecurityGroupIds": null,
+       "ServerCertificateArn": null,
+       "Authentication": null,
+       "ConnectionLogging": {
+        "Enabled": null,
+        "LogGroup": null,
+        "LogStream": null
+       },
+       "SessionTimeoutHours": null,
+       "SelfServicePortalUrl": null,
+       "ClientConnectEnabled": null,
+       "RouteEnforcement": null,
+       "DisconnectOnSessionTimeout": null,
+       "TargetNetworks": [],
+       "AuthorizationRules": [
+        {
+         "DestinationCidr": "10.0.0.0/8",
+         "AuthorizeAllGroups": false,
+         "AccessGroupId": null,
+         "Description": null,
+         "Status": "active"
+        }
+       ],
+       "Routes": [
+        {
+         "DestinationCidr": "10.0.0.0/8",
+         "TargetSubnet": "subnet-a",
+         "Origin": "associate",
+         "Type": "Nat",
+         "Status": "active",
+         "Description": null
+        }
+       ]
+      }
+     ],
+     "summary": {
+      "total_endpoints": 3,
+      "split_tunnel_endpoints": 1,
+      "total_authorization_rules": 5,
+      "rules_to_any_destination": 2,
+      "rules_authorizing_all_groups": 2,
+      "endpoints_without_authorization_rules": 1,
+      "total_routes": 5,
+      "routes_to_any_destination": 2,
+      "endpoints_with_unread_lists": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "ec2",
+    "describe_client_vpn_authorization_rules",
+    "us-gov-west-1",
+    {
+     "ClientVpnEndpointId": "vpn-a"
+    }
+   ],
+   [
+    "ec2",
+    "describe_client_vpn_authorization_rules",
+    "us-gov-west-1",
+    {
+     "ClientVpnEndpointId": "vpn-b"
+    }
+   ],
+   [
+    "ec2",
+    "describe_client_vpn_authorization_rules",
+    "us-gov-west-1",
+    {
+     "ClientVpnEndpointId": "vpn-c"
+    }
+   ],
+   [
+    "ec2",
+    "describe_client_vpn_endpoints",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_client_vpn_routes",
+    "us-gov-west-1",
+    {
+     "ClientVpnEndpointId": "vpn-a"
+    }
+   ],
+   [
+    "ec2",
+    "describe_client_vpn_routes",
+    "us-gov-west-1",
+    {
+     "ClientVpnEndpointId": "vpn-b"
+    }
+   ],
+   [
+    "ec2",
+    "describe_client_vpn_routes",
+    "us-gov-west-1",
+    {
+     "ClientVpnEndpointId": "vpn-c"
+    }
+   ],
+   [
+    "ec2",
+    "describe_client_vpn_target_networks",
+    "us-gov-west-1",
+    {
+     "ClientVpnEndpointId": "vpn-a"
+    }
+   ],
+   [
+    "ec2",
+    "describe_client_vpn_target_networks",
+    "us-gov-west-1",
+    {
+     "ClientVpnEndpointId": "vpn-b"
+    }
+   ],
+   [
+    "ec2",
+    "describe_client_vpn_target_networks",
+    "us-gov-west-1",
+    {
+     "ClientVpnEndpointId": "vpn-c"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "answers_without_lists": {
+  "exit": 0,
+  "files": {
+   "aws_client_vpn_endpoints_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "client_vpn_endpoints": [
+      {
+       "Id": "vpn-b",
+       "Name": "",
+       "Description": "é",
+       "Status": "available",
+       "StatusMessage": "",
+       "SplitTunnel": false,
+       "VpnProtocol": "openvpn",
+       "TransportProtocol": "udp",
+       "VpnPort": 443,
+       "ClientCidrBlock": "10.1.0.0/22",
+       "DnsServers": [],
+       "DnsName": "vpn-b.example",
+       "VpcId": "vpc-1",
+       "SecurityGroupIds": [
+        "sg-1"
+       ],
+       "ServerCertificateArn": "arn:server",
+       "Authentication": [],
+       "ConnectionLogging": {
+        "Enabled": false,
+        "LogGroup": null,
+        "LogStream": null
+       },
+       "SessionTimeoutHours": null,
+       "SelfServicePortalUrl": null,
+       "ClientConnectEnabled": false,
+       "RouteEnforcement": null,
+       "DisconnectOnSessionTimeout": null,
+       "TargetNetworks": [],
+       "AuthorizationRules": [],
+       "Routes": []
+      }
+     ],
+     "summary": {
+      "total_endpoints": 1,
+      "split_tunnel_endpoints": 0,
+      "total_authorization_rules": 0,
+      "rules_to_any_destination": 0,
+      "rules_authorizing_all_groups": 0,
+      "endpoints_without_authorization_rules": 1,
+      "total_routes": 0,
+      "routes_to_any_destination": 0,
+      "endpoints_with_unread_lists": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "ec2",
+    "describe_client_vpn_authorization_rules",
+    "us-gov-west-1",
+    {
+     "ClientVpnEndpointId": "vpn-b"
+    }
+   ],
+   [
+    "ec2",
+    "describe_client_vpn_endpoints",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_client_vpn_routes",
+    "us-gov-west-1",
+    {
+     "ClientVpnEndpointId": "vpn-b"
+    }
+   ],
+   [
+    "ec2",
+    "describe_client_vpn_target_networks",
+    "us-gov-west-1",
+    {
+     "ClientVpnEndpointId": "vpn-b"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "endpoints_denied": {
+  "exit": 1,
+  "files": {
+   "aws_client_vpn_endpoints_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "client_vpn_endpoints": null,
+     "summary": {
+      "total_endpoints": null,
+      "split_tunnel_endpoints": null,
+      "total_authorization_rules": null,
+      "rules_to_any_destination": null,
+      "rules_authorizing_all_groups": null,
+      "endpoints_without_authorization_rules": null,
+      "total_routes": null,
+      "routes_to_any_destination": null,
+      "endpoints_with_unread_lists": null
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws ec2 describe-client-vpn-endpoints failed"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_client_vpn_endpoints",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "networks_denied": {
+  "exit": 1,
+  "files": {
+   "aws_client_vpn_endpoints_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "client_vpn_endpoints": [
+      {
+       "Id": "vpn-b",
+       "Name": "staff",
+       "Description": "é",
+       "Status": "available",
+       "StatusMessage": "",
+       "SplitTunnel": true,
+       "VpnProtocol": "openvpn",
+       "TransportProtocol": "udp",
+       "VpnPort": 443,
+       "ClientCidrBlock": "10.1.0.0/22",
+       "DnsServers": [],
+       "DnsName": "vpn-b.example",
+       "VpcId": "vpc-1",
+       "SecurityGroupIds": [
+        "sg-1"
+       ],
+       "ServerCertificateArn": "arn:server",
+       "Authentication": [
+        {
+         "Type": "certificate-authentication",
+         "DirectoryId": null,
+         "ClientRootCertificateChain": "arn:root",
+         "SamlProviderArn": null,
+         "SelfServiceSamlProviderArn": null
+        },
+        {
+         "Type": "directory-service-authentication",
+         "DirectoryId": "d-1",
+         "ClientRootCertificateChain": null,
+         "SamlProviderArn": null,
+         "SelfServiceSamlProviderArn": null
+        },
+        {
+         "Type": "federated-authentication",
+         "DirectoryId": null,
+         "ClientRootCertificateChain": null,
+         "SamlProviderArn": "arn:saml",
+         "SelfServiceSamlProviderArn": "arn:self"
+        }
+       ],
+       "ConnectionLogging": {
+        "Enabled": true,
+        "LogGroup": "g",
+        "LogStream": "s"
+       },
+       "SessionTimeoutHours": 24,
+       "SelfServicePortalUrl": "https://portal.example",
+       "ClientConnectEnabled": false,
+       "RouteEnforcement": false,
+       "DisconnectOnSessionTimeout": true,
+       "TargetNetworks": null,
+       "AuthorizationRules": [
+        {
+         "DestinationCidr": "0.0.0.0/0",
+         "AuthorizeAllGroups": true,
+         "AccessGroupId": null,
+         "Description": null,
+         "Status": "active"
+        },
+        {
+         "DestinationCidr": "::/0",
+         "AuthorizeAllGroups": false,
+         "AccessGroupId": "g",
+         "Description": "d",
+         "Status": "revoking"
+        },
+        {
+         "DestinationCidr": "10.0.0.0/8",
+         "AuthorizeAllGroups": true,
+         "AccessGroupId": null,
+         "Description": null,
+         "Status": "active"
+        },
+        {
+         "DestinationCidr": null,
+         "AuthorizeAllGroups": null,
+         "AccessGroupId": null,
+         "Description": null,
+         "Status": null
+        }
+       ],
+       "Routes": [
+        {
+         "DestinationCidr": "0.0.0.0/0",
+         "TargetSubnet": "subnet-a",
+         "Origin": "associate",
+         "Type": "Nat",
+         "Status": "active",
+         "Description": null
+        },
+        {
+         "DestinationCidr": "10.0.0.0/8",
+         "TargetSubnet": "subnet-a",
+         "Origin": "associate",
+         "Type": "Nat",
+         "Status": "active",
+         "Description": "d"
+        },
+        {
+         "DestinationCidr": "::/0",
+         "TargetSubnet": "subnet-a",
+         "Origin": "associate",
+         "Type": "Nat",
+         "Status": "active",
+         "Description": null
+        },
+        {
+         "DestinationCidr": null,
+         "TargetSubnet": null,
+         "Origin": null,
+         "Type": null,
+         "Status": null,
+         "Description": null
+        }
+       ]
+      },
+      {
+       "Id": "vpn-a",
+       "Name": "",
+       "Description": "é",
+       "Status": "available",
+       "StatusMessage": "",
+       "SplitTunnel": false,
+       "VpnProtocol": "openvpn",
+       "TransportProtocol": "udp",
+       "VpnPort": 443,
+       "ClientCidrBlock": "10.1.0.0/22",
+       "DnsServers": [],
+       "DnsName": "vpn-a.example",
+       "VpcId": "vpc-1",
+       "SecurityGroupIds": [
+        "sg-1"
+       ],
+       "ServerCertificateArn": "arn:server",
+       "Authentication": [],
+       "ConnectionLogging": {
+        "Enabled": false,
+        "LogGroup": null,
+        "LogStream": null
+       },
+       "SessionTimeoutHours": null,
+       "SelfServicePortalUrl": null,
+       "ClientConnectEnabled": false,
+       "RouteEnforcement": null,
+       "DisconnectOnSessionTimeout": null,
+       "TargetNetworks": [],
+       "AuthorizationRules": [],
+       "Routes": []
+      },
+      {
+       "Id": "vpn-c",
+       "Name": "",
+       "Description": null,
+       "Status": null,
+       "StatusMessage": null,
+       "SplitTunnel": null,
+       "VpnProtocol": null,
+       "TransportProtocol": null,
+       "VpnPort": null,
+       "ClientCidrBlock": null,
+       "DnsServers": null,
+       "DnsName": null,
+       "VpcId": null,
+       "SecurityGroupIds": null,
+       "ServerCertificateArn": null,
+       "Authentication": null,
+       "ConnectionLogging": {
+        "Enabled": null,
+        "LogGroup": null,
+        "LogStream": null
+       },
+       "SessionTimeoutHours": null,
+       "SelfServicePortalUrl": null,
+       "ClientConnectEnabled": null,
+       "RouteEnforcement": null,
+       "DisconnectOnSessionTimeout": null,
+       "TargetNetworks": [],
+       "AuthorizationRules": [
+        {
+         "DestinationCidr": "10.0.0.0/8",
+         "AuthorizeAllGroups": false,
+         "AccessGroupId": null,
+         "Description": null,
+         "Status": "active"
+        }
+       ],
+       "Routes": [
+        {
+         "DestinationCidr": "10.0.0.0/8",
+         "TargetSubnet": "subnet-a",
+         "Origin": "associate",
+         "Type": "Nat",
+         "Status": "active",
+         "Description": null
+        }
+       ]
+      }
+     ],
+     "summary": {
+      "total_endpoints": 3,
+      "split_tunnel_endpoints": 1,
+      "total_authorization_rules": 5,
+      "rules_to_any_destination": 2,
+      "rules_authorizing_all_groups": 2,
+      "endpoints_without_authorization_rules": 1,
+      "total_routes": 5,
+      "routes_to_any_destination": 2,
+      "endpoints_with_unread_lists": 1
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws ec2 describe-client-vpn-target-networks (vpn-b) failed"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_client_vpn_authorization_rules",
+    "us-gov-west-1",
+    {
+     "ClientVpnEndpointId": "vpn-a"
+    }
+   ],
+   [
+    "ec2",
+    "describe_client_vpn_authorization_rules",
+    "us-gov-west-1",
+    {
+     "ClientVpnEndpointId": "vpn-b"
+    }
+   ],
+   [
+    "ec2",
+    "describe_client_vpn_authorization_rules",
+    "us-gov-west-1",
+    {
+     "ClientVpnEndpointId": "vpn-c"
+    }
+   ],
+   [
+    "ec2",
+    "describe_client_vpn_endpoints",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_client_vpn_routes",
+    "us-gov-west-1",
+    {
+     "ClientVpnEndpointId": "vpn-a"
+    }
+   ],
+   [
+    "ec2",
+    "describe_client_vpn_routes",
+    "us-gov-west-1",
+    {
+     "ClientVpnEndpointId": "vpn-b"
+    }
+   ],
+   [
+    "ec2",
+    "describe_client_vpn_routes",
+    "us-gov-west-1",
+    {
+     "ClientVpnEndpointId": "vpn-c"
+    }
+   ],
+   [
+    "ec2",
+    "describe_client_vpn_target_networks",
+    "us-gov-west-1",
+    {
+     "ClientVpnEndpointId": "vpn-a"
+    }
+   ],
+   [
+    "ec2",
+    "describe_client_vpn_target_networks",
+    "us-gov-west-1",
+    {
+     "ClientVpnEndpointId": "vpn-b"
+    }
+   ],
+   [
+    "ec2",
+    "describe_client_vpn_target_networks",
+    "us-gov-west-1",
+    {
+     "ClientVpnEndpointId": "vpn-c"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "rules_denied": {
+  "exit": 1,
+  "files": {
+   "aws_client_vpn_endpoints_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "client_vpn_endpoints": [
+      {
+       "Id": "vpn-b",
+       "Name": "staff",
+       "Description": "é",
+       "Status": "available",
+       "StatusMessage": "",
+       "SplitTunnel": true,
+       "VpnProtocol": "openvpn",
+       "TransportProtocol": "udp",
+       "VpnPort": 443,
+       "ClientCidrBlock": "10.1.0.0/22",
+       "DnsServers": [],
+       "DnsName": "vpn-b.example",
+       "VpcId": "vpc-1",
+       "SecurityGroupIds": [
+        "sg-1"
+       ],
+       "ServerCertificateArn": "arn:server",
+       "Authentication": [
+        {
+         "Type": "certificate-authentication",
+         "DirectoryId": null,
+         "ClientRootCertificateChain": "arn:root",
+         "SamlProviderArn": null,
+         "SelfServiceSamlProviderArn": null
+        },
+        {
+         "Type": "directory-service-authentication",
+         "DirectoryId": "d-1",
+         "ClientRootCertificateChain": null,
+         "SamlProviderArn": null,
+         "SelfServiceSamlProviderArn": null
+        },
+        {
+         "Type": "federated-authentication",
+         "DirectoryId": null,
+         "ClientRootCertificateChain": null,
+         "SamlProviderArn": "arn:saml",
+         "SelfServiceSamlProviderArn": "arn:self"
+        }
+       ],
+       "ConnectionLogging": {
+        "Enabled": true,
+        "LogGroup": "g",
+        "LogStream": "s"
+       },
+       "SessionTimeoutHours": 24,
+       "SelfServicePortalUrl": "https://portal.example",
+       "ClientConnectEnabled": false,
+       "RouteEnforcement": false,
+       "DisconnectOnSessionTimeout": true,
+       "TargetNetworks": [
+        {
+         "AssociationId": "a-1",
+         "VpcId": "vpc-1",
+         "SubnetId": "subnet-a",
+         "Status": "associated",
+         "SecurityGroupIds": [
+          "sg-1"
+         ]
+        },
+        {
+         "AssociationId": "a-2",
+         "VpcId": null,
+         "SubnetId": null,
+         "Status": null,
+         "SecurityGroupIds": null
+        }
+       ],
+       "AuthorizationRules": null,
+       "Routes": [
+        {
+         "DestinationCidr": "0.0.0.0/0",
+         "TargetSubnet": "subnet-a",
+         "Origin": "associate",
+         "Type": "Nat",
+         "Status": "active",
+         "Description": null
+        },
+        {
+         "DestinationCidr": "10.0.0.0/8",
+         "TargetSubnet": "subnet-a",
+         "Origin": "associate",
+         "Type": "Nat",
+         "Status": "active",
+         "Description": "d"
+        },
+        {
+         "DestinationCidr": "::/0",
+         "TargetSubnet": "subnet-a",
+         "Origin": "associate",
+         "Type": "Nat",
+         "Status": "active",
+         "Description": null
+        },
+        {
+         "DestinationCidr": null,
+         "TargetSubnet": null,
+         "Origin": null,
+         "Type": null,
+         "Status": null,
+         "Description": null
+        }
+       ]
+      },
+      {
+       "Id": "vpn-a",
+       "Name": "",
+       "Description": "é",
+       "Status": "available",
+       "StatusMessage": "",
+       "SplitTunnel": false,
+       "VpnProtocol": "openvpn",
+       "TransportProtocol": "udp",
+       "VpnPort": 443,
+       "ClientCidrBlock": "10.1.0.0/22",
+       "DnsServers": [],
+       "DnsName": "vpn-a.example",
+       "VpcId": "vpc-1",
+       "SecurityGroupIds": [
+        "sg-1"
+       ],
+       "ServerCertificateArn": "arn:server",
+       "Authentication": [],
+       "ConnectionLogging": {
+        "Enabled": false,
+        "LogGroup": null,
+        "LogStream": null
+       },
+       "SessionTimeoutHours": null,
+       "SelfServicePortalUrl": null,
+       "ClientConnectEnabled": false,
+       "RouteEnforcement": null,
+       "DisconnectOnSessionTimeout": null,
+       "TargetNetworks": [],
+       "AuthorizationRules": [],
+       "Routes": []
+      },
+      {
+       "Id": "vpn-c",
+       "Name": "",
+       "Description": null,
+       "Status": null,
+       "StatusMessage": null,
+       "SplitTunnel": null,
+       "VpnProtocol": null,
+       "TransportProtocol": null,
+       "VpnPort": null,
+       "ClientCidrBlock": null,
+       "DnsServers": null,
+       "DnsName": null,
+       "VpcId": null,
+       "SecurityGroupIds": null,
+       "ServerCertificateArn": null,
+       "Authentication": null,
+       "ConnectionLogging": {
+        "Enabled": null,
+        "LogGroup": null,
+        "LogStream": null
+       },
+       "SessionTimeoutHours": null,
+       "SelfServicePortalUrl": null,
+       "ClientConnectEnabled": null,
+       "RouteEnforcement": null,
+       "DisconnectOnSessionTimeout": null,
+       "TargetNetworks": [],
+       "AuthorizationRules": [
+        {
+         "DestinationCidr": "10.0.0.0/8",
+         "AuthorizeAllGroups": false,
+         "AccessGroupId": null,
+         "Description": null,
+         "Status": "active"
+        }
+       ],
+       "Routes": [
+        {
+         "DestinationCidr": "10.0.0.0/8",
+         "TargetSubnet": "subnet-a",
+         "Origin": "associate",
+         "Type": "Nat",
+         "Status": "active",
+         "Description": null
+        }
+       ]
+      }
+     ],
+     "summary": {
+      "total_endpoints": 3,
+      "split_tunnel_endpoints": 1,
+      "total_authorization_rules": null,
+      "rules_to_any_destination": null,
+      "rules_authorizing_all_groups": null,
+      "endpoints_without_authorization_rules": null,
+      "total_routes": 5,
+      "routes_to_any_destination": 2,
+      "endpoints_with_unread_lists": 1
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws ec2 describe-client-vpn-authorization-rules (vpn-b) failed"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_client_vpn_authorization_rules",
+    "us-gov-west-1",
+    {
+     "ClientVpnEndpointId": "vpn-a"
+    }
+   ],
+   [
+    "ec2",
+    "describe_client_vpn_authorization_rules",
+    "us-gov-west-1",
+    {
+     "ClientVpnEndpointId": "vpn-b"
+    }
+   ],
+   [
+    "ec2",
+    "describe_client_vpn_authorization_rules",
+    "us-gov-west-1",
+    {
+     "ClientVpnEndpointId": "vpn-c"
+    }
+   ],
+   [
+    "ec2",
+    "describe_client_vpn_endpoints",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_client_vpn_routes",
+    "us-gov-west-1",
+    {
+     "ClientVpnEndpointId": "vpn-a"
+    }
+   ],
+   [
+    "ec2",
+    "describe_client_vpn_routes",
+    "us-gov-west-1",
+    {
+     "ClientVpnEndpointId": "vpn-b"
+    }
+   ],
+   [
+    "ec2",
+    "describe_client_vpn_routes",
+    "us-gov-west-1",
+    {
+     "ClientVpnEndpointId": "vpn-c"
+    }
+   ],
+   [
+    "ec2",
+    "describe_client_vpn_target_networks",
+    "us-gov-west-1",
+    {
+     "ClientVpnEndpointId": "vpn-a"
+    }
+   ],
+   [
+    "ec2",
+    "describe_client_vpn_target_networks",
+    "us-gov-west-1",
+    {
+     "ClientVpnEndpointId": "vpn-b"
+    }
+   ],
+   [
+    "ec2",
+    "describe_client_vpn_target_networks",
+    "us-gov-west-1",
+    {
+     "ClientVpnEndpointId": "vpn-c"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "routes_denied": {
+  "exit": 1,
+  "files": {
+   "aws_client_vpn_endpoints_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "client_vpn_endpoints": [
+      {
+       "Id": "vpn-b",
+       "Name": "staff",
+       "Description": "é",
+       "Status": "available",
+       "StatusMessage": "",
+       "SplitTunnel": true,
+       "VpnProtocol": "openvpn",
+       "TransportProtocol": "udp",
+       "VpnPort": 443,
+       "ClientCidrBlock": "10.1.0.0/22",
+       "DnsServers": [],
+       "DnsName": "vpn-b.example",
+       "VpcId": "vpc-1",
+       "SecurityGroupIds": [
+        "sg-1"
+       ],
+       "ServerCertificateArn": "arn:server",
+       "Authentication": [
+        {
+         "Type": "certificate-authentication",
+         "DirectoryId": null,
+         "ClientRootCertificateChain": "arn:root",
+         "SamlProviderArn": null,
+         "SelfServiceSamlProviderArn": null
+        },
+        {
+         "Type": "directory-service-authentication",
+         "DirectoryId": "d-1",
+         "ClientRootCertificateChain": null,
+         "SamlProviderArn": null,
+         "SelfServiceSamlProviderArn": null
+        },
+        {
+         "Type": "federated-authentication",
+         "DirectoryId": null,
+         "ClientRootCertificateChain": null,
+         "SamlProviderArn": "arn:saml",
+         "SelfServiceSamlProviderArn": "arn:self"
+        }
+       ],
+       "ConnectionLogging": {
+        "Enabled": true,
+        "LogGroup": "g",
+        "LogStream": "s"
+       },
+       "SessionTimeoutHours": 24,
+       "SelfServicePortalUrl": "https://portal.example",
+       "ClientConnectEnabled": false,
+       "RouteEnforcement": false,
+       "DisconnectOnSessionTimeout": true,
+       "TargetNetworks": [
+        {
+         "AssociationId": "a-1",
+         "VpcId": "vpc-1",
+         "SubnetId": "subnet-a",
+         "Status": "associated",
+         "SecurityGroupIds": [
+          "sg-1"
+         ]
+        },
+        {
+         "AssociationId": "a-2",
+         "VpcId": null,
+         "SubnetId": null,
+         "Status": null,
+         "SecurityGroupIds": null
+        }
+       ],
+       "AuthorizationRules": [
+        {
+         "DestinationCidr": "0.0.0.0/0",
+         "AuthorizeAllGroups": true,
+         "AccessGroupId": null,
+         "Description": null,
+         "Status": "active"
+        },
+        {
+         "DestinationCidr": "::/0",
+         "AuthorizeAllGroups": false,
+         "AccessGroupId": "g",
+         "Description": "d",
+         "Status": "revoking"
+        },
+        {
+         "DestinationCidr": "10.0.0.0/8",
+         "AuthorizeAllGroups": true,
+         "AccessGroupId": null,
+         "Description": null,
+         "Status": "active"
+        },
+        {
+         "DestinationCidr": null,
+         "AuthorizeAllGroups": null,
+         "AccessGroupId": null,
+         "Description": null,
+         "Status": null
+        }
+       ],
+       "Routes": null
+      },
+      {
+       "Id": "vpn-a",
+       "Name": "",
+       "Description": "é",
+       "Status": "available",
+       "StatusMessage": "",
+       "SplitTunnel": false,
+       "VpnProtocol": "openvpn",
+       "TransportProtocol": "udp",
+       "VpnPort": 443,
+       "ClientCidrBlock": "10.1.0.0/22",
+       "DnsServers": [],
+       "DnsName": "vpn-a.example",
+       "VpcId": "vpc-1",
+       "SecurityGroupIds": [
+        "sg-1"
+       ],
+       "ServerCertificateArn": "arn:server",
+       "Authentication": [],
+       "ConnectionLogging": {
+        "Enabled": false,
+        "LogGroup": null,
+        "LogStream": null
+       },
+       "SessionTimeoutHours": null,
+       "SelfServicePortalUrl": null,
+       "ClientConnectEnabled": false,
+       "RouteEnforcement": null,
+       "DisconnectOnSessionTimeout": null,
+       "TargetNetworks": [],
+       "AuthorizationRules": [],
+       "Routes": []
+      },
+      {
+       "Id": "vpn-c",
+       "Name": "",
+       "Description": null,
+       "Status": null,
+       "StatusMessage": null,
+       "SplitTunnel": null,
+       "VpnProtocol": null,
+       "TransportProtocol": null,
+       "VpnPort": null,
+       "ClientCidrBlock": null,
+       "DnsServers": null,
+       "DnsName": null,
+       "VpcId": null,
+       "SecurityGroupIds": null,
+       "ServerCertificateArn": null,
+       "Authentication": null,
+       "ConnectionLogging": {
+        "Enabled": null,
+        "LogGroup": null,
+        "LogStream": null
+       },
+       "SessionTimeoutHours": null,
+       "SelfServicePortalUrl": null,
+       "ClientConnectEnabled": null,
+       "RouteEnforcement": null,
+       "DisconnectOnSessionTimeout": null,
+       "TargetNetworks": [],
+       "AuthorizationRules": [
+        {
+         "DestinationCidr": "10.0.0.0/8",
+         "AuthorizeAllGroups": false,
+         "AccessGroupId": null,
+         "Description": null,
+         "Status": "active"
+        }
+       ],
+       "Routes": [
+        {
+         "DestinationCidr": "10.0.0.0/8",
+         "TargetSubnet": "subnet-a",
+         "Origin": "associate",
+         "Type": "Nat",
+         "Status": "active",
+         "Description": null
+        }
+       ]
+      }
+     ],
+     "summary": {
+      "total_endpoints": 3,
+      "split_tunnel_endpoints": 1,
+      "total_authorization_rules": 5,
+      "rules_to_any_destination": 2,
+      "rules_authorizing_all_groups": 2,
+      "endpoints_without_authorization_rules": 1,
+      "total_routes": null,
+      "routes_to_any_destination": null,
+      "endpoints_with_unread_lists": 1
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws ec2 describe-client-vpn-routes (vpn-b) failed"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_client_vpn_authorization_rules",
+    "us-gov-west-1",
+    {
+     "ClientVpnEndpointId": "vpn-a"
+    }
+   ],
+   [
+    "ec2",
+    "describe_client_vpn_authorization_rules",
+    "us-gov-west-1",
+    {
+     "ClientVpnEndpointId": "vpn-b"
+    }
+   ],
+   [
+    "ec2",
+    "describe_client_vpn_authorization_rules",
+    "us-gov-west-1",
+    {
+     "ClientVpnEndpointId": "vpn-c"
+    }
+   ],
+   [
+    "ec2",
+    "describe_client_vpn_endpoints",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_client_vpn_routes",
+    "us-gov-west-1",
+    {
+     "ClientVpnEndpointId": "vpn-a"
+    }
+   ],
+   [
+    "ec2",
+    "describe_client_vpn_routes",
+    "us-gov-west-1",
+    {
+     "ClientVpnEndpointId": "vpn-b"
+    }
+   ],
+   [
+    "ec2",
+    "describe_client_vpn_routes",
+    "us-gov-west-1",
+    {
+     "ClientVpnEndpointId": "vpn-c"
+    }
+   ],
+   [
+    "ec2",
+    "describe_client_vpn_target_networks",
+    "us-gov-west-1",
+    {
+     "ClientVpnEndpointId": "vpn-a"
+    }
+   ],
+   [
+    "ec2",
+    "describe_client_vpn_target_networks",
+    "us-gov-west-1",
+    {
+     "ClientVpnEndpointId": "vpn-b"
+    }
+   ],
+   [
+    "ec2",
+    "describe_client_vpn_target_networks",
+    "us-gov-west-1",
+    {
+     "ClientVpnEndpointId": "vpn-c"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "later_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_client_vpn_endpoints_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "client_vpn_endpoints": [
+      {
+       "Id": "vpn-b",
+       "Name": "staff",
+       "Description": "é",
+       "Status": "available",
+       "StatusMessage": "",
+       "SplitTunnel": true,
+       "VpnProtocol": "openvpn",
+       "TransportProtocol": "udp",
+       "VpnPort": 443,
+       "ClientCidrBlock": "10.1.0.0/22",
+       "DnsServers": [],
+       "DnsName": "vpn-b.example",
+       "VpcId": "vpc-1",
+       "SecurityGroupIds": [
+        "sg-1"
+       ],
+       "ServerCertificateArn": "arn:server",
+       "Authentication": [
+        {
+         "Type": "certificate-authentication",
+         "DirectoryId": null,
+         "ClientRootCertificateChain": "arn:root",
+         "SamlProviderArn": null,
+         "SelfServiceSamlProviderArn": null
+        },
+        {
+         "Type": "directory-service-authentication",
+         "DirectoryId": "d-1",
+         "ClientRootCertificateChain": null,
+         "SamlProviderArn": null,
+         "SelfServiceSamlProviderArn": null
+        },
+        {
+         "Type": "federated-authentication",
+         "DirectoryId": null,
+         "ClientRootCertificateChain": null,
+         "SamlProviderArn": "arn:saml",
+         "SelfServiceSamlProviderArn": "arn:self"
+        }
+       ],
+       "ConnectionLogging": {
+        "Enabled": true,
+        "LogGroup": "g",
+        "LogStream": "s"
+       },
+       "SessionTimeoutHours": 24,
+       "SelfServicePortalUrl": "https://portal.example",
+       "ClientConnectEnabled": false,
+       "RouteEnforcement": false,
+       "DisconnectOnSessionTimeout": true,
+       "TargetNetworks": [
+        {
+         "AssociationId": "a-1",
+         "VpcId": "vpc-1",
+         "SubnetId": "subnet-a",
+         "Status": "associated",
+         "SecurityGroupIds": [
+          "sg-1"
+         ]
+        },
+        {
+         "AssociationId": "a-2",
+         "VpcId": null,
+         "SubnetId": null,
+         "Status": null,
+         "SecurityGroupIds": null
+        }
+       ],
+       "AuthorizationRules": [
+        {
+         "DestinationCidr": "0.0.0.0/0",
+         "AuthorizeAllGroups": true,
+         "AccessGroupId": null,
+         "Description": null,
+         "Status": "active"
+        },
+        {
+         "DestinationCidr": "::/0",
+         "AuthorizeAllGroups": false,
+         "AccessGroupId": "g",
+         "Description": "d",
+         "Status": "revoking"
+        },
+        {
+         "DestinationCidr": "10.0.0.0/8",
+         "AuthorizeAllGroups": true,
+         "AccessGroupId": null,
+         "Description": null,
+         "Status": "active"
+        },
+        {
+         "DestinationCidr": null,
+         "AuthorizeAllGroups": null,
+         "AccessGroupId": null,
+         "Description": null,
+         "Status": null
+        }
+       ],
+       "Routes": null
+      },
+      {
+       "Id": "vpn-a",
+       "Name": "",
+       "Description": "é",
+       "Status": "available",
+       "StatusMessage": "",
+       "SplitTunnel": false,
+       "VpnProtocol": "openvpn",
+       "TransportProtocol": "udp",
+       "VpnPort": 443,
+       "ClientCidrBlock": "10.1.0.0/22",
+       "DnsServers": [],
+       "DnsName": "vpn-a.example",
+       "VpcId": "vpc-1",
+       "SecurityGroupIds": [
+        "sg-1"
+       ],
+       "ServerCertificateArn": "arn:server",
+       "Authentication": [],
+       "ConnectionLogging": {
+        "Enabled": false,
+        "LogGroup": null,
+        "LogStream": null
+       },
+       "SessionTimeoutHours": null,
+       "SelfServicePortalUrl": null,
+       "ClientConnectEnabled": false,
+       "RouteEnforcement": null,
+       "DisconnectOnSessionTimeout": null,
+       "TargetNetworks": [],
+       "AuthorizationRules": [],
+       "Routes": []
+      },
+      {
+       "Id": "vpn-c",
+       "Name": "",
+       "Description": null,
+       "Status": null,
+       "StatusMessage": null,
+       "SplitTunnel": null,
+       "VpnProtocol": null,
+       "TransportProtocol": null,
+       "VpnPort": null,
+       "ClientCidrBlock": null,
+       "DnsServers": null,
+       "DnsName": null,
+       "VpcId": null,
+       "SecurityGroupIds": null,
+       "ServerCertificateArn": null,
+       "Authentication": null,
+       "ConnectionLogging": {
+        "Enabled": null,
+        "LogGroup": null,
+        "LogStream": null
+       },
+       "SessionTimeoutHours": null,
+       "SelfServicePortalUrl": null,
+       "ClientConnectEnabled": null,
+       "RouteEnforcement": null,
+       "DisconnectOnSessionTimeout": null,
+       "TargetNetworks": [],
+       "AuthorizationRules": [
+        {
+         "DestinationCidr": "10.0.0.0/8",
+         "AuthorizeAllGroups": false,
+         "AccessGroupId": null,
+         "Description": null,
+         "Status": "active"
+        }
+       ],
+       "Routes": [
+        {
+         "DestinationCidr": "10.0.0.0/8",
+         "TargetSubnet": "subnet-a",
+         "Origin": "associate",
+         "Type": "Nat",
+         "Status": "active",
+         "Description": null
+        }
+       ]
+      }
+     ],
+     "summary": {
+      "total_endpoints": 3,
+      "split_tunnel_endpoints": 1,
+      "total_authorization_rules": 5,
+      "rules_to_any_destination": 2,
+      "rules_authorizing_all_groups": 2,
+      "endpoints_without_authorization_rules": 1,
+      "total_routes": null,
+      "routes_to_any_destination": null,
+      "endpoints_with_unread_lists": 1
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws ec2 describe-client-vpn-routes (vpn-b) failed"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_client_vpn_authorization_rules",
+    "us-gov-west-1",
+    {
+     "ClientVpnEndpointId": "vpn-a"
+    }
+   ],
+   [
+    "ec2",
+    "describe_client_vpn_authorization_rules",
+    "us-gov-west-1",
+    {
+     "ClientVpnEndpointId": "vpn-b"
+    }
+   ],
+   [
+    "ec2",
+    "describe_client_vpn_authorization_rules",
+    "us-gov-west-1",
+    {
+     "ClientVpnEndpointId": "vpn-c"
+    }
+   ],
+   [
+    "ec2",
+    "describe_client_vpn_endpoints",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_client_vpn_routes",
+    "us-gov-west-1",
+    {
+     "ClientVpnEndpointId": "vpn-a"
+    }
+   ],
+   [
+    "ec2",
+    "describe_client_vpn_routes",
+    "us-gov-west-1",
+    {
+     "ClientVpnEndpointId": "vpn-b"
+    }
+   ],
+   [
+    "ec2",
+    "describe_client_vpn_routes",
+    "us-gov-west-1",
+    {
+     "ClientVpnEndpointId": "vpn-c"
+    }
+   ],
+   [
+    "ec2",
+    "describe_client_vpn_target_networks",
+    "us-gov-west-1",
+    {
+     "ClientVpnEndpointId": "vpn-a"
+    }
+   ],
+   [
+    "ec2",
+    "describe_client_vpn_target_networks",
+    "us-gov-west-1",
+    {
+     "ClientVpnEndpointId": "vpn-b"
+    }
+   ],
+   [
+    "ec2",
+    "describe_client_vpn_target_networks",
+    "us-gov-west-1",
+    {
+     "ClientVpnEndpointId": "vpn-c"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "all_denied_below": {
+  "exit": 1,
+  "files": {
+   "aws_client_vpn_endpoints_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "client_vpn_endpoints": [
+      {
+       "Id": "vpn-b",
+       "Name": "",
+       "Description": "é",
+       "Status": "available",
+       "StatusMessage": "",
+       "SplitTunnel": false,
+       "VpnProtocol": "openvpn",
+       "TransportProtocol": "udp",
+       "VpnPort": 443,
+       "ClientCidrBlock": "10.1.0.0/22",
+       "DnsServers": [],
+       "DnsName": "vpn-b.example",
+       "VpcId": "vpc-1",
+       "SecurityGroupIds": [
+        "sg-1"
+       ],
+       "ServerCertificateArn": "arn:server",
+       "Authentication": [],
+       "ConnectionLogging": {
+        "Enabled": false,
+        "LogGroup": null,
+        "LogStream": null
+       },
+       "SessionTimeoutHours": null,
+       "SelfServicePortalUrl": null,
+       "ClientConnectEnabled": false,
+       "RouteEnforcement": null,
+       "DisconnectOnSessionTimeout": null,
+       "TargetNetworks": null,
+       "AuthorizationRules": null,
+       "Routes": null
+      }
+     ],
+     "summary": {
+      "total_endpoints": 1,
+      "split_tunnel_endpoints": 0,
+      "total_authorization_rules": null,
+      "rules_to_any_destination": null,
+      "rules_authorizing_all_groups": null,
+      "endpoints_without_authorization_rules": null,
+      "total_routes": null,
+      "routes_to_any_destination": null,
+      "endpoints_with_unread_lists": 1
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "3 AWS API failure(s); first: aws ec2 describe-client-vpn-target-networks (vpn-b) failed; aws ec2 describe-client-vpn-authorization-rules (vpn-b) failed; aws ec2 describe-client-vpn-routes (vpn-b) failed"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_client_vpn_authorization_rules",
+    "us-gov-west-1",
+    {
+     "ClientVpnEndpointId": "vpn-b"
+    }
+   ],
+   [
+    "ec2",
+    "describe_client_vpn_endpoints",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_client_vpn_routes",
+    "us-gov-west-1",
+    {
+     "ClientVpnEndpointId": "vpn-b"
+    }
+   ],
+   [
+    "ec2",
+    "describe_client_vpn_target_networks",
+    "us-gov-west-1",
+    {
+     "ClientVpnEndpointId": "vpn-b"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

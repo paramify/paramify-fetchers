@@ -4,22 +4,20 @@ A subnet with no explicit association uses the main route table of its VPC, and
 AWS does not say so anywhere in its answer. The fetcher makes that join, so these
 tests check it, along with the routes to a firewall endpoint and the difference
 between "none" and "could not read". The tests run the real fetcher against a
-fake `aws` on PATH. The fake ignores --query, so the four older calls are answered
-in the shape that their --query asks for.
+fake AWS.
 """
 from __future__ import annotations
 
-import shutil
+from types import SimpleNamespace
 
 import pytest
 
-from tests.aws_cli_fake import IDENTITY_RULE, run_fetcher
+pytest.importorskip("boto3")
 
-pytestmark = [pytest.mark.shell_only, pytest.mark.skipif(
-    not (shutil.which("bash") and shutil.which("jq")), reason="requires bash and jq"
-)]
+from tests import aws_fake, aws_parity  # noqa: E402
+from tests.aws_fake import on  # noqa: E402
 
-DENIED = "An error occurred (UnauthorizedOperation) when calling the operation: You are not authorized"
+DENIED = "UnauthorizedOperation"
 NEW = ["RouteTables", "InternetGateways", "NatGateways", "SubnetRouteTables"]
 
 FIREWALL_ENDPOINT = {"VpcEndpointId": "vpce-firewall", "VpcId": "vpc-1", "VpcEndpointType": "GatewayLoadBalancer"}
@@ -59,31 +57,39 @@ NAT = {"NatGatewayId": "nat-1", "VpcId": "vpc-1", "SubnetId": "subnet-workload",
 def _rules(**answers) -> list[dict]:
     """One answer for each call; an answer that is a string is an error."""
     bodies = {
-        "describe-vpcs": [{"VpcId": "vpc-1", "CidrBlock": "10.0.0.0/16"}],
-        "describe-subnets": SUBNETS,
-        "describe-vpc-peering-connections": [],
-        "describe-vpc-endpoints": [FIREWALL_ENDPOINT, S3_ENDPOINT],
-        "describe-route-tables": {"RouteTables": TABLES},
-        "describe-internet-gateways": {"InternetGateways": [
+        "describe_vpcs": {"Vpcs": [{"VpcId": "vpc-1", "CidrBlock": "10.0.0.0/16"}]},
+        "describe_subnets": {"Subnets": SUBNETS},
+        "describe_vpc_peering_connections": {"VpcPeeringConnections": []},
+        "describe_vpc_endpoints": {"VpcEndpoints": [FIREWALL_ENDPOINT, S3_ENDPOINT]},
+        "describe_route_tables": {"RouteTables": TABLES},
+        "describe_internet_gateways": {"InternetGateways": [
             {"InternetGatewayId": "igw-1", "OwnerId": "111111111111", "Attachments": [{"VpcId": "vpc-1", "State": "available"}]},
             {"InternetGatewayId": "igw-2", "OwnerId": "111111111111", "Attachments": []}]},
-        "describe-nat-gateways": {"NatGateways": [NAT]},
-    } | {k.replace("_", "-"): v for k, v in answers.items()}
-    return [IDENTITY_RULE] + [{"match": [f"ec2 {call}"], **({"error": b} if isinstance(b, str) else {"body": b})}
-                              for call, b in bodies.items()]
+        "describe_nat_gateways": {"NatGateways": [NAT]},
+    } | answers
+    return [on("ec2", call, error=body) if isinstance(body, str) else on("ec2", call, body)
+            for call, body in bodies.items()]
 
 
 def _items(run) -> dict:
     return {r["ResourceType"]: r["Items"] for r in run.evidence["results"]}
 
 
-def _run(tmp_path, **answers):
-    return run_fetcher("vpc_network_segmentation", tmp_path, _rules(**answers))
+def _run(tmp_path, **answers) -> SimpleNamespace:
+    run = aws_parity.run_python("vpc_network_segmentation", aws_parity.case(*_rules(**answers)), tmp_path)
+    (evidence,) = run["files"].values()
+    return SimpleNamespace(code=run["exit"], stderr=run["stderr"], status=run["failure"], calls=run["calls"], evidence=evidence)
+
+
+@pytest.fixture
+def any_answer(monkeypatch):
+    """Lets the fake AWS answer with what this boto3's EC2 model does not have."""
+    monkeypatch.setattr(aws_fake, "_typed", lambda shape, value, path: value)
 
 
 def test_routes_and_associations_are_kept(tmp_path):
     run = _run(tmp_path)
-    assert run.proc.returncode == 0, run.proc.stderr
+    assert run.code == 0, run.stderr
     tables = {t["RouteTableId"]: t for t in _items(run)["RouteTables"]}
 
     assert tables["rtb-edge"]["Routes"][1] == {
@@ -152,7 +158,7 @@ def test_a_subnet_whose_table_aws_did_not_return_reads_unknown(tmp_path):
      ("other", "arn:aws:example:us-east-1:111111111111:target/x")),
     ({}, (None, None)),
 ])
-def test_every_kind_of_target_is_named(tmp_path, target, expected):
+def test_every_kind_of_target_is_named(tmp_path, any_answer, target, expected):
     tables = [_table("main", [_route("::/0", **target)], main=True)]
     route = _items(_run(tmp_path, describe_route_tables={"RouteTables": tables}))["RouteTables"][0]["Routes"][1]
     assert (route["TargetType"], route["TargetId"]) == expected
@@ -169,35 +175,36 @@ def test_a_disassociated_edge_association_names_no_edge_table(tmp_path):
     assert [g["EdgeRouteTableIds"] for g in items["InternetGateways"]] == [["rtb-edge"], []]
 
 
-def test_evidence_that_cannot_be_built_fails_the_run(tmp_path):
-    """add_results exits 1 when jq cannot build an entry. Called at the end of a
-    pipe it ran in a subshell, so the run went on and exited 0 without the entry."""
+def test_evidence_that_cannot_be_built_fails_the_run(tmp_path, any_answer):
+    """An answer the fetcher cannot read is its own fault to report; the entries before it are kept."""
     tables = [_table("main", [_route("0.0.0.0/0", GatewayId=5)], main=True)]
     run = _run(tmp_path, describe_route_tables={"RouteTables": tables})
-    assert run.proc.returncode == 1, run.proc.stderr
+    assert run.code == 1, run.stderr
+    assert run.status["code"] == "internal_error"
+    assert list(_items(run)) == ["Vpcs", "Subnets", "VpcPeeringConnections", "VpcEndpoints"]
 
 
 def test_an_account_with_none_reads_empty_and_passes(tmp_path):
-    run = _run(tmp_path, describe_subnets=[], describe_route_tables={"RouteTables": []},
+    run = _run(tmp_path, describe_subnets={"Subnets": []}, describe_route_tables={"RouteTables": []},
                describe_internet_gateways={"InternetGateways": []}, describe_nat_gateways={"NatGateways": []})
-    assert run.proc.returncode == 0, run.proc.stderr
+    assert run.code == 0, run.stderr
     assert {k: _items(run)[k] for k in NEW} == {k: [] for k in NEW}
 
 
 def test_denied_calls_read_null_and_keep_the_other_evidence(tmp_path):
     run = _run(tmp_path, describe_route_tables=DENIED, describe_nat_gateways=DENIED)
-    assert run.proc.returncode == 1
+    assert run.code == 1
     assert run.status["code"] == "not_authorized"
     items = _items(run)
     assert items["RouteTables"] is None and items["NatGateways"] is None and items["SubnetRouteTables"] is None
-    assert items["Subnets"] == SUBNETS and len(items["VpcEndpoints"]) == 2
+    assert [{k: s[k] for k in ("SubnetId", "VpcId")} for s in items["Subnets"]] == SUBNETS and len(items["VpcEndpoints"]) == 2
     # The gateways are known; whether they have an edge route table is not.
     assert [g["EdgeRouteTableIds"] for g in items["InternetGateways"]] == [None, None]
 
 
 def test_unread_subnets_and_endpoints_do_not_lose_the_routes(tmp_path):
     run = _run(tmp_path, describe_subnets=DENIED, describe_vpc_endpoints=DENIED)
-    assert run.proc.returncode == 1
+    assert run.code == 1
     items = _items(run)
     assert items["SubnetRouteTables"] is None
     route = items["RouteTables"][1]["Routes"][1]
@@ -205,16 +212,13 @@ def test_unread_subnets_and_endpoints_do_not_lose_the_routes(tmp_path):
 
 
 def test_a_large_network_is_read_whole_with_the_same_calls(tmp_path):
-    """The CLI reads every page unless it is told not to, and the answer is larger
-    than one argument may be, so it must not go through argv."""
     tables = [_table("main", [], main=True)] + [
         _table(f"{i}", [_route(f"10.{i // 256}.{i % 256}.{r}/32", TransitGatewayId="tgw-1") for r in range(20)],
                subnets=(f"subnet-{i}",)) for i in range(400)]
     run = _run(tmp_path, describe_route_tables={"RouteTables": tables},
-               describe_subnets=[{"SubnetId": f"subnet-{i}", "VpcId": "vpc-1"} for i in range(400)])
-    assert run.proc.returncode == 0, run.proc.stderr
+               describe_subnets={"Subnets": [{"SubnetId": f"subnet-{i}", "VpcId": "vpc-1"} for i in range(400)]})
+    assert run.code == 0, run.stderr
     items = _items(run)
     assert len(items["RouteTables"]) == 401
     assert {s["RouteTableSource"] for s in items["SubnetRouteTables"]} == {"explicit"}
-    assert len(run.calls) == 8
-    assert not any(flag in call for call in run.calls for flag in ("--no-paginate", "--max-items", "--max-results"))
+    assert run.calls == 8
