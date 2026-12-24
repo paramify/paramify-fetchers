@@ -167,7 +167,7 @@
        },
        {
         "PolicyName": "own",
-        "PolicyArn": "arn:aws-us-gov:iam::111122223333:policy/aws:policy/own",
+        "PolicyArn": "arn:aws-us-gov:iam::111122223333:policy/arn:aws:iam::aws:policy/own",
         "PolicyId": "ANPA1",
         "DefaultVersionId": "v3",
         "AttachmentCount": 0,
@@ -235,7 +235,7 @@
     "get_policy",
     "aws-us-gov-global",
     {
-     "PolicyArn": "arn:aws-us-gov:iam::111122223333:policy/aws:policy/own"
+     "PolicyArn": "arn:aws-us-gov:iam::111122223333:policy/arn:aws:iam::aws:policy/own"
     }
    ],
    [
@@ -259,7 +259,7 @@
     "get_policy_version",
     "aws-us-gov-global",
     {
-     "PolicyArn": "arn:aws-us-gov:iam::111122223333:policy/aws:policy/own",
+     "PolicyArn": "arn:aws-us-gov:iam::111122223333:policy/arn:aws:iam::aws:policy/own",
      "VersionId": "v3"
     }
    ],
@@ -871,7 +871,7 @@
        },
        {
         "PolicyName": "own",
-        "PolicyArn": "arn:aws-us-gov:iam::111122223333:policy/aws:policy/own",
+        "PolicyArn": "arn:aws-us-gov:iam::111122223333:policy/arn:aws:iam::aws:policy/own",
         "PolicyId": "ANPA1",
         "DefaultVersionId": "v3",
         "AttachmentCount": 0,
@@ -920,7 +920,7 @@
     "get_policy",
     "aws-us-gov-global",
     {
-     "PolicyArn": "arn:aws-us-gov:iam::111122223333:policy/aws:policy/own"
+     "PolicyArn": "arn:aws-us-gov:iam::111122223333:policy/arn:aws:iam::aws:policy/own"
     }
    ],
    [
@@ -944,7 +944,7 @@
     "get_policy_version",
     "aws-us-gov-global",
     {
-     "PolicyArn": "arn:aws-us-gov:iam::111122223333:policy/aws:policy/own",
+     "PolicyArn": "arn:aws-us-gov:iam::111122223333:policy/arn:aws:iam::aws:policy/own",
      "VersionId": "v3"
     }
    ],
@@ -971,6 +971,119 @@
     "aws-us-gov-global",
     {
      "PolicyName": "two",
+     "RoleName": "app"
+    }
+   ],
+   [
+    "iam",
+    "list_attached_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "app"
+    }
+   ],
+   [
+    "iam",
+    "list_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "app"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "policy_document_blank": {
+  "exit": 0,
+  "files": {
+   "aws_iam_role_detail_ambient_app.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "role_requested": "app",
+     "role_name": "app",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "results": [
+     {
+      "RoleName": "app",
+      "RoleId": "AROA1",
+      "Arn": "arn:aws-us-gov:iam::111122223333:role/svc/app",
+      "Path": "/svc/",
+      "Description": null,
+      "CreateDate": "2026-01-01T00:00:00+00:00",
+      "LastActivity": {
+       "LastUsedDate": null,
+       "Region": null,
+       "DaysSinceLastUsed": null
+      },
+      "MaxSessionDuration": null,
+      "TrustPolicy": {
+       "Version": "2012-10-17",
+       "Statement": [
+        {
+         "Effect": "Allow",
+         "Action": "sts:AssumeRole",
+         "Resource": "*"
+        }
+       ]
+      },
+      "PermissionsBoundary": null,
+      "AttachedPolicies": [
+       {
+        "PolicyName": "own",
+        "PolicyArn": "arn:aws-us-gov:iam::111122223333:policy/arn:aws:iam::aws:policy/own",
+        "PolicyId": "ANPA1",
+        "DefaultVersionId": "v3",
+        "AttachmentCount": 0,
+        "AwsManaged": false,
+        "CreateDate": "2026-01-01T00:00:00+00:00",
+        "UpdateDate": "2026-02-01T00:00:00+00:00",
+        "Description": null,
+        "PolicyDocument": null,
+        "Resolved": false
+       }
+      ],
+      "InlinePolicies": [],
+      "Tags": []
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "iam",
+    "get_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyArn": "arn:aws-us-gov:iam::111122223333:policy/arn:aws:iam::aws:policy/own"
+    }
+   ],
+   [
+    "iam",
+    "get_policy_version",
+    "aws-us-gov-global",
+    {
+     "PolicyArn": "arn:aws-us-gov:iam::111122223333:policy/arn:aws:iam::aws:policy/own",
+     "VersionId": "v3"
+    }
+   ],
+   [
+    "iam",
+    "get_role",
+    "aws-us-gov-global",
+    {
      "RoleName": "app"
     }
    ],
@@ -1454,9 +1567,9 @@
        "message": "could not read the policy attached as arn:aws-us-gov:iam::aws:policy/SecurityAudit"
       },
       {
-       "operation": "aws iam get-policy-version (arn:aws-us-gov:iam::111122223333:policy/aws:policy/own)",
+       "operation": "aws iam get-policy-version (arn:aws-us-gov:iam::111122223333:policy/arn:aws:iam::aws:policy/own)",
        "type": "AwsCliError",
-       "message": "could not read version v3 of arn:aws-us-gov:iam::111122223333:policy/aws:policy/own"
+       "message": "could not read version v3 of arn:aws-us-gov:iam::111122223333:policy/arn:aws:iam::aws:policy/own"
       },
       {
        "operation": "aws iam get-role-policy (one)",
@@ -1507,7 +1620,7 @@
        },
        {
         "PolicyName": "own",
-        "PolicyArn": "arn:aws-us-gov:iam::111122223333:policy/aws:policy/own",
+        "PolicyArn": "arn:aws-us-gov:iam::111122223333:policy/arn:aws:iam::aws:policy/own",
         "PolicyId": "ANPA1",
         "DefaultVersionId": "v3",
         "AttachmentCount": 0,
@@ -1552,7 +1665,7 @@
   },
   "failure": {
    "code": "not_authorized",
-   "error": "4 AWS API failure(s); first: aws iam get-policy (arn:aws-us-gov:iam::aws:policy/SecurityAudit) failed; aws iam get-policy-version (arn:aws-us-gov:iam::111122223333:policy/aws:policy/own) failed; aws iam get-role-policy (one) failed(+1 more)"
+   "error": "4 AWS API failure(s); first: aws iam get-policy (arn:aws-us-gov:iam::aws:policy/SecurityAudit) failed; aws iam get-policy-version (arn:aws-us-gov:iam::111122223333:policy/arn:aws:iam::aws:policy/own) failed; aws iam get-role-policy (one) failed(+1 more)"
   },
   "requests": [
    [
@@ -1560,7 +1673,7 @@
     "get_policy",
     "aws-us-gov-global",
     {
-     "PolicyArn": "arn:aws-us-gov:iam::111122223333:policy/aws:policy/own"
+     "PolicyArn": "arn:aws-us-gov:iam::111122223333:policy/arn:aws:iam::aws:policy/own"
     }
    ],
    [
@@ -1584,7 +1697,7 @@
     "get_policy_version",
     "aws-us-gov-global",
     {
-     "PolicyArn": "arn:aws-us-gov:iam::111122223333:policy/aws:policy/own",
+     "PolicyArn": "arn:aws-us-gov:iam::111122223333:policy/arn:aws:iam::aws:policy/own",
      "VersionId": "v3"
     }
    ],

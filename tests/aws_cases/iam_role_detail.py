@@ -2,7 +2,7 @@ from tests.aws_parity import case, on
 
 ROLE, POLICY, VERSION = ("iam", "get_role"), ("iam", "get_policy"), ("iam", "get_policy_version")
 ATTACHED, INLINE, INLINE_ONE = ("iam", "list_attached_role_policies"), ("iam", "list_role_policies"), ("iam", "get_role_policy")
-AWS_ARN, OWN_ARN = "arn:aws-us-gov:iam::aws:policy/SecurityAudit", "arn:aws-us-gov:iam::111122223333:policy/aws:policy/own"
+AWS_ARN, OWN_ARN = "arn:aws-us-gov:iam::aws:policy/SecurityAudit", "arn:aws-us-gov:iam::111122223333:policy/arn:aws:iam::aws:policy/own"
 BOUNDARY_ARN = "arn:aws-us-gov:iam::111122223333:policy/edge"
 APP = {"IAM_ROLE": "app"}
 
@@ -66,6 +66,8 @@ CASES = {
                                   policy(OWN_ARN), on(*VERSION, {"PolicyVersion": {"VersionId": "v3"}}), on(*POLICY, {"Policy": {}}),
                                   on(*INLINE_ONE, {"RoleName": "app", "PolicyName": "one"}, when={"PolicyName": "one"}),
                                   on(*INLINE_ONE, {"PolicyDocument": {}}), env=APP),
+    "policy_document_blank": case(role(), attached([OWN_ARN]), inline([]), policy(OWN_ARN),
+                                  on(*VERSION, {"PolicyVersion": {"Document": {}}}), env=APP),
     "not_set": case(),
     "names_no_role": case(env={"IAM_ROLE": "arn:aws:iam::1:role/"}),
     "role_missing": case(on(*ROLE, error="NoSuchEntity"), env=APP),
