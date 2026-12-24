@@ -1,13 +1,13 @@
 name: aws_waf_dos_rules
-version: 0.2.0
+version: 0.2.1
 description: Lists WAFv2 REGIONAL Web ACLs and captures rate-based and DoS-related managed rule groups for each WebACL.
 category: aws
 
 supports_targets: true
 
 runtime:
-  type: bash
-  entry: fetcher.sh
+  type: python
+  entry: fetcher.py
 
 output:
   type: json
@@ -34,4 +34,4 @@ ksis:
 evidence_set:
   reference_id: EVD-WAF-DOS-RULES
   name: WAF DoS Rules
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/waf_dos_rules/fetcher.sh. Commands executed: aws wafv2 list-web-acls, aws wafv2 get-web-acl'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/waf_dos_rules/fetcher.py. Commands executed: aws wafv2 list-web-acls, aws wafv2 get-web-acl'
