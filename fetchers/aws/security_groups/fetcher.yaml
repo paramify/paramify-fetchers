@@ -1,13 +1,13 @@
 name: aws_security_groups
-version: 0.4.0
+version: 0.4.1
 description: Lists EC2 security groups (ID, name, VPC) and per-group inbound/outbound rules (protocol, port range, IPv4 and IPv6 CIDRs, referenced security groups and prefix lists), including all-traffic rules that have no port range.
 category: aws
 
 supports_targets: true
 
 runtime:
-  type: bash
-  entry: fetcher.sh
+  type: python
+  entry: fetcher.py
 
 output:
   type: json
@@ -35,4 +35,4 @@ ksis:
 evidence_set:
   reference_id: EVD-SECURITY-GROUPS
   name: Security Groups
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/security_groups/fetcher.sh. Commands executed: aws ec2 describe-security-groups'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/security_groups/fetcher.py. Commands executed: aws ec2 describe-security-groups'
