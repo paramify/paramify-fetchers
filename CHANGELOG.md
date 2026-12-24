@@ -150,6 +150,7 @@ schemas and the `paramify` CLI — not the internal code.
   things differ. The error text in a failure reason is now boto3's. A target's region now wins over an `AWS_REGION` set
   on the runner, which the AWS CLI let override it. The default install (`all`) now includes boto3, so the AWS fetchers
   no longer need the AWS CLI or `jq`. A clone installed without extras needs `pip install -e '.[aws]'`.
+  The install also brings what boto3 needs to use a profile signed in with `aws login`.
 - **Splunk README: a step-by-step access guide.** `fetchers/splunk/README.md` now shows how to create the role, user and
   token in Splunk Web, with screenshots, a test command and links to the Splunk documentation. It corrects the default for
   token authentication (on in Splunk Enterprise 10.4) and documents the 50,000-row limit on searches.
