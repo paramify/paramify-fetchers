@@ -1,0 +1,296 @@
+# What `paramify update` shows for v0.12.0-beta. The full list is the
+# CHANGELOG's [0.12.0-beta] section; this is the part a user acts on.
+# Format and rules: releases/README.md.
+version: 0.12.0-beta
+date: 2026-12-24
+highlights:
+- tag: fetcher
+  title: Qualys web app findings as the CSV you download by hand
+  detail: Same columns as the Detections list, so an existing intake preset reads it
+  try: paramify describe qualys_was_findings_csv
+  fetchers:
+  - qualys_was_findings_csv
+  draft: true
+- tag: fix
+  title: Bash fetchers collect all evidence on runners without /dev/fd
+  detail: On AWS Lambda, 39 AWS, k8s and KnowBe4 fetchers read empty lists and still exited 0
+  fetchers:
+  - aws_access_analyzer_findings
+  - aws_alb_waf_coverage
+  - aws_apigateway_tls_enforcement
+  - aws_backup_validation
+  - aws_cloudformation_drift
+  - aws_cloudfront_distribution_security
+  - aws_cloudtrail_configuration
+  - aws_cloudwatch_detections
+  - aws_codebuild_pipeline_config
+  - aws_codecommit_repositories
+  - aws_dlm_lifecycle_policies
+  - aws_ec2_instance_inventory
+  - aws_efs_high_availability
+  - aws_eks_addon_currency
+  - aws_eks_cluster_version_support
+  - aws_eks_high_availability
+  - aws_eks_least_privilege
+  - aws_eks_node_ami_currency
+  - aws_guard_duty
+  - aws_guard_duty_findings
+  - aws_iam_role_detail
+  - aws_iam_users_groups
+  - aws_load_balancer_encryption_status
+  - aws_load_balancer_high_availability
+  - aws_opensearch_encryption_status
+  - aws_organizations_scp
+  - aws_rds_pending_maintenance
+  - aws_redshift_encryption_status
+  - aws_route53_dnssec
+  - aws_route53_high_availability
+  - aws_s3_public_access_block
+  - aws_transit_gateway_routes
+  - k8s_eks_microservice_segmentation
+  - k8s_eks_pod_inventory
+  - k8s_kubectl_security
+  - knowbe4_developer_specific_training
+  - knowbe4_high_risk_training
+  - knowbe4_module_based_summary
+  - knowbe4_security_awareness_training
+  draft: true
+- tag: fetcher
+  title: GitLab access tickets and incidents
+  detail: Access approvals before close, and incident reviews, corrective actions and sections
+  try: paramify describe gitlab_access_tickets
+  fetchers:
+  - gitlab_access_tickets
+  - gitlab_incidents
+  draft: true
+- tag: fetcher
+  title: GitLab project settings, protected branches and approval rules
+  detail: Merge checks, environments and CI/CD variable flags, never values. Needs Maintainer
+  try: paramify describe gitlab_project_settings
+  fetchers:
+  - gitlab_project_settings
+  draft: true
+- tag: fetcher
+  title: AWS CloudHSM clusters, HSMs per Availability Zone and backups
+  detail: Cluster state, FIPS mode, network and backup settings, and the newest backups
+  try: paramify describe aws_cloudhsm_clusters
+  fetchers:
+  - aws_cloudhsm_clusters
+  draft: true
+- tag: fetcher
+  title: AWS Direct Connect and site-to-site VPN encryption settings
+  detail: MACsec on connections and LAGs, VPN tunnel IKE settings, never the keys
+  try: paramify describe aws_direct_connect_vpn
+  fetchers:
+  - aws_direct_connect_vpn
+  draft: true
+- tag: new
+  title: Evidence records which code collected it
+  detail: Run paramify update once more after this one to write the first code stamp
+  try: paramify update
+  draft: true
+fetchers:
+- name: aws_access_analyzer_findings
+  version: 0.3.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: aws_alb_waf_coverage
+  version: 0.2.0
+  note: confirms each ALB's Web ACL from both sides
+  draft: true
+- name: aws_apigateway_tls_enforcement
+  version: 0.2.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: aws_backup_validation
+  version: 0.3.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: aws_cloudformation_drift
+  version: 0.2.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: aws_cloudfront_distribution_security
+  version: 0.2.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: aws_cloudhsm_clusters
+  version: 0.1.0
+  note: CloudHSM clusters, their HSMs and their backups
+  draft: true
+- name: aws_cloudtrail_configuration
+  version: 0.2.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: aws_cloudwatch_detections
+  version: 0.1.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: aws_codebuild_pipeline_config
+  version: 0.2.2
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: aws_codecommit_repositories
+  version: 0.1.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: aws_direct_connect_vpn
+  version: 0.1.0
+  note: Direct Connect and site-to-site VPN in one region
+  draft: true
+- name: aws_dlm_lifecycle_policies
+  version: 0.2.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: aws_ec2_instance_inventory
+  version: 0.2.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: aws_efs_high_availability
+  version: 0.2.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: aws_eks_addon_currency
+  version: 0.1.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: aws_eks_cluster_version_support
+  version: 0.1.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: aws_eks_high_availability
+  version: 0.1.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: aws_eks_least_privilege
+  version: 0.2.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: aws_eks_node_ami_currency
+  version: 0.1.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: aws_guard_duty
+  version: 0.2.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: aws_guard_duty_findings
+  version: 0.2.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: aws_iam_role_detail
+  version: 0.1.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: aws_iam_users_groups
+  version: 0.3.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: aws_load_balancer_encryption_status
+  version: 0.4.2
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: aws_load_balancer_high_availability
+  version: 0.2.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: aws_opensearch_encryption_status
+  version: 0.2.2
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: aws_organizations_scp
+  version: 0.3.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: aws_rds_pending_maintenance
+  version: 0.1.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: aws_redshift_encryption_status
+  version: 0.2.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: aws_route53_dnssec
+  version: 0.1.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: aws_route53_high_availability
+  version: 0.2.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: aws_s3_public_access_block
+  version: 0.1.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: aws_transit_gateway_routes
+  version: 0.2.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: azure_key_vault_key_rotation
+  version: 0.8.0
+  note: keys and secrets of vaults that refuse ARM come from the data plane
+  draft: true
+- name: github_org_security_settings
+  version: 0.4.0
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: github_pull_request_checks
+  version: 0.4.0
+  note: change records on merged pull requests
+  draft: true
+- name: gitlab_access_tickets
+  version: 0.1.0
+  note: access tickets and their approvals
+  draft: true
+- name: gitlab_incidents
+  version: 0.1.0
+  note: incidents, their reviews and corrective actions
+  draft: true
+- name: gitlab_project_settings
+  version: 0.1.0
+  note: the settings that control how a change reaches a GitLab project's default branch and environments
+  draft: true
+- name: k8s_admission_policies
+  version: 0.1.0
+  note: the admission policies of each EKS cluster
+  draft: true
+- name: k8s_eks_microservice_segmentation
+  version: 0.1.2
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: k8s_eks_pod_inventory
+  version: 0.1.2
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: k8s_kubectl_security
+  version: 0.2.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: keycloak_users_and_roles
+  version: 0.1.1
+  note: resolve inactivity for newly created accounts
+  draft: true
+- name: knowbe4_developer_specific_training
+  version: 0.1.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: knowbe4_high_risk_training
+  version: 0.1.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: knowbe4_module_based_summary
+  version: 0.1.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: knowbe4_security_awareness_training
+  version: 0.1.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: okta_least_privilege
+  version: 0.3.1
+  note: writes the same evidence on every run
+  draft: true
+- name: qualys_was_findings_csv
+  version: 0.1.0
+  note: Qualys WAS findings in the layout of the Detections list download
+  draft: true
