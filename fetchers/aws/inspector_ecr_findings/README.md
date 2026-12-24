@@ -128,8 +128,7 @@ Read-only calls:
 - `inspector2:ListFindings`
 
 No S3, KMS, report-export, scan-start, Jira or Slack permission is needed.
-The collector needs `boto3` (in `requirements.txt` and the `aws` extra); the
-other AWS fetchers use the `aws` CLI and `jq`. Use a role that can read every repository in
+The collector needs `boto3`, which the default install includes. Use a role that can read every repository in
 the selected account, or collection will fail instead of silently omitting it.
 
 See the [example manifest](../../../../examples/aws_inspector.yaml) and

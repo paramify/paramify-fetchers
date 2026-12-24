@@ -144,12 +144,12 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Changed
 
-- **AWS fetchers are moving from bash to Python (boto3), with the same evidence.** The first three:
-  `aws_cloudfront_distribution_security` 0.2.2, `aws_efs_encryption_status` 0.2.1 and `aws_iam_roles` 0.3.1. The
-  file name, every key and value, the exit code and the failure code are unchanged; each port is compared with
-  recordings of its bash version in CI. The error text in a failure reason is now boto3's. A target's region now wins
-  over an `AWS_REGION` set on the runner, which the AWS CLI let override it. The default install (`all`) now includes
-  boto3. A clone installed without extras needs `pip install -e '.[aws]'`.
+- **The AWS fetchers are now Python (boto3), with the same evidence.** This covers every bash AWS fetcher except
+  `aws_backup_recovery_high_availability`, and each one gets a patch version. The file name, every key and value, the
+  exit code and the failure code are unchanged. CI compares each fetcher with recordings of its bash version. Three
+  things differ. The error text in a failure reason is now boto3's. A target's region now wins over an `AWS_REGION` set
+  on the runner, which the AWS CLI let override it. The default install (`all`) now includes boto3, so the AWS fetchers
+  no longer need the AWS CLI or `jq`. A clone installed without extras needs `pip install -e '.[aws]'`.
 - **Splunk README: a step-by-step access guide.** `fetchers/splunk/README.md` now shows how to create the role, user and
   token in Splunk Web, with screenshots, a test command and links to the Splunk documentation. It corrects the default for
   token authentication (on in Splunk Enterprise 10.4) and documents the 50,000-row limit on searches.
