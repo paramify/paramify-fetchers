@@ -7,6 +7,8 @@ failed is null, not an account with no zones; and every page of the list is read
 """
 from __future__ import annotations
 
+import importlib
+import json
 import os
 import runpy
 import sys
@@ -18,8 +20,10 @@ import pytest
 
 pytest.importorskip("boto3")
 
+import botocore.client  # noqa: E402
+
 from tests import aws_parity  # noqa: E402
-from tests.aws_fake import on  # noqa: E402
+from tests.aws_fake import FakeAws, on  # noqa: E402
 
 LIST, GET = ("route53", "list_hosted_zones"), ("route53", "get_dnssec")
 KMS_ARN = "arn:aws-us-gov:kms:us-gov-west-1:111111111111:key/example-key"
@@ -175,15 +179,26 @@ def test_a_profile_without_a_region_keeps_the_profile_region(tmp_path):
 
 def test_a_profile_in_the_env_file_keeps_the_profile_region(tmp_path, monkeypatch):
     """The .env is read before the region is chosen, so us-east-1 is not forced on its profile."""
-    monkeypatch.setattr(sys, "path", list(sys.path))
-    fetcher = runpy.run_path(str(aws_parity.REPO_ROOT / "fetchers" / "aws" / "route53_dnssec" / "fetcher.py"))
-    env_file = tmp_path / ".env"
-    env_file.write_text("AWS_PROFILE=example-govcloud\n")
-    monkeypatch.setattr(fetcher["aws"], "dotenv_path", lambda: env_file)
+    monkeypatch.syspath_prepend(str(aws_parity.REPO_ROOT / "fetchers" / "aws" / "_shared"))
+    monkeypatch.delitem(sys.modules, "aws_common", raising=False)
+    common = importlib.import_module("aws_common")
+    (tmp_path / ".env").write_text("AWS_PROFILE=example-govcloud\n")
+    (tmp_path / "config").write_text("[profile example-govcloud]\nregion = us-gov-west-1\n")
+    monkeypatch.setattr(common, "dotenv_path", lambda: tmp_path / ".env")
+    api = FakeAws(_rules([[]], {}))
+    monkeypatch.setattr(botocore.client.BaseClient, "_make_api_call", lambda c, n, p: api.answer(c, n, p))
     with mock.patch.dict(os.environ):
         for name in ("AWS_PROFILE", "AWS_REGION", "AWS_DEFAULT_REGION", "PYTHON_DOTENV_DISABLED"):
             os.environ.pop(name, None)
-        assert fetcher["default_region"]() == ""
+        os.environ.update(AWS_CONFIG_FILE=str(tmp_path / "config"), EVIDENCE_DIR=str(tmp_path / "evidence"))
+        with pytest.raises(SystemExit) as stopped:
+            runpy.run_path(str(aws_parity.REPO_ROOT / "fetchers" / "aws" / "route53_dnssec" / "fetcher.py"),
+                           run_name="__main__")
+    monkeypatch.delitem(sys.modules, "aws_common")
+    assert stopped.value.code == 0
+    (evidence,) = (tmp_path / "evidence").iterdir()
+    assert evidence.name == "aws_route53_dnssec_example-govcloud.json"
+    assert json.loads(evidence.read_text())["metadata"]["region"] == ""
 
 
 def test_summary_fields_match_the_instructions(tmp_path, assert_summary_documented):

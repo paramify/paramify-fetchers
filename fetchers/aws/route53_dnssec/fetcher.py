@@ -16,8 +16,6 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from dotenv import load_dotenv
-
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "_shared"))
 import aws_common as aws  # noqa: E402
 
@@ -99,13 +97,10 @@ def default_region() -> str:
     """The region when AWS_DEFAULT_REGION is not set. Route 53 is global, but the region
     picks the partition's endpoint (GovCloud: us-gov-west-1). So with a profile the
     profile's own region applies, and us-east-1 is only for when there is neither."""
-    env_file = aws.dotenv_path()
-    if env_file:
-        load_dotenv(env_file)  # The profile may be set there.
     return os.environ.get("AWS_REGION") or ("" if os.environ.get("AWS_PROFILE") else "us-east-1")
 
 
 if __name__ == "__main__":
     # No region in the file name: hosted zones are global, so one file per profile.
     sys.exit(aws.run_fetcher("aws_route53_dnssec", collect, results=None, regional=False,
-                             default_region=default_region()))
+                             default_region=default_region))
