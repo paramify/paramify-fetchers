@@ -17,6 +17,7 @@ from typing import Dict, List
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "_shared"))
 import aws_common as aws  # noqa: E402
 
+
 def tls_setting(run: aws.Run, group: str) -> str:
     """The group's tls parameter, "unknown" when it is not set or could not be read.
 

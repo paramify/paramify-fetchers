@@ -17,6 +17,7 @@ from typing import Any, Dict
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "_shared"))
 import aws_common as aws  # noqa: E402
 
+
 def table_record(name: str, table: Dict[str, Any]) -> Dict[str, Any]:
     # AWS leaves SSEDescription out for a table on the default, AWS-owned key. KMS (an
     # AWS-managed or customer-managed key) is the hardened state for KSI-SVC-SIN.

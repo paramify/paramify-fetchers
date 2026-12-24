@@ -17,6 +17,7 @@ from typing import Any, Dict
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "_shared"))
 import aws_common as aws  # noqa: E402
 
+
 def backup_record(name: str, backups: Dict[str, Any]) -> Dict[str, Any]:
     recovery = backups.get("PointInTimeRecoveryDescription") or {}
     status = recovery.get("PointInTimeRecoveryStatus", "DISABLED")

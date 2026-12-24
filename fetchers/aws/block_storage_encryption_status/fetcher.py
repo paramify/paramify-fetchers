@@ -17,6 +17,7 @@ from typing import Any, Dict, List, Optional
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "_shared"))
 import aws_common as aws  # noqa: E402
 
+
 def volume_record(volume: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "name": volume.get("VolumeId"),
