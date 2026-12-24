@@ -4,51 +4,23 @@ The fetcher exists because aws_iam_roles lists every role but resolves no
 permissions: it records the NAME of each attached policy, never the statements
 behind it. An assessor asking "what can the Wiz role actually do, and who may
 assume it" cannot answer from that. These tests run the real fetcher against a
-fake `aws` on PATH and assert what the evidence SAYS: a full read, a role named
+fake AWS and assert what the evidence SAYS: a full read, a role named
 by ARN, a role that is gone, a policy document that would not load, and a role
 IAM has never seen used.
 """
 from __future__ import annotations
 
 import json
-import os
-import shutil
-import subprocess
+import re
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
-FETCHER = REPO_ROOT / "fetchers" / "aws" / "iam_role_detail" / "fetcher.sh"
+pytest.importorskip("boto3")
 
-pytestmark = [pytest.mark.shell_only, pytest.mark.skipif(
-    not (shutil.which("bash") and shutil.which("jq")), reason="requires bash and jq"
-)]
-
-# Keyed on "service operation" plus the policy the call names, so each policy
-# can answer differently. A dict with "error" is a failed call; responses are
-# already shaped the way the fetcher's --query asks.
-FAKE_AWS = r"""#!/usr/bin/env python3
-import json, os, sys
-args = sys.argv[1:]
-with open(os.environ["FAKE_AWS_LOG"], "a") as f:
-    f.write(" ".join(args) + "\n")
-key = " ".join(args[:2])
-for flag in ("--policy-arn", "--policy-name"):
-    if flag in args:
-        key += " " + args[args.index(flag) + 1]
-responses = json.load(open(os.environ["FAKE_AWS_RESPONSES"]))
-if key not in responses:
-    key = " ".join(args[:2])
-if key not in responses:
-    sys.stderr.write("fake aws: no response for " + key + "\n")
-    sys.exit(254)
-r = responses[key]
-if isinstance(r, dict) and "error" in r:
-    sys.stderr.write("\nAn error occurred (" + r["error"] + ") when calling the operation: " + r.get("message", "") + "\n")
-    sys.exit(254)
-print(r if isinstance(r, str) else json.dumps(r))
-"""
+from tests import aws_parity  # noqa: E402
+from tests.aws_fake import on  # noqa: E402
 
 ACCOUNT = "111111111111"
 ROLE_ARN = f"arn:aws-us-gov:iam::{ACCOUNT}:role/example-Role"
@@ -115,32 +87,33 @@ def _full(**over) -> dict:
     return responses | over
 
 
+# The API call behind each key of the responses, its parameter that the rest of the
+# key names, and the shape of its answer.
+OPERATIONS = {
+    "iam get-role": ("get_role", "", lambda r: {"Role": r}),
+    "iam list-attached-role-policies": ("list_attached_role_policies", "", lambda r: {
+        "AttachedPolicies": [{"PolicyName": arn.rsplit("/", 1)[1], "PolicyArn": arn} for arn in r]}),
+    "iam list-role-policies": ("list_role_policies", "", lambda r: {"PolicyNames": r}),
+    "iam get-role-policy": ("get_role_policy", "PolicyName", lambda r: {"PolicyDocument": r}),
+    "iam get-policy": ("get_policy", "PolicyArn", lambda r: {"Policy": r}),
+    "iam get-policy-version": ("get_policy_version", "PolicyArn", lambda r: {"PolicyVersion": {"Document": r}}),
+}
+
+
+def _rule(key: str, response) -> dict:
+    command, target = re.fullmatch(r"(iam \S+) ?(.*)", key).groups()
+    operation, parameter, shape = OPERATIONS[command]
+    when = {parameter: target} if target else {}
+    if isinstance(response, dict) and "error" in response:
+        return on("iam", operation, when=when, **response)
+    return on("iam", operation, shape(response), when=when)
+
+
 def _run(tmp_path: Path, responses: dict, **env_extra: str):
-    bin_dir = tmp_path / "bin"
-    bin_dir.mkdir(exist_ok=True)
-    exe = bin_dir / "aws"
-    exe.write_text(FAKE_AWS)
-    exe.chmod(0o755)
-    resp_file = tmp_path / "responses.json"
-    resp_file.write_text(json.dumps({"sts get-caller-identity": IDENTITY, **responses}))
-    log = tmp_path / "calls.log"
-    log.write_text("")
-    evidence = tmp_path / "evidence"
-    env = {
-        k: v for k, v in os.environ.items() if not k.startswith("AWS_") and k != "IAM_ROLE"
-    } | {
-        "PATH": f"{bin_dir}:{os.environ['PATH']}",
-        "FAKE_AWS_LOG": str(log),
-        "FAKE_AWS_RESPONSES": str(resp_file),
-        "EVIDENCE_DIR": str(evidence),
-        "FETCHER_STATUS_FILE": str(tmp_path / "status.json"),
-        "AWS_DEFAULT_REGION": "us-gov-west-1",
-        "IAM_ROLE": "example-Role",
-        **env_extra,
-    }
-    # cwd is tmp_path so the fetcher's `[ -f .env ]` never sources the repo's.
-    r = subprocess.run(["bash", str(FETCHER)], cwd=tmp_path, env=env, capture_output=True, text=True)
-    return r, evidence, log.read_text().splitlines()
+    env = {"IAM_ROLE": "example-Role", **env_extra}
+    rules = [on("sts", "get_caller_identity", IDENTITY), *(_rule(k, r) for k, r in responses.items())]
+    r = aws_parity.run_python("iam_role_detail", aws_parity.case(*rules, env=env), tmp_path)
+    return r, tmp_path / "evidence", r["requests"]
 
 
 def _record(evidence: Path) -> dict:
@@ -156,7 +129,7 @@ def _status(tmp_path: Path) -> dict:
 
 def test_a_full_read_answers_every_question_asked_of_the_role(tmp_path):
     r, evidence, _ = _run(tmp_path, _full())
-    assert r.returncode == 0, r.stderr
+    assert r["exit"] == 0, r["stderr"]
     rec = _record(evidence)
 
     assert rec["Arn"] == ROLE_ARN
@@ -174,7 +147,7 @@ def test_a_full_read_answers_every_question_asked_of_the_role(tmp_path):
 def test_attached_policies_carry_their_statements_not_just_their_names(tmp_path):
     """The whole reason this fetcher exists next to aws_iam_roles."""
     r, evidence, _ = _run(tmp_path, _full())
-    assert r.returncode == 0, r.stderr
+    assert r["exit"] == 0, r["stderr"]
     attached = {p["PolicyName"]: p for p in _record(evidence)["AttachedPolicies"]}
 
     assert set(attached) == {"SecurityAudit", "WizExtra"}
@@ -186,7 +159,7 @@ def test_attached_policies_carry_their_statements_not_just_their_names(tmp_path)
 
 def test_inline_policies_are_collected_with_their_documents(tmp_path):
     r, evidence, _ = _run(tmp_path, _full())
-    assert r.returncode == 0, r.stderr
+    assert r["exit"] == 0, r["stderr"]
     (inline,) = _record(evidence)["InlinePolicies"]
     assert inline["PolicyName"] == "WizInlineExtras"
     assert inline["PolicyDocument"]["Statement"][0]["Action"] == "s3:GetBucketPolicy"
@@ -200,7 +173,7 @@ def test_a_permissions_boundary_is_resolved_because_it_caps_everything_above_it(
         f"iam get-policy {BOUNDARY_ARN}": _managed(BOUNDARY_ARN, "WizBoundary"),
         f"iam get-policy-version {BOUNDARY_ARN}": _policy_doc("s3:Get*"),
     }))
-    assert r.returncode == 0, r.stderr
+    assert r["exit"] == 0, r["stderr"]
     boundary = _record(evidence)["PermissionsBoundary"]
     assert boundary["PolicyName"] == "WizBoundary"
     assert boundary["PolicyDocument"]["Statement"][0]["Action"] == "s3:Get*"
@@ -208,7 +181,7 @@ def test_a_permissions_boundary_is_resolved_because_it_caps_everything_above_it(
 
 def test_no_boundary_reads_as_null_not_as_a_missing_key(tmp_path):
     r, evidence, _ = _run(tmp_path, _full())
-    assert r.returncode == 0, r.stderr
+    assert r["exit"] == 0, r["stderr"]
     rec = _record(evidence)
     assert "PermissionsBoundary" in rec and rec["PermissionsBoundary"] is None
 
@@ -216,26 +189,26 @@ def test_no_boundary_reads_as_null_not_as_a_missing_key(tmp_path):
 def test_a_role_given_as_an_arn_is_looked_up_by_its_name(tmp_path):
     """The manifest may carry either form; IAM only takes the bare name."""
     r, evidence, calls = _run(tmp_path, _full(), IAM_ROLE=ROLE_ARN)
-    assert r.returncode == 0, r.stderr
-    get_role = [c for c in calls if c.startswith("iam get-role ")]
-    assert get_role and "--role-name example-Role" in get_role[0], get_role
-    assert ROLE_ARN not in get_role[0], "the ARN must not be passed as a role name"
+    assert r["exit"] == 0, r["stderr"]
+    get_role = [c for c in calls if c[1] == "get_role"]
+    assert get_role and get_role[0][3]["RoleName"] == "example-Role", get_role
+    assert ROLE_ARN not in str(get_role[0]), "the ARN must not be passed as a role name"
     assert _record(evidence)["RoleName"] == "example-Role"
 
 
 def test_a_path_in_the_arn_does_not_become_part_of_the_name(tmp_path):
     pathed = f"arn:aws-us-gov:iam::{ACCOUNT}:role/service-role/example-Role"
     r, _, calls = _run(tmp_path, _full(), IAM_ROLE=pathed)
-    assert r.returncode == 0, r.stderr
-    (get_role,) = [c for c in calls if c.startswith("iam get-role ")]
-    assert "--role-name example-Role" in get_role
-    assert "service-role" not in get_role
+    assert r["exit"] == 0, r["stderr"]
+    (get_role,) = [c for c in calls if c[1] == "get_role"]
+    assert get_role[3]["RoleName"] == "example-Role"
+    assert "service-role" not in str(get_role)
 
 
 def test_a_role_that_is_gone_is_bad_config_not_a_flaky_api(tmp_path):
     """A manifest pointing at a deleted role is the operator's to fix."""
     r, _, _ = _run(tmp_path, {"iam get-role": NO_SUCH_ENTITY})
-    assert r.returncode == 1
+    assert r["exit"] == 1
     status = _status(tmp_path)
     assert status["code"] == "bad_config"
     assert "example-Role" in status["error"]
@@ -244,7 +217,7 @@ def test_a_role_that_is_gone_is_bad_config_not_a_flaky_api(tmp_path):
 def test_an_unreadable_policy_document_keeps_the_rest_and_still_fails_the_run(tmp_path):
     """Silence here would read as a role with one fewer permission than it has."""
     r, evidence, _ = _run(tmp_path, _full(**{f"iam get-policy {CUSTOM_ARN}": DENIED}))
-    assert r.returncode == 1
+    assert r["exit"] == 1
     assert _status(tmp_path)["code"] == "not_authorized"
 
     rec = _record(evidence)
@@ -266,7 +239,7 @@ def test_a_policy_list_that_would_not_load_is_null_not_an_empty_list(tmp_path):
         "iam list-attached-role-policies": DENIED,
         "iam list-role-policies": DENIED,
     }))
-    assert r.returncode == 1
+    assert r["exit"] == 1
     assert _status(tmp_path)["code"] == "not_authorized"
 
     rec = _record(evidence)
@@ -280,7 +253,7 @@ def test_a_policy_list_that_would_not_load_is_null_not_an_empty_list(tmp_path):
 def test_a_role_iam_has_never_seen_used_reads_as_null(tmp_path):
     """Never used and "not used lately" both land here; neither may read as a date."""
     r, evidence, _ = _run(tmp_path, _full(**{"iam get-role": _role(RoleLastUsed={})}))
-    assert r.returncode == 0, r.stderr
+    assert r["exit"] == 0, r["stderr"]
     assert _record(evidence)["LastActivity"] == {
         "LastUsedDate": None, "Region": None, "DaysSinceLastUsed": None}
 
@@ -288,29 +261,27 @@ def test_a_role_iam_has_never_seen_used_reads_as_null(tmp_path):
 def test_days_since_last_used_is_computed_against_the_collection_time(tmp_path):
     """A validator regex has no concept of "now", so the age is computed here.
     100 days is past any window we assert on, which is the point of measuring it."""
-    from datetime import datetime, timedelta, timezone
-    then = (datetime.now(timezone.utc) - timedelta(days=100)).strftime("%Y-%m-%dT%H:%M:%S+00:00")
+    then = (aws_parity.NOW - timedelta(days=100)).strftime("%Y-%m-%dT%H:%M:%S+00:00")
     r, evidence, _ = _run(tmp_path, _full(**{
         "iam get-role": _role(RoleLastUsed={"LastUsedDate": then, "Region": "us-gov-west-1"})}))
-    assert r.returncode == 0, r.stderr
+    assert r["exit"] == 0, r["stderr"]
     assert _record(evidence)["LastActivity"]["DaysSinceLastUsed"] == 100
 
 
 def test_a_role_used_moments_ago_is_zero_days_not_a_negative_number(tmp_path):
     """Clock skew between the caller and IAM must not produce a negative age,
     which would fall outside any 0-N window and read as a dormant role."""
-    from datetime import datetime, timedelta, timezone
-    ahead = (datetime.now(timezone.utc) + timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:%S+00:00")
+    ahead = (aws_parity.NOW + timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:%S+00:00")
     r, evidence, _ = _run(tmp_path, _full(**{
         "iam get-role": _role(RoleLastUsed={"LastUsedDate": ahead, "Region": "us-gov-west-1"})}))
-    assert r.returncode == 0, r.stderr
+    assert r["exit"] == 0, r["stderr"]
     assert _record(evidence)["LastActivity"]["DaysSinceLastUsed"] == 0
 
 
 def test_a_role_with_no_policies_at_all_is_empty_not_absent(tmp_path):
     r, evidence, _ = _run(tmp_path, _full(**{
         "iam list-attached-role-policies": [], "iam list-role-policies": []}))
-    assert r.returncode == 0, r.stderr
+    assert r["exit"] == 0, r["stderr"]
     rec = _record(evidence)
     assert rec["AttachedPolicies"] == []
     assert rec["InlinePolicies"] == []
@@ -330,7 +301,7 @@ def test_each_role_writes_its_own_file_so_a_fanout_cannot_overwrite_itself(tmp_p
 
 def test_no_role_named_is_bad_config_before_any_api_call(tmp_path):
     r, evidence, calls = _run(tmp_path, _full(), IAM_ROLE="")
-    assert r.returncode == 1
+    assert r["exit"] == 1
     assert _status(tmp_path)["code"] == "bad_config"
     assert calls == [], "nothing should be asked of AWS without a role to ask about"
     assert not list(evidence.glob("*.json")) if evidence.exists() else True

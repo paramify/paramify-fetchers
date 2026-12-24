@@ -1,13 +1,13 @@
 name: aws_iam_identity_center
-version: 0.2.0
+version: 0.2.1
 description: Collects federated identity providers (SAML and OIDC IAM providers) and IAM Identity Center configuration (instances and permission sets) for identity/SSO evidence.
 category: aws
 
 supports_targets: true
 
 runtime:
-  type: bash
-  entry: fetcher.sh
+  type: python
+  entry: fetcher.py
 
 output:
   type: json
@@ -35,4 +35,4 @@ ksis:
 evidence_set:
   reference_id: EVD-IAM-IDENTITY-CENTER
   name: IAM Identity Center
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/iam_identity_center/fetcher.sh. Commands executed: aws iam list-saml-providers, aws iam get-saml-provider, aws iam list-open-id-connect-providers, aws iam get-open-id-connect-provider, aws sso-admin list-instances, aws sso-admin list-permission-sets, aws sso-admin describe-permission-set'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/iam_identity_center/fetcher.py. Commands executed: aws iam list-saml-providers, aws iam get-saml-provider, aws iam list-open-id-connect-providers, aws iam get-open-id-connect-provider, aws sso-admin list-instances, aws sso-admin list-permission-sets, aws sso-admin describe-permission-set'
