@@ -403,7 +403,7 @@ def test_an_extra_log_group_needs_its_arn(tmp_path, region):
     assert run.code == 1
     assert run.status["code"] == "bad_config"
     assert run.evidence is None
-    assert [operation for _, operation, *_ in run.requests] == ["get_caller_identity"], "nothing is collected"
+    assert not run.requests
 
 
 def test_summary_fields_match_the_instructions(tmp_path, assert_summary_documented):

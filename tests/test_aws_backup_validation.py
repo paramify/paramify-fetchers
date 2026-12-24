@@ -298,9 +298,9 @@ def test_govcloud_without_restore_testing_is_not_a_failure(tmp_path, error):
     ({"error": "ThrottlingException", "message": "Rate exceeded"}, "rate_limited"),
     ({"error": "ExpiredTokenException", "message": "expired"}, "auth_failed"),
     ({"error": "EndpointConnectionError"}, "target_unreachable"),
-    ({"error": "Example", "message": 'Read timeout on endpoint URL: "https://backup.example/"'}, "target_unreachable"),
-    ({"error": "Example", "message": 'Connect timeout on endpoint URL: "https://backup.example/"'}, "target_unreachable"),
-    # The shared classifier has no code for these texts, but they are still credential and AWS trouble.
+    # The shared classifier has no code for these texts, but they are still network, credential and AWS trouble.
+    ({"error": "Example", "message": 'Read timeout on endpoint URL: "https://backup.example/"'}, "partial_failure"),
+    ({"error": "Example", "message": 'Connect timeout on endpoint URL: "https://backup.example/"'}, "partial_failure"),
     ({"error": "Example", "message": "Error when retrieving credentials from custom-process: exited"}, "partial_failure"),
     ({"error": "ServiceUnavailableException", "message": "Try again later"}, "partial_failure"),
 ], ids=["throttled", "expired", "unreachable", "read-timeout", "connect-timeout", "credentials", "service-unavailable"])
@@ -385,8 +385,8 @@ def test_a_longer_window_reaches_older_restores_but_caps_backup_jobs(tmp_path):
 
 
 @pytest.mark.parametrize("value", ["0", "366", "08", "30d", "-5", "99999999999999999999"])
-def test_a_bad_window_fails_before_anything_is_collected(tmp_path, value):
+def test_a_bad_window_fails_before_any_call(tmp_path, value):
     run = _run(tmp_path, _full_responses(), BACKUP_JOB_LOOKBACK_DAYS=value)
     assert run.code == 1
     assert run.status["code"] == "bad_config" and "BACKUP_JOB_LOOKBACK_DAYS" in run.status["error"]
-    assert run.operations == ["get_caller_identity"] and run.evidence is None
+    assert run.operations == [] and run.evidence is None
