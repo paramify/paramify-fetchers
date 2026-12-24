@@ -1,13 +1,13 @@
 name: aws_sagemaker_encryption_status
-version: 0.2.0
+version: 0.2.1
 description: For each SageMaker notebook instance, training job, and endpoint config, reports KMS volume encryption and inter-container traffic encryption.
 category: aws
 
 supports_targets: true
 
 runtime:
-  type: bash
-  entry: fetcher.sh
+  type: python
+  entry: fetcher.py
 
 output:
   type: json
@@ -33,4 +33,4 @@ ksis:
 evidence_set:
   reference_id: EVD-SAGEMAKER-ENC
   name: SageMaker Encryption
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/sagemaker_encryption_status/fetcher.sh. Commands executed: aws sagemaker list-notebook-instances, aws sagemaker describe-notebook-instance, aws sagemaker list-training-jobs, aws sagemaker describe-training-job, aws sagemaker list-endpoint-configs, aws sagemaker describe-endpoint-config.'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/sagemaker_encryption_status/fetcher.py. Commands executed: aws sagemaker list-notebook-instances, aws sagemaker describe-notebook-instance, aws sagemaker list-training-jobs, aws sagemaker describe-training-job, aws sagemaker list-endpoint-configs, aws sagemaker describe-endpoint-config.'
