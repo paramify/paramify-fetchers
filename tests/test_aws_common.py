@@ -5,6 +5,7 @@ import importlib
 import json
 import re
 import sys
+import tomllib
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -13,6 +14,7 @@ import pytest
 pytest.importorskip("boto3")
 
 import botocore.client  # noqa: E402
+from packaging.requirements import Requirement  # noqa: E402
 
 from tests.aws_fake import FakeAws, on  # noqa: E402
 
@@ -243,3 +245,15 @@ def test_an_unusable_answer_is_named_after_its_call(aws, monkeypatch, tmp_path):
     ("2026-13-02T03:04:05Z", None), ("never", None), ("", None), (None, None)])
 def test_epoch(aws, text, seconds):
     assert aws.epoch(text) == seconds
+
+
+def test_the_install_can_use_an_aws_login_session():
+    """boto3 needs botocore's crt extra to read a profile signed in with `aws login`."""
+    root = SHARED.parents[2]
+    extras = tomllib.loads((root / "pyproject.toml").read_text())["project"]["optional-dependencies"]
+    installs = {"aws": extras["aws"], "all": extras["all"],
+                "requirements.txt": [line for line in (root / "requirements.txt").read_text().splitlines()
+                                     if line.startswith("botocore")]}
+    for name, lines in installs.items():
+        found = [Requirement(line) for line in lines if line.startswith("botocore")]
+        assert [r.extras for r in found] == [{"crt"}], name
