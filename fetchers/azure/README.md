@@ -4,7 +4,7 @@ Azure fetchers pull evidence from your Azure subscriptions, Microsoft Entra ID a
 Azure DevOps with Microsoft's Python SDKs and REST APIs. All 107 fetchers are
 read-only and sign in with azure-identity's `DefaultAzureCredential`, so no key file
 or stored secret is required. Install the SDKs with `pip install -e '.[azure]'` (see
-[Install](../../README.md#install)).
+[Install](../../docs/install_guide.md#platform-requirements)).
 
 ## Credential setup
 
