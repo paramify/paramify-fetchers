@@ -107,6 +107,20 @@ def classify(errors: List[str]) -> str:
     return "partial_failure"
 
 
+def api_name(service: str, operation: str) -> str:
+    """The API's own name, DescribeDBInstances for describe_db_instances. It needs no
+    client, which a run with no region or an unknown profile cannot make."""
+    from botocore import xform_name
+    from botocore.exceptions import DataNotFoundError
+    from botocore.loaders import create_loader
+
+    try:
+        names = create_loader().load_service_model(service, "service-2")["operations"]
+    except DataNotFoundError:
+        return operation
+    return next((name for name in names if xform_name(name) == operation), operation)
+
+
 class Run:
     """One fetcher run: its clients, its results and every call that failed."""
 
@@ -188,7 +202,7 @@ class Run:
         it is not "<service>:<Operation>".
         """
         self.error = ""
-        self.operation = named or f"{service}:{operation}"
+        self.operation = named
         try:
             client = self.client(service, region)
             self.operation = named or f"{service}:{client.meta.method_to_api_mapping[operation]}"
@@ -197,6 +211,7 @@ class Run:
             else:
                 response = dict(getattr(client, operation)(**params))
         except Exception as exc:  # noqa: BLE001 -- recorded: one failed call never loses the rest
+            self.operation = self.operation or f"{service}:{api_name(service, operation)}"
             self.error = " ".join(str(exc).split())[:500] or type(exc).__name__
             self.errors.append(self.error)
             if label is not False:

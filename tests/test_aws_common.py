@@ -190,3 +190,17 @@ def test_a_stopped_run_gives_its_reason(aws, monkeypatch, tmp_path, keep):
     ("2026-13-02T03:04:05Z", None), ("never", None), ("", None), (None, None)])
 def test_epoch(aws, text, seconds):
     assert aws.epoch(text) == seconds
+
+
+def test_a_call_that_never_got_a_client_still_has_its_api_name(aws, monkeypatch, tmp_path):
+    fake(monkeypatch)
+    monkeypatch.delenv("AWS_DEFAULT_REGION", raising=False)
+
+    def collect(run):
+        run.call("rds", "describe_db_instances")
+        run.call("no-such-service", "read_it")
+        run.evidence = {"metadata": run.failed_calls()}
+
+    assert aws.run_fetcher("aws_x", collect, results=[]) == 1
+    assert [f["operation"] for f in evidence(tmp_path)[1]["metadata"]["api_failures"]] == [
+        "rds:DescribeDBInstances", "no-such-service:read_it"]
