@@ -138,15 +138,21 @@ def test_values_read_as_the_cli_prints_them(aws):
 
 
 def test_failure_codes_match_aws_sh(aws):
-    """Both classifiers exist until the last bash fetcher is ported. Every pattern of
-    aws.sh is in the Python one, under the same code and in the same order."""
+    """Both classifiers exist until the last bash fetcher is ported. They hold the same
+    patterns, under the same code and in the same order: one more here is a changed code."""
     text = (SHARED / "aws.sh").read_text()
     body = text[text.index("aws_classify_code() {"):text.index("aws_report_target_misconfigured() {")]
     bash = list(zip(re.findall(r"printf '(\w+)'\n", body), re.findall(r"grep -qiE '([^']+)'", body)))
     assert [code for code, _ in bash] == [code for code, _ in aws._CODES]
     for (code, theirs), (_, ours) in zip(bash, aws._CODES):
-        missing = {p.replace("[Tt]", "t") for p in re.split(r"\|(?![^(]*\))", theirs)} - set(re.split(r"\|(?![^(]*\))", ours))
-        assert not missing, f"{code}: {missing}"
+        bash_patterns, python_patterns = (
+            {p.replace("[Tt]", "t") for p in re.split(r"\|(?![^(]*\))", patterns)} for patterns in (theirs, ours))
+        assert python_patterns == bash_patterns, code
+
+
+@pytest.mark.parametrize("text", ['Read timeout on endpoint URL: "https://x/"', 'Connect timeout on endpoint URL: "https://x/"'])
+def test_a_timeout_keeps_the_code_the_bash_gave_it(aws, text):
+    assert aws.classify([text]) == "partial_failure"
 
 
 def test_failed_calls_are_evidence_for_fetchers_that_keep_them(aws, monkeypatch, tmp_path):
@@ -193,6 +199,16 @@ def test_a_setting_is_checked_before_any_aws_call(aws, monkeypatch, tmp_path):
     assert aws.run_fetcher("aws_x", lambda run: None, results=[], check=check) == 1
     assert (api.calls, (tmp_path / "evidence").exists()) == ([], False)
     assert status(tmp_path) == {"code": "bad_config", "error": "IAM_ROLE is not set"}
+
+
+def test_a_default_region_can_depend_on_the_env_file(aws, monkeypatch):
+    seen, loaded = [], []
+    fake(monkeypatch)
+    monkeypatch.setattr(aws, "dotenv_path", lambda: ".env")
+    monkeypatch.setattr(aws, "load_dotenv", loaded.append)
+    aws.run_fetcher("aws_x", lambda run: seen.append(run.region), results=[],
+                    default_region=lambda: "us-gov-west-1" if loaded else "too early")
+    assert seen == ["us-gov-west-1"]
 
 
 def test_a_call_without_a_region_is_named_as_iam_names_it(aws, monkeypatch, tmp_path):
