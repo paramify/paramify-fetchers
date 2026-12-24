@@ -1,0 +1,389 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_cloudfront_distribution_security_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "cloudfront",
+    "list_distributions",
+    "aws-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_cloudfront_distribution_security_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Id": "E1",
+      "ARN": "arn:aws:cloudfront::111122223333:distribution/E1",
+      "DomainName": "E1.example",
+      "Enabled": true,
+      "ViewerProtocolPolicy": "redirect-to-https",
+      "MinimumProtocolVersion": "TLSv1.2_2021",
+      "CloudFrontDefaultCertificate": null,
+      "WebACLId": "arn:aws:wafv2:us-east-1:111122223333:global/webacl/x/1",
+      "WafEnabled": true,
+      "LoggingEnabled": true
+     },
+     {
+      "Id": "E2",
+      "ARN": "arn:aws:cloudfront::111122223333:distribution/E2",
+      "DomainName": "E2.example",
+      "Enabled": true,
+      "ViewerProtocolPolicy": "allow-all",
+      "MinimumProtocolVersion": null,
+      "CloudFrontDefaultCertificate": true,
+      "WebACLId": "",
+      "WafEnabled": false,
+      "LoggingEnabled": null
+     },
+     {
+      "Id": "E3",
+      "ARN": "arn:aws:cloudfront::111122223333:distribution/E3",
+      "DomainName": "E3.example",
+      "Enabled": false,
+      "ViewerProtocolPolicy": "redirect-to-https",
+      "MinimumProtocolVersion": null,
+      "CloudFrontDefaultCertificate": null,
+      "WebACLId": "",
+      "WafEnabled": false,
+      "LoggingEnabled": null
+     },
+     {
+      "Id": "E4",
+      "ARN": "arn:aws:cloudfront::111122223333:distribution/E4",
+      "DomainName": "E4.example",
+      "Enabled": true,
+      "ViewerProtocolPolicy": "redirect-to-https",
+      "MinimumProtocolVersion": "TLSv1",
+      "CloudFrontDefaultCertificate": null,
+      "WebACLId": "",
+      "WafEnabled": false,
+      "LoggingEnabled": true
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "cloudfront",
+    "get_distribution_config",
+    "aws-global",
+    {
+     "Id": "E1"
+    }
+   ],
+   [
+    "cloudfront",
+    "get_distribution_config",
+    "aws-global",
+    {
+     "Id": "E2"
+    }
+   ],
+   [
+    "cloudfront",
+    "get_distribution_config",
+    "aws-global",
+    {
+     "Id": "E3"
+    }
+   ],
+   [
+    "cloudfront",
+    "get_distribution_config",
+    "aws-global",
+    {
+     "Id": "E4"
+    }
+   ],
+   [
+    "cloudfront",
+    "list_distributions",
+    "aws-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_denied": {
+  "exit": 1,
+  "files": {
+   "aws_cloudfront_distribution_security_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws cloudfront list-distributions failed"
+  },
+  "requests": [
+   [
+    "cloudfront",
+    "list_distributions",
+    "aws-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "one_config_denied": {
+  "exit": 1,
+  "files": {
+   "aws_cloudfront_distribution_security_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Id": "E1",
+      "ARN": "arn:aws:cloudfront::111122223333:distribution/E1",
+      "DomainName": "E1.example",
+      "Enabled": true,
+      "ViewerProtocolPolicy": "redirect-to-https",
+      "MinimumProtocolVersion": null,
+      "CloudFrontDefaultCertificate": null,
+      "WebACLId": "",
+      "WafEnabled": false,
+      "LoggingEnabled": true
+     },
+     {
+      "Id": "E2",
+      "ARN": "arn:aws:cloudfront::111122223333:distribution/E2",
+      "DomainName": "E2.example",
+      "Enabled": true,
+      "ViewerProtocolPolicy": "redirect-to-https",
+      "MinimumProtocolVersion": null,
+      "CloudFrontDefaultCertificate": null,
+      "WebACLId": "",
+      "WafEnabled": false,
+      "LoggingEnabled": null
+     },
+     {
+      "Id": "E3",
+      "ARN": "arn:aws:cloudfront::111122223333:distribution/E3",
+      "DomainName": "E3.example",
+      "Enabled": true,
+      "ViewerProtocolPolicy": "redirect-to-https",
+      "MinimumProtocolVersion": null,
+      "CloudFrontDefaultCertificate": null,
+      "WebACLId": "",
+      "WafEnabled": false,
+      "LoggingEnabled": true
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws cloudfront get-distribution-config (E2) failed"
+  },
+  "requests": [
+   [
+    "cloudfront",
+    "get_distribution_config",
+    "aws-global",
+    {
+     "Id": "E1"
+    }
+   ],
+   [
+    "cloudfront",
+    "get_distribution_config",
+    "aws-global",
+    {
+     "Id": "E2"
+    }
+   ],
+   [
+    "cloudfront",
+    "get_distribution_config",
+    "aws-global",
+    {
+     "Id": "E3"
+    }
+   ],
+   [
+    "cloudfront",
+    "list_distributions",
+    "aws-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "four_configs_fail": {
+  "exit": 1,
+  "files": {
+   "aws_cloudfront_distribution_security_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Id": "E0",
+      "ARN": "arn:aws:cloudfront::111122223333:distribution/E0",
+      "DomainName": "E0.example",
+      "Enabled": true,
+      "ViewerProtocolPolicy": "redirect-to-https",
+      "MinimumProtocolVersion": null,
+      "CloudFrontDefaultCertificate": null,
+      "WebACLId": "",
+      "WafEnabled": false,
+      "LoggingEnabled": null
+     },
+     {
+      "Id": "E1",
+      "ARN": "arn:aws:cloudfront::111122223333:distribution/E1",
+      "DomainName": "E1.example",
+      "Enabled": true,
+      "ViewerProtocolPolicy": "redirect-to-https",
+      "MinimumProtocolVersion": null,
+      "CloudFrontDefaultCertificate": null,
+      "WebACLId": "",
+      "WafEnabled": false,
+      "LoggingEnabled": null
+     },
+     {
+      "Id": "E2",
+      "ARN": "arn:aws:cloudfront::111122223333:distribution/E2",
+      "DomainName": "E2.example",
+      "Enabled": true,
+      "ViewerProtocolPolicy": "redirect-to-https",
+      "MinimumProtocolVersion": null,
+      "CloudFrontDefaultCertificate": null,
+      "WebACLId": "",
+      "WafEnabled": false,
+      "LoggingEnabled": null
+     },
+     {
+      "Id": "E3",
+      "ARN": "arn:aws:cloudfront::111122223333:distribution/E3",
+      "DomainName": "E3.example",
+      "Enabled": true,
+      "ViewerProtocolPolicy": "redirect-to-https",
+      "MinimumProtocolVersion": null,
+      "CloudFrontDefaultCertificate": null,
+      "WebACLId": "",
+      "WafEnabled": false,
+      "LoggingEnabled": null
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "4 AWS API failure(s); first: aws cloudfront get-distribution-config (E0) failed; aws cloudfront get-distribution-config (E1) failed; aws cloudfront get-distribution-config (E2) failed(+1 more)"
+  },
+  "requests": [
+   [
+    "cloudfront",
+    "get_distribution_config",
+    "aws-global",
+    {
+     "Id": "E0"
+    }
+   ],
+   [
+    "cloudfront",
+    "get_distribution_config",
+    "aws-global",
+    {
+     "Id": "E1"
+    }
+   ],
+   [
+    "cloudfront",
+    "get_distribution_config",
+    "aws-global",
+    {
+     "Id": "E2"
+    }
+   ],
+   [
+    "cloudfront",
+    "get_distribution_config",
+    "aws-global",
+    {
+     "Id": "E3"
+    }
+   ],
+   [
+    "cloudfront",
+    "list_distributions",
+    "aws-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

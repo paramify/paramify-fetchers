@@ -21,13 +21,15 @@ import tempfile
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 from itertools import islice
 from pathlib import Path
 
 from dotenv import load_dotenv
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "_lib"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from aws_json import plain
 from fetcher_status import report_failure
 from report_csv import csv_safe
 
@@ -68,17 +70,6 @@ def error_code(stderr):
         if re.search(pattern, stderr, re.I):
             return code
     return "partial_failure"
-
-
-def plain(value):
-    """boto3 values as the JSON the AWS CLI prints: timestamps become ISO 8601."""
-    if isinstance(value, dict):
-        return {k: plain(v) for k, v in value.items()}
-    if isinstance(value, list):
-        return [plain(v) for v in value]
-    if isinstance(value, (datetime, date)):
-        return value.isoformat()
-    return value
 
 
 class Aws:

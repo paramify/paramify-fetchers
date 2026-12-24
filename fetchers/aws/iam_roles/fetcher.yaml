@@ -1,13 +1,13 @@
 name: aws_iam_roles
-version: 0.3.0
+version: 0.3.1
 description: Lists each IAM role with its trust policy, attached managed policies, inline policy documents, permissions boundary, instance profiles and tags, and shows the account password policy.
 category: aws
 
 supports_targets: true
 
 runtime:
-  type: bash
-  entry: fetcher.sh
+  type: python
+  entry: fetcher.py
 
 output:
   type: json
@@ -43,7 +43,7 @@ evidence_set:
   reference_id: EVD-IAM-ROLES
   name: IAM Roles
   instructions: |
-    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/iam_roles/fetcher.sh
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/iam_roles/fetcher.py
 
     Access: iam:ListRoles, iam:GetAccountAuthorizationDetails and iam:GetAccountPasswordPolicy, all in the ReadOnlyAccess and SecurityAudit managed policies. Optional: sts:GetCallerIdentity; without it, the account ID and the caller ARN read as unknown.
 

@@ -1,6 +1,6 @@
 # AWS
 
-AWS fetchers pull evidence and scan reports from your AWS accounts using the AWS CLI. They are read-only and authenticate with the standard AWS credential chain — no static API token is needed for collection.
+AWS fetchers pull evidence and scan reports from your AWS accounts. The Python fetchers call AWS through boto3, which the default install includes; the bash ones use the AWS CLI and `jq`, and are being ported to Python with the same evidence. They are read-only and authenticate with the standard AWS credential chain — no static API token is needed for collection.
 
 ## Inspector container vulnerabilities
 

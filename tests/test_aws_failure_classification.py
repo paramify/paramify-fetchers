@@ -289,7 +289,8 @@ def test_every_aws_fetcher_reports_through_the_shared_reporter():
     """
     # At least: a glob that finds nothing must not pass. Not exactly: each new
     # fetcher would have to edit this number, and open PRs would all conflict on it.
-    assert len(_fetchers()) >= 88
+    # Counted by fetcher.yaml: the fetchers are moving from bash to Python, a few at a time.
+    assert len(list(AWS_FETCHERS.glob("*/fetcher.yaml"))) >= 88
     offenders = []
     for p in _fetchers():
         code = [ln.strip() for ln in p.read_text().splitlines()
