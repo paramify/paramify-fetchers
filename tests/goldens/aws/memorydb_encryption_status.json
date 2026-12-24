@@ -1,0 +1,476 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_memorydb_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "clusters": [],
+     "summary": {
+      "total_clusters": 0,
+      "encrypted_clusters": 0,
+      "encryption_percentage": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "memorydb",
+    "describe_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_list": {
+  "exit": 0,
+  "files": {
+   "aws_memorydb_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "clusters": [],
+     "summary": {
+      "total_clusters": 0,
+      "encrypted_clusters": 0,
+      "encryption_percentage": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "memorydb",
+    "describe_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_memorydb_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "clusters": [
+      {
+       "name": "both",
+       "arn": "arn:aws-us-gov:memorydb:us-gov-west-1:111122223333:cluster/both",
+       "engine": "valkey",
+       "tls_enabled": true,
+       "at_rest_encrypted": true,
+       "kms_key_id": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example"
+      },
+      {
+       "name": "tls-only",
+       "arn": "arn:aws-us-gov:memorydb:us-gov-west-1:111122223333:cluster/tls-only",
+       "engine": "valkey",
+       "tls_enabled": true,
+       "at_rest_encrypted": false,
+       "kms_key_id": "None"
+      },
+      {
+       "name": "key-only é",
+       "arn": "arn:aws-us-gov:memorydb:us-gov-west-1:111122223333:cluster/key-only é",
+       "engine": "valkey",
+       "tls_enabled": false,
+       "at_rest_encrypted": true,
+       "kms_key_id": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example"
+      },
+      {
+       "name": "a",
+       "arn": "arn:aws-us-gov:memorydb:us-gov-west-1:111122223333:cluster/a",
+       "engine": "valkey",
+       "tls_enabled": false,
+       "at_rest_encrypted": false,
+       "kms_key_id": "None"
+      }
+     ],
+     "summary": {
+      "total_clusters": 4,
+      "encrypted_clusters": 1,
+      "encryption_percentage": 25
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "memorydb",
+    "describe_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "two_of_three": {
+  "exit": 0,
+  "files": {
+   "aws_memorydb_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "clusters": [
+      {
+       "name": "a",
+       "arn": "arn:aws-us-gov:memorydb:us-gov-west-1:111122223333:cluster/a",
+       "engine": "valkey",
+       "tls_enabled": true,
+       "at_rest_encrypted": true,
+       "kms_key_id": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example"
+      },
+      {
+       "name": "b",
+       "arn": "arn:aws-us-gov:memorydb:us-gov-west-1:111122223333:cluster/b",
+       "engine": "valkey",
+       "tls_enabled": true,
+       "at_rest_encrypted": true,
+       "kms_key_id": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example"
+      },
+      {
+       "name": "c",
+       "arn": "arn:aws-us-gov:memorydb:us-gov-west-1:111122223333:cluster/c",
+       "engine": "valkey",
+       "tls_enabled": false,
+       "at_rest_encrypted": false,
+       "kms_key_id": "None"
+      }
+     ],
+     "summary": {
+      "total_clusters": 3,
+      "encrypted_clusters": 2,
+      "encryption_percentage": 66
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "memorydb",
+    "describe_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "missing_fields": {
+  "exit": 0,
+  "files": {
+   "aws_memorydb_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "clusters": [
+      {
+       "name": "null",
+       "arn": "None",
+       "engine": "None",
+       "tls_enabled": false,
+       "at_rest_encrypted": false,
+       "kms_key_id": "None"
+      },
+      {
+       "name": "",
+       "arn": "",
+       "engine": "",
+       "tls_enabled": true,
+       "at_rest_encrypted": true,
+       "kms_key_id": ""
+      },
+      {
+       "name": "literal",
+       "arn": "arn:aws-us-gov:memorydb:us-gov-west-1:111122223333:cluster/literal",
+       "engine": "valkey",
+       "tls_enabled": true,
+       "at_rest_encrypted": false,
+       "kms_key_id": "None"
+      }
+     ],
+     "summary": {
+      "total_clusters": 3,
+      "encrypted_clusters": 1,
+      "encryption_percentage": 33
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "memorydb",
+    "describe_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "denied": {
+  "exit": 1,
+  "files": {
+   "aws_memorydb_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "clusters": [],
+     "summary": {
+      "total_clusters": 0,
+      "encrypted_clusters": 0,
+      "encryption_percentage": 0
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws memorydb describe-clusters (list) failed"
+  },
+  "requests": [
+   [
+    "memorydb",
+    "describe_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_memorydb_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "clusters": [],
+     "summary": {
+      "total_clusters": 0,
+      "encrypted_clusters": 0,
+      "encryption_percentage": 0
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws memorydb describe-clusters (list) failed"
+  },
+  "requests": [
+   [
+    "memorydb",
+    "describe_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "not_in_use": {
+  "exit": 0,
+  "files": {
+   "aws_memorydb_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "clusters": [],
+     "summary": {
+      "total_clusters": 0,
+      "encrypted_clusters": 0,
+      "encryption_percentage": 0,
+      "status": "not_enabled"
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "memorydb",
+    "describe_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "not_in_use_no_identity": {
+  "exit": 0,
+  "files": {
+   "aws_memorydb_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown"
+    },
+    "results": {
+     "clusters": [],
+     "summary": {
+      "total_clusters": 0,
+      "encrypted_clusters": 0,
+      "encryption_percentage": 0,
+      "status": "not_enabled"
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "memorydb",
+    "describe_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "denied_no_identity": {
+  "exit": 1,
+  "files": {
+   "aws_memorydb_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown"
+    },
+    "results": {
+     "clusters": [],
+     "summary": {
+      "total_clusters": 0,
+      "encrypted_clusters": 0,
+      "encryption_percentage": 0
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "auth_failed",
+   "error": "2 AWS API failure(s); first: aws sts get-caller-identity failed; aws memorydb describe-clusters (list) failed"
+  },
+  "requests": [
+   [
+    "memorydb",
+    "describe_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}
