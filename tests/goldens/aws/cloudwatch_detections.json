@@ -1,0 +1,4219 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_cloudwatch_detections_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "extra_log_groups": [],
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "trails": 0,
+     "trails_delivering_to_cloudwatch_logs": 0,
+     "trails_without_cloudwatch_logs": 0,
+     "log_groups": 0,
+     "log_groups_not_found": 0,
+     "log_groups_in_other_account": 0,
+     "metric_filters": 0,
+     "metric_filters_with_alarm": 0,
+     "metric_filters_without_alarm": 0,
+     "alarms": 0,
+     "alarms_with_actions": 0,
+     "anomaly_detectors": 0
+    },
+    "results": {
+     "trails": [],
+     "trails_without_cloudwatch_logs": [],
+     "log_groups": [],
+     "alarms": [],
+     "anomaly_detectors": [],
+     "metric_filters_without_alarm": []
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "cloudtrail",
+    "list_trails",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_cloudwatch_detections_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "extra_log_groups": [],
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "trails": 3,
+     "trails_delivering_to_cloudwatch_logs": 2,
+     "trails_without_cloudwatch_logs": 1,
+     "log_groups": 1,
+     "log_groups_not_found": 0,
+     "log_groups_in_other_account": 0,
+     "metric_filters": 4,
+     "metric_filters_with_alarm": 2,
+     "metric_filters_without_alarm": 2,
+     "alarms": 6,
+     "alarms_with_actions": 2,
+     "anomaly_detectors": 2
+    },
+    "results": {
+     "trails": [
+      {
+       "trail_name": "audit-copy",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/audit-copy",
+       "home_region": "us-gov-west-1",
+       "read": true,
+       "delivers_to_cloudwatch_logs": true,
+       "cloudwatch_logs_log_group_arn": "arn:aws-us-gov:logs:us-gov-west-1:111122223333:log-group:audit",
+       "cloudwatch_logs_role_arn": null,
+       "is_multi_region": false,
+       "is_organization_trail": false
+      },
+      {
+       "trail_name": "s3-only",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/s3-only",
+       "home_region": "us-gov-west-1",
+       "read": true,
+       "delivers_to_cloudwatch_logs": false,
+       "cloudwatch_logs_log_group_arn": null,
+       "cloudwatch_logs_role_arn": null,
+       "is_multi_region": false,
+       "is_organization_trail": true
+      },
+      {
+       "trail_name": "z-audit",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/z-audit",
+       "home_region": "us-gov-west-1",
+       "read": true,
+       "delivers_to_cloudwatch_logs": true,
+       "cloudwatch_logs_log_group_arn": "arn:aws-us-gov:logs:us-gov-west-1:111122223333:log-group:audit:*",
+       "cloudwatch_logs_role_arn": "arn:role",
+       "is_multi_region": true,
+       "is_organization_trail": false
+      }
+     ],
+     "trails_without_cloudwatch_logs": [
+      {
+       "trail_name": "s3-only",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/s3-only",
+       "home_region": "us-gov-west-1"
+      }
+     ],
+     "log_groups": [
+      {
+       "log_group_name": "audit",
+       "log_group_arn": "arn:aws-us-gov:logs:us-gov-west-1:111122223333:log-group:audit",
+       "region": "us-gov-west-1",
+       "account_id": "111122223333",
+       "delivered_by_trails": [
+        "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/audit-copy",
+        "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/z-audit"
+       ],
+       "from_config": false,
+       "status": "read",
+       "metric_filters": [
+        {
+         "filter_name": "bare",
+         "filter_pattern": null,
+         "metric_transformations": [],
+         "alarm_names": []
+        },
+        {
+         "filter_name": "mfa",
+         "filter_pattern": "{ $.x = 1 }",
+         "metric_transformations": [
+          {
+           "metric_namespace": "Trail",
+           "metric_name": "NoMfa",
+           "metric_value": "1",
+           "default_value": null,
+           "unit": null,
+           "dimensions": null
+          },
+          {
+           "metric_namespace": "Trail",
+           "metric_name": "Extra",
+           "metric_value": "1",
+           "default_value": null,
+           "unit": null,
+           "dimensions": null
+          }
+         ],
+         "alarm_names": [
+          "off (prod)"
+         ]
+        },
+        {
+         "filter_name": "no-alarm",
+         "filter_pattern": "{ $.x = 1 }",
+         "metric_transformations": [
+          {
+           "metric_namespace": "Trail",
+           "metric_name": "Quiet",
+           "metric_value": "1",
+           "default_value": 0.5,
+           "unit": "Count",
+           "dimensions": {
+            "a": "$.b"
+           }
+          }
+         ],
+         "alarm_names": []
+        },
+        {
+         "filter_name": "z-root",
+         "filter_pattern": "{ $.x = 1 }",
+         "metric_transformations": [
+          {
+           "metric_namespace": "Trail",
+           "metric_name": "Root",
+           "metric_value": "1",
+           "default_value": null,
+           "unit": null,
+           "dimensions": null
+          }
+         ],
+         "alarm_names": [
+          "root",
+          "math",
+          "a-second"
+         ]
+        }
+       ],
+       "anomaly_detector_names": [
+        "anomalies",
+        "a-second"
+       ]
+      }
+     ],
+     "alarms": [
+      {
+       "alarm_name": "a-second",
+       "alarm_arn": "arn:aws-us-gov:cloudwatch:us-gov-west-1:111122223333:alarm:a-second",
+       "alarm_type": "MetricAlarm",
+       "region": "us-gov-west-1",
+       "state_value": null,
+       "state_updated_timestamp": null,
+       "metric_namespace": "Trail",
+       "metric_name": "Root",
+       "dimensions": [],
+       "metrics": [],
+       "statistic": null,
+       "period": null,
+       "evaluation_periods": null,
+       "datapoints_to_alarm": null,
+       "threshold": null,
+       "threshold_metric_id": null,
+       "comparison_operator": null,
+       "treat_missing_data": null,
+       "actions_enabled": null,
+       "alarm_actions": [],
+       "ok_actions": [],
+       "insufficient_data_actions": [],
+       "matched_metric_filters": [
+        {
+         "log_group_name": "audit",
+         "account_id": "111122223333",
+         "filter_name": "z-root"
+        }
+       ]
+      },
+      {
+       "alarm_name": "by-arn",
+       "alarm_arn": "arn:aws-us-gov:cloudwatch:us-gov-west-1:111122223333:alarm:by-arn",
+       "alarm_type": "CompositeAlarm",
+       "region": "us-gov-west-1",
+       "state_value": null,
+       "state_updated_timestamp": null,
+       "alarm_rule": "NOT OK ( arn:aws-us-gov:cloudwatch:us-gov-west-1:111122223333:alarm:root ) AND INSUFFICIENT_DATA(math)",
+       "actions_enabled": null,
+       "alarm_actions": [],
+       "ok_actions": [],
+       "insufficient_data_actions": [],
+       "matched_alarms": [
+        "root",
+        "math"
+       ]
+      },
+      {
+       "alarm_name": "by-name",
+       "alarm_arn": "arn:aws-us-gov:cloudwatch:us-gov-west-1:111122223333:alarm:by-name",
+       "alarm_type": "CompositeAlarm",
+       "region": "us-gov-west-1",
+       "state_value": "ALARM",
+       "state_updated_timestamp": "2026-11-01T00:00:00+00:00",
+       "alarm_rule": "ALARM(\"off (prod)\") OR ALARM(other)",
+       "actions_enabled": true,
+       "alarm_actions": [
+        "arn:sns"
+       ],
+       "ok_actions": [],
+       "insufficient_data_actions": [],
+       "matched_alarms": [
+        "off (prod)"
+       ]
+      },
+      {
+       "alarm_name": "math",
+       "alarm_arn": "arn:aws-us-gov:cloudwatch:us-gov-west-1:111122223333:alarm:math",
+       "alarm_type": "MetricAlarm",
+       "region": "us-gov-west-1",
+       "state_value": null,
+       "state_updated_timestamp": null,
+       "metric_namespace": null,
+       "metric_name": null,
+       "dimensions": [],
+       "metrics": [
+        {
+         "Id": "e1",
+         "Expression": "m1*2"
+        },
+        {
+         "Id": "m2",
+         "MetricStat": {
+          "Metric": {
+           "Namespace": "AWS/EC2",
+           "MetricName": "CPU"
+          },
+          "Period": 60,
+          "Stat": "Sum"
+         }
+        },
+        {
+         "Id": "m1",
+         "MetricStat": {
+          "Metric": {
+           "Namespace": "Trail",
+           "MetricName": "Root"
+          },
+          "Period": 60,
+          "Stat": "Sum"
+         }
+        }
+       ],
+       "statistic": null,
+       "period": null,
+       "evaluation_periods": null,
+       "datapoints_to_alarm": null,
+       "threshold": null,
+       "threshold_metric_id": "e1",
+       "comparison_operator": null,
+       "treat_missing_data": null,
+       "actions_enabled": true,
+       "alarm_actions": [],
+       "ok_actions": [],
+       "insufficient_data_actions": [],
+       "matched_metric_filters": [
+        {
+         "log_group_name": "audit",
+         "account_id": "111122223333",
+         "filter_name": "z-root"
+        }
+       ]
+      },
+      {
+       "alarm_name": "off (prod)",
+       "alarm_arn": "arn:aws-us-gov:cloudwatch:us-gov-west-1:111122223333:alarm:off (prod)",
+       "alarm_type": "MetricAlarm",
+       "region": "us-gov-west-1",
+       "state_value": null,
+       "state_updated_timestamp": null,
+       "metric_namespace": "Trail",
+       "metric_name": "NoMfa",
+       "dimensions": [],
+       "metrics": [],
+       "statistic": "p99",
+       "period": null,
+       "evaluation_periods": null,
+       "datapoints_to_alarm": null,
+       "threshold": null,
+       "threshold_metric_id": null,
+       "comparison_operator": null,
+       "treat_missing_data": null,
+       "actions_enabled": false,
+       "alarm_actions": [
+        "arn:sns"
+       ],
+       "ok_actions": [],
+       "insufficient_data_actions": [],
+       "matched_metric_filters": [
+        {
+         "log_group_name": "audit",
+         "account_id": "111122223333",
+         "filter_name": "mfa"
+        }
+       ]
+      },
+      {
+       "alarm_name": "root",
+       "alarm_arn": "arn:aws-us-gov:cloudwatch:us-gov-west-1:111122223333:alarm:root",
+       "alarm_type": "MetricAlarm",
+       "region": "us-gov-west-1",
+       "state_value": "OK",
+       "state_updated_timestamp": "2026-11-01T00:00:00+00:00",
+       "metric_namespace": "Trail",
+       "metric_name": "Root",
+       "dimensions": [
+        {
+         "Name": "d",
+         "Value": "v"
+        }
+       ],
+       "metrics": [],
+       "statistic": "Sum",
+       "period": 300,
+       "evaluation_periods": 1,
+       "datapoints_to_alarm": 1,
+       "threshold": 0.5,
+       "threshold_metric_id": null,
+       "comparison_operator": "GreaterThanOrEqualToThreshold",
+       "treat_missing_data": "notBreaching",
+       "actions_enabled": true,
+       "alarm_actions": [
+        "arn:sns"
+       ],
+       "ok_actions": [
+        "arn:ok"
+       ],
+       "insufficient_data_actions": [
+        "arn:none"
+       ],
+       "matched_metric_filters": [
+        {
+         "log_group_name": "audit",
+         "account_id": "111122223333",
+         "filter_name": "z-root"
+        }
+       ]
+      }
+     ],
+     "anomaly_detectors": [
+      {
+       "detector_name": "a-second",
+       "detector_arn": null,
+       "region": "us-gov-west-1",
+       "status": null,
+       "evaluation_frequency": null,
+       "filter_pattern": null,
+       "anomaly_visibility_time_days": null,
+       "log_group_arns": [
+        "arn:aws-us-gov:logs:us-gov-west-1:111122223333:log-group:audit:*"
+       ],
+       "covered_log_groups": [
+        "audit"
+       ]
+      },
+      {
+       "detector_name": "anomalies",
+       "detector_arn": "arn:detector",
+       "region": "us-gov-west-1",
+       "status": "ANALYZING",
+       "evaluation_frequency": "FIVE_MIN",
+       "filter_pattern": "x",
+       "anomaly_visibility_time_days": 21,
+       "log_group_arns": [
+        "arn:aws-us-gov:logs:us-gov-west-1:111122223333:log-group:audit",
+        "not-an-arn"
+       ],
+       "covered_log_groups": [
+        "audit"
+       ]
+      }
+     ],
+     "metric_filters_without_alarm": [
+      {
+       "log_group_name": "audit",
+       "region": "us-gov-west-1",
+       "filter_name": "bare"
+      },
+      {
+       "log_group_name": "audit",
+       "region": "us-gov-west-1",
+       "filter_name": "no-alarm"
+      }
+     ]
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/audit-copy"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/s3-only"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/z-audit"
+    }
+   ],
+   [
+    "cloudtrail",
+    "list_trails",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "cloudwatch",
+    "describe_alarms",
+    "us-gov-west-1",
+    {
+     "AlarmTypes": [
+      "MetricAlarm",
+      "CompositeAlarm"
+     ]
+    }
+   ],
+   [
+    "logs",
+    "describe_metric_filters",
+    "us-gov-west-1",
+    {
+     "logGroupName": "audit"
+    }
+   ],
+   [
+    "logs",
+    "list_log_anomaly_detectors",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "empty_group_arn": {
+  "exit": 0,
+  "files": {
+   "aws_cloudwatch_detections_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "extra_log_groups": [],
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "trails": 2,
+     "trails_delivering_to_cloudwatch_logs": 0,
+     "trails_without_cloudwatch_logs": 2,
+     "log_groups": 0,
+     "log_groups_not_found": 0,
+     "log_groups_in_other_account": 0,
+     "metric_filters": 0,
+     "metric_filters_with_alarm": 0,
+     "metric_filters_without_alarm": 0,
+     "alarms": 0,
+     "alarms_with_actions": 0,
+     "anomaly_detectors": 0
+    },
+    "results": {
+     "trails": [
+      {
+       "trail_name": "a",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/a",
+       "home_region": "us-gov-west-1",
+       "read": true,
+       "delivers_to_cloudwatch_logs": false,
+       "cloudwatch_logs_log_group_arn": null,
+       "cloudwatch_logs_role_arn": null,
+       "is_multi_region": false,
+       "is_organization_trail": false
+      },
+      {
+       "trail_name": "b",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/b",
+       "home_region": "us-gov-west-1",
+       "read": true,
+       "delivers_to_cloudwatch_logs": false,
+       "cloudwatch_logs_log_group_arn": null,
+       "cloudwatch_logs_role_arn": null,
+       "is_multi_region": false,
+       "is_organization_trail": false
+      }
+     ],
+     "trails_without_cloudwatch_logs": [
+      {
+       "trail_name": "a",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/a",
+       "home_region": "us-gov-west-1"
+      },
+      {
+       "trail_name": "b",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/b",
+       "home_region": "us-gov-west-1"
+      }
+     ],
+     "log_groups": [],
+     "alarms": [],
+     "anomaly_detectors": [],
+     "metric_filters_without_alarm": []
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/a"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/b"
+    }
+   ],
+   [
+    "cloudtrail",
+    "list_trails",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "two_regions": {
+  "exit": 0,
+  "files": {
+   "aws_cloudwatch_detections_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "extra_log_groups": [],
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "trails": 2,
+     "trails_delivering_to_cloudwatch_logs": 2,
+     "trails_without_cloudwatch_logs": 0,
+     "log_groups": 2,
+     "log_groups_not_found": 0,
+     "log_groups_in_other_account": 0,
+     "metric_filters": 2,
+     "metric_filters_with_alarm": 2,
+     "metric_filters_without_alarm": 0,
+     "alarms": 6,
+     "alarms_with_actions": 2,
+     "anomaly_detectors": 2
+    },
+    "results": {
+     "trails": [
+      {
+       "trail_name": "east",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-east-1:111122223333:trail/east",
+       "home_region": "us-gov-east-1",
+       "read": true,
+       "delivers_to_cloudwatch_logs": true,
+       "cloudwatch_logs_log_group_arn": "arn:aws-us-gov:logs:us-gov-east-1:111122223333:log-group:audit:*",
+       "cloudwatch_logs_role_arn": null,
+       "is_multi_region": false,
+       "is_organization_trail": false
+      },
+      {
+       "trail_name": "west",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/west",
+       "home_region": "us-gov-west-1",
+       "read": true,
+       "delivers_to_cloudwatch_logs": true,
+       "cloudwatch_logs_log_group_arn": "arn:aws-us-gov:logs:us-gov-west-1:111122223333:log-group:audit:*",
+       "cloudwatch_logs_role_arn": null,
+       "is_multi_region": false,
+       "is_organization_trail": false
+      }
+     ],
+     "trails_without_cloudwatch_logs": [],
+     "log_groups": [
+      {
+       "log_group_name": "audit",
+       "log_group_arn": "arn:aws-us-gov:logs:us-gov-east-1:111122223333:log-group:audit",
+       "region": "us-gov-east-1",
+       "account_id": "111122223333",
+       "delivered_by_trails": [
+        "arn:aws-us-gov:cloudtrail:us-gov-east-1:111122223333:trail/east"
+       ],
+       "from_config": false,
+       "status": "read",
+       "metric_filters": [
+        {
+         "filter_name": "mfa",
+         "filter_pattern": "{ $.x = 1 }",
+         "metric_transformations": [
+          {
+           "metric_namespace": "Trail",
+           "metric_name": "NoMfa",
+           "metric_value": "1",
+           "default_value": null,
+           "unit": null,
+           "dimensions": null
+          }
+         ],
+         "alarm_names": [
+          "off (prod)"
+         ]
+        }
+       ],
+       "anomaly_detector_names": [
+        "east"
+       ]
+      },
+      {
+       "log_group_name": "audit",
+       "log_group_arn": "arn:aws-us-gov:logs:us-gov-west-1:111122223333:log-group:audit",
+       "region": "us-gov-west-1",
+       "account_id": "111122223333",
+       "delivered_by_trails": [
+        "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/west"
+       ],
+       "from_config": false,
+       "status": "read",
+       "metric_filters": [
+        {
+         "filter_name": "root",
+         "filter_pattern": "{ $.x = 1 }",
+         "metric_transformations": [
+          {
+           "metric_namespace": "Trail",
+           "metric_name": "Root",
+           "metric_value": "1",
+           "default_value": null,
+           "unit": null,
+           "dimensions": null
+          }
+         ],
+         "alarm_names": [
+          "root",
+          "math",
+          "a-second"
+         ]
+        }
+       ],
+       "anomaly_detector_names": [
+        "west"
+       ]
+      }
+     ],
+     "alarms": [
+      {
+       "alarm_name": "by-name",
+       "alarm_arn": "arn:aws-us-gov:cloudwatch:us-gov-west-1:111122223333:alarm:by-name",
+       "alarm_type": "CompositeAlarm",
+       "region": "us-gov-east-1",
+       "state_value": "ALARM",
+       "state_updated_timestamp": "2026-11-01T00:00:00+00:00",
+       "alarm_rule": "ALARM(\"off (prod)\") OR ALARM(other)",
+       "actions_enabled": true,
+       "alarm_actions": [
+        "arn:sns"
+       ],
+       "ok_actions": [],
+       "insufficient_data_actions": [],
+       "matched_alarms": [
+        "off (prod)"
+       ]
+      },
+      {
+       "alarm_name": "off (prod)",
+       "alarm_arn": "arn:aws-us-gov:cloudwatch:us-gov-west-1:111122223333:alarm:off (prod)",
+       "alarm_type": "MetricAlarm",
+       "region": "us-gov-east-1",
+       "state_value": null,
+       "state_updated_timestamp": null,
+       "metric_namespace": "Trail",
+       "metric_name": "NoMfa",
+       "dimensions": [],
+       "metrics": [],
+       "statistic": "p99",
+       "period": null,
+       "evaluation_periods": null,
+       "datapoints_to_alarm": null,
+       "threshold": null,
+       "threshold_metric_id": null,
+       "comparison_operator": null,
+       "treat_missing_data": null,
+       "actions_enabled": false,
+       "alarm_actions": [
+        "arn:sns"
+       ],
+       "ok_actions": [],
+       "insufficient_data_actions": [],
+       "matched_metric_filters": [
+        {
+         "log_group_name": "audit",
+         "account_id": "111122223333",
+         "filter_name": "mfa"
+        }
+       ]
+      },
+      {
+       "alarm_name": "a-second",
+       "alarm_arn": "arn:aws-us-gov:cloudwatch:us-gov-west-1:111122223333:alarm:a-second",
+       "alarm_type": "MetricAlarm",
+       "region": "us-gov-west-1",
+       "state_value": null,
+       "state_updated_timestamp": null,
+       "metric_namespace": "Trail",
+       "metric_name": "Root",
+       "dimensions": [],
+       "metrics": [],
+       "statistic": null,
+       "period": null,
+       "evaluation_periods": null,
+       "datapoints_to_alarm": null,
+       "threshold": null,
+       "threshold_metric_id": null,
+       "comparison_operator": null,
+       "treat_missing_data": null,
+       "actions_enabled": null,
+       "alarm_actions": [],
+       "ok_actions": [],
+       "insufficient_data_actions": [],
+       "matched_metric_filters": [
+        {
+         "log_group_name": "audit",
+         "account_id": "111122223333",
+         "filter_name": "root"
+        }
+       ]
+      },
+      {
+       "alarm_name": "by-arn",
+       "alarm_arn": "arn:aws-us-gov:cloudwatch:us-gov-west-1:111122223333:alarm:by-arn",
+       "alarm_type": "CompositeAlarm",
+       "region": "us-gov-west-1",
+       "state_value": null,
+       "state_updated_timestamp": null,
+       "alarm_rule": "NOT OK ( arn:aws-us-gov:cloudwatch:us-gov-west-1:111122223333:alarm:root ) AND INSUFFICIENT_DATA(math)",
+       "actions_enabled": null,
+       "alarm_actions": [],
+       "ok_actions": [],
+       "insufficient_data_actions": [],
+       "matched_alarms": [
+        "root",
+        "math"
+       ]
+      },
+      {
+       "alarm_name": "math",
+       "alarm_arn": "arn:aws-us-gov:cloudwatch:us-gov-west-1:111122223333:alarm:math",
+       "alarm_type": "MetricAlarm",
+       "region": "us-gov-west-1",
+       "state_value": null,
+       "state_updated_timestamp": null,
+       "metric_namespace": null,
+       "metric_name": null,
+       "dimensions": [],
+       "metrics": [
+        {
+         "Id": "e1",
+         "Expression": "m1*2"
+        },
+        {
+         "Id": "m2",
+         "MetricStat": {
+          "Metric": {
+           "Namespace": "AWS/EC2",
+           "MetricName": "CPU"
+          },
+          "Period": 60,
+          "Stat": "Sum"
+         }
+        },
+        {
+         "Id": "m1",
+         "MetricStat": {
+          "Metric": {
+           "Namespace": "Trail",
+           "MetricName": "Root"
+          },
+          "Period": 60,
+          "Stat": "Sum"
+         }
+        }
+       ],
+       "statistic": null,
+       "period": null,
+       "evaluation_periods": null,
+       "datapoints_to_alarm": null,
+       "threshold": null,
+       "threshold_metric_id": "e1",
+       "comparison_operator": null,
+       "treat_missing_data": null,
+       "actions_enabled": true,
+       "alarm_actions": [],
+       "ok_actions": [],
+       "insufficient_data_actions": [],
+       "matched_metric_filters": [
+        {
+         "log_group_name": "audit",
+         "account_id": "111122223333",
+         "filter_name": "root"
+        }
+       ]
+      },
+      {
+       "alarm_name": "root",
+       "alarm_arn": "arn:aws-us-gov:cloudwatch:us-gov-west-1:111122223333:alarm:root",
+       "alarm_type": "MetricAlarm",
+       "region": "us-gov-west-1",
+       "state_value": "OK",
+       "state_updated_timestamp": "2026-11-01T00:00:00+00:00",
+       "metric_namespace": "Trail",
+       "metric_name": "Root",
+       "dimensions": [
+        {
+         "Name": "d",
+         "Value": "v"
+        }
+       ],
+       "metrics": [],
+       "statistic": "Sum",
+       "period": 300,
+       "evaluation_periods": 1,
+       "datapoints_to_alarm": 1,
+       "threshold": 0.5,
+       "threshold_metric_id": null,
+       "comparison_operator": "GreaterThanOrEqualToThreshold",
+       "treat_missing_data": "notBreaching",
+       "actions_enabled": true,
+       "alarm_actions": [
+        "arn:sns"
+       ],
+       "ok_actions": [
+        "arn:ok"
+       ],
+       "insufficient_data_actions": [
+        "arn:none"
+       ],
+       "matched_metric_filters": [
+        {
+         "log_group_name": "audit",
+         "account_id": "111122223333",
+         "filter_name": "root"
+        }
+       ]
+      }
+     ],
+     "anomaly_detectors": [
+      {
+       "detector_name": "east",
+       "detector_arn": null,
+       "region": "us-gov-east-1",
+       "status": null,
+       "evaluation_frequency": null,
+       "filter_pattern": null,
+       "anomaly_visibility_time_days": null,
+       "log_group_arns": [
+        "arn:aws-us-gov:logs:us-gov-east-1:111122223333:log-group:audit"
+       ],
+       "covered_log_groups": [
+        "audit"
+       ]
+      },
+      {
+       "detector_name": "west",
+       "detector_arn": null,
+       "region": "us-gov-west-1",
+       "status": null,
+       "evaluation_frequency": null,
+       "filter_pattern": null,
+       "anomaly_visibility_time_days": null,
+       "log_group_arns": [
+        "arn:aws-us-gov:logs:us-gov-west-1:111122223333:log-group:audit"
+       ],
+       "covered_log_groups": [
+        "audit"
+       ]
+      }
+     ],
+     "metric_filters_without_alarm": []
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-east-1:111122223333:trail/east"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/west"
+    }
+   ],
+   [
+    "cloudtrail",
+    "list_trails",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "cloudwatch",
+    "describe_alarms",
+    "us-gov-east-1",
+    {
+     "AlarmTypes": [
+      "MetricAlarm",
+      "CompositeAlarm"
+     ]
+    }
+   ],
+   [
+    "cloudwatch",
+    "describe_alarms",
+    "us-gov-west-1",
+    {
+     "AlarmTypes": [
+      "MetricAlarm",
+      "CompositeAlarm"
+     ]
+    }
+   ],
+   [
+    "logs",
+    "describe_metric_filters",
+    "us-gov-east-1",
+    {
+     "logGroupName": "audit"
+    }
+   ],
+   [
+    "logs",
+    "describe_metric_filters",
+    "us-gov-west-1",
+    {
+     "logGroupName": "audit"
+    }
+   ],
+   [
+    "logs",
+    "list_log_anomaly_detectors",
+    "us-gov-east-1",
+    {}
+   ],
+   [
+    "logs",
+    "list_log_anomaly_detectors",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "one_region_fails": {
+  "exit": 1,
+  "files": {
+   "aws_cloudwatch_detections_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "extra_log_groups": [],
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "cloudwatch:DescribeAlarms",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the DescribeAlarms operation: User is not authorized to perform this action"
+      },
+      {
+       "operation": "logs:ListLogAnomalyDetectors",
+       "type": "rate_limited",
+       "message": "An error occurred (ThrottlingException) when calling the ListLogAnomalyDetectors operation: example message"
+      }
+     ]
+    },
+    "summary": {
+     "trails": 2,
+     "trails_delivering_to_cloudwatch_logs": 2,
+     "trails_without_cloudwatch_logs": 0,
+     "log_groups": 2,
+     "log_groups_not_found": 0,
+     "log_groups_in_other_account": 0,
+     "metric_filters": 4,
+     "metric_filters_with_alarm": null,
+     "metric_filters_without_alarm": null,
+     "alarms": null,
+     "alarms_with_actions": null,
+     "anomaly_detectors": null
+    },
+    "results": {
+     "trails": [
+      {
+       "trail_name": "east",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-east-1:111122223333:trail/east",
+       "home_region": "us-gov-east-1",
+       "read": true,
+       "delivers_to_cloudwatch_logs": true,
+       "cloudwatch_logs_log_group_arn": "arn:aws-us-gov:logs:us-gov-east-1:111122223333:log-group:audit:*",
+       "cloudwatch_logs_role_arn": null,
+       "is_multi_region": false,
+       "is_organization_trail": false
+      },
+      {
+       "trail_name": "west",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/west",
+       "home_region": "us-gov-west-1",
+       "read": true,
+       "delivers_to_cloudwatch_logs": true,
+       "cloudwatch_logs_log_group_arn": "arn:aws-us-gov:logs:us-gov-west-1:111122223333:log-group:audit:*",
+       "cloudwatch_logs_role_arn": null,
+       "is_multi_region": false,
+       "is_organization_trail": false
+      }
+     ],
+     "trails_without_cloudwatch_logs": [],
+     "log_groups": [
+      {
+       "log_group_name": "audit",
+       "log_group_arn": "arn:aws-us-gov:logs:us-gov-east-1:111122223333:log-group:audit",
+       "region": "us-gov-east-1",
+       "account_id": "111122223333",
+       "delivered_by_trails": [
+        "arn:aws-us-gov:cloudtrail:us-gov-east-1:111122223333:trail/east"
+       ],
+       "from_config": false,
+       "status": "read",
+       "metric_filters": [
+        {
+         "filter_name": "no-alarm",
+         "filter_pattern": "{ $.x = 1 }",
+         "metric_transformations": [
+          {
+           "metric_namespace": "Trail",
+           "metric_name": "Quiet",
+           "metric_value": "1",
+           "default_value": 0.5,
+           "unit": "Count",
+           "dimensions": {
+            "a": "$.b"
+           }
+          }
+         ],
+         "alarm_names": null
+        },
+        {
+         "filter_name": "z-root",
+         "filter_pattern": "{ $.x = 1 }",
+         "metric_transformations": [
+          {
+           "metric_namespace": "Trail",
+           "metric_name": "Root",
+           "metric_value": "1",
+           "default_value": null,
+           "unit": null,
+           "dimensions": null
+          }
+         ],
+         "alarm_names": null
+        }
+       ],
+       "anomaly_detector_names": null
+      },
+      {
+       "log_group_name": "audit",
+       "log_group_arn": "arn:aws-us-gov:logs:us-gov-west-1:111122223333:log-group:audit",
+       "region": "us-gov-west-1",
+       "account_id": "111122223333",
+       "delivered_by_trails": [
+        "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/west"
+       ],
+       "from_config": false,
+       "status": "read",
+       "metric_filters": [
+        {
+         "filter_name": "no-alarm",
+         "filter_pattern": "{ $.x = 1 }",
+         "metric_transformations": [
+          {
+           "metric_namespace": "Trail",
+           "metric_name": "Quiet",
+           "metric_value": "1",
+           "default_value": 0.5,
+           "unit": "Count",
+           "dimensions": {
+            "a": "$.b"
+           }
+          }
+         ],
+         "alarm_names": []
+        },
+        {
+         "filter_name": "z-root",
+         "filter_pattern": "{ $.x = 1 }",
+         "metric_transformations": [
+          {
+           "metric_namespace": "Trail",
+           "metric_name": "Root",
+           "metric_value": "1",
+           "default_value": null,
+           "unit": null,
+           "dimensions": null
+          }
+         ],
+         "alarm_names": [
+          "root",
+          "math",
+          "a-second"
+         ]
+        }
+       ],
+       "anomaly_detector_names": [
+        "west"
+       ]
+      }
+     ],
+     "alarms": null,
+     "anomaly_detectors": null,
+     "metric_filters_without_alarm": null
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "2 AWS API failure(s); first: aws cloudwatch describe-alarms (us-gov-east-1) failed; aws logs list-log-anomaly-detectors (us-gov-east-1) failed"
+  },
+  "requests": [
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-east-1:111122223333:trail/east"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/west"
+    }
+   ],
+   [
+    "cloudtrail",
+    "list_trails",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "cloudwatch",
+    "describe_alarms",
+    "us-gov-east-1",
+    {
+     "AlarmTypes": [
+      "MetricAlarm",
+      "CompositeAlarm"
+     ]
+    }
+   ],
+   [
+    "cloudwatch",
+    "describe_alarms",
+    "us-gov-west-1",
+    {
+     "AlarmTypes": [
+      "MetricAlarm",
+      "CompositeAlarm"
+     ]
+    }
+   ],
+   [
+    "logs",
+    "describe_metric_filters",
+    "us-gov-east-1",
+    {
+     "logGroupName": "audit"
+    }
+   ],
+   [
+    "logs",
+    "describe_metric_filters",
+    "us-gov-west-1",
+    {
+     "logGroupName": "audit"
+    }
+   ],
+   [
+    "logs",
+    "list_log_anomaly_detectors",
+    "us-gov-east-1",
+    {}
+   ],
+   [
+    "logs",
+    "list_log_anomaly_detectors",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "extra_groups": {
+  "exit": 0,
+  "files": {
+   "aws_cloudwatch_detections_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "extra_log_groups": [
+      "arn:aws-us-gov:logs:us-gov-west-1:111122223333:log-group:siem",
+      "arn:aws-us-gov:logs:us-gov-west-1:111122223333:log-group:audit",
+      "arn:aws-us-gov:logs:us-gov-west-1:111122223333:log-group:gone:*"
+     ],
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "trails": 1,
+     "trails_delivering_to_cloudwatch_logs": 1,
+     "trails_without_cloudwatch_logs": 0,
+     "log_groups": 3,
+     "log_groups_not_found": 1,
+     "log_groups_in_other_account": 0,
+     "metric_filters": 3,
+     "metric_filters_with_alarm": 2,
+     "metric_filters_without_alarm": 1,
+     "alarms": 6,
+     "alarms_with_actions": 2,
+     "anomaly_detectors": 2
+    },
+    "results": {
+     "trails": [
+      {
+       "trail_name": "audit",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/audit",
+       "home_region": "us-gov-west-1",
+       "read": true,
+       "delivers_to_cloudwatch_logs": true,
+       "cloudwatch_logs_log_group_arn": "arn:aws-us-gov:logs:us-gov-west-1:111122223333:log-group:audit:*",
+       "cloudwatch_logs_role_arn": null,
+       "is_multi_region": false,
+       "is_organization_trail": false
+      }
+     ],
+     "trails_without_cloudwatch_logs": [],
+     "log_groups": [
+      {
+       "log_group_name": "audit",
+       "log_group_arn": "arn:aws-us-gov:logs:us-gov-west-1:111122223333:log-group:audit",
+       "region": "us-gov-west-1",
+       "account_id": "111122223333",
+       "delivered_by_trails": [
+        "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/audit"
+       ],
+       "from_config": true,
+       "status": "read",
+       "metric_filters": [
+        {
+         "filter_name": "no-alarm",
+         "filter_pattern": "{ $.x = 1 }",
+         "metric_transformations": [
+          {
+           "metric_namespace": "Trail",
+           "metric_name": "Quiet",
+           "metric_value": "1",
+           "default_value": 0.5,
+           "unit": "Count",
+           "dimensions": {
+            "a": "$.b"
+           }
+          }
+         ],
+         "alarm_names": []
+        },
+        {
+         "filter_name": "z-root",
+         "filter_pattern": "{ $.x = 1 }",
+         "metric_transformations": [
+          {
+           "metric_namespace": "Trail",
+           "metric_name": "Root",
+           "metric_value": "1",
+           "default_value": null,
+           "unit": null,
+           "dimensions": null
+          }
+         ],
+         "alarm_names": [
+          "root",
+          "math",
+          "a-second"
+         ]
+        }
+       ],
+       "anomaly_detector_names": [
+        "anomalies",
+        "a-second"
+       ]
+      },
+      {
+       "log_group_name": "gone",
+       "log_group_arn": "arn:aws-us-gov:logs:us-gov-west-1:111122223333:log-group:gone",
+       "region": "us-gov-west-1",
+       "account_id": "111122223333",
+       "delivered_by_trails": [],
+       "from_config": true,
+       "status": "not_found",
+       "metric_filters": [],
+       "anomaly_detector_names": []
+      },
+      {
+       "log_group_name": "siem",
+       "log_group_arn": "arn:aws-us-gov:logs:us-gov-west-1:111122223333:log-group:siem",
+       "region": "us-gov-west-1",
+       "account_id": "111122223333",
+       "delivered_by_trails": [],
+       "from_config": true,
+       "status": "read",
+       "metric_filters": [
+        {
+         "filter_name": "siem",
+         "filter_pattern": "{ $.x = 1 }",
+         "metric_transformations": [
+          {
+           "metric_namespace": "Trail",
+           "metric_name": "NoMfa",
+           "metric_value": "1",
+           "default_value": null,
+           "unit": null,
+           "dimensions": null
+          }
+         ],
+         "alarm_names": [
+          "off (prod)"
+         ]
+        }
+       ],
+       "anomaly_detector_names": []
+      }
+     ],
+     "alarms": [
+      {
+       "alarm_name": "a-second",
+       "alarm_arn": "arn:aws-us-gov:cloudwatch:us-gov-west-1:111122223333:alarm:a-second",
+       "alarm_type": "MetricAlarm",
+       "region": "us-gov-west-1",
+       "state_value": null,
+       "state_updated_timestamp": null,
+       "metric_namespace": "Trail",
+       "metric_name": "Root",
+       "dimensions": [],
+       "metrics": [],
+       "statistic": null,
+       "period": null,
+       "evaluation_periods": null,
+       "datapoints_to_alarm": null,
+       "threshold": null,
+       "threshold_metric_id": null,
+       "comparison_operator": null,
+       "treat_missing_data": null,
+       "actions_enabled": null,
+       "alarm_actions": [],
+       "ok_actions": [],
+       "insufficient_data_actions": [],
+       "matched_metric_filters": [
+        {
+         "log_group_name": "audit",
+         "account_id": "111122223333",
+         "filter_name": "z-root"
+        }
+       ]
+      },
+      {
+       "alarm_name": "by-arn",
+       "alarm_arn": "arn:aws-us-gov:cloudwatch:us-gov-west-1:111122223333:alarm:by-arn",
+       "alarm_type": "CompositeAlarm",
+       "region": "us-gov-west-1",
+       "state_value": null,
+       "state_updated_timestamp": null,
+       "alarm_rule": "NOT OK ( arn:aws-us-gov:cloudwatch:us-gov-west-1:111122223333:alarm:root ) AND INSUFFICIENT_DATA(math)",
+       "actions_enabled": null,
+       "alarm_actions": [],
+       "ok_actions": [],
+       "insufficient_data_actions": [],
+       "matched_alarms": [
+        "root",
+        "math"
+       ]
+      },
+      {
+       "alarm_name": "by-name",
+       "alarm_arn": "arn:aws-us-gov:cloudwatch:us-gov-west-1:111122223333:alarm:by-name",
+       "alarm_type": "CompositeAlarm",
+       "region": "us-gov-west-1",
+       "state_value": "ALARM",
+       "state_updated_timestamp": "2026-11-01T00:00:00+00:00",
+       "alarm_rule": "ALARM(\"off (prod)\") OR ALARM(other)",
+       "actions_enabled": true,
+       "alarm_actions": [
+        "arn:sns"
+       ],
+       "ok_actions": [],
+       "insufficient_data_actions": [],
+       "matched_alarms": [
+        "off (prod)"
+       ]
+      },
+      {
+       "alarm_name": "math",
+       "alarm_arn": "arn:aws-us-gov:cloudwatch:us-gov-west-1:111122223333:alarm:math",
+       "alarm_type": "MetricAlarm",
+       "region": "us-gov-west-1",
+       "state_value": null,
+       "state_updated_timestamp": null,
+       "metric_namespace": null,
+       "metric_name": null,
+       "dimensions": [],
+       "metrics": [
+        {
+         "Id": "e1",
+         "Expression": "m1*2"
+        },
+        {
+         "Id": "m2",
+         "MetricStat": {
+          "Metric": {
+           "Namespace": "AWS/EC2",
+           "MetricName": "CPU"
+          },
+          "Period": 60,
+          "Stat": "Sum"
+         }
+        },
+        {
+         "Id": "m1",
+         "MetricStat": {
+          "Metric": {
+           "Namespace": "Trail",
+           "MetricName": "Root"
+          },
+          "Period": 60,
+          "Stat": "Sum"
+         }
+        }
+       ],
+       "statistic": null,
+       "period": null,
+       "evaluation_periods": null,
+       "datapoints_to_alarm": null,
+       "threshold": null,
+       "threshold_metric_id": "e1",
+       "comparison_operator": null,
+       "treat_missing_data": null,
+       "actions_enabled": true,
+       "alarm_actions": [],
+       "ok_actions": [],
+       "insufficient_data_actions": [],
+       "matched_metric_filters": [
+        {
+         "log_group_name": "audit",
+         "account_id": "111122223333",
+         "filter_name": "z-root"
+        }
+       ]
+      },
+      {
+       "alarm_name": "off (prod)",
+       "alarm_arn": "arn:aws-us-gov:cloudwatch:us-gov-west-1:111122223333:alarm:off (prod)",
+       "alarm_type": "MetricAlarm",
+       "region": "us-gov-west-1",
+       "state_value": null,
+       "state_updated_timestamp": null,
+       "metric_namespace": "Trail",
+       "metric_name": "NoMfa",
+       "dimensions": [],
+       "metrics": [],
+       "statistic": "p99",
+       "period": null,
+       "evaluation_periods": null,
+       "datapoints_to_alarm": null,
+       "threshold": null,
+       "threshold_metric_id": null,
+       "comparison_operator": null,
+       "treat_missing_data": null,
+       "actions_enabled": false,
+       "alarm_actions": [
+        "arn:sns"
+       ],
+       "ok_actions": [],
+       "insufficient_data_actions": [],
+       "matched_metric_filters": [
+        {
+         "log_group_name": "siem",
+         "account_id": "111122223333",
+         "filter_name": "siem"
+        }
+       ]
+      },
+      {
+       "alarm_name": "root",
+       "alarm_arn": "arn:aws-us-gov:cloudwatch:us-gov-west-1:111122223333:alarm:root",
+       "alarm_type": "MetricAlarm",
+       "region": "us-gov-west-1",
+       "state_value": "OK",
+       "state_updated_timestamp": "2026-11-01T00:00:00+00:00",
+       "metric_namespace": "Trail",
+       "metric_name": "Root",
+       "dimensions": [
+        {
+         "Name": "d",
+         "Value": "v"
+        }
+       ],
+       "metrics": [],
+       "statistic": "Sum",
+       "period": 300,
+       "evaluation_periods": 1,
+       "datapoints_to_alarm": 1,
+       "threshold": 0.5,
+       "threshold_metric_id": null,
+       "comparison_operator": "GreaterThanOrEqualToThreshold",
+       "treat_missing_data": "notBreaching",
+       "actions_enabled": true,
+       "alarm_actions": [
+        "arn:sns"
+       ],
+       "ok_actions": [
+        "arn:ok"
+       ],
+       "insufficient_data_actions": [
+        "arn:none"
+       ],
+       "matched_metric_filters": [
+        {
+         "log_group_name": "audit",
+         "account_id": "111122223333",
+         "filter_name": "z-root"
+        }
+       ]
+      }
+     ],
+     "anomaly_detectors": [
+      {
+       "detector_name": "a-second",
+       "detector_arn": null,
+       "region": "us-gov-west-1",
+       "status": null,
+       "evaluation_frequency": null,
+       "filter_pattern": null,
+       "anomaly_visibility_time_days": null,
+       "log_group_arns": [
+        "arn:aws-us-gov:logs:us-gov-west-1:111122223333:log-group:audit:*"
+       ],
+       "covered_log_groups": [
+        "audit"
+       ]
+      },
+      {
+       "detector_name": "anomalies",
+       "detector_arn": "arn:detector",
+       "region": "us-gov-west-1",
+       "status": "ANALYZING",
+       "evaluation_frequency": "FIVE_MIN",
+       "filter_pattern": "x",
+       "anomaly_visibility_time_days": 21,
+       "log_group_arns": [
+        "arn:aws-us-gov:logs:us-gov-west-1:111122223333:log-group:audit",
+        "not-an-arn"
+       ],
+       "covered_log_groups": [
+        "audit"
+       ]
+      }
+     ],
+     "metric_filters_without_alarm": [
+      {
+       "log_group_name": "audit",
+       "region": "us-gov-west-1",
+       "filter_name": "no-alarm"
+      }
+     ]
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/audit"
+    }
+   ],
+   [
+    "cloudtrail",
+    "list_trails",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "cloudwatch",
+    "describe_alarms",
+    "us-gov-west-1",
+    {
+     "AlarmTypes": [
+      "MetricAlarm",
+      "CompositeAlarm"
+     ]
+    }
+   ],
+   [
+    "logs",
+    "describe_metric_filters",
+    "us-gov-west-1",
+    {
+     "logGroupName": "audit"
+    }
+   ],
+   [
+    "logs",
+    "describe_metric_filters",
+    "us-gov-west-1",
+    {
+     "logGroupName": "gone"
+    }
+   ],
+   [
+    "logs",
+    "describe_metric_filters",
+    "us-gov-west-1",
+    {
+     "logGroupName": "siem"
+    }
+   ],
+   [
+    "logs",
+    "list_log_anomaly_detectors",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "groups_out_of_order": {
+  "exit": 0,
+  "files": {
+   "aws_cloudwatch_detections_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "extra_log_groups": [],
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "trails": 2,
+     "trails_delivering_to_cloudwatch_logs": 2,
+     "trails_without_cloudwatch_logs": 0,
+     "log_groups": 2,
+     "log_groups_not_found": 0,
+     "log_groups_in_other_account": 0,
+     "metric_filters": 4,
+     "metric_filters_with_alarm": 2,
+     "metric_filters_without_alarm": 2,
+     "alarms": 4,
+     "alarms_with_actions": 1,
+     "anomaly_detectors": 0
+    },
+    "results": {
+     "trails": [
+      {
+       "trail_name": "a",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/a",
+       "home_region": "us-gov-west-1",
+       "read": true,
+       "delivers_to_cloudwatch_logs": true,
+       "cloudwatch_logs_log_group_arn": "arn:aws-us-gov:logs:us-gov-west-1:111122223333:log-group:a:*",
+       "cloudwatch_logs_role_arn": null,
+       "is_multi_region": false,
+       "is_organization_trail": false
+      },
+      {
+       "trail_name": "z",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/z",
+       "home_region": "us-gov-west-1",
+       "read": true,
+       "delivers_to_cloudwatch_logs": true,
+       "cloudwatch_logs_log_group_arn": "arn:aws-us-gov:logs:us-gov-west-1:111122223333:log-group:z:*",
+       "cloudwatch_logs_role_arn": null,
+       "is_multi_region": false,
+       "is_organization_trail": false
+      }
+     ],
+     "trails_without_cloudwatch_logs": [],
+     "log_groups": [
+      {
+       "log_group_name": "a",
+       "log_group_arn": "arn:aws-us-gov:logs:us-gov-west-1:111122223333:log-group:a",
+       "region": "us-gov-west-1",
+       "account_id": "111122223333",
+       "delivered_by_trails": [
+        "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/a"
+       ],
+       "from_config": false,
+       "status": "read",
+       "metric_filters": [
+        {
+         "filter_name": "no-alarm",
+         "filter_pattern": "{ $.x = 1 }",
+         "metric_transformations": [
+          {
+           "metric_namespace": "Trail",
+           "metric_name": "Quiet",
+           "metric_value": "1",
+           "default_value": 0.5,
+           "unit": "Count",
+           "dimensions": {
+            "a": "$.b"
+           }
+          }
+         ],
+         "alarm_names": []
+        },
+        {
+         "filter_name": "z-root",
+         "filter_pattern": "{ $.x = 1 }",
+         "metric_transformations": [
+          {
+           "metric_namespace": "Trail",
+           "metric_name": "Root",
+           "metric_value": "1",
+           "default_value": null,
+           "unit": null,
+           "dimensions": null
+          }
+         ],
+         "alarm_names": [
+          "root",
+          "math",
+          "a-second"
+         ]
+        }
+       ],
+       "anomaly_detector_names": []
+      },
+      {
+       "log_group_name": "z",
+       "log_group_arn": "arn:aws-us-gov:logs:us-gov-west-1:111122223333:log-group:z",
+       "region": "us-gov-west-1",
+       "account_id": "111122223333",
+       "delivered_by_trails": [
+        "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/z"
+       ],
+       "from_config": false,
+       "status": "read",
+       "metric_filters": [
+        {
+         "filter_name": "no-alarm",
+         "filter_pattern": "{ $.x = 1 }",
+         "metric_transformations": [
+          {
+           "metric_namespace": "Trail",
+           "metric_name": "Quiet",
+           "metric_value": "1",
+           "default_value": 0.5,
+           "unit": "Count",
+           "dimensions": {
+            "a": "$.b"
+           }
+          }
+         ],
+         "alarm_names": []
+        },
+        {
+         "filter_name": "z-root",
+         "filter_pattern": "{ $.x = 1 }",
+         "metric_transformations": [
+          {
+           "metric_namespace": "Trail",
+           "metric_name": "Root",
+           "metric_value": "1",
+           "default_value": null,
+           "unit": null,
+           "dimensions": null
+          }
+         ],
+         "alarm_names": [
+          "root",
+          "math",
+          "a-second"
+         ]
+        }
+       ],
+       "anomaly_detector_names": []
+      }
+     ],
+     "alarms": [
+      {
+       "alarm_name": "a-second",
+       "alarm_arn": "arn:aws-us-gov:cloudwatch:us-gov-west-1:111122223333:alarm:a-second",
+       "alarm_type": "MetricAlarm",
+       "region": "us-gov-west-1",
+       "state_value": null,
+       "state_updated_timestamp": null,
+       "metric_namespace": "Trail",
+       "metric_name": "Root",
+       "dimensions": [],
+       "metrics": [],
+       "statistic": null,
+       "period": null,
+       "evaluation_periods": null,
+       "datapoints_to_alarm": null,
+       "threshold": null,
+       "threshold_metric_id": null,
+       "comparison_operator": null,
+       "treat_missing_data": null,
+       "actions_enabled": null,
+       "alarm_actions": [],
+       "ok_actions": [],
+       "insufficient_data_actions": [],
+       "matched_metric_filters": [
+        {
+         "log_group_name": "a",
+         "account_id": "111122223333",
+         "filter_name": "z-root"
+        },
+        {
+         "log_group_name": "z",
+         "account_id": "111122223333",
+         "filter_name": "z-root"
+        }
+       ]
+      },
+      {
+       "alarm_name": "by-arn",
+       "alarm_arn": "arn:aws-us-gov:cloudwatch:us-gov-west-1:111122223333:alarm:by-arn",
+       "alarm_type": "CompositeAlarm",
+       "region": "us-gov-west-1",
+       "state_value": null,
+       "state_updated_timestamp": null,
+       "alarm_rule": "NOT OK ( arn:aws-us-gov:cloudwatch:us-gov-west-1:111122223333:alarm:root ) AND INSUFFICIENT_DATA(math)",
+       "actions_enabled": null,
+       "alarm_actions": [],
+       "ok_actions": [],
+       "insufficient_data_actions": [],
+       "matched_alarms": [
+        "root",
+        "math"
+       ]
+      },
+      {
+       "alarm_name": "math",
+       "alarm_arn": "arn:aws-us-gov:cloudwatch:us-gov-west-1:111122223333:alarm:math",
+       "alarm_type": "MetricAlarm",
+       "region": "us-gov-west-1",
+       "state_value": null,
+       "state_updated_timestamp": null,
+       "metric_namespace": null,
+       "metric_name": null,
+       "dimensions": [],
+       "metrics": [
+        {
+         "Id": "e1",
+         "Expression": "m1*2"
+        },
+        {
+         "Id": "m2",
+         "MetricStat": {
+          "Metric": {
+           "Namespace": "AWS/EC2",
+           "MetricName": "CPU"
+          },
+          "Period": 60,
+          "Stat": "Sum"
+         }
+        },
+        {
+         "Id": "m1",
+         "MetricStat": {
+          "Metric": {
+           "Namespace": "Trail",
+           "MetricName": "Root"
+          },
+          "Period": 60,
+          "Stat": "Sum"
+         }
+        }
+       ],
+       "statistic": null,
+       "period": null,
+       "evaluation_periods": null,
+       "datapoints_to_alarm": null,
+       "threshold": null,
+       "threshold_metric_id": "e1",
+       "comparison_operator": null,
+       "treat_missing_data": null,
+       "actions_enabled": true,
+       "alarm_actions": [],
+       "ok_actions": [],
+       "insufficient_data_actions": [],
+       "matched_metric_filters": [
+        {
+         "log_group_name": "a",
+         "account_id": "111122223333",
+         "filter_name": "z-root"
+        },
+        {
+         "log_group_name": "z",
+         "account_id": "111122223333",
+         "filter_name": "z-root"
+        }
+       ]
+      },
+      {
+       "alarm_name": "root",
+       "alarm_arn": "arn:aws-us-gov:cloudwatch:us-gov-west-1:111122223333:alarm:root",
+       "alarm_type": "MetricAlarm",
+       "region": "us-gov-west-1",
+       "state_value": "OK",
+       "state_updated_timestamp": "2026-11-01T00:00:00+00:00",
+       "metric_namespace": "Trail",
+       "metric_name": "Root",
+       "dimensions": [
+        {
+         "Name": "d",
+         "Value": "v"
+        }
+       ],
+       "metrics": [],
+       "statistic": "Sum",
+       "period": 300,
+       "evaluation_periods": 1,
+       "datapoints_to_alarm": 1,
+       "threshold": 0.5,
+       "threshold_metric_id": null,
+       "comparison_operator": "GreaterThanOrEqualToThreshold",
+       "treat_missing_data": "notBreaching",
+       "actions_enabled": true,
+       "alarm_actions": [
+        "arn:sns"
+       ],
+       "ok_actions": [
+        "arn:ok"
+       ],
+       "insufficient_data_actions": [
+        "arn:none"
+       ],
+       "matched_metric_filters": [
+        {
+         "log_group_name": "a",
+         "account_id": "111122223333",
+         "filter_name": "z-root"
+        },
+        {
+         "log_group_name": "z",
+         "account_id": "111122223333",
+         "filter_name": "z-root"
+        }
+       ]
+      }
+     ],
+     "anomaly_detectors": [],
+     "metric_filters_without_alarm": [
+      {
+       "log_group_name": "a",
+       "region": "us-gov-west-1",
+       "filter_name": "no-alarm"
+      },
+      {
+       "log_group_name": "z",
+       "region": "us-gov-west-1",
+       "filter_name": "no-alarm"
+      }
+     ]
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/a"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/z"
+    }
+   ],
+   [
+    "cloudtrail",
+    "list_trails",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "cloudwatch",
+    "describe_alarms",
+    "us-gov-west-1",
+    {
+     "AlarmTypes": [
+      "MetricAlarm",
+      "CompositeAlarm"
+     ]
+    }
+   ],
+   [
+    "logs",
+    "describe_metric_filters",
+    "us-gov-west-1",
+    {
+     "logGroupName": "a"
+    }
+   ],
+   [
+    "logs",
+    "describe_metric_filters",
+    "us-gov-west-1",
+    {
+     "logGroupName": "z"
+    }
+   ],
+   [
+    "logs",
+    "list_log_anomaly_detectors",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "extra_groups_only": {
+  "exit": 0,
+  "files": {
+   "aws_cloudwatch_detections_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "extra_log_groups": [
+      "arn:aws-us-gov:logs:us-gov-west-1:111122223333:log-group:siem"
+     ],
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "trails": 0,
+     "trails_delivering_to_cloudwatch_logs": 0,
+     "trails_without_cloudwatch_logs": 0,
+     "log_groups": 1,
+     "log_groups_not_found": 0,
+     "log_groups_in_other_account": 0,
+     "metric_filters": 0,
+     "metric_filters_with_alarm": 0,
+     "metric_filters_without_alarm": 0,
+     "alarms": 0,
+     "alarms_with_actions": 0,
+     "anomaly_detectors": 0
+    },
+    "results": {
+     "trails": [],
+     "trails_without_cloudwatch_logs": [],
+     "log_groups": [
+      {
+       "log_group_name": "siem",
+       "log_group_arn": "arn:aws-us-gov:logs:us-gov-west-1:111122223333:log-group:siem",
+       "region": "us-gov-west-1",
+       "account_id": "111122223333",
+       "delivered_by_trails": [],
+       "from_config": true,
+       "status": "read",
+       "metric_filters": [],
+       "anomaly_detector_names": []
+      }
+     ],
+     "alarms": [],
+     "anomaly_detectors": [],
+     "metric_filters_without_alarm": []
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "cloudtrail",
+    "list_trails",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "cloudwatch",
+    "describe_alarms",
+    "us-gov-west-1",
+    {
+     "AlarmTypes": [
+      "MetricAlarm",
+      "CompositeAlarm"
+     ]
+    }
+   ],
+   [
+    "logs",
+    "describe_metric_filters",
+    "us-gov-west-1",
+    {
+     "logGroupName": "siem"
+    }
+   ],
+   [
+    "logs",
+    "list_log_anomaly_detectors",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "extra_group_is_not_a_log_group": {
+  "exit": 1,
+  "files": {
+   "aws_cloudwatch_detections_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "extra_log_groups": [
+      "arn:aws:s3:::bucket"
+     ],
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "logs:DescribeMetricFilters",
+       "type": "partial_failure",
+       "message": "not a log group ARN: arn:aws:s3:::bucket "
+      }
+     ]
+    },
+    "summary": {
+     "trails": 1,
+     "trails_delivering_to_cloudwatch_logs": 1,
+     "trails_without_cloudwatch_logs": 0,
+     "log_groups": 2,
+     "log_groups_not_found": 0,
+     "log_groups_in_other_account": 0,
+     "metric_filters": null,
+     "metric_filters_with_alarm": null,
+     "metric_filters_without_alarm": null,
+     "alarms": null,
+     "alarms_with_actions": null,
+     "anomaly_detectors": null
+    },
+    "results": {
+     "trails": [
+      {
+       "trail_name": "audit",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/audit",
+       "home_region": "us-gov-west-1",
+       "read": true,
+       "delivers_to_cloudwatch_logs": true,
+       "cloudwatch_logs_log_group_arn": "arn:aws-us-gov:logs:us-gov-west-1:111122223333:log-group:audit:*",
+       "cloudwatch_logs_role_arn": null,
+       "is_multi_region": false,
+       "is_organization_trail": false
+      }
+     ],
+     "trails_without_cloudwatch_logs": [],
+     "log_groups": [
+      {
+       "log_group_name": null,
+       "log_group_arn": "arn:aws:s3:::bucket",
+       "region": null,
+       "account_id": null,
+       "delivered_by_trails": [],
+       "from_config": true,
+       "status": "failed",
+       "metric_filters": null,
+       "anomaly_detector_names": null
+      },
+      {
+       "log_group_name": "audit",
+       "log_group_arn": "arn:aws-us-gov:logs:us-gov-west-1:111122223333:log-group:audit",
+       "region": "us-gov-west-1",
+       "account_id": "111122223333",
+       "delivered_by_trails": [
+        "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/audit"
+       ],
+       "from_config": false,
+       "status": "read",
+       "metric_filters": [
+        {
+         "filter_name": "no-alarm",
+         "filter_pattern": "{ $.x = 1 }",
+         "metric_transformations": [
+          {
+           "metric_namespace": "Trail",
+           "metric_name": "Quiet",
+           "metric_value": "1",
+           "default_value": 0.5,
+           "unit": "Count",
+           "dimensions": {
+            "a": "$.b"
+           }
+          }
+         ],
+         "alarm_names": []
+        },
+        {
+         "filter_name": "z-root",
+         "filter_pattern": "{ $.x = 1 }",
+         "metric_transformations": [
+          {
+           "metric_namespace": "Trail",
+           "metric_name": "Root",
+           "metric_value": "1",
+           "default_value": null,
+           "unit": null,
+           "dimensions": null
+          }
+         ],
+         "alarm_names": [
+          "root",
+          "math",
+          "a-second"
+         ]
+        }
+       ],
+       "anomaly_detector_names": [
+        "anomalies",
+        "a-second"
+       ]
+      }
+     ],
+     "alarms": null,
+     "anomaly_detectors": null,
+     "metric_filters_without_alarm": null
+    }
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: the log group ARN could not be read"
+  },
+  "requests": [
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/audit"
+    }
+   ],
+   [
+    "cloudtrail",
+    "list_trails",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "cloudwatch",
+    "describe_alarms",
+    "us-gov-west-1",
+    {
+     "AlarmTypes": [
+      "MetricAlarm",
+      "CompositeAlarm"
+     ]
+    }
+   ],
+   [
+    "logs",
+    "describe_metric_filters",
+    "us-gov-west-1",
+    {
+     "logGroupName": "audit"
+    }
+   ],
+   [
+    "logs",
+    "list_log_anomaly_detectors",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "extra_group_without_arn": {
+  "exit": 1,
+  "files": {},
+  "failure": {
+   "code": "bad_config",
+   "error": "extra_log_groups names a log group without its ARN; give each log group as an ARN"
+  },
+  "requests": [],
+  "unexpected": []
+ },
+ "groups_in_other_accounts": {
+  "exit": 0,
+  "files": {
+   "aws_cloudwatch_detections_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "extra_log_groups": [],
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "trails": 3,
+     "trails_delivering_to_cloudwatch_logs": 3,
+     "trails_without_cloudwatch_logs": 0,
+     "log_groups": 3,
+     "log_groups_not_found": 1,
+     "log_groups_in_other_account": 1,
+     "metric_filters": null,
+     "metric_filters_with_alarm": null,
+     "metric_filters_without_alarm": null,
+     "alarms": null,
+     "alarms_with_actions": null,
+     "anomaly_detectors": null
+    },
+    "results": {
+     "trails": [
+      {
+       "trail_name": "local",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/local",
+       "home_region": "us-gov-west-1",
+       "read": true,
+       "delivers_to_cloudwatch_logs": true,
+       "cloudwatch_logs_log_group_arn": "arn:aws-us-gov:logs:us-gov-west-1:111122223333:log-group:audit:*",
+       "cloudwatch_logs_role_arn": null,
+       "is_multi_region": false,
+       "is_organization_trail": false
+      },
+      {
+       "trail_name": "old",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/old",
+       "home_region": "us-gov-west-1",
+       "read": true,
+       "delivers_to_cloudwatch_logs": true,
+       "cloudwatch_logs_log_group_arn": "arn:aws-us-gov:logs:us-gov-west-1:111122223333:log-group:deleted:*",
+       "cloudwatch_logs_role_arn": null,
+       "is_multi_region": false,
+       "is_organization_trail": false
+      },
+      {
+       "trail_name": "org",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/org",
+       "home_region": "us-gov-west-1",
+       "read": true,
+       "delivers_to_cloudwatch_logs": true,
+       "cloudwatch_logs_log_group_arn": "arn:aws-us-gov:logs:us-gov-west-1:444455556666:log-group:audit:*",
+       "cloudwatch_logs_role_arn": null,
+       "is_multi_region": false,
+       "is_organization_trail": true
+      }
+     ],
+     "trails_without_cloudwatch_logs": [],
+     "log_groups": [
+      {
+       "log_group_name": "audit",
+       "log_group_arn": "arn:aws-us-gov:logs:us-gov-west-1:111122223333:log-group:audit",
+       "region": "us-gov-west-1",
+       "account_id": "111122223333",
+       "delivered_by_trails": [
+        "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/local"
+       ],
+       "from_config": false,
+       "status": "read",
+       "metric_filters": [
+        {
+         "filter_name": "no-alarm",
+         "filter_pattern": "{ $.x = 1 }",
+         "metric_transformations": [
+          {
+           "metric_namespace": "Trail",
+           "metric_name": "Quiet",
+           "metric_value": "1",
+           "default_value": 0.5,
+           "unit": "Count",
+           "dimensions": {
+            "a": "$.b"
+           }
+          }
+         ],
+         "alarm_names": []
+        },
+        {
+         "filter_name": "z-root",
+         "filter_pattern": "{ $.x = 1 }",
+         "metric_transformations": [
+          {
+           "metric_namespace": "Trail",
+           "metric_name": "Root",
+           "metric_value": "1",
+           "default_value": null,
+           "unit": null,
+           "dimensions": null
+          }
+         ],
+         "alarm_names": [
+          "root",
+          "math",
+          "a-second"
+         ]
+        }
+       ],
+       "anomaly_detector_names": [
+        "both"
+       ]
+      },
+      {
+       "log_group_name": "audit",
+       "log_group_arn": "arn:aws-us-gov:logs:us-gov-west-1:444455556666:log-group:audit",
+       "region": "us-gov-west-1",
+       "account_id": "444455556666",
+       "delivered_by_trails": [
+        "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/org"
+       ],
+       "from_config": false,
+       "status": "other_account",
+       "metric_filters": null,
+       "anomaly_detector_names": null
+      },
+      {
+       "log_group_name": "deleted",
+       "log_group_arn": "arn:aws-us-gov:logs:us-gov-west-1:111122223333:log-group:deleted",
+       "region": "us-gov-west-1",
+       "account_id": "111122223333",
+       "delivered_by_trails": [
+        "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/old"
+       ],
+       "from_config": false,
+       "status": "not_found",
+       "metric_filters": [],
+       "anomaly_detector_names": []
+      }
+     ],
+     "alarms": null,
+     "anomaly_detectors": null,
+     "metric_filters_without_alarm": null
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/local"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/old"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/org"
+    }
+   ],
+   [
+    "cloudtrail",
+    "list_trails",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "cloudwatch",
+    "describe_alarms",
+    "us-gov-west-1",
+    {
+     "AlarmTypes": [
+      "MetricAlarm",
+      "CompositeAlarm"
+     ]
+    }
+   ],
+   [
+    "logs",
+    "describe_metric_filters",
+    "us-gov-west-1",
+    {
+     "logGroupName": "audit"
+    }
+   ],
+   [
+    "logs",
+    "describe_metric_filters",
+    "us-gov-west-1",
+    {
+     "logGroupName": "deleted"
+    }
+   ],
+   [
+    "logs",
+    "list_log_anomaly_detectors",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "only_a_deleted_group": {
+  "exit": 0,
+  "files": {
+   "aws_cloudwatch_detections_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "extra_log_groups": [],
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "trails": 1,
+     "trails_delivering_to_cloudwatch_logs": 1,
+     "trails_without_cloudwatch_logs": 0,
+     "log_groups": 1,
+     "log_groups_not_found": 1,
+     "log_groups_in_other_account": 0,
+     "metric_filters": 0,
+     "metric_filters_with_alarm": 0,
+     "metric_filters_without_alarm": 0,
+     "alarms": 0,
+     "alarms_with_actions": 0,
+     "anomaly_detectors": 0
+    },
+    "results": {
+     "trails": [
+      {
+       "trail_name": "audit",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/audit",
+       "home_region": "us-gov-west-1",
+       "read": true,
+       "delivers_to_cloudwatch_logs": true,
+       "cloudwatch_logs_log_group_arn": "arn:aws-us-gov:logs:us-gov-west-1:111122223333:log-group:audit:*",
+       "cloudwatch_logs_role_arn": null,
+       "is_multi_region": false,
+       "is_organization_trail": false
+      }
+     ],
+     "trails_without_cloudwatch_logs": [],
+     "log_groups": [
+      {
+       "log_group_name": "audit",
+       "log_group_arn": "arn:aws-us-gov:logs:us-gov-west-1:111122223333:log-group:audit",
+       "region": "us-gov-west-1",
+       "account_id": "111122223333",
+       "delivered_by_trails": [
+        "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/audit"
+       ],
+       "from_config": false,
+       "status": "not_found",
+       "metric_filters": [],
+       "anomaly_detector_names": []
+      }
+     ],
+     "alarms": [],
+     "anomaly_detectors": [],
+     "metric_filters_without_alarm": []
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/audit"
+    }
+   ],
+   [
+    "cloudtrail",
+    "list_trails",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "logs",
+    "describe_metric_filters",
+    "us-gov-west-1",
+    {
+     "logGroupName": "audit"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_identity": {
+  "exit": 1,
+  "files": {
+   "aws_cloudwatch_detections_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown",
+     "extra_log_groups": [],
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "sts:GetCallerIdentity",
+       "type": "auth_failed",
+       "message": "An error occurred (ExpiredToken) when calling the GetCallerIdentity operation: example message"
+      }
+     ]
+    },
+    "summary": {
+     "trails": 1,
+     "trails_delivering_to_cloudwatch_logs": 1,
+     "trails_without_cloudwatch_logs": 0,
+     "log_groups": 1,
+     "log_groups_not_found": 0,
+     "log_groups_in_other_account": 0,
+     "metric_filters": 2,
+     "metric_filters_with_alarm": 0,
+     "metric_filters_without_alarm": 2,
+     "alarms": 0,
+     "alarms_with_actions": 0,
+     "anomaly_detectors": 0
+    },
+    "results": {
+     "trails": [
+      {
+       "trail_name": "org",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/org",
+       "home_region": "us-gov-west-1",
+       "read": true,
+       "delivers_to_cloudwatch_logs": true,
+       "cloudwatch_logs_log_group_arn": "arn:aws-us-gov:logs:us-gov-west-1:444455556666:log-group:audit:*",
+       "cloudwatch_logs_role_arn": null,
+       "is_multi_region": false,
+       "is_organization_trail": false
+      }
+     ],
+     "trails_without_cloudwatch_logs": [],
+     "log_groups": [
+      {
+       "log_group_name": "audit",
+       "log_group_arn": "arn:aws-us-gov:logs:us-gov-west-1:444455556666:log-group:audit",
+       "region": "us-gov-west-1",
+       "account_id": "444455556666",
+       "delivered_by_trails": [
+        "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/org"
+       ],
+       "from_config": false,
+       "status": "read",
+       "metric_filters": [
+        {
+         "filter_name": "no-alarm",
+         "filter_pattern": "{ $.x = 1 }",
+         "metric_transformations": [
+          {
+           "metric_namespace": "Trail",
+           "metric_name": "Quiet",
+           "metric_value": "1",
+           "default_value": 0.5,
+           "unit": "Count",
+           "dimensions": {
+            "a": "$.b"
+           }
+          }
+         ],
+         "alarm_names": []
+        },
+        {
+         "filter_name": "z-root",
+         "filter_pattern": "{ $.x = 1 }",
+         "metric_transformations": [
+          {
+           "metric_namespace": "Trail",
+           "metric_name": "Root",
+           "metric_value": "1",
+           "default_value": null,
+           "unit": null,
+           "dimensions": null
+          }
+         ],
+         "alarm_names": []
+        }
+       ],
+       "anomaly_detector_names": []
+      }
+     ],
+     "alarms": [],
+     "anomaly_detectors": [],
+     "metric_filters_without_alarm": [
+      {
+       "log_group_name": "audit",
+       "region": "us-gov-west-1",
+       "filter_name": "no-alarm"
+      },
+      {
+       "log_group_name": "audit",
+       "region": "us-gov-west-1",
+       "filter_name": "z-root"
+      }
+     ]
+    }
+   }
+  },
+  "failure": {
+   "code": "auth_failed",
+   "error": "1 AWS API failure(s); first: aws sts get-caller-identity failed"
+  },
+  "requests": [
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/org"
+    }
+   ],
+   [
+    "cloudtrail",
+    "list_trails",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "cloudwatch",
+    "describe_alarms",
+    "us-gov-west-1",
+    {
+     "AlarmTypes": [
+      "MetricAlarm",
+      "CompositeAlarm"
+     ]
+    }
+   ],
+   [
+    "logs",
+    "describe_metric_filters",
+    "us-gov-west-1",
+    {
+     "logGroupName": "audit"
+    }
+   ],
+   [
+    "logs",
+    "list_log_anomaly_detectors",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "trails_denied": {
+  "exit": 1,
+  "files": {
+   "aws_cloudwatch_detections_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "extra_log_groups": [
+      "arn:aws-us-gov:logs:us-gov-west-1:111122223333:log-group:siem"
+     ],
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "cloudtrail:ListTrails",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the ListTrails operation: User is not authorized to perform this action"
+      }
+     ]
+    },
+    "summary": {
+     "trails": null,
+     "trails_delivering_to_cloudwatch_logs": null,
+     "trails_without_cloudwatch_logs": null,
+     "log_groups": null,
+     "log_groups_not_found": null,
+     "log_groups_in_other_account": null,
+     "metric_filters": null,
+     "metric_filters_with_alarm": null,
+     "metric_filters_without_alarm": null,
+     "alarms": null,
+     "alarms_with_actions": null,
+     "anomaly_detectors": null
+    },
+    "results": {
+     "trails": null,
+     "trails_without_cloudwatch_logs": null,
+     "log_groups": null,
+     "alarms": null,
+     "anomaly_detectors": null,
+     "metric_filters_without_alarm": null
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws cloudtrail list-trails failed"
+  },
+  "requests": [
+   [
+    "cloudtrail",
+    "list_trails",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "cloudwatch",
+    "describe_alarms",
+    "us-gov-west-1",
+    {
+     "AlarmTypes": [
+      "MetricAlarm",
+      "CompositeAlarm"
+     ]
+    }
+   ],
+   [
+    "logs",
+    "describe_metric_filters",
+    "us-gov-west-1",
+    {
+     "logGroupName": "siem"
+    }
+   ],
+   [
+    "logs",
+    "list_log_anomaly_detectors",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "trails_second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_cloudwatch_detections_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "extra_log_groups": [],
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "cloudtrail:ListTrails",
+       "type": "rate_limited",
+       "message": "An error occurred (ThrottlingException) when calling the ListTrails operation: example message"
+      }
+     ]
+    },
+    "summary": {
+     "trails": null,
+     "trails_delivering_to_cloudwatch_logs": null,
+     "trails_without_cloudwatch_logs": null,
+     "log_groups": null,
+     "log_groups_not_found": null,
+     "log_groups_in_other_account": null,
+     "metric_filters": null,
+     "metric_filters_with_alarm": null,
+     "metric_filters_without_alarm": null,
+     "alarms": null,
+     "alarms_with_actions": null,
+     "anomaly_detectors": null
+    },
+    "results": {
+     "trails": null,
+     "trails_without_cloudwatch_logs": null,
+     "log_groups": null,
+     "alarms": null,
+     "anomaly_detectors": null,
+     "metric_filters_without_alarm": null
+    }
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws cloudtrail list-trails failed"
+  },
+  "requests": [
+   [
+    "cloudtrail",
+    "list_trails",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "one_trail_denied": {
+  "exit": 1,
+  "files": {
+   "aws_cloudwatch_detections_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "extra_log_groups": [],
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "cloudtrail:GetTrail",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the GetTrail operation: User is not authorized to perform this action"
+      }
+     ]
+    },
+    "summary": {
+     "trails": null,
+     "trails_delivering_to_cloudwatch_logs": null,
+     "trails_without_cloudwatch_logs": null,
+     "log_groups": null,
+     "log_groups_not_found": null,
+     "log_groups_in_other_account": null,
+     "metric_filters": null,
+     "metric_filters_with_alarm": null,
+     "metric_filters_without_alarm": null,
+     "alarms": null,
+     "alarms_with_actions": null,
+     "anomaly_detectors": null
+    },
+    "results": {
+     "trails": [
+      {
+       "trail_name": "audit",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/audit",
+       "home_region": "us-gov-west-1",
+       "read": true,
+       "delivers_to_cloudwatch_logs": true,
+       "cloudwatch_logs_log_group_arn": "arn:aws-us-gov:logs:us-gov-west-1:111122223333:log-group:audit:*",
+       "cloudwatch_logs_role_arn": null,
+       "is_multi_region": false,
+       "is_organization_trail": false
+      },
+      {
+       "trail_name": "denied",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/denied",
+       "home_region": "us-gov-west-1",
+       "read": false,
+       "delivers_to_cloudwatch_logs": null,
+       "cloudwatch_logs_log_group_arn": null,
+       "cloudwatch_logs_role_arn": null,
+       "is_multi_region": null,
+       "is_organization_trail": null
+      },
+      {
+       "trail_name": "plain",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/plain",
+       "home_region": "us-gov-west-1",
+       "read": true,
+       "delivers_to_cloudwatch_logs": false,
+       "cloudwatch_logs_log_group_arn": null,
+       "cloudwatch_logs_role_arn": null,
+       "is_multi_region": false,
+       "is_organization_trail": false
+      }
+     ],
+     "trails_without_cloudwatch_logs": null,
+     "log_groups": null,
+     "alarms": null,
+     "anomaly_detectors": null,
+     "metric_filters_without_alarm": null
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws cloudtrail get-trail (arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/denied) failed"
+  },
+  "requests": [
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/audit"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/denied"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/plain"
+    }
+   ],
+   [
+    "cloudtrail",
+    "list_trails",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "cloudwatch",
+    "describe_alarms",
+    "us-gov-west-1",
+    {
+     "AlarmTypes": [
+      "MetricAlarm",
+      "CompositeAlarm"
+     ]
+    }
+   ],
+   [
+    "logs",
+    "describe_metric_filters",
+    "us-gov-west-1",
+    {
+     "logGroupName": "audit"
+    }
+   ],
+   [
+    "logs",
+    "list_log_anomaly_detectors",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "filters_denied": {
+  "exit": 1,
+  "files": {
+   "aws_cloudwatch_detections_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "extra_log_groups": [],
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "logs:DescribeMetricFilters",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the DescribeMetricFilters operation: User is not authorized to perform this action"
+      }
+     ]
+    },
+    "summary": {
+     "trails": 2,
+     "trails_delivering_to_cloudwatch_logs": 2,
+     "trails_without_cloudwatch_logs": 0,
+     "log_groups": 2,
+     "log_groups_not_found": 0,
+     "log_groups_in_other_account": 0,
+     "metric_filters": null,
+     "metric_filters_with_alarm": null,
+     "metric_filters_without_alarm": null,
+     "alarms": null,
+     "alarms_with_actions": null,
+     "anomaly_detectors": 2
+    },
+    "results": {
+     "trails": [
+      {
+       "trail_name": "audit",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/audit",
+       "home_region": "us-gov-west-1",
+       "read": true,
+       "delivers_to_cloudwatch_logs": true,
+       "cloudwatch_logs_log_group_arn": "arn:aws-us-gov:logs:us-gov-west-1:111122223333:log-group:audit:*",
+       "cloudwatch_logs_role_arn": null,
+       "is_multi_region": false,
+       "is_organization_trail": false
+      },
+      {
+       "trail_name": "second",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/second",
+       "home_region": "us-gov-west-1",
+       "read": true,
+       "delivers_to_cloudwatch_logs": true,
+       "cloudwatch_logs_log_group_arn": "arn:aws-us-gov:logs:us-gov-west-1:111122223333:log-group:second:*",
+       "cloudwatch_logs_role_arn": null,
+       "is_multi_region": false,
+       "is_organization_trail": false
+      }
+     ],
+     "trails_without_cloudwatch_logs": [],
+     "log_groups": [
+      {
+       "log_group_name": "audit",
+       "log_group_arn": "arn:aws-us-gov:logs:us-gov-west-1:111122223333:log-group:audit",
+       "region": "us-gov-west-1",
+       "account_id": "111122223333",
+       "delivered_by_trails": [
+        "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/audit"
+       ],
+       "from_config": false,
+       "status": "failed",
+       "metric_filters": null,
+       "anomaly_detector_names": [
+        "anomalies",
+        "a-second"
+       ]
+      },
+      {
+       "log_group_name": "second",
+       "log_group_arn": "arn:aws-us-gov:logs:us-gov-west-1:111122223333:log-group:second",
+       "region": "us-gov-west-1",
+       "account_id": "111122223333",
+       "delivered_by_trails": [
+        "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/second"
+       ],
+       "from_config": false,
+       "status": "read",
+       "metric_filters": [
+        {
+         "filter_name": "no-alarm",
+         "filter_pattern": "{ $.x = 1 }",
+         "metric_transformations": [
+          {
+           "metric_namespace": "Trail",
+           "metric_name": "Quiet",
+           "metric_value": "1",
+           "default_value": 0.5,
+           "unit": "Count",
+           "dimensions": {
+            "a": "$.b"
+           }
+          }
+         ],
+         "alarm_names": []
+        },
+        {
+         "filter_name": "z-root",
+         "filter_pattern": "{ $.x = 1 }",
+         "metric_transformations": [
+          {
+           "metric_namespace": "Trail",
+           "metric_name": "Root",
+           "metric_value": "1",
+           "default_value": null,
+           "unit": null,
+           "dimensions": null
+          }
+         ],
+         "alarm_names": [
+          "root",
+          "math",
+          "a-second"
+         ]
+        }
+       ],
+       "anomaly_detector_names": []
+      }
+     ],
+     "alarms": null,
+     "anomaly_detectors": [
+      {
+       "detector_name": "a-second",
+       "detector_arn": null,
+       "region": "us-gov-west-1",
+       "status": null,
+       "evaluation_frequency": null,
+       "filter_pattern": null,
+       "anomaly_visibility_time_days": null,
+       "log_group_arns": [
+        "arn:aws-us-gov:logs:us-gov-west-1:111122223333:log-group:audit:*"
+       ],
+       "covered_log_groups": [
+        "audit"
+       ]
+      },
+      {
+       "detector_name": "anomalies",
+       "detector_arn": "arn:detector",
+       "region": "us-gov-west-1",
+       "status": "ANALYZING",
+       "evaluation_frequency": "FIVE_MIN",
+       "filter_pattern": "x",
+       "anomaly_visibility_time_days": 21,
+       "log_group_arns": [
+        "arn:aws-us-gov:logs:us-gov-west-1:111122223333:log-group:audit",
+        "not-an-arn"
+       ],
+       "covered_log_groups": [
+        "audit"
+       ]
+      }
+     ],
+     "metric_filters_without_alarm": null
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws logs describe-metric-filters (audit, us-gov-west-1) failed"
+  },
+  "requests": [
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/audit"
+    }
+   ],
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/second"
+    }
+   ],
+   [
+    "cloudtrail",
+    "list_trails",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "cloudwatch",
+    "describe_alarms",
+    "us-gov-west-1",
+    {
+     "AlarmTypes": [
+      "MetricAlarm",
+      "CompositeAlarm"
+     ]
+    }
+   ],
+   [
+    "logs",
+    "describe_metric_filters",
+    "us-gov-west-1",
+    {
+     "logGroupName": "audit"
+    }
+   ],
+   [
+    "logs",
+    "describe_metric_filters",
+    "us-gov-west-1",
+    {
+     "logGroupName": "second"
+    }
+   ],
+   [
+    "logs",
+    "list_log_anomaly_detectors",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "filters_second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_cloudwatch_detections_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "extra_log_groups": [],
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "logs:DescribeMetricFilters",
+       "type": "rate_limited",
+       "message": "An error occurred (ThrottlingException) when calling the DescribeMetricFilters operation: example message"
+      }
+     ]
+    },
+    "summary": {
+     "trails": 1,
+     "trails_delivering_to_cloudwatch_logs": 1,
+     "trails_without_cloudwatch_logs": 0,
+     "log_groups": 1,
+     "log_groups_not_found": 0,
+     "log_groups_in_other_account": 0,
+     "metric_filters": null,
+     "metric_filters_with_alarm": null,
+     "metric_filters_without_alarm": null,
+     "alarms": null,
+     "alarms_with_actions": null,
+     "anomaly_detectors": 2
+    },
+    "results": {
+     "trails": [
+      {
+       "trail_name": "audit",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/audit",
+       "home_region": "us-gov-west-1",
+       "read": true,
+       "delivers_to_cloudwatch_logs": true,
+       "cloudwatch_logs_log_group_arn": "arn:aws-us-gov:logs:us-gov-west-1:111122223333:log-group:audit:*",
+       "cloudwatch_logs_role_arn": null,
+       "is_multi_region": false,
+       "is_organization_trail": false
+      }
+     ],
+     "trails_without_cloudwatch_logs": [],
+     "log_groups": [
+      {
+       "log_group_name": "audit",
+       "log_group_arn": "arn:aws-us-gov:logs:us-gov-west-1:111122223333:log-group:audit",
+       "region": "us-gov-west-1",
+       "account_id": "111122223333",
+       "delivered_by_trails": [
+        "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/audit"
+       ],
+       "from_config": false,
+       "status": "failed",
+       "metric_filters": null,
+       "anomaly_detector_names": [
+        "anomalies",
+        "a-second"
+       ]
+      }
+     ],
+     "alarms": null,
+     "anomaly_detectors": [
+      {
+       "detector_name": "a-second",
+       "detector_arn": null,
+       "region": "us-gov-west-1",
+       "status": null,
+       "evaluation_frequency": null,
+       "filter_pattern": null,
+       "anomaly_visibility_time_days": null,
+       "log_group_arns": [
+        "arn:aws-us-gov:logs:us-gov-west-1:111122223333:log-group:audit:*"
+       ],
+       "covered_log_groups": [
+        "audit"
+       ]
+      },
+      {
+       "detector_name": "anomalies",
+       "detector_arn": "arn:detector",
+       "region": "us-gov-west-1",
+       "status": "ANALYZING",
+       "evaluation_frequency": "FIVE_MIN",
+       "filter_pattern": "x",
+       "anomaly_visibility_time_days": 21,
+       "log_group_arns": [
+        "arn:aws-us-gov:logs:us-gov-west-1:111122223333:log-group:audit",
+        "not-an-arn"
+       ],
+       "covered_log_groups": [
+        "audit"
+       ]
+      }
+     ],
+     "metric_filters_without_alarm": null
+    }
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws logs describe-metric-filters (audit, us-gov-west-1) failed"
+  },
+  "requests": [
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/audit"
+    }
+   ],
+   [
+    "cloudtrail",
+    "list_trails",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "cloudwatch",
+    "describe_alarms",
+    "us-gov-west-1",
+    {
+     "AlarmTypes": [
+      "MetricAlarm",
+      "CompositeAlarm"
+     ]
+    }
+   ],
+   [
+    "logs",
+    "describe_metric_filters",
+    "us-gov-west-1",
+    {
+     "logGroupName": "audit"
+    }
+   ],
+   [
+    "logs",
+    "list_log_anomaly_detectors",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "alarms_denied": {
+  "exit": 1,
+  "files": {
+   "aws_cloudwatch_detections_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "extra_log_groups": [],
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "cloudwatch:DescribeAlarms",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the DescribeAlarms operation: User is not authorized to perform this action"
+      }
+     ]
+    },
+    "summary": {
+     "trails": 1,
+     "trails_delivering_to_cloudwatch_logs": 1,
+     "trails_without_cloudwatch_logs": 0,
+     "log_groups": 1,
+     "log_groups_not_found": 0,
+     "log_groups_in_other_account": 0,
+     "metric_filters": 2,
+     "metric_filters_with_alarm": null,
+     "metric_filters_without_alarm": null,
+     "alarms": null,
+     "alarms_with_actions": null,
+     "anomaly_detectors": 2
+    },
+    "results": {
+     "trails": [
+      {
+       "trail_name": "audit",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/audit",
+       "home_region": "us-gov-west-1",
+       "read": true,
+       "delivers_to_cloudwatch_logs": true,
+       "cloudwatch_logs_log_group_arn": "arn:aws-us-gov:logs:us-gov-west-1:111122223333:log-group:audit:*",
+       "cloudwatch_logs_role_arn": null,
+       "is_multi_region": false,
+       "is_organization_trail": false
+      }
+     ],
+     "trails_without_cloudwatch_logs": [],
+     "log_groups": [
+      {
+       "log_group_name": "audit",
+       "log_group_arn": "arn:aws-us-gov:logs:us-gov-west-1:111122223333:log-group:audit",
+       "region": "us-gov-west-1",
+       "account_id": "111122223333",
+       "delivered_by_trails": [
+        "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/audit"
+       ],
+       "from_config": false,
+       "status": "read",
+       "metric_filters": [
+        {
+         "filter_name": "no-alarm",
+         "filter_pattern": "{ $.x = 1 }",
+         "metric_transformations": [
+          {
+           "metric_namespace": "Trail",
+           "metric_name": "Quiet",
+           "metric_value": "1",
+           "default_value": 0.5,
+           "unit": "Count",
+           "dimensions": {
+            "a": "$.b"
+           }
+          }
+         ],
+         "alarm_names": null
+        },
+        {
+         "filter_name": "z-root",
+         "filter_pattern": "{ $.x = 1 }",
+         "metric_transformations": [
+          {
+           "metric_namespace": "Trail",
+           "metric_name": "Root",
+           "metric_value": "1",
+           "default_value": null,
+           "unit": null,
+           "dimensions": null
+          }
+         ],
+         "alarm_names": null
+        }
+       ],
+       "anomaly_detector_names": [
+        "anomalies",
+        "a-second"
+       ]
+      }
+     ],
+     "alarms": null,
+     "anomaly_detectors": [
+      {
+       "detector_name": "a-second",
+       "detector_arn": null,
+       "region": "us-gov-west-1",
+       "status": null,
+       "evaluation_frequency": null,
+       "filter_pattern": null,
+       "anomaly_visibility_time_days": null,
+       "log_group_arns": [
+        "arn:aws-us-gov:logs:us-gov-west-1:111122223333:log-group:audit:*"
+       ],
+       "covered_log_groups": [
+        "audit"
+       ]
+      },
+      {
+       "detector_name": "anomalies",
+       "detector_arn": "arn:detector",
+       "region": "us-gov-west-1",
+       "status": "ANALYZING",
+       "evaluation_frequency": "FIVE_MIN",
+       "filter_pattern": "x",
+       "anomaly_visibility_time_days": 21,
+       "log_group_arns": [
+        "arn:aws-us-gov:logs:us-gov-west-1:111122223333:log-group:audit",
+        "not-an-arn"
+       ],
+       "covered_log_groups": [
+        "audit"
+       ]
+      }
+     ],
+     "metric_filters_without_alarm": null
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws cloudwatch describe-alarms (us-gov-west-1) failed"
+  },
+  "requests": [
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/audit"
+    }
+   ],
+   [
+    "cloudtrail",
+    "list_trails",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "cloudwatch",
+    "describe_alarms",
+    "us-gov-west-1",
+    {
+     "AlarmTypes": [
+      "MetricAlarm",
+      "CompositeAlarm"
+     ]
+    }
+   ],
+   [
+    "logs",
+    "describe_metric_filters",
+    "us-gov-west-1",
+    {
+     "logGroupName": "audit"
+    }
+   ],
+   [
+    "logs",
+    "list_log_anomaly_detectors",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "detectors_denied": {
+  "exit": 1,
+  "files": {
+   "aws_cloudwatch_detections_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "extra_log_groups": [],
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "logs:ListLogAnomalyDetectors",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the ListLogAnomalyDetectors operation: User is not authorized to perform this action"
+      }
+     ]
+    },
+    "summary": {
+     "trails": 1,
+     "trails_delivering_to_cloudwatch_logs": 1,
+     "trails_without_cloudwatch_logs": 0,
+     "log_groups": 1,
+     "log_groups_not_found": 0,
+     "log_groups_in_other_account": 0,
+     "metric_filters": 2,
+     "metric_filters_with_alarm": 1,
+     "metric_filters_without_alarm": 1,
+     "alarms": 4,
+     "alarms_with_actions": 1,
+     "anomaly_detectors": null
+    },
+    "results": {
+     "trails": [
+      {
+       "trail_name": "audit",
+       "trail_arn": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/audit",
+       "home_region": "us-gov-west-1",
+       "read": true,
+       "delivers_to_cloudwatch_logs": true,
+       "cloudwatch_logs_log_group_arn": "arn:aws-us-gov:logs:us-gov-west-1:111122223333:log-group:audit:*",
+       "cloudwatch_logs_role_arn": null,
+       "is_multi_region": false,
+       "is_organization_trail": false
+      }
+     ],
+     "trails_without_cloudwatch_logs": [],
+     "log_groups": [
+      {
+       "log_group_name": "audit",
+       "log_group_arn": "arn:aws-us-gov:logs:us-gov-west-1:111122223333:log-group:audit",
+       "region": "us-gov-west-1",
+       "account_id": "111122223333",
+       "delivered_by_trails": [
+        "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/audit"
+       ],
+       "from_config": false,
+       "status": "read",
+       "metric_filters": [
+        {
+         "filter_name": "no-alarm",
+         "filter_pattern": "{ $.x = 1 }",
+         "metric_transformations": [
+          {
+           "metric_namespace": "Trail",
+           "metric_name": "Quiet",
+           "metric_value": "1",
+           "default_value": 0.5,
+           "unit": "Count",
+           "dimensions": {
+            "a": "$.b"
+           }
+          }
+         ],
+         "alarm_names": []
+        },
+        {
+         "filter_name": "z-root",
+         "filter_pattern": "{ $.x = 1 }",
+         "metric_transformations": [
+          {
+           "metric_namespace": "Trail",
+           "metric_name": "Root",
+           "metric_value": "1",
+           "default_value": null,
+           "unit": null,
+           "dimensions": null
+          }
+         ],
+         "alarm_names": [
+          "root",
+          "math",
+          "a-second"
+         ]
+        }
+       ],
+       "anomaly_detector_names": null
+      }
+     ],
+     "alarms": [
+      {
+       "alarm_name": "a-second",
+       "alarm_arn": "arn:aws-us-gov:cloudwatch:us-gov-west-1:111122223333:alarm:a-second",
+       "alarm_type": "MetricAlarm",
+       "region": "us-gov-west-1",
+       "state_value": null,
+       "state_updated_timestamp": null,
+       "metric_namespace": "Trail",
+       "metric_name": "Root",
+       "dimensions": [],
+       "metrics": [],
+       "statistic": null,
+       "period": null,
+       "evaluation_periods": null,
+       "datapoints_to_alarm": null,
+       "threshold": null,
+       "threshold_metric_id": null,
+       "comparison_operator": null,
+       "treat_missing_data": null,
+       "actions_enabled": null,
+       "alarm_actions": [],
+       "ok_actions": [],
+       "insufficient_data_actions": [],
+       "matched_metric_filters": [
+        {
+         "log_group_name": "audit",
+         "account_id": "111122223333",
+         "filter_name": "z-root"
+        }
+       ]
+      },
+      {
+       "alarm_name": "by-arn",
+       "alarm_arn": "arn:aws-us-gov:cloudwatch:us-gov-west-1:111122223333:alarm:by-arn",
+       "alarm_type": "CompositeAlarm",
+       "region": "us-gov-west-1",
+       "state_value": null,
+       "state_updated_timestamp": null,
+       "alarm_rule": "NOT OK ( arn:aws-us-gov:cloudwatch:us-gov-west-1:111122223333:alarm:root ) AND INSUFFICIENT_DATA(math)",
+       "actions_enabled": null,
+       "alarm_actions": [],
+       "ok_actions": [],
+       "insufficient_data_actions": [],
+       "matched_alarms": [
+        "root",
+        "math"
+       ]
+      },
+      {
+       "alarm_name": "math",
+       "alarm_arn": "arn:aws-us-gov:cloudwatch:us-gov-west-1:111122223333:alarm:math",
+       "alarm_type": "MetricAlarm",
+       "region": "us-gov-west-1",
+       "state_value": null,
+       "state_updated_timestamp": null,
+       "metric_namespace": null,
+       "metric_name": null,
+       "dimensions": [],
+       "metrics": [
+        {
+         "Id": "e1",
+         "Expression": "m1*2"
+        },
+        {
+         "Id": "m2",
+         "MetricStat": {
+          "Metric": {
+           "Namespace": "AWS/EC2",
+           "MetricName": "CPU"
+          },
+          "Period": 60,
+          "Stat": "Sum"
+         }
+        },
+        {
+         "Id": "m1",
+         "MetricStat": {
+          "Metric": {
+           "Namespace": "Trail",
+           "MetricName": "Root"
+          },
+          "Period": 60,
+          "Stat": "Sum"
+         }
+        }
+       ],
+       "statistic": null,
+       "period": null,
+       "evaluation_periods": null,
+       "datapoints_to_alarm": null,
+       "threshold": null,
+       "threshold_metric_id": "e1",
+       "comparison_operator": null,
+       "treat_missing_data": null,
+       "actions_enabled": true,
+       "alarm_actions": [],
+       "ok_actions": [],
+       "insufficient_data_actions": [],
+       "matched_metric_filters": [
+        {
+         "log_group_name": "audit",
+         "account_id": "111122223333",
+         "filter_name": "z-root"
+        }
+       ]
+      },
+      {
+       "alarm_name": "root",
+       "alarm_arn": "arn:aws-us-gov:cloudwatch:us-gov-west-1:111122223333:alarm:root",
+       "alarm_type": "MetricAlarm",
+       "region": "us-gov-west-1",
+       "state_value": "OK",
+       "state_updated_timestamp": "2026-11-01T00:00:00+00:00",
+       "metric_namespace": "Trail",
+       "metric_name": "Root",
+       "dimensions": [
+        {
+         "Name": "d",
+         "Value": "v"
+        }
+       ],
+       "metrics": [],
+       "statistic": "Sum",
+       "period": 300,
+       "evaluation_periods": 1,
+       "datapoints_to_alarm": 1,
+       "threshold": 0.5,
+       "threshold_metric_id": null,
+       "comparison_operator": "GreaterThanOrEqualToThreshold",
+       "treat_missing_data": "notBreaching",
+       "actions_enabled": true,
+       "alarm_actions": [
+        "arn:sns"
+       ],
+       "ok_actions": [
+        "arn:ok"
+       ],
+       "insufficient_data_actions": [
+        "arn:none"
+       ],
+       "matched_metric_filters": [
+        {
+         "log_group_name": "audit",
+         "account_id": "111122223333",
+         "filter_name": "z-root"
+        }
+       ]
+      }
+     ],
+     "anomaly_detectors": null,
+     "metric_filters_without_alarm": [
+      {
+       "log_group_name": "audit",
+       "region": "us-gov-west-1",
+       "filter_name": "no-alarm"
+      }
+     ]
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws logs list-log-anomaly-detectors (us-gov-west-1) failed"
+  },
+  "requests": [
+   [
+    "cloudtrail",
+    "get_trail",
+    "us-gov-west-1",
+    {
+     "Name": "arn:aws-us-gov:cloudtrail:us-gov-west-1:111122223333:trail/audit"
+    }
+   ],
+   [
+    "cloudtrail",
+    "list_trails",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "cloudwatch",
+    "describe_alarms",
+    "us-gov-west-1",
+    {
+     "AlarmTypes": [
+      "MetricAlarm",
+      "CompositeAlarm"
+     ]
+    }
+   ],
+   [
+    "logs",
+    "describe_metric_filters",
+    "us-gov-west-1",
+    {
+     "logGroupName": "audit"
+    }
+   ],
+   [
+    "logs",
+    "list_log_anomaly_detectors",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_region": {
+  "exit": 1,
+  "files": {
+   "aws_cloudwatch_detections_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "extra_log_groups": [],
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "cloudtrail:ListTrails",
+       "type": "partial_failure",
+       "message": "You must specify a region."
+      }
+     ]
+    },
+    "summary": {
+     "trails": null,
+     "trails_delivering_to_cloudwatch_logs": null,
+     "trails_without_cloudwatch_logs": null,
+     "log_groups": null,
+     "log_groups_not_found": null,
+     "log_groups_in_other_account": null,
+     "metric_filters": null,
+     "metric_filters_with_alarm": null,
+     "metric_filters_without_alarm": null,
+     "alarms": null,
+     "alarms_with_actions": null,
+     "anomaly_detectors": null
+    },
+    "results": {
+     "trails": null,
+     "trails_without_cloudwatch_logs": null,
+     "log_groups": null,
+     "alarms": null,
+     "anomaly_detectors": null,
+     "metric_filters_without_alarm": null
+    }
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: aws cloudtrail list-trails failed"
+  },
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "aws-global",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}
