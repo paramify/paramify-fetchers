@@ -581,7 +581,7 @@
   },
   "failure": {
    "code": "not_authorized",
-   "error": "2 AWS API failure(s); first: aws glacier list-vaults (list) failed: ; An error occurred (AccessDenied) when calling the ListVaults operation: User is not authorized to perform this action"
+   "error": "2 AWS API failure(s); first: aws glacier list-vaults (list) failed:; An error occurred (AccessDenied) when calling the ListVaults operation: User is not authorized to perform this action"
   },
   "requests": [
    [
@@ -617,7 +617,7 @@
   },
   "failure": {
    "code": "rate_limited",
-   "error": "2 AWS API failure(s); first: aws glacier list-vaults (list) failed: ; An error occurred (ThrottlingException) when calling the ListVaults operation: example message"
+   "error": "2 AWS API failure(s); first: aws glacier list-vaults (list) failed:; An error occurred (ThrottlingException) when calling the ListVaults operation: example message"
   },
   "requests": [
    [
