@@ -24,7 +24,7 @@ All eight use the same token.
 ## Before you start
 
 - **An Okta super administrator** to create the access. This is often not you, so the next section is written for that person.
-- **The `curl` and `jq` commands**, only for `okta_authenticators`. macOS and most Linux systems have `curl`. Install [jq](https://jqlang.org/download/) if `paramify doctor` says that it is missing.
+- **The `curl` and `jq` commands**, which `okta_authenticators` uses. `paramify doctor` checks for them with every Okta fetcher. macOS and most Linux systems have `curl`. Install [jq](https://jqlang.org/download/) if `paramify doctor` says that it is missing.
 - **Network access** from the computer that runs the fetchers to your Okta address, on port 443.
 
 ## Create access
@@ -147,6 +147,8 @@ paramify env -m manifests/okta.yaml --write     # then enter the values in .env
 paramify run manifests/okta.yaml
 ```
 
+For each other fetcher, repeat the `add` line and the two `set-secret` lines with its name.
+
 To upload the result, see [Upload to Paramify](../../docs/getting_started.md#7-upload-to-paramify).
 
 If a fetcher shows `partial_failure`, it wrote the evidence but could not read everything. The message names what it could not read. A value that it could not read is `null`, not 0. Correct the permission and run again before you upload. [The details](DETAILS.md) describe each case.
@@ -164,7 +166,7 @@ The fetchers find service accounts and Super Administrators automatically. Set a
 | `known_super_admins` | `okta_least_privilege` | Logins to count as Super Administrators, with commas between them |
 | `known_service_accounts` | `okta_non_user_accounts_authentication` | Logins to count as service accounts, with commas between them |
 
-In the TUI, select the fetcher in the manifest list and press `e`. With a command:
+In the TUI, press `tab` until the manifest list is active, select the fetcher and press `e`. Press `ctrl+s` to save. Run the manifest again after a change. With a command:
 
 ```bash
 paramify manifest set-config okta_least_privilege known_super_admins="ada@example.com,grace@example.com" -f okta
