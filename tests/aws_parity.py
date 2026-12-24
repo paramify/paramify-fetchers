@@ -1,0 +1,223 @@
+"""Prove a Python AWS fetcher writes the evidence its bash version wrote.
+
+tests/aws_cases/<fetcher>.py holds CASES: a name for each case and the AWS it runs
+against (rules from tests/aws_fake.py). `record` runs the bash fetcher, taken from
+git, over every case and saves what it did in tests/goldens/aws/<fetcher>.json.
+tests/test_aws_parity.py then runs the Python fetcher over the same cases on every
+CI run, and it must do the same: file name, every key in order, every value, exit
+code, failure code, failed calls, and the requests sent.
+
+    python -m tests.aws_parity record efs_encryption_status [...]   # needs bash and jq
+    python -m tests.aws_parity check efs_encryption_status [...]
+
+The clock is fixed at NOW on both sides, so ages and look-back windows compare too.
+"""
+from __future__ import annotations
+
+import concurrent.futures
+import contextlib
+import importlib
+import io
+import json
+import logging
+import os
+import re
+import runpy
+import subprocess
+import sys
+import tarfile
+import tempfile
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+from unittest import mock
+
+import botocore.client
+
+from tests.aws_fake import FakeAws, on
+
+__all__ = ["on", "case", "NOW"]
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+GOLDENS = REPO_ROOT / "tests" / "goldens" / "aws"
+SHARED = REPO_ROOT / "fetchers" / "aws" / "_shared"
+#: The last commit of main with every fetcher still in bash.
+BASH_BASE = "ef5bf03e"
+NOW = datetime(2026, 12, 1, 12, 0, 0, tzinfo=timezone.utc)
+
+_AWS = '#!/bin/sh\nexec "{python}" "{fake}" "$@"\n'
+_DATE = f"""#!/bin/sh
+case "$*" in
+  *%s*) echo {int(NOW.timestamp())} ;;
+  *T%H*) echo {NOW:%Y-%m-%dT%H:%M:%SZ} ;;
+  *) echo "{NOW:%Y-%m-%d %H:%M:%S}" ;;
+esac
+"""
+
+
+def case(*rules: dict, env: dict[str, str] | None = None, region: str = "us-gov-west-1",
+         same_requests: bool = True) -> dict:
+    """One case. Set same_requests=False, with a comment saying why, when the Python
+    fetcher is meant to ask AWS differently (it reads one list the bash read twice)."""
+    environ = {"AWS_ACCESS_KEY_ID": "testing", "AWS_SECRET_ACCESS_KEY": "testing"}
+    if region:
+        environ["AWS_DEFAULT_REGION"] = region
+    return {"rules": list(rules), "env": environ | (env or {}), "same_requests": same_requests}
+
+
+def cases(fetcher: str) -> dict[str, dict]:
+    return importlib.import_module(f"tests.aws_cases.{fetcher}").CASES
+
+
+def names() -> list[str]:
+    return sorted(p.stem for p in (REPO_ROOT / "tests" / "aws_cases").glob("*.py") if p.stem != "__init__")
+
+
+def _reason(text: str) -> str:
+    """The failed calls of a reason, without what only the CLI says: its exit code
+    and the error text after ` -- `."""
+    return re.sub(r" ?\(?\bexit=\d+\)?", "", text.split(" -- ")[0])
+
+
+def _outcome(code: int, evidence: Path, status: Path, calls: list, unexpected: list, stderr: str) -> dict[str, Any]:
+    files = {}
+    for path in sorted(evidence.glob("*")) if evidence.is_dir() else []:
+        try:
+            files[path.name] = json.loads(path.read_text())
+        except ValueError:
+            files[path.name] = {"not JSON": path.read_text()}
+    failure = json.loads(status.read_text()) if status.exists() else None
+    if failure:
+        failure = {"code": failure.get("code"), "error": _reason(failure["error"])}
+    unique = sorted({json.dumps(c, sort_keys=True) for c in calls})
+    return {"exit": code, "files": files, "failure": failure, "requests": [json.loads(c) for c in unique],
+            "calls": len(calls),
+            "unexpected": sorted(set(unexpected)), "stderr": stderr[-3000:]}
+
+
+def _environ(env: dict[str, str], tmp: Path) -> dict[str, str]:
+    keep = {k: v for k, v in os.environ.items() if not k.startswith("AWS_")}
+    missing = str(tmp / "no-aws-config")
+    return keep | {"AWS_CONFIG_FILE": missing, "AWS_SHARED_CREDENTIALS_FILE": missing,
+                   "AWS_EC2_METADATA_DISABLED": "true", "EVIDENCE_DIR": str(tmp / "evidence"),
+                   "FETCHER_STATUS_FILE": str(tmp / "status.json")} | env
+
+
+def run_python(fetcher: str, spec: dict, tmp: Path) -> dict[str, Any]:
+    """Run fetcher.py in this process, as __main__, against the case's fake AWS."""
+    entry = REPO_ROOT / "fetchers" / "aws" / fetcher / "fetcher.py"
+    fake, stderr = FakeAws(spec["rules"]), io.StringIO()
+    root, modules, path = logging.getLogger(), set(sys.modules), list(sys.path)
+    handlers, level = list(root.handlers), root.level
+    code = 0
+    with mock.patch.dict(os.environ, _environ(spec["env"], tmp), clear=True), \
+            mock.patch.object(botocore.client.BaseClient, "_make_api_call", lambda c, n, p: fake.answer(c, n, p)), \
+            mock.patch.object(sys, "argv", [str(entry)]), contextlib.chdir(tmp), contextlib.redirect_stderr(stderr):
+        root.handlers = []
+        sys.path.insert(0, str(SHARED))
+        try:
+            shared = importlib.import_module("aws_common")
+            with mock.patch.object(shared, "utc_now", lambda: NOW), \
+                    mock.patch.object(shared, "dotenv_path", lambda: None):
+                runpy.run_path(str(entry), run_name="__main__")
+        except SystemExit as exc:
+            code = exc.code if isinstance(exc.code, int) else int(exc.code is not None)
+        finally:
+            sys.path[:] = path
+            root.handlers = handlers
+            root.setLevel(level)
+            # The next fetcher loads its shared modules again, as a new process would.
+            for name in set(sys.modules) - modules:
+                if str(REPO_ROOT / "fetchers") in str(getattr(sys.modules[name], "__file__", "")):
+                    del sys.modules[name]
+    return _outcome(code, tmp / "evidence", tmp / "status.json", fake.calls, fake.unexpected, stderr.getvalue())
+
+
+def bash_tree(base: str, dest: Path) -> Path:
+    """fetchers/aws and fetchers/_lib as they are in commit `base`."""
+    archive = subprocess.run(["git", "archive", base, "fetchers/aws", "fetchers/_lib"], cwd=REPO_ROOT,
+                             check=True, capture_output=True).stdout
+    with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
+        tar.extractall(dest, filter="data")
+    return dest / "fetchers" / "aws"
+
+
+def run_bash(tree: Path, fetcher: str, spec: dict, tmp: Path) -> dict[str, Any]:
+    bin_dir = tmp / "bin"
+    bin_dir.mkdir(parents=True)
+    for name, text in (("aws", _AWS.format(python=sys.executable, fake=REPO_ROOT / "tests" / "aws_fake.py")),
+                       ("date", _DATE), ("sleep", "#!/bin/sh\n")):
+        (bin_dir / name).write_text(text)
+        (bin_dir / name).chmod(0o755)
+    (tmp / "rules.json").write_text(json.dumps(spec["rules"]))
+    log = tmp / "calls.log"
+    log.touch()
+    env = _environ(spec["env"], tmp) | {"PATH": f"{bin_dir}:{os.environ['PATH']}",
+                                        "FAKE_AWS_RULES": str(tmp / "rules.json"), "FAKE_AWS_CALLS": str(log)}
+    proc = subprocess.run(["bash", str(tree / fetcher / "fetcher.sh")], cwd=tmp, env=env,
+                          capture_output=True, text=True, timeout=300)
+    logged = [json.loads(line) for line in log.read_text().splitlines()]
+    return _outcome(proc.returncode, tmp / "evidence", tmp / "status.json",
+                    [c for entry in logged for c in entry["calls"]],
+                    [c for entry in logged for c in entry["unexpected"]], proc.stderr)
+
+
+def golden(fetcher: str) -> dict[str, Any]:
+    return json.loads((GOLDENS / f"{fetcher}.json").read_text())
+
+
+def differences(expected: dict, actual: dict, same_requests: bool) -> str:
+    """What differs, as a diff of the two outcomes; "" when nothing does."""
+    import difflib
+
+    keys = ["exit", "failure", "files", "unexpected"] + (["requests"] if same_requests else [])
+    # Dumped without sorting: the order of the keys is part of the evidence.
+    old, new = (json.dumps({k: side[k] for k in keys}, indent=1, ensure_ascii=False).splitlines()
+                for side in (expected, actual))
+    return "\n".join(list(difflib.unified_diff(old, new, "bash", "python", lineterm="", n=4))[:120])
+
+
+def record(fetchers: list[str], base: str = BASH_BASE) -> None:
+    with tempfile.TemporaryDirectory() as directory, concurrent.futures.ThreadPoolExecutor(6) as pool:
+        tree = bash_tree(base, Path(directory) / "tree")
+        jobs = {(f, c): pool.submit(run_bash, tree, f, spec, Path(directory) / f / c)
+                for f in fetchers for c, spec in cases(f).items()}
+        GOLDENS.mkdir(parents=True, exist_ok=True)
+        for fetcher in fetchers:
+            out = {}
+            for name in cases(fetcher):
+                result = jobs[fetcher, name].result()
+                stderr = result.pop("stderr")
+                del result["calls"]
+                out[name] = result
+                print(f"{fetcher} / {name}: exit {result['exit']}, {len(result['requests'])} requests"
+                      + (f", {result['failure']}" if result["failure"] else ""))
+                if result["unexpected"]:
+                    print("   no rule for:", *result["unexpected"], sep="\n     ")
+                # A jq or shell fault is a broken case or a bug in the bash: look at it.
+                for line in stderr.splitlines():
+                    if re.search(r"jq: |line \d+:|fake aws|Traceback|Error: ", line) and "aws: [ERROR]" not in line:
+                        print("   stderr:", line)
+            (GOLDENS / f"{fetcher}.json").write_text(json.dumps(out, indent=1, ensure_ascii=False) + "\n")
+
+
+def check(fetchers: list[str]) -> int:
+    failed = 0
+    for fetcher in fetchers:
+        for name, spec in cases(fetcher).items():
+            with tempfile.TemporaryDirectory() as directory:
+                actual = run_python(fetcher, spec, Path(directory).resolve())
+            diff = differences(golden(fetcher)[name], actual, spec["same_requests"])
+            print(f"{fetcher} / {name}: {'DIFF' if diff else 'same'}")
+            if diff:
+                failed += 1
+                print(diff, actual["stderr"], sep="\n")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    action, *chosen = sys.argv[1:]
+    if action == "record":
+        record(chosen or names())
+    else:
+        sys.exit(check(chosen or names()))

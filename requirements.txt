@@ -159,10 +159,8 @@ oci
 # tenable_vuln_scan_csv parses the .nessus export with it too.
 defusedxml
 
-# AWS category: aws_inspector_ecr_findings, aws_inspector_ecr_report,
-# aws_ecr_image_scanning and aws_config_conformance_packs call AWS through boto3
-# (botocore is imported directly too), in one process. The other AWS fetchers use the
-# aws CLI and jq and do not need it. 1.38.20 is the first botocore
-# whose Inspector model has the image usage filters.
+# AWS category: the Python AWS fetchers call AWS through boto3 (botocore is imported
+# directly too), in one process. The bash ones use the aws CLI and jq until they are
+# ported. 1.38.20 is the first botocore whose Inspector model has the image usage filters.
 boto3>=1.38.20
 botocore>=1.38.20

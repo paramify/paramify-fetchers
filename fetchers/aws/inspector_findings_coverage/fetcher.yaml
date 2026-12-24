@@ -39,6 +39,7 @@ evidence_set:
 
     Shared code:
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/_shared/inspector_common.py — the AWS client and paging, concurrent finding queries with duplicate-page checks, atomic file writing and the failure report
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/_shared/aws_json.py — turns boto3 timestamps into the ISO 8601 text that the AWS CLI prints
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason the runner shows
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/report_csv.py — imported by the shared Inspector code; not used by this fetcher
 

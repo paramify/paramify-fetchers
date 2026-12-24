@@ -1,0 +1,773 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_iam_roles_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Type": "PasswordPolicy",
+      "Policy": null
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "iam",
+    "get_account_authorization_details",
+    "aws-us-gov-global",
+    {
+     "Filter": [
+      "Role"
+     ]
+    }
+   ],
+   [
+    "iam",
+    "get_account_password_policy",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_roles",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_iam_roles_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "RoleName": "app",
+      "Arn": "arn:aws:iam::111122223333:role/app",
+      "CreateDate": "2026-01-01T00:00:00+00:00",
+      "Description": "App",
+      "MaxSessionDuration": 3600,
+      "TrustPolicy": {
+       "Version": "2012-10-17",
+       "Statement": [
+        {
+         "Effect": "Allow",
+         "Principal": {
+          "Service": "ec2.amazonaws.com"
+         },
+         "Action": "sts:AssumeRole"
+        }
+       ]
+      },
+      "AttachedPolicies": [
+       [
+        "ReadOnlyAccess",
+        "arn:aws:iam::aws:policy/ReadOnlyAccess"
+       ]
+      ],
+      "InstanceProfiles": [
+       [
+        "app",
+        "AIPA"
+       ]
+      ],
+      "Tags": [
+       {
+        "Key": "env",
+        "Value": "prod"
+       }
+      ],
+      "InlinePolicies": [
+       {
+        "PolicyName": "inline",
+        "PolicyDocument": {
+         "Version": "2012-10-17",
+         "Statement": [
+          {
+           "Effect": "Allow",
+           "Principal": {
+            "Service": "ec2.amazonaws.com"
+           },
+           "Action": "sts:AssumeRole"
+          }
+         ]
+        }
+       }
+      ],
+      "HasPermissionsBoundary": true,
+      "PermissionsBoundary": {
+       "PolicyArn": "arn:aws:iam::111122223333:policy/boundary"
+      }
+     },
+     {
+      "RoleName": "AWSReserved",
+      "Arn": "arn:aws:iam::aws:role/AWSReserved",
+      "CreateDate": "2026-01-01T00:00:00+00:00",
+      "Description": null,
+      "MaxSessionDuration": null,
+      "TrustPolicy": {
+       "Version": "2012-10-17",
+       "Statement": [
+        {
+         "Effect": "Allow",
+         "Principal": {
+          "Service": "ec2.amazonaws.com"
+         },
+         "Action": "sts:AssumeRole"
+        }
+       ]
+      },
+      "AttachedPolicies": [],
+      "InstanceProfiles": [],
+      "Tags": [],
+      "InlinePolicies": [],
+      "HasPermissionsBoundary": false,
+      "PermissionsBoundary": null
+     },
+     {
+      "RoleName": "plain",
+      "Arn": "arn:aws:iam::111122223333:role/plain",
+      "CreateDate": "2026-01-01T00:00:00+00:00",
+      "Description": null,
+      "MaxSessionDuration": null,
+      "TrustPolicy": {
+       "Version": "2012-10-17",
+       "Statement": [
+        {
+         "Effect": "Allow",
+         "Principal": {
+          "Service": "ec2.amazonaws.com"
+         },
+         "Action": "sts:AssumeRole"
+        }
+       ]
+      },
+      "AttachedPolicies": [],
+      "InstanceProfiles": [],
+      "Tags": [],
+      "InlinePolicies": [],
+      "HasPermissionsBoundary": false,
+      "PermissionsBoundary": null
+     },
+     {
+      "RoleName": "new",
+      "Arn": "arn:aws:iam::111122223333:role/new",
+      "CreateDate": "2026-01-01T00:00:00+00:00",
+      "Description": null,
+      "MaxSessionDuration": null,
+      "TrustPolicy": {
+       "Version": "2012-10-17",
+       "Statement": [
+        {
+         "Effect": "Allow",
+         "Principal": {
+          "Service": "ec2.amazonaws.com"
+         },
+         "Action": "sts:AssumeRole"
+        }
+       ]
+      },
+      "AttachedPolicies": [],
+      "InstanceProfiles": [],
+      "Tags": [],
+      "InlinePolicies": null,
+      "HasPermissionsBoundary": null,
+      "PermissionsBoundary": null
+     },
+     {
+      "Type": "PasswordPolicy",
+      "Policy": {
+       "MinimumPasswordLength": 14,
+       "ExpirePasswords": false
+      }
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "iam",
+    "get_account_authorization_details",
+    "aws-us-gov-global",
+    {
+     "Filter": [
+      "Role"
+     ]
+    }
+   ],
+   [
+    "iam",
+    "get_account_password_policy",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_roles",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "managed_roles_skipped": {
+  "exit": 0,
+  "files": {
+   "aws_iam_roles_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "RoleName": "app",
+      "Arn": "arn:aws:iam::111122223333:role/app",
+      "CreateDate": "2026-01-01T00:00:00+00:00",
+      "Description": "App",
+      "MaxSessionDuration": 3600,
+      "TrustPolicy": {
+       "Version": "2012-10-17",
+       "Statement": [
+        {
+         "Effect": "Allow",
+         "Principal": {
+          "Service": "ec2.amazonaws.com"
+         },
+         "Action": "sts:AssumeRole"
+        }
+       ]
+      },
+      "AttachedPolicies": [
+       [
+        "ReadOnlyAccess",
+        "arn:aws:iam::aws:policy/ReadOnlyAccess"
+       ]
+      ],
+      "InstanceProfiles": [
+       [
+        "app",
+        "AIPA"
+       ]
+      ],
+      "Tags": [
+       {
+        "Key": "env",
+        "Value": "prod"
+       }
+      ],
+      "InlinePolicies": [
+       {
+        "PolicyName": "inline",
+        "PolicyDocument": {
+         "Version": "2012-10-17",
+         "Statement": [
+          {
+           "Effect": "Allow",
+           "Principal": {
+            "Service": "ec2.amazonaws.com"
+           },
+           "Action": "sts:AssumeRole"
+          }
+         ]
+        }
+       }
+      ],
+      "HasPermissionsBoundary": true,
+      "PermissionsBoundary": {
+       "PolicyArn": "arn:aws:iam::111122223333:policy/boundary"
+      }
+     },
+     {
+      "RoleName": "plain",
+      "Arn": "arn:aws:iam::111122223333:role/plain",
+      "CreateDate": "2026-01-01T00:00:00+00:00",
+      "Description": null,
+      "MaxSessionDuration": null,
+      "TrustPolicy": {
+       "Version": "2012-10-17",
+       "Statement": [
+        {
+         "Effect": "Allow",
+         "Principal": {
+          "Service": "ec2.amazonaws.com"
+         },
+         "Action": "sts:AssumeRole"
+        }
+       ]
+      },
+      "AttachedPolicies": [],
+      "InstanceProfiles": [],
+      "Tags": [],
+      "InlinePolicies": null,
+      "HasPermissionsBoundary": null,
+      "PermissionsBoundary": null
+     },
+     {
+      "Type": "PasswordPolicy",
+      "Policy": {
+       "MinimumPasswordLength": 14,
+       "ExpirePasswords": false
+      }
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "iam",
+    "get_account_authorization_details",
+    "aws-us-gov-global",
+    {
+     "Filter": [
+      "Role"
+     ]
+    }
+   ],
+   [
+    "iam",
+    "get_account_password_policy",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_roles",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_region": {
+  "exit": 0,
+  "files": {
+   "aws_iam_roles_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-east-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "RoleName": "app",
+      "Arn": "arn:aws:iam::111122223333:role/app",
+      "CreateDate": "2026-01-01T00:00:00+00:00",
+      "Description": "App",
+      "MaxSessionDuration": 3600,
+      "TrustPolicy": {
+       "Version": "2012-10-17",
+       "Statement": [
+        {
+         "Effect": "Allow",
+         "Principal": {
+          "Service": "ec2.amazonaws.com"
+         },
+         "Action": "sts:AssumeRole"
+        }
+       ]
+      },
+      "AttachedPolicies": [
+       [
+        "ReadOnlyAccess",
+        "arn:aws:iam::aws:policy/ReadOnlyAccess"
+       ]
+      ],
+      "InstanceProfiles": [
+       [
+        "app",
+        "AIPA"
+       ]
+      ],
+      "Tags": [
+       {
+        "Key": "env",
+        "Value": "prod"
+       }
+      ],
+      "InlinePolicies": [
+       {
+        "PolicyName": "inline",
+        "PolicyDocument": {
+         "Version": "2012-10-17",
+         "Statement": [
+          {
+           "Effect": "Allow",
+           "Principal": {
+            "Service": "ec2.amazonaws.com"
+           },
+           "Action": "sts:AssumeRole"
+          }
+         ]
+        }
+       }
+      ],
+      "HasPermissionsBoundary": true,
+      "PermissionsBoundary": {
+       "PolicyArn": "arn:aws:iam::111122223333:policy/boundary"
+      }
+     },
+     {
+      "RoleName": "AWSReserved",
+      "Arn": "arn:aws:iam::aws:role/AWSReserved",
+      "CreateDate": "2026-01-01T00:00:00+00:00",
+      "Description": null,
+      "MaxSessionDuration": null,
+      "TrustPolicy": {
+       "Version": "2012-10-17",
+       "Statement": [
+        {
+         "Effect": "Allow",
+         "Principal": {
+          "Service": "ec2.amazonaws.com"
+         },
+         "Action": "sts:AssumeRole"
+        }
+       ]
+      },
+      "AttachedPolicies": [],
+      "InstanceProfiles": [],
+      "Tags": [],
+      "InlinePolicies": null,
+      "HasPermissionsBoundary": null,
+      "PermissionsBoundary": null
+     },
+     {
+      "RoleName": "plain",
+      "Arn": "arn:aws:iam::111122223333:role/plain",
+      "CreateDate": "2026-01-01T00:00:00+00:00",
+      "Description": null,
+      "MaxSessionDuration": null,
+      "TrustPolicy": {
+       "Version": "2012-10-17",
+       "Statement": [
+        {
+         "Effect": "Allow",
+         "Principal": {
+          "Service": "ec2.amazonaws.com"
+         },
+         "Action": "sts:AssumeRole"
+        }
+       ]
+      },
+      "AttachedPolicies": [],
+      "InstanceProfiles": [],
+      "Tags": [],
+      "InlinePolicies": null,
+      "HasPermissionsBoundary": null,
+      "PermissionsBoundary": null
+     },
+     {
+      "Type": "PasswordPolicy",
+      "Policy": {
+       "MinimumPasswordLength": 14,
+       "ExpirePasswords": false
+      }
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "iam",
+    "get_account_authorization_details",
+    "aws-global",
+    {
+     "Filter": [
+      "Role"
+     ]
+    }
+   ],
+   [
+    "iam",
+    "get_account_password_policy",
+    "aws-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_roles",
+    "aws-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-east-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_denied": {
+  "exit": 1,
+  "files": {
+   "aws_iam_roles_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Type": "PasswordPolicy",
+      "Policy": null
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws iam list-roles failed"
+  },
+  "requests": [
+   [
+    "iam",
+    "get_account_password_policy",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_roles",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "details_denied": {
+  "exit": 1,
+  "files": {
+   "aws_iam_roles_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "RoleName": "app",
+      "Arn": "arn:aws:iam::111122223333:role/app",
+      "CreateDate": "2026-01-01T00:00:00+00:00",
+      "Description": "App",
+      "MaxSessionDuration": 3600,
+      "TrustPolicy": {
+       "Version": "2012-10-17",
+       "Statement": [
+        {
+         "Effect": "Allow",
+         "Principal": {
+          "Service": "ec2.amazonaws.com"
+         },
+         "Action": "sts:AssumeRole"
+        }
+       ]
+      },
+      "AttachedPolicies": [],
+      "InstanceProfiles": [],
+      "Tags": [],
+      "InlinePolicies": null,
+      "HasPermissionsBoundary": null,
+      "PermissionsBoundary": null
+     },
+     {
+      "RoleName": "AWSReserved",
+      "Arn": "arn:aws:iam::aws:role/AWSReserved",
+      "CreateDate": "2026-01-01T00:00:00+00:00",
+      "Description": null,
+      "MaxSessionDuration": null,
+      "TrustPolicy": {
+       "Version": "2012-10-17",
+       "Statement": [
+        {
+         "Effect": "Allow",
+         "Principal": {
+          "Service": "ec2.amazonaws.com"
+         },
+         "Action": "sts:AssumeRole"
+        }
+       ]
+      },
+      "AttachedPolicies": [],
+      "InstanceProfiles": [],
+      "Tags": [],
+      "InlinePolicies": null,
+      "HasPermissionsBoundary": null,
+      "PermissionsBoundary": null
+     },
+     {
+      "RoleName": "plain",
+      "Arn": "arn:aws:iam::111122223333:role/plain",
+      "CreateDate": "2026-01-01T00:00:00+00:00",
+      "Description": null,
+      "MaxSessionDuration": null,
+      "TrustPolicy": {
+       "Version": "2012-10-17",
+       "Statement": [
+        {
+         "Effect": "Allow",
+         "Principal": {
+          "Service": "ec2.amazonaws.com"
+         },
+         "Action": "sts:AssumeRole"
+        }
+       ]
+      },
+      "AttachedPolicies": [],
+      "InstanceProfiles": [],
+      "Tags": [],
+      "InlinePolicies": null,
+      "HasPermissionsBoundary": null,
+      "PermissionsBoundary": null
+     },
+     {
+      "Type": "PasswordPolicy",
+      "Policy": null
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws iam get-account-authorization-details (roles) failed"
+  },
+  "requests": [
+   [
+    "iam",
+    "get_account_authorization_details",
+    "aws-us-gov-global",
+    {
+     "Filter": [
+      "Role"
+     ]
+    }
+   ],
+   [
+    "iam",
+    "get_account_password_policy",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_roles",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "policy_denied": {
+  "exit": 1,
+  "files": {
+   "aws_iam_roles_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Type": "PasswordPolicy",
+      "Policy": null
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws iam get-account-authorization-details (roles) failed"
+  },
+  "requests": [
+   [
+    "iam",
+    "get_account_authorization_details",
+    "aws-us-gov-global",
+    {
+     "Filter": [
+      "Role"
+     ]
+    }
+   ],
+   [
+    "iam",
+    "get_account_password_policy",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_roles",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

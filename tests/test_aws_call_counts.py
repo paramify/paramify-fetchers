@@ -203,49 +203,6 @@ def test_security_groups_keeps_group_and_prefix_list_sources(tmp_path):
     ]
 
 
-def _iam_roles(n_roles: int) -> dict:
-    roles = [
-        {"RoleName": f"role-{i}", "Arn": f"arn:aws:iam::111122223333:role/role-{i}",
-         "CreateDate": "2024-01-01T00:00:00+00:00", "MaxSessionDuration": 3600,
-         "AssumeRolePolicyDocument": {"Version": "2012-10-17", "Statement": []}}
-        for i in range(n_roles)
-    ]
-    details = [
-        {"RoleName": r["RoleName"],
-         "AttachedManagedPolicies": [{"PolicyName": "ReadOnlyAccess", "PolicyArn": "arn:aws:iam::aws:policy/ReadOnlyAccess"}],
-         "InstanceProfileList": [], "Tags": None}
-        for r in roles
-    ]
-    return {
-        "iam list-roles": roles,
-        "iam get-account-authorization-details": details,
-        "iam get-account-password-policy": {"MinimumPasswordLength": 14},
-    }
-
-
-def test_iam_roles_makes_the_same_calls_at_any_role_count(tmp_path):
-    (tmp_path / "small").mkdir()
-    (tmp_path / "large").mkdir()
-    small, _ = _run(tmp_path / "small", "iam_roles", _iam_roles(3))
-    large, payload = _run(tmp_path / "large", "iam_roles", _iam_roles(200))
-    assert small == large == 4
-    assert payload["results"][0] == {
-        "RoleName": "role-0",
-        "Arn": "arn:aws:iam::111122223333:role/role-0",
-        "CreateDate": "2024-01-01T00:00:00+00:00",
-        "Description": None,
-        "MaxSessionDuration": 3600,
-        "TrustPolicy": {"Version": "2012-10-17", "Statement": []},
-        "AttachedPolicies": [["ReadOnlyAccess", "arn:aws:iam::aws:policy/ReadOnlyAccess"]],
-        "InstanceProfiles": [],
-        "Tags": [],
-        "InlinePolicies": [],
-        "HasPermissionsBoundary": False,
-        "PermissionsBoundary": None,
-    }
-    assert payload["results"][-1] == {"Type": "PasswordPolicy", "Policy": {"MinimumPasswordLength": 14}}
-
-
 def test_iam_mfa_status_tells_security_keys_from_virtual_devices(tmp_path):
     # Before 0.2.0 every ARN serial was "virtual", so a FIDO security key
     # (arn:...:u2f/...), the phishing-resistant factor, read as an app.
