@@ -79,5 +79,5 @@ sides are numbers. Comparing them the same way would make one of the two wrong.
 
 ```bash
 AWS_PROFILE=<profile> AWS_DEFAULT_REGION=<region> \
-  EVIDENCE_DIR=./evidence bash fetchers/aws/eks_node_ami_currency/fetcher.sh
+  EVIDENCE_DIR=./evidence python fetchers/aws/eks_node_ami_currency/fetcher.py
 ```

@@ -1,0 +1,4462 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_eks_node_ami_currency_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "max_days_behind": 30,
+     "node_groups": 0,
+     "current": 0,
+     "behind": 0,
+     "past_threshold": 0,
+     "unavailable": 0,
+     "node_groups_past_threshold": [],
+     "ami_types_without_a_parameter_path": [],
+     "parameters_not_found": []
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_eks_node_ami_currency_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "max_days_behind": 30,
+     "node_groups": 18,
+     "current": 5,
+     "behind": 4,
+     "past_threshold": 2,
+     "unavailable": 7,
+     "node_groups_past_threshold": [
+      "prod/br-old",
+      "prod/al-late"
+     ],
+     "ami_types_without_a_parameter_path": [
+      "AL2_x86_64",
+      "CUSTOM"
+     ],
+     "parameters_not_found": []
+    },
+    "results": [
+     {
+      "resource": "dev/arm",
+      "cluster": "dev",
+      "nodegroup": "arm",
+      "ami_type": "AL2_ARM_64",
+      "kubernetes_version": "1.32",
+      "observed": "1.32.0-20250101",
+      "latest_available": "1.32.0-20250301",
+      "available_since": "2026-11-01T12:00:00+00:00",
+      "days_behind": 30,
+      "reference_source": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2-arm64/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "behind"
+     },
+     {
+      "resource": "dev/custom",
+      "cluster": "dev",
+      "nodegroup": "custom",
+      "ami_type": "CUSTOM",
+      "kubernetes_version": "1.32",
+      "observed": "anything",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "ssm:GetParameter",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "dev/custom-2",
+      "cluster": "dev",
+      "nodegroup": "custom-2",
+      "ami_type": "CUSTOM",
+      "kubernetes_version": "1.32",
+      "observed": null,
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "ssm:GetParameter",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "dev/no-ami",
+      "cluster": "dev",
+      "nodegroup": "no-ami",
+      "ami_type": null,
+      "kubernetes_version": "1.32",
+      "observed": "1",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "ssm:GetParameter",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "dev/no-date",
+      "cluster": "dev",
+      "nodegroup": "no-date",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.28",
+      "observed": "1.28.0-20250101",
+      "latest_available": "1.28.0-20250301",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "/aws/service/eks/optimized-ami/1.28/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "dev/no-release",
+      "cluster": "dev",
+      "nodegroup": "no-release",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.32",
+      "observed": null,
+      "latest_available": "1.32.0-20250301",
+      "available_since": "2026-11-20T00:00:00.123000+00:00",
+      "days_behind": null,
+      "reference_source": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "dev/no-value",
+      "cluster": "dev",
+      "nodegroup": "no-value",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.29",
+      "observed": "1.29.0-20250101",
+      "latest_available": null,
+      "available_since": "2026-11-01T12:00:00+00:00",
+      "days_behind": null,
+      "reference_source": "/aws/service/eks/optimized-ami/1.29/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "dev/no-version",
+      "cluster": "dev",
+      "nodegroup": "no-version",
+      "ami_type": "AL2_x86_64",
+      "kubernetes_version": null,
+      "observed": "1",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "ssm:GetParameter",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "dev/odd",
+      "cluster": "dev",
+      "nodegroup": "odd",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.32",
+      "observed": "1.x.0",
+      "latest_available": "1.32.0-20250301",
+      "available_since": "2026-11-20T00:00:00.123000+00:00",
+      "days_behind": 0,
+      "reference_source": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "current"
+     },
+     {
+      "resource": "dev/shared",
+      "cluster": "dev",
+      "nodegroup": "shared",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.32",
+      "observed": "1.32.0-20250101-2",
+      "latest_available": "1.32.0-20250301",
+      "available_since": "2026-11-20T00:00:00.123000+00:00",
+      "days_behind": 11,
+      "reference_source": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "behind"
+     },
+     {
+      "resource": "prod/al-ahead",
+      "cluster": "prod",
+      "nodegroup": "al-ahead",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.32",
+      "observed": "1.32.0-20250401",
+      "latest_available": "1.32.0-20250301",
+      "available_since": "2026-11-20T00:00:00.123000+00:00",
+      "days_behind": 0,
+      "reference_source": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "current"
+     },
+     {
+      "resource": "prod/al-edge",
+      "cluster": "prod",
+      "nodegroup": "al-edge",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.31",
+      "observed": "1.31.0-20250101",
+      "latest_available": "1.31.0-20250301",
+      "available_since": "2026-11-01T12:00:00+00:00",
+      "days_behind": 30,
+      "reference_source": "/aws/service/eks/optimized-ami/1.31/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "behind"
+     },
+     {
+      "resource": "prod/al-late",
+      "cluster": "prod",
+      "nodegroup": "al-late",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.30",
+      "observed": "1.30.0-20250101",
+      "latest_available": "1.30.0-20250301",
+      "available_since": "2026-10-31T12:00:00+00:00",
+      "days_behind": 31,
+      "reference_source": "/aws/service/eks/optimized-ami/1.30/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "past_threshold"
+     },
+     {
+      "resource": "prod/al-old",
+      "cluster": "prod",
+      "nodegroup": "al-old",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.32",
+      "observed": "1.32.0-20250101",
+      "latest_available": "1.32.0-20250301",
+      "available_since": "2026-11-20T00:00:00.123000+00:00",
+      "days_behind": 11,
+      "reference_source": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "behind"
+     },
+     {
+      "resource": "prod/al-same",
+      "cluster": "prod",
+      "nodegroup": "al-same",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.32",
+      "observed": "1.32.0-20250301",
+      "latest_available": "1.32.0-20250301",
+      "available_since": "2026-11-20T00:00:00.123000+00:00",
+      "days_behind": 0,
+      "reference_source": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "current"
+     },
+     {
+      "resource": "prod/br-newer",
+      "cluster": "prod",
+      "nodegroup": "br-newer",
+      "ami_type": "BOTTLEROCKET_x86_64_FIPS",
+      "kubernetes_version": "1.32",
+      "observed": "1.38-12345678",
+      "latest_available": "1.37.0-70000000",
+      "available_since": "2026-10-17T12:00:01+00:00",
+      "days_behind": 0,
+      "reference_source": "/aws/service/bottlerocket/aws-k8s-1.32-fips/x86_64/latest/image_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "current"
+     },
+     {
+      "resource": "prod/br-old",
+      "cluster": "prod",
+      "nodegroup": "br-old",
+      "ami_type": "BOTTLEROCKET_x86_64_FIPS",
+      "kubernetes_version": "1.32",
+      "observed": "1.9.0-aaaaaaaa",
+      "latest_available": "1.37.0-70000000",
+      "available_since": "2026-10-17T12:00:01+00:00",
+      "days_behind": 44,
+      "reference_source": "/aws/service/bottlerocket/aws-k8s-1.32-fips/x86_64/latest/image_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "past_threshold"
+     },
+     {
+      "resource": "prod/z-same-hash",
+      "cluster": "prod",
+      "nodegroup": "z-same-hash",
+      "ami_type": "BOTTLEROCKET_x86_64_FIPS",
+      "kubernetes_version": "1.32",
+      "observed": "1.37.0-6a2d0e4e",
+      "latest_available": "1.37.0-70000000",
+      "available_since": "2026-10-17T12:00:01+00:00",
+      "days_behind": 0,
+      "reference_source": "/aws/service/bottlerocket/aws-k8s-1.32-fips/x86_64/latest/image_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": "ACTIVE",
+      "last_modified_at": "2026-06-01T00:00:00+00:00",
+      "status": "current"
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "arm"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "custom"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "custom-2"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "no-ami"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "no-date"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "no-release"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "no-value"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "no-version"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "odd"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "shared"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "al-ahead"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "al-edge"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "al-late"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "al-old"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "al-same"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "br-newer"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "br-old"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "z-same-hash"
+    }
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "eks",
+    "list_nodegroups",
+    "us-gov-west-1",
+    {
+     "clusterName": "bare"
+    }
+   ],
+   [
+    "eks",
+    "list_nodegroups",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev"
+    }
+   ],
+   [
+    "eks",
+    "list_nodegroups",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/bottlerocket/aws-k8s-1.32-fips/x86_64/latest/image_version"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/eks/optimized-ami/1.28/amazon-linux-2023/x86_64/standard/recommended/release_version"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/eks/optimized-ami/1.29/amazon-linux-2023/x86_64/standard/recommended/release_version"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/eks/optimized-ami/1.30/amazon-linux-2023/x86_64/standard/recommended/release_version"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/eks/optimized-ami/1.31/amazon-linux-2023/x86_64/standard/recommended/release_version"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2-arm64/recommended/release_version"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/x86_64/standard/recommended/release_version"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "every_built_in_path": {
+  "exit": 0,
+  "files": {
+   "aws_eks_node_ami_currency_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "max_days_behind": 30,
+     "node_groups": 13,
+     "current": 13,
+     "behind": 0,
+     "past_threshold": 0,
+     "unavailable": 0,
+     "node_groups_past_threshold": [],
+     "ami_types_without_a_parameter_path": [],
+     "parameters_not_found": []
+    },
+    "results": [
+     {
+      "resource": "c/AL2023_ARM_64_STANDARD",
+      "cluster": "c",
+      "nodegroup": "AL2023_ARM_64_STANDARD",
+      "ami_type": "AL2023_ARM_64_STANDARD",
+      "kubernetes_version": "1.32",
+      "observed": "1.0.0-20250101",
+      "latest_available": "1.0.0-20250101",
+      "available_since": null,
+      "days_behind": 0,
+      "reference_source": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/arm64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "current"
+     },
+     {
+      "resource": "c/AL2023_x86_64_NEURON",
+      "cluster": "c",
+      "nodegroup": "AL2023_x86_64_NEURON",
+      "ami_type": "AL2023_x86_64_NEURON",
+      "kubernetes_version": "1.32",
+      "observed": "1.0.0-20250101",
+      "latest_available": "1.0.0-20250101",
+      "available_since": null,
+      "days_behind": 0,
+      "reference_source": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/x86_64/neuron/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "current"
+     },
+     {
+      "resource": "c/AL2023_x86_64_NVIDIA",
+      "cluster": "c",
+      "nodegroup": "AL2023_x86_64_NVIDIA",
+      "ami_type": "AL2023_x86_64_NVIDIA",
+      "kubernetes_version": "1.32",
+      "observed": "1.0.0-20250101",
+      "latest_available": "1.0.0-20250101",
+      "available_since": null,
+      "days_behind": 0,
+      "reference_source": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/x86_64/nvidia/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "current"
+     },
+     {
+      "resource": "c/AL2023_x86_64_STANDARD",
+      "cluster": "c",
+      "nodegroup": "AL2023_x86_64_STANDARD",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.32",
+      "observed": "1.0.0-20250101",
+      "latest_available": "1.0.0-20250101",
+      "available_since": null,
+      "days_behind": 0,
+      "reference_source": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "current"
+     },
+     {
+      "resource": "c/AL2_ARM_64",
+      "cluster": "c",
+      "nodegroup": "AL2_ARM_64",
+      "ami_type": "AL2_ARM_64",
+      "kubernetes_version": "1.32",
+      "observed": "1.0.0-20250101",
+      "latest_available": "1.0.0-20250101",
+      "available_since": null,
+      "days_behind": 0,
+      "reference_source": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2-arm64/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "current"
+     },
+     {
+      "resource": "c/AL2_x86_64",
+      "cluster": "c",
+      "nodegroup": "AL2_x86_64",
+      "ami_type": "AL2_x86_64",
+      "kubernetes_version": "1.32",
+      "observed": "1.0.0-20250101",
+      "latest_available": "1.0.0-20250101",
+      "available_since": null,
+      "days_behind": 0,
+      "reference_source": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "current"
+     },
+     {
+      "resource": "c/AL2_x86_64_GPU",
+      "cluster": "c",
+      "nodegroup": "AL2_x86_64_GPU",
+      "ami_type": "AL2_x86_64_GPU",
+      "kubernetes_version": "1.32",
+      "observed": "1.0.0-20250101",
+      "latest_available": "1.0.0-20250101",
+      "available_since": null,
+      "days_behind": 0,
+      "reference_source": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2-gpu/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "current"
+     },
+     {
+      "resource": "c/BOTTLEROCKET_ARM_64",
+      "cluster": "c",
+      "nodegroup": "BOTTLEROCKET_ARM_64",
+      "ami_type": "BOTTLEROCKET_ARM_64",
+      "kubernetes_version": "1.32",
+      "observed": "1.0.0-20250101",
+      "latest_available": "1.0.0-20250101",
+      "available_since": null,
+      "days_behind": 0,
+      "reference_source": "/aws/service/bottlerocket/aws-k8s-1.32/arm64/latest/image_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "current"
+     },
+     {
+      "resource": "c/BOTTLEROCKET_ARM_64_FIPS",
+      "cluster": "c",
+      "nodegroup": "BOTTLEROCKET_ARM_64_FIPS",
+      "ami_type": "BOTTLEROCKET_ARM_64_FIPS",
+      "kubernetes_version": "1.32",
+      "observed": "1.0.0-20250101",
+      "latest_available": "1.0.0-20250101",
+      "available_since": null,
+      "days_behind": 0,
+      "reference_source": "/aws/service/bottlerocket/aws-k8s-1.32-fips/arm64/latest/image_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "current"
+     },
+     {
+      "resource": "c/BOTTLEROCKET_ARM_64_NVIDIA",
+      "cluster": "c",
+      "nodegroup": "BOTTLEROCKET_ARM_64_NVIDIA",
+      "ami_type": "BOTTLEROCKET_ARM_64_NVIDIA",
+      "kubernetes_version": "1.32",
+      "observed": "1.0.0-20250101",
+      "latest_available": "1.0.0-20250101",
+      "available_since": null,
+      "days_behind": 0,
+      "reference_source": "/aws/service/bottlerocket/aws-k8s-1.32-nvidia/arm64/latest/image_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "current"
+     },
+     {
+      "resource": "c/BOTTLEROCKET_x86_64",
+      "cluster": "c",
+      "nodegroup": "BOTTLEROCKET_x86_64",
+      "ami_type": "BOTTLEROCKET_x86_64",
+      "kubernetes_version": "1.32",
+      "observed": "1.0.0-20250101",
+      "latest_available": "1.0.0-20250101",
+      "available_since": null,
+      "days_behind": 0,
+      "reference_source": "/aws/service/bottlerocket/aws-k8s-1.32/x86_64/latest/image_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "current"
+     },
+     {
+      "resource": "c/BOTTLEROCKET_x86_64_FIPS",
+      "cluster": "c",
+      "nodegroup": "BOTTLEROCKET_x86_64_FIPS",
+      "ami_type": "BOTTLEROCKET_x86_64_FIPS",
+      "kubernetes_version": "1.32",
+      "observed": "1.0.0-20250101",
+      "latest_available": "1.0.0-20250101",
+      "available_since": null,
+      "days_behind": 0,
+      "reference_source": "/aws/service/bottlerocket/aws-k8s-1.32-fips/x86_64/latest/image_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "current"
+     },
+     {
+      "resource": "c/BOTTLEROCKET_x86_64_NVIDIA",
+      "cluster": "c",
+      "nodegroup": "BOTTLEROCKET_x86_64_NVIDIA",
+      "ami_type": "BOTTLEROCKET_x86_64_NVIDIA",
+      "kubernetes_version": "1.32",
+      "observed": "1.0.0-20250101",
+      "latest_available": "1.0.0-20250101",
+      "available_since": null,
+      "days_behind": 0,
+      "reference_source": "/aws/service/bottlerocket/aws-k8s-1.32-nvidia/x86_64/latest/image_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "current"
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "c",
+     "nodegroupName": "AL2023_ARM_64_STANDARD"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "c",
+     "nodegroupName": "AL2023_x86_64_NEURON"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "c",
+     "nodegroupName": "AL2023_x86_64_NVIDIA"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "c",
+     "nodegroupName": "AL2023_x86_64_STANDARD"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "c",
+     "nodegroupName": "AL2_ARM_64"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "c",
+     "nodegroupName": "AL2_x86_64"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "c",
+     "nodegroupName": "AL2_x86_64_GPU"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "c",
+     "nodegroupName": "BOTTLEROCKET_ARM_64"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "c",
+     "nodegroupName": "BOTTLEROCKET_ARM_64_FIPS"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "c",
+     "nodegroupName": "BOTTLEROCKET_ARM_64_NVIDIA"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "c",
+     "nodegroupName": "BOTTLEROCKET_x86_64"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "c",
+     "nodegroupName": "BOTTLEROCKET_x86_64_FIPS"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "c",
+     "nodegroupName": "BOTTLEROCKET_x86_64_NVIDIA"
+    }
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "eks",
+    "list_nodegroups",
+    "us-gov-west-1",
+    {
+     "clusterName": "c"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/bottlerocket/aws-k8s-1.32-fips/arm64/latest/image_version"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/bottlerocket/aws-k8s-1.32-fips/x86_64/latest/image_version"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/bottlerocket/aws-k8s-1.32-nvidia/arm64/latest/image_version"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/bottlerocket/aws-k8s-1.32-nvidia/x86_64/latest/image_version"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/bottlerocket/aws-k8s-1.32/arm64/latest/image_version"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/bottlerocket/aws-k8s-1.32/x86_64/latest/image_version"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2-arm64/recommended/release_version"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2-gpu/recommended/release_version"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2/recommended/release_version"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/arm64/standard/recommended/release_version"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/x86_64/neuron/recommended/release_version"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/x86_64/nvidia/recommended/release_version"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/x86_64/standard/recommended/release_version"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "narrow_allowance": {
+  "exit": 0,
+  "files": {
+   "aws_eks_node_ami_currency_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "max_days_behind": 10,
+     "node_groups": 18,
+     "current": 5,
+     "behind": 0,
+     "past_threshold": 6,
+     "unavailable": 7,
+     "node_groups_past_threshold": [
+      "prod/br-old",
+      "prod/al-old",
+      "prod/al-edge",
+      "prod/al-late",
+      "dev/shared",
+      "dev/arm"
+     ],
+     "ami_types_without_a_parameter_path": [
+      "AL2_x86_64",
+      "CUSTOM"
+     ],
+     "parameters_not_found": []
+    },
+    "results": [
+     {
+      "resource": "dev/arm",
+      "cluster": "dev",
+      "nodegroup": "arm",
+      "ami_type": "AL2_ARM_64",
+      "kubernetes_version": "1.32",
+      "observed": "1.32.0-20250101",
+      "latest_available": "1.32.0-20250301",
+      "available_since": "2026-11-01T12:00:00+00:00",
+      "days_behind": 30,
+      "reference_source": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2-arm64/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "past_threshold"
+     },
+     {
+      "resource": "dev/custom",
+      "cluster": "dev",
+      "nodegroup": "custom",
+      "ami_type": "CUSTOM",
+      "kubernetes_version": "1.32",
+      "observed": "anything",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "ssm:GetParameter",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "dev/custom-2",
+      "cluster": "dev",
+      "nodegroup": "custom-2",
+      "ami_type": "CUSTOM",
+      "kubernetes_version": "1.32",
+      "observed": null,
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "ssm:GetParameter",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "dev/no-ami",
+      "cluster": "dev",
+      "nodegroup": "no-ami",
+      "ami_type": null,
+      "kubernetes_version": "1.32",
+      "observed": "1",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "ssm:GetParameter",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "dev/no-date",
+      "cluster": "dev",
+      "nodegroup": "no-date",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.28",
+      "observed": "1.28.0-20250101",
+      "latest_available": "1.28.0-20250301",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "/aws/service/eks/optimized-ami/1.28/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "dev/no-release",
+      "cluster": "dev",
+      "nodegroup": "no-release",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.32",
+      "observed": null,
+      "latest_available": "1.32.0-20250301",
+      "available_since": "2026-11-20T00:00:00.123000+00:00",
+      "days_behind": null,
+      "reference_source": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "dev/no-value",
+      "cluster": "dev",
+      "nodegroup": "no-value",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.29",
+      "observed": "1.29.0-20250101",
+      "latest_available": null,
+      "available_since": "2026-11-01T12:00:00+00:00",
+      "days_behind": null,
+      "reference_source": "/aws/service/eks/optimized-ami/1.29/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "dev/no-version",
+      "cluster": "dev",
+      "nodegroup": "no-version",
+      "ami_type": "AL2_x86_64",
+      "kubernetes_version": null,
+      "observed": "1",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "ssm:GetParameter",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "dev/odd",
+      "cluster": "dev",
+      "nodegroup": "odd",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.32",
+      "observed": "1.x.0",
+      "latest_available": "1.32.0-20250301",
+      "available_since": "2026-11-20T00:00:00.123000+00:00",
+      "days_behind": 0,
+      "reference_source": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "current"
+     },
+     {
+      "resource": "dev/shared",
+      "cluster": "dev",
+      "nodegroup": "shared",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.32",
+      "observed": "1.32.0-20250101-2",
+      "latest_available": "1.32.0-20250301",
+      "available_since": "2026-11-20T00:00:00.123000+00:00",
+      "days_behind": 11,
+      "reference_source": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "past_threshold"
+     },
+     {
+      "resource": "prod/al-ahead",
+      "cluster": "prod",
+      "nodegroup": "al-ahead",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.32",
+      "observed": "1.32.0-20250401",
+      "latest_available": "1.32.0-20250301",
+      "available_since": "2026-11-20T00:00:00.123000+00:00",
+      "days_behind": 0,
+      "reference_source": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "current"
+     },
+     {
+      "resource": "prod/al-edge",
+      "cluster": "prod",
+      "nodegroup": "al-edge",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.31",
+      "observed": "1.31.0-20250101",
+      "latest_available": "1.31.0-20250301",
+      "available_since": "2026-11-01T12:00:00+00:00",
+      "days_behind": 30,
+      "reference_source": "/aws/service/eks/optimized-ami/1.31/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "past_threshold"
+     },
+     {
+      "resource": "prod/al-late",
+      "cluster": "prod",
+      "nodegroup": "al-late",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.30",
+      "observed": "1.30.0-20250101",
+      "latest_available": "1.30.0-20250301",
+      "available_since": "2026-10-31T12:00:00+00:00",
+      "days_behind": 31,
+      "reference_source": "/aws/service/eks/optimized-ami/1.30/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "past_threshold"
+     },
+     {
+      "resource": "prod/al-old",
+      "cluster": "prod",
+      "nodegroup": "al-old",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.32",
+      "observed": "1.32.0-20250101",
+      "latest_available": "1.32.0-20250301",
+      "available_since": "2026-11-20T00:00:00.123000+00:00",
+      "days_behind": 11,
+      "reference_source": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "past_threshold"
+     },
+     {
+      "resource": "prod/al-same",
+      "cluster": "prod",
+      "nodegroup": "al-same",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.32",
+      "observed": "1.32.0-20250301",
+      "latest_available": "1.32.0-20250301",
+      "available_since": "2026-11-20T00:00:00.123000+00:00",
+      "days_behind": 0,
+      "reference_source": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "current"
+     },
+     {
+      "resource": "prod/br-newer",
+      "cluster": "prod",
+      "nodegroup": "br-newer",
+      "ami_type": "BOTTLEROCKET_x86_64_FIPS",
+      "kubernetes_version": "1.32",
+      "observed": "1.38-12345678",
+      "latest_available": "1.37.0-70000000",
+      "available_since": "2026-10-17T12:00:01+00:00",
+      "days_behind": 0,
+      "reference_source": "/aws/service/bottlerocket/aws-k8s-1.32-fips/x86_64/latest/image_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "current"
+     },
+     {
+      "resource": "prod/br-old",
+      "cluster": "prod",
+      "nodegroup": "br-old",
+      "ami_type": "BOTTLEROCKET_x86_64_FIPS",
+      "kubernetes_version": "1.32",
+      "observed": "1.9.0-aaaaaaaa",
+      "latest_available": "1.37.0-70000000",
+      "available_since": "2026-10-17T12:00:01+00:00",
+      "days_behind": 44,
+      "reference_source": "/aws/service/bottlerocket/aws-k8s-1.32-fips/x86_64/latest/image_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "past_threshold"
+     },
+     {
+      "resource": "prod/z-same-hash",
+      "cluster": "prod",
+      "nodegroup": "z-same-hash",
+      "ami_type": "BOTTLEROCKET_x86_64_FIPS",
+      "kubernetes_version": "1.32",
+      "observed": "1.37.0-6a2d0e4e",
+      "latest_available": "1.37.0-70000000",
+      "available_since": "2026-10-17T12:00:01+00:00",
+      "days_behind": 0,
+      "reference_source": "/aws/service/bottlerocket/aws-k8s-1.32-fips/x86_64/latest/image_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": "ACTIVE",
+      "last_modified_at": "2026-06-01T00:00:00+00:00",
+      "status": "current"
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "arm"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "custom"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "custom-2"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "no-ami"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "no-date"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "no-release"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "no-value"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "no-version"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "odd"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "shared"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "al-ahead"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "al-edge"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "al-late"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "al-old"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "al-same"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "br-newer"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "br-old"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "z-same-hash"
+    }
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "eks",
+    "list_nodegroups",
+    "us-gov-west-1",
+    {
+     "clusterName": "bare"
+    }
+   ],
+   [
+    "eks",
+    "list_nodegroups",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev"
+    }
+   ],
+   [
+    "eks",
+    "list_nodegroups",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/bottlerocket/aws-k8s-1.32-fips/x86_64/latest/image_version"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/eks/optimized-ami/1.28/amazon-linux-2023/x86_64/standard/recommended/release_version"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/eks/optimized-ami/1.29/amazon-linux-2023/x86_64/standard/recommended/release_version"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/eks/optimized-ami/1.30/amazon-linux-2023/x86_64/standard/recommended/release_version"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/eks/optimized-ami/1.31/amazon-linux-2023/x86_64/standard/recommended/release_version"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2-arm64/recommended/release_version"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/x86_64/standard/recommended/release_version"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "allowance_of_zero": {
+  "exit": 0,
+  "files": {
+   "aws_eks_node_ami_currency_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "max_days_behind": 0,
+     "node_groups": 18,
+     "current": 5,
+     "behind": 0,
+     "past_threshold": 6,
+     "unavailable": 7,
+     "node_groups_past_threshold": [
+      "prod/br-old",
+      "prod/al-old",
+      "prod/al-edge",
+      "prod/al-late",
+      "dev/shared",
+      "dev/arm"
+     ],
+     "ami_types_without_a_parameter_path": [
+      "AL2_x86_64",
+      "CUSTOM"
+     ],
+     "parameters_not_found": []
+    },
+    "results": [
+     {
+      "resource": "dev/arm",
+      "cluster": "dev",
+      "nodegroup": "arm",
+      "ami_type": "AL2_ARM_64",
+      "kubernetes_version": "1.32",
+      "observed": "1.32.0-20250101",
+      "latest_available": "1.32.0-20250301",
+      "available_since": "2026-11-01T12:00:00+00:00",
+      "days_behind": 30,
+      "reference_source": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2-arm64/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "past_threshold"
+     },
+     {
+      "resource": "dev/custom",
+      "cluster": "dev",
+      "nodegroup": "custom",
+      "ami_type": "CUSTOM",
+      "kubernetes_version": "1.32",
+      "observed": "anything",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "ssm:GetParameter",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "dev/custom-2",
+      "cluster": "dev",
+      "nodegroup": "custom-2",
+      "ami_type": "CUSTOM",
+      "kubernetes_version": "1.32",
+      "observed": null,
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "ssm:GetParameter",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "dev/no-ami",
+      "cluster": "dev",
+      "nodegroup": "no-ami",
+      "ami_type": null,
+      "kubernetes_version": "1.32",
+      "observed": "1",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "ssm:GetParameter",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "dev/no-date",
+      "cluster": "dev",
+      "nodegroup": "no-date",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.28",
+      "observed": "1.28.0-20250101",
+      "latest_available": "1.28.0-20250301",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "/aws/service/eks/optimized-ami/1.28/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "dev/no-release",
+      "cluster": "dev",
+      "nodegroup": "no-release",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.32",
+      "observed": null,
+      "latest_available": "1.32.0-20250301",
+      "available_since": "2026-11-20T00:00:00.123000+00:00",
+      "days_behind": null,
+      "reference_source": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "dev/no-value",
+      "cluster": "dev",
+      "nodegroup": "no-value",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.29",
+      "observed": "1.29.0-20250101",
+      "latest_available": null,
+      "available_since": "2026-11-01T12:00:00+00:00",
+      "days_behind": null,
+      "reference_source": "/aws/service/eks/optimized-ami/1.29/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "dev/no-version",
+      "cluster": "dev",
+      "nodegroup": "no-version",
+      "ami_type": "AL2_x86_64",
+      "kubernetes_version": null,
+      "observed": "1",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "ssm:GetParameter",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "dev/odd",
+      "cluster": "dev",
+      "nodegroup": "odd",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.32",
+      "observed": "1.x.0",
+      "latest_available": "1.32.0-20250301",
+      "available_since": "2026-11-20T00:00:00.123000+00:00",
+      "days_behind": 0,
+      "reference_source": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "current"
+     },
+     {
+      "resource": "dev/shared",
+      "cluster": "dev",
+      "nodegroup": "shared",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.32",
+      "observed": "1.32.0-20250101-2",
+      "latest_available": "1.32.0-20250301",
+      "available_since": "2026-11-20T00:00:00.123000+00:00",
+      "days_behind": 11,
+      "reference_source": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "past_threshold"
+     },
+     {
+      "resource": "prod/al-ahead",
+      "cluster": "prod",
+      "nodegroup": "al-ahead",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.32",
+      "observed": "1.32.0-20250401",
+      "latest_available": "1.32.0-20250301",
+      "available_since": "2026-11-20T00:00:00.123000+00:00",
+      "days_behind": 0,
+      "reference_source": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "current"
+     },
+     {
+      "resource": "prod/al-edge",
+      "cluster": "prod",
+      "nodegroup": "al-edge",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.31",
+      "observed": "1.31.0-20250101",
+      "latest_available": "1.31.0-20250301",
+      "available_since": "2026-11-01T12:00:00+00:00",
+      "days_behind": 30,
+      "reference_source": "/aws/service/eks/optimized-ami/1.31/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "past_threshold"
+     },
+     {
+      "resource": "prod/al-late",
+      "cluster": "prod",
+      "nodegroup": "al-late",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.30",
+      "observed": "1.30.0-20250101",
+      "latest_available": "1.30.0-20250301",
+      "available_since": "2026-10-31T12:00:00+00:00",
+      "days_behind": 31,
+      "reference_source": "/aws/service/eks/optimized-ami/1.30/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "past_threshold"
+     },
+     {
+      "resource": "prod/al-old",
+      "cluster": "prod",
+      "nodegroup": "al-old",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.32",
+      "observed": "1.32.0-20250101",
+      "latest_available": "1.32.0-20250301",
+      "available_since": "2026-11-20T00:00:00.123000+00:00",
+      "days_behind": 11,
+      "reference_source": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "past_threshold"
+     },
+     {
+      "resource": "prod/al-same",
+      "cluster": "prod",
+      "nodegroup": "al-same",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.32",
+      "observed": "1.32.0-20250301",
+      "latest_available": "1.32.0-20250301",
+      "available_since": "2026-11-20T00:00:00.123000+00:00",
+      "days_behind": 0,
+      "reference_source": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "current"
+     },
+     {
+      "resource": "prod/br-newer",
+      "cluster": "prod",
+      "nodegroup": "br-newer",
+      "ami_type": "BOTTLEROCKET_x86_64_FIPS",
+      "kubernetes_version": "1.32",
+      "observed": "1.38-12345678",
+      "latest_available": "1.37.0-70000000",
+      "available_since": "2026-10-17T12:00:01+00:00",
+      "days_behind": 0,
+      "reference_source": "/aws/service/bottlerocket/aws-k8s-1.32-fips/x86_64/latest/image_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "current"
+     },
+     {
+      "resource": "prod/br-old",
+      "cluster": "prod",
+      "nodegroup": "br-old",
+      "ami_type": "BOTTLEROCKET_x86_64_FIPS",
+      "kubernetes_version": "1.32",
+      "observed": "1.9.0-aaaaaaaa",
+      "latest_available": "1.37.0-70000000",
+      "available_since": "2026-10-17T12:00:01+00:00",
+      "days_behind": 44,
+      "reference_source": "/aws/service/bottlerocket/aws-k8s-1.32-fips/x86_64/latest/image_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "past_threshold"
+     },
+     {
+      "resource": "prod/z-same-hash",
+      "cluster": "prod",
+      "nodegroup": "z-same-hash",
+      "ami_type": "BOTTLEROCKET_x86_64_FIPS",
+      "kubernetes_version": "1.32",
+      "observed": "1.37.0-6a2d0e4e",
+      "latest_available": "1.37.0-70000000",
+      "available_since": "2026-10-17T12:00:01+00:00",
+      "days_behind": 0,
+      "reference_source": "/aws/service/bottlerocket/aws-k8s-1.32-fips/x86_64/latest/image_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": "ACTIVE",
+      "last_modified_at": "2026-06-01T00:00:00+00:00",
+      "status": "current"
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "arm"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "custom"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "custom-2"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "no-ami"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "no-date"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "no-release"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "no-value"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "no-version"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "odd"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "shared"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "al-ahead"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "al-edge"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "al-late"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "al-old"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "al-same"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "br-newer"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "br-old"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "z-same-hash"
+    }
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "eks",
+    "list_nodegroups",
+    "us-gov-west-1",
+    {
+     "clusterName": "bare"
+    }
+   ],
+   [
+    "eks",
+    "list_nodegroups",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev"
+    }
+   ],
+   [
+    "eks",
+    "list_nodegroups",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/bottlerocket/aws-k8s-1.32-fips/x86_64/latest/image_version"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/eks/optimized-ami/1.28/amazon-linux-2023/x86_64/standard/recommended/release_version"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/eks/optimized-ami/1.29/amazon-linux-2023/x86_64/standard/recommended/release_version"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/eks/optimized-ami/1.30/amazon-linux-2023/x86_64/standard/recommended/release_version"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/eks/optimized-ami/1.31/amazon-linux-2023/x86_64/standard/recommended/release_version"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2-arm64/recommended/release_version"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/x86_64/standard/recommended/release_version"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "empty_allowance_is_the_default": {
+  "exit": 0,
+  "files": {
+   "aws_eks_node_ami_currency_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "max_days_behind": 30,
+     "node_groups": 18,
+     "current": 5,
+     "behind": 4,
+     "past_threshold": 2,
+     "unavailable": 7,
+     "node_groups_past_threshold": [
+      "prod/br-old",
+      "prod/al-late"
+     ],
+     "ami_types_without_a_parameter_path": [
+      "AL2_x86_64",
+      "CUSTOM"
+     ],
+     "parameters_not_found": []
+    },
+    "results": [
+     {
+      "resource": "dev/arm",
+      "cluster": "dev",
+      "nodegroup": "arm",
+      "ami_type": "AL2_ARM_64",
+      "kubernetes_version": "1.32",
+      "observed": "1.32.0-20250101",
+      "latest_available": "1.32.0-20250301",
+      "available_since": "2026-11-01T12:00:00+00:00",
+      "days_behind": 30,
+      "reference_source": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2-arm64/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "behind"
+     },
+     {
+      "resource": "dev/custom",
+      "cluster": "dev",
+      "nodegroup": "custom",
+      "ami_type": "CUSTOM",
+      "kubernetes_version": "1.32",
+      "observed": "anything",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "ssm:GetParameter",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "dev/custom-2",
+      "cluster": "dev",
+      "nodegroup": "custom-2",
+      "ami_type": "CUSTOM",
+      "kubernetes_version": "1.32",
+      "observed": null,
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "ssm:GetParameter",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "dev/no-ami",
+      "cluster": "dev",
+      "nodegroup": "no-ami",
+      "ami_type": null,
+      "kubernetes_version": "1.32",
+      "observed": "1",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "ssm:GetParameter",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "dev/no-date",
+      "cluster": "dev",
+      "nodegroup": "no-date",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.28",
+      "observed": "1.28.0-20250101",
+      "latest_available": "1.28.0-20250301",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "/aws/service/eks/optimized-ami/1.28/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "dev/no-release",
+      "cluster": "dev",
+      "nodegroup": "no-release",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.32",
+      "observed": null,
+      "latest_available": "1.32.0-20250301",
+      "available_since": "2026-11-20T00:00:00.123000+00:00",
+      "days_behind": null,
+      "reference_source": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "dev/no-value",
+      "cluster": "dev",
+      "nodegroup": "no-value",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.29",
+      "observed": "1.29.0-20250101",
+      "latest_available": null,
+      "available_since": "2026-11-01T12:00:00+00:00",
+      "days_behind": null,
+      "reference_source": "/aws/service/eks/optimized-ami/1.29/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "dev/no-version",
+      "cluster": "dev",
+      "nodegroup": "no-version",
+      "ami_type": "AL2_x86_64",
+      "kubernetes_version": null,
+      "observed": "1",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "ssm:GetParameter",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "dev/odd",
+      "cluster": "dev",
+      "nodegroup": "odd",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.32",
+      "observed": "1.x.0",
+      "latest_available": "1.32.0-20250301",
+      "available_since": "2026-11-20T00:00:00.123000+00:00",
+      "days_behind": 0,
+      "reference_source": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "current"
+     },
+     {
+      "resource": "dev/shared",
+      "cluster": "dev",
+      "nodegroup": "shared",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.32",
+      "observed": "1.32.0-20250101-2",
+      "latest_available": "1.32.0-20250301",
+      "available_since": "2026-11-20T00:00:00.123000+00:00",
+      "days_behind": 11,
+      "reference_source": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "behind"
+     },
+     {
+      "resource": "prod/al-ahead",
+      "cluster": "prod",
+      "nodegroup": "al-ahead",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.32",
+      "observed": "1.32.0-20250401",
+      "latest_available": "1.32.0-20250301",
+      "available_since": "2026-11-20T00:00:00.123000+00:00",
+      "days_behind": 0,
+      "reference_source": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "current"
+     },
+     {
+      "resource": "prod/al-edge",
+      "cluster": "prod",
+      "nodegroup": "al-edge",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.31",
+      "observed": "1.31.0-20250101",
+      "latest_available": "1.31.0-20250301",
+      "available_since": "2026-11-01T12:00:00+00:00",
+      "days_behind": 30,
+      "reference_source": "/aws/service/eks/optimized-ami/1.31/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "behind"
+     },
+     {
+      "resource": "prod/al-late",
+      "cluster": "prod",
+      "nodegroup": "al-late",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.30",
+      "observed": "1.30.0-20250101",
+      "latest_available": "1.30.0-20250301",
+      "available_since": "2026-10-31T12:00:00+00:00",
+      "days_behind": 31,
+      "reference_source": "/aws/service/eks/optimized-ami/1.30/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "past_threshold"
+     },
+     {
+      "resource": "prod/al-old",
+      "cluster": "prod",
+      "nodegroup": "al-old",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.32",
+      "observed": "1.32.0-20250101",
+      "latest_available": "1.32.0-20250301",
+      "available_since": "2026-11-20T00:00:00.123000+00:00",
+      "days_behind": 11,
+      "reference_source": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "behind"
+     },
+     {
+      "resource": "prod/al-same",
+      "cluster": "prod",
+      "nodegroup": "al-same",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.32",
+      "observed": "1.32.0-20250301",
+      "latest_available": "1.32.0-20250301",
+      "available_since": "2026-11-20T00:00:00.123000+00:00",
+      "days_behind": 0,
+      "reference_source": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "current"
+     },
+     {
+      "resource": "prod/br-newer",
+      "cluster": "prod",
+      "nodegroup": "br-newer",
+      "ami_type": "BOTTLEROCKET_x86_64_FIPS",
+      "kubernetes_version": "1.32",
+      "observed": "1.38-12345678",
+      "latest_available": "1.37.0-70000000",
+      "available_since": "2026-10-17T12:00:01+00:00",
+      "days_behind": 0,
+      "reference_source": "/aws/service/bottlerocket/aws-k8s-1.32-fips/x86_64/latest/image_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "current"
+     },
+     {
+      "resource": "prod/br-old",
+      "cluster": "prod",
+      "nodegroup": "br-old",
+      "ami_type": "BOTTLEROCKET_x86_64_FIPS",
+      "kubernetes_version": "1.32",
+      "observed": "1.9.0-aaaaaaaa",
+      "latest_available": "1.37.0-70000000",
+      "available_since": "2026-10-17T12:00:01+00:00",
+      "days_behind": 44,
+      "reference_source": "/aws/service/bottlerocket/aws-k8s-1.32-fips/x86_64/latest/image_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "past_threshold"
+     },
+     {
+      "resource": "prod/z-same-hash",
+      "cluster": "prod",
+      "nodegroup": "z-same-hash",
+      "ami_type": "BOTTLEROCKET_x86_64_FIPS",
+      "kubernetes_version": "1.32",
+      "observed": "1.37.0-6a2d0e4e",
+      "latest_available": "1.37.0-70000000",
+      "available_since": "2026-10-17T12:00:01+00:00",
+      "days_behind": 0,
+      "reference_source": "/aws/service/bottlerocket/aws-k8s-1.32-fips/x86_64/latest/image_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": "ACTIVE",
+      "last_modified_at": "2026-06-01T00:00:00+00:00",
+      "status": "current"
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "arm"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "custom"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "custom-2"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "no-ami"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "no-date"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "no-release"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "no-value"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "no-version"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "odd"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "shared"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "al-ahead"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "al-edge"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "al-late"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "al-old"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "al-same"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "br-newer"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "br-old"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "z-same-hash"
+    }
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "eks",
+    "list_nodegroups",
+    "us-gov-west-1",
+    {
+     "clusterName": "bare"
+    }
+   ],
+   [
+    "eks",
+    "list_nodegroups",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev"
+    }
+   ],
+   [
+    "eks",
+    "list_nodegroups",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/bottlerocket/aws-k8s-1.32-fips/x86_64/latest/image_version"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/eks/optimized-ami/1.28/amazon-linux-2023/x86_64/standard/recommended/release_version"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/eks/optimized-ami/1.29/amazon-linux-2023/x86_64/standard/recommended/release_version"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/eks/optimized-ami/1.30/amazon-linux-2023/x86_64/standard/recommended/release_version"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/eks/optimized-ami/1.31/amazon-linux-2023/x86_64/standard/recommended/release_version"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2-arm64/recommended/release_version"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/x86_64/standard/recommended/release_version"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "bad_allowance": {
+  "exit": 1,
+  "files": {},
+  "failure": {
+   "code": "bad_config",
+   "error": "EKS_AMI_MAX_DAYS_BEHIND must be a whole number, got '-3'"
+  },
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "configured_paths": {
+  "exit": 0,
+  "files": {
+   "aws_eks_node_ami_currency_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "max_days_behind": 30,
+     "node_groups": 18,
+     "current": 3,
+     "behind": 1,
+     "past_threshold": 0,
+     "unavailable": 14,
+     "node_groups_past_threshold": [],
+     "ami_types_without_a_parameter_path": [
+      "AL2023_x86_64_STANDARD",
+      "AL2_x86_64"
+     ],
+     "parameters_not_found": []
+    },
+    "results": [
+     {
+      "resource": "dev/arm",
+      "cluster": "dev",
+      "nodegroup": "arm",
+      "ami_type": "AL2_ARM_64",
+      "kubernetes_version": "1.32",
+      "observed": "1.32.0-20250101",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "dev/custom",
+      "cluster": "dev",
+      "nodegroup": "custom",
+      "ami_type": "CUSTOM",
+      "kubernetes_version": "1.32",
+      "observed": "anything",
+      "latest_available": "zzz",
+      "available_since": "2026-11-01T12:00:00+00:00",
+      "days_behind": 30,
+      "reference_source": "/custom/1.32/{kubernetes_version}",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "behind"
+     },
+     {
+      "resource": "dev/custom-2",
+      "cluster": "dev",
+      "nodegroup": "custom-2",
+      "ami_type": "CUSTOM",
+      "kubernetes_version": "1.32",
+      "observed": null,
+      "latest_available": "zzz",
+      "available_since": "2026-11-01T12:00:00+00:00",
+      "days_behind": null,
+      "reference_source": "/custom/1.32/{kubernetes_version}",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "dev/no-ami",
+      "cluster": "dev",
+      "nodegroup": "no-ami",
+      "ami_type": null,
+      "kubernetes_version": "1.32",
+      "observed": "1",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "ssm:GetParameter",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "dev/no-date",
+      "cluster": "dev",
+      "nodegroup": "no-date",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.28",
+      "observed": "1.28.0-20250101",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "ssm:GetParameter",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "dev/no-release",
+      "cluster": "dev",
+      "nodegroup": "no-release",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.32",
+      "observed": null,
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "ssm:GetParameter",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "dev/no-value",
+      "cluster": "dev",
+      "nodegroup": "no-value",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.29",
+      "observed": "1.29.0-20250101",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "ssm:GetParameter",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "dev/no-version",
+      "cluster": "dev",
+      "nodegroup": "no-version",
+      "ami_type": "AL2_x86_64",
+      "kubernetes_version": null,
+      "observed": "1",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "ssm:GetParameter",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "dev/odd",
+      "cluster": "dev",
+      "nodegroup": "odd",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.32",
+      "observed": "1.x.0",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "ssm:GetParameter",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "dev/shared",
+      "cluster": "dev",
+      "nodegroup": "shared",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.32",
+      "observed": "1.32.0-20250101-2",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "ssm:GetParameter",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "prod/al-ahead",
+      "cluster": "prod",
+      "nodegroup": "al-ahead",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.32",
+      "observed": "1.32.0-20250401",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "ssm:GetParameter",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "prod/al-edge",
+      "cluster": "prod",
+      "nodegroup": "al-edge",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.31",
+      "observed": "1.31.0-20250101",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "ssm:GetParameter",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "prod/al-late",
+      "cluster": "prod",
+      "nodegroup": "al-late",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.30",
+      "observed": "1.30.0-20250101",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "ssm:GetParameter",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "prod/al-old",
+      "cluster": "prod",
+      "nodegroup": "al-old",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.32",
+      "observed": "1.32.0-20250101",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "ssm:GetParameter",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "prod/al-same",
+      "cluster": "prod",
+      "nodegroup": "al-same",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.32",
+      "observed": "1.32.0-20250301",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "ssm:GetParameter",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "prod/br-newer",
+      "cluster": "prod",
+      "nodegroup": "br-newer",
+      "ami_type": "BOTTLEROCKET_x86_64_FIPS",
+      "kubernetes_version": "1.32",
+      "observed": "1.38-12345678",
+      "latest_available": "1.2",
+      "available_since": "2026-11-01T12:00:00+00:00",
+      "days_behind": 0,
+      "reference_source": "/none",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "current"
+     },
+     {
+      "resource": "prod/br-old",
+      "cluster": "prod",
+      "nodegroup": "br-old",
+      "ami_type": "BOTTLEROCKET_x86_64_FIPS",
+      "kubernetes_version": "1.32",
+      "observed": "1.9.0-aaaaaaaa",
+      "latest_available": "1.2",
+      "available_since": "2026-11-01T12:00:00+00:00",
+      "days_behind": 0,
+      "reference_source": "/none",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "current"
+     },
+     {
+      "resource": "prod/z-same-hash",
+      "cluster": "prod",
+      "nodegroup": "z-same-hash",
+      "ami_type": "BOTTLEROCKET_x86_64_FIPS",
+      "kubernetes_version": "1.32",
+      "observed": "1.37.0-6a2d0e4e",
+      "latest_available": "1.2",
+      "available_since": "2026-11-01T12:00:00+00:00",
+      "days_behind": 0,
+      "reference_source": "/none",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": "ACTIVE",
+      "last_modified_at": "2026-06-01T00:00:00+00:00",
+      "status": "current"
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "arm"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "custom"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "custom-2"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "no-ami"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "no-date"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "no-release"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "no-value"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "no-version"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "odd"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "shared"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "al-ahead"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "al-edge"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "al-late"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "al-old"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "al-same"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "br-newer"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "br-old"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "z-same-hash"
+    }
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "eks",
+    "list_nodegroups",
+    "us-gov-west-1",
+    {
+     "clusterName": "bare"
+    }
+   ],
+   [
+    "eks",
+    "list_nodegroups",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev"
+    }
+   ],
+   [
+    "eks",
+    "list_nodegroups",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/custom/1.32/{kubernetes_version}"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/none"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "bad_paths": {
+  "exit": 1,
+  "files": {},
+  "failure": {
+   "code": "bad_config",
+   "error": "EKS_AMI_PARAMETER_PATHS must be a JSON object mapping an amiType to an SSM parameter path"
+  },
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "paths_are_a_list": {
+  "exit": 1,
+  "files": {},
+  "failure": {
+   "code": "bad_config",
+   "error": "EKS_AMI_PARAMETER_PATHS must be a JSON object mapping an amiType to an SSM parameter path"
+  },
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "clusters_denied": {
+  "exit": 1,
+  "files": {
+   "aws_eks_node_ami_currency_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "eks:ListClusters",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the ListClusters operation: User is not authorized to perform this action"
+      }
+     ]
+    },
+    "summary": {
+     "max_days_behind": 30,
+     "node_groups": 0,
+     "current": 0,
+     "behind": 0,
+     "past_threshold": 0,
+     "unavailable": 0,
+     "node_groups_past_threshold": [],
+     "ami_types_without_a_parameter_path": [],
+     "parameters_not_found": []
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws eks list-clusters failed"
+  },
+  "requests": [
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "groups_denied": {
+  "exit": 1,
+  "files": {
+   "aws_eks_node_ami_currency_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "eks:DescribeNodegroup",
+       "type": "rate_limited",
+       "message": "An error occurred (Throttling) when calling the DescribeNodegroup operation: example message"
+      },
+      {
+       "operation": "eks:ListNodegroups",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the ListNodegroups operation: User is not authorized to perform this action"
+      }
+     ]
+    },
+    "summary": {
+     "max_days_behind": 30,
+     "node_groups": 8,
+     "current": 4,
+     "behind": 2,
+     "past_threshold": 1,
+     "unavailable": 1,
+     "node_groups_past_threshold": [
+      "prod/al-late"
+     ],
+     "ami_types_without_a_parameter_path": [],
+     "parameters_not_found": []
+    },
+    "results": [
+     {
+      "resource": "prod/al-ahead",
+      "cluster": "prod",
+      "nodegroup": "al-ahead",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.32",
+      "observed": "1.32.0-20250401",
+      "latest_available": "1.32.0-20250301",
+      "available_since": "2026-11-20T00:00:00.123000+00:00",
+      "days_behind": 0,
+      "reference_source": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "current"
+     },
+     {
+      "resource": "prod/al-edge",
+      "cluster": "prod",
+      "nodegroup": "al-edge",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.31",
+      "observed": "1.31.0-20250101",
+      "latest_available": "1.31.0-20250301",
+      "available_since": "2026-11-01T12:00:00+00:00",
+      "days_behind": 30,
+      "reference_source": "/aws/service/eks/optimized-ami/1.31/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "behind"
+     },
+     {
+      "resource": "prod/al-late",
+      "cluster": "prod",
+      "nodegroup": "al-late",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.30",
+      "observed": "1.30.0-20250101",
+      "latest_available": "1.30.0-20250301",
+      "available_since": "2026-10-31T12:00:00+00:00",
+      "days_behind": 31,
+      "reference_source": "/aws/service/eks/optimized-ami/1.30/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "past_threshold"
+     },
+     {
+      "resource": "prod/al-old",
+      "cluster": "prod",
+      "nodegroup": "al-old",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.32",
+      "observed": "1.32.0-20250101",
+      "latest_available": "1.32.0-20250301",
+      "available_since": "2026-11-20T00:00:00.123000+00:00",
+      "days_behind": 11,
+      "reference_source": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "behind"
+     },
+     {
+      "resource": "prod/al-same",
+      "cluster": "prod",
+      "nodegroup": "al-same",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.32",
+      "observed": "1.32.0-20250301",
+      "latest_available": "1.32.0-20250301",
+      "available_since": "2026-11-20T00:00:00.123000+00:00",
+      "days_behind": 0,
+      "reference_source": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "current"
+     },
+     {
+      "resource": "prod/br-newer",
+      "cluster": "prod",
+      "nodegroup": "br-newer",
+      "ami_type": "BOTTLEROCKET_x86_64_FIPS",
+      "kubernetes_version": "1.32",
+      "observed": "1.38-12345678",
+      "latest_available": "1.37.0-70000000",
+      "available_since": "2026-10-17T12:00:01+00:00",
+      "days_behind": 0,
+      "reference_source": "/aws/service/bottlerocket/aws-k8s-1.32-fips/x86_64/latest/image_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "current"
+     },
+     {
+      "resource": "prod/br-old",
+      "cluster": "prod",
+      "nodegroup": "br-old",
+      "ami_type": null,
+      "kubernetes_version": null,
+      "observed": null,
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "ssm:GetParameter",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "prod/z-same-hash",
+      "cluster": "prod",
+      "nodegroup": "z-same-hash",
+      "ami_type": "BOTTLEROCKET_x86_64_FIPS",
+      "kubernetes_version": "1.32",
+      "observed": "1.37.0-6a2d0e4e",
+      "latest_available": "1.37.0-70000000",
+      "available_since": "2026-10-17T12:00:01+00:00",
+      "days_behind": 0,
+      "reference_source": "/aws/service/bottlerocket/aws-k8s-1.32-fips/x86_64/latest/image_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": "ACTIVE",
+      "last_modified_at": "2026-06-01T00:00:00+00:00",
+      "status": "current"
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "2 AWS API failure(s); first: aws eks describe-nodegroup (prod/br-old) failed; aws eks list-nodegroups (dev) failed"
+  },
+  "requests": [
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "al-ahead"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "al-edge"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "al-late"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "al-old"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "al-same"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "br-newer"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "br-old"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "z-same-hash"
+    }
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "eks",
+    "list_nodegroups",
+    "us-gov-west-1",
+    {
+     "clusterName": "bare"
+    }
+   ],
+   [
+    "eks",
+    "list_nodegroups",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev"
+    }
+   ],
+   [
+    "eks",
+    "list_nodegroups",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/bottlerocket/aws-k8s-1.32-fips/x86_64/latest/image_version"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/eks/optimized-ami/1.30/amazon-linux-2023/x86_64/standard/recommended/release_version"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/eks/optimized-ami/1.31/amazon-linux-2023/x86_64/standard/recommended/release_version"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/x86_64/standard/recommended/release_version"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "parameters_missing_and_denied": {
+  "exit": 1,
+  "files": {
+   "aws_eks_node_ami_currency_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "ssm:GetParameter",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the GetParameter operation: User is not authorized to perform this action"
+      },
+      {
+       "operation": "ssm:GetParameter",
+       "type": "partial_failure",
+       "message": "An error occurred (ParameterNotFound) when calling the GetParameter operation: example message"
+      }
+     ]
+    },
+    "summary": {
+     "max_days_behind": 30,
+     "node_groups": 18,
+     "current": 0,
+     "behind": 2,
+     "past_threshold": 1,
+     "unavailable": 15,
+     "node_groups_past_threshold": [
+      "prod/al-late"
+     ],
+     "ami_types_without_a_parameter_path": [
+      "AL2_x86_64",
+      "CUSTOM"
+     ],
+     "parameters_not_found": [
+      "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/x86_64/standard/recommended/release_version"
+     ]
+    },
+    "results": [
+     {
+      "resource": "dev/arm",
+      "cluster": "dev",
+      "nodegroup": "arm",
+      "ami_type": "AL2_ARM_64",
+      "kubernetes_version": "1.32",
+      "observed": "1.32.0-20250101",
+      "latest_available": "1.32.0-20250301",
+      "available_since": "2026-11-01T12:00:00+00:00",
+      "days_behind": 30,
+      "reference_source": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2-arm64/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "behind"
+     },
+     {
+      "resource": "dev/custom",
+      "cluster": "dev",
+      "nodegroup": "custom",
+      "ami_type": "CUSTOM",
+      "kubernetes_version": "1.32",
+      "observed": "anything",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "ssm:GetParameter",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "dev/custom-2",
+      "cluster": "dev",
+      "nodegroup": "custom-2",
+      "ami_type": "CUSTOM",
+      "kubernetes_version": "1.32",
+      "observed": null,
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "ssm:GetParameter",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "dev/no-ami",
+      "cluster": "dev",
+      "nodegroup": "no-ami",
+      "ami_type": null,
+      "kubernetes_version": "1.32",
+      "observed": "1",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "ssm:GetParameter",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "dev/no-date",
+      "cluster": "dev",
+      "nodegroup": "no-date",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.28",
+      "observed": "1.28.0-20250101",
+      "latest_available": "1.28.0-20250301",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "/aws/service/eks/optimized-ami/1.28/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "dev/no-release",
+      "cluster": "dev",
+      "nodegroup": "no-release",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.32",
+      "observed": null,
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "dev/no-value",
+      "cluster": "dev",
+      "nodegroup": "no-value",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.29",
+      "observed": "1.29.0-20250101",
+      "latest_available": null,
+      "available_since": "2026-11-01T12:00:00+00:00",
+      "days_behind": null,
+      "reference_source": "/aws/service/eks/optimized-ami/1.29/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "dev/no-version",
+      "cluster": "dev",
+      "nodegroup": "no-version",
+      "ami_type": "AL2_x86_64",
+      "kubernetes_version": null,
+      "observed": "1",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "ssm:GetParameter",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "dev/odd",
+      "cluster": "dev",
+      "nodegroup": "odd",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.32",
+      "observed": "1.x.0",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "dev/shared",
+      "cluster": "dev",
+      "nodegroup": "shared",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.32",
+      "observed": "1.32.0-20250101-2",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "prod/al-ahead",
+      "cluster": "prod",
+      "nodegroup": "al-ahead",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.32",
+      "observed": "1.32.0-20250401",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "prod/al-edge",
+      "cluster": "prod",
+      "nodegroup": "al-edge",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.31",
+      "observed": "1.31.0-20250101",
+      "latest_available": "1.31.0-20250301",
+      "available_since": "2026-11-01T12:00:00+00:00",
+      "days_behind": 30,
+      "reference_source": "/aws/service/eks/optimized-ami/1.31/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "behind"
+     },
+     {
+      "resource": "prod/al-late",
+      "cluster": "prod",
+      "nodegroup": "al-late",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.30",
+      "observed": "1.30.0-20250101",
+      "latest_available": "1.30.0-20250301",
+      "available_since": "2026-10-31T12:00:00+00:00",
+      "days_behind": 31,
+      "reference_source": "/aws/service/eks/optimized-ami/1.30/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "past_threshold"
+     },
+     {
+      "resource": "prod/al-old",
+      "cluster": "prod",
+      "nodegroup": "al-old",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.32",
+      "observed": "1.32.0-20250101",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "prod/al-same",
+      "cluster": "prod",
+      "nodegroup": "al-same",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "kubernetes_version": "1.32",
+      "observed": "1.32.0-20250301",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/x86_64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "prod/br-newer",
+      "cluster": "prod",
+      "nodegroup": "br-newer",
+      "ami_type": "BOTTLEROCKET_x86_64_FIPS",
+      "kubernetes_version": "1.32",
+      "observed": "1.38-12345678",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "/aws/service/bottlerocket/aws-k8s-1.32-fips/x86_64/latest/image_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "prod/br-old",
+      "cluster": "prod",
+      "nodegroup": "br-old",
+      "ami_type": "BOTTLEROCKET_x86_64_FIPS",
+      "kubernetes_version": "1.32",
+      "observed": "1.9.0-aaaaaaaa",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "/aws/service/bottlerocket/aws-k8s-1.32-fips/x86_64/latest/image_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "prod/z-same-hash",
+      "cluster": "prod",
+      "nodegroup": "z-same-hash",
+      "ami_type": "BOTTLEROCKET_x86_64_FIPS",
+      "kubernetes_version": "1.32",
+      "observed": "1.37.0-6a2d0e4e",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "/aws/service/bottlerocket/aws-k8s-1.32-fips/x86_64/latest/image_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": "ACTIVE",
+      "last_modified_at": "2026-06-01T00:00:00+00:00",
+      "status": "unavailable"
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "2 AWS API failure(s); first: aws ssm get-parameter (/aws/service/bottlerocket/aws-k8s-1.32-fips/x86_64/latest/image_version) failed; aws ssm get-parameter (/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/x86_64/standard/recommended/release_version) failed"
+  },
+  "requests": [
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "arm"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "custom"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "custom-2"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "no-ami"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "no-date"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "no-release"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "no-value"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "no-version"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "odd"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "shared"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "al-ahead"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "al-edge"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "al-late"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "al-old"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "al-same"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "br-newer"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "br-old"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "z-same-hash"
+    }
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "eks",
+    "list_nodegroups",
+    "us-gov-west-1",
+    {
+     "clusterName": "bare"
+    }
+   ],
+   [
+    "eks",
+    "list_nodegroups",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev"
+    }
+   ],
+   [
+    "eks",
+    "list_nodegroups",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/bottlerocket/aws-k8s-1.32-fips/x86_64/latest/image_version"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/eks/optimized-ami/1.28/amazon-linux-2023/x86_64/standard/recommended/release_version"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/eks/optimized-ami/1.29/amazon-linux-2023/x86_64/standard/recommended/release_version"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/eks/optimized-ami/1.30/amazon-linux-2023/x86_64/standard/recommended/release_version"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/eks/optimized-ami/1.31/amazon-linux-2023/x86_64/standard/recommended/release_version"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2-arm64/recommended/release_version"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/x86_64/standard/recommended/release_version"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_region": {
+  "exit": 1,
+  "files": {
+   "aws_eks_node_ami_currency_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "eks:ListClusters",
+       "type": "partial_failure",
+       "message": "You must specify a region."
+      }
+     ]
+    },
+    "summary": {
+     "max_days_behind": 30,
+     "node_groups": 0,
+     "current": 0,
+     "behind": 0,
+     "past_threshold": 0,
+     "unavailable": 0,
+     "node_groups_past_threshold": [],
+     "ami_types_without_a_parameter_path": [],
+     "parameters_not_found": []
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: aws eks list-clusters failed"
+  },
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "aws-global",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}
