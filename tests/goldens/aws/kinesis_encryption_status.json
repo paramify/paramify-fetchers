@@ -1,0 +1,579 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_kinesis_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "kinesis",
+    "list_streams",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_list": {
+  "exit": 0,
+  "files": {
+   "aws_kinesis_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "kinesis",
+    "list_streams",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_kinesis_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "name": "zeta",
+      "arn": "arn:aws-us-gov:kinesis:us-gov-west-1:111122223333:stream/zeta",
+      "status": "ACTIVE",
+      "encryption_type": "KMS",
+      "kms_key_id": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example",
+      "encrypted_at_rest": true
+     },
+     {
+      "name": "alpha",
+      "arn": "arn:aws-us-gov:kinesis:us-gov-west-1:111122223333:stream/alpha",
+      "status": "ACTIVE",
+      "encryption_type": "NONE",
+      "kms_key_id": "None",
+      "encrypted_at_rest": false
+     },
+     {
+      "name": "bare",
+      "arn": "arn:aws-us-gov:kinesis:us-gov-west-1:111122223333:stream/bare",
+      "status": "ACTIVE",
+      "encryption_type": "NONE",
+      "kms_key_id": "None",
+      "encrypted_at_rest": false
+     },
+     {
+      "name": "gamma",
+      "arn": "arn:aws-us-gov:kinesis:us-gov-west-1:111122223333:stream/gamma",
+      "status": "ACTIVE",
+      "encryption_type": "KMS",
+      "kms_key_id": "alias/aws/kinesis",
+      "encrypted_at_rest": true
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "kinesis",
+    "describe_stream_summary",
+    "us-gov-west-1",
+    {
+     "StreamName": "alpha"
+    }
+   ],
+   [
+    "kinesis",
+    "describe_stream_summary",
+    "us-gov-west-1",
+    {
+     "StreamName": "bare"
+    }
+   ],
+   [
+    "kinesis",
+    "describe_stream_summary",
+    "us-gov-west-1",
+    {
+     "StreamName": "gamma"
+    }
+   ],
+   [
+    "kinesis",
+    "describe_stream_summary",
+    "us-gov-west-1",
+    {
+     "StreamName": "zeta"
+    }
+   ],
+   [
+    "kinesis",
+    "list_streams",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "missing_fields": {
+  "exit": 0,
+  "files": {
+   "aws_kinesis_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "name": "nothing",
+      "arn": "None",
+      "status": "None",
+      "encryption_type": "NONE",
+      "kms_key_id": "None",
+      "encrypted_at_rest": false
+     },
+     {
+      "name": "no-summary",
+      "arn": "None",
+      "status": "None",
+      "encryption_type": "NONE",
+      "kms_key_id": "None",
+      "encrypted_at_rest": false
+     },
+     {
+      "name": "blank",
+      "arn": "",
+      "status": "",
+      "encryption_type": "",
+      "kms_key_id": "",
+      "encrypted_at_rest": false
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "kinesis",
+    "describe_stream_summary",
+    "us-gov-west-1",
+    {
+     "StreamName": "blank"
+    }
+   ],
+   [
+    "kinesis",
+    "describe_stream_summary",
+    "us-gov-west-1",
+    {
+     "StreamName": "no-summary"
+    }
+   ],
+   [
+    "kinesis",
+    "describe_stream_summary",
+    "us-gov-west-1",
+    {
+     "StreamName": "nothing"
+    }
+   ],
+   [
+    "kinesis",
+    "list_streams",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "stream_named_none": {
+  "exit": 0,
+  "files": {
+   "aws_kinesis_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "name": "None",
+      "arn": "arn:aws-us-gov:kinesis:us-gov-west-1:111122223333:stream/None",
+      "status": "ACTIVE",
+      "encryption_type": "NONE",
+      "kms_key_id": "None",
+      "encrypted_at_rest": false
+     },
+     {
+      "name": "zeta",
+      "arn": "arn:aws-us-gov:kinesis:us-gov-west-1:111122223333:stream/zeta",
+      "status": "ACTIVE",
+      "encryption_type": "KMS",
+      "kms_key_id": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example",
+      "encrypted_at_rest": true
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "kinesis",
+    "describe_stream_summary",
+    "us-gov-west-1",
+    {
+     "StreamName": "None"
+    }
+   ],
+   [
+    "kinesis",
+    "describe_stream_summary",
+    "us-gov-west-1",
+    {
+     "StreamName": "zeta"
+    }
+   ],
+   [
+    "kinesis",
+    "list_streams",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "only_stream_named_none": {
+  "exit": 0,
+  "files": {
+   "aws_kinesis_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "kinesis",
+    "list_streams",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "stream_denied": {
+  "exit": 1,
+  "files": {
+   "aws_kinesis_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "name": "zeta",
+      "arn": "arn:aws-us-gov:kinesis:us-gov-west-1:111122223333:stream/zeta",
+      "status": "ACTIVE",
+      "encryption_type": "KMS",
+      "kms_key_id": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example",
+      "encrypted_at_rest": true
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws kinesis describe-stream-summary (locked) failed"
+  },
+  "requests": [
+   [
+    "kinesis",
+    "describe_stream_summary",
+    "us-gov-west-1",
+    {
+     "StreamName": "locked"
+    }
+   ],
+   [
+    "kinesis",
+    "describe_stream_summary",
+    "us-gov-west-1",
+    {
+     "StreamName": "zeta"
+    }
+   ],
+   [
+    "kinesis",
+    "list_streams",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "stream_deleted": {
+  "exit": 1,
+  "files": {
+   "aws_kinesis_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: aws kinesis describe-stream-summary (gone) failed"
+  },
+  "requests": [
+   [
+    "kinesis",
+    "describe_stream_summary",
+    "us-gov-west-1",
+    {
+     "StreamName": "gone"
+    }
+   ],
+   [
+    "kinesis",
+    "list_streams",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_denied": {
+  "exit": 1,
+  "files": {
+   "aws_kinesis_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws kinesis list-streams (list) failed"
+  },
+  "requests": [
+   [
+    "kinesis",
+    "list_streams",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_kinesis_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: aws kinesis list-streams (list) failed"
+  },
+  "requests": [
+   [
+    "kinesis",
+    "list_streams",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "not_in_use": {
+  "exit": 0,
+  "files": {
+   "aws_kinesis_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "status": "not_enabled",
+      "note": "Kinesis service not in use for this account"
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "kinesis",
+    "list_streams",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "not_in_use_no_identity": {
+  "exit": 1,
+  "files": {
+   "aws_kinesis_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown"
+    },
+    "results": [
+     {
+      "status": "not_enabled",
+      "note": "Kinesis service not in use for this account"
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "auth_failed",
+   "error": "1 AWS API failure(s); first: aws sts get-caller-identity failed"
+  },
+  "requests": [
+   [
+    "kinesis",
+    "list_streams",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

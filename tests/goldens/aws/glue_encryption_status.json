@@ -1,0 +1,439 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_glue_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "security_configurations": [],
+     "data_catalog_encryption": {
+      "catalog_encryption_mode": "DISABLED",
+      "sse_kms_key_id": null,
+      "return_connection_password_encrypted": false,
+      "connection_password_kms_key_id": null
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "glue",
+    "get_data_catalog_encryption_settings",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "glue",
+    "get_security_configurations",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_glue_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "security_configurations": [
+      {
+       "name": "full",
+       "s3_encryption": "SSE-KMS",
+       "s3_key_arn": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/s3",
+       "cloudwatch_encryption": "SSE-KMS",
+       "cloudwatch_key_arn": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/logs",
+       "job_bookmark_encryption": "CSE-KMS",
+       "job_bookmark_key_arn": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/bookmarks"
+      },
+      {
+       "name": "off",
+       "s3_encryption": "DISABLED",
+       "s3_key_arn": null,
+       "cloudwatch_encryption": "DISABLED",
+       "cloudwatch_key_arn": null,
+       "job_bookmark_encryption": "DISABLED",
+       "job_bookmark_key_arn": null
+      },
+      {
+       "name": "a é",
+       "s3_encryption": null,
+       "s3_key_arn": null,
+       "cloudwatch_encryption": null,
+       "cloudwatch_key_arn": null,
+       "job_bookmark_encryption": null,
+       "job_bookmark_key_arn": null
+      }
+     ],
+     "data_catalog_encryption": {
+      "catalog_encryption_mode": "SSE-KMS",
+      "sse_kms_key_id": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/catalog",
+      "return_connection_password_encrypted": true,
+      "connection_password_kms_key_id": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/password"
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "glue",
+    "get_data_catalog_encryption_settings",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "glue",
+    "get_security_configurations",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "missing_fields": {
+  "exit": 0,
+  "files": {
+   "aws_glue_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "security_configurations": [
+      {
+       "name": null,
+       "s3_encryption": null,
+       "s3_key_arn": null,
+       "cloudwatch_encryption": null,
+       "cloudwatch_key_arn": null,
+       "job_bookmark_encryption": null,
+       "job_bookmark_key_arn": null
+      },
+      {
+       "name": "none",
+       "s3_encryption": null,
+       "s3_key_arn": null,
+       "cloudwatch_encryption": null,
+       "cloudwatch_key_arn": null,
+       "job_bookmark_encryption": null,
+       "job_bookmark_key_arn": null
+      },
+      {
+       "name": "no-s3",
+       "s3_encryption": null,
+       "s3_key_arn": null,
+       "cloudwatch_encryption": null,
+       "cloudwatch_key_arn": null,
+       "job_bookmark_encryption": null,
+       "job_bookmark_key_arn": null
+      },
+      {
+       "name": "blank",
+       "s3_encryption": null,
+       "s3_key_arn": "",
+       "cloudwatch_encryption": null,
+       "cloudwatch_key_arn": "",
+       "job_bookmark_encryption": null,
+       "job_bookmark_key_arn": ""
+      }
+     ],
+     "data_catalog_encryption": {
+      "catalog_encryption_mode": null,
+      "sse_kms_key_id": null,
+      "return_connection_password_encrypted": null,
+      "connection_password_kms_key_id": null
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "glue",
+    "get_data_catalog_encryption_settings",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "glue",
+    "get_security_configurations",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "blank_catalog": {
+  "exit": 0,
+  "files": {
+   "aws_glue_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "security_configurations": [],
+     "data_catalog_encryption": {
+      "catalog_encryption_mode": null,
+      "sse_kms_key_id": "",
+      "return_connection_password_encrypted": null,
+      "connection_password_kms_key_id": ""
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "glue",
+    "get_data_catalog_encryption_settings",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "glue",
+    "get_security_configurations",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "configs_denied": {
+  "exit": 1,
+  "files": {
+   "aws_glue_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "security_configurations": [],
+     "data_catalog_encryption": {
+      "catalog_encryption_mode": "SSE-KMS",
+      "sse_kms_key_id": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/catalog",
+      "return_connection_password_encrypted": true,
+      "connection_password_kms_key_id": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/password"
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws glue get-security-configurations failed"
+  },
+  "requests": [
+   [
+    "glue",
+    "get_data_catalog_encryption_settings",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "glue",
+    "get_security_configurations",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "catalog_denied": {
+  "exit": 1,
+  "files": {
+   "aws_glue_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "security_configurations": [
+      {
+       "name": "full",
+       "s3_encryption": "SSE-KMS",
+       "s3_key_arn": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/s3",
+       "cloudwatch_encryption": "SSE-KMS",
+       "cloudwatch_key_arn": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/logs",
+       "job_bookmark_encryption": "CSE-KMS",
+       "job_bookmark_key_arn": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/bookmarks"
+      }
+     ],
+     "data_catalog_encryption": null
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws glue get-data-catalog-encryption-settings failed"
+  },
+  "requests": [
+   [
+    "glue",
+    "get_data_catalog_encryption_settings",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "glue",
+    "get_security_configurations",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "both_unreachable": {
+  "exit": 1,
+  "files": {
+   "aws_glue_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "security_configurations": [],
+     "data_catalog_encryption": null
+    }
+   }
+  },
+  "failure": {
+   "code": "target_unreachable",
+   "error": "2 AWS API failure(s); first: aws glue get-security-configurations failed; aws glue get-data-catalog-encryption-settings failed"
+  },
+  "requests": [
+   [
+    "glue",
+    "get_data_catalog_encryption_settings",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "glue",
+    "get_security_configurations",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_glue_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "security_configurations": [],
+     "data_catalog_encryption": {
+      "catalog_encryption_mode": "SSE-KMS",
+      "sse_kms_key_id": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/catalog",
+      "return_connection_password_encrypted": true,
+      "connection_password_kms_key_id": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/password"
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws glue get-security-configurations failed"
+  },
+  "requests": [
+   [
+    "glue",
+    "get_data_catalog_encryption_settings",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "glue",
+    "get_security_configurations",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}
