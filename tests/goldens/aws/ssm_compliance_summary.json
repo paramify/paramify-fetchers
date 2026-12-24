@@ -1,0 +1,581 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_ssm_compliance_summary_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "compliance_summaries": [],
+     "resource_compliance_summaries": [],
+     "non_compliant_items": [],
+     "summary": {
+      "total_resources": 0,
+      "compliant_resources": 0,
+      "non_compliant_resources": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "ssm",
+    "list_compliance_items",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Key": "Status",
+       "Type": "EQUAL",
+       "Values": [
+        "NON_COMPLIANT"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "ssm",
+    "list_compliance_summaries",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ssm",
+    "list_resource_compliance_summaries",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_ssm_compliance_summary_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "compliance_summaries": [
+      {
+       "ComplianceType": "Patch",
+       "CompliantSummary": {
+        "CompliantCount": 2,
+        "SeveritySummary": {
+         "CriticalCount": 0,
+         "HighCount": 1,
+         "MediumCount": 0,
+         "LowCount": 0,
+         "InformationalCount": 0,
+         "UnspecifiedCount": 0
+        }
+       },
+       "NonCompliantSummary": {
+        "NonCompliantCount": 0,
+        "SeveritySummary": {
+         "CriticalCount": 0,
+         "HighCount": 1,
+         "MediumCount": 0,
+         "LowCount": 0,
+         "InformationalCount": 0,
+         "UnspecifiedCount": 0
+        }
+       }
+      },
+      {
+       "ComplianceType": "Association",
+       "CompliantSummary": null,
+       "NonCompliantSummary": null
+      }
+     ],
+     "resource_compliance_summaries": [
+      {
+       "ResourceId": "i-2",
+       "ResourceType": "ManagedInstance",
+       "ComplianceType": "Patch",
+       "Status": "COMPLIANT",
+       "OverallSeverity": "HIGH"
+      },
+      {
+       "ResourceId": "i-1",
+       "ResourceType": "ManagedInstance",
+       "ComplianceType": "Patch",
+       "Status": "COMPLIANT",
+       "OverallSeverity": "HIGH"
+      },
+      {
+       "ResourceId": "i-3",
+       "ResourceType": "ManagedInstance",
+       "ComplianceType": "Patch",
+       "Status": "NON_COMPLIANT",
+       "OverallSeverity": "HIGH"
+      },
+      {
+       "ResourceId": "i-1",
+       "ResourceType": "ManagedInstance",
+       "ComplianceType": "Association",
+       "Status": "NON_COMPLIANT",
+       "OverallSeverity": "HIGH"
+      },
+      {
+       "ResourceId": "i-2",
+       "ResourceType": "ManagedInstance",
+       "ComplianceType": "Association",
+       "Status": "COMPLIANT",
+       "OverallSeverity": "HIGH"
+      },
+      {
+       "ResourceId": "i-3",
+       "ResourceType": "ManagedInstance",
+       "ComplianceType": "Association",
+       "Status": "NON_COMPLIANT",
+       "OverallSeverity": "HIGH"
+      }
+     ],
+     "non_compliant_items": [
+      {
+       "ResourceId": "i-1",
+       "ResourceType": "ManagedInstance",
+       "ComplianceType": "Patch",
+       "Id": "KB2",
+       "Title": "KB2 é",
+       "Status": "NON_COMPLIANT",
+       "Severity": "CRITICAL",
+       "Details": {
+        "PatchState": "Missing"
+       }
+      },
+      {
+       "ResourceId": "i-3",
+       "ResourceType": null,
+       "ComplianceType": null,
+       "Id": null,
+       "Title": null,
+       "Status": null,
+       "Severity": null,
+       "Details": null
+      },
+      {
+       "ResourceId": "i-1",
+       "ResourceType": "ManagedInstance",
+       "ComplianceType": "Patch",
+       "Id": "KB1",
+       "Title": "KB1 é",
+       "Status": "NON_COMPLIANT",
+       "Severity": "CRITICAL",
+       "Details": {}
+      }
+     ],
+     "summary": {
+      "total_resources": 3,
+      "compliant_resources": 1,
+      "non_compliant_resources": 2
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "ssm",
+    "list_compliance_items",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Key": "Status",
+       "Type": "EQUAL",
+       "Values": [
+        "NON_COMPLIANT"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "ssm",
+    "list_compliance_summaries",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ssm",
+    "list_resource_compliance_summaries",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "resource_without_id": {
+  "exit": 0,
+  "files": {
+   "aws_ssm_compliance_summary_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "compliance_summaries": [],
+     "resource_compliance_summaries": [
+      {
+       "ResourceId": "i-1",
+       "ResourceType": "ManagedInstance",
+       "ComplianceType": "Patch",
+       "Status": "COMPLIANT",
+       "OverallSeverity": "HIGH"
+      },
+      {
+       "ResourceId": null,
+       "ResourceType": null,
+       "ComplianceType": null,
+       "Status": "NON_COMPLIANT",
+       "OverallSeverity": null
+      },
+      {
+       "ResourceId": null,
+       "ResourceType": null,
+       "ComplianceType": null,
+       "Status": "NON_COMPLIANT",
+       "OverallSeverity": null
+      }
+     ],
+     "non_compliant_items": [],
+     "summary": {
+      "total_resources": 2,
+      "compliant_resources": 1,
+      "non_compliant_resources": 1
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "ssm",
+    "list_compliance_items",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Key": "Status",
+       "Type": "EQUAL",
+       "Values": [
+        "NON_COMPLIANT"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "ssm",
+    "list_compliance_summaries",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ssm",
+    "list_resource_compliance_summaries",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "summaries_denied": {
+  "exit": 1,
+  "files": {
+   "aws_ssm_compliance_summary_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "compliance_summaries": [],
+     "resource_compliance_summaries": [
+      {
+       "ResourceId": "i-2",
+       "ResourceType": "ManagedInstance",
+       "ComplianceType": "Patch",
+       "Status": "COMPLIANT",
+       "OverallSeverity": "HIGH"
+      },
+      {
+       "ResourceId": "i-1",
+       "ResourceType": "ManagedInstance",
+       "ComplianceType": "Patch",
+       "Status": "COMPLIANT",
+       "OverallSeverity": "HIGH"
+      },
+      {
+       "ResourceId": "i-3",
+       "ResourceType": "ManagedInstance",
+       "ComplianceType": "Patch",
+       "Status": "NON_COMPLIANT",
+       "OverallSeverity": "HIGH"
+      },
+      {
+       "ResourceId": "i-1",
+       "ResourceType": "ManagedInstance",
+       "ComplianceType": "Association",
+       "Status": "NON_COMPLIANT",
+       "OverallSeverity": "HIGH"
+      },
+      {
+       "ResourceId": "i-2",
+       "ResourceType": "ManagedInstance",
+       "ComplianceType": "Association",
+       "Status": "COMPLIANT",
+       "OverallSeverity": "HIGH"
+      },
+      {
+       "ResourceId": "i-3",
+       "ResourceType": "ManagedInstance",
+       "ComplianceType": "Association",
+       "Status": "NON_COMPLIANT",
+       "OverallSeverity": "HIGH"
+      }
+     ],
+     "non_compliant_items": [
+      {
+       "ResourceId": "i-1",
+       "ResourceType": "ManagedInstance",
+       "ComplianceType": "Patch",
+       "Id": "KB1",
+       "Title": "KB1 é",
+       "Status": "NON_COMPLIANT",
+       "Severity": "CRITICAL",
+       "Details": {
+        "PatchState": "Missing"
+       }
+      }
+     ],
+     "summary": {
+      "total_resources": 3,
+      "compliant_resources": 1,
+      "non_compliant_resources": 2
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws ssm list-compliance-summaries failed"
+  },
+  "requests": [
+   [
+    "ssm",
+    "list_compliance_items",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Key": "Status",
+       "Type": "EQUAL",
+       "Values": [
+        "NON_COMPLIANT"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "ssm",
+    "list_compliance_summaries",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ssm",
+    "list_resource_compliance_summaries",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "resources_denied": {
+  "exit": 1,
+  "files": {
+   "aws_ssm_compliance_summary_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "compliance_summaries": [],
+     "resource_compliance_summaries": [],
+     "non_compliant_items": [
+      {
+       "ResourceId": "i-1",
+       "ResourceType": "ManagedInstance",
+       "ComplianceType": "Patch",
+       "Id": "KB1",
+       "Title": "KB1 é",
+       "Status": "NON_COMPLIANT",
+       "Severity": "CRITICAL",
+       "Details": {
+        "PatchState": "Missing"
+       }
+      }
+     ],
+     "summary": {
+      "total_resources": 0,
+      "compliant_resources": 0,
+      "non_compliant_resources": 0
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws ssm list-resource-compliance-summaries failed"
+  },
+  "requests": [
+   [
+    "ssm",
+    "list_compliance_items",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Key": "Status",
+       "Type": "EQUAL",
+       "Values": [
+        "NON_COMPLIANT"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "ssm",
+    "list_compliance_summaries",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ssm",
+    "list_resource_compliance_summaries",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "items_second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_ssm_compliance_summary_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "compliance_summaries": [],
+     "resource_compliance_summaries": [],
+     "non_compliant_items": [],
+     "summary": {
+      "total_resources": 0,
+      "compliant_resources": 0,
+      "non_compliant_resources": 0
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws ssm list-compliance-items failed"
+  },
+  "requests": [
+   [
+    "ssm",
+    "list_compliance_items",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Key": "Status",
+       "Type": "EQUAL",
+       "Values": [
+        "NON_COMPLIANT"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "ssm",
+    "list_compliance_summaries",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ssm",
+    "list_resource_compliance_summaries",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

@@ -1,13 +1,13 @@
 name: aws_config_monitoring
-version: 0.1.0
+version: 0.1.1
 description: Checks AWS Config setup (configuration recorders, recorder status, delivery channels) and summarizes recording/health state for continuous-monitoring evidence.
 category: aws
 
 supports_targets: true
 
 runtime:
-  type: bash
-  entry: fetcher.sh
+  type: python
+  entry: fetcher.py
 
 output:
   type: json
@@ -36,4 +36,4 @@ ksis:
 evidence_set:
   reference_id: EVD-CONFIG-MONITORING
   name: AWS Config Monitoring
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/config_monitoring/fetcher.sh. Commands executed: aws configservice describe-configuration-recorders, aws configservice describe-configuration-recorder-status, aws configservice describe-delivery-channels'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/config_monitoring/fetcher.py. Commands executed: aws configservice describe-configuration-recorders, aws configservice describe-configuration-recorder-status, aws configservice describe-delivery-channels'

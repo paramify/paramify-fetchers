@@ -1,13 +1,13 @@
 name: aws_ssm_patch_compliance
-version: 0.2.0
+version: 0.2.1
 description: Lists SSM managed instances and their patch compliance status, summarizing compliant vs non-compliant counts for patch-management evidence.
 category: aws
 
 supports_targets: true
 
 runtime:
-  type: bash
-  entry: fetcher.sh
+  type: python
+  entry: fetcher.py
 
 output:
   type: json
@@ -33,4 +33,4 @@ ksis:
 evidence_set:
   reference_id: EVD-SSM-PATCH
   name: AWS SSM Patch Compliance
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/ssm_patch_compliance/fetcher.sh. Commands executed: aws ssm describe-instance-information, aws ssm list-resource-compliance-summaries --filters Key=ComplianceType,Values=Patch.'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/ssm_patch_compliance/fetcher.py. Commands executed: aws ssm describe-instance-information, aws ssm list-resource-compliance-summaries --filters Key=ComplianceType,Values=Patch.'

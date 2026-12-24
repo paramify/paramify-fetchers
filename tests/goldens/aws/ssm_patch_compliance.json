@@ -1,0 +1,286 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_ssm_patch_compliance_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "managed_instances": [],
+     "patch_compliance": [],
+     "summary": {
+      "managed_instance_count": 0,
+      "compliant_count": 0,
+      "non_compliant_count": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "ssm",
+    "describe_instance_information",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ssm",
+    "list_resource_compliance_summaries",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Key": "ComplianceType",
+       "Values": [
+        "Patch"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_ssm_patch_compliance_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "managed_instances": [
+      {
+       "InstanceId": "i-2",
+       "PingStatus": "Online",
+       "PlatformName": "Amazon Linux",
+       "PlatformVersion": "2023",
+       "ResourceType": "EC2Instance"
+      },
+      {
+       "InstanceId": "mi-1",
+       "PingStatus": null,
+       "PlatformName": null,
+       "PlatformVersion": null,
+       "ResourceType": null
+      },
+      {
+       "InstanceId": "i-1",
+       "PingStatus": "ConnectionLost",
+       "PlatformName": "é",
+       "PlatformVersion": "2023",
+       "ResourceType": "EC2Instance"
+      }
+     ],
+     "patch_compliance": [
+      {
+       "ResourceId": "i-2",
+       "ResourceType": "ManagedInstance",
+       "Status": "NON_COMPLIANT",
+       "OverallSeverity": "CRITICAL"
+      },
+      {
+       "ResourceId": "i-1",
+       "ResourceType": "ManagedInstance",
+       "Status": "COMPLIANT",
+       "OverallSeverity": "UNSPECIFIED"
+      },
+      {
+       "ResourceId": "mi-1",
+       "ResourceType": "ManagedInstance",
+       "Status": "COMPLIANT",
+       "OverallSeverity": "UNSPECIFIED"
+      },
+      {
+       "ResourceId": "i-0",
+       "ResourceType": null,
+       "Status": null,
+       "OverallSeverity": null
+      }
+     ],
+     "summary": {
+      "managed_instance_count": 3,
+      "compliant_count": 2,
+      "non_compliant_count": 1
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "ssm",
+    "describe_instance_information",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ssm",
+    "list_resource_compliance_summaries",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Key": "ComplianceType",
+       "Values": [
+        "Patch"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "instances_denied": {
+  "exit": 1,
+  "files": {
+   "aws_ssm_patch_compliance_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "managed_instances": [],
+     "patch_compliance": [
+      {
+       "ResourceId": "i-1",
+       "ResourceType": "ManagedInstance",
+       "Status": "NON_COMPLIANT",
+       "OverallSeverity": "UNSPECIFIED"
+      }
+     ],
+     "summary": {
+      "managed_instance_count": 0,
+      "compliant_count": 0,
+      "non_compliant_count": 1
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws ssm describe-instance-information failed"
+  },
+  "requests": [
+   [
+    "ssm",
+    "describe_instance_information",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ssm",
+    "list_resource_compliance_summaries",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Key": "ComplianceType",
+       "Values": [
+        "Patch"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "compliance_second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_ssm_patch_compliance_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "managed_instances": [
+      {
+       "InstanceId": "i-1",
+       "PingStatus": "Online",
+       "PlatformName": "Amazon Linux",
+       "PlatformVersion": "2023",
+       "ResourceType": "EC2Instance"
+      }
+     ],
+     "patch_compliance": [],
+     "summary": {
+      "managed_instance_count": 1,
+      "compliant_count": 0,
+      "non_compliant_count": 0
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws ssm list-resource-compliance-summaries failed"
+  },
+  "requests": [
+   [
+    "ssm",
+    "describe_instance_information",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ssm",
+    "list_resource_compliance_summaries",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Key": "ComplianceType",
+       "Values": [
+        "Patch"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}
