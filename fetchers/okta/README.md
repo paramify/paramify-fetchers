@@ -1,99 +1,183 @@
 # Okta
 
-Okta fetchers pull IAM evidence — phishing-resistant MFA, passwordless authentication, least privilege, just-in-time authorization, account management, authenticator configuration, and more — from the Okta Management API.
+These fetchers read your Okta sign-in policies, administrators, accounts and security settings. They show how your organization controls identity and access. They only read.
 
-## Environment variables
+New to the fetchers? Start with [Get started](../../docs/getting_started.md), which uses Okta as its example. This page covers only what is specific to Okta.
 
-| Variable | Required | Description |
-|---|---|---|
-| `OKTA_API_TOKEN` | Yes | Okta SSWS API token |
-| `OKTA_ORG_URL` | Yes | Okta org base URL, no trailing slash (e.g. `https://your-org.okta.com`) |
-| `OKTA_KNOWN_SERVICE_ACCOUNTS` | No | Comma-separated logins/emails to treat as service accounts, on top of the detected ones (`non_user_accounts_authentication`) |
-| `OKTA_KNOWN_SUPER_ADMINS` | No | Comma-separated logins/emails to treat as Super Admins, on top of the detected ones (`least_privilege`) |
-| `OKTA_MAX_PAGES` | No | Pages read from any one list, the System Log included (default 100). Under `paramify run`, set `max_pages` under `platforms.okta.config` in the manifest instead: the runner writes this variable from it. A list with pages left at the cap fails the run with `partial_failure` and names the setting |
-| `OKTA_FACTOR_READ_BUDGET_SECONDS` | No | Seconds from the start of a `passwordless_authentication` run after which it stops reading active users' factors (default 3000, below its 3600-second timeout). Under `paramify run`, set `factor_read_budget_seconds` in the fetcher's config. When it runs out, the evidence keeps the users read so far, the counts that needed every user are null, and the run fails with `partial_failure` and a `TimeBudgetExceeded` entry that gives users read and users total. A read already started whose turn at the rate limiter comes after the budget is skipped, not sent |
-| `OKTA_FACTOR_READ_WORKERS` | No | Active users' factors that a `passwordless_authentication` run reads at once, 1 to 16 (default 4). Under `paramify run`, set `factor_read_workers` in the fetcher's config. The reads share one rate limiter: after a 429 all reads wait out that answer's `Retry-After` or `X-Rate-Limit-Reset` and the reads resume one at a time, and when `X-Rate-Limit-Remaining` runs low the calls left are spread until the window resets. The evidence is the same at any value. Okta caps one API token at half of a bucket's rate limit by default, so check the org's Rate Limit Dashboard before raising it |
+**On this page:** [What you get](#what-you-get) · [Before you start](#before-you-start) · [Create access](#create-access) · [Test the token](#test-the-token) · [Add it and run it](#add-it-and-run-it) · [Settings](#settings) · [Change the token](#change-the-token)
+
+## What you get
+
+| Question | Fetcher | Evidence set | KSI |
+|---|---|---|---|
+| Do users have phishing-resistant MFA, such as security keys? | `okta_phishing_resistant_mfa` | `EVD-OKTA-KSI-IAM-01` | IAM-APM |
+| Do sign-on policies require it instead of a password? | `okta_passwordless_authentication` | `EVD-OKTA-KSI-IAM-02` | IAM-APM |
+| How do service accounts and API tokens sign in? | `okta_non_user_accounts_authentication` | `EVD-OKTA-KSI-IAM-03` | IAM-SNU |
+| Is access given only when it is necessary? | `okta_just_in_time_authorization` | `EVD-OKTA-KSI-IAM-04` | IAM-JIT |
+| Who has administrator access? | `okta_least_privilege` | `EVD-OKTA-KSI-IAM-05` | IAM-ELP |
+| Does Okta detect suspicious activity and respond to it? | `okta_suspicious_activity_management` | `EVD-OKTA-KSI-IAM-06` | IAM-SUS |
+| Are accounts created and removed automatically? | `okta_automated_account_management` | `EVD-OKTA-KSI-IAM-07` | IAM-AAM |
+| How are security keys and enrollment policies set up? | `okta_authenticators` | `EVD-OKTA-AUTHENTICATORS` | IAM-APM |
+
+All eight use the same token.
+
+## Before you start
+
+- **An Okta super administrator** to create the access. This is often not you, so the next section is written for that person.
+- **The `curl` and `jq` commands**, only for `okta_authenticators`. macOS and most Linux systems have `curl`. Install [jq](https://jqlang.org/download/) if `paramify doctor` says that it is missing.
+- **Network access** from the computer that runs the fetchers to your Okta address, on port 443.
+
+## Create access
+
+> **For the Okta administrator.** Someone in your organization wants to collect compliance evidence with [Paramify Fetchers](../../README.md). They need an Okta API token that can only read. The fetchers do not change anything in Okta. An Okta token has the permissions of the user who creates it, so the steps make a separate user first.
+
+### Required permissions
+
+The token must read users and their factors, groups, applications, policies, authenticators, the System Log, administrator role assignments, and the API token list.
+
+| Role for the user | What it gives |
+|---|---|
+| **Read-only Administrator** (standard role) | Users, groups, applications, sign-on policies and the System Log |
+| **A custom role** with the permissions below | The administrator role assignments and the full API token list, which the standard role does not give |
+
+Okta lets one user have a standard role and a custom role at the same time. We made this combination from Okta's documentation and did not test it on a live organization. Okta does not document which role can read authenticators. If a fetcher gets a `403`, the message names the read that failed. For the source of each permission, see [the details](DETAILS.md#what-okta-documents-about-the-permissions).
+
+**Super Administrator also works, but do not use it if you can avoid it.** A token with that role can change anything in Okta.
+
+### 1. Create the user
+
+Create a user for the fetchers, for example `svc-paramify@your-org.com`. You must be able to sign in as this user to create the token.
+
+### 2. Create the custom role
+
+1. Go to **Security → Administrators**, then the **Roles** tab.
+2. Click **Create new role**. Enter the name `Paramify evidence`.
+3. Select these permissions:
+   - **View roles, resources, and admin assignments**
+   - **View users and their details**
+   - **View applications and their details**
+   - **View API tokens**
+4. Click **Save role**.
+
+Okta docs: [Create a role](https://help.okta.com/en-us/content/topics/security/custom-admin-role/create-role.htm), [Role permissions](https://help.okta.com/en-us/content/topics/security/custom-admin-role/about-role-permissions.htm)
+
+### 3. Create the resource set
+
+A custom role needs a list of what it applies to.
+
+1. On the same page, open the **Resources** tab and click **Create new resource set**.
+2. Enter the name `Paramify evidence`.
+3. Click **Add resource**. Add all users, all applications, and **All identity and access management resources**. Click **Save selection** after each one.
+4. Click **Create**.
+
+Okta docs: [Create a resource set](https://help.okta.com/en-us/content/topics/security/custom-admin-role/create-resource-set.htm)
+
+### 4. Give both roles to the user
+
+1. On the same page, open the **Admins** tab and click **Add administrator**.
+2. In **Admin**, enter the user from step 1.
+3. Add the **Read-only Administrator** role.
+4. Add the `Paramify evidence` role with the `Paramify evidence` resource set.
+5. Click **Save changes**.
+
+Okta docs: [Create an admin role assignment](https://help.okta.com/en-us/content/topics/security/custom-admin-role/create-admin-role-assignment-by-admin.htm)
+
+### 5. Create the token
+
+1. Sign in to the Admin Console as the new user.
+2. Go to **Security → API**, then the **Tokens** tab. Click **Create token**.
+3. Enter the name `paramify-evidence-fetchers`.
+4. In **API calls made with this token must originate from**, select the network zone of the computer that runs the fetchers. If you do not know it, select **Any IP**.
+5. Click **Create token**, then **Copy to clipboard**. Okta does not show the token again.
+
+Okta docs: [Manage Okta API tokens](https://help.okta.com/en-us/content/topics/security/api.htm)
+
+### 6. Send back two things
+
+- **The token.** Share it through your password manager, not by email or chat.
+- **The Okta address**, for example `https://your-org.okta.com`. This is not a secret. Do not send the `-admin` address of the Admin Console.
+
+## Test the token
+
+Do this on the computer that runs the fetchers. First, run this command by itself:
+
+```bash
+read -rs OKTA_TEST_TOKEN
+```
+
+It waits. Paste the token and press `enter`. The token does not show on the screen. Then run this command, with your own Okta address:
+
+```bash
+curl -sS -o /dev/null -w "%{http_code}\n" -H "Authorization: SSWS $OKTA_TEST_TOKEN" \
+  "https://your-org.okta.com/api/v1/users?limit=1"
+```
+
+| Result | Cause and fix |
+|---|---|
+| `200` | The token works. |
+| `401` | The token is wrong, revoked or expired. Okta revokes a token that nobody uses for 30 days. |
+| `403` | The user lacks a role. Also check that the network zone of the token includes this computer. |
+| `404` | The address is wrong. |
+| `Could not resolve host` | The address is wrong, or this computer has no network access to it. |
+
+This tests only one read. The first run tests the others.
+
+## Add it and run it
+
+**In the TUI**
+
+1. Open `paramify tui` and open your manifest.
+2. Press `/`, type `okta`, press `enter`, and select a fetcher. Press `a` to add it. Do this for each fetcher that you want.
+3. Press `E`, then `enter`, to add the variable names to `.env`. Close the TUI and [enter the values](../../docs/getting_started.md#5-enter-the-credentials):
+
+   ```text
+   OKTA_API_TOKEN=your-okta-token
+   OKTA_ORG_URL=https://your-org.okta.com
+   ```
+4. Open the TUI again. Press `2`, then `ctrl+r` to run.
+
+**With commands**
+
+```bash
+paramify manifest add okta_phishing_resistant_mfa -f okta
+paramify manifest set-secret okta_phishing_resistant_mfa api_token OKTA_API_TOKEN -f okta
+paramify manifest set-secret okta_phishing_resistant_mfa org_url OKTA_ORG_URL -f okta
+paramify env -m manifests/okta.yaml --write     # then enter the values in .env
+paramify run manifests/okta.yaml
+```
+
+To upload the result, see [Upload to Paramify](../../docs/getting_started.md#7-upload-to-paramify).
+
+If a fetcher shows `partial_failure`, it wrote the evidence but could not read everything. The message names what it could not read. A value that it could not read is `null`, not 0. Correct the permission and run again before you upload. [The details](DETAILS.md) describe each case.
+
+## Settings
+
+Most organizations need no settings.
 
 ### Account allowlists
 
-Both allowlists are empty by default, and both are optional — the collectors detect
-service accounts and admins from the tenant itself (userType, API token ownership,
-OAuth client assignment, group membership, assigned admin roles). Set one only when
-your tenant grants something the API does not make discoverable, e.g. a Super Admin
-role assigned directly to a person rather than through a group:
+The fetchers find service accounts and Super Administrators automatically. Set a list only when they miss one, for example a Super Administrator role that a person has directly and not through a group.
 
-```bash
-export OKTA_KNOWN_SUPER_ADMINS="ada@example.com,grace@example.com"
-export OKTA_KNOWN_SERVICE_ACCOUNTS="ci-bot@example.com"
-```
-
-They are tenant-specific, so keep them in your manifest or environment rather than
-committing them. For service accounts, setting `userType=Service` on the user in Okta
-is the better fix — it is name-independent and needs no configuration here.
-
-## Creating an API token
-
-1. Log in to Okta as an admin.
-2. Navigate to **Security → API → Tokens**.
-3. Click **Create Token** and name it `paramify-evidence-fetchers`.
-4. Create it as an admin whose role covers the reads under [Required permissions](#required-permissions) — the fetchers read users, groups, apps, policies, authenticators, system logs, admin role assignments, and API tokens.
-5. Copy the token immediately — it is not shown again.
-6. Store it in your secrets manager as `OKTA_API_TOKEN`.
-
-## Required permissions
-
-The token's admin role needs read access to:
-
-- Users and groups (including user factors and assigned roles)
-- Applications and app assignments
-- Policies (sign-on, MFA enrollment, password) and policy rules
-- Authenticators and authenticator methods
-- System logs
-- API token list
-
-Okta's Read-only Administrator role doesn't cover two of them (table below). Two options do:
-
-1. **Recommended, least privilege:** a custom admin role that can view administrators and API tokens, with read access to the rest of the list above.
-2. **Super Admin.** It covers every read, but it gives write access: a token acts with the permissions of the admin who creates it, so a Super Admin token can change anything in the org.
-
-| Read | Fetchers | What Okta documents |
+| Setting | Fetcher | What to enter |
 |---|---|---|
-| Each user's admin role assignments (`GET /api/v1/users/{id}/roles`) | `okta_non_user_accounts_authentication` | OAuth scope `okta.roles.read`. Okta's admin role comparison lists viewing administrators under Super Admin only. The custom-role permission `okta.iam.read` lets an admin "view roles, resources, and admin assignments"; that it covers this endpoint is inferred, since Okta doesn't map it. |
-| The API token list (`GET /api/v1/api-tokens`) | `okta_non_user_accounts_authentication`, `okta_least_privilege`, `okta_automated_account_management` | OAuth scope `okta.apiTokens.read`. Okta names no admin role for this endpoint. Inferred: in the admin role comparison a Read-only Administrator can view only its own tokens, and the closest custom-role permission is `okta.users.apitokens.read` ("view API tokens"). |
+| `known_super_admins` | `okta_least_privilege` | Logins to count as Super Administrators, with commas between them |
+| `known_service_accounts` | `okta_non_user_accounts_authentication` | Logins to count as service accounts, with commas between them |
 
-With a Read-only Administrator token (inferred from the role comparison, not checked on a live tenant):
-
-- admin role assignments are expected to answer 403, and the run fails with `partial_failure`;
-- the API token list may answer 403, which fails the run, or list only the token owner's own tokens. The run can't tell that short list from a complete one.
-
-> Some endpoints (authenticators, certain policy types) may require specific Okta SKUs or the OIE platform. When Okta answers that a feature isn't enabled (`E0000015`), the fetcher lists the endpoint under `features_absent` in its evidence and carries on. A 403 fails the run with `partial_failure`: give the token's admin role read access to the endpoint it names. The evidence file is still written, and its `metadata` has `partial_failure: true` and an `api_failures[]` entry (`operation`, `type`, `message`, `status_code`) for each failed call. A count that comes from a failed read (a 403, a second 429, the page cap) is `null`, not 0. An error that isn't a failed request, such as an answer of the wrong shape, is recorded the same way. A 404 for a user listed moments earlier means the user is gone, and they are left out without failing the run. A setting the fetcher can't use (`max_pages`, or `factor_read_workers` or `factor_read_budget_seconds` for `passwordless_authentication`) stops the run before any call, with code `bad_config` and a message naming the setting. In `suspicious_activity_management`, a list or settings in `data` from a failed read are `null`, and read but empty are `[]` or `{}`; and when ThreatInsight, Behavior Detection or the `security.` System Log couldn't be read, `mechanisms` is `null` and the `description` says which couldn't be read. In `passwordless_authentication`, a user whose factor read failed has `factors_read: false`, with `has_security_key` and `enrolled_factors` `null`; a security key counts only when its factor's status is `ACTIVE`; and when no policy requires a key and enforcement can't be settled (not every active user was read, or a policy read failed), `security_key_enforced_for_application_sign_on` and `enforced_authentication_method_for_sign_on` are `null`. In `phishing_resistant_mfa`, a sampled user whose factor read failed has `factors_read: false`, with `factors`, `factor_types` and `has_phishing_resistant` `null`, and `summary.users_read` counts the users whose factors were read; only an `ACTIVE` `webauthn` or `u2f` factor is phishing-resistant (one-time passcodes, `token:hotp` included, are not). A 404 is still read as an empty list.
-
-## Wiring into a manifest
-
-All Okta fetchers share the same two secrets. Wire them in once per fetcher you add:
+In the TUI, select the fetcher in the manifest list and press `e`. With a command:
 
 ```bash
-paramify manifest add okta_phishing_resistant_mfa
-paramify manifest set-secret okta_phishing_resistant_mfa api_token OKTA_API_TOKEN
-paramify manifest set-secret okta_phishing_resistant_mfa org_url OKTA_ORG_URL
-
-paramify manifest add okta_least_privilege
-paramify manifest set-secret okta_least_privilege api_token OKTA_API_TOKEN
-paramify manifest set-secret okta_least_privilege org_url OKTA_ORG_URL
+paramify manifest set-config okta_least_privilege known_super_admins="ada@example.com,grace@example.com" -f okta
 ```
 
-Use `paramify catalog` to see all available Okta fetchers.
+For a service account, it is better to set `userType` to `Service` on the user in Okta. Then you need no list here.
 
-## Smoke test
+### Large organizations
 
-```bash
-curl -s -H "Authorization: SSWS $OKTA_API_TOKEN" \
-  "$OKTA_ORG_URL/api/v1/users?limit=1" | python3 -m json.tool | head -20
-```
+A fetcher reads up to 100 pages of each list. If there are more, it fails and names the `max_pages` setting. `okta_passwordless_authentication` also has settings for its speed and time limit. See [Settings for large organizations](DETAILS.md#settings-for-large-organizations).
 
-## Rotating the token
+## Change the token
 
-1. Create a second token in the Okta admin console — do not revoke the old one yet.
-2. Update `OKTA_API_TOKEN` in your secrets store.
-3. Run the smoke test to confirm the new token works.
+1. Create a second token as the same user. Do not revoke the old one yet.
+2. Put the new value in `.env` or in your secret manager.
+3. [Test the new token](#test-the-token).
 4. Revoke the old token.
