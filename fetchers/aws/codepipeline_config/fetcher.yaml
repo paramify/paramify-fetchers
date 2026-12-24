@@ -1,13 +1,13 @@
 name: aws_codepipeline_config
-version: 0.2.0
+version: 0.2.1
 description: Lists AWS CodePipeline pipelines and records their stages, source providers, and artifact-store KMS encryption for change-management evidence.
 category: aws
 
 supports_targets: true
 
 runtime:
-  type: bash
-  entry: fetcher.sh
+  type: python
+  entry: fetcher.py
 
 output:
   type: json
@@ -34,4 +34,4 @@ ksis:
 evidence_set:
   reference_id: EVD-CODEPIPELINE-CONFIG
   name: AWS CodePipeline Configuration
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/codepipeline_config/fetcher.sh. Commands executed: aws codepipeline list-pipelines, aws codepipeline get-pipeline. Captures each pipeline''s stages, source action providers, and artifact-store KMS encryption key.'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/codepipeline_config/fetcher.py. Commands executed: aws codepipeline list-pipelines, aws codepipeline get-pipeline. Captures each pipeline''s stages, source action providers, and artifact-store KMS encryption key.'

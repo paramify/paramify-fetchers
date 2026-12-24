@@ -1,0 +1,526 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_codepipeline_config_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "codepipeline",
+    "list_pipelines",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_pipelines_key": {
+  "exit": 0,
+  "files": {
+   "aws_codepipeline_config_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "codepipeline",
+    "list_pipelines",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_codepipeline_config_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "name": "web",
+      "pipelineType": "V2",
+      "stages": [
+       {
+        "name": "Source",
+        "actions": [
+         {
+          "name": "App",
+          "category": "Source",
+          "provider": "CodeStarSourceConnection",
+          "owner": "AWS"
+         },
+         {
+          "name": "Lib",
+          "category": "Source",
+          "provider": "GitHub",
+          "owner": "ThirdParty"
+         }
+        ]
+       },
+       {
+        "name": "Build",
+        "actions": [
+         {
+          "name": "Compile",
+          "category": "Build",
+          "provider": "CodeBuild",
+          "owner": "AWS"
+         },
+         {
+          "name": "Approve",
+          "category": "Approval",
+          "provider": "Manual",
+          "owner": "AWS"
+         }
+        ]
+       }
+      ],
+      "source_providers": [
+       "CodeStarSourceConnection",
+       "GitHub"
+      ],
+      "artifactStore": {
+       "type": "S3",
+       "location": "artifacts",
+       "encryptionKey": {
+        "id": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example",
+        "type": "KMS"
+       }
+      },
+      "artifactStores": null,
+      "encryption": {
+       "artifactStore": {
+        "id": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example",
+        "type": "KMS"
+       },
+       "artifactStores": []
+      }
+     },
+     {
+      "name": "app",
+      "pipelineType": "V1",
+      "stages": [
+       {
+        "name": "Build",
+        "actions": [
+         {
+          "name": "Compile",
+          "category": "Build",
+          "provider": "CodeBuild",
+          "owner": "AWS"
+         },
+         {
+          "name": "Approve",
+          "category": "Approval",
+          "provider": "Manual",
+          "owner": "AWS"
+         }
+        ]
+       },
+       {
+        "name": "Later",
+        "actions": [
+         {
+          "name": "S3",
+          "category": "Source",
+          "provider": "S3",
+          "owner": "AWS"
+         }
+        ]
+       },
+       {
+        "name": "Idle",
+        "actions": []
+       }
+      ],
+      "source_providers": [
+       "S3"
+      ],
+      "artifactStore": {
+       "type": "S3",
+       "location": "artifacts"
+      },
+      "artifactStores": null,
+      "encryption": {
+       "artifactStore": null,
+       "artifactStores": []
+      }
+     },
+     {
+      "name": "regions",
+      "pipelineType": null,
+      "stages": [
+       {
+        "name": "Source",
+        "actions": [
+         {
+          "name": "App",
+          "category": "Source",
+          "provider": "CodeStarSourceConnection",
+          "owner": "AWS"
+         },
+         {
+          "name": "Lib",
+          "category": "Source",
+          "provider": "GitHub",
+          "owner": "ThirdParty"
+         }
+        ]
+       }
+      ],
+      "source_providers": [
+       "CodeStarSourceConnection",
+       "GitHub"
+      ],
+      "artifactStore": null,
+      "artifactStores": {
+       "us-gov-west-1": {
+        "type": "S3",
+        "location": "west",
+        "encryptionKey": {
+         "id": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example",
+         "type": "KMS"
+        }
+       },
+       "us-gov-east-1": {
+        "type": "S3",
+        "location": "east"
+       }
+      },
+      "encryption": {
+       "artifactStore": null,
+       "artifactStores": [
+        {
+         "region": "us-gov-west-1",
+         "encryptionKey": {
+          "id": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example",
+          "type": "KMS"
+         }
+        },
+        {
+         "region": "us-gov-east-1",
+         "encryptionKey": null
+        }
+       ]
+      }
+     },
+     {
+      "name": "bare",
+      "pipelineType": null,
+      "stages": [],
+      "source_providers": [],
+      "artifactStore": null,
+      "artifactStores": null,
+      "encryption": {
+       "artifactStore": null,
+       "artifactStores": []
+      }
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "codepipeline",
+    "get_pipeline",
+    "us-gov-west-1",
+    {
+     "name": "app"
+    }
+   ],
+   [
+    "codepipeline",
+    "get_pipeline",
+    "us-gov-west-1",
+    {
+     "name": "bare"
+    }
+   ],
+   [
+    "codepipeline",
+    "get_pipeline",
+    "us-gov-west-1",
+    {
+     "name": "regions"
+    }
+   ],
+   [
+    "codepipeline",
+    "get_pipeline",
+    "us-gov-west-1",
+    {
+     "name": "web"
+    }
+   ],
+   [
+    "codepipeline",
+    "list_pipelines",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_denied": {
+  "exit": 1,
+  "files": {
+   "aws_codepipeline_config_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws codepipeline list-pipelines (list) failed"
+  },
+  "requests": [
+   [
+    "codepipeline",
+    "list_pipelines",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_codepipeline_config_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws codepipeline list-pipelines (list) failed"
+  },
+  "requests": [
+   [
+    "codepipeline",
+    "list_pipelines",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "one_pipeline_denied": {
+  "exit": 1,
+  "files": {
+   "aws_codepipeline_config_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "name": "app",
+      "pipelineType": null,
+      "stages": [
+       {
+        "name": "Source",
+        "actions": [
+         {
+          "name": "App",
+          "category": "Source",
+          "provider": "CodeStarSourceConnection",
+          "owner": "AWS"
+         },
+         {
+          "name": "Lib",
+          "category": "Source",
+          "provider": "GitHub",
+          "owner": "ThirdParty"
+         }
+        ]
+       }
+      ],
+      "source_providers": [
+       "CodeStarSourceConnection",
+       "GitHub"
+      ],
+      "artifactStore": null,
+      "artifactStores": null,
+      "encryption": {
+       "artifactStore": null,
+       "artifactStores": []
+      }
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws codepipeline get-pipeline (web) failed"
+  },
+  "requests": [
+   [
+    "codepipeline",
+    "get_pipeline",
+    "us-gov-west-1",
+    {
+     "name": "app"
+    }
+   ],
+   [
+    "codepipeline",
+    "get_pipeline",
+    "us-gov-west-1",
+    {
+     "name": "web"
+    }
+   ],
+   [
+    "codepipeline",
+    "list_pipelines",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "every_pipeline_denied": {
+  "exit": 1,
+  "files": {
+   "aws_codepipeline_config_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "4 AWS API failure(s); first: aws codepipeline get-pipeline (a) failed; aws codepipeline get-pipeline (b) failed; aws codepipeline get-pipeline (c) failed(+1 more)"
+  },
+  "requests": [
+   [
+    "codepipeline",
+    "get_pipeline",
+    "us-gov-west-1",
+    {
+     "name": "a"
+    }
+   ],
+   [
+    "codepipeline",
+    "get_pipeline",
+    "us-gov-west-1",
+    {
+     "name": "b"
+    }
+   ],
+   [
+    "codepipeline",
+    "get_pipeline",
+    "us-gov-west-1",
+    {
+     "name": "c"
+    }
+   ],
+   [
+    "codepipeline",
+    "get_pipeline",
+    "us-gov-west-1",
+    {
+     "name": "d"
+    }
+   ],
+   [
+    "codepipeline",
+    "list_pipelines",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

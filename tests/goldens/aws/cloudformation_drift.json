@@ -1,0 +1,469 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_cloudformation_drift_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "cloudformation",
+    "describe_stacks",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_stacks_key": {
+  "exit": 0,
+  "files": {
+   "aws_cloudformation_drift_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "cloudformation",
+    "describe_stacks",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_cloudformation_drift_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "StackName": "web",
+      "StackId": "arn:aws-us-gov:cloudformation:us-gov-west-1:111122223333:stack/web/1",
+      "StackStatus": "CREATE_COMPLETE",
+      "StackDriftStatus": "DRIFTED",
+      "LastDriftCheckTimestamp": "2026-11-30T08:15:30.123000+00:00",
+      "EnableTerminationProtection": true
+     },
+     {
+      "StackName": "app",
+      "StackId": "arn:aws-us-gov:cloudformation:us-gov-west-1:111122223333:stack/app/1",
+      "StackStatus": "CREATE_COMPLETE",
+      "StackDriftStatus": "NOT_CHECKED",
+      "LastDriftCheckTimestamp": null,
+      "EnableTerminationProtection": false
+     },
+     {
+      "StackName": "no-drift-info",
+      "StackId": "arn:aws-us-gov:cloudformation:us-gov-west-1:111122223333:stack/no-drift-info/1",
+      "StackStatus": "CREATE_COMPLETE",
+      "StackDriftStatus": null,
+      "LastDriftCheckTimestamp": null,
+      "EnableTerminationProtection": null
+     },
+     {
+      "StackName": "nested",
+      "StackId": "arn:aws-us-gov:cloudformation:us-gov-west-1:111122223333:stack/nested/1",
+      "StackStatus": "ROLLBACK_COMPLETE",
+      "StackDriftStatus": "IN_SYNC",
+      "LastDriftCheckTimestamp": "2026-11-29T00:00:00+00:00",
+      "EnableTerminationProtection": true
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "cloudformation",
+    "describe_stacks",
+    "us-gov-west-1",
+    {
+     "StackName": "app"
+    }
+   ],
+   [
+    "cloudformation",
+    "describe_stacks",
+    "us-gov-west-1",
+    {
+     "StackName": "nested"
+    }
+   ],
+   [
+    "cloudformation",
+    "describe_stacks",
+    "us-gov-west-1",
+    {
+     "StackName": "no-drift-info"
+    }
+   ],
+   [
+    "cloudformation",
+    "describe_stacks",
+    "us-gov-west-1",
+    {
+     "StackName": "web"
+    }
+   ],
+   [
+    "cloudformation",
+    "describe_stacks",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "detail_without_a_stack": {
+  "exit": 0,
+  "files": {
+   "aws_cloudformation_drift_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "StackName": "gone",
+      "StackId": "arn:aws-us-gov:cloudformation:us-gov-west-1:111122223333:stack/gone/1",
+      "StackStatus": "CREATE_COMPLETE",
+      "StackDriftStatus": "NOT_CHECKED",
+      "LastDriftCheckTimestamp": null,
+      "EnableTerminationProtection": null
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "cloudformation",
+    "describe_stacks",
+    "us-gov-west-1",
+    {
+     "StackName": "gone"
+    }
+   ],
+   [
+    "cloudformation",
+    "describe_stacks",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_denied": {
+  "exit": 1,
+  "files": {
+   "aws_cloudformation_drift_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws cloudformation describe-stacks (list) failed"
+  },
+  "requests": [
+   [
+    "cloudformation",
+    "describe_stacks",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_cloudformation_drift_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws cloudformation describe-stacks (list) failed"
+  },
+  "requests": [
+   [
+    "cloudformation",
+    "describe_stacks",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "details_denied": {
+  "exit": 1,
+  "files": {
+   "aws_cloudformation_drift_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "StackName": "a",
+      "StackId": "arn:aws-us-gov:cloudformation:us-gov-west-1:111122223333:stack/a/1",
+      "StackStatus": "CREATE_COMPLETE",
+      "StackDriftStatus": "NOT_CHECKED",
+      "LastDriftCheckTimestamp": null,
+      "EnableTerminationProtection": null
+     },
+     {
+      "StackName": "b",
+      "StackId": "arn:aws-us-gov:cloudformation:us-gov-west-1:111122223333:stack/b/1",
+      "StackStatus": "CREATE_COMPLETE",
+      "StackDriftStatus": "NOT_CHECKED",
+      "LastDriftCheckTimestamp": null,
+      "EnableTerminationProtection": true
+     },
+     {
+      "StackName": "c",
+      "StackId": "arn:aws-us-gov:cloudformation:us-gov-west-1:111122223333:stack/c/1",
+      "StackStatus": "CREATE_COMPLETE",
+      "StackDriftStatus": "NOT_CHECKED",
+      "LastDriftCheckTimestamp": null,
+      "EnableTerminationProtection": null
+     },
+     {
+      "StackName": "d",
+      "StackId": "arn:aws-us-gov:cloudformation:us-gov-west-1:111122223333:stack/d/1",
+      "StackStatus": "CREATE_COMPLETE",
+      "StackDriftStatus": "NOT_CHECKED",
+      "LastDriftCheckTimestamp": null,
+      "EnableTerminationProtection": null
+     },
+     {
+      "StackName": "e",
+      "StackId": "arn:aws-us-gov:cloudformation:us-gov-west-1:111122223333:stack/e/1",
+      "StackStatus": "CREATE_COMPLETE",
+      "StackDriftStatus": "NOT_CHECKED",
+      "LastDriftCheckTimestamp": null,
+      "EnableTerminationProtection": null
+     },
+     {
+      "StackName": "f",
+      "StackId": "arn:aws-us-gov:cloudformation:us-gov-west-1:111122223333:stack/f/1",
+      "StackStatus": "CREATE_COMPLETE",
+      "StackDriftStatus": "NOT_CHECKED",
+      "LastDriftCheckTimestamp": null,
+      "EnableTerminationProtection": false
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "4 AWS API failure(s); first: aws cloudformation describe-stacks (a detail) failed; aws cloudformation describe-stacks (c detail) failed; aws cloudformation describe-stacks (d detail) failed(+1 more)"
+  },
+  "requests": [
+   [
+    "cloudformation",
+    "describe_stacks",
+    "us-gov-west-1",
+    {
+     "StackName": "a"
+    }
+   ],
+   [
+    "cloudformation",
+    "describe_stacks",
+    "us-gov-west-1",
+    {
+     "StackName": "b"
+    }
+   ],
+   [
+    "cloudformation",
+    "describe_stacks",
+    "us-gov-west-1",
+    {
+     "StackName": "c"
+    }
+   ],
+   [
+    "cloudformation",
+    "describe_stacks",
+    "us-gov-west-1",
+    {
+     "StackName": "d"
+    }
+   ],
+   [
+    "cloudformation",
+    "describe_stacks",
+    "us-gov-west-1",
+    {
+     "StackName": "e"
+    }
+   ],
+   [
+    "cloudformation",
+    "describe_stacks",
+    "us-gov-west-1",
+    {
+     "StackName": "f"
+    }
+   ],
+   [
+    "cloudformation",
+    "describe_stacks",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_identity": {
+  "exit": 1,
+  "files": {
+   "aws_cloudformation_drift_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws sts get-caller-identity failed"
+  },
+  "requests": [
+   [
+    "cloudformation",
+    "describe_stacks",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_region": {
+  "exit": 1,
+  "files": {
+   "aws_cloudformation_drift_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: aws cloudformation describe-stacks (list) failed"
+  },
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "aws-global",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}
