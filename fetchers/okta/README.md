@@ -139,6 +139,7 @@ This tests only one read. The first run tests the others.
 **With commands**
 
 ```bash
+paramify manifest new okta     # skip this if you have the manifest
 paramify manifest add okta_phishing_resistant_mfa -f okta
 paramify manifest set-secret okta_phishing_resistant_mfa api_token OKTA_API_TOKEN -f okta
 paramify manifest set-secret okta_phishing_resistant_mfa org_url OKTA_ORG_URL -f okta

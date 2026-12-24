@@ -148,6 +148,7 @@ Each Splunk fetcher needs a target: the Splunk deployment that it reads. A targe
 **With commands**
 
 ```bash
+paramify manifest new splunk     # skip this if you have the manifest
 paramify manifest add splunk_index_retention -f splunk
 paramify manifest add-target splunk_index_retention name=prod \
   base_url=https://splunk.example.com:8089 --secret token=SPLUNK_TOKEN -f splunk

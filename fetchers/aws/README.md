@@ -118,6 +118,7 @@ A fetcher that lacks a permission fails with `AccessDenied` and gives the action
 **With commands**
 
 ```bash
+paramify manifest new aws     # skip this if you have the manifest
 paramify manifest add aws_guard_duty -f aws
 paramify manifest add-target aws_guard_duty profile=commercial region=us-east-1 -f aws
 paramify manifest add-target aws_guard_duty profile=govcloud region=us-gov-west-1 -f aws
