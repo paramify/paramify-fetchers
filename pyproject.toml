@@ -138,8 +138,7 @@ qualys = ["defusedxml"]
 tenable = ["defusedxml"]
 # servicenow_change_attachments reads attached Word files' XML; parsed with entities and external references refused.
 servicenow = ["defusedxml"]
-# The Python AWS fetchers call AWS through boto3; the bash ones still use the aws CLI. Also in `all`,
-# because every AWS fetcher is moving to boto3.
+# The AWS fetchers call AWS through boto3. Also in `all`, because every AWS fetcher needs it.
 # 1.43.37 is the first version that pages the same calls as the AWS CLI. An older one reads only the first
 # page of a transit gateway's routes, with no error.
 # The crt extra lets boto3 use a profile signed in with `aws login`. Without it, every call fails.
