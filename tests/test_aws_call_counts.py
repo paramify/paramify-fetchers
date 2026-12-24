@@ -104,6 +104,10 @@ def test_ebs_snapshot_status_makes_the_same_calls_at_any_snapshot_count(tmp_path
     assert list(snaps[0]) == ["SnapshotId", "VolumeId", "Encrypted", "StartTime", "Public"]
 
 
+# ---- security groups
+
+# ---- IAM
+
 def test_iam_mfa_status_tells_security_keys_from_virtual_devices(tmp_path):
     # Before 0.2.0 every ARN serial was "virtual", so a FIDO security key
     # (arn:...:u2f/...), the phishing-resistant factor, read as an app.
