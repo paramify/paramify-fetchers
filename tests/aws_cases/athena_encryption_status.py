@@ -1,0 +1,41 @@
+from tests.aws_parity import case, on
+
+LIST, GET = ("athena", "list_work_groups"), ("athena", "get_work_group")
+
+
+def names(*given: str) -> dict:
+    return {"WorkGroups": [{"Name": n, "State": "ENABLED"} for n in given]}
+
+
+def group(name: str, option: str = "", **extra) -> dict:
+    """get-work-group for one workgroup; `extra` is its Configuration."""
+    if option:
+        extra["ResultConfiguration"] = {"EncryptionConfiguration": {"EncryptionOption": option}}
+    return on(*GET, {"WorkGroup": {"Name": name, "State": "ENABLED", "Configuration": extra}}, when={"WorkGroup": name})
+
+
+CASES = {
+    "empty": case(on(*LIST, {"WorkGroups": []})),
+    "populated": case(
+        on(*LIST, names("primary", "sse-kms", "cse", "plain", "s3-only")),
+        group("primary", "SSE_S3", EnforceWorkGroupConfiguration=True),
+        group("sse-kms", "SSE_KMS", EnforceWorkGroupConfiguration=False), group("cse", "CSE_KMS"),
+        group("plain", EnforceWorkGroupConfiguration=True),
+        group("s3-only", ResultConfiguration={"OutputLocation": "s3://example/"})),
+    "missing_fields": case(
+        on(*LIST, {"WorkGroups": [{"Name": "bare"}, {"State": "ENABLED"}, {"Name": "off"}, {"Name": "other"}]}),
+        on(*GET, {"WorkGroup": {"Name": "bare"}}, when={"WorkGroup": "bare"}),
+        on(*GET, {"WorkGroup": {"Name": "off", "State": "DISABLED", "Configuration": {}}}, when={"WorkGroup": "off"}),
+        group("other", "NEW_OPTION")),
+    # A successful call that answers nothing leaves the workgroup out.
+    "empty_details": case(on(*LIST, names("a", "b")), on(*GET, {}, when={"WorkGroup": "a"}), group("b", "SSE_S3")),
+    # Kept from the bash: a lone workgroup of this name reads as an empty list.
+    "lone_group_named_none": case(on(*LIST, names("None"))),
+    "group_named_none": case(on(*LIST, names("None", "b")), group("None", "SSE_S3"), group("b")),
+    "list_denied": case(on(*LIST, error="AccessDenied")),
+    # Kept from the bash: botocore has no paginator for this list, so only its first page is read.
+    "only_the_first_page_is_read": case(on(*LIST, names("a"), names("b")), group("a", "SSE_S3")),
+    "one_group_denied": case(on(*LIST, names("a", "b", "c")), group("a", "SSE_S3"),
+                             on(*GET, error="AccessDenied", when={"WorkGroup": "b"}), group("c", "SSE_KMS")),
+    "no_identity": case(on("sts", "get_caller_identity", error="ExpiredToken"), on(*LIST, error="ExpiredToken")),
+}

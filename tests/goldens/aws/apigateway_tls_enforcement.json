@@ -1,0 +1,743 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_apigateway_tls_enforcement_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "rest_apis": [],
+     "custom_domain_names": []
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "apigateway",
+    "get_domain_names",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "apigateway",
+    "get_rest_apis",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "lists_absent": {
+  "exit": 0,
+  "files": {
+   "aws_apigateway_tls_enforcement_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "rest_apis": [],
+     "custom_domain_names": null
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "apigateway",
+    "get_domain_names",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "apigateway",
+    "get_rest_apis",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_apigateway_tls_enforcement_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "rest_apis": [
+      {
+       "id": "pub",
+       "name": "pub-api",
+       "endpoint_types": [
+        "REGIONAL"
+       ],
+       "public_endpoint": true,
+       "disable_execute_api_endpoint": true,
+       "stages": [
+        {
+         "name": "prod",
+         "client_certificate": true,
+         "waf_acl_arn": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/web/1",
+         "tracing_enabled": true,
+         "cache_enabled": true,
+         "logging_enabled": true,
+         "cache_data_encrypted": true
+        },
+        {
+         "name": "dev",
+         "client_certificate": false,
+         "waf_acl_arn": null,
+         "tracing_enabled": false,
+         "cache_enabled": false,
+         "logging_enabled": false,
+         "cache_data_encrypted": false
+        }
+       ]
+      },
+      {
+       "id": "priv",
+       "name": "priv-api",
+       "endpoint_types": [
+        "PRIVATE"
+       ],
+       "public_endpoint": false,
+       "disable_execute_api_endpoint": false,
+       "stages": [
+        {
+         "name": "only",
+         "client_certificate": false,
+         "waf_acl_arn": null,
+         "tracing_enabled": false,
+         "cache_enabled": false,
+         "logging_enabled": false,
+         "cache_data_encrypted": false
+        }
+       ]
+      },
+      {
+       "id": "both",
+       "name": "both-api",
+       "endpoint_types": [
+        "PRIVATE",
+        "REGIONAL"
+       ],
+       "public_endpoint": true,
+       "disable_execute_api_endpoint": false,
+       "stages": []
+      },
+      {
+       "id": "bare",
+       "name": null,
+       "endpoint_types": [],
+       "public_endpoint": true,
+       "disable_execute_api_endpoint": false,
+       "stages": [
+        {
+         "name": null,
+         "client_certificate": false,
+         "waf_acl_arn": null,
+         "tracing_enabled": false,
+         "cache_enabled": false,
+         "logging_enabled": false,
+         "cache_data_encrypted": false
+        }
+       ]
+      }
+     ],
+     "custom_domain_names": [
+      {
+       "domain_name": "api.example.com",
+       "security_policy": "TLS_1_2",
+       "endpoint_types": [
+        "REGIONAL"
+       ],
+       "domain_name_status": "AVAILABLE"
+      },
+      {
+       "domain_name": "old.example.com",
+       "security_policy": "TLS_1_0",
+       "endpoint_types": null,
+       "domain_name_status": null
+      },
+      {
+       "domain_name": null,
+       "security_policy": null,
+       "endpoint_types": null,
+       "domain_name_status": null
+      }
+     ]
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "apigateway",
+    "get_domain_names",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "apigateway",
+    "get_rest_apis",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "apigateway",
+    "get_stages",
+    "us-gov-west-1",
+    {
+     "restApiId": "bare"
+    }
+   ],
+   [
+    "apigateway",
+    "get_stages",
+    "us-gov-west-1",
+    {
+     "restApiId": "both"
+    }
+   ],
+   [
+    "apigateway",
+    "get_stages",
+    "us-gov-west-1",
+    {
+     "restApiId": "priv"
+    }
+   ],
+   [
+    "apigateway",
+    "get_stages",
+    "us-gov-west-1",
+    {
+     "restApiId": "pub"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "method_settings": {
+  "exit": 0,
+  "files": {
+   "aws_apigateway_tls_enforcement_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "rest_apis": [
+      {
+       "id": "a",
+       "name": "a-api",
+       "endpoint_types": [
+        "EDGE"
+       ],
+       "public_endpoint": true,
+       "disable_execute_api_endpoint": false,
+       "stages": [
+        {
+         "name": "s",
+         "client_certificate": false,
+         "waf_acl_arn": null,
+         "tracing_enabled": false,
+         "cache_enabled": false,
+         "logging_enabled": false,
+         "cache_data_encrypted": false
+        },
+        {
+         "name": "s",
+         "client_certificate": false,
+         "waf_acl_arn": null,
+         "tracing_enabled": false,
+         "cache_enabled": false,
+         "logging_enabled": false,
+         "cache_data_encrypted": false
+        },
+        {
+         "name": "s",
+         "client_certificate": false,
+         "waf_acl_arn": null,
+         "tracing_enabled": false,
+         "cache_enabled": false,
+         "logging_enabled": true,
+         "cache_data_encrypted": false
+        },
+        {
+         "name": "s",
+         "client_certificate": false,
+         "waf_acl_arn": null,
+         "tracing_enabled": false,
+         "cache_enabled": false,
+         "logging_enabled": true,
+         "cache_data_encrypted": false
+        },
+        {
+         "name": "s",
+         "client_certificate": false,
+         "waf_acl_arn": null,
+         "tracing_enabled": false,
+         "cache_enabled": false,
+         "logging_enabled": false,
+         "cache_data_encrypted": true
+        },
+        {
+         "name": "blank",
+         "client_certificate": true,
+         "waf_acl_arn": "",
+         "tracing_enabled": false,
+         "cache_enabled": false,
+         "logging_enabled": false,
+         "cache_data_encrypted": false
+        }
+       ]
+      }
+     ],
+     "custom_domain_names": []
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "apigateway",
+    "get_domain_names",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "apigateway",
+    "get_rest_apis",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "apigateway",
+    "get_stages",
+    "us-gov-west-1",
+    {
+     "restApiId": "a"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "stage_list_absent": {
+  "exit": 0,
+  "files": {
+   "aws_apigateway_tls_enforcement_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "rest_apis": [
+      {
+       "id": "b",
+       "name": "b-api",
+       "endpoint_types": [
+        "EDGE"
+       ],
+       "public_endpoint": true,
+       "disable_execute_api_endpoint": false,
+       "stages": [
+        {
+         "name": "prod",
+         "client_certificate": false,
+         "waf_acl_arn": null,
+         "tracing_enabled": false,
+         "cache_enabled": false,
+         "logging_enabled": false,
+         "cache_data_encrypted": false
+        }
+       ]
+      }
+     ],
+     "custom_domain_names": []
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "apigateway",
+    "get_domain_names",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "apigateway",
+    "get_rest_apis",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "apigateway",
+    "get_stages",
+    "us-gov-west-1",
+    {
+     "restApiId": "a"
+    }
+   ],
+   [
+    "apigateway",
+    "get_stages",
+    "us-gov-west-1",
+    {
+     "restApiId": "b"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "apis_denied": {
+  "exit": 1,
+  "files": {
+   "aws_apigateway_tls_enforcement_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "rest_apis": [],
+     "custom_domain_names": [
+      {
+       "domain_name": "d",
+       "security_policy": null,
+       "endpoint_types": null,
+       "domain_name_status": null
+      }
+     ]
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws apigateway get-rest-apis failed"
+  },
+  "requests": [
+   [
+    "apigateway",
+    "get_domain_names",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "apigateway",
+    "get_rest_apis",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "apis_second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_apigateway_tls_enforcement_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "rest_apis": [],
+     "custom_domain_names": []
+    }
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws apigateway get-rest-apis failed"
+  },
+  "requests": [
+   [
+    "apigateway",
+    "get_domain_names",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "apigateway",
+    "get_rest_apis",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "one_stage_list_denied": {
+  "exit": 1,
+  "files": {
+   "aws_apigateway_tls_enforcement_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "rest_apis": [
+      {
+       "id": "a",
+       "name": "a-api",
+       "endpoint_types": [
+        "EDGE"
+       ],
+       "public_endpoint": true,
+       "disable_execute_api_endpoint": false,
+       "stages": []
+      },
+      {
+       "id": "b",
+       "name": "b-api",
+       "endpoint_types": [
+        "PRIVATE"
+       ],
+       "public_endpoint": false,
+       "disable_execute_api_endpoint": false,
+       "stages": [
+        {
+         "name": "prod",
+         "client_certificate": false,
+         "waf_acl_arn": null,
+         "tracing_enabled": false,
+         "cache_enabled": false,
+         "logging_enabled": false,
+         "cache_data_encrypted": false
+        }
+       ]
+      }
+     ],
+     "custom_domain_names": []
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws apigateway get-stages failed for a"
+  },
+  "requests": [
+   [
+    "apigateway",
+    "get_domain_names",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "apigateway",
+    "get_rest_apis",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "apigateway",
+    "get_stages",
+    "us-gov-west-1",
+    {
+     "restApiId": "a"
+    }
+   ],
+   [
+    "apigateway",
+    "get_stages",
+    "us-gov-west-1",
+    {
+     "restApiId": "b"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "domains_denied": {
+  "exit": 1,
+  "files": {
+   "aws_apigateway_tls_enforcement_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "rest_apis": [
+      {
+       "id": "a",
+       "name": "a-api",
+       "endpoint_types": [
+        "EDGE"
+       ],
+       "public_endpoint": true,
+       "disable_execute_api_endpoint": false,
+       "stages": [
+        {
+         "name": "prod",
+         "client_certificate": false,
+         "waf_acl_arn": null,
+         "tracing_enabled": false,
+         "cache_enabled": false,
+         "logging_enabled": false,
+         "cache_data_encrypted": false
+        }
+       ]
+      }
+     ],
+     "custom_domain_names": []
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws apigateway get-domain-names failed"
+  },
+  "requests": [
+   [
+    "apigateway",
+    "get_domain_names",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "apigateway",
+    "get_rest_apis",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "apigateway",
+    "get_stages",
+    "us-gov-west-1",
+    {
+     "restApiId": "a"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "everything_fails": {
+  "exit": 1,
+  "files": {
+   "aws_apigateway_tls_enforcement_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown"
+    },
+    "results": {
+     "rest_apis": [],
+     "custom_domain_names": []
+    }
+   }
+  },
+  "failure": {
+   "code": "auth_failed",
+   "error": "3 AWS API failure(s); first: aws sts get-caller-identity failed; aws apigateway get-rest-apis failed; aws apigateway get-domain-names failed"
+  },
+  "requests": [
+   [
+    "apigateway",
+    "get_domain_names",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "apigateway",
+    "get_rest_apis",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

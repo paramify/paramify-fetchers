@@ -1,13 +1,13 @@
 name: aws_acm_certificate_status
-version: 0.2.0
+version: 0.2.1
 description: For each ACM certificate in the target region, reports validation status, expiry (NotAfter / days remaining), key algorithm, renewal eligibility, and the resources currently using the certificate.
 category: aws
 
 supports_targets: true
 
 runtime:
-  type: bash
-  entry: fetcher.sh
+  type: python
+  entry: fetcher.py
 
 output:
   type: json
@@ -33,4 +33,4 @@ ksis:
 evidence_set:
   reference_id: EVD-ACM-CERT
   name: ACM Certificate Status
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/acm_certificate_status/fetcher.sh. Commands executed: aws acm list-certificates, aws acm describe-certificate.'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/acm_certificate_status/fetcher.py. Commands executed: aws acm list-certificates, aws acm describe-certificate.'

@@ -1,13 +1,13 @@
 name: aws_apigateway_tls_enforcement
-version: 0.2.1
+version: 0.2.2
 description: Collects API Gateway REST API endpoint configuration, stage-level security settings (client certificate, WAF, logging, tracing, cache encryption), and custom domain name TLS minimum version (securityPolicy).
 category: aws
 
 supports_targets: true
 
 runtime:
-  type: bash
-  entry: fetcher.sh
+  type: python
+  entry: fetcher.py
 
 output:
   type: json
@@ -34,7 +34,7 @@ evidence_set:
   reference_id: EVD-APIGATEWAY-TLS
   name: API Gateway TLS Enforcement
   instructions: >-
-    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/apigateway_tls_enforcement/fetcher.sh. Collected via aws apigateway get-rest-apis (REST API endpoint configuration),
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/apigateway_tls_enforcement/fetcher.py. Collected via aws apigateway get-rest-apis (REST API endpoint configuration),
     aws apigateway get-stages (per-API stage security: client certificate, WAF,
     logging, tracing, cache data encryption), and aws apigateway get-domain-names
     (custom domain securityPolicy / TLS minimum version).
