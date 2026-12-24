@@ -1,0 +1,3255 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_network_firewall_rules_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "network-firewall",
+    "list_firewalls",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_network_firewall_rules_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "FirewallArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:firewall/one",
+      "FirewallName": "one",
+      "VpcId": "vpc-1",
+      "FirewallPolicyArn": "policy-one",
+      "DeleteProtection": true,
+      "SubnetMappings": [
+       {
+        "SubnetId": "subnet-1",
+        "IPAddressType": "DUALSTACK"
+       },
+       {
+        "SubnetId": "subnet-2",
+        "IPAddressType": "IPV4"
+       }
+      ],
+      "FirewallPolicy": {
+       "StatelessDefaultActions": [
+        "aws:forward_to_sfe"
+       ],
+       "StatelessFragmentDefaultActions": [
+        "aws:drop"
+       ],
+       "StatefulDefaultActions": [
+        "aws:drop_established"
+       ],
+       "StatefulEngineOptions": {
+        "RuleOrder": "STRICT_ORDER",
+        "StreamExceptionPolicy": "DROP"
+       },
+       "StatelessRuleGroups": [
+        "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateless-rulegroup/edge",
+        "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateless-rulegroup/bare",
+        "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateless-rulegroup/no-rules"
+       ],
+       "StatefulRuleGroups": [
+        "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/five-tuple",
+        "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/suricata",
+        "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/only-comments",
+        "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/empty-text",
+        "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/no-stateful-rules",
+        "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/ALLOWLIST",
+        "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/DENYLIST",
+        "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/REJECTLIST",
+        "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/ALERTLIST",
+        "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/FUTURELIST",
+        "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/bare-list",
+        "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/not-exposed"
+       ],
+       "RuleGroups": [
+        {
+         "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateless-rulegroup/edge",
+         "RuleGroupName": "edge",
+         "Type": "STATELESS",
+         "Capacity": 100,
+         "StatefulRuleCount": 0,
+         "StatelessRuleCount": 2,
+         "StatefulRuleSource": null,
+         "Managed": false,
+         "SourceRuleGroupArn": null,
+         "OverrideAction": null,
+         "RuleOrder": null,
+         "RulesCollected": "all",
+         "StatefulRuleActionCounts": null,
+         "StatelessRules": [
+          {
+           "Priority": 1,
+           "RuleDefinition": {
+            "MatchAttributes": {
+             "Protocols": [
+              6
+             ]
+            },
+            "Actions": [
+             "aws:pass",
+             "Count"
+            ]
+           }
+          },
+          {
+           "Priority": 2,
+           "RuleDefinition": {
+            "MatchAttributes": {
+             "Protocols": [
+              6
+             ]
+            },
+            "Actions": [
+             "aws:pass",
+             "Count"
+            ]
+           }
+          }
+         ],
+         "StatelessCustomActions": [
+          {
+           "ActionName": "Count",
+           "ActionDefinition": {
+            "PublishMetricAction": {
+             "Dimensions": [
+              {
+               "Value": "x"
+              }
+             ]
+            }
+           }
+          }
+         ],
+         "StatefulRules": null,
+         "DomainList": null,
+         "SuricataRules": null,
+         "SuricataRulesOmitted": null,
+         "RuleVariables": null,
+         "ReferenceSets": null
+        },
+        {
+         "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateless-rulegroup/bare",
+         "RuleGroupName": "bare",
+         "Type": "STATELESS",
+         "Capacity": 100,
+         "StatefulRuleCount": 0,
+         "StatelessRuleCount": 0,
+         "StatefulRuleSource": null,
+         "Managed": false,
+         "SourceRuleGroupArn": null,
+         "OverrideAction": null,
+         "RuleOrder": null,
+         "RulesCollected": "all",
+         "StatefulRuleActionCounts": null,
+         "StatelessRules": [],
+         "StatelessCustomActions": null,
+         "StatefulRules": null,
+         "DomainList": null,
+         "SuricataRules": null,
+         "SuricataRulesOmitted": null,
+         "RuleVariables": null,
+         "ReferenceSets": null
+        },
+        {
+         "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateless-rulegroup/no-rules",
+         "RuleGroupName": "no-rules",
+         "Type": "STATELESS",
+         "Capacity": 100,
+         "StatefulRuleCount": 0,
+         "StatelessRuleCount": 0,
+         "StatefulRuleSource": null,
+         "Managed": false,
+         "SourceRuleGroupArn": null,
+         "OverrideAction": null,
+         "RuleOrder": null,
+         "RulesCollected": "all",
+         "StatefulRuleActionCounts": null,
+         "StatelessRules": null,
+         "StatelessCustomActions": null,
+         "StatefulRules": null,
+         "DomainList": null,
+         "SuricataRules": null,
+         "SuricataRulesOmitted": null,
+         "RuleVariables": null,
+         "ReferenceSets": null
+        },
+        {
+         "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/five-tuple",
+         "RuleGroupName": "five-tuple",
+         "Type": "STATEFUL",
+         "Capacity": 100,
+         "StatefulRuleCount": 7,
+         "StatelessRuleCount": 0,
+         "StatefulRuleSource": "StatefulRules",
+         "Managed": false,
+         "SourceRuleGroupArn": null,
+         "OverrideAction": "DROP_TO_ALERT",
+         "RuleOrder": null,
+         "RulesCollected": "all",
+         "StatefulRuleActionCounts": {
+          "PASS": 1,
+          "DROP": 2,
+          "REJECT": 1,
+          "ALERT": 1,
+          "OTHER": 2
+         },
+         "StatelessRules": null,
+         "StatelessCustomActions": null,
+         "StatefulRules": [
+          {
+           "Action": "PASS",
+           "Header": {
+            "Protocol": "TCP",
+            "Source": "ANY",
+            "SourcePort": "ANY",
+            "Direction": "FORWARD",
+            "Destination": "10.0.1.0/24",
+            "DestinationPort": "443"
+           },
+           "RuleOptions": [
+            {
+             "Keyword": "sid",
+             "Settings": [
+              "1"
+             ]
+            }
+           ]
+          },
+          {
+           "Action": "DROP",
+           "Header": {
+            "Protocol": "TCP",
+            "Source": "ANY",
+            "SourcePort": "ANY",
+            "Direction": "FORWARD",
+            "Destination": "10.0.1.0/24",
+            "DestinationPort": "443"
+           },
+           "RuleOptions": [
+            {
+             "Keyword": "sid",
+             "Settings": [
+              "1"
+             ]
+            }
+           ]
+          },
+          {
+           "Action": "DROP",
+           "Header": {
+            "Protocol": "TCP",
+            "Source": "ANY",
+            "SourcePort": "ANY",
+            "Direction": "FORWARD",
+            "Destination": "10.0.1.0/24",
+            "DestinationPort": "443"
+           },
+           "RuleOptions": [
+            {
+             "Keyword": "sid",
+             "Settings": [
+              "1"
+             ]
+            }
+           ]
+          },
+          {
+           "Action": "ALERT",
+           "Header": {
+            "Protocol": "TCP",
+            "Source": "ANY",
+            "SourcePort": "ANY",
+            "Direction": "FORWARD",
+            "Destination": "10.0.1.0/24",
+            "DestinationPort": "443"
+           },
+           "RuleOptions": [
+            {
+             "Keyword": "sid",
+             "Settings": [
+              "1"
+             ]
+            }
+           ]
+          },
+          {
+           "Action": "REJECT",
+           "Header": {
+            "Protocol": "TCP",
+            "Source": "ANY",
+            "SourcePort": "ANY",
+            "Direction": "FORWARD",
+            "Destination": "10.0.1.0/24",
+            "DestinationPort": "443"
+           },
+           "RuleOptions": [
+            {
+             "Keyword": "sid",
+             "Settings": [
+              "1"
+             ]
+            }
+           ]
+          },
+          {
+           "Action": "unknown",
+           "Header": {
+            "Protocol": "TCP",
+            "Source": "ANY",
+            "SourcePort": "ANY",
+            "Direction": "FORWARD",
+            "Destination": "10.0.1.0/24",
+            "DestinationPort": "443"
+           },
+           "RuleOptions": [
+            {
+             "Keyword": "sid",
+             "Settings": [
+              "1"
+             ]
+            }
+           ]
+          },
+          {
+           "Header": {
+            "Protocol": "TCP",
+            "Source": "ANY",
+            "SourcePort": "ANY",
+            "Direction": "FORWARD",
+            "Destination": "10.0.1.0/24",
+            "DestinationPort": "443"
+           },
+           "RuleOptions": []
+          }
+         ],
+         "DomainList": null,
+         "SuricataRules": null,
+         "SuricataRulesOmitted": null,
+         "RuleVariables": null,
+         "ReferenceSets": null
+        },
+        {
+         "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/suricata",
+         "RuleGroupName": "suricata",
+         "Type": "STATEFUL",
+         "Capacity": 100,
+         "StatefulRuleCount": 5,
+         "StatelessRuleCount": 0,
+         "StatefulRuleSource": "RulesString",
+         "Managed": false,
+         "SourceRuleGroupArn": null,
+         "OverrideAction": null,
+         "RuleOrder": null,
+         "RulesCollected": "all",
+         "StatefulRuleActionCounts": {
+          "PASS": 1,
+          "DROP": 1,
+          "REJECT": 1,
+          "ALERT": 1,
+          "OTHER": 1
+         },
+         "StatelessRules": null,
+         "StatelessCustomActions": null,
+         "StatefulRules": null,
+         "DomainList": null,
+         "SuricataRules": [
+          "drop tcp any any -> any 22 (msg:\"é\"; sid:1;)",
+          "pass tls any any -> any 443 (sid:2;      rev:1;)",
+          "reject\thttp any any -> any any (sid:4;)",
+          "Alert ip any any",
+          "rejectsrc ip any any"
+         ],
+         "SuricataRulesOmitted": {
+          "PASS": 0,
+          "DROP": 0,
+          "REJECT": 0,
+          "ALERT": 0,
+          "OTHER": 0
+         },
+         "RuleVariables": null,
+         "ReferenceSets": null
+        },
+        {
+         "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/only-comments",
+         "RuleGroupName": "only-comments",
+         "Type": "STATEFUL",
+         "Capacity": 100,
+         "StatefulRuleCount": 0,
+         "StatelessRuleCount": 0,
+         "StatefulRuleSource": "RulesString",
+         "Managed": false,
+         "SourceRuleGroupArn": null,
+         "OverrideAction": "DROP_TO_ALERT",
+         "RuleOrder": null,
+         "RulesCollected": "all",
+         "StatefulRuleActionCounts": {
+          "PASS": 0,
+          "DROP": 0,
+          "REJECT": 0,
+          "ALERT": 0,
+          "OTHER": 0
+         },
+         "StatelessRules": null,
+         "StatelessCustomActions": null,
+         "StatefulRules": null,
+         "DomainList": null,
+         "SuricataRules": [],
+         "SuricataRulesOmitted": {
+          "PASS": 0,
+          "DROP": 0,
+          "REJECT": 0,
+          "ALERT": 0,
+          "OTHER": 0
+         },
+         "RuleVariables": null,
+         "ReferenceSets": null
+        },
+        {
+         "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/empty-text",
+         "RuleGroupName": "empty-text",
+         "Type": "STATEFUL",
+         "Capacity": 100,
+         "StatefulRuleCount": 0,
+         "StatelessRuleCount": 0,
+         "StatefulRuleSource": "RulesString",
+         "Managed": false,
+         "SourceRuleGroupArn": null,
+         "OverrideAction": null,
+         "RuleOrder": null,
+         "RulesCollected": "all",
+         "StatefulRuleActionCounts": {
+          "PASS": 0,
+          "DROP": 0,
+          "REJECT": 0,
+          "ALERT": 0,
+          "OTHER": 0
+         },
+         "StatelessRules": null,
+         "StatelessCustomActions": null,
+         "StatefulRules": null,
+         "DomainList": null,
+         "SuricataRules": [],
+         "SuricataRulesOmitted": {
+          "PASS": 0,
+          "DROP": 0,
+          "REJECT": 0,
+          "ALERT": 0,
+          "OTHER": 0
+         },
+         "RuleVariables": null,
+         "ReferenceSets": null
+        },
+        {
+         "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/no-stateful-rules",
+         "RuleGroupName": "no-stateful-rules",
+         "Type": "STATEFUL",
+         "Capacity": 100,
+         "StatefulRuleCount": 0,
+         "StatelessRuleCount": 0,
+         "StatefulRuleSource": "StatefulRules",
+         "Managed": false,
+         "SourceRuleGroupArn": null,
+         "OverrideAction": "DROP_TO_ALERT",
+         "RuleOrder": null,
+         "RulesCollected": "all",
+         "StatefulRuleActionCounts": {
+          "PASS": 0,
+          "DROP": 0,
+          "REJECT": 0,
+          "ALERT": 0,
+          "OTHER": 0
+         },
+         "StatelessRules": null,
+         "StatelessCustomActions": null,
+         "StatefulRules": [],
+         "DomainList": null,
+         "SuricataRules": null,
+         "SuricataRulesOmitted": null,
+         "RuleVariables": null,
+         "ReferenceSets": null
+        },
+        {
+         "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/ALLOWLIST",
+         "RuleGroupName": "ALLOWLIST",
+         "Type": "STATEFUL",
+         "Capacity": 100,
+         "StatefulRuleCount": 2,
+         "StatelessRuleCount": 0,
+         "StatefulRuleSource": "RulesSourceList",
+         "Managed": false,
+         "SourceRuleGroupArn": null,
+         "OverrideAction": null,
+         "RuleOrder": null,
+         "RulesCollected": "all",
+         "StatefulRuleActionCounts": {
+          "PASS": 2,
+          "DROP": 0,
+          "REJECT": 0,
+          "ALERT": 0,
+          "OTHER": 0
+         },
+         "StatelessRules": null,
+         "StatelessCustomActions": null,
+         "StatefulRules": null,
+         "DomainList": {
+          "Targets": [
+           "a.example",
+           "b.example"
+          ],
+          "TargetTypes": [
+           "TLS_SNI"
+          ],
+          "GeneratedRulesType": "ALLOWLIST"
+         },
+         "SuricataRules": null,
+         "SuricataRulesOmitted": null,
+         "RuleVariables": null,
+         "ReferenceSets": null
+        },
+        {
+         "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/DENYLIST",
+         "RuleGroupName": "DENYLIST",
+         "Type": "STATEFUL",
+         "Capacity": 100,
+         "StatefulRuleCount": 2,
+         "StatelessRuleCount": 0,
+         "StatefulRuleSource": "RulesSourceList",
+         "Managed": false,
+         "SourceRuleGroupArn": null,
+         "OverrideAction": "DROP_TO_ALERT",
+         "RuleOrder": null,
+         "RulesCollected": "all",
+         "StatefulRuleActionCounts": {
+          "PASS": 0,
+          "DROP": 2,
+          "REJECT": 0,
+          "ALERT": 0,
+          "OTHER": 0
+         },
+         "StatelessRules": null,
+         "StatelessCustomActions": null,
+         "StatefulRules": null,
+         "DomainList": {
+          "Targets": [
+           "a.example",
+           "b.example"
+          ],
+          "TargetTypes": [
+           "TLS_SNI"
+          ],
+          "GeneratedRulesType": "DENYLIST"
+         },
+         "SuricataRules": null,
+         "SuricataRulesOmitted": null,
+         "RuleVariables": null,
+         "ReferenceSets": null
+        },
+        {
+         "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/REJECTLIST",
+         "RuleGroupName": "REJECTLIST",
+         "Type": "STATEFUL",
+         "Capacity": 100,
+         "StatefulRuleCount": 2,
+         "StatelessRuleCount": 0,
+         "StatefulRuleSource": "RulesSourceList",
+         "Managed": false,
+         "SourceRuleGroupArn": null,
+         "OverrideAction": null,
+         "RuleOrder": null,
+         "RulesCollected": "all",
+         "StatefulRuleActionCounts": {
+          "PASS": 0,
+          "DROP": 0,
+          "REJECT": 2,
+          "ALERT": 0,
+          "OTHER": 0
+         },
+         "StatelessRules": null,
+         "StatelessCustomActions": null,
+         "StatefulRules": null,
+         "DomainList": {
+          "Targets": [
+           "a.example",
+           "b.example"
+          ],
+          "TargetTypes": [
+           "TLS_SNI"
+          ],
+          "GeneratedRulesType": "REJECTLIST"
+         },
+         "SuricataRules": null,
+         "SuricataRulesOmitted": null,
+         "RuleVariables": null,
+         "ReferenceSets": null
+        },
+        {
+         "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/ALERTLIST",
+         "RuleGroupName": "ALERTLIST",
+         "Type": "STATEFUL",
+         "Capacity": 100,
+         "StatefulRuleCount": 2,
+         "StatelessRuleCount": 0,
+         "StatefulRuleSource": "RulesSourceList",
+         "Managed": false,
+         "SourceRuleGroupArn": null,
+         "OverrideAction": "DROP_TO_ALERT",
+         "RuleOrder": null,
+         "RulesCollected": "all",
+         "StatefulRuleActionCounts": {
+          "PASS": 0,
+          "DROP": 0,
+          "REJECT": 0,
+          "ALERT": 2,
+          "OTHER": 0
+         },
+         "StatelessRules": null,
+         "StatelessCustomActions": null,
+         "StatefulRules": null,
+         "DomainList": {
+          "Targets": [
+           "a.example",
+           "b.example"
+          ],
+          "TargetTypes": [
+           "TLS_SNI"
+          ],
+          "GeneratedRulesType": "ALERTLIST"
+         },
+         "SuricataRules": null,
+         "SuricataRulesOmitted": null,
+         "RuleVariables": null,
+         "ReferenceSets": null
+        },
+        {
+         "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/FUTURELIST",
+         "RuleGroupName": "FUTURELIST",
+         "Type": "STATEFUL",
+         "Capacity": 100,
+         "StatefulRuleCount": 2,
+         "StatelessRuleCount": 0,
+         "StatefulRuleSource": "RulesSourceList",
+         "Managed": false,
+         "SourceRuleGroupArn": null,
+         "OverrideAction": null,
+         "RuleOrder": null,
+         "RulesCollected": "all",
+         "StatefulRuleActionCounts": {
+          "PASS": 0,
+          "DROP": 0,
+          "REJECT": 0,
+          "ALERT": 0,
+          "OTHER": 2
+         },
+         "StatelessRules": null,
+         "StatelessCustomActions": null,
+         "StatefulRules": null,
+         "DomainList": {
+          "Targets": [
+           "a.example",
+           "b.example"
+          ],
+          "TargetTypes": [
+           "TLS_SNI"
+          ],
+          "GeneratedRulesType": "FUTURELIST"
+         },
+         "SuricataRules": null,
+         "SuricataRulesOmitted": null,
+         "RuleVariables": null,
+         "ReferenceSets": null
+        },
+        {
+         "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/bare-list",
+         "RuleGroupName": "bare-list",
+         "Type": "STATEFUL",
+         "Capacity": 100,
+         "StatefulRuleCount": 0,
+         "StatelessRuleCount": 0,
+         "StatefulRuleSource": "RulesSourceList",
+         "Managed": false,
+         "SourceRuleGroupArn": null,
+         "OverrideAction": "DROP_TO_ALERT",
+         "RuleOrder": null,
+         "RulesCollected": "all",
+         "StatefulRuleActionCounts": {
+          "PASS": 0,
+          "DROP": 0,
+          "REJECT": 0,
+          "ALERT": 0,
+          "OTHER": 0
+         },
+         "StatelessRules": null,
+         "StatelessCustomActions": null,
+         "StatefulRules": null,
+         "DomainList": {},
+         "SuricataRules": null,
+         "SuricataRulesOmitted": null,
+         "RuleVariables": null,
+         "ReferenceSets": null
+        },
+        {
+         "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/not-exposed",
+         "RuleGroupName": "not-exposed",
+         "Type": "STATEFUL",
+         "Capacity": 100,
+         "StatefulRuleCount": null,
+         "StatelessRuleCount": null,
+         "StatefulRuleSource": null,
+         "Managed": false,
+         "SourceRuleGroupArn": null,
+         "OverrideAction": null,
+         "RuleOrder": null,
+         "RulesCollected": "not-exposed",
+         "StatefulRuleActionCounts": null,
+         "StatelessRules": null,
+         "StatelessCustomActions": null,
+         "StatefulRules": null,
+         "DomainList": null,
+         "SuricataRules": null,
+         "SuricataRulesOmitted": null,
+         "RuleVariables": null,
+         "ReferenceSets": null
+        }
+       ],
+       "StatelessRuleGroupReferences": [
+        {
+         "ResourceArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateless-rulegroup/edge",
+         "Priority": 0,
+         "RuleGroupRead": true
+        },
+        {
+         "ResourceArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateless-rulegroup/bare",
+         "Priority": 1,
+         "RuleGroupRead": true
+        },
+        {
+         "ResourceArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateless-rulegroup/no-rules",
+         "Priority": 2,
+         "RuleGroupRead": true
+        }
+       ],
+       "StatefulRuleGroupReferences": [
+        {
+         "ResourceArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/five-tuple",
+         "Priority": 3,
+         "OverrideAction": "DROP_TO_ALERT",
+         "RuleGroupRead": true
+        },
+        {
+         "ResourceArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/suricata",
+         "Priority": null,
+         "OverrideAction": null,
+         "RuleGroupRead": true
+        },
+        {
+         "ResourceArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/only-comments",
+         "Priority": 5,
+         "OverrideAction": "DROP_TO_ALERT",
+         "RuleGroupRead": true
+        },
+        {
+         "ResourceArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/empty-text",
+         "Priority": null,
+         "OverrideAction": null,
+         "RuleGroupRead": true
+        },
+        {
+         "ResourceArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/no-stateful-rules",
+         "Priority": 7,
+         "OverrideAction": "DROP_TO_ALERT",
+         "RuleGroupRead": true
+        },
+        {
+         "ResourceArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/ALLOWLIST",
+         "Priority": null,
+         "OverrideAction": null,
+         "RuleGroupRead": true
+        },
+        {
+         "ResourceArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/DENYLIST",
+         "Priority": 9,
+         "OverrideAction": "DROP_TO_ALERT",
+         "RuleGroupRead": true
+        },
+        {
+         "ResourceArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/REJECTLIST",
+         "Priority": null,
+         "OverrideAction": null,
+         "RuleGroupRead": true
+        },
+        {
+         "ResourceArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/ALERTLIST",
+         "Priority": 11,
+         "OverrideAction": "DROP_TO_ALERT",
+         "RuleGroupRead": true
+        },
+        {
+         "ResourceArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/FUTURELIST",
+         "Priority": null,
+         "OverrideAction": null,
+         "RuleGroupRead": true
+        },
+        {
+         "ResourceArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/bare-list",
+         "Priority": 13,
+         "OverrideAction": "DROP_TO_ALERT",
+         "RuleGroupRead": true
+        },
+        {
+         "ResourceArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/not-exposed",
+         "Priority": null,
+         "OverrideAction": null,
+         "RuleGroupRead": true
+        }
+       ],
+       "StatelessCustomActions": [
+        {
+         "ActionName": "Count",
+         "ActionDefinition": {
+          "PublishMetricAction": {
+           "Dimensions": [
+            {
+             "Value": "x"
+            }
+           ]
+          }
+         }
+        }
+       ],
+       "PolicyVariables": {
+        "RuleVariables": {
+         "HOME_NET": {
+          "Definition": [
+           "10.0.0.0/8"
+          ]
+         }
+        }
+       }
+      },
+      "FirewallEndpoints": [
+       {
+        "AvailabilityZone": "us-gov-west-1b",
+        "EndpointId": "vpce-2",
+        "SubnetId": "subnet-2",
+        "Status": "READY"
+       },
+       {
+        "AvailabilityZone": "us-gov-west-1a",
+        "EndpointId": null,
+        "SubnetId": "subnet-1",
+        "Status": "CREATING"
+       }
+      ],
+      "FirewallEndpointsReason": null,
+      "TransitGatewayId": null,
+      "TransitGatewayAttachment": null
+     },
+     {
+      "FirewallArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:firewall/two",
+      "FirewallName": "two",
+      "VpcId": "vpc-1",
+      "FirewallPolicyArn": "policy-two",
+      "DeleteProtection": false,
+      "SubnetMappings": [],
+      "FirewallPolicy": {
+       "StatelessDefaultActions": [
+        "aws:forward_to_sfe"
+       ],
+       "StatelessFragmentDefaultActions": [
+        "aws:drop"
+       ],
+       "StatefulDefaultActions": [],
+       "StatefulEngineOptions": {},
+       "StatelessRuleGroups": [],
+       "StatefulRuleGroups": [],
+       "StatelessRuleGroupReferences": [],
+       "StatefulRuleGroupReferences": [],
+       "StatelessCustomActions": null,
+       "PolicyVariables": null
+      },
+      "FirewallEndpoints": [],
+      "FirewallEndpointsReason": null,
+      "TransitGatewayId": null,
+      "TransitGatewayAttachment": null
+     },
+     {
+      "FirewallArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:firewall/three",
+      "FirewallName": "three",
+      "VpcId": "vpc-1",
+      "FirewallPolicyArn": null,
+      "DeleteProtection": false,
+      "SubnetMappings": [],
+      "FirewallPolicy": {},
+      "FirewallEndpoints": null,
+      "FirewallEndpointsReason": "no-firewall-status",
+      "TransitGatewayId": null,
+      "TransitGatewayAttachment": null
+     },
+     {
+      "FirewallArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:firewall/one",
+      "FirewallName": "one",
+      "VpcId": "vpc-1",
+      "FirewallPolicyArn": "policy-one",
+      "DeleteProtection": true,
+      "SubnetMappings": [
+       {
+        "SubnetId": "subnet-1",
+        "IPAddressType": "DUALSTACK"
+       },
+       {
+        "SubnetId": "subnet-2",
+        "IPAddressType": "IPV4"
+       }
+      ],
+      "FirewallPolicy": {
+       "StatelessDefaultActions": [
+        "aws:forward_to_sfe"
+       ],
+       "StatelessFragmentDefaultActions": [
+        "aws:drop"
+       ],
+       "StatefulDefaultActions": [
+        "aws:drop_established"
+       ],
+       "StatefulEngineOptions": {
+        "RuleOrder": "STRICT_ORDER",
+        "StreamExceptionPolicy": "DROP"
+       },
+       "StatelessRuleGroups": [
+        "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateless-rulegroup/edge",
+        "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateless-rulegroup/bare",
+        "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateless-rulegroup/no-rules"
+       ],
+       "StatefulRuleGroups": [
+        "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/five-tuple",
+        "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/suricata",
+        "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/only-comments",
+        "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/empty-text",
+        "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/no-stateful-rules",
+        "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/ALLOWLIST",
+        "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/DENYLIST",
+        "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/REJECTLIST",
+        "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/ALERTLIST",
+        "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/FUTURELIST",
+        "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/bare-list",
+        "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/not-exposed"
+       ],
+       "RuleGroups": [
+        {
+         "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateless-rulegroup/edge",
+         "RuleGroupName": "edge",
+         "Type": "STATELESS",
+         "Capacity": 100,
+         "StatefulRuleCount": 0,
+         "StatelessRuleCount": 2,
+         "StatefulRuleSource": null,
+         "Managed": false,
+         "SourceRuleGroupArn": null,
+         "OverrideAction": null,
+         "RuleOrder": null,
+         "RulesCollected": "all",
+         "StatefulRuleActionCounts": null,
+         "StatelessRules": [
+          {
+           "Priority": 1,
+           "RuleDefinition": {
+            "MatchAttributes": {
+             "Protocols": [
+              6
+             ]
+            },
+            "Actions": [
+             "aws:pass",
+             "Count"
+            ]
+           }
+          },
+          {
+           "Priority": 2,
+           "RuleDefinition": {
+            "MatchAttributes": {
+             "Protocols": [
+              6
+             ]
+            },
+            "Actions": [
+             "aws:pass",
+             "Count"
+            ]
+           }
+          }
+         ],
+         "StatelessCustomActions": [
+          {
+           "ActionName": "Count",
+           "ActionDefinition": {
+            "PublishMetricAction": {
+             "Dimensions": [
+              {
+               "Value": "x"
+              }
+             ]
+            }
+           }
+          }
+         ],
+         "StatefulRules": null,
+         "DomainList": null,
+         "SuricataRules": null,
+         "SuricataRulesOmitted": null,
+         "RuleVariables": null,
+         "ReferenceSets": null
+        },
+        {
+         "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateless-rulegroup/bare",
+         "RuleGroupName": "bare",
+         "Type": "STATELESS",
+         "Capacity": 100,
+         "StatefulRuleCount": 0,
+         "StatelessRuleCount": 0,
+         "StatefulRuleSource": null,
+         "Managed": false,
+         "SourceRuleGroupArn": null,
+         "OverrideAction": null,
+         "RuleOrder": null,
+         "RulesCollected": "all",
+         "StatefulRuleActionCounts": null,
+         "StatelessRules": [],
+         "StatelessCustomActions": null,
+         "StatefulRules": null,
+         "DomainList": null,
+         "SuricataRules": null,
+         "SuricataRulesOmitted": null,
+         "RuleVariables": null,
+         "ReferenceSets": null
+        },
+        {
+         "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateless-rulegroup/no-rules",
+         "RuleGroupName": "no-rules",
+         "Type": "STATELESS",
+         "Capacity": 100,
+         "StatefulRuleCount": 0,
+         "StatelessRuleCount": 0,
+         "StatefulRuleSource": null,
+         "Managed": false,
+         "SourceRuleGroupArn": null,
+         "OverrideAction": null,
+         "RuleOrder": null,
+         "RulesCollected": "all",
+         "StatefulRuleActionCounts": null,
+         "StatelessRules": null,
+         "StatelessCustomActions": null,
+         "StatefulRules": null,
+         "DomainList": null,
+         "SuricataRules": null,
+         "SuricataRulesOmitted": null,
+         "RuleVariables": null,
+         "ReferenceSets": null
+        },
+        {
+         "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/five-tuple",
+         "RuleGroupName": "five-tuple",
+         "Type": "STATEFUL",
+         "Capacity": 100,
+         "StatefulRuleCount": 7,
+         "StatelessRuleCount": 0,
+         "StatefulRuleSource": "StatefulRules",
+         "Managed": false,
+         "SourceRuleGroupArn": null,
+         "OverrideAction": "DROP_TO_ALERT",
+         "RuleOrder": null,
+         "RulesCollected": "all",
+         "StatefulRuleActionCounts": {
+          "PASS": 1,
+          "DROP": 2,
+          "REJECT": 1,
+          "ALERT": 1,
+          "OTHER": 2
+         },
+         "StatelessRules": null,
+         "StatelessCustomActions": null,
+         "StatefulRules": [
+          {
+           "Action": "PASS",
+           "Header": {
+            "Protocol": "TCP",
+            "Source": "ANY",
+            "SourcePort": "ANY",
+            "Direction": "FORWARD",
+            "Destination": "10.0.1.0/24",
+            "DestinationPort": "443"
+           },
+           "RuleOptions": [
+            {
+             "Keyword": "sid",
+             "Settings": [
+              "1"
+             ]
+            }
+           ]
+          },
+          {
+           "Action": "DROP",
+           "Header": {
+            "Protocol": "TCP",
+            "Source": "ANY",
+            "SourcePort": "ANY",
+            "Direction": "FORWARD",
+            "Destination": "10.0.1.0/24",
+            "DestinationPort": "443"
+           },
+           "RuleOptions": [
+            {
+             "Keyword": "sid",
+             "Settings": [
+              "1"
+             ]
+            }
+           ]
+          },
+          {
+           "Action": "DROP",
+           "Header": {
+            "Protocol": "TCP",
+            "Source": "ANY",
+            "SourcePort": "ANY",
+            "Direction": "FORWARD",
+            "Destination": "10.0.1.0/24",
+            "DestinationPort": "443"
+           },
+           "RuleOptions": [
+            {
+             "Keyword": "sid",
+             "Settings": [
+              "1"
+             ]
+            }
+           ]
+          },
+          {
+           "Action": "ALERT",
+           "Header": {
+            "Protocol": "TCP",
+            "Source": "ANY",
+            "SourcePort": "ANY",
+            "Direction": "FORWARD",
+            "Destination": "10.0.1.0/24",
+            "DestinationPort": "443"
+           },
+           "RuleOptions": [
+            {
+             "Keyword": "sid",
+             "Settings": [
+              "1"
+             ]
+            }
+           ]
+          },
+          {
+           "Action": "REJECT",
+           "Header": {
+            "Protocol": "TCP",
+            "Source": "ANY",
+            "SourcePort": "ANY",
+            "Direction": "FORWARD",
+            "Destination": "10.0.1.0/24",
+            "DestinationPort": "443"
+           },
+           "RuleOptions": [
+            {
+             "Keyword": "sid",
+             "Settings": [
+              "1"
+             ]
+            }
+           ]
+          },
+          {
+           "Action": "unknown",
+           "Header": {
+            "Protocol": "TCP",
+            "Source": "ANY",
+            "SourcePort": "ANY",
+            "Direction": "FORWARD",
+            "Destination": "10.0.1.0/24",
+            "DestinationPort": "443"
+           },
+           "RuleOptions": [
+            {
+             "Keyword": "sid",
+             "Settings": [
+              "1"
+             ]
+            }
+           ]
+          },
+          {
+           "Header": {
+            "Protocol": "TCP",
+            "Source": "ANY",
+            "SourcePort": "ANY",
+            "Direction": "FORWARD",
+            "Destination": "10.0.1.0/24",
+            "DestinationPort": "443"
+           },
+           "RuleOptions": []
+          }
+         ],
+         "DomainList": null,
+         "SuricataRules": null,
+         "SuricataRulesOmitted": null,
+         "RuleVariables": null,
+         "ReferenceSets": null
+        },
+        {
+         "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/suricata",
+         "RuleGroupName": "suricata",
+         "Type": "STATEFUL",
+         "Capacity": 100,
+         "StatefulRuleCount": 5,
+         "StatelessRuleCount": 0,
+         "StatefulRuleSource": "RulesString",
+         "Managed": false,
+         "SourceRuleGroupArn": null,
+         "OverrideAction": null,
+         "RuleOrder": null,
+         "RulesCollected": "all",
+         "StatefulRuleActionCounts": {
+          "PASS": 1,
+          "DROP": 1,
+          "REJECT": 1,
+          "ALERT": 1,
+          "OTHER": 1
+         },
+         "StatelessRules": null,
+         "StatelessCustomActions": null,
+         "StatefulRules": null,
+         "DomainList": null,
+         "SuricataRules": [
+          "drop tcp any any -> any 22 (msg:\"é\"; sid:1;)",
+          "pass tls any any -> any 443 (sid:2;      rev:1;)",
+          "reject\thttp any any -> any any (sid:4;)",
+          "Alert ip any any",
+          "rejectsrc ip any any"
+         ],
+         "SuricataRulesOmitted": {
+          "PASS": 0,
+          "DROP": 0,
+          "REJECT": 0,
+          "ALERT": 0,
+          "OTHER": 0
+         },
+         "RuleVariables": null,
+         "ReferenceSets": null
+        },
+        {
+         "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/only-comments",
+         "RuleGroupName": "only-comments",
+         "Type": "STATEFUL",
+         "Capacity": 100,
+         "StatefulRuleCount": 0,
+         "StatelessRuleCount": 0,
+         "StatefulRuleSource": "RulesString",
+         "Managed": false,
+         "SourceRuleGroupArn": null,
+         "OverrideAction": "DROP_TO_ALERT",
+         "RuleOrder": null,
+         "RulesCollected": "all",
+         "StatefulRuleActionCounts": {
+          "PASS": 0,
+          "DROP": 0,
+          "REJECT": 0,
+          "ALERT": 0,
+          "OTHER": 0
+         },
+         "StatelessRules": null,
+         "StatelessCustomActions": null,
+         "StatefulRules": null,
+         "DomainList": null,
+         "SuricataRules": [],
+         "SuricataRulesOmitted": {
+          "PASS": 0,
+          "DROP": 0,
+          "REJECT": 0,
+          "ALERT": 0,
+          "OTHER": 0
+         },
+         "RuleVariables": null,
+         "ReferenceSets": null
+        },
+        {
+         "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/empty-text",
+         "RuleGroupName": "empty-text",
+         "Type": "STATEFUL",
+         "Capacity": 100,
+         "StatefulRuleCount": 0,
+         "StatelessRuleCount": 0,
+         "StatefulRuleSource": "RulesString",
+         "Managed": false,
+         "SourceRuleGroupArn": null,
+         "OverrideAction": null,
+         "RuleOrder": null,
+         "RulesCollected": "all",
+         "StatefulRuleActionCounts": {
+          "PASS": 0,
+          "DROP": 0,
+          "REJECT": 0,
+          "ALERT": 0,
+          "OTHER": 0
+         },
+         "StatelessRules": null,
+         "StatelessCustomActions": null,
+         "StatefulRules": null,
+         "DomainList": null,
+         "SuricataRules": [],
+         "SuricataRulesOmitted": {
+          "PASS": 0,
+          "DROP": 0,
+          "REJECT": 0,
+          "ALERT": 0,
+          "OTHER": 0
+         },
+         "RuleVariables": null,
+         "ReferenceSets": null
+        },
+        {
+         "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/no-stateful-rules",
+         "RuleGroupName": "no-stateful-rules",
+         "Type": "STATEFUL",
+         "Capacity": 100,
+         "StatefulRuleCount": 0,
+         "StatelessRuleCount": 0,
+         "StatefulRuleSource": "StatefulRules",
+         "Managed": false,
+         "SourceRuleGroupArn": null,
+         "OverrideAction": "DROP_TO_ALERT",
+         "RuleOrder": null,
+         "RulesCollected": "all",
+         "StatefulRuleActionCounts": {
+          "PASS": 0,
+          "DROP": 0,
+          "REJECT": 0,
+          "ALERT": 0,
+          "OTHER": 0
+         },
+         "StatelessRules": null,
+         "StatelessCustomActions": null,
+         "StatefulRules": [],
+         "DomainList": null,
+         "SuricataRules": null,
+         "SuricataRulesOmitted": null,
+         "RuleVariables": null,
+         "ReferenceSets": null
+        },
+        {
+         "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/ALLOWLIST",
+         "RuleGroupName": "ALLOWLIST",
+         "Type": "STATEFUL",
+         "Capacity": 100,
+         "StatefulRuleCount": 2,
+         "StatelessRuleCount": 0,
+         "StatefulRuleSource": "RulesSourceList",
+         "Managed": false,
+         "SourceRuleGroupArn": null,
+         "OverrideAction": null,
+         "RuleOrder": null,
+         "RulesCollected": "all",
+         "StatefulRuleActionCounts": {
+          "PASS": 2,
+          "DROP": 0,
+          "REJECT": 0,
+          "ALERT": 0,
+          "OTHER": 0
+         },
+         "StatelessRules": null,
+         "StatelessCustomActions": null,
+         "StatefulRules": null,
+         "DomainList": {
+          "Targets": [
+           "a.example",
+           "b.example"
+          ],
+          "TargetTypes": [
+           "TLS_SNI"
+          ],
+          "GeneratedRulesType": "ALLOWLIST"
+         },
+         "SuricataRules": null,
+         "SuricataRulesOmitted": null,
+         "RuleVariables": null,
+         "ReferenceSets": null
+        },
+        {
+         "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/DENYLIST",
+         "RuleGroupName": "DENYLIST",
+         "Type": "STATEFUL",
+         "Capacity": 100,
+         "StatefulRuleCount": 2,
+         "StatelessRuleCount": 0,
+         "StatefulRuleSource": "RulesSourceList",
+         "Managed": false,
+         "SourceRuleGroupArn": null,
+         "OverrideAction": "DROP_TO_ALERT",
+         "RuleOrder": null,
+         "RulesCollected": "all",
+         "StatefulRuleActionCounts": {
+          "PASS": 0,
+          "DROP": 2,
+          "REJECT": 0,
+          "ALERT": 0,
+          "OTHER": 0
+         },
+         "StatelessRules": null,
+         "StatelessCustomActions": null,
+         "StatefulRules": null,
+         "DomainList": {
+          "Targets": [
+           "a.example",
+           "b.example"
+          ],
+          "TargetTypes": [
+           "TLS_SNI"
+          ],
+          "GeneratedRulesType": "DENYLIST"
+         },
+         "SuricataRules": null,
+         "SuricataRulesOmitted": null,
+         "RuleVariables": null,
+         "ReferenceSets": null
+        },
+        {
+         "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/REJECTLIST",
+         "RuleGroupName": "REJECTLIST",
+         "Type": "STATEFUL",
+         "Capacity": 100,
+         "StatefulRuleCount": 2,
+         "StatelessRuleCount": 0,
+         "StatefulRuleSource": "RulesSourceList",
+         "Managed": false,
+         "SourceRuleGroupArn": null,
+         "OverrideAction": null,
+         "RuleOrder": null,
+         "RulesCollected": "all",
+         "StatefulRuleActionCounts": {
+          "PASS": 0,
+          "DROP": 0,
+          "REJECT": 2,
+          "ALERT": 0,
+          "OTHER": 0
+         },
+         "StatelessRules": null,
+         "StatelessCustomActions": null,
+         "StatefulRules": null,
+         "DomainList": {
+          "Targets": [
+           "a.example",
+           "b.example"
+          ],
+          "TargetTypes": [
+           "TLS_SNI"
+          ],
+          "GeneratedRulesType": "REJECTLIST"
+         },
+         "SuricataRules": null,
+         "SuricataRulesOmitted": null,
+         "RuleVariables": null,
+         "ReferenceSets": null
+        },
+        {
+         "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/ALERTLIST",
+         "RuleGroupName": "ALERTLIST",
+         "Type": "STATEFUL",
+         "Capacity": 100,
+         "StatefulRuleCount": 2,
+         "StatelessRuleCount": 0,
+         "StatefulRuleSource": "RulesSourceList",
+         "Managed": false,
+         "SourceRuleGroupArn": null,
+         "OverrideAction": "DROP_TO_ALERT",
+         "RuleOrder": null,
+         "RulesCollected": "all",
+         "StatefulRuleActionCounts": {
+          "PASS": 0,
+          "DROP": 0,
+          "REJECT": 0,
+          "ALERT": 2,
+          "OTHER": 0
+         },
+         "StatelessRules": null,
+         "StatelessCustomActions": null,
+         "StatefulRules": null,
+         "DomainList": {
+          "Targets": [
+           "a.example",
+           "b.example"
+          ],
+          "TargetTypes": [
+           "TLS_SNI"
+          ],
+          "GeneratedRulesType": "ALERTLIST"
+         },
+         "SuricataRules": null,
+         "SuricataRulesOmitted": null,
+         "RuleVariables": null,
+         "ReferenceSets": null
+        },
+        {
+         "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/FUTURELIST",
+         "RuleGroupName": "FUTURELIST",
+         "Type": "STATEFUL",
+         "Capacity": 100,
+         "StatefulRuleCount": 2,
+         "StatelessRuleCount": 0,
+         "StatefulRuleSource": "RulesSourceList",
+         "Managed": false,
+         "SourceRuleGroupArn": null,
+         "OverrideAction": null,
+         "RuleOrder": null,
+         "RulesCollected": "all",
+         "StatefulRuleActionCounts": {
+          "PASS": 0,
+          "DROP": 0,
+          "REJECT": 0,
+          "ALERT": 0,
+          "OTHER": 2
+         },
+         "StatelessRules": null,
+         "StatelessCustomActions": null,
+         "StatefulRules": null,
+         "DomainList": {
+          "Targets": [
+           "a.example",
+           "b.example"
+          ],
+          "TargetTypes": [
+           "TLS_SNI"
+          ],
+          "GeneratedRulesType": "FUTURELIST"
+         },
+         "SuricataRules": null,
+         "SuricataRulesOmitted": null,
+         "RuleVariables": null,
+         "ReferenceSets": null
+        },
+        {
+         "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/bare-list",
+         "RuleGroupName": "bare-list",
+         "Type": "STATEFUL",
+         "Capacity": 100,
+         "StatefulRuleCount": 0,
+         "StatelessRuleCount": 0,
+         "StatefulRuleSource": "RulesSourceList",
+         "Managed": false,
+         "SourceRuleGroupArn": null,
+         "OverrideAction": "DROP_TO_ALERT",
+         "RuleOrder": null,
+         "RulesCollected": "all",
+         "StatefulRuleActionCounts": {
+          "PASS": 0,
+          "DROP": 0,
+          "REJECT": 0,
+          "ALERT": 0,
+          "OTHER": 0
+         },
+         "StatelessRules": null,
+         "StatelessCustomActions": null,
+         "StatefulRules": null,
+         "DomainList": {},
+         "SuricataRules": null,
+         "SuricataRulesOmitted": null,
+         "RuleVariables": null,
+         "ReferenceSets": null
+        },
+        {
+         "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/not-exposed",
+         "RuleGroupName": "not-exposed",
+         "Type": "STATEFUL",
+         "Capacity": 100,
+         "StatefulRuleCount": null,
+         "StatelessRuleCount": null,
+         "StatefulRuleSource": null,
+         "Managed": false,
+         "SourceRuleGroupArn": null,
+         "OverrideAction": null,
+         "RuleOrder": null,
+         "RulesCollected": "not-exposed",
+         "StatefulRuleActionCounts": null,
+         "StatelessRules": null,
+         "StatelessCustomActions": null,
+         "StatefulRules": null,
+         "DomainList": null,
+         "SuricataRules": null,
+         "SuricataRulesOmitted": null,
+         "RuleVariables": null,
+         "ReferenceSets": null
+        }
+       ],
+       "StatelessRuleGroupReferences": [
+        {
+         "ResourceArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateless-rulegroup/edge",
+         "Priority": 0,
+         "RuleGroupRead": true
+        },
+        {
+         "ResourceArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateless-rulegroup/bare",
+         "Priority": 1,
+         "RuleGroupRead": true
+        },
+        {
+         "ResourceArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateless-rulegroup/no-rules",
+         "Priority": 2,
+         "RuleGroupRead": true
+        }
+       ],
+       "StatefulRuleGroupReferences": [
+        {
+         "ResourceArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/five-tuple",
+         "Priority": 3,
+         "OverrideAction": "DROP_TO_ALERT",
+         "RuleGroupRead": true
+        },
+        {
+         "ResourceArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/suricata",
+         "Priority": null,
+         "OverrideAction": null,
+         "RuleGroupRead": true
+        },
+        {
+         "ResourceArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/only-comments",
+         "Priority": 5,
+         "OverrideAction": "DROP_TO_ALERT",
+         "RuleGroupRead": true
+        },
+        {
+         "ResourceArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/empty-text",
+         "Priority": null,
+         "OverrideAction": null,
+         "RuleGroupRead": true
+        },
+        {
+         "ResourceArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/no-stateful-rules",
+         "Priority": 7,
+         "OverrideAction": "DROP_TO_ALERT",
+         "RuleGroupRead": true
+        },
+        {
+         "ResourceArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/ALLOWLIST",
+         "Priority": null,
+         "OverrideAction": null,
+         "RuleGroupRead": true
+        },
+        {
+         "ResourceArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/DENYLIST",
+         "Priority": 9,
+         "OverrideAction": "DROP_TO_ALERT",
+         "RuleGroupRead": true
+        },
+        {
+         "ResourceArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/REJECTLIST",
+         "Priority": null,
+         "OverrideAction": null,
+         "RuleGroupRead": true
+        },
+        {
+         "ResourceArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/ALERTLIST",
+         "Priority": 11,
+         "OverrideAction": "DROP_TO_ALERT",
+         "RuleGroupRead": true
+        },
+        {
+         "ResourceArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/FUTURELIST",
+         "Priority": null,
+         "OverrideAction": null,
+         "RuleGroupRead": true
+        },
+        {
+         "ResourceArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/bare-list",
+         "Priority": 13,
+         "OverrideAction": "DROP_TO_ALERT",
+         "RuleGroupRead": true
+        },
+        {
+         "ResourceArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/not-exposed",
+         "Priority": null,
+         "OverrideAction": null,
+         "RuleGroupRead": true
+        }
+       ],
+       "StatelessCustomActions": [
+        {
+         "ActionName": "Count",
+         "ActionDefinition": {
+          "PublishMetricAction": {
+           "Dimensions": [
+            {
+             "Value": "x"
+            }
+           ]
+          }
+         }
+        }
+       ],
+       "PolicyVariables": {
+        "RuleVariables": {
+         "HOME_NET": {
+          "Definition": [
+           "10.0.0.0/8"
+          ]
+         }
+        }
+       }
+      },
+      "FirewallEndpoints": [
+       {
+        "AvailabilityZone": "us-gov-west-1b",
+        "EndpointId": "vpce-2",
+        "SubnetId": "subnet-2",
+        "Status": "READY"
+       },
+       {
+        "AvailabilityZone": "us-gov-west-1a",
+        "EndpointId": null,
+        "SubnetId": "subnet-1",
+        "Status": "CREATING"
+       }
+      ],
+      "FirewallEndpointsReason": null,
+      "TransitGatewayId": null,
+      "TransitGatewayAttachment": null
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "network-firewall",
+    "describe_firewall",
+    "us-gov-west-1",
+    {
+     "FirewallArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:firewall/one"
+    }
+   ],
+   [
+    "network-firewall",
+    "describe_firewall",
+    "us-gov-west-1",
+    {
+     "FirewallArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:firewall/three"
+    }
+   ],
+   [
+    "network-firewall",
+    "describe_firewall",
+    "us-gov-west-1",
+    {
+     "FirewallArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:firewall/two"
+    }
+   ],
+   [
+    "network-firewall",
+    "describe_firewall_policy",
+    "us-gov-west-1",
+    {
+     "FirewallPolicyArn": "policy-one"
+    }
+   ],
+   [
+    "network-firewall",
+    "describe_firewall_policy",
+    "us-gov-west-1",
+    {
+     "FirewallPolicyArn": "policy-two"
+    }
+   ],
+   [
+    "network-firewall",
+    "describe_rule_group",
+    "us-gov-west-1",
+    {
+     "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/ALERTLIST"
+    }
+   ],
+   [
+    "network-firewall",
+    "describe_rule_group",
+    "us-gov-west-1",
+    {
+     "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/ALLOWLIST"
+    }
+   ],
+   [
+    "network-firewall",
+    "describe_rule_group",
+    "us-gov-west-1",
+    {
+     "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/DENYLIST"
+    }
+   ],
+   [
+    "network-firewall",
+    "describe_rule_group",
+    "us-gov-west-1",
+    {
+     "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/FUTURELIST"
+    }
+   ],
+   [
+    "network-firewall",
+    "describe_rule_group",
+    "us-gov-west-1",
+    {
+     "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/REJECTLIST"
+    }
+   ],
+   [
+    "network-firewall",
+    "describe_rule_group",
+    "us-gov-west-1",
+    {
+     "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/bare-list"
+    }
+   ],
+   [
+    "network-firewall",
+    "describe_rule_group",
+    "us-gov-west-1",
+    {
+     "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/empty-text"
+    }
+   ],
+   [
+    "network-firewall",
+    "describe_rule_group",
+    "us-gov-west-1",
+    {
+     "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/five-tuple"
+    }
+   ],
+   [
+    "network-firewall",
+    "describe_rule_group",
+    "us-gov-west-1",
+    {
+     "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/no-stateful-rules"
+    }
+   ],
+   [
+    "network-firewall",
+    "describe_rule_group",
+    "us-gov-west-1",
+    {
+     "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/not-exposed"
+    }
+   ],
+   [
+    "network-firewall",
+    "describe_rule_group",
+    "us-gov-west-1",
+    {
+     "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/only-comments"
+    }
+   ],
+   [
+    "network-firewall",
+    "describe_rule_group",
+    "us-gov-west-1",
+    {
+     "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/suricata"
+    }
+   ],
+   [
+    "network-firewall",
+    "describe_rule_group",
+    "us-gov-west-1",
+    {
+     "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateless-rulegroup/bare"
+    }
+   ],
+   [
+    "network-firewall",
+    "describe_rule_group",
+    "us-gov-west-1",
+    {
+     "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateless-rulegroup/edge"
+    }
+   ],
+   [
+    "network-firewall",
+    "describe_rule_group",
+    "us-gov-west-1",
+    {
+     "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateless-rulegroup/no-rules"
+    }
+   ],
+   [
+    "network-firewall",
+    "list_firewalls",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "group_details": {
+  "exit": 0,
+  "files": {
+   "aws_network_firewall_rules_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "FirewallArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:firewall/edge",
+      "FirewallName": "edge",
+      "VpcId": "vpc-1",
+      "FirewallPolicyArn": "policy-edge",
+      "DeleteProtection": false,
+      "SubnetMappings": [],
+      "FirewallPolicy": {
+       "StatelessDefaultActions": [
+        "aws:forward_to_sfe"
+       ],
+       "StatelessFragmentDefaultActions": [
+        "aws:drop"
+       ],
+       "StatefulDefaultActions": [],
+       "StatefulEngineOptions": {},
+       "StatelessRuleGroups": [],
+       "StatefulRuleGroups": [
+        "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/a",
+        "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/no-rule-group"
+       ],
+       "RuleGroups": [
+        {
+         "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/a",
+         "RuleGroupName": "a",
+         "Type": "STATEFUL",
+         "Capacity": 100,
+         "StatefulRuleCount": 1,
+         "StatelessRuleCount": 0,
+         "StatefulRuleSource": "StatefulRules",
+         "Managed": false,
+         "SourceRuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:aws-managed:stateful-rulegroup/ThreatSignatures",
+         "OverrideAction": null,
+         "RuleOrder": "DEFAULT_ACTION_ORDER",
+         "RulesCollected": "all",
+         "StatefulRuleActionCounts": {
+          "PASS": 1,
+          "DROP": 0,
+          "REJECT": 0,
+          "ALERT": 0,
+          "OTHER": 0
+         },
+         "StatelessRules": null,
+         "StatelessCustomActions": null,
+         "StatefulRules": [
+          {
+           "Action": "PASS",
+           "Header": {
+            "Protocol": "TCP",
+            "Source": "ANY",
+            "SourcePort": "ANY",
+            "Direction": "FORWARD",
+            "Destination": "10.0.1.0/24",
+            "DestinationPort": "443"
+           },
+           "RuleOptions": [
+            {
+             "Keyword": "sid",
+             "Settings": [
+              "1"
+             ]
+            }
+           ]
+          }
+         ],
+         "DomainList": null,
+         "SuricataRules": null,
+         "SuricataRulesOmitted": null,
+         "RuleVariables": {
+          "IPSets": {
+           "HOME_NET": {
+            "Definition": [
+             "10.0.0.0/8"
+            ]
+           }
+          }
+         },
+         "ReferenceSets": {
+          "IPSetReferences": {
+           "P": {
+            "ReferenceArn": "arn:pl"
+           }
+          }
+         }
+        },
+        {
+         "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/no-rule-group",
+         "RuleGroupName": "no-rule-group",
+         "Type": "STATEFUL",
+         "Capacity": 100,
+         "StatefulRuleCount": null,
+         "StatelessRuleCount": null,
+         "StatefulRuleSource": null,
+         "Managed": false,
+         "SourceRuleGroupArn": null,
+         "OverrideAction": null,
+         "RuleOrder": null,
+         "RulesCollected": "not-exposed",
+         "StatefulRuleActionCounts": null,
+         "StatelessRules": null,
+         "StatelessCustomActions": null,
+         "StatefulRules": null,
+         "DomainList": null,
+         "SuricataRules": null,
+         "SuricataRulesOmitted": null,
+         "RuleVariables": null,
+         "ReferenceSets": null
+        }
+       ],
+       "StatelessRuleGroupReferences": [],
+       "StatefulRuleGroupReferences": [
+        {
+         "ResourceArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/a",
+         "Priority": null,
+         "OverrideAction": null,
+         "RuleGroupRead": true
+        },
+        {
+         "ResourceArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/no-rule-group",
+         "Priority": null,
+         "OverrideAction": null,
+         "RuleGroupRead": true
+        }
+       ],
+       "StatelessCustomActions": null,
+       "PolicyVariables": null
+      },
+      "FirewallEndpoints": [],
+      "FirewallEndpointsReason": null,
+      "TransitGatewayId": null,
+      "TransitGatewayAttachment": null
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "network-firewall",
+    "describe_firewall",
+    "us-gov-west-1",
+    {
+     "FirewallArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:firewall/edge"
+    }
+   ],
+   [
+    "network-firewall",
+    "describe_firewall_policy",
+    "us-gov-west-1",
+    {
+     "FirewallPolicyArn": "policy-edge"
+    }
+   ],
+   [
+    "network-firewall",
+    "describe_rule_group",
+    "us-gov-west-1",
+    {
+     "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/a"
+    }
+   ],
+   [
+    "network-firewall",
+    "describe_rule_group",
+    "us-gov-west-1",
+    {
+     "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/no-rule-group"
+    }
+   ],
+   [
+    "network-firewall",
+    "list_firewalls",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "long_rules": {
+  "exit": 0,
+  "files": {
+   "aws_network_firewall_rules_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "FirewallArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:firewall/edge",
+      "FirewallName": "edge",
+      "VpcId": "vpc-1",
+      "FirewallPolicyArn": "policy-edge",
+      "DeleteProtection": false,
+      "SubnetMappings": [],
+      "FirewallPolicy": {
+       "StatelessDefaultActions": [
+        "aws:forward_to_sfe"
+       ],
+       "StatelessFragmentDefaultActions": [
+        "aws:drop"
+       ],
+       "StatefulDefaultActions": [],
+       "StatefulEngineOptions": {},
+       "StatelessRuleGroups": [],
+       "StatefulRuleGroups": [
+        "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/long"
+       ],
+       "RuleGroups": [
+        {
+         "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/long",
+         "RuleGroupName": "long",
+         "Type": "STATEFUL",
+         "Capacity": 100,
+         "StatefulRuleCount": 6,
+         "StatelessRuleCount": 0,
+         "StatefulRuleSource": "RulesString",
+         "Managed": false,
+         "SourceRuleGroupArn": null,
+         "OverrideAction": null,
+         "RuleOrder": null,
+         "RulesCollected": "truncated",
+         "StatefulRuleActionCounts": {
+          "PASS": 1,
+          "DROP": 2,
+          "REJECT": 1,
+          "ALERT": 1,
+          "OTHER": 1
+         },
+         "StatelessRules": null,
+         "StatelessCustomActions": null,
+         "StatefulRules": null,
+         "DomainList": null,
+         "SuricataRules": [
+          "drop ip any any (sid:1;)",
+          "pass ip any any (sid:2;)"
+         ],
+         "SuricataRulesOmitted": {
+          "PASS": 0,
+          "DROP": 1,
+          "REJECT": 1,
+          "ALERT": 1,
+          "OTHER": 1
+         },
+         "RuleVariables": null,
+         "ReferenceSets": null
+        }
+       ],
+       "StatelessRuleGroupReferences": [],
+       "StatefulRuleGroupReferences": [
+        {
+         "ResourceArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/long",
+         "Priority": null,
+         "OverrideAction": null,
+         "RuleGroupRead": true
+        }
+       ],
+       "StatelessCustomActions": null,
+       "PolicyVariables": null
+      },
+      "FirewallEndpoints": [],
+      "FirewallEndpointsReason": null,
+      "TransitGatewayId": null,
+      "TransitGatewayAttachment": null
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "network-firewall",
+    "describe_firewall",
+    "us-gov-west-1",
+    {
+     "FirewallArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:firewall/edge"
+    }
+   ],
+   [
+    "network-firewall",
+    "describe_firewall_policy",
+    "us-gov-west-1",
+    {
+     "FirewallPolicyArn": "policy-edge"
+    }
+   ],
+   [
+    "network-firewall",
+    "describe_rule_group",
+    "us-gov-west-1",
+    {
+     "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/long"
+    }
+   ],
+   [
+    "network-firewall",
+    "list_firewalls",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "transit_gateway": {
+  "exit": 0,
+  "files": {
+   "aws_network_firewall_rules_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "FirewallArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:firewall/tgw",
+      "FirewallName": "tgw",
+      "VpcId": "vpc-1",
+      "FirewallPolicyArn": null,
+      "DeleteProtection": false,
+      "SubnetMappings": [],
+      "FirewallPolicy": {},
+      "FirewallEndpoints": null,
+      "FirewallEndpointsReason": "transit-gateway-attachment",
+      "TransitGatewayId": "tgw-1",
+      "TransitGatewayAttachment": {
+       "AttachmentId": "tgw-attach-1",
+       "Status": "READY"
+      }
+     },
+     {
+      "FirewallArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:firewall/tgw-synced",
+      "FirewallName": "tgw-synced",
+      "VpcId": "vpc-1",
+      "FirewallPolicyArn": null,
+      "DeleteProtection": false,
+      "SubnetMappings": [],
+      "FirewallPolicy": {},
+      "FirewallEndpoints": [],
+      "FirewallEndpointsReason": null,
+      "TransitGatewayId": "tgw-1",
+      "TransitGatewayAttachment": {
+       "AttachmentId": null,
+       "Status": null
+      }
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "network-firewall",
+    "describe_firewall",
+    "us-gov-west-1",
+    {
+     "FirewallArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:firewall/tgw"
+    }
+   ],
+   [
+    "network-firewall",
+    "describe_firewall",
+    "us-gov-west-1",
+    {
+     "FirewallArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:firewall/tgw-synced"
+    }
+   ],
+   [
+    "network-firewall",
+    "list_firewalls",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "managed_groups": {
+  "exit": 0,
+  "files": {
+   "aws_network_firewall_rules_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "FirewallArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:firewall/edge",
+      "FirewallName": "edge",
+      "VpcId": "vpc-1",
+      "FirewallPolicyArn": "policy-edge",
+      "DeleteProtection": false,
+      "SubnetMappings": [],
+      "FirewallPolicy": {
+       "StatelessDefaultActions": [
+        "aws:forward_to_sfe"
+       ],
+       "StatelessFragmentDefaultActions": [
+        "aws:drop"
+       ],
+       "StatefulDefaultActions": [],
+       "StatefulEngineOptions": {},
+       "StatelessRuleGroups": [],
+       "StatefulRuleGroups": [
+        "arn:aws-us-gov:network-firewall:us-gov-west-1:aws-managed:stateful-rulegroup/ThreatSignatures",
+        "arn:aws-us-gov:network-firewall:us-gov-west-1:aws-managed:stateful-rulegroup/ThreatSignaturesTuple",
+        "arn:aws-us-gov:network-firewall:us-gov-west-1:aws-managed:stateful-rulegroup/ThreatSignaturesDomains",
+        "arn:aws-us-gov:network-firewall:us-gov-west-1:aws-managed:stateful-rulegroup/ThreatSignaturesHidden",
+        "arn:aws-us-gov:network-firewall:us-gov-west-1:aws-managed:stateful-rulegroup/ThreatSignaturesRejected",
+        "arn:aws-us-gov:network-firewall:us-gov-west-1:aws-managed:stateful-rulegroup/ThreatSignaturesBare"
+       ],
+       "RuleGroups": [
+        {
+         "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:aws-managed:stateful-rulegroup/ThreatSignatures",
+         "RuleGroupName": "ThreatSignatures",
+         "Type": "STATEFUL",
+         "Capacity": 100,
+         "StatefulRuleCount": 5,
+         "StatelessRuleCount": 0,
+         "StatefulRuleSource": "RulesString",
+         "Managed": true,
+         "SourceRuleGroupArn": null,
+         "OverrideAction": "DROP_TO_ALERT",
+         "RuleOrder": null,
+         "RulesCollected": "counts-only",
+         "StatefulRuleActionCounts": {
+          "PASS": 1,
+          "DROP": 1,
+          "REJECT": 1,
+          "ALERT": 1,
+          "OTHER": 1
+         },
+         "StatelessRules": null,
+         "StatelessCustomActions": null,
+         "StatefulRules": null,
+         "DomainList": null,
+         "SuricataRules": null,
+         "SuricataRulesOmitted": null,
+         "RuleVariables": null,
+         "ReferenceSets": null
+        },
+        {
+         "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:aws-managed:stateful-rulegroup/ThreatSignaturesTuple",
+         "RuleGroupName": "ThreatSignaturesTuple",
+         "Type": "STATEFUL",
+         "Capacity": 100,
+         "StatefulRuleCount": 7,
+         "StatelessRuleCount": 0,
+         "StatefulRuleSource": "StatefulRules",
+         "Managed": true,
+         "SourceRuleGroupArn": null,
+         "OverrideAction": "DROP_TO_ALERT",
+         "RuleOrder": null,
+         "RulesCollected": "counts-only",
+         "StatefulRuleActionCounts": {
+          "PASS": 1,
+          "DROP": 2,
+          "REJECT": 1,
+          "ALERT": 1,
+          "OTHER": 2
+         },
+         "StatelessRules": null,
+         "StatelessCustomActions": null,
+         "StatefulRules": null,
+         "DomainList": null,
+         "SuricataRules": null,
+         "SuricataRulesOmitted": null,
+         "RuleVariables": null,
+         "ReferenceSets": null
+        },
+        {
+         "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:aws-managed:stateful-rulegroup/ThreatSignaturesDomains",
+         "RuleGroupName": "ThreatSignaturesDomains",
+         "Type": "STATEFUL",
+         "Capacity": 100,
+         "StatefulRuleCount": 2,
+         "StatelessRuleCount": 0,
+         "StatefulRuleSource": "RulesSourceList",
+         "Managed": true,
+         "SourceRuleGroupArn": null,
+         "OverrideAction": "DROP_TO_ALERT",
+         "RuleOrder": null,
+         "RulesCollected": "counts-only",
+         "StatefulRuleActionCounts": {
+          "PASS": 0,
+          "DROP": 2,
+          "REJECT": 0,
+          "ALERT": 0,
+          "OTHER": 0
+         },
+         "StatelessRules": null,
+         "StatelessCustomActions": null,
+         "StatefulRules": null,
+         "DomainList": null,
+         "SuricataRules": null,
+         "SuricataRulesOmitted": null,
+         "RuleVariables": null,
+         "ReferenceSets": null
+        },
+        {
+         "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:aws-managed:stateful-rulegroup/ThreatSignaturesHidden",
+         "RuleGroupName": "ThreatSignaturesHidden",
+         "Type": "STATEFUL",
+         "Capacity": 100,
+         "StatefulRuleCount": null,
+         "StatelessRuleCount": null,
+         "StatefulRuleSource": null,
+         "Managed": true,
+         "SourceRuleGroupArn": null,
+         "OverrideAction": "DROP_TO_ALERT",
+         "RuleOrder": null,
+         "RulesCollected": "not-exposed",
+         "StatefulRuleActionCounts": null,
+         "StatelessRules": null,
+         "StatelessCustomActions": null,
+         "StatefulRules": null,
+         "DomainList": null,
+         "SuricataRules": null,
+         "SuricataRulesOmitted": null,
+         "RuleVariables": null,
+         "ReferenceSets": null
+        },
+        {
+         "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:aws-managed:stateful-rulegroup/ThreatSignaturesRejected",
+         "RuleGroupName": "Rejected",
+         "Type": "STATEFUL",
+         "Capacity": 0,
+         "StatefulRuleCount": null,
+         "StatelessRuleCount": null,
+         "StatefulRuleSource": null,
+         "Managed": true,
+         "SourceRuleGroupArn": null,
+         "OverrideAction": "DROP_TO_ALERT",
+         "RuleOrder": "STRICT_ORDER",
+         "RulesCollected": "metadata-only",
+         "StatefulRuleActionCounts": null,
+         "StatelessRules": null,
+         "StatelessCustomActions": null,
+         "StatefulRules": null,
+         "DomainList": null,
+         "SuricataRules": null,
+         "SuricataRulesOmitted": null,
+         "RuleVariables": null,
+         "ReferenceSets": null
+        },
+        {
+         "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:aws-managed:stateful-rulegroup/ThreatSignaturesBare",
+         "RuleGroupName": "Bare",
+         "Type": null,
+         "Capacity": null,
+         "StatefulRuleCount": null,
+         "StatelessRuleCount": null,
+         "StatefulRuleSource": null,
+         "Managed": true,
+         "SourceRuleGroupArn": null,
+         "OverrideAction": null,
+         "RuleOrder": null,
+         "RulesCollected": "metadata-only",
+         "StatefulRuleActionCounts": null,
+         "StatelessRules": null,
+         "StatelessCustomActions": null,
+         "StatefulRules": null,
+         "DomainList": null,
+         "SuricataRules": null,
+         "SuricataRulesOmitted": null,
+         "RuleVariables": null,
+         "ReferenceSets": null
+        }
+       ],
+       "StatelessRuleGroupReferences": [],
+       "StatefulRuleGroupReferences": [
+        {
+         "ResourceArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:aws-managed:stateful-rulegroup/ThreatSignatures",
+         "Priority": null,
+         "OverrideAction": "DROP_TO_ALERT",
+         "RuleGroupRead": true
+        },
+        {
+         "ResourceArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:aws-managed:stateful-rulegroup/ThreatSignaturesTuple",
+         "Priority": null,
+         "OverrideAction": "DROP_TO_ALERT",
+         "RuleGroupRead": true
+        },
+        {
+         "ResourceArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:aws-managed:stateful-rulegroup/ThreatSignaturesDomains",
+         "Priority": null,
+         "OverrideAction": "DROP_TO_ALERT",
+         "RuleGroupRead": true
+        },
+        {
+         "ResourceArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:aws-managed:stateful-rulegroup/ThreatSignaturesHidden",
+         "Priority": null,
+         "OverrideAction": "DROP_TO_ALERT",
+         "RuleGroupRead": true
+        },
+        {
+         "ResourceArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:aws-managed:stateful-rulegroup/ThreatSignaturesRejected",
+         "Priority": null,
+         "OverrideAction": "DROP_TO_ALERT",
+         "RuleGroupRead": true
+        },
+        {
+         "ResourceArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:aws-managed:stateful-rulegroup/ThreatSignaturesBare",
+         "Priority": null,
+         "OverrideAction": null,
+         "RuleGroupRead": true
+        }
+       ],
+       "StatelessCustomActions": null,
+       "PolicyVariables": null
+      },
+      "FirewallEndpoints": [],
+      "FirewallEndpointsReason": null,
+      "TransitGatewayId": null,
+      "TransitGatewayAttachment": null
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "network-firewall",
+    "describe_firewall",
+    "us-gov-west-1",
+    {
+     "FirewallArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:firewall/edge"
+    }
+   ],
+   [
+    "network-firewall",
+    "describe_firewall_policy",
+    "us-gov-west-1",
+    {
+     "FirewallPolicyArn": "policy-edge"
+    }
+   ],
+   [
+    "network-firewall",
+    "describe_rule_group",
+    "us-gov-west-1",
+    {
+     "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:aws-managed:stateful-rulegroup/ThreatSignatures"
+    }
+   ],
+   [
+    "network-firewall",
+    "describe_rule_group",
+    "us-gov-west-1",
+    {
+     "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:aws-managed:stateful-rulegroup/ThreatSignaturesBare"
+    }
+   ],
+   [
+    "network-firewall",
+    "describe_rule_group",
+    "us-gov-west-1",
+    {
+     "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:aws-managed:stateful-rulegroup/ThreatSignaturesDomains"
+    }
+   ],
+   [
+    "network-firewall",
+    "describe_rule_group",
+    "us-gov-west-1",
+    {
+     "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:aws-managed:stateful-rulegroup/ThreatSignaturesHidden"
+    }
+   ],
+   [
+    "network-firewall",
+    "describe_rule_group",
+    "us-gov-west-1",
+    {
+     "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:aws-managed:stateful-rulegroup/ThreatSignaturesRejected"
+    }
+   ],
+   [
+    "network-firewall",
+    "describe_rule_group",
+    "us-gov-west-1",
+    {
+     "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:aws-managed:stateful-rulegroup/ThreatSignaturesTuple"
+    }
+   ],
+   [
+    "network-firewall",
+    "describe_rule_group_metadata",
+    "us-gov-west-1",
+    {
+     "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:aws-managed:stateful-rulegroup/ThreatSignaturesBare"
+    }
+   ],
+   [
+    "network-firewall",
+    "describe_rule_group_metadata",
+    "us-gov-west-1",
+    {
+     "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:aws-managed:stateful-rulegroup/ThreatSignaturesRejected"
+    }
+   ],
+   [
+    "network-firewall",
+    "list_firewalls",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "groups_fail": {
+  "exit": 1,
+  "files": {
+   "aws_network_firewall_rules_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "FirewallArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:firewall/edge",
+      "FirewallName": "edge",
+      "VpcId": "vpc-1",
+      "FirewallPolicyArn": "policy-edge",
+      "DeleteProtection": false,
+      "SubnetMappings": [],
+      "FirewallPolicy": {
+       "StatelessDefaultActions": [
+        "aws:forward_to_sfe"
+       ],
+       "StatelessFragmentDefaultActions": [
+        "aws:drop"
+       ],
+       "StatefulDefaultActions": [],
+       "StatefulEngineOptions": {},
+       "StatelessRuleGroups": [
+        "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateless-rulegroup/denied"
+       ],
+       "StatefulRuleGroups": [
+        "arn:aws-us-gov:network-firewall:us-gov-west-1:aws-managed:stateful-rulegroup/ThreatSignatures",
+        "arn:aws-us-gov:network-firewall:us-gov-west-1:aws-managed:stateful-rulegroup/ThreatSignaturesRejected",
+        "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/own",
+        "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/ok"
+       ],
+       "RuleGroups": [
+        {
+         "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/ok",
+         "RuleGroupName": "ok",
+         "Type": "STATEFUL",
+         "Capacity": 100,
+         "StatefulRuleCount": 0,
+         "StatelessRuleCount": 0,
+         "StatefulRuleSource": "StatefulRules",
+         "Managed": false,
+         "SourceRuleGroupArn": null,
+         "OverrideAction": null,
+         "RuleOrder": null,
+         "RulesCollected": "all",
+         "StatefulRuleActionCounts": {
+          "PASS": 0,
+          "DROP": 0,
+          "REJECT": 0,
+          "ALERT": 0,
+          "OTHER": 0
+         },
+         "StatelessRules": null,
+         "StatelessCustomActions": null,
+         "StatefulRules": [],
+         "DomainList": null,
+         "SuricataRules": null,
+         "SuricataRulesOmitted": null,
+         "RuleVariables": null,
+         "ReferenceSets": null
+        }
+       ],
+       "StatelessRuleGroupReferences": [
+        {
+         "ResourceArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateless-rulegroup/denied",
+         "Priority": 1,
+         "RuleGroupRead": false
+        }
+       ],
+       "StatefulRuleGroupReferences": [
+        {
+         "ResourceArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:aws-managed:stateful-rulegroup/ThreatSignatures",
+         "Priority": null,
+         "OverrideAction": null,
+         "RuleGroupRead": false
+        },
+        {
+         "ResourceArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:aws-managed:stateful-rulegroup/ThreatSignaturesRejected",
+         "Priority": null,
+         "OverrideAction": null,
+         "RuleGroupRead": false
+        },
+        {
+         "ResourceArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/own",
+         "Priority": null,
+         "OverrideAction": null,
+         "RuleGroupRead": false
+        },
+        {
+         "ResourceArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/ok",
+         "Priority": null,
+         "OverrideAction": null,
+         "RuleGroupRead": true
+        }
+       ],
+       "StatelessCustomActions": null,
+       "PolicyVariables": null
+      },
+      "FirewallEndpoints": [],
+      "FirewallEndpointsReason": null,
+      "TransitGatewayId": null,
+      "TransitGatewayAttachment": null
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "4 AWS API failure(s); first: aws network-firewall describe-rule-group (arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateless-rulegroup/denied) failed; aws network-firewall describe-rule-group (arn:aws-us-gov:network-firewall:us-gov-west-1:aws-managed:stateful-rulegroup/ThreatSignatures) failed; aws network-firewall describe-rule-group-metadata (arn:aws-us-gov:network-firewall:us-gov-west-1:aws-managed:stateful-rulegroup/ThreatSignaturesRejected) failed(+1 more)"
+  },
+  "requests": [
+   [
+    "network-firewall",
+    "describe_firewall",
+    "us-gov-west-1",
+    {
+     "FirewallArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:firewall/edge"
+    }
+   ],
+   [
+    "network-firewall",
+    "describe_firewall_policy",
+    "us-gov-west-1",
+    {
+     "FirewallPolicyArn": "policy-edge"
+    }
+   ],
+   [
+    "network-firewall",
+    "describe_rule_group",
+    "us-gov-west-1",
+    {
+     "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/ok"
+    }
+   ],
+   [
+    "network-firewall",
+    "describe_rule_group",
+    "us-gov-west-1",
+    {
+     "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/own"
+    }
+   ],
+   [
+    "network-firewall",
+    "describe_rule_group",
+    "us-gov-west-1",
+    {
+     "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateless-rulegroup/denied"
+    }
+   ],
+   [
+    "network-firewall",
+    "describe_rule_group",
+    "us-gov-west-1",
+    {
+     "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:aws-managed:stateful-rulegroup/ThreatSignatures"
+    }
+   ],
+   [
+    "network-firewall",
+    "describe_rule_group",
+    "us-gov-west-1",
+    {
+     "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:aws-managed:stateful-rulegroup/ThreatSignaturesRejected"
+    }
+   ],
+   [
+    "network-firewall",
+    "describe_rule_group_metadata",
+    "us-gov-west-1",
+    {
+     "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:aws-managed:stateful-rulegroup/ThreatSignaturesRejected"
+    }
+   ],
+   [
+    "network-firewall",
+    "list_firewalls",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "all_groups_fail": {
+  "exit": 1,
+  "files": {
+   "aws_network_firewall_rules_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "FirewallArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:firewall/edge",
+      "FirewallName": "edge",
+      "VpcId": "vpc-1",
+      "FirewallPolicyArn": "policy-edge",
+      "DeleteProtection": false,
+      "SubnetMappings": [],
+      "FirewallPolicy": {
+       "StatelessDefaultActions": [
+        "aws:forward_to_sfe"
+       ],
+       "StatelessFragmentDefaultActions": [
+        "aws:drop"
+       ],
+       "StatefulDefaultActions": [],
+       "StatefulEngineOptions": {},
+       "StatelessRuleGroups": [],
+       "StatefulRuleGroups": [
+        "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/a"
+       ],
+       "StatelessRuleGroupReferences": [],
+       "StatefulRuleGroupReferences": [
+        {
+         "ResourceArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/a",
+         "Priority": null,
+         "OverrideAction": null,
+         "RuleGroupRead": false
+        }
+       ],
+       "StatelessCustomActions": null,
+       "PolicyVariables": null
+      },
+      "FirewallEndpoints": [],
+      "FirewallEndpointsReason": null,
+      "TransitGatewayId": null,
+      "TransitGatewayAttachment": null
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws network-firewall describe-rule-group (arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/a) failed"
+  },
+  "requests": [
+   [
+    "network-firewall",
+    "describe_firewall",
+    "us-gov-west-1",
+    {
+     "FirewallArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:firewall/edge"
+    }
+   ],
+   [
+    "network-firewall",
+    "describe_firewall_policy",
+    "us-gov-west-1",
+    {
+     "FirewallPolicyArn": "policy-edge"
+    }
+   ],
+   [
+    "network-firewall",
+    "describe_rule_group",
+    "us-gov-west-1",
+    {
+     "RuleGroupArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:stateful-rulegroup/a"
+    }
+   ],
+   [
+    "network-firewall",
+    "list_firewalls",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "one_firewall_and_one_policy_denied": {
+  "exit": 1,
+  "files": {
+   "aws_network_firewall_rules_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "FirewallArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:firewall/no-policy",
+      "FirewallName": "no-policy",
+      "VpcId": "vpc-1",
+      "FirewallPolicyArn": "policy-denied",
+      "DeleteProtection": false,
+      "SubnetMappings": [],
+      "FirewallPolicy": {},
+      "FirewallEndpoints": null,
+      "FirewallEndpointsReason": "no-firewall-status",
+      "TransitGatewayId": null,
+      "TransitGatewayAttachment": null
+     },
+     {
+      "FirewallArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:firewall/good",
+      "FirewallName": "good",
+      "VpcId": "vpc-1",
+      "FirewallPolicyArn": "policy-good",
+      "DeleteProtection": false,
+      "SubnetMappings": [],
+      "FirewallPolicy": {
+       "StatelessDefaultActions": [
+        "aws:forward_to_sfe"
+       ],
+       "StatelessFragmentDefaultActions": [
+        "aws:drop"
+       ],
+       "StatefulDefaultActions": [],
+       "StatefulEngineOptions": {},
+       "StatelessRuleGroups": [],
+       "StatefulRuleGroups": [],
+       "StatelessRuleGroupReferences": [],
+       "StatefulRuleGroupReferences": [],
+       "StatelessCustomActions": null,
+       "PolicyVariables": null
+      },
+      "FirewallEndpoints": null,
+      "FirewallEndpointsReason": "no-firewall-status",
+      "TransitGatewayId": null,
+      "TransitGatewayAttachment": null
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "2 AWS API failure(s); first: aws network-firewall describe-firewall (arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:firewall/denied) failed; aws network-firewall describe-firewall-policy (policy-denied) failed"
+  },
+  "requests": [
+   [
+    "network-firewall",
+    "describe_firewall",
+    "us-gov-west-1",
+    {
+     "FirewallArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:firewall/denied"
+    }
+   ],
+   [
+    "network-firewall",
+    "describe_firewall",
+    "us-gov-west-1",
+    {
+     "FirewallArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:firewall/good"
+    }
+   ],
+   [
+    "network-firewall",
+    "describe_firewall",
+    "us-gov-west-1",
+    {
+     "FirewallArn": "arn:aws-us-gov:network-firewall:us-gov-west-1:111122223333:firewall/no-policy"
+    }
+   ],
+   [
+    "network-firewall",
+    "describe_firewall_policy",
+    "us-gov-west-1",
+    {
+     "FirewallPolicyArn": "policy-denied"
+    }
+   ],
+   [
+    "network-firewall",
+    "describe_firewall_policy",
+    "us-gov-west-1",
+    {
+     "FirewallPolicyArn": "policy-good"
+    }
+   ],
+   [
+    "network-firewall",
+    "list_firewalls",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_denied": {
+  "exit": 1,
+  "files": {
+   "aws_network_firewall_rules_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws network-firewall list-firewalls (list) failed"
+  },
+  "requests": [
+   [
+    "network-firewall",
+    "list_firewalls",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_network_firewall_rules_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws network-firewall list-firewalls (list) failed"
+  },
+  "requests": [
+   [
+    "network-firewall",
+    "list_firewalls",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "not_subscribed": {
+  "exit": 0,
+  "files": {
+   "aws_network_firewall_rules_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Status": "not-enabled",
+      "Detail": "AWS Network Firewall is not subscribed/enabled for this account"
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "network-firewall",
+    "list_firewalls",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_identity": {
+  "exit": 1,
+  "files": {
+   "aws_network_firewall_rules_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "auth_failed",
+   "error": "2 AWS API failure(s); first: aws sts get-caller-identity failed; aws network-firewall list-firewalls (list) failed"
+  },
+  "requests": [
+   [
+    "network-firewall",
+    "list_firewalls",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_region": {
+  "exit": 1,
+  "files": {
+   "aws_network_firewall_rules_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: aws network-firewall list-firewalls (list) failed"
+  },
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "aws-global",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}
