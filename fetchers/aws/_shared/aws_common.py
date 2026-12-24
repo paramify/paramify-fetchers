@@ -10,7 +10,8 @@
     if __name__ == "__main__":
         sys.exit(aws.run_fetcher("aws_efs_encryption_status", collect, results={"file_systems": [], "summary": {}}))
 
-The evidence is `{"metadata": {profile, region, datetime, account_id, arn}, "results": ...}`.
+The evidence is `{"metadata": {profile, region, datetime, account_id, arn}, "results": ...}`;
+a fetcher with another layout sets `run.evidence` to the whole document.
 `Run.call` answers what `aws <service> <operation> --output json` prints: every page
 merged, timestamps as ISO 8601 text. A failed call is recorded, returns None and
 fails the run at the end, after the evidence is written.
@@ -76,6 +77,27 @@ def utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def epoch(text: Any) -> Optional[int]:
+    """The Unix time of an AWS timestamp, fractions dropped; None when it is not one."""
+    match = re.fullmatch(r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.\d+)?(Z|[+-]\d\d:?\d\d)?", str(text or ""))
+    if match is None:
+        return None
+    try:
+        return int(datetime.strptime(match[1] + (match[2] or "Z"), "%Y-%m-%dT%H:%M:%S%z").timestamp())
+    except ValueError:
+        return None
+
+
+class Stop(Exception):
+    """End the run now with this reason. By default no evidence is written and the
+    reason is the operator's to fix (a setting, a target that does not exist).
+    code="" classifies the failed calls; keep_evidence=True writes what there is."""
+
+    def __init__(self, reason: str, code: str = "bad_config", keep_evidence: bool = False) -> None:
+        super().__init__(reason)
+        self.reason, self.code, self.keep_evidence = reason, code, keep_evidence
+
+
 def classify(errors: List[str]) -> str:
     """The contract `code` for the text of a run's failed calls."""
     text = "\n".join(errors)
@@ -100,18 +122,34 @@ class Run:
         self.target_id = re.sub(r"[^A-Za-z0-9._-]", "_", ident)
         self.now = utc_now()
         self.account_id = self.arn = "unknown"
+        #: The whole document, for a fetcher whose layout is not metadata + results.
+        self.evidence: Optional[Dict[str, Any]] = None
         #: What failed, in the fetcher's words. Any entry fails the run.
         self.failures: List[str] = []
+        #: The same failures as evidence: {operation, type, message}. See `failed_calls`.
+        self.api_failures: List[Dict[str, str]] = []
         #: The AWS text of every failed call, also those the fetcher took as an answer.
         self.errors: List[str] = []
         #: The AWS text of the latest call, "" when it succeeded.
         self.error = ""
+        #: The latest call as IAM names it, "rds:DescribeDBInstances".
+        self.operation = ""
         self._session: Any = None
         self._clients: Dict[Any, Any] = {}
 
     @property
     def datetime(self) -> str:
         return self.now.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    @property
+    def metadata(self) -> Dict[str, Any]:
+        """The metadata block. A new dict each time: add a fetcher's own keys to it."""
+        return {"profile": self.profile, "region": self.region, "datetime": self.datetime,
+                "account_id": self.account_id, "arn": self.arn}
+
+    def failed_calls(self) -> Dict[str, Any]:
+        """The failures so far, for fetchers that keep them in their metadata."""
+        return {"partial_failure": bool(self.api_failures), "api_failures": list(self.api_failures)}
 
     def client(self, service: str, region: Optional[str] = None) -> Any:
         """The run's client for `service`, one per region."""
@@ -129,23 +167,31 @@ class Run:
                 service, region_name=region, config=Config(retries=dict(RETRIES)))
         return self._clients[service, region]
 
-    def fail(self, label: str) -> None:
-        """Record a failure: the run still writes its evidence, then exits 1."""
+    def fail(self, label: str, *, operation: str = "", kind: str = "", message: str = "") -> None:
+        """Record a failure: the run still writes its evidence, then exits 1. What
+        `api_failures` says of it comes from the latest call unless given here."""
         self.failures.append(label)
+        self.api_failures.append({"operation": operation or self.operation,
+                                  "type": kind or classify([self.error]),
+                                  "message": message or self.error or label})
 
     def call(self, service: str, operation: str, *, label: Union[str, None, Literal[False]] = None,
-             region: Optional[str] = None, paginate: bool = True, **params: Any) -> Optional[Dict[str, Any]]:
+             region: Optional[str] = None, paginate: bool = True, named: str = "",
+             **params: Any) -> Optional[Dict[str, Any]]:
         """The whole answer to one read, every page merged, or None when it failed.
 
         A failure on any page fails the call: part of a list is not the list. It is
         recorded as `label`, by default "aws <service> <operation> failed". Pass
         label=False when the caller decides whether the error is a failure (see
         `service_unavailable` and `error`). Pass paginate=False for a call that
-        wants the first page only.
+        wants the first page only. `named` is the call's name in `api_failures`, when
+        it is not "<service>:<Operation>".
         """
         self.error = ""
+        self.operation = named or f"{service}:{operation}"
         try:
             client = self.client(service, region)
+            self.operation = named or f"{service}:{client.meta.method_to_api_mapping[operation]}"
             if paginate and client.can_paginate(operation):
                 response = client.get_paginator(operation).paginate(**params).build_full_result()
             else:
@@ -208,27 +254,33 @@ def run_fetcher(name: str, collect: Callable[[Run], None], *, results: Any,
 
     run = Run(name, results, regional, default_region)
     crashed = ""
+    stopped: Optional[Stop] = None
     identity = run.call("sts", "get_caller_identity")
     if identity:
         run.account_id, run.arn = identity.get("Account") or "unknown", identity.get("Arn") or "unknown"
     try:
         collect(run)
+    except Stop as stop:
+        stopped = stop
+        if not stop.keep_evidence:
+            report_failure(stop.reason, stop.code or classify(run.errors))
+            return 1
     except Exception as exc:  # noqa: BLE001 -- a fault in the fetcher still leaves evidence and a reason
         run.logger.exception("the evidence could not be built")
         crashed = f"the evidence could not be built from the AWS responses: {type(exc).__name__}"
 
     path = Path(os.environ.get("EVIDENCE_DIR", "./evidence")) / f"{name}_{run.target_id}.json"
     try:
-        write_json(path, {
-            "metadata": {"profile": run.profile, "region": run.region, "datetime": run.datetime,
-                         "account_id": run.account_id, "arn": run.arn},
-            "results": run.results,
-        })
+        write_json(path, run.evidence if run.evidence is not None
+                   else {"metadata": run.metadata, "results": run.results})
     except OSError as exc:
         report_failure(f"could not write the evidence file: {type(exc).__name__}: {exc}", "internal_error")
         return 1
     if crashed:
         report_failure(crashed, "internal_error")
+        return 1
+    if stopped:
+        report_failure(stopped.reason, stopped.code or classify(run.errors))
         return 1
     if run.failures:
         report_failure(run.failure_reason(), classify(run.errors))

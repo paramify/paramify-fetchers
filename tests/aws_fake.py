@@ -244,9 +244,15 @@ def cli(argv: list[str]) -> int:
         operation = command.replace("-", "_")
         model = client.meta.service_model.operation_model(client.meta.method_to_api_mapping[operation])
         params: dict[str, Any] = {}
+        if service == "emr" and options.pop("active", None) is not None:
+            params["ClusterStates"] = ["STARTING", "BOOTSTRAPPING", "RUNNING", "WAITING", "TERMINATING"]
         for flag, words in options.items():
             members = model.input_shape.members if model.input_shape else {}
             name = FLAGS.get((service, flag)) or next((m for m in members if xform_name(m, "-") == flag), None)
+            if name is None and not flag.startswith("no-"):
+                # Like the CLI, take an unambiguous beginning of a flag.
+                begun = [m for m in members if xform_name(m, "-").startswith(flag)]
+                name = begun[0] if len(begun) == 1 else None
             if name is None and flag.startswith("no-"):
                 name = next(m for m in members if xform_name(m, "-") == flag[3:])
                 params[name] = False

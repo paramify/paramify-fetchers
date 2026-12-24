@@ -147,3 +147,46 @@ def test_failure_codes_match_aws_sh(aws):
     for (code, theirs), (_, ours) in zip(bash, aws._CODES):
         missing = {p.replace("[Tt]", "t") for p in re.split(r"\|(?![^(]*\))", theirs)} - set(re.split(r"\|(?![^(]*\))", ours))
         assert not missing, f"{code}: {missing}"
+
+
+def test_failed_calls_are_evidence_for_fetchers_that_keep_them(aws, monkeypatch, tmp_path):
+    fake(monkeypatch, on("rds", "describe_db_instances", error="AccessDenied"),
+         on("config", "describe_config_rules", error="ThrottlingException", message="Rate exceeded"))
+    monkeypatch.setenv("AWS_DEFAULT_REGION", "us-east-1")
+
+    def collect(run):
+        run.call("rds", "describe_db_instances")
+        run.call("config", "describe_config_rules", label=False, named="config:Rules")
+        run.fail("rules unread")
+        run.call("sts", "get_caller_identity")
+        run.fail("page repeated", operation="rds:Page")
+        run.evidence = {"metadata": {**run.metadata, **run.failed_calls()}, "summary": {}, "results": []}
+
+    assert aws.run_fetcher("aws_x", collect, results=[]) == 1
+    body = evidence(tmp_path)[1]
+    assert list(body) == ["metadata", "summary", "results"]
+    assert body["metadata"]["partial_failure"] is True
+    assert [(f["operation"], f["type"]) for f in body["metadata"]["api_failures"]] == [
+        ("rds:DescribeDBInstances", "not_authorized"), ("config:Rules", "rate_limited"), ("rds:Page", "partial_failure")]
+    assert "DescribeDBInstances" in body["metadata"]["api_failures"][0]["message"]
+    assert body["metadata"]["api_failures"][2]["message"] == "page repeated"
+
+
+@pytest.mark.parametrize("keep", [False, True])
+def test_a_stopped_run_gives_its_reason(aws, monkeypatch, tmp_path, keep):
+    fake(monkeypatch)
+
+    def collect(run):
+        raise aws.Stop("LOOKBACK must be a whole number, got 'x'", keep_evidence=keep)
+
+    assert aws.run_fetcher("aws_x", collect, results=[]) == 1
+    assert (tmp_path / "evidence").exists() is keep
+    assert status(tmp_path) == {"code": "bad_config", "error": "LOOKBACK must be a whole number, got 'x'"}
+
+
+@pytest.mark.parametrize("text, seconds", [
+    ("2026-01-02T03:04:05Z", 1767323045), ("2026-01-02T03:04:05.678000+00:00", 1767323045),
+    ("2026-01-02T05:04:05+0200", 1767323045), ("2026-01-02T03:04:05", 1767323045),
+    ("2026-13-02T03:04:05Z", None), ("never", None), ("", None), (None, None)])
+def test_epoch(aws, text, seconds):
+    assert aws.epoch(text) == seconds

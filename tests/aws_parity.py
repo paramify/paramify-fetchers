@@ -79,11 +79,25 @@ def _reason(text: str) -> str:
     return re.sub(r" ?\(?\bexit=\d+\)?", "", text.split(" -- ")[0])
 
 
+def _evidence(text: str) -> Any:
+    """The evidence, without the prefix the CLI puts before AWS's own error text."""
+    def clean(value: Any) -> Any:
+        if isinstance(value, dict):
+            return {k: clean(v) for k, v in value.items()}
+        if isinstance(value, list):
+            return [clean(v) for v in value]
+        if isinstance(value, str) and "aws: [ERROR]: " in value:
+            return value.replace("aws: [ERROR]: ", "").strip()
+        return value
+
+    return clean(json.loads(text))
+
+
 def _outcome(code: int, evidence: Path, status: Path, calls: list, unexpected: list, stderr: str) -> dict[str, Any]:
     files = {}
     for path in sorted(evidence.glob("*")) if evidence.is_dir() else []:
         try:
-            files[path.name] = json.loads(path.read_text())
+            files[path.name] = _evidence(path.read_text())
         except ValueError:
             files[path.name] = {"not JSON": path.read_text()}
     failure = json.loads(status.read_text()) if status.exists() else None
