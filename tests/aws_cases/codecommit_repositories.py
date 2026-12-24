@@ -28,6 +28,7 @@ CASES = {
     "list_denied": case(on(*LIST, error="AccessDenied")),
     "second_page_fails": case(on(*LIST, listed("full"), error="ThrottlingException", on_page=1)),
     "no_identity": case(on("sts", "get_caller_identity", error="ExpiredToken"), on(*LIST, {"repositories": []})),
+    "no_region": case(region=""),
     # Every way a repository can have no details: its own error (with and without a
     # message, by name and by ID), deleted since the list, and not mentioned at all.
     "unreadable_repositories": case(

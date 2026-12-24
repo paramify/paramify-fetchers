@@ -362,6 +362,43 @@
   ],
   "unexpected": []
  },
+ "no_region": {
+  "exit": 1,
+  "files": {
+   "aws_codecommit_repositories_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "service_status": "unknown",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "codecommit:ListRepositories",
+       "type": "partial_failure",
+       "message": "You must specify a region."
+      }
+     ]
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: aws codecommit list-repositories failed"
+  },
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "aws-global",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
  "unreadable_repositories": {
   "exit": 1,
   "files": {

@@ -1,13 +1,13 @@
 name: aws_lambda_scheduled_cleanup
-version: 0.1.0
+version: 0.1.1
 description: Proves a scheduled Lambda-based inactive-user cleanup job exists and is wired to an EventBridge rule, capturing the rule schedule, enabled state, Lambda targets, and function configuration.
 category: aws
 
 supports_targets: true
 
 runtime:
-  type: bash
-  entry: fetcher.sh
+  type: python
+  entry: fetcher.py
 
 output:
   type: json
@@ -47,7 +47,7 @@ evidence_set:
   reference_id: EVD-AWS-LAMBDA-SCHEDULED-CLEANUP
   name: AWS Lambda Scheduled Cleanup
   instructions: |
-    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/lambda_scheduled_cleanup/fetcher.sh
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/lambda_scheduled_cleanup/fetcher.py
 
     Access: AmazonEventBridgeReadOnlyAccess + AWSLambda_ReadOnlyAccess or equivalent read-only permissions on the target account.
 

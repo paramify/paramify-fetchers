@@ -1,13 +1,13 @@
 name: aws_ec2_instance_inventory
-version: 0.2.1
+version: 0.2.2
 description: Lists EC2 instances in the target region with their state, type, platform, network, boot and metadata service configuration, and the AMI that each one was launched from.
 category: aws
 
 supports_targets: true
 
 runtime:
-  type: bash
-  entry: fetcher.sh
+  type: python
+  entry: fetcher.py
 
 output:
   type: json
@@ -35,7 +35,7 @@ evidence_set:
   reference_id: EVD-AWS-EC2-INVENTORY
   name: AWS EC2 Instance Inventory
   instructions: |
-    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/ec2_instance_inventory/fetcher.sh
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/ec2_instance_inventory/fetcher.py
 
     Access: ec2:DescribeInstances and ec2:DescribeImages. The AWS managed policies AmazonEC2ReadOnlyAccess, SecurityAudit and ReadOnlyAccess include both. sts:GetCallerIdentity needs no permission. Without ec2:DescribeImages, the AMI details are null, ImageStatus is read_failed and the run fails.
 

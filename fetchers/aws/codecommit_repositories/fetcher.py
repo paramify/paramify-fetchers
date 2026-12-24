@@ -72,7 +72,7 @@ def collect(run: aws.Run) -> None:
     # The status keeps an account where CodeCommit is not in use apart from one with
     # no repositories (both have no results), and from a list call that failed.
     status = "enabled"
-    listed = run.call("codecommit", "list_repositories", label=False)
+    listed = run.call("codecommit", "list_repositories", label=False, named="codecommit:ListRepositories")
     if listed is None and run.service_unavailable:
         status = "not-enabled"
     elif listed is None:
