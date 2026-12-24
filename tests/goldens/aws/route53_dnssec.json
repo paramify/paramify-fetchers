@@ -1,0 +1,877 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_route53_dnssec_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "public_zones": 0,
+     "private_zones_skipped": 0,
+     "zones_signing": 0,
+     "zones_not_signing": 0,
+     "zones_not_signing_names": [],
+     "zones_unreadable": 0,
+     "zones_unreadable_names": []
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "route53",
+    "list_hosted_zones",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_route53_dnssec_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "public_zones": 4,
+     "private_zones_skipped": 2,
+     "zones_signing": 1,
+     "zones_not_signing": 3,
+     "zones_not_signing_names": [
+      "B.example.",
+      "a.example.",
+      "a.example."
+     ],
+     "zones_unreadable": 0,
+     "zones_unreadable_names": []
+    },
+    "results": [
+     {
+      "id": "Z3",
+      "name": "B.example.",
+      "record_count": 4,
+      "dnssec_readable": true,
+      "serve_signature": null,
+      "status_message": null,
+      "key_signing_keys": []
+     },
+     {
+      "id": "Z1",
+      "name": "a.example.",
+      "record_count": 4,
+      "dnssec_readable": true,
+      "serve_signature": "ACTION_NEEDED",
+      "status_message": "The key was deleted",
+      "key_signing_keys": [
+       {
+        "name": "ksk",
+        "status": "ACTIVE",
+        "status_message": "",
+        "flag": 257,
+        "signing_algorithm": "ECDSAP256SHA256",
+        "signing_algorithm_type": 13,
+        "digest_algorithm": "SHA-256",
+        "digest_algorithm_type": 2,
+        "key_tag": 0,
+        "ds_record": "1 13 2 AB",
+        "kms_arn": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/k",
+        "created_date": "2026-11-01T10:20:30.500000+00:00",
+        "last_modified_date": "2026-11-02T00:00:00+00:00"
+       }
+      ]
+     },
+     {
+      "id": "Z2",
+      "name": "a.example.",
+      "record_count": 0,
+      "dnssec_readable": true,
+      "serve_signature": "NOT_SIGNING",
+      "status_message": "",
+      "key_signing_keys": []
+     },
+     {
+      "id": "Z9",
+      "name": "b.example.",
+      "record_count": 4,
+      "dnssec_readable": true,
+      "serve_signature": "SIGNING",
+      "status_message": null,
+      "key_signing_keys": [
+       {
+        "name": "ksk",
+        "status": "ACTIVE",
+        "status_message": "",
+        "flag": 257,
+        "signing_algorithm": "ECDSAP256SHA256",
+        "signing_algorithm_type": 13,
+        "digest_algorithm": "SHA-256",
+        "digest_algorithm_type": 2,
+        "key_tag": 0,
+        "ds_record": "1 13 2 AB",
+        "kms_arn": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/k",
+        "created_date": "2026-11-01T10:20:30.500000+00:00",
+        "last_modified_date": "2026-11-02T00:00:00+00:00"
+       },
+       {
+        "name": "ksk-2",
+        "status": "INACTIVE",
+        "status_message": null,
+        "flag": null,
+        "signing_algorithm": null,
+        "signing_algorithm_type": null,
+        "digest_algorithm": null,
+        "digest_algorithm_type": null,
+        "key_tag": null,
+        "ds_record": null,
+        "kms_arn": null,
+        "created_date": null,
+        "last_modified_date": null
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "route53",
+    "get_dnssec",
+    "aws-us-gov-global",
+    {
+     "HostedZoneId": "Z1"
+    }
+   ],
+   [
+    "route53",
+    "get_dnssec",
+    "aws-us-gov-global",
+    {
+     "HostedZoneId": "Z2"
+    }
+   ],
+   [
+    "route53",
+    "get_dnssec",
+    "aws-us-gov-global",
+    {
+     "HostedZoneId": "Z3"
+    }
+   ],
+   [
+    "route53",
+    "get_dnssec",
+    "aws-us-gov-global",
+    {
+     "HostedZoneId": "Z9"
+    }
+   ],
+   [
+    "route53",
+    "list_hosted_zones",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "private_zones_only": {
+  "exit": 0,
+  "files": {
+   "aws_route53_dnssec_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "public_zones": 0,
+     "private_zones_skipped": 1,
+     "zones_signing": 0,
+     "zones_not_signing": 0,
+     "zones_not_signing_names": [],
+     "zones_unreadable": 0,
+     "zones_unreadable_names": []
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "route53",
+    "list_hosted_zones",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_keys_in_answer": {
+  "exit": 0,
+  "files": {
+   "aws_route53_dnssec_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "public_zones": 1,
+     "private_zones_skipped": 0,
+     "zones_signing": 1,
+     "zones_not_signing": 0,
+     "zones_not_signing_names": [],
+     "zones_unreadable": 0,
+     "zones_unreadable_names": []
+    },
+    "results": [
+     {
+      "id": "Z1",
+      "name": "a.example.",
+      "record_count": 4,
+      "dnssec_readable": true,
+      "serve_signature": "SIGNING",
+      "status_message": null,
+      "key_signing_keys": []
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "route53",
+    "get_dnssec",
+    "aws-us-gov-global",
+    {
+     "HostedZoneId": "Z1"
+    }
+   ],
+   [
+    "route53",
+    "list_hosted_zones",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "over_100_zones": {
+  "exit": 0,
+  "files": {
+   "aws_route53_dnssec_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "public_zones": 2,
+     "private_zones_skipped": 100,
+     "zones_signing": 0,
+     "zones_not_signing": 2,
+     "zones_not_signing_names": [
+      "a.",
+      "b."
+     ],
+     "zones_unreadable": 0,
+     "zones_unreadable_names": []
+    },
+    "results": [
+     {
+      "id": "Z1",
+      "name": "a.",
+      "record_count": 4,
+      "dnssec_readable": true,
+      "serve_signature": "NOT_SIGNING",
+      "status_message": "",
+      "key_signing_keys": []
+     },
+     {
+      "id": "Z2",
+      "name": "b.",
+      "record_count": 4,
+      "dnssec_readable": true,
+      "serve_signature": "NOT_SIGNING",
+      "status_message": "",
+      "key_signing_keys": []
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "route53",
+    "get_dnssec",
+    "aws-us-gov-global",
+    {
+     "HostedZoneId": "Z1"
+    }
+   ],
+   [
+    "route53",
+    "get_dnssec",
+    "aws-us-gov-global",
+    {
+     "HostedZoneId": "Z2"
+    }
+   ],
+   [
+    "route53",
+    "list_hosted_zones",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_denied": {
+  "exit": 1,
+  "files": {
+   "aws_route53_dnssec_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "route53:ListHostedZones",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the ListHostedZones operation: User is not authorized to perform this action"
+      }
+     ]
+    },
+    "summary": {
+     "public_zones": null,
+     "private_zones_skipped": null,
+     "zones_signing": null,
+     "zones_not_signing": null,
+     "zones_not_signing_names": null,
+     "zones_unreadable": null,
+     "zones_unreadable_names": null
+    },
+    "results": null
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws route53 list-hosted-zones failed"
+  },
+  "requests": [
+   [
+    "route53",
+    "list_hosted_zones",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_route53_dnssec_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "route53:ListHostedZones",
+       "type": "rate_limited",
+       "message": "An error occurred (Throttling) when calling the ListHostedZones operation: example message"
+      }
+     ]
+    },
+    "summary": {
+     "public_zones": null,
+     "private_zones_skipped": null,
+     "zones_signing": null,
+     "zones_not_signing": null,
+     "zones_not_signing_names": null,
+     "zones_unreadable": null,
+     "zones_unreadable_names": null
+    },
+    "results": null
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws route53 list-hosted-zones failed"
+  },
+  "requests": [
+   [
+    "route53",
+    "list_hosted_zones",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "dnssec_denied": {
+  "exit": 1,
+  "files": {
+   "aws_route53_dnssec_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "route53:GetDNSSEC",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the GetDNSSEC operation: User is not authorized to perform this action"
+      }
+     ]
+    },
+    "summary": {
+     "public_zones": 2,
+     "private_zones_skipped": 0,
+     "zones_signing": 1,
+     "zones_not_signing": 0,
+     "zones_not_signing_names": [],
+     "zones_unreadable": 1,
+     "zones_unreadable_names": [
+      "b."
+     ]
+    },
+    "results": [
+     {
+      "id": "Z1",
+      "name": "a.",
+      "record_count": 4,
+      "dnssec_readable": true,
+      "serve_signature": "SIGNING",
+      "status_message": null,
+      "key_signing_keys": [
+       {
+        "name": "ksk",
+        "status": "ACTIVE",
+        "status_message": "",
+        "flag": 257,
+        "signing_algorithm": "ECDSAP256SHA256",
+        "signing_algorithm_type": 13,
+        "digest_algorithm": "SHA-256",
+        "digest_algorithm_type": 2,
+        "key_tag": 0,
+        "ds_record": "1 13 2 AB",
+        "kms_arn": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/k",
+        "created_date": "2026-11-01T10:20:30.500000+00:00",
+        "last_modified_date": "2026-11-02T00:00:00+00:00"
+       }
+      ]
+     },
+     {
+      "id": "Z2",
+      "name": "b.",
+      "record_count": 4,
+      "dnssec_readable": false,
+      "serve_signature": null,
+      "status_message": null,
+      "key_signing_keys": null
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws route53 get-dnssec (Z2) failed"
+  },
+  "requests": [
+   [
+    "route53",
+    "get_dnssec",
+    "aws-us-gov-global",
+    {
+     "HostedZoneId": "Z1"
+    }
+   ],
+   [
+    "route53",
+    "get_dnssec",
+    "aws-us-gov-global",
+    {
+     "HostedZoneId": "Z2"
+    }
+   ],
+   [
+    "route53",
+    "list_hosted_zones",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "two_kinds_of_failure": {
+  "exit": 1,
+  "files": {
+   "aws_route53_dnssec_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "route53:GetDNSSEC",
+       "type": "rate_limited",
+       "message": "An error occurred (Throttling) when calling the GetDNSSEC operation: example message"
+      },
+      {
+       "operation": "route53:GetDNSSEC",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the GetDNSSEC operation: User is not authorized to perform this action"
+      }
+     ]
+    },
+    "summary": {
+     "public_zones": 2,
+     "private_zones_skipped": 0,
+     "zones_signing": 0,
+     "zones_not_signing": 0,
+     "zones_not_signing_names": [],
+     "zones_unreadable": 2,
+     "zones_unreadable_names": [
+      "a.",
+      "b."
+     ]
+    },
+    "results": [
+     {
+      "id": "Z1",
+      "name": "a.",
+      "record_count": 4,
+      "dnssec_readable": false,
+      "serve_signature": null,
+      "status_message": null,
+      "key_signing_keys": null
+     },
+     {
+      "id": "Z2",
+      "name": "b.",
+      "record_count": 4,
+      "dnssec_readable": false,
+      "serve_signature": null,
+      "status_message": null,
+      "key_signing_keys": null
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "2 AWS API failure(s); first: aws route53 get-dnssec (Z2) failed; aws route53 get-dnssec (Z1) failed"
+  },
+  "requests": [
+   [
+    "route53",
+    "get_dnssec",
+    "aws-us-gov-global",
+    {
+     "HostedZoneId": "Z1"
+    }
+   ],
+   [
+    "route53",
+    "get_dnssec",
+    "aws-us-gov-global",
+    {
+     "HostedZoneId": "Z2"
+    }
+   ],
+   [
+    "route53",
+    "list_hosted_zones",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_identity": {
+  "exit": 1,
+  "files": {
+   "aws_route53_dnssec_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "sts:GetCallerIdentity",
+       "type": "auth_failed",
+       "message": "An error occurred (ExpiredToken) when calling the GetCallerIdentity operation: example message"
+      }
+     ]
+    },
+    "summary": {
+     "public_zones": 1,
+     "private_zones_skipped": 0,
+     "zones_signing": 1,
+     "zones_not_signing": 0,
+     "zones_not_signing_names": [],
+     "zones_unreadable": 0,
+     "zones_unreadable_names": []
+    },
+    "results": [
+     {
+      "id": "Z1",
+      "name": "a.example.",
+      "record_count": 4,
+      "dnssec_readable": true,
+      "serve_signature": "SIGNING",
+      "status_message": null,
+      "key_signing_keys": []
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "auth_failed",
+   "error": "1 AWS API failure(s); first: aws sts get-caller-identity failed"
+  },
+  "requests": [
+   [
+    "route53",
+    "get_dnssec",
+    "aws-us-gov-global",
+    {
+     "HostedZoneId": "Z1"
+    }
+   ],
+   [
+    "route53",
+    "list_hosted_zones",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_region": {
+  "exit": 0,
+  "files": {
+   "aws_route53_dnssec_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-east-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "public_zones": 1,
+     "private_zones_skipped": 0,
+     "zones_signing": 1,
+     "zones_not_signing": 0,
+     "zones_not_signing_names": [],
+     "zones_unreadable": 0,
+     "zones_unreadable_names": []
+    },
+    "results": [
+     {
+      "id": "Z1",
+      "name": "a.example.",
+      "record_count": 4,
+      "dnssec_readable": true,
+      "serve_signature": "SIGNING",
+      "status_message": null,
+      "key_signing_keys": []
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "route53",
+    "get_dnssec",
+    "aws-global",
+    {
+     "HostedZoneId": "Z1"
+    }
+   ],
+   [
+    "route53",
+    "list_hosted_zones",
+    "aws-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-east-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "aws_region_only": {
+  "exit": 0,
+  "files": {
+   "aws_route53_dnssec_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "public_zones": 1,
+     "private_zones_skipped": 0,
+     "zones_signing": 1,
+     "zones_not_signing": 0,
+     "zones_not_signing_names": [],
+     "zones_unreadable": 0,
+     "zones_unreadable_names": []
+    },
+    "results": [
+     {
+      "id": "Z1",
+      "name": "a.example.",
+      "record_count": 4,
+      "dnssec_readable": true,
+      "serve_signature": "SIGNING",
+      "status_message": null,
+      "key_signing_keys": []
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "route53",
+    "get_dnssec",
+    "aws-us-gov-global",
+    {
+     "HostedZoneId": "Z1"
+    }
+   ],
+   [
+    "route53",
+    "list_hosted_zones",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

@@ -7,22 +7,22 @@ failed is null, not an account with no zones; and every page of the list is read
 """
 from __future__ import annotations
 
-import shutil
+import os
+import runpy
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 import pytest
 
-from tests.aws_cli_fake import IDENTITY_RULE, run_fetcher
+pytest.importorskip("boto3")
 
-pytestmark = pytest.mark.skipif(
-    not (shutil.which("bash") and shutil.which("jq")), reason="requires bash and jq"
-)
+from tests import aws_parity  # noqa: E402
+from tests.aws_fake import on  # noqa: E402
 
-FETCHER = "route53_dnssec"
+LIST, GET = ("route53", "list_hosted_zones"), ("route53", "get_dnssec")
 KMS_ARN = "arn:aws-us-gov:kms:us-gov-west-1:111111111111:key/example-key"
-DENIED_DNSSEC = ("An error occurred (AccessDenied) when calling the GetDNSSEC operation: "
-                 "User is not authorized to perform: route53:GetDNSSEC")
-DENIED_LIST = ("An error occurred (AccessDenied) when calling the ListHostedZones operation: "
-               "User is not authorized to perform: route53:ListHostedZones")
 
 
 def _zone(zone_id, name, private=False, count=4):
@@ -51,37 +51,33 @@ NOT_SIGNING = {"Status": {"ServeSignature": "NOT_SIGNING"}, "KeySigningKeys": []
 
 def _rules(pages, dnssec):
     """pages: a list of zone lists; dnssec: {zone id: response body, or "denied"}."""
-    rules = [IDENTITY_RULE]
-    # Later pages first: the first-page rule's match is a substring of theirs.
-    for i in range(len(pages) - 1, 0, -1):
-        body = {"HostedZones": pages[i]}
-        if i + 1 < len(pages):
-            body["NextToken"] = f"page-{i + 1}"
-        rules.append({"match": ["route53 list-hosted-zones", f"--starting-token page-{i}"], "body": body})
-    first = {"HostedZones": pages[0]}
-    if len(pages) > 1:
-        first["NextToken"] = "page-1"
-    rules.append({"match": ["route53 list-hosted-zones"], "body": first})
-    for zone_id, body in dnssec.items():
-        if body == "denied":
-            rules.append({"match": [f"route53 get-dnssec --hosted-zone-id {zone_id} "], "error": DENIED_DNSSEC})
-        else:
-            rules.append({"match": [f"route53 get-dnssec --hosted-zone-id {zone_id} "], "body": body})
-    return rules
+    return [on(*LIST, *({"HostedZones": page} for page in pages))] + [
+        on(*GET, error="AccessDenied", when={"HostedZoneId": zone_id})
+        if body == "denied" else on(*GET, body, when={"HostedZoneId": zone_id})
+        for zone_id, body in dnssec.items()]
+
+
+def _run(tmp_path: Path, rules: list, region: str = "us-gov-west-1", env: dict | None = None) -> SimpleNamespace:
+    run = aws_parity.run_python("route53_dnssec", aws_parity.case(*rules, region=region, env=env), tmp_path)
+    ((name, evidence),) = run["files"].items()
+    return SimpleNamespace(
+        code=run["exit"], stderr=run["stderr"], status=run["failure"], requests=run["requests"], evidence=evidence,
+        path=tmp_path / "evidence" / name, summary=evidence["summary"], metadata=evidence["metadata"],
+        dnssec_calls=[r[3]["HostedZoneId"] for r in run["requests"] if r[1] == "get_dnssec"])
 
 
 def test_signing_and_not_signing_zones_are_counted_and_private_zones_skipped(tmp_path):
     pages = [[_zone("Z1EXAMPLE", "example.com."), _zone("Z2EXAMPLE", "example.org."),
               _zone("Z3EXAMPLE", "internal.example.", private=True)]]
-    run = run_fetcher(FETCHER, tmp_path, _rules(pages, {"Z1EXAMPLE": _signing(), "Z2EXAMPLE": NOT_SIGNING}))
-    assert run.proc.returncode == 0, run.proc.stderr
+    run = _run(tmp_path, _rules(pages, {"Z1EXAMPLE": _signing(), "Z2EXAMPLE": NOT_SIGNING}))
+    assert run.code == 0, run.stderr
     assert run.path.name == "aws_route53_dnssec_ambient.json", "hosted zones are global, so no region"
     assert run.summary == {
         "public_zones": 2, "private_zones_skipped": 1,
         "zones_signing": 1, "zones_not_signing": 1, "zones_not_signing_names": ["example.org."],
         "zones_unreadable": 0, "zones_unreadable_names": [],
     }
-    assert not run.called("Z3EXAMPLE"), "a private zone's DNSSEC is not read"
+    assert "Z3EXAMPLE" not in run.dnssec_calls, "a private zone's DNSSEC is not read"
     signed, unsigned = run.evidence["results"]
     assert signed["id"] == "Z1EXAMPLE" and signed["name"] == "example.com." and signed["record_count"] == 4
     assert signed["serve_signature"] == "SIGNING" and signed["dnssec_readable"] is True
@@ -90,7 +86,7 @@ def test_signing_and_not_signing_zones_are_counted_and_private_zones_skipped(tmp
         "signing_algorithm": "ECDSAP256SHA256", "signing_algorithm_type": 13,
         "digest_algorithm": "SHA-256", "digest_algorithm_type": 2, "key_tag": 12345,
         "ds_record": "12345 13 2 ABCDEF", "kms_arn": KMS_ARN,
-        "created_date": "2026-12-01T00:00:00Z", "last_modified_date": "2026-12-02T00:00:00Z",
+        "created_date": "2026-12-01T00:00:00+00:00", "last_modified_date": "2026-12-02T00:00:00+00:00",
     }]
     assert "PUBLIC-KEY-MATERIAL" not in run.path.read_text(), "the public key is not kept"
     assert unsigned["serve_signature"] == "NOT_SIGNING" and unsigned["key_signing_keys"] == []
@@ -100,12 +96,12 @@ def test_signing_and_not_signing_zones_are_counted_and_private_zones_skipped(tmp
 
 def test_an_account_with_no_public_zones_is_empty_not_failed(tmp_path):
     pages = [[_zone("Z3EXAMPLE", "internal.example.", private=True)]]
-    run = run_fetcher(FETCHER, tmp_path, _rules(pages, {}))
-    assert run.proc.returncode == 0, run.proc.stderr
+    run = _run(tmp_path, _rules(pages, {}))
+    assert run.code == 0, run.stderr
     assert run.evidence["results"] == []
     assert run.summary["public_zones"] == 0 and run.summary["private_zones_skipped"] == 1
     assert run.summary["zones_signing"] == 0 and run.summary["zones_not_signing"] == 0
-    assert not run.called("get-dnssec")
+    assert not run.dnssec_calls
 
 
 def test_every_page_of_the_zone_list_is_read(tmp_path):
@@ -113,18 +109,17 @@ def test_every_page_of_the_zone_list_is_read(tmp_path):
              [_zone("Z2EXAMPLE", "b.example.com."), _zone("Z9EXAMPLE", "c.internal.", private=True)],
              [_zone("Z3EXAMPLE", "c.example.com.")]]
     dnssec = {"Z1EXAMPLE": _signing(), "Z2EXAMPLE": _signing(), "Z3EXAMPLE": NOT_SIGNING}
-    run = run_fetcher(FETCHER, tmp_path, _rules(pages, dnssec))
-    assert run.proc.returncode == 0, run.proc.stderr
+    run = _run(tmp_path, _rules(pages, dnssec))
+    assert run.code == 0, run.stderr
     assert [z["id"] for z in run.evidence["results"]] == ["Z1EXAMPLE", "Z2EXAMPLE", "Z3EXAMPLE"]
     assert run.summary["public_zones"] == 3 and run.summary["private_zones_skipped"] == 1
     assert run.summary["zones_signing"] == 2 and run.summary["zones_not_signing_names"] == ["c.example.com."]
-    assert run.called("--starting-token page-1") and run.called("--starting-token page-2")
 
 
 def test_a_denied_dnssec_call_is_unreadable_not_unsigned(tmp_path):
     pages = [[_zone("Z1EXAMPLE", "example.com."), _zone("Z2EXAMPLE", "example.org.")]]
-    run = run_fetcher(FETCHER, tmp_path, _rules(pages, {"Z1EXAMPLE": _signing(), "Z2EXAMPLE": "denied"}))
-    assert run.proc.returncode == 1
+    run = _run(tmp_path, _rules(pages, {"Z1EXAMPLE": _signing(), "Z2EXAMPLE": "denied"}))
+    assert run.code == 1
     rows = {z["id"]: z for z in run.evidence["results"]}
     denied = rows["Z2EXAMPLE"]
     assert denied["dnssec_readable"] is False
@@ -139,46 +134,59 @@ def test_a_denied_dnssec_call_is_unreadable_not_unsigned(tmp_path):
 
 
 def test_a_denied_zone_list_is_null_not_an_empty_account(tmp_path):
-    rules = [IDENTITY_RULE, {"match": ["route53 list-hosted-zones"], "error": DENIED_LIST}]
-    run = run_fetcher(FETCHER, tmp_path, rules)
-    assert run.proc.returncode == 1
+    rules = [on(*LIST, error="AccessDenied")]
+    run = _run(tmp_path, rules)
+    assert run.code == 1
     assert run.evidence["results"] is None
     assert all(v is None for v in run.summary.values()), run.summary
     assert run.metadata["api_failures"][0]["operation"] == "route53:ListHostedZones"
     assert run.status["code"] == "not_authorized"
-    assert not run.called("get-dnssec")
+    assert not run.dnssec_calls
 
 
 def test_a_failed_later_page_fails_the_whole_zone_list(tmp_path):
-    rules = [IDENTITY_RULE,
-             {"match": ["route53 list-hosted-zones", "--starting-token page-1"],
-              "error": "An error occurred (Throttling) when calling the ListHostedZones operation: Rate exceeded"},
-             {"match": ["route53 list-hosted-zones"],
-              "body": {"HostedZones": [_zone("Z1EXAMPLE", "example.com.")], "NextToken": "page-1"}}]
-    run = run_fetcher(FETCHER, tmp_path, rules)
-    assert run.proc.returncode == 1
+    rules = [on(*LIST, {"HostedZones": [_zone("Z1EXAMPLE", "example.com.")]}, error="Throttling", on_page=1)]
+    run = _run(tmp_path, rules)
+    assert run.code == 1
     assert run.evidence["results"] is None and run.summary["public_zones"] is None
     assert run.status["code"] == "rate_limited"
 
 
 def test_without_any_region_the_global_endpoint_region_is_used(tmp_path):
     pages = [[_zone("Z1EXAMPLE", "example.com.")]]
-    run = run_fetcher(FETCHER, tmp_path, _rules(pages, {"Z1EXAMPLE": _signing()}), region="")
-    assert run.proc.returncode == 0, run.proc.stderr
+    run = _run(tmp_path, _rules(pages, {"Z1EXAMPLE": _signing()}), region="")
+    assert run.code == 0, run.stderr
     assert run.metadata["region"] == "us-east-1"
 
 
 def test_a_profile_without_a_region_keeps_the_profile_region(tmp_path):
-    """The CLI reads the profile's own region (us-gov-west-1 in GovCloud), so none is forced."""
+    """boto3 reads the profile's own region (us-gov-west-1 in GovCloud), so none is forced."""
+    config = tmp_path / "aws-config"
+    config.write_text("[profile example-govcloud]\nregion = us-gov-west-1\n")
     pages = [[_zone("Z1EXAMPLE", "example.com.")]]
-    run = run_fetcher(FETCHER, tmp_path, _rules(pages, {"Z1EXAMPLE": _signing()}), region="",
-                      env={"AWS_PROFILE": "example-govcloud"})
-    assert run.proc.returncode == 0, run.proc.stderr
+    run = _run(tmp_path, _rules(pages, {"Z1EXAMPLE": _signing()}), region="",
+               env={"AWS_PROFILE": "example-govcloud", "AWS_CONFIG_FILE": str(config)})
+    assert run.code == 0, run.stderr
     assert run.metadata["region"] == ""
     assert run.path.name == "aws_route53_dnssec_example-govcloud.json"
+    # GovCloud's own Route 53 endpoint, not the one that us-east-1 gives.
+    assert {request[2] for request in run.requests if request[0] == "route53"} == {"aws-us-gov-global"}
+
+
+def test_a_profile_in_the_env_file_keeps_the_profile_region(tmp_path, monkeypatch):
+    """The .env is read before the region is chosen, so us-east-1 is not forced on its profile."""
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    fetcher = runpy.run_path(str(aws_parity.REPO_ROOT / "fetchers" / "aws" / "route53_dnssec" / "fetcher.py"))
+    env_file = tmp_path / ".env"
+    env_file.write_text("AWS_PROFILE=example-govcloud\n")
+    monkeypatch.setattr(fetcher["aws"], "dotenv_path", lambda: env_file)
+    with mock.patch.dict(os.environ):
+        for name in ("AWS_PROFILE", "AWS_REGION", "AWS_DEFAULT_REGION"):
+            os.environ.pop(name, None)
+        assert fetcher["default_region"]() == ""
 
 
 def test_summary_fields_match_the_instructions(tmp_path, assert_summary_documented):
     pages = [[_zone("Z1EXAMPLE", "example.com."), _zone("Z2EXAMPLE", "example.org.")]]
-    run = run_fetcher(FETCHER, tmp_path, _rules(pages, {"Z1EXAMPLE": _signing(), "Z2EXAMPLE": "denied"}))
+    run = _run(tmp_path, _rules(pages, {"Z1EXAMPLE": _signing(), "Z2EXAMPLE": "denied"}))
     assert_summary_documented("aws/route53_dnssec", run.summary)

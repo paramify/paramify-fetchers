@@ -1,4 +1,14 @@
-from tests.aws_cases.waf_all_rules import ARN, BOTH, GET, LIST, MATCH, RATE, got, rule, summary
+from tests.aws_cases.waf_all_rules import (
+    ARN,
+    BOTH,
+    GET,
+    LIST,
+    MATCH,
+    RATE,
+    got,
+    rule,
+    summary,
+)
 from tests.aws_parity import case, on
 
 
