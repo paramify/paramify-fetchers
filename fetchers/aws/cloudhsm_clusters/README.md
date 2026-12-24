@@ -73,7 +73,7 @@ not read the backups of deleted clusters.
 
 ## Regions without CloudHSM
 
-CloudHSM is not in every region. In such a region, the AWS CLI cannot connect
+CloudHSM is not in every region. In such a region, the fetcher cannot connect
 to the CloudHSM endpoint. A network failure gives the same message, so the
 fetcher then reads the regions where AWS offers CloudHSM. These are in the
 public SSM parameter
@@ -105,5 +105,5 @@ failed call. If the backups call fails, the fetcher still writes the clusters.
 
 ```bash
 AWS_PROFILE=<profile> AWS_DEFAULT_REGION=<region> \
-  EVIDENCE_DIR=./evidence bash fetchers/aws/cloudhsm_clusters/fetcher.sh
+  EVIDENCE_DIR=./evidence python fetchers/aws/cloudhsm_clusters/fetcher.py
 ```
