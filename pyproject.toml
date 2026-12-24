@@ -142,7 +142,8 @@ servicenow = ["defusedxml"]
 # because every AWS fetcher is moving to boto3.
 # 1.43.37 is the first version that pages the same calls as the AWS CLI. An older one reads only the first
 # page of a transit gateway's routes, with no error.
-aws = ["boto3>=1.43.37", "botocore>=1.43.37"]
+# The crt extra lets boto3 use a profile signed in with `aws login`. Without it, every call fails.
+aws = ["boto3>=1.43.37", "botocore[crt]>=1.43.37"]
 # The kubernetes and istio categories read a cluster through the Kubernetes API client, with a kubeconfig or the
 # in-cluster service account. cryptography: istio_mesh_security reads the mesh root certificate. Keep the kubernetes
 # pin in step with requirements.txt.
@@ -151,7 +152,7 @@ kubernetes = ["kubernetes>=37.0.3,<37.0.4", "cryptography>=42.0.0,<52"]
 # Entra sign-in to TFVC; the checkov CLI itself is installed separately (see the checkov extra), and
 # the azure-mgmt SDKs stay out (see the azure extra).
 all = ["textual>=8,<9", "azure-identity>=1.25.3,<2", "pytest", "ruff", "mypy", "defusedxml",
-       "boto3>=1.43.37", "botocore>=1.43.37"]
+       "boto3>=1.43.37", "botocore[crt]>=1.43.37"]
 
 # The single entry point. `paramify` steers every front-end: the headless
 # commands, plus `paramify tui`. (Renaming later is a one-line change here; add
