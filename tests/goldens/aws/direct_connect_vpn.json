@@ -1,0 +1,3413 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_direct_connect_vpn_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "direct_connect_status": "collected",
+     "connections": 0,
+     "lags": 0,
+     "virtual_interfaces": 0,
+     "direct_connect_gateways": 0,
+     "direct_connect_gateway_associations": 0,
+     "vpn_connections": 0,
+     "vpn_tunnels": 0,
+     "customer_gateways": 0
+    },
+    "direct_connect": {
+     "status": "collected",
+     "connections": [],
+     "lags": [],
+     "virtual_interfaces": [],
+     "gateways": []
+    },
+    "site_to_site_vpn": {
+     "vpn_connections": [],
+     "customer_gateways": []
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "directconnect",
+    "describe_connections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "directconnect",
+    "describe_direct_connect_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "directconnect",
+    "describe_lags",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "directconnect",
+    "describe_virtual_interfaces",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_customer_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpn_connections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_direct_connect_vpn_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "direct_connect_status": "collected",
+     "connections": 3,
+     "lags": 2,
+     "virtual_interfaces": 3,
+     "direct_connect_gateways": 3,
+     "direct_connect_gateway_associations": 4,
+     "vpn_connections": 2,
+     "vpn_tunnels": 3,
+     "customer_gateways": 2
+    },
+    "direct_connect": {
+     "status": "collected",
+     "connections": [
+      {
+       "connection_id": "dxcon-1",
+       "name": "one",
+       "state": "available",
+       "location": "Loc1",
+       "region": "us-gov-west-1",
+       "bandwidth": "10Gbps",
+       "lag_id": "dxlag-1",
+       "partner_name": "partner",
+       "provider_name": "provider",
+       "owner_account": "111122223333",
+       "has_logical_redundancy": "yes",
+       "encryption_mode": "must_encrypt",
+       "macsec_capable": true,
+       "port_encryption_status": "Encryption Up",
+       "macsec_keys": [
+        {
+         "ckn": "0123",
+         "state": "associated",
+         "start_on": "2026-12-01"
+        },
+        {
+         "ckn": "4567",
+         "state": null,
+         "start_on": null
+        }
+       ]
+      },
+      {
+       "connection_id": "dxcon-2",
+       "name": null,
+       "state": null,
+       "location": null,
+       "region": null,
+       "bandwidth": null,
+       "lag_id": null,
+       "partner_name": null,
+       "provider_name": null,
+       "owner_account": null,
+       "has_logical_redundancy": null,
+       "encryption_mode": null,
+       "macsec_capable": null,
+       "port_encryption_status": null,
+       "macsec_keys": []
+      },
+      {
+       "connection_id": "dxcon-3",
+       "name": null,
+       "state": null,
+       "location": null,
+       "region": null,
+       "bandwidth": null,
+       "lag_id": null,
+       "partner_name": null,
+       "provider_name": null,
+       "owner_account": null,
+       "has_logical_redundancy": null,
+       "encryption_mode": null,
+       "macsec_capable": false,
+       "port_encryption_status": null,
+       "macsec_keys": []
+      }
+     ],
+     "lags": [
+      {
+       "lag_id": "dxlag-1",
+       "name": "lag",
+       "state": "available",
+       "location": "Loc1",
+       "region": "us-gov-west-1",
+       "connections_bandwidth": "10Gbps",
+       "number_of_connections": 2,
+       "minimum_links": 0,
+       "owner_account": "111122223333",
+       "has_logical_redundancy": "no",
+       "connection_ids": [
+        "dxcon-1",
+        "dxcon-2",
+        null
+       ],
+       "encryption_mode": "should_encrypt",
+       "macsec_capable": false,
+       "macsec_keys": [
+        {
+         "ckn": "0123",
+         "state": "associated",
+         "start_on": "2026-12-01"
+        },
+        {
+         "ckn": "4567",
+         "state": null,
+         "start_on": null
+        }
+       ]
+      },
+      {
+       "lag_id": "dxlag-2",
+       "name": null,
+       "state": null,
+       "location": null,
+       "region": null,
+       "connections_bandwidth": null,
+       "number_of_connections": null,
+       "minimum_links": null,
+       "owner_account": null,
+       "has_logical_redundancy": null,
+       "connection_ids": [],
+       "encryption_mode": null,
+       "macsec_capable": null,
+       "macsec_keys": []
+      }
+     ],
+     "virtual_interfaces": [
+      {
+       "virtual_interface_id": "dxvif-1",
+       "name": "vif",
+       "type": "transit",
+       "state": "available",
+       "vlan": 101,
+       "connection_id": "dxcon-1",
+       "virtual_gateway_id": "vgw-1",
+       "direct_connect_gateway_id": "dxgw-1",
+       "address_family": "ipv4",
+       "asn": 65001,
+       "amazon_side_asn": 64512,
+       "mtu": 8500,
+       "jumbo_frame_capable": true,
+       "site_link_enabled": false,
+       "region": "us-gov-west-1",
+       "location": "Loc1",
+       "owner_account": "111122223333",
+       "route_filter_prefixes": [
+        "192.0.2.0/24",
+        null
+       ],
+       "bgp_peers": [
+        {
+         "bgp_peer_id": "peer-1",
+         "address_family": "ipv4",
+         "asn": 65001,
+         "bgp_peer_state": "available",
+         "bgp_status": "up"
+        },
+        {
+         "bgp_peer_id": null,
+         "address_family": null,
+         "asn": 4200000000,
+         "bgp_peer_state": null,
+         "bgp_status": null
+        },
+        {
+         "bgp_peer_id": null,
+         "address_family": null,
+         "asn": null,
+         "bgp_peer_state": null,
+         "bgp_status": null
+        }
+       ]
+      },
+      {
+       "virtual_interface_id": "dxvif-2",
+       "name": null,
+       "type": null,
+       "state": null,
+       "vlan": null,
+       "connection_id": null,
+       "virtual_gateway_id": null,
+       "direct_connect_gateway_id": null,
+       "address_family": null,
+       "asn": 0,
+       "amazon_side_asn": null,
+       "mtu": null,
+       "jumbo_frame_capable": false,
+       "site_link_enabled": true,
+       "region": null,
+       "location": null,
+       "owner_account": null,
+       "route_filter_prefixes": [],
+       "bgp_peers": []
+      },
+      {
+       "virtual_interface_id": "dxvif-3",
+       "name": null,
+       "type": null,
+       "state": null,
+       "vlan": null,
+       "connection_id": null,
+       "virtual_gateway_id": null,
+       "direct_connect_gateway_id": null,
+       "address_family": null,
+       "asn": null,
+       "amazon_side_asn": null,
+       "mtu": null,
+       "jumbo_frame_capable": null,
+       "site_link_enabled": null,
+       "region": null,
+       "location": null,
+       "owner_account": null,
+       "route_filter_prefixes": [],
+       "bgp_peers": []
+      }
+     ],
+     "gateways": [
+      {
+       "direct_connect_gateway_id": "dxgw-1",
+       "name": "gateway",
+       "state": "available",
+       "amazon_side_asn": 64512,
+       "owner_account": "111122223333",
+       "associations": [
+        {
+         "association_id": "assoc-1",
+         "association_state": "associated",
+         "associated_gateway_id": "tgw-1",
+         "associated_gateway_type": "transitGateway",
+         "associated_gateway_region": "us-gov-west-1",
+         "associated_gateway_owner_account": "1",
+         "associated_core_network_id": null,
+         "associated_core_network_owner_account": null,
+         "allowed_prefixes": [
+          "10.0.0.0/16",
+          null
+         ]
+        },
+        {
+         "association_id": "assoc-2",
+         "association_state": null,
+         "associated_gateway_id": "vgw-1",
+         "associated_gateway_type": null,
+         "associated_gateway_region": "us-gov-east-1",
+         "associated_gateway_owner_account": "2",
+         "associated_core_network_id": null,
+         "associated_core_network_owner_account": null,
+         "allowed_prefixes": []
+        },
+        {
+         "association_id": "assoc-3",
+         "association_state": null,
+         "associated_gateway_id": null,
+         "associated_gateway_type": null,
+         "associated_gateway_region": null,
+         "associated_gateway_owner_account": null,
+         "associated_core_network_id": "core-1",
+         "associated_core_network_owner_account": "3",
+         "allowed_prefixes": []
+        }
+       ]
+      },
+      {
+       "direct_connect_gateway_id": "dxgw-2",
+       "name": null,
+       "state": null,
+       "amazon_side_asn": null,
+       "owner_account": null,
+       "associations": []
+      },
+      {
+       "direct_connect_gateway_id": "dxgw-3",
+       "name": null,
+       "state": null,
+       "amazon_side_asn": null,
+       "owner_account": null,
+       "associations": [
+        {
+         "association_id": "assoc-4",
+         "association_state": null,
+         "associated_gateway_id": null,
+         "associated_gateway_type": null,
+         "associated_gateway_region": null,
+         "associated_gateway_owner_account": null,
+         "associated_core_network_id": null,
+         "associated_core_network_owner_account": null,
+         "allowed_prefixes": []
+        }
+       ]
+      }
+     ]
+    },
+    "site_to_site_vpn": {
+     "vpn_connections": [
+      {
+       "vpn_connection_id": "vpn-1",
+       "name": "site-é",
+       "state": "available",
+       "type": "ipsec.1",
+       "category": "VPN",
+       "customer_gateway_id": "cgw-1",
+       "vpn_gateway_id": "vgw-1",
+       "transit_gateway_id": "tgw-1",
+       "vpn_concentrator_id": "vcn-1",
+       "core_network_arn": "arn:core",
+       "gateway_association_state": "associated",
+       "pre_shared_key_in_secrets_manager": true,
+       "static_routes_only": false,
+       "enable_acceleration": true,
+       "local_ipv4_network_cidr": "10.0.0.0/8",
+       "remote_ipv4_network_cidr": "0.0.0.0/0",
+       "local_ipv6_network_cidr": "::/0",
+       "remote_ipv6_network_cidr": "fd00::/8",
+       "outside_ip_address_type": "PublicIpv4",
+       "tunnel_inside_ip_version": "ipv4",
+       "routes": [
+        {
+         "destination_cidr_block": "10.20.0.0/16",
+         "source": "Static",
+         "state": "available"
+        },
+        {
+         "destination_cidr_block": null,
+         "source": null,
+         "state": null
+        }
+       ],
+       "tunnels": [
+        {
+         "outside_ip_address": "192.0.2.10",
+         "tunnel_inside_cidr": "169.254.10.0/30",
+         "tunnel_inside_ipv6_cidr": "fd00::/126",
+         "ike_versions": [
+          "ikev1",
+          "ikev2"
+         ],
+         "phase1_encryption_algorithms": [
+          "AES256-GCM-16"
+         ],
+         "phase2_encryption_algorithms": [
+          "AES256-GCM-16"
+         ],
+         "phase1_integrity_algorithms": [
+          "SHA2-384"
+         ],
+         "phase2_integrity_algorithms": [
+          "SHA2-384"
+         ],
+         "phase1_dh_group_numbers": [
+          21
+         ],
+         "phase2_dh_group_numbers": [
+          22
+         ],
+         "phase1_lifetime_seconds": 28800,
+         "phase2_lifetime_seconds": 3600,
+         "rekey_margin_time_seconds": 540,
+         "rekey_fuzz_percentage": 0,
+         "replay_window_size": 1024,
+         "dpd_timeout_seconds": 30,
+         "dpd_timeout_action": "restart",
+         "startup_action": "start",
+         "log_enabled": true,
+         "log_group_arn": "arn:logs",
+         "log_output_format": "json",
+         "enable_tunnel_lifecycle_control": false
+        },
+        {
+         "outside_ip_address": "192.0.2.11",
+         "tunnel_inside_cidr": null,
+         "tunnel_inside_ipv6_cidr": null,
+         "ike_versions": [],
+         "phase1_encryption_algorithms": null,
+         "phase2_encryption_algorithms": null,
+         "phase1_integrity_algorithms": null,
+         "phase2_integrity_algorithms": null,
+         "phase1_dh_group_numbers": null,
+         "phase2_dh_group_numbers": null,
+         "phase1_lifetime_seconds": null,
+         "phase2_lifetime_seconds": null,
+         "rekey_margin_time_seconds": null,
+         "rekey_fuzz_percentage": null,
+         "replay_window_size": null,
+         "dpd_timeout_seconds": null,
+         "dpd_timeout_action": null,
+         "startup_action": null,
+         "log_enabled": false,
+         "log_group_arn": null,
+         "log_output_format": null,
+         "enable_tunnel_lifecycle_control": null
+        },
+        {
+         "outside_ip_address": null,
+         "tunnel_inside_cidr": null,
+         "tunnel_inside_ipv6_cidr": null,
+         "ike_versions": null,
+         "phase1_encryption_algorithms": null,
+         "phase2_encryption_algorithms": null,
+         "phase1_integrity_algorithms": null,
+         "phase2_integrity_algorithms": null,
+         "phase1_dh_group_numbers": null,
+         "phase2_dh_group_numbers": null,
+         "phase1_lifetime_seconds": null,
+         "phase2_lifetime_seconds": null,
+         "rekey_margin_time_seconds": null,
+         "rekey_fuzz_percentage": null,
+         "replay_window_size": null,
+         "dpd_timeout_seconds": null,
+         "dpd_timeout_action": null,
+         "startup_action": null,
+         "log_enabled": false,
+         "log_group_arn": null,
+         "log_output_format": null,
+         "enable_tunnel_lifecycle_control": null
+        }
+       ],
+       "telemetry": [
+        {
+         "outside_ip_address": "192.0.2.10",
+         "status": "UP",
+         "status_message": "",
+         "last_status_change": "2026-11-01T00:00:00.123000+00:00",
+         "accepted_route_count": 0
+        },
+        {
+         "outside_ip_address": null,
+         "status": null,
+         "status_message": null,
+         "last_status_change": null,
+         "accepted_route_count": null
+        }
+       ]
+      },
+      {
+       "vpn_connection_id": "vpn-2",
+       "name": null,
+       "state": null,
+       "type": null,
+       "category": null,
+       "customer_gateway_id": null,
+       "vpn_gateway_id": null,
+       "transit_gateway_id": null,
+       "vpn_concentrator_id": null,
+       "core_network_arn": null,
+       "gateway_association_state": null,
+       "pre_shared_key_in_secrets_manager": false,
+       "static_routes_only": null,
+       "enable_acceleration": null,
+       "local_ipv4_network_cidr": null,
+       "remote_ipv4_network_cidr": null,
+       "local_ipv6_network_cidr": null,
+       "remote_ipv6_network_cidr": null,
+       "outside_ip_address_type": null,
+       "tunnel_inside_ip_version": null,
+       "routes": [],
+       "tunnels": [],
+       "telemetry": []
+      }
+     ],
+     "customer_gateways": [
+      {
+       "customer_gateway_id": "cgw-1",
+       "name": "",
+       "state": "available",
+       "type": "ipsec.1",
+       "bgp_asn": "4200000000",
+       "ip_address": "192.0.2.1",
+       "device_name": "router",
+       "certificate_arn": "arn:cert"
+      },
+      {
+       "customer_gateway_id": "cgw-2",
+       "name": null,
+       "state": null,
+       "type": null,
+       "bgp_asn": "65001",
+       "ip_address": null,
+       "device_name": null,
+       "certificate_arn": null
+      }
+     ]
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "directconnect",
+    "describe_connections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "directconnect",
+    "describe_direct_connect_gateway_associations",
+    "us-gov-west-1",
+    {
+     "directConnectGatewayId": "dxgw-1"
+    }
+   ],
+   [
+    "directconnect",
+    "describe_direct_connect_gateway_associations",
+    "us-gov-west-1",
+    {
+     "directConnectGatewayId": "dxgw-2"
+    }
+   ],
+   [
+    "directconnect",
+    "describe_direct_connect_gateway_associations",
+    "us-gov-west-1",
+    {
+     "directConnectGatewayId": "dxgw-3"
+    }
+   ],
+   [
+    "directconnect",
+    "describe_direct_connect_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "directconnect",
+    "describe_lags",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "directconnect",
+    "describe_virtual_interfaces",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_customer_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpn_connections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_identity": {
+  "exit": 1,
+  "files": {
+   "aws_direct_connect_vpn_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "sts:GetCallerIdentity",
+       "type": "auth_failed",
+       "message": "An error occurred (ExpiredToken) when calling the GetCallerIdentity operation: example message"
+      }
+     ]
+    },
+    "summary": {
+     "direct_connect_status": "collected",
+     "connections": 0,
+     "lags": 0,
+     "virtual_interfaces": 0,
+     "direct_connect_gateways": 0,
+     "direct_connect_gateway_associations": 0,
+     "vpn_connections": 0,
+     "vpn_tunnels": 0,
+     "customer_gateways": 0
+    },
+    "direct_connect": {
+     "status": "collected",
+     "connections": [],
+     "lags": [],
+     "virtual_interfaces": [],
+     "gateways": []
+    },
+    "site_to_site_vpn": {
+     "vpn_connections": [],
+     "customer_gateways": []
+    }
+   }
+  },
+  "failure": {
+   "code": "auth_failed",
+   "error": "1 AWS API failure(s); first: aws sts get-caller-identity failed"
+  },
+  "requests": [
+   [
+    "directconnect",
+    "describe_connections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "directconnect",
+    "describe_direct_connect_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "directconnect",
+    "describe_lags",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "directconnect",
+    "describe_virtual_interfaces",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_customer_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpn_connections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "vpn_denied": {
+  "exit": 1,
+  "files": {
+   "aws_direct_connect_vpn_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "ec2:DescribeVpnConnections",
+       "type": "not_authorized",
+       "message": "An error occurred (UnauthorizedOperation) when calling the DescribeVpnConnections operation: example message"
+      },
+      {
+       "operation": "ec2:DescribeCustomerGateways",
+       "type": "rate_limited",
+       "message": "An error occurred (RequestLimitExceeded) when calling the DescribeCustomerGateways operation: example message"
+      }
+     ]
+    },
+    "summary": {
+     "direct_connect_status": "collected",
+     "connections": 3,
+     "lags": 2,
+     "virtual_interfaces": 3,
+     "direct_connect_gateways": 3,
+     "direct_connect_gateway_associations": 4,
+     "vpn_connections": null,
+     "vpn_tunnels": null,
+     "customer_gateways": null
+    },
+    "direct_connect": {
+     "status": "collected",
+     "connections": [
+      {
+       "connection_id": "dxcon-1",
+       "name": "one",
+       "state": "available",
+       "location": "Loc1",
+       "region": "us-gov-west-1",
+       "bandwidth": "10Gbps",
+       "lag_id": "dxlag-1",
+       "partner_name": "partner",
+       "provider_name": "provider",
+       "owner_account": "111122223333",
+       "has_logical_redundancy": "yes",
+       "encryption_mode": "must_encrypt",
+       "macsec_capable": true,
+       "port_encryption_status": "Encryption Up",
+       "macsec_keys": [
+        {
+         "ckn": "0123",
+         "state": "associated",
+         "start_on": "2026-12-01"
+        },
+        {
+         "ckn": "4567",
+         "state": null,
+         "start_on": null
+        }
+       ]
+      },
+      {
+       "connection_id": "dxcon-2",
+       "name": null,
+       "state": null,
+       "location": null,
+       "region": null,
+       "bandwidth": null,
+       "lag_id": null,
+       "partner_name": null,
+       "provider_name": null,
+       "owner_account": null,
+       "has_logical_redundancy": null,
+       "encryption_mode": null,
+       "macsec_capable": null,
+       "port_encryption_status": null,
+       "macsec_keys": []
+      },
+      {
+       "connection_id": "dxcon-3",
+       "name": null,
+       "state": null,
+       "location": null,
+       "region": null,
+       "bandwidth": null,
+       "lag_id": null,
+       "partner_name": null,
+       "provider_name": null,
+       "owner_account": null,
+       "has_logical_redundancy": null,
+       "encryption_mode": null,
+       "macsec_capable": false,
+       "port_encryption_status": null,
+       "macsec_keys": []
+      }
+     ],
+     "lags": [
+      {
+       "lag_id": "dxlag-1",
+       "name": "lag",
+       "state": "available",
+       "location": "Loc1",
+       "region": "us-gov-west-1",
+       "connections_bandwidth": "10Gbps",
+       "number_of_connections": 2,
+       "minimum_links": 0,
+       "owner_account": "111122223333",
+       "has_logical_redundancy": "no",
+       "connection_ids": [
+        "dxcon-1",
+        "dxcon-2",
+        null
+       ],
+       "encryption_mode": "should_encrypt",
+       "macsec_capable": false,
+       "macsec_keys": [
+        {
+         "ckn": "0123",
+         "state": "associated",
+         "start_on": "2026-12-01"
+        },
+        {
+         "ckn": "4567",
+         "state": null,
+         "start_on": null
+        }
+       ]
+      },
+      {
+       "lag_id": "dxlag-2",
+       "name": null,
+       "state": null,
+       "location": null,
+       "region": null,
+       "connections_bandwidth": null,
+       "number_of_connections": null,
+       "minimum_links": null,
+       "owner_account": null,
+       "has_logical_redundancy": null,
+       "connection_ids": [],
+       "encryption_mode": null,
+       "macsec_capable": null,
+       "macsec_keys": []
+      }
+     ],
+     "virtual_interfaces": [
+      {
+       "virtual_interface_id": "dxvif-1",
+       "name": "vif",
+       "type": "transit",
+       "state": "available",
+       "vlan": 101,
+       "connection_id": "dxcon-1",
+       "virtual_gateway_id": "vgw-1",
+       "direct_connect_gateway_id": "dxgw-1",
+       "address_family": "ipv4",
+       "asn": 65001,
+       "amazon_side_asn": 64512,
+       "mtu": 8500,
+       "jumbo_frame_capable": true,
+       "site_link_enabled": false,
+       "region": "us-gov-west-1",
+       "location": "Loc1",
+       "owner_account": "111122223333",
+       "route_filter_prefixes": [
+        "192.0.2.0/24",
+        null
+       ],
+       "bgp_peers": [
+        {
+         "bgp_peer_id": "peer-1",
+         "address_family": "ipv4",
+         "asn": 65001,
+         "bgp_peer_state": "available",
+         "bgp_status": "up"
+        },
+        {
+         "bgp_peer_id": null,
+         "address_family": null,
+         "asn": 4200000000,
+         "bgp_peer_state": null,
+         "bgp_status": null
+        },
+        {
+         "bgp_peer_id": null,
+         "address_family": null,
+         "asn": null,
+         "bgp_peer_state": null,
+         "bgp_status": null
+        }
+       ]
+      },
+      {
+       "virtual_interface_id": "dxvif-2",
+       "name": null,
+       "type": null,
+       "state": null,
+       "vlan": null,
+       "connection_id": null,
+       "virtual_gateway_id": null,
+       "direct_connect_gateway_id": null,
+       "address_family": null,
+       "asn": 0,
+       "amazon_side_asn": null,
+       "mtu": null,
+       "jumbo_frame_capable": false,
+       "site_link_enabled": true,
+       "region": null,
+       "location": null,
+       "owner_account": null,
+       "route_filter_prefixes": [],
+       "bgp_peers": []
+      },
+      {
+       "virtual_interface_id": "dxvif-3",
+       "name": null,
+       "type": null,
+       "state": null,
+       "vlan": null,
+       "connection_id": null,
+       "virtual_gateway_id": null,
+       "direct_connect_gateway_id": null,
+       "address_family": null,
+       "asn": null,
+       "amazon_side_asn": null,
+       "mtu": null,
+       "jumbo_frame_capable": null,
+       "site_link_enabled": null,
+       "region": null,
+       "location": null,
+       "owner_account": null,
+       "route_filter_prefixes": [],
+       "bgp_peers": []
+      }
+     ],
+     "gateways": [
+      {
+       "direct_connect_gateway_id": "dxgw-1",
+       "name": "gateway",
+       "state": "available",
+       "amazon_side_asn": 64512,
+       "owner_account": "111122223333",
+       "associations": [
+        {
+         "association_id": "assoc-1",
+         "association_state": "associated",
+         "associated_gateway_id": "tgw-1",
+         "associated_gateway_type": "transitGateway",
+         "associated_gateway_region": "us-gov-west-1",
+         "associated_gateway_owner_account": "1",
+         "associated_core_network_id": null,
+         "associated_core_network_owner_account": null,
+         "allowed_prefixes": [
+          "10.0.0.0/16",
+          null
+         ]
+        },
+        {
+         "association_id": "assoc-2",
+         "association_state": null,
+         "associated_gateway_id": "vgw-1",
+         "associated_gateway_type": null,
+         "associated_gateway_region": "us-gov-east-1",
+         "associated_gateway_owner_account": "2",
+         "associated_core_network_id": null,
+         "associated_core_network_owner_account": null,
+         "allowed_prefixes": []
+        },
+        {
+         "association_id": "assoc-3",
+         "association_state": null,
+         "associated_gateway_id": null,
+         "associated_gateway_type": null,
+         "associated_gateway_region": null,
+         "associated_gateway_owner_account": null,
+         "associated_core_network_id": "core-1",
+         "associated_core_network_owner_account": "3",
+         "allowed_prefixes": []
+        }
+       ]
+      },
+      {
+       "direct_connect_gateway_id": "dxgw-2",
+       "name": null,
+       "state": null,
+       "amazon_side_asn": null,
+       "owner_account": null,
+       "associations": []
+      },
+      {
+       "direct_connect_gateway_id": "dxgw-3",
+       "name": null,
+       "state": null,
+       "amazon_side_asn": null,
+       "owner_account": null,
+       "associations": [
+        {
+         "association_id": "assoc-4",
+         "association_state": null,
+         "associated_gateway_id": null,
+         "associated_gateway_type": null,
+         "associated_gateway_region": null,
+         "associated_gateway_owner_account": null,
+         "associated_core_network_id": null,
+         "associated_core_network_owner_account": null,
+         "allowed_prefixes": []
+        }
+       ]
+      }
+     ]
+    },
+    "site_to_site_vpn": {
+     "vpn_connections": null,
+     "customer_gateways": null
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "2 AWS API failure(s); first: aws ec2 describe-vpn-connections failed; aws ec2 describe-customer-gateways failed"
+  },
+  "requests": [
+   [
+    "directconnect",
+    "describe_connections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "directconnect",
+    "describe_direct_connect_gateway_associations",
+    "us-gov-west-1",
+    {
+     "directConnectGatewayId": "dxgw-1"
+    }
+   ],
+   [
+    "directconnect",
+    "describe_direct_connect_gateway_associations",
+    "us-gov-west-1",
+    {
+     "directConnectGatewayId": "dxgw-2"
+    }
+   ],
+   [
+    "directconnect",
+    "describe_direct_connect_gateway_associations",
+    "us-gov-west-1",
+    {
+     "directConnectGatewayId": "dxgw-3"
+    }
+   ],
+   [
+    "directconnect",
+    "describe_direct_connect_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "directconnect",
+    "describe_lags",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "directconnect",
+    "describe_virtual_interfaces",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_customer_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpn_connections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "all_dx_denied": {
+  "exit": 1,
+  "files": {
+   "aws_direct_connect_vpn_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "directconnect:DescribeConnections",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the DescribeConnections operation: User is not authorized to perform this action"
+      },
+      {
+       "operation": "directconnect:DescribeLags",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the DescribeLags operation: User is not authorized to perform this action"
+      },
+      {
+       "operation": "directconnect:DescribeVirtualInterfaces",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the DescribeVirtualInterfaces operation: User is not authorized to perform this action"
+      },
+      {
+       "operation": "directconnect:DescribeDirectConnectGateways",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the DescribeDirectConnectGateways operation: User is not authorized to perform this action"
+      }
+     ]
+    },
+    "summary": {
+     "direct_connect_status": "failed",
+     "connections": null,
+     "lags": null,
+     "virtual_interfaces": null,
+     "direct_connect_gateways": null,
+     "direct_connect_gateway_associations": null,
+     "vpn_connections": 2,
+     "vpn_tunnels": 3,
+     "customer_gateways": 2
+    },
+    "direct_connect": {
+     "status": "failed",
+     "connections": null,
+     "lags": null,
+     "virtual_interfaces": null,
+     "gateways": null
+    },
+    "site_to_site_vpn": {
+     "vpn_connections": [
+      {
+       "vpn_connection_id": "vpn-1",
+       "name": "site-é",
+       "state": "available",
+       "type": "ipsec.1",
+       "category": "VPN",
+       "customer_gateway_id": "cgw-1",
+       "vpn_gateway_id": "vgw-1",
+       "transit_gateway_id": "tgw-1",
+       "vpn_concentrator_id": "vcn-1",
+       "core_network_arn": "arn:core",
+       "gateway_association_state": "associated",
+       "pre_shared_key_in_secrets_manager": true,
+       "static_routes_only": false,
+       "enable_acceleration": true,
+       "local_ipv4_network_cidr": "10.0.0.0/8",
+       "remote_ipv4_network_cidr": "0.0.0.0/0",
+       "local_ipv6_network_cidr": "::/0",
+       "remote_ipv6_network_cidr": "fd00::/8",
+       "outside_ip_address_type": "PublicIpv4",
+       "tunnel_inside_ip_version": "ipv4",
+       "routes": [
+        {
+         "destination_cidr_block": "10.20.0.0/16",
+         "source": "Static",
+         "state": "available"
+        },
+        {
+         "destination_cidr_block": null,
+         "source": null,
+         "state": null
+        }
+       ],
+       "tunnels": [
+        {
+         "outside_ip_address": "192.0.2.10",
+         "tunnel_inside_cidr": "169.254.10.0/30",
+         "tunnel_inside_ipv6_cidr": "fd00::/126",
+         "ike_versions": [
+          "ikev1",
+          "ikev2"
+         ],
+         "phase1_encryption_algorithms": [
+          "AES256-GCM-16"
+         ],
+         "phase2_encryption_algorithms": [
+          "AES256-GCM-16"
+         ],
+         "phase1_integrity_algorithms": [
+          "SHA2-384"
+         ],
+         "phase2_integrity_algorithms": [
+          "SHA2-384"
+         ],
+         "phase1_dh_group_numbers": [
+          21
+         ],
+         "phase2_dh_group_numbers": [
+          22
+         ],
+         "phase1_lifetime_seconds": 28800,
+         "phase2_lifetime_seconds": 3600,
+         "rekey_margin_time_seconds": 540,
+         "rekey_fuzz_percentage": 0,
+         "replay_window_size": 1024,
+         "dpd_timeout_seconds": 30,
+         "dpd_timeout_action": "restart",
+         "startup_action": "start",
+         "log_enabled": true,
+         "log_group_arn": "arn:logs",
+         "log_output_format": "json",
+         "enable_tunnel_lifecycle_control": false
+        },
+        {
+         "outside_ip_address": "192.0.2.11",
+         "tunnel_inside_cidr": null,
+         "tunnel_inside_ipv6_cidr": null,
+         "ike_versions": [],
+         "phase1_encryption_algorithms": null,
+         "phase2_encryption_algorithms": null,
+         "phase1_integrity_algorithms": null,
+         "phase2_integrity_algorithms": null,
+         "phase1_dh_group_numbers": null,
+         "phase2_dh_group_numbers": null,
+         "phase1_lifetime_seconds": null,
+         "phase2_lifetime_seconds": null,
+         "rekey_margin_time_seconds": null,
+         "rekey_fuzz_percentage": null,
+         "replay_window_size": null,
+         "dpd_timeout_seconds": null,
+         "dpd_timeout_action": null,
+         "startup_action": null,
+         "log_enabled": false,
+         "log_group_arn": null,
+         "log_output_format": null,
+         "enable_tunnel_lifecycle_control": null
+        },
+        {
+         "outside_ip_address": null,
+         "tunnel_inside_cidr": null,
+         "tunnel_inside_ipv6_cidr": null,
+         "ike_versions": null,
+         "phase1_encryption_algorithms": null,
+         "phase2_encryption_algorithms": null,
+         "phase1_integrity_algorithms": null,
+         "phase2_integrity_algorithms": null,
+         "phase1_dh_group_numbers": null,
+         "phase2_dh_group_numbers": null,
+         "phase1_lifetime_seconds": null,
+         "phase2_lifetime_seconds": null,
+         "rekey_margin_time_seconds": null,
+         "rekey_fuzz_percentage": null,
+         "replay_window_size": null,
+         "dpd_timeout_seconds": null,
+         "dpd_timeout_action": null,
+         "startup_action": null,
+         "log_enabled": false,
+         "log_group_arn": null,
+         "log_output_format": null,
+         "enable_tunnel_lifecycle_control": null
+        }
+       ],
+       "telemetry": [
+        {
+         "outside_ip_address": "192.0.2.10",
+         "status": "UP",
+         "status_message": "",
+         "last_status_change": "2026-11-01T00:00:00.123000+00:00",
+         "accepted_route_count": 0
+        },
+        {
+         "outside_ip_address": null,
+         "status": null,
+         "status_message": null,
+         "last_status_change": null,
+         "accepted_route_count": null
+        }
+       ]
+      },
+      {
+       "vpn_connection_id": "vpn-2",
+       "name": null,
+       "state": null,
+       "type": null,
+       "category": null,
+       "customer_gateway_id": null,
+       "vpn_gateway_id": null,
+       "transit_gateway_id": null,
+       "vpn_concentrator_id": null,
+       "core_network_arn": null,
+       "gateway_association_state": null,
+       "pre_shared_key_in_secrets_manager": false,
+       "static_routes_only": null,
+       "enable_acceleration": null,
+       "local_ipv4_network_cidr": null,
+       "remote_ipv4_network_cidr": null,
+       "local_ipv6_network_cidr": null,
+       "remote_ipv6_network_cidr": null,
+       "outside_ip_address_type": null,
+       "tunnel_inside_ip_version": null,
+       "routes": [],
+       "tunnels": [],
+       "telemetry": []
+      }
+     ],
+     "customer_gateways": [
+      {
+       "customer_gateway_id": "cgw-1",
+       "name": "",
+       "state": "available",
+       "type": "ipsec.1",
+       "bgp_asn": "4200000000",
+       "ip_address": "192.0.2.1",
+       "device_name": "router",
+       "certificate_arn": "arn:cert"
+      },
+      {
+       "customer_gateway_id": "cgw-2",
+       "name": null,
+       "state": null,
+       "type": null,
+       "bgp_asn": "65001",
+       "ip_address": null,
+       "device_name": null,
+       "certificate_arn": null
+      }
+     ]
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "4 AWS API failure(s); first: aws directconnect describe-connections failed; aws directconnect describe-lags failed; aws directconnect describe-virtual-interfaces failed(+1 more)"
+  },
+  "requests": [
+   [
+    "directconnect",
+    "describe_connections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "directconnect",
+    "describe_direct_connect_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "directconnect",
+    "describe_lags",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "directconnect",
+    "describe_virtual_interfaces",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_customer_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpn_connections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "later_pages_fail": {
+  "exit": 1,
+  "files": {
+   "aws_direct_connect_vpn_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "directconnect:DescribeConnections",
+       "type": "rate_limited",
+       "message": "An error occurred (ThrottlingException) when calling the DescribeConnections operation: example message"
+      },
+      {
+       "operation": "directconnect:DescribeLags",
+       "type": "rate_limited",
+       "message": "An error occurred (ThrottlingException) when calling the DescribeLags operation: example message"
+      },
+      {
+       "operation": "directconnect:DescribeVirtualInterfaces",
+       "type": "partial_failure",
+       "message": "An error occurred (DirectConnectServerException) when calling the DescribeVirtualInterfaces operation: example message"
+      },
+      {
+       "operation": "directconnect:DescribeDirectConnectGateways",
+       "type": "rate_limited",
+       "message": "An error occurred (ThrottlingException) when calling the DescribeDirectConnectGateways operation: example message"
+      }
+     ]
+    },
+    "summary": {
+     "direct_connect_status": "failed",
+     "connections": null,
+     "lags": null,
+     "virtual_interfaces": null,
+     "direct_connect_gateways": null,
+     "direct_connect_gateway_associations": null,
+     "vpn_connections": 0,
+     "vpn_tunnels": 0,
+     "customer_gateways": 0
+    },
+    "direct_connect": {
+     "status": "failed",
+     "connections": null,
+     "lags": null,
+     "virtual_interfaces": null,
+     "gateways": null
+    },
+    "site_to_site_vpn": {
+     "vpn_connections": [],
+     "customer_gateways": []
+    }
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "4 AWS API failure(s); first: aws directconnect describe-connections failed; aws directconnect describe-lags failed; aws directconnect describe-virtual-interfaces failed(+1 more)"
+  },
+  "requests": [
+   [
+    "directconnect",
+    "describe_connections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "directconnect",
+    "describe_direct_connect_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "directconnect",
+    "describe_lags",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "directconnect",
+    "describe_virtual_interfaces",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_customer_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpn_connections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "one_gateway_denied": {
+  "exit": 1,
+  "files": {
+   "aws_direct_connect_vpn_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "directconnect:DescribeDirectConnectGatewayAssociations",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the DescribeDirectConnectGatewayAssociations operation: User is not authorized to perform this action"
+      }
+     ]
+    },
+    "summary": {
+     "direct_connect_status": "failed",
+     "connections": 0,
+     "lags": 0,
+     "virtual_interfaces": 0,
+     "direct_connect_gateways": 3,
+     "direct_connect_gateway_associations": null,
+     "vpn_connections": 0,
+     "vpn_tunnels": 0,
+     "customer_gateways": 0
+    },
+    "direct_connect": {
+     "status": "failed",
+     "connections": [],
+     "lags": [],
+     "virtual_interfaces": [],
+     "gateways": [
+      {
+       "direct_connect_gateway_id": "dxgw-1",
+       "name": "gateway",
+       "state": "available",
+       "amazon_side_asn": 64512,
+       "owner_account": "111122223333",
+       "associations": [
+        {
+         "association_id": "assoc-1",
+         "association_state": "associated",
+         "associated_gateway_id": "tgw-1",
+         "associated_gateway_type": "transitGateway",
+         "associated_gateway_region": "us-gov-west-1",
+         "associated_gateway_owner_account": "1",
+         "associated_core_network_id": null,
+         "associated_core_network_owner_account": null,
+         "allowed_prefixes": [
+          "10.0.0.0/16",
+          null
+         ]
+        },
+        {
+         "association_id": "assoc-2",
+         "association_state": null,
+         "associated_gateway_id": "vgw-1",
+         "associated_gateway_type": null,
+         "associated_gateway_region": "us-gov-east-1",
+         "associated_gateway_owner_account": "2",
+         "associated_core_network_id": null,
+         "associated_core_network_owner_account": null,
+         "allowed_prefixes": []
+        },
+        {
+         "association_id": "assoc-3",
+         "association_state": null,
+         "associated_gateway_id": null,
+         "associated_gateway_type": null,
+         "associated_gateway_region": null,
+         "associated_gateway_owner_account": null,
+         "associated_core_network_id": "core-1",
+         "associated_core_network_owner_account": "3",
+         "allowed_prefixes": []
+        }
+       ]
+      },
+      {
+       "direct_connect_gateway_id": "dxgw-2",
+       "name": null,
+       "state": null,
+       "amazon_side_asn": null,
+       "owner_account": null,
+       "associations": null
+      },
+      {
+       "direct_connect_gateway_id": "dxgw-3",
+       "name": null,
+       "state": null,
+       "amazon_side_asn": null,
+       "owner_account": null,
+       "associations": [
+        {
+         "association_id": "assoc-4",
+         "association_state": null,
+         "associated_gateway_id": null,
+         "associated_gateway_type": null,
+         "associated_gateway_region": null,
+         "associated_gateway_owner_account": null,
+         "associated_core_network_id": null,
+         "associated_core_network_owner_account": null,
+         "allowed_prefixes": []
+        }
+       ]
+      }
+     ]
+    },
+    "site_to_site_vpn": {
+     "vpn_connections": [],
+     "customer_gateways": []
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws directconnect describe-direct-connect-gateway-associations (dxgw-2) failed"
+  },
+  "requests": [
+   [
+    "directconnect",
+    "describe_connections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "directconnect",
+    "describe_direct_connect_gateway_associations",
+    "us-gov-west-1",
+    {
+     "directConnectGatewayId": "dxgw-1"
+    }
+   ],
+   [
+    "directconnect",
+    "describe_direct_connect_gateway_associations",
+    "us-gov-west-1",
+    {
+     "directConnectGatewayId": "dxgw-2"
+    }
+   ],
+   [
+    "directconnect",
+    "describe_direct_connect_gateway_associations",
+    "us-gov-west-1",
+    {
+     "directConnectGatewayId": "dxgw-3"
+    }
+   ],
+   [
+    "directconnect",
+    "describe_direct_connect_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "directconnect",
+    "describe_lags",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "directconnect",
+    "describe_virtual_interfaces",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_customer_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpn_connections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "one_list_denied": {
+  "exit": 1,
+  "files": {
+   "aws_direct_connect_vpn_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "directconnect:DescribeLags",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the DescribeLags operation: User is not authorized to perform this action"
+      }
+     ]
+    },
+    "summary": {
+     "direct_connect_status": "failed",
+     "connections": 0,
+     "lags": null,
+     "virtual_interfaces": 0,
+     "direct_connect_gateways": 0,
+     "direct_connect_gateway_associations": 0,
+     "vpn_connections": 0,
+     "vpn_tunnels": 0,
+     "customer_gateways": 0
+    },
+    "direct_connect": {
+     "status": "failed",
+     "connections": [],
+     "lags": null,
+     "virtual_interfaces": [],
+     "gateways": []
+    },
+    "site_to_site_vpn": {
+     "vpn_connections": [],
+     "customer_gateways": []
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws directconnect describe-lags failed"
+  },
+  "requests": [
+   [
+    "directconnect",
+    "describe_connections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "directconnect",
+    "describe_direct_connect_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "directconnect",
+    "describe_lags",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "directconnect",
+    "describe_virtual_interfaces",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_customer_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpn_connections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "interfaces_denied": {
+  "exit": 1,
+  "files": {
+   "aws_direct_connect_vpn_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "directconnect:DescribeVirtualInterfaces",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the DescribeVirtualInterfaces operation: User is not authorized to perform this action"
+      }
+     ]
+    },
+    "summary": {
+     "direct_connect_status": "failed",
+     "connections": 0,
+     "lags": 0,
+     "virtual_interfaces": null,
+     "direct_connect_gateways": 0,
+     "direct_connect_gateway_associations": 0,
+     "vpn_connections": 0,
+     "vpn_tunnels": 0,
+     "customer_gateways": 0
+    },
+    "direct_connect": {
+     "status": "failed",
+     "connections": [],
+     "lags": [],
+     "virtual_interfaces": null,
+     "gateways": []
+    },
+    "site_to_site_vpn": {
+     "vpn_connections": [],
+     "customer_gateways": []
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws directconnect describe-virtual-interfaces failed"
+  },
+  "requests": [
+   [
+    "directconnect",
+    "describe_connections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "directconnect",
+    "describe_direct_connect_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "directconnect",
+    "describe_lags",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "directconnect",
+    "describe_virtual_interfaces",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_customer_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpn_connections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "region_not_offered": {
+  "exit": 0,
+  "files": {
+   "aws_direct_connect_vpn_ambient_us-example-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-example-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "direct_connect_status": "unsupported",
+     "connections": null,
+     "lags": null,
+     "virtual_interfaces": null,
+     "direct_connect_gateways": null,
+     "direct_connect_gateway_associations": null,
+     "vpn_connections": 2,
+     "vpn_tunnels": 3,
+     "customer_gateways": 2
+    },
+    "direct_connect": {
+     "status": "unsupported",
+     "connections": null,
+     "lags": null,
+     "virtual_interfaces": null,
+     "gateways": null
+    },
+    "site_to_site_vpn": {
+     "vpn_connections": [
+      {
+       "vpn_connection_id": "vpn-1",
+       "name": "site-é",
+       "state": "available",
+       "type": "ipsec.1",
+       "category": "VPN",
+       "customer_gateway_id": "cgw-1",
+       "vpn_gateway_id": "vgw-1",
+       "transit_gateway_id": "tgw-1",
+       "vpn_concentrator_id": "vcn-1",
+       "core_network_arn": "arn:core",
+       "gateway_association_state": "associated",
+       "pre_shared_key_in_secrets_manager": true,
+       "static_routes_only": false,
+       "enable_acceleration": true,
+       "local_ipv4_network_cidr": "10.0.0.0/8",
+       "remote_ipv4_network_cidr": "0.0.0.0/0",
+       "local_ipv6_network_cidr": "::/0",
+       "remote_ipv6_network_cidr": "fd00::/8",
+       "outside_ip_address_type": "PublicIpv4",
+       "tunnel_inside_ip_version": "ipv4",
+       "routes": [
+        {
+         "destination_cidr_block": "10.20.0.0/16",
+         "source": "Static",
+         "state": "available"
+        },
+        {
+         "destination_cidr_block": null,
+         "source": null,
+         "state": null
+        }
+       ],
+       "tunnels": [
+        {
+         "outside_ip_address": "192.0.2.10",
+         "tunnel_inside_cidr": "169.254.10.0/30",
+         "tunnel_inside_ipv6_cidr": "fd00::/126",
+         "ike_versions": [
+          "ikev1",
+          "ikev2"
+         ],
+         "phase1_encryption_algorithms": [
+          "AES256-GCM-16"
+         ],
+         "phase2_encryption_algorithms": [
+          "AES256-GCM-16"
+         ],
+         "phase1_integrity_algorithms": [
+          "SHA2-384"
+         ],
+         "phase2_integrity_algorithms": [
+          "SHA2-384"
+         ],
+         "phase1_dh_group_numbers": [
+          21
+         ],
+         "phase2_dh_group_numbers": [
+          22
+         ],
+         "phase1_lifetime_seconds": 28800,
+         "phase2_lifetime_seconds": 3600,
+         "rekey_margin_time_seconds": 540,
+         "rekey_fuzz_percentage": 0,
+         "replay_window_size": 1024,
+         "dpd_timeout_seconds": 30,
+         "dpd_timeout_action": "restart",
+         "startup_action": "start",
+         "log_enabled": true,
+         "log_group_arn": "arn:logs",
+         "log_output_format": "json",
+         "enable_tunnel_lifecycle_control": false
+        },
+        {
+         "outside_ip_address": "192.0.2.11",
+         "tunnel_inside_cidr": null,
+         "tunnel_inside_ipv6_cidr": null,
+         "ike_versions": [],
+         "phase1_encryption_algorithms": null,
+         "phase2_encryption_algorithms": null,
+         "phase1_integrity_algorithms": null,
+         "phase2_integrity_algorithms": null,
+         "phase1_dh_group_numbers": null,
+         "phase2_dh_group_numbers": null,
+         "phase1_lifetime_seconds": null,
+         "phase2_lifetime_seconds": null,
+         "rekey_margin_time_seconds": null,
+         "rekey_fuzz_percentage": null,
+         "replay_window_size": null,
+         "dpd_timeout_seconds": null,
+         "dpd_timeout_action": null,
+         "startup_action": null,
+         "log_enabled": false,
+         "log_group_arn": null,
+         "log_output_format": null,
+         "enable_tunnel_lifecycle_control": null
+        },
+        {
+         "outside_ip_address": null,
+         "tunnel_inside_cidr": null,
+         "tunnel_inside_ipv6_cidr": null,
+         "ike_versions": null,
+         "phase1_encryption_algorithms": null,
+         "phase2_encryption_algorithms": null,
+         "phase1_integrity_algorithms": null,
+         "phase2_integrity_algorithms": null,
+         "phase1_dh_group_numbers": null,
+         "phase2_dh_group_numbers": null,
+         "phase1_lifetime_seconds": null,
+         "phase2_lifetime_seconds": null,
+         "rekey_margin_time_seconds": null,
+         "rekey_fuzz_percentage": null,
+         "replay_window_size": null,
+         "dpd_timeout_seconds": null,
+         "dpd_timeout_action": null,
+         "startup_action": null,
+         "log_enabled": false,
+         "log_group_arn": null,
+         "log_output_format": null,
+         "enable_tunnel_lifecycle_control": null
+        }
+       ],
+       "telemetry": [
+        {
+         "outside_ip_address": "192.0.2.10",
+         "status": "UP",
+         "status_message": "",
+         "last_status_change": "2026-11-01T00:00:00.123000+00:00",
+         "accepted_route_count": 0
+        },
+        {
+         "outside_ip_address": null,
+         "status": null,
+         "status_message": null,
+         "last_status_change": null,
+         "accepted_route_count": null
+        }
+       ]
+      },
+      {
+       "vpn_connection_id": "vpn-2",
+       "name": null,
+       "state": null,
+       "type": null,
+       "category": null,
+       "customer_gateway_id": null,
+       "vpn_gateway_id": null,
+       "transit_gateway_id": null,
+       "vpn_concentrator_id": null,
+       "core_network_arn": null,
+       "gateway_association_state": null,
+       "pre_shared_key_in_secrets_manager": false,
+       "static_routes_only": null,
+       "enable_acceleration": null,
+       "local_ipv4_network_cidr": null,
+       "remote_ipv4_network_cidr": null,
+       "local_ipv6_network_cidr": null,
+       "remote_ipv6_network_cidr": null,
+       "outside_ip_address_type": null,
+       "tunnel_inside_ip_version": null,
+       "routes": [],
+       "tunnels": [],
+       "telemetry": []
+      }
+     ],
+     "customer_gateways": [
+      {
+       "customer_gateway_id": "cgw-1",
+       "name": "",
+       "state": "available",
+       "type": "ipsec.1",
+       "bgp_asn": "4200000000",
+       "ip_address": "192.0.2.1",
+       "device_name": "router",
+       "certificate_arn": "arn:cert"
+      },
+      {
+       "customer_gateway_id": "cgw-2",
+       "name": null,
+       "state": null,
+       "type": null,
+       "bgp_asn": "65001",
+       "ip_address": null,
+       "device_name": null,
+       "certificate_arn": null
+      }
+     ]
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "directconnect",
+    "describe_connections",
+    "us-example-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_customer_gateways",
+    "us-example-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpn_connections",
+    "us-example-1",
+    {}
+   ],
+   [
+    "ssm",
+    "get_parameters_by_path",
+    "us-example-1",
+    {
+     "Path": "/aws/service/global-infrastructure/services/directconnect/regions"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-example-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "region_not_offered_other_failure": {
+  "exit": 1,
+  "files": {
+   "aws_direct_connect_vpn_ambient_us-example-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-example-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "ec2:DescribeCustomerGateways",
+       "type": "partial_failure",
+       "message": "An error occurred (InternalError) when calling the DescribeCustomerGateways operation: example message"
+      }
+     ]
+    },
+    "summary": {
+     "direct_connect_status": "unsupported",
+     "connections": null,
+     "lags": null,
+     "virtual_interfaces": null,
+     "direct_connect_gateways": null,
+     "direct_connect_gateway_associations": null,
+     "vpn_connections": 0,
+     "vpn_tunnels": 0,
+     "customer_gateways": null
+    },
+    "direct_connect": {
+     "status": "unsupported",
+     "connections": null,
+     "lags": null,
+     "virtual_interfaces": null,
+     "gateways": null
+    },
+    "site_to_site_vpn": {
+     "vpn_connections": [],
+     "customer_gateways": null
+    }
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: aws ec2 describe-customer-gateways failed"
+  },
+  "requests": [
+   [
+    "directconnect",
+    "describe_connections",
+    "us-example-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_customer_gateways",
+    "us-example-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpn_connections",
+    "us-example-1",
+    {}
+   ],
+   [
+    "ssm",
+    "get_parameters_by_path",
+    "us-example-1",
+    {
+     "Path": "/aws/service/global-infrastructure/services/directconnect/regions"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-example-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "region_offered": {
+  "exit": 1,
+  "files": {
+   "aws_direct_connect_vpn_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "directconnect:DescribeConnections",
+       "type": "target_unreachable",
+       "message": "Could not connect to the endpoint URL: \"https://directconnect.us-gov-west-1.amazonaws.com\""
+      }
+     ]
+    },
+    "summary": {
+     "direct_connect_status": "failed",
+     "connections": null,
+     "lags": 2,
+     "virtual_interfaces": 3,
+     "direct_connect_gateways": 3,
+     "direct_connect_gateway_associations": 4,
+     "vpn_connections": 2,
+     "vpn_tunnels": 3,
+     "customer_gateways": 2
+    },
+    "direct_connect": {
+     "status": "failed",
+     "connections": null,
+     "lags": [
+      {
+       "lag_id": "dxlag-1",
+       "name": "lag",
+       "state": "available",
+       "location": "Loc1",
+       "region": "us-gov-west-1",
+       "connections_bandwidth": "10Gbps",
+       "number_of_connections": 2,
+       "minimum_links": 0,
+       "owner_account": "111122223333",
+       "has_logical_redundancy": "no",
+       "connection_ids": [
+        "dxcon-1",
+        "dxcon-2",
+        null
+       ],
+       "encryption_mode": "should_encrypt",
+       "macsec_capable": false,
+       "macsec_keys": [
+        {
+         "ckn": "0123",
+         "state": "associated",
+         "start_on": "2026-12-01"
+        },
+        {
+         "ckn": "4567",
+         "state": null,
+         "start_on": null
+        }
+       ]
+      },
+      {
+       "lag_id": "dxlag-2",
+       "name": null,
+       "state": null,
+       "location": null,
+       "region": null,
+       "connections_bandwidth": null,
+       "number_of_connections": null,
+       "minimum_links": null,
+       "owner_account": null,
+       "has_logical_redundancy": null,
+       "connection_ids": [],
+       "encryption_mode": null,
+       "macsec_capable": null,
+       "macsec_keys": []
+      }
+     ],
+     "virtual_interfaces": [
+      {
+       "virtual_interface_id": "dxvif-1",
+       "name": "vif",
+       "type": "transit",
+       "state": "available",
+       "vlan": 101,
+       "connection_id": "dxcon-1",
+       "virtual_gateway_id": "vgw-1",
+       "direct_connect_gateway_id": "dxgw-1",
+       "address_family": "ipv4",
+       "asn": 65001,
+       "amazon_side_asn": 64512,
+       "mtu": 8500,
+       "jumbo_frame_capable": true,
+       "site_link_enabled": false,
+       "region": "us-gov-west-1",
+       "location": "Loc1",
+       "owner_account": "111122223333",
+       "route_filter_prefixes": [
+        "192.0.2.0/24",
+        null
+       ],
+       "bgp_peers": [
+        {
+         "bgp_peer_id": "peer-1",
+         "address_family": "ipv4",
+         "asn": 65001,
+         "bgp_peer_state": "available",
+         "bgp_status": "up"
+        },
+        {
+         "bgp_peer_id": null,
+         "address_family": null,
+         "asn": 4200000000,
+         "bgp_peer_state": null,
+         "bgp_status": null
+        },
+        {
+         "bgp_peer_id": null,
+         "address_family": null,
+         "asn": null,
+         "bgp_peer_state": null,
+         "bgp_status": null
+        }
+       ]
+      },
+      {
+       "virtual_interface_id": "dxvif-2",
+       "name": null,
+       "type": null,
+       "state": null,
+       "vlan": null,
+       "connection_id": null,
+       "virtual_gateway_id": null,
+       "direct_connect_gateway_id": null,
+       "address_family": null,
+       "asn": 0,
+       "amazon_side_asn": null,
+       "mtu": null,
+       "jumbo_frame_capable": false,
+       "site_link_enabled": true,
+       "region": null,
+       "location": null,
+       "owner_account": null,
+       "route_filter_prefixes": [],
+       "bgp_peers": []
+      },
+      {
+       "virtual_interface_id": "dxvif-3",
+       "name": null,
+       "type": null,
+       "state": null,
+       "vlan": null,
+       "connection_id": null,
+       "virtual_gateway_id": null,
+       "direct_connect_gateway_id": null,
+       "address_family": null,
+       "asn": null,
+       "amazon_side_asn": null,
+       "mtu": null,
+       "jumbo_frame_capable": null,
+       "site_link_enabled": null,
+       "region": null,
+       "location": null,
+       "owner_account": null,
+       "route_filter_prefixes": [],
+       "bgp_peers": []
+      }
+     ],
+     "gateways": [
+      {
+       "direct_connect_gateway_id": "dxgw-1",
+       "name": "gateway",
+       "state": "available",
+       "amazon_side_asn": 64512,
+       "owner_account": "111122223333",
+       "associations": [
+        {
+         "association_id": "assoc-1",
+         "association_state": "associated",
+         "associated_gateway_id": "tgw-1",
+         "associated_gateway_type": "transitGateway",
+         "associated_gateway_region": "us-gov-west-1",
+         "associated_gateway_owner_account": "1",
+         "associated_core_network_id": null,
+         "associated_core_network_owner_account": null,
+         "allowed_prefixes": [
+          "10.0.0.0/16",
+          null
+         ]
+        },
+        {
+         "association_id": "assoc-2",
+         "association_state": null,
+         "associated_gateway_id": "vgw-1",
+         "associated_gateway_type": null,
+         "associated_gateway_region": "us-gov-east-1",
+         "associated_gateway_owner_account": "2",
+         "associated_core_network_id": null,
+         "associated_core_network_owner_account": null,
+         "allowed_prefixes": []
+        },
+        {
+         "association_id": "assoc-3",
+         "association_state": null,
+         "associated_gateway_id": null,
+         "associated_gateway_type": null,
+         "associated_gateway_region": null,
+         "associated_gateway_owner_account": null,
+         "associated_core_network_id": "core-1",
+         "associated_core_network_owner_account": "3",
+         "allowed_prefixes": []
+        }
+       ]
+      },
+      {
+       "direct_connect_gateway_id": "dxgw-2",
+       "name": null,
+       "state": null,
+       "amazon_side_asn": null,
+       "owner_account": null,
+       "associations": []
+      },
+      {
+       "direct_connect_gateway_id": "dxgw-3",
+       "name": null,
+       "state": null,
+       "amazon_side_asn": null,
+       "owner_account": null,
+       "associations": [
+        {
+         "association_id": "assoc-4",
+         "association_state": null,
+         "associated_gateway_id": null,
+         "associated_gateway_type": null,
+         "associated_gateway_region": null,
+         "associated_gateway_owner_account": null,
+         "associated_core_network_id": null,
+         "associated_core_network_owner_account": null,
+         "allowed_prefixes": []
+        }
+       ]
+      }
+     ]
+    },
+    "site_to_site_vpn": {
+     "vpn_connections": [
+      {
+       "vpn_connection_id": "vpn-1",
+       "name": "site-é",
+       "state": "available",
+       "type": "ipsec.1",
+       "category": "VPN",
+       "customer_gateway_id": "cgw-1",
+       "vpn_gateway_id": "vgw-1",
+       "transit_gateway_id": "tgw-1",
+       "vpn_concentrator_id": "vcn-1",
+       "core_network_arn": "arn:core",
+       "gateway_association_state": "associated",
+       "pre_shared_key_in_secrets_manager": true,
+       "static_routes_only": false,
+       "enable_acceleration": true,
+       "local_ipv4_network_cidr": "10.0.0.0/8",
+       "remote_ipv4_network_cidr": "0.0.0.0/0",
+       "local_ipv6_network_cidr": "::/0",
+       "remote_ipv6_network_cidr": "fd00::/8",
+       "outside_ip_address_type": "PublicIpv4",
+       "tunnel_inside_ip_version": "ipv4",
+       "routes": [
+        {
+         "destination_cidr_block": "10.20.0.0/16",
+         "source": "Static",
+         "state": "available"
+        },
+        {
+         "destination_cidr_block": null,
+         "source": null,
+         "state": null
+        }
+       ],
+       "tunnels": [
+        {
+         "outside_ip_address": "192.0.2.10",
+         "tunnel_inside_cidr": "169.254.10.0/30",
+         "tunnel_inside_ipv6_cidr": "fd00::/126",
+         "ike_versions": [
+          "ikev1",
+          "ikev2"
+         ],
+         "phase1_encryption_algorithms": [
+          "AES256-GCM-16"
+         ],
+         "phase2_encryption_algorithms": [
+          "AES256-GCM-16"
+         ],
+         "phase1_integrity_algorithms": [
+          "SHA2-384"
+         ],
+         "phase2_integrity_algorithms": [
+          "SHA2-384"
+         ],
+         "phase1_dh_group_numbers": [
+          21
+         ],
+         "phase2_dh_group_numbers": [
+          22
+         ],
+         "phase1_lifetime_seconds": 28800,
+         "phase2_lifetime_seconds": 3600,
+         "rekey_margin_time_seconds": 540,
+         "rekey_fuzz_percentage": 0,
+         "replay_window_size": 1024,
+         "dpd_timeout_seconds": 30,
+         "dpd_timeout_action": "restart",
+         "startup_action": "start",
+         "log_enabled": true,
+         "log_group_arn": "arn:logs",
+         "log_output_format": "json",
+         "enable_tunnel_lifecycle_control": false
+        },
+        {
+         "outside_ip_address": "192.0.2.11",
+         "tunnel_inside_cidr": null,
+         "tunnel_inside_ipv6_cidr": null,
+         "ike_versions": [],
+         "phase1_encryption_algorithms": null,
+         "phase2_encryption_algorithms": null,
+         "phase1_integrity_algorithms": null,
+         "phase2_integrity_algorithms": null,
+         "phase1_dh_group_numbers": null,
+         "phase2_dh_group_numbers": null,
+         "phase1_lifetime_seconds": null,
+         "phase2_lifetime_seconds": null,
+         "rekey_margin_time_seconds": null,
+         "rekey_fuzz_percentage": null,
+         "replay_window_size": null,
+         "dpd_timeout_seconds": null,
+         "dpd_timeout_action": null,
+         "startup_action": null,
+         "log_enabled": false,
+         "log_group_arn": null,
+         "log_output_format": null,
+         "enable_tunnel_lifecycle_control": null
+        },
+        {
+         "outside_ip_address": null,
+         "tunnel_inside_cidr": null,
+         "tunnel_inside_ipv6_cidr": null,
+         "ike_versions": null,
+         "phase1_encryption_algorithms": null,
+         "phase2_encryption_algorithms": null,
+         "phase1_integrity_algorithms": null,
+         "phase2_integrity_algorithms": null,
+         "phase1_dh_group_numbers": null,
+         "phase2_dh_group_numbers": null,
+         "phase1_lifetime_seconds": null,
+         "phase2_lifetime_seconds": null,
+         "rekey_margin_time_seconds": null,
+         "rekey_fuzz_percentage": null,
+         "replay_window_size": null,
+         "dpd_timeout_seconds": null,
+         "dpd_timeout_action": null,
+         "startup_action": null,
+         "log_enabled": false,
+         "log_group_arn": null,
+         "log_output_format": null,
+         "enable_tunnel_lifecycle_control": null
+        }
+       ],
+       "telemetry": [
+        {
+         "outside_ip_address": "192.0.2.10",
+         "status": "UP",
+         "status_message": "",
+         "last_status_change": "2026-11-01T00:00:00.123000+00:00",
+         "accepted_route_count": 0
+        },
+        {
+         "outside_ip_address": null,
+         "status": null,
+         "status_message": null,
+         "last_status_change": null,
+         "accepted_route_count": null
+        }
+       ]
+      },
+      {
+       "vpn_connection_id": "vpn-2",
+       "name": null,
+       "state": null,
+       "type": null,
+       "category": null,
+       "customer_gateway_id": null,
+       "vpn_gateway_id": null,
+       "transit_gateway_id": null,
+       "vpn_concentrator_id": null,
+       "core_network_arn": null,
+       "gateway_association_state": null,
+       "pre_shared_key_in_secrets_manager": false,
+       "static_routes_only": null,
+       "enable_acceleration": null,
+       "local_ipv4_network_cidr": null,
+       "remote_ipv4_network_cidr": null,
+       "local_ipv6_network_cidr": null,
+       "remote_ipv6_network_cidr": null,
+       "outside_ip_address_type": null,
+       "tunnel_inside_ip_version": null,
+       "routes": [],
+       "tunnels": [],
+       "telemetry": []
+      }
+     ],
+     "customer_gateways": [
+      {
+       "customer_gateway_id": "cgw-1",
+       "name": "",
+       "state": "available",
+       "type": "ipsec.1",
+       "bgp_asn": "4200000000",
+       "ip_address": "192.0.2.1",
+       "device_name": "router",
+       "certificate_arn": "arn:cert"
+      },
+      {
+       "customer_gateway_id": "cgw-2",
+       "name": null,
+       "state": null,
+       "type": null,
+       "bgp_asn": "65001",
+       "ip_address": null,
+       "device_name": null,
+       "certificate_arn": null
+      }
+     ]
+    }
+   }
+  },
+  "failure": {
+   "code": "target_unreachable",
+   "error": "1 AWS API failure(s); first: aws directconnect describe-connections failed"
+  },
+  "requests": [
+   [
+    "directconnect",
+    "describe_connections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "directconnect",
+    "describe_direct_connect_gateway_associations",
+    "us-gov-west-1",
+    {
+     "directConnectGatewayId": "dxgw-1"
+    }
+   ],
+   [
+    "directconnect",
+    "describe_direct_connect_gateway_associations",
+    "us-gov-west-1",
+    {
+     "directConnectGatewayId": "dxgw-2"
+    }
+   ],
+   [
+    "directconnect",
+    "describe_direct_connect_gateway_associations",
+    "us-gov-west-1",
+    {
+     "directConnectGatewayId": "dxgw-3"
+    }
+   ],
+   [
+    "directconnect",
+    "describe_direct_connect_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "directconnect",
+    "describe_lags",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "directconnect",
+    "describe_virtual_interfaces",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_customer_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpn_connections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ssm",
+    "get_parameters_by_path",
+    "us-gov-west-1",
+    {
+     "Path": "/aws/service/global-infrastructure/services/directconnect/regions"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "region_list_denied": {
+  "exit": 1,
+  "files": {
+   "aws_direct_connect_vpn_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "directconnect:DescribeConnections",
+       "type": "target_unreachable",
+       "message": "Could not connect to the endpoint URL: \"https://directconnect.us-gov-west-1.amazonaws.com\""
+      }
+     ]
+    },
+    "summary": {
+     "direct_connect_status": "failed",
+     "connections": null,
+     "lags": 0,
+     "virtual_interfaces": 0,
+     "direct_connect_gateways": 0,
+     "direct_connect_gateway_associations": 0,
+     "vpn_connections": 0,
+     "vpn_tunnels": 0,
+     "customer_gateways": 0
+    },
+    "direct_connect": {
+     "status": "failed",
+     "connections": null,
+     "lags": [],
+     "virtual_interfaces": [],
+     "gateways": []
+    },
+    "site_to_site_vpn": {
+     "vpn_connections": [],
+     "customer_gateways": []
+    }
+   }
+  },
+  "failure": {
+   "code": "target_unreachable",
+   "error": "1 AWS API failure(s); first: aws directconnect describe-connections failed"
+  },
+  "requests": [
+   [
+    "directconnect",
+    "describe_connections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "directconnect",
+    "describe_direct_connect_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "directconnect",
+    "describe_lags",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "directconnect",
+    "describe_virtual_interfaces",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_customer_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpn_connections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ssm",
+    "get_parameters_by_path",
+    "us-gov-west-1",
+    {
+     "Path": "/aws/service/global-infrastructure/services/directconnect/regions"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "region_list_empty": {
+  "exit": 1,
+  "files": {
+   "aws_direct_connect_vpn_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "directconnect:DescribeConnections",
+       "type": "target_unreachable",
+       "message": "Could not connect to the endpoint URL: \"https://directconnect.us-gov-west-1.amazonaws.com\""
+      }
+     ]
+    },
+    "summary": {
+     "direct_connect_status": "failed",
+     "connections": null,
+     "lags": 0,
+     "virtual_interfaces": 0,
+     "direct_connect_gateways": 0,
+     "direct_connect_gateway_associations": 0,
+     "vpn_connections": 0,
+     "vpn_tunnels": 0,
+     "customer_gateways": 0
+    },
+    "direct_connect": {
+     "status": "failed",
+     "connections": null,
+     "lags": [],
+     "virtual_interfaces": [],
+     "gateways": []
+    },
+    "site_to_site_vpn": {
+     "vpn_connections": [],
+     "customer_gateways": []
+    }
+   }
+  },
+  "failure": {
+   "code": "target_unreachable",
+   "error": "1 AWS API failure(s); first: aws directconnect describe-connections failed"
+  },
+  "requests": [
+   [
+    "directconnect",
+    "describe_connections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "directconnect",
+    "describe_direct_connect_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "directconnect",
+    "describe_lags",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "directconnect",
+    "describe_virtual_interfaces",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_customer_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpn_connections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ssm",
+    "get_parameters_by_path",
+    "us-gov-west-1",
+    {
+     "Path": "/aws/service/global-infrastructure/services/directconnect/regions"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "region_list_bare": {
+  "exit": 1,
+  "files": {
+   "aws_direct_connect_vpn_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "directconnect:DescribeConnections",
+       "type": "target_unreachable",
+       "message": "Could not connect to the endpoint URL: \"https://directconnect.us-gov-west-1.amazonaws.com\""
+      }
+     ]
+    },
+    "summary": {
+     "direct_connect_status": "failed",
+     "connections": null,
+     "lags": 0,
+     "virtual_interfaces": 0,
+     "direct_connect_gateways": 0,
+     "direct_connect_gateway_associations": 0,
+     "vpn_connections": 0,
+     "vpn_tunnels": 0,
+     "customer_gateways": 0
+    },
+    "direct_connect": {
+     "status": "failed",
+     "connections": null,
+     "lags": [],
+     "virtual_interfaces": [],
+     "gateways": []
+    },
+    "site_to_site_vpn": {
+     "vpn_connections": [],
+     "customer_gateways": []
+    }
+   }
+  },
+  "failure": {
+   "code": "target_unreachable",
+   "error": "1 AWS API failure(s); first: aws directconnect describe-connections failed"
+  },
+  "requests": [
+   [
+    "directconnect",
+    "describe_connections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "directconnect",
+    "describe_direct_connect_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "directconnect",
+    "describe_lags",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "directconnect",
+    "describe_virtual_interfaces",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_customer_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpn_connections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ssm",
+    "get_parameters_by_path",
+    "us-gov-west-1",
+    {
+     "Path": "/aws/service/global-infrastructure/services/directconnect/regions"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "unsupported_operation": {
+  "exit": 0,
+  "files": {
+   "aws_direct_connect_vpn_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "direct_connect_status": "unsupported",
+     "connections": null,
+     "lags": null,
+     "virtual_interfaces": null,
+     "direct_connect_gateways": null,
+     "direct_connect_gateway_associations": null,
+     "vpn_connections": 0,
+     "vpn_tunnels": 0,
+     "customer_gateways": 0
+    },
+    "direct_connect": {
+     "status": "unsupported",
+     "connections": null,
+     "lags": null,
+     "virtual_interfaces": null,
+     "gateways": null
+    },
+    "site_to_site_vpn": {
+     "vpn_connections": [],
+     "customer_gateways": []
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "directconnect",
+    "describe_connections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_customer_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpn_connections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ssm",
+    "get_parameters_by_path",
+    "us-gov-west-1",
+    {
+     "Path": "/aws/service/global-infrastructure/services/directconnect/regions"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "not_available_in_region": {
+  "exit": 0,
+  "files": {
+   "aws_direct_connect_vpn_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "direct_connect_status": "unsupported",
+     "connections": null,
+     "lags": null,
+     "virtual_interfaces": null,
+     "direct_connect_gateways": null,
+     "direct_connect_gateway_associations": null,
+     "vpn_connections": 0,
+     "vpn_tunnels": 0,
+     "customer_gateways": 0
+    },
+    "direct_connect": {
+     "status": "unsupported",
+     "connections": null,
+     "lags": null,
+     "virtual_interfaces": null,
+     "gateways": null
+    },
+    "site_to_site_vpn": {
+     "vpn_connections": [],
+     "customer_gateways": []
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "directconnect",
+    "describe_connections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_customer_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpn_connections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ssm",
+    "get_parameters_by_path",
+    "us-gov-west-1",
+    {
+     "Path": "/aws/service/global-infrastructure/services/directconnect/regions"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "page_token_repeats": {
+  "exit": 1,
+  "files": {
+   "aws_direct_connect_vpn_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "directconnect:DescribeLags",
+       "type": "partial_failure",
+       "message": "the same page token came back twice "
+      }
+     ]
+    },
+    "summary": {
+     "direct_connect_status": "failed",
+     "connections": 0,
+     "lags": null,
+     "virtual_interfaces": 0,
+     "direct_connect_gateways": 0,
+     "direct_connect_gateway_associations": 0,
+     "vpn_connections": 0,
+     "vpn_tunnels": 0,
+     "customer_gateways": 0
+    },
+    "direct_connect": {
+     "status": "failed",
+     "connections": [],
+     "lags": null,
+     "virtual_interfaces": [],
+     "gateways": []
+    },
+    "site_to_site_vpn": {
+     "vpn_connections": [],
+     "customer_gateways": []
+    }
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: aws directconnect describe-lags failed"
+  },
+  "requests": [
+   [
+    "directconnect",
+    "describe_connections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "directconnect",
+    "describe_direct_connect_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "directconnect",
+    "describe_lags",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "directconnect",
+    "describe_virtual_interfaces",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_customer_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpn_connections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_region": {
+  "exit": 1,
+  "files": {
+   "aws_direct_connect_vpn_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "ec2:DescribeVpnConnections",
+       "type": "partial_failure",
+       "message": "You must specify a region."
+      },
+      {
+       "operation": "ec2:DescribeCustomerGateways",
+       "type": "partial_failure",
+       "message": "You must specify a region."
+      },
+      {
+       "operation": "directconnect:DescribeConnections",
+       "type": "partial_failure",
+       "message": "You must specify a region."
+      },
+      {
+       "operation": "directconnect:DescribeLags",
+       "type": "partial_failure",
+       "message": "You must specify a region."
+      },
+      {
+       "operation": "directconnect:DescribeVirtualInterfaces",
+       "type": "partial_failure",
+       "message": "You must specify a region."
+      },
+      {
+       "operation": "directconnect:DescribeDirectConnectGateways",
+       "type": "partial_failure",
+       "message": "You must specify a region."
+      }
+     ]
+    },
+    "summary": {
+     "direct_connect_status": "failed",
+     "connections": null,
+     "lags": null,
+     "virtual_interfaces": null,
+     "direct_connect_gateways": null,
+     "direct_connect_gateway_associations": null,
+     "vpn_connections": null,
+     "vpn_tunnels": null,
+     "customer_gateways": null
+    },
+    "direct_connect": {
+     "status": "failed",
+     "connections": null,
+     "lags": null,
+     "virtual_interfaces": null,
+     "gateways": null
+    },
+    "site_to_site_vpn": {
+     "vpn_connections": null,
+     "customer_gateways": null
+    }
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "6 AWS API failure(s); first: aws ec2 describe-vpn-connections failed; aws ec2 describe-customer-gateways failed; aws directconnect describe-connections failed(+3 more)"
+  },
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "aws-global",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}
