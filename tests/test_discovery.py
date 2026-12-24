@@ -594,6 +594,11 @@ def test_every_service_an_aws_fetcher_reads_is_discovered():
     used = set()
     for script in (REPO_ROOT / "fetchers" / "aws").glob("*/fetcher.sh"):
         used |= set(_re.findall(r"\baws ([a-z0-9-]+) [a-z0-9-]+", script.read_text()))
+    # Discovery names services as the CLI does; the Python fetchers use boto3's names.
+    cli_names = {"s3": "s3api", "config": "configservice", "codedeploy": "deploy"}
+    for script in (REPO_ROOT / "fetchers" / "aws").glob("*/fetcher.py"):
+        services = _re.findall(r"""\brun\.(?:call|client)\(\s*["']([a-z0-9-]+)["']""", script.read_text())
+        used |= {cli_names.get(s, s) for s in services}
     module = _load_aws()
     covered = {r.path.split()[0] for r in module.REGIONAL + module.GLOBAL}
     covered.add("resource-explorer-2")  # the Resource Explorer layer
