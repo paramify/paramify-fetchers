@@ -157,7 +157,7 @@ Here, `0.4.0-beta` made three KnowBe4 settings required. What each bump means:
 
 ## 3. Switch, reinstall, validate
 
-Switch, reinstall with [your extras](../README.md#install), and validate each
+Switch, reinstall with [your extras](install_guide.md#script-options), and validate each
 manifest. **Skipping the reinstall can fail with `ModuleNotFoundError`**:
 releases add dependencies.
 
