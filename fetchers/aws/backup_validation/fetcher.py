@@ -350,4 +350,4 @@ def collect(run: aws.Run) -> None:
 
 
 if __name__ == "__main__":
-    sys.exit(aws.run_fetcher("aws_backup_validation", collect, results=[]))
+    sys.exit(aws.run_fetcher("aws_backup_validation", collect, results=[], check=lookback_days))

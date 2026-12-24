@@ -131,9 +131,8 @@ def testing(error: str, *rules: dict, message: str = "", **extra) -> dict:
     return case(*rules, *QUIET, on(*TESTS, error=error, message=message), NO_RESTORES, *NO_JOBS, **extra)
 
 
-def lookback(text: str, valid: bool = True) -> dict:
-    # The bash stops at a bad setting before it asks for the identity; run_fetcher always asks first.
-    return case(*QUIET, NO_TESTS, NO_RESTORES, *NO_JOBS, env={"BACKUP_JOB_LOOKBACK_DAYS": text}, same_requests=valid)
+def lookback(text: str) -> dict:
+    return case(*QUIET, NO_TESTS, NO_RESTORES, *NO_JOBS, env={"BACKUP_JOB_LOOKBACK_DAYS": text})
 
 
 CASES = {
@@ -183,5 +182,5 @@ CASES = {
     "lookback_90": lookback("90"),
     "lookback_365": lookback("365"),
     "lookback_empty": lookback(""),
-    **{f"lookback_invalid_{n}": lookback(text, valid=False) for n, text in enumerate(("0", "366", "08", "30d", "-5", "1000"))},
+    **{f"lookback_invalid_{n}": lookback(text) for n, text in enumerate(("0", "366", "08", "30d", "-5", "1000"))},
 }

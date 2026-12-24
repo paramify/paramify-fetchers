@@ -347,4 +347,5 @@ def document(run: aws.Run, extras: List[str], trails: Optional[List[Row]], group
 
 
 if __name__ == "__main__":
-    sys.exit(aws.run_fetcher("aws_cloudwatch_detections", collect, results=[], regional=False))
+    sys.exit(aws.run_fetcher("aws_cloudwatch_detections", collect, results=[], regional=False,
+                             check=extra_log_groups))

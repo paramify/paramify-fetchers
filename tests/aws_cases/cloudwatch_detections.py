@@ -114,8 +114,7 @@ CASES = {
                                 filters("z", AUDIT), filters("a", AUDIT), *MATCHED),
     "extra_groups_only": case(on(*LIST, {"Trails": []}), filters("siem", []), *QUIET, env={SETTING: group_arn("siem")}),
     "extra_group_is_not_a_log_group": case(*ONE, filters("audit", AUDIT), *MATCHED, env={SETTING: "arn:aws:s3:::bucket"}),
-    # The bash stops before it asks for the identity; run_fetcher always asks first.
-    "extra_group_without_arn": case(env={SETTING: f"siem,{group_arn('audit')}"}, same_requests=False),
+    "extra_group_without_arn": case(env={SETTING: f"siem,{group_arn('audit')}"}),
     "groups_in_other_accounts": case(
         on(*LIST, listed("org", "local", "old")), trail("org", group_arn("audit", account=OTHER) + ":*", IsOrganizationTrail=True),
         trail("local", group_arn("audit") + ":*"), trail("old", group_arn("deleted") + ":*"), filters("audit", AUDIT),
