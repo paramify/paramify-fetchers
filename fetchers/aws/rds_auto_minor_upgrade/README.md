@@ -49,5 +49,5 @@ the one AWS actually enforces for Aurora, so both are needed.
 
 ```bash
 AWS_PROFILE=<profile> AWS_DEFAULT_REGION=<region> \
-  EVIDENCE_DIR=./evidence bash fetchers/aws/rds_auto_minor_upgrade/fetcher.sh
+  EVIDENCE_DIR=./evidence python fetchers/aws/rds_auto_minor_upgrade/fetcher.py
 ```
