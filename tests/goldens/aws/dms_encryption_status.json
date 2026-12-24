@@ -1,0 +1,330 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_dms_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "replication_instances": [],
+     "endpoints": []
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "dms",
+    "describe_endpoints",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "dms",
+    "describe_replication_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "lists_absent": {
+  "exit": 0,
+  "files": {
+   "aws_dms_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "replication_instances": [],
+     "endpoints": []
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "dms",
+    "describe_endpoints",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "dms",
+    "describe_replication_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_dms_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "replication_instances": [
+      {
+       "id": "a",
+       "arn": "arn:aws-us-gov:dms:us-gov-west-1:111122223333:rep:a",
+       "status": "available",
+       "kms_key_id": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example",
+       "publicly_accessible": false,
+       "multi_az": true
+      },
+      {
+       "id": "b",
+       "arn": "arn:aws-us-gov:dms:us-gov-west-1:111122223333:rep:b",
+       "status": "available",
+       "kms_key_id": "",
+       "publicly_accessible": true,
+       "multi_az": false
+      },
+      {
+       "id": "c",
+       "arn": "arn:aws-us-gov:dms:us-gov-west-1:111122223333:rep:c",
+       "status": "available",
+       "kms_key_id": "None",
+       "publicly_accessible": null,
+       "multi_az": null
+      },
+      {
+       "id": null,
+       "arn": null,
+       "status": null,
+       "kms_key_id": "None",
+       "publicly_accessible": null,
+       "multi_az": null
+      }
+     ],
+     "endpoints": [
+      {
+       "id": "src",
+       "arn": "arn:aws-us-gov:dms:us-gov-west-1:111122223333:endpoint:src",
+       "engine_name": "postgres",
+       "ssl_mode": "verify-full",
+       "kms_key_id": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example"
+      },
+      {
+       "id": "dst",
+       "arn": "arn:aws-us-gov:dms:us-gov-west-1:111122223333:endpoint:dst",
+       "engine_name": "postgres",
+       "ssl_mode": "none",
+       "kms_key_id": "None"
+      },
+      {
+       "id": "s3",
+       "arn": "arn:aws-us-gov:dms:us-gov-west-1:111122223333:endpoint:s3",
+       "engine_name": "s3",
+       "ssl_mode": "",
+       "kms_key_id": "None"
+      },
+      {
+       "id": null,
+       "arn": null,
+       "engine_name": null,
+       "ssl_mode": "none",
+       "kms_key_id": "None"
+      }
+     ]
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "dms",
+    "describe_endpoints",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "dms",
+    "describe_replication_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "instances_denied": {
+  "exit": 1,
+  "files": {
+   "aws_dms_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "replication_instances": [],
+     "endpoints": [
+      {
+       "id": "a",
+       "arn": "arn:aws-us-gov:dms:us-gov-west-1:111122223333:endpoint:a",
+       "engine_name": "postgres",
+       "ssl_mode": "none",
+       "kms_key_id": "None"
+      }
+     ]
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws dms describe-replication-instances failed"
+  },
+  "requests": [
+   [
+    "dms",
+    "describe_endpoints",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "dms",
+    "describe_replication_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "endpoints_second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_dms_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "replication_instances": [
+      {
+       "id": "a",
+       "arn": "arn:aws-us-gov:dms:us-gov-west-1:111122223333:rep:a",
+       "status": "available",
+       "kms_key_id": "None",
+       "publicly_accessible": null,
+       "multi_az": null
+      }
+     ],
+     "endpoints": []
+    }
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws dms describe-endpoints failed"
+  },
+  "requests": [
+   [
+    "dms",
+    "describe_endpoints",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "dms",
+    "describe_replication_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "everything_fails": {
+  "exit": 1,
+  "files": {
+   "aws_dms_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown"
+    },
+    "results": {
+     "replication_instances": [],
+     "endpoints": []
+    }
+   }
+  },
+  "failure": {
+   "code": "auth_failed",
+   "error": "3 AWS API failure(s); first: aws sts get-caller-identity failed; aws dms describe-replication-instances failed; aws dms describe-endpoints failed"
+  },
+  "requests": [
+   [
+    "dms",
+    "describe_endpoints",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "dms",
+    "describe_replication_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}
