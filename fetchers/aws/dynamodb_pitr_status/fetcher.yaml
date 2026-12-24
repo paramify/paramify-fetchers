@@ -1,13 +1,13 @@
 name: aws_dynamodb_pitr_status
-version: 0.2.0
+version: 0.2.1
 description: Lists DynamoDB tables in the target region and reports each table's point-in-time recovery (PITR) / continuous-backups status as recovery-point backup evidence.
 category: aws
 
 supports_targets: true
 
 runtime:
-  type: bash
-  entry: fetcher.sh
+  type: python
+  entry: fetcher.py
 
 output:
   type: json
@@ -33,4 +33,4 @@ ksis:
 evidence_set:
   reference_id: EVD-DYNAMODB-PITR
   name: DynamoDB Point-in-Time Recovery Status
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/dynamodb_pitr_status/fetcher.sh. Commands executed: aws dynamodb list-tables, aws dynamodb describe-continuous-backups.'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/dynamodb_pitr_status/fetcher.py. Commands executed: aws dynamodb list-tables, aws dynamodb describe-continuous-backups.'
