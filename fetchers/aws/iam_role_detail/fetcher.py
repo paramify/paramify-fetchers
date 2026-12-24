@@ -20,7 +20,6 @@ from typing import Any, Dict, List, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "_shared"))
 import aws_common as aws  # noqa: E402
-from aws_common import report_failure  # noqa: E402
 
 
 def role_name(asked: str) -> str:
@@ -153,20 +152,14 @@ def collect(run: aws.Run) -> None:
                         "results": run.results}
 
 
-def main() -> int:
-    # Checked before run_fetcher: without a role there is nothing to ask AWS.
-    env_file = aws.dotenv_path()
-    if env_file:
-        aws.load_dotenv(env_file)
+def check_role() -> None:
     asked = os.environ.get("IAM_ROLE", "")
     if not asked:
-        report_failure("IAM_ROLE is not set; name the role in the manifest target (role name or role ARN)", "bad_config")
-        return 1
+        raise aws.Stop("IAM_ROLE is not set; name the role in the manifest target (role name or role ARN)")
     if not role_name(asked):
-        report_failure(f"IAM_ROLE={asked} names no role; give a role name or a role ARN ending in one", "bad_config")
-        return 1
-    return aws.run_fetcher("aws_iam_role_detail", collect, results=[], regional=False, default_region="us-east-1")
+        raise aws.Stop(f"IAM_ROLE={asked} names no role; give a role name or a role ARN ending in one")
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(aws.run_fetcher("aws_iam_role_detail", collect, results=[], regional=False, default_region="us-east-1",
+                             check=check_role))

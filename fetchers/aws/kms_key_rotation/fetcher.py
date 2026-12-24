@@ -98,7 +98,7 @@ def key_record(run: aws.Run, key_id: str) -> Dict[str, Any]:
 
 def custom_key_stores(run: aws.Run) -> Optional[List[Dict[str, Any]]]:
     label = "aws kms describe-custom-key-stores failed"
-    answer = run.call("kms", "describe_custom_key_stores", label=label, named="kms:DescribeCustomKeyStores")
+    answer = run.call("kms", "describe_custom_key_stores", label=label)
     if answer is None:
         return None
     stores = answer.get("CustomKeyStores")
@@ -124,7 +124,7 @@ def collect(run: aws.Run) -> None:
     # A soft signal: the rule may not exist outside Paramify's account.
     compliance = run.call("config", "describe_compliance_by_config_rule", ConfigRuleNames=[CONFIG_RULE], label=False)
     stores = custom_key_stores(run)
-    listed = run.call("kms", "list_keys", named="kms:ListKeys") or {}
+    listed = run.call("kms", "list_keys") or {}
     # There is no batch form of these reads, so each key costs three calls.
     keys = [key_record(run, key["KeyId"]) for key in listed.get("Keys") or []]
     counts = summary(keys)
