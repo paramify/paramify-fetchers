@@ -16,6 +16,7 @@ from __future__ import annotations
 import os
 import sys
 from pathlib import Path
+from typing import Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "_shared"))
 import aws_common as aws  # noqa: E402
@@ -25,14 +26,22 @@ FUNCTION_FIELDS = ("FunctionName", "FunctionArn", "Runtime", "Handler", "LastMod
                    "Timeout", "MemorySize", "Description")
 
 
-def collect(run: aws.Run) -> None:
-    rule_name = os.environ.get("LAMBDA_CLEANUP_RULE_NAME", "")
-    function_name = os.environ.get("LAMBDA_CLEANUP_FUNCTION_NAME", "")
-    if not rule_name or not function_name:
+def settings() -> Tuple[str, str]:
+    """The rule and the function to read. Both are required."""
+    rule, function = os.environ.get("LAMBDA_CLEANUP_RULE_NAME"), os.environ.get("LAMBDA_CLEANUP_FUNCTION_NAME")
+    if not rule or not function:
         # Worded and coded as this fetcher always has, although no AWS call failed.
         raise aws.Stop("1 AWS API failure(s); first: LAMBDA_CLEANUP_RULE_NAME and LAMBDA_CLEANUP_FUNCTION_NAME "
                        "must be set", code="partial_failure")
+    return rule, function
 
+
+def check() -> None:
+    settings()
+
+
+def collect(run: aws.Run) -> None:
+    rule_name, function_name = settings()
     rule = run.call("events", "describe_rule", Name=rule_name,
                     label=f"aws events describe-rule --name {rule_name} failed")
     targets = run.call("events", "list_targets_by_rule", Rule=rule_name,
@@ -51,4 +60,4 @@ def collect(run: aws.Run) -> None:
 
 
 if __name__ == "__main__":
-    sys.exit(aws.run_fetcher("aws_lambda_scheduled_cleanup", collect, results={}))
+    sys.exit(aws.run_fetcher("aws_lambda_scheduled_cleanup", collect, results={}, check=check))

@@ -13,8 +13,6 @@ TARGETS_OK = on(*TARGETS, {"Targets": [{"Id": "1", "Arn": ARN, "Input": "{\"days
 FUNCTION_OK = on(*FUNCTION, {"FunctionName": "cleanup", "FunctionArn": ARN, "Runtime": "python3.12", "Handler": "app.handler",
                              "LastModified": "2026-01-01T00:00:00.000+0000", "State": "Inactive", "StateReason": "Idle",
                              "Timeout": 30, "MemorySize": 128, "Description": "", "CodeSize": 9}, when={"FunctionName": "cleanup"})
-# The settings are read after the caller is identified; the bash stopped before that call.
-NO_SETTING = {"same_requests": False}
 CASES = {
     "empty": case(on(*RULE, {}), on(*TARGETS, {"Targets": []}), on(*FUNCTION, {}), env=ENV),
     "no_targets_key": case(RULE_OK, on(*TARGETS, {}), FUNCTION_OK, env=ENV),
@@ -25,9 +23,9 @@ CASES = {
     "function_not_found": case(RULE_OK, TARGETS_OK, on(*FUNCTION, error="ResourceNotFoundException"), env=ENV),
     "everything_denied": case(on("sts", "get_caller_identity", error="AccessDenied"), on(*RULE, error="AccessDenied"),
                               on(*TARGETS, error="AccessDenied"), on(*FUNCTION, error="AccessDenied"), env=ENV),
-    "no_settings": case(**NO_SETTING),
-    "no_rule_name": case(env={"LAMBDA_CLEANUP_FUNCTION_NAME": "cleanup"}, **NO_SETTING),
-    "blank_function_name": case(env={**ENV, "LAMBDA_CLEANUP_FUNCTION_NAME": ""}, **NO_SETTING),
+    "no_settings": case(),
+    "no_rule_name": case(env={"LAMBDA_CLEANUP_FUNCTION_NAME": "cleanup"}),
+    "blank_function_name": case(env={**ENV, "LAMBDA_CLEANUP_FUNCTION_NAME": ""}),
     # The missing setting is still the reason when the credentials do not work either.
-    "no_settings_and_no_identity": case(on("sts", "get_caller_identity", error="ExpiredToken"), **NO_SETTING),
+    "no_settings_and_no_identity": case(on("sts", "get_caller_identity", error="ExpiredToken")),
 }
