@@ -58,8 +58,8 @@
     },
     "summary": {
      "max_days_behind": 30,
-     "node_groups": 18,
-     "current": 5,
+     "node_groups": 19,
+     "current": 6,
      "behind": 4,
      "past_threshold": 2,
      "unavailable": 7,
@@ -89,6 +89,22 @@
       "nodegroup_status": null,
       "last_modified_at": null,
       "status": "behind"
+     },
+     {
+      "resource": "dev/arm-2023",
+      "cluster": "dev",
+      "nodegroup": "arm-2023",
+      "ami_type": "AL2023_ARM_64_STANDARD",
+      "kubernetes_version": "1.32",
+      "observed": "1.32.0-20250301",
+      "latest_available": "1.32.0-20250301",
+      "available_since": "2026-11-01T12:00:00+00:00",
+      "days_behind": 0,
+      "reference_source": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/arm64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "current"
      },
      {
       "resource": "dev/custom",
@@ -382,6 +398,15 @@
     "us-gov-west-1",
     {
      "clusterName": "dev",
+     "nodegroupName": "arm-2023"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
      "nodegroupName": "custom"
     }
    ],
@@ -605,6 +630,14 @@
     "us-gov-west-1",
     {
      "Name": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2-arm64/recommended/release_version"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/arm64/standard/recommended/release_version"
     }
    ],
    [
@@ -1121,8 +1154,8 @@
     },
     "summary": {
      "max_days_behind": 10,
-     "node_groups": 18,
-     "current": 5,
+     "node_groups": 19,
+     "current": 6,
      "behind": 0,
      "past_threshold": 6,
      "unavailable": 7,
@@ -1156,6 +1189,22 @@
       "nodegroup_status": null,
       "last_modified_at": null,
       "status": "past_threshold"
+     },
+     {
+      "resource": "dev/arm-2023",
+      "cluster": "dev",
+      "nodegroup": "arm-2023",
+      "ami_type": "AL2023_ARM_64_STANDARD",
+      "kubernetes_version": "1.32",
+      "observed": "1.32.0-20250301",
+      "latest_available": "1.32.0-20250301",
+      "available_since": "2026-11-01T12:00:00+00:00",
+      "days_behind": 0,
+      "reference_source": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/arm64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "current"
      },
      {
       "resource": "dev/custom",
@@ -1449,6 +1498,15 @@
     "us-gov-west-1",
     {
      "clusterName": "dev",
+     "nodegroupName": "arm-2023"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
      "nodegroupName": "custom"
     }
    ],
@@ -1672,6 +1730,14 @@
     "us-gov-west-1",
     {
      "Name": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2-arm64/recommended/release_version"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/arm64/standard/recommended/release_version"
     }
    ],
    [
@@ -1706,8 +1772,8 @@
     },
     "summary": {
      "max_days_behind": 0,
-     "node_groups": 18,
-     "current": 5,
+     "node_groups": 19,
+     "current": 6,
      "behind": 0,
      "past_threshold": 6,
      "unavailable": 7,
@@ -1743,6 +1809,22 @@
       "status": "past_threshold"
      },
      {
+      "resource": "dev/arm-2023",
+      "cluster": "dev",
+      "nodegroup": "arm-2023",
+      "ami_type": "AL2023_ARM_64_STANDARD",
+      "kubernetes_version": "1.32",
+      "observed": "1.32.0-20250301",
+      "latest_available": "1.32.0-20250301",
+      "available_since": "2026-11-01T12:00:00+00:00",
+      "days_behind": 0,
+      "reference_source": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/arm64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "current"
+     },
+     {
       "resource": "dev/custom",
       "cluster": "dev",
       "nodegroup": "custom",
@@ -2034,6 +2116,15 @@
     "us-gov-west-1",
     {
      "clusterName": "dev",
+     "nodegroupName": "arm-2023"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
      "nodegroupName": "custom"
     }
    ],
@@ -2257,6 +2348,14 @@
     "us-gov-west-1",
     {
      "Name": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2-arm64/recommended/release_version"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/arm64/standard/recommended/release_version"
     }
    ],
    [
@@ -2291,8 +2390,8 @@
     },
     "summary": {
      "max_days_behind": 30,
-     "node_groups": 18,
-     "current": 5,
+     "node_groups": 19,
+     "current": 6,
      "behind": 4,
      "past_threshold": 2,
      "unavailable": 7,
@@ -2322,6 +2421,22 @@
       "nodegroup_status": null,
       "last_modified_at": null,
       "status": "behind"
+     },
+     {
+      "resource": "dev/arm-2023",
+      "cluster": "dev",
+      "nodegroup": "arm-2023",
+      "ami_type": "AL2023_ARM_64_STANDARD",
+      "kubernetes_version": "1.32",
+      "observed": "1.32.0-20250301",
+      "latest_available": "1.32.0-20250301",
+      "available_since": "2026-11-01T12:00:00+00:00",
+      "days_behind": 0,
+      "reference_source": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/arm64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "current"
      },
      {
       "resource": "dev/custom",
@@ -2615,6 +2730,15 @@
     "us-gov-west-1",
     {
      "clusterName": "dev",
+     "nodegroupName": "arm-2023"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
      "nodegroupName": "custom"
     }
    ],
@@ -2838,6 +2962,14 @@
     "us-gov-west-1",
     {
      "Name": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2-arm64/recommended/release_version"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/arm64/standard/recommended/release_version"
     }
    ],
    [
@@ -2889,13 +3021,14 @@
     },
     "summary": {
      "max_days_behind": 30,
-     "node_groups": 18,
+     "node_groups": 19,
      "current": 3,
      "behind": 1,
      "past_threshold": 0,
-     "unavailable": 14,
+     "unavailable": 15,
      "node_groups_past_threshold": [],
      "ami_types_without_a_parameter_path": [
+      "AL2023_ARM_64_STANDARD",
       "AL2023_x86_64_STANDARD",
       "AL2_x86_64"
      ],
@@ -2913,6 +3046,22 @@
       "available_since": null,
       "days_behind": null,
       "reference_source": "",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "dev/arm-2023",
+      "cluster": "dev",
+      "nodegroup": "arm-2023",
+      "ami_type": "AL2023_ARM_64_STANDARD",
+      "kubernetes_version": "1.32",
+      "observed": "1.32.0-20250301",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "ssm:GetParameter",
       "reference_retrieved_at": "2026-12-01T12:00:00Z",
       "nodegroup_status": null,
       "last_modified_at": null,
@@ -3202,6 +3351,15 @@
     {
      "clusterName": "dev",
      "nodegroupName": "arm"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "arm-2023"
     }
    ],
    [
@@ -3842,8 +4000,8 @@
     },
     "summary": {
      "max_days_behind": 30,
-     "node_groups": 18,
-     "current": 0,
+     "node_groups": 19,
+     "current": 1,
      "behind": 2,
      "past_threshold": 1,
      "unavailable": 15,
@@ -3874,6 +4032,22 @@
       "nodegroup_status": null,
       "last_modified_at": null,
       "status": "behind"
+     },
+     {
+      "resource": "dev/arm-2023",
+      "cluster": "dev",
+      "nodegroup": "arm-2023",
+      "ami_type": "AL2023_ARM_64_STANDARD",
+      "kubernetes_version": "1.32",
+      "observed": "1.32.0-20250301",
+      "latest_available": "1.32.0-20250301",
+      "available_since": "2026-11-01T12:00:00+00:00",
+      "days_behind": 0,
+      "reference_source": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/arm64/standard/recommended/release_version",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "nodegroup_status": null,
+      "last_modified_at": null,
+      "status": "current"
      },
      {
       "resource": "dev/custom",
@@ -4170,6 +4344,15 @@
     "us-gov-west-1",
     {
      "clusterName": "dev",
+     "nodegroupName": "arm-2023"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
      "nodegroupName": "custom"
     }
    ],
@@ -4393,6 +4576,14 @@
     "us-gov-west-1",
     {
      "Name": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2-arm64/recommended/release_version"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameter",
+    "us-gov-west-1",
+    {
+     "Name": "/aws/service/eks/optimized-ami/1.32/amazon-linux-2023/arm64/standard/recommended/release_version"
     }
    ],
    [

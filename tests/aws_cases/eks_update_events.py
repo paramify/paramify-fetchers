@@ -46,7 +46,9 @@ RULES = [
         {"EventName": NAMES[3]}, {"EventName": NAMES[3], "CloudTrailEvent": json.dumps({"eventID": "from-detail"})}]),
     # The name CloudTrail gives, not the one that was asked for, is counted.
     lookup("UpdateAddon", [event("u-1", "SomethingElse", clusterName="prod"), event("u-2", NAMES[4], clusterName="prod")]),
-    lookup("DeleteAddon", []),
+    # Two names and ids in one event: the envelope's count, but the time is the detail's.
+    lookup("DeleteAddon", [{**event("inner", "InnerName", "2026-11-03T00:00:00Z", clusterName="prod"),
+                            "EventId": "outer", "EventName": "DeleteAddon"}]),
 ]
 QUIET = on(*LOOKUP, {"Events": []})
 

@@ -164,14 +164,14 @@
      "lookback_days": 35,
      "window_start": "2026-10-27T12:00:00Z",
      "window_end": "2026-12-01T12:00:00Z",
-     "events": 15,
+     "events": 16,
      "events_by_name": {
       "UpdateClusterVersion": 2,
       "UpdateNodegroupVersion": 2,
       "UpdateNodegroupConfig": 4,
       "CreateAddon": 5,
       "UpdateAddon": 1,
-      "DeleteAddon": 0
+      "DeleteAddon": 1
      },
      "clusters": 3,
      "filtered_out": 0,
@@ -332,6 +332,19 @@
       "requested_release_version": "1.31.0-20261101",
       "principal": "alice",
       "principal_type": "IAMUser",
+      "source_ip_type": "public"
+     },
+     {
+      "event_id": "outer",
+      "event_time": "2026-11-03T00:00:00Z",
+      "event_name": "DeleteAddon",
+      "cluster": "prod",
+      "nodegroup": null,
+      "addon": null,
+      "requested_version": null,
+      "requested_release_version": null,
+      "principal": null,
+      "principal_type": null,
       "source_ip_type": "public"
      },
      {
@@ -507,14 +520,14 @@
      "lookback_days": 35,
      "window_start": "2026-10-27T12:00:00Z",
      "window_end": "2026-12-01T12:00:00Z",
-     "events": 6,
+     "events": 7,
      "events_by_name": {
       "UpdateClusterVersion": 1,
       "UpdateNodegroupVersion": 2,
       "UpdateNodegroupConfig": 0,
       "CreateAddon": 1,
       "UpdateAddon": 1,
-      "DeleteAddon": 0
+      "DeleteAddon": 1
      },
      "clusters": 1,
      "filtered_out": 9,
@@ -584,6 +597,19 @@
       "requested_release_version": "1.31.0-20261101",
       "principal": "alice",
       "principal_type": "IAMUser",
+      "source_ip_type": "public"
+     },
+     {
+      "event_id": "outer",
+      "event_time": "2026-11-03T00:00:00Z",
+      "event_name": "DeleteAddon",
+      "cluster": "prod",
+      "nodegroup": null,
+      "addon": null,
+      "requested_version": null,
+      "requested_release_version": null,
+      "principal": null,
+      "principal_type": null,
       "source_ip_type": "public"
      },
      {
@@ -8988,14 +9014,14 @@
      "lookback_days": 1,
      "window_start": "2026-11-30T12:00:00Z",
      "window_end": "2026-12-01T12:00:00Z",
-     "events": 15,
+     "events": 16,
      "events_by_name": {
       "UpdateClusterVersion": 2,
       "UpdateNodegroupVersion": 2,
       "UpdateNodegroupConfig": 4,
       "CreateAddon": 5,
       "UpdateAddon": 1,
-      "DeleteAddon": 0
+      "DeleteAddon": 1
      },
      "clusters": 3,
      "filtered_out": 0,
@@ -9156,6 +9182,19 @@
       "requested_release_version": "1.31.0-20261101",
       "principal": "alice",
       "principal_type": "IAMUser",
+      "source_ip_type": "public"
+     },
+     {
+      "event_id": "outer",
+      "event_time": "2026-11-03T00:00:00Z",
+      "event_name": "DeleteAddon",
+      "cluster": "prod",
+      "nodegroup": null,
+      "addon": null,
+      "requested_version": null,
+      "requested_release_version": null,
+      "principal": null,
+      "principal_type": null,
       "source_ip_type": "public"
      },
      {
@@ -9817,14 +9856,14 @@
      "lookback_days": 35,
      "window_start": "2026-10-27T12:00:00Z",
      "window_end": "2026-12-01T12:00:00Z",
-     "events": 13,
+     "events": 14,
      "events_by_name": {
       "UpdateClusterVersion": 0,
       "UpdateNodegroupVersion": 2,
       "UpdateNodegroupConfig": 4,
       "CreateAddon": 5,
       "UpdateAddon": 1,
-      "DeleteAddon": 0
+      "DeleteAddon": 1
      },
      "clusters": 3,
      "filtered_out": 0,
@@ -9972,6 +10011,19 @@
       "requested_release_version": "1.31.0-20261101",
       "principal": "alice",
       "principal_type": "IAMUser",
+      "source_ip_type": "public"
+     },
+     {
+      "event_id": "outer",
+      "event_time": "2026-11-03T00:00:00Z",
+      "event_name": "DeleteAddon",
+      "cluster": "prod",
+      "nodegroup": null,
+      "addon": null,
+      "requested_version": null,
+      "requested_release_version": null,
+      "principal": null,
+      "principal_type": null,
       "source_ip_type": "public"
      },
      {
@@ -10140,14 +10192,14 @@
      "lookback_days": 35,
      "window_start": "2026-10-27T12:00:00Z",
      "window_end": "2026-12-01T12:00:00Z",
-     "events": 63,
+     "events": 64,
      "events_by_name": {
       "UpdateClusterVersion": 2,
       "UpdateNodegroupVersion": 2,
       "UpdateNodegroupConfig": 4,
       "CreateAddon": 5,
       "UpdateAddon": 50,
-      "DeleteAddon": 0
+      "DeleteAddon": 1
      },
      "clusters": 3,
      "filtered_out": 0,
@@ -10925,6 +10977,19 @@
       "event_id": "p1-0",
       "event_time": "2026-11-10T00:00:00Z",
       "event_name": "UpdateAddon",
+      "cluster": "prod",
+      "nodegroup": null,
+      "addon": null,
+      "requested_version": null,
+      "requested_release_version": null,
+      "principal": null,
+      "principal_type": null,
+      "source_ip_type": "public"
+     },
+     {
+      "event_id": "outer",
+      "event_time": "2026-11-03T00:00:00Z",
+      "event_name": "DeleteAddon",
       "cluster": "prod",
       "nodegroup": null,
       "addon": null,

@@ -35,7 +35,7 @@ STATE = {"status": "ACTIVE", "modifiedAt": "2026-06-01T00:00:00+00:00"}
 RULES = [
     on(*CLUSTERS, {"clusters": ["prod", "dev"]}, {"clusters": ["bare"]}),
     cluster("prod", ["z-same-hash", "br-old", "br-newer"], ["al-old", "al-same", "al-ahead", "al-edge", "al-late"]),
-    cluster("dev", ["custom", "custom-2", "no-ami", "no-version", "no-release", "no-value", "no-date", "odd", "shared", "arm"]),
+    cluster("dev", ["custom", "custom-2", "no-ami", "no-version", "no-release", "no-value", "no-date", "odd", "shared", "arm", "arm-2023"]),
     cluster("bare", []),
     # Two builds of one release are the same release: the suffix is a hash, also when one is all digits.
     group("prod", "z-same-hash", "BOTTLEROCKET_x86_64_FIPS", "1.32", "1.37.0-6a2d0e4e", **STATE),
@@ -64,6 +64,8 @@ RULES = [
     group("dev", "arm", "AL2_ARM_64", "1.32", "1.32.0-20250101"),
     parameter("/aws/service/eks/optimized-ami/1.32/amazon-linux-2-arm64/recommended/release_version", "1.32.0-20250301",
               "2026-11-01T12:00:00"),
+    group("dev", "arm-2023", "AL2023_ARM_64_STANDARD", "1.32", "1.32.0-20250301"),
+    parameter(AL2023.format("1.32").replace("x86_64", "arm64"), "1.32.0-20250301", "2026-11-01T12:00:00"),
 ]
 BUILT_IN = ["BOTTLEROCKET_x86_64", "BOTTLEROCKET_ARM_64", "BOTTLEROCKET_x86_64_FIPS", "BOTTLEROCKET_ARM_64_FIPS",
             "BOTTLEROCKET_x86_64_NVIDIA", "BOTTLEROCKET_ARM_64_NVIDIA", "AL2023_x86_64_STANDARD", "AL2023_ARM_64_STANDARD",
@@ -82,7 +84,7 @@ CASES = {
     "configured_paths": case_with(
         *RULES, parameter("/custom/1.32/{kubernetes_version}", "zzz", "2026-11-01T12:00:00"), parameter("/none", "1.2", "2026-11-01T12:00:00"),
         paths={"CUSTOM": "/custom/{kubernetes_version}/{kubernetes_version}", "BOTTLEROCKET_x86_64_FIPS": "/none",
-               "AL2_ARM_64": "", "AL2023_x86_64_STANDARD": None, "AL2_x86_64": False}),
+               "AL2_ARM_64": "", "AL2023_x86_64_STANDARD": None, "AL2023_ARM_64_STANDARD": False}),
     "bad_paths": case(env={"EKS_AMI_PARAMETER_PATHS": "BOTTLEROCKET=/some/path"}),
     "paths_are_a_list": case(env={"EKS_AMI_PARAMETER_PATHS": "[]"}),
     "clusters_denied": case_with(on(*CLUSTERS, error="AccessDenied")),

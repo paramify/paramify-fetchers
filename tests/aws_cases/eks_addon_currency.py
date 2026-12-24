@@ -26,7 +26,7 @@ STATE = {"status": "ACTIVE", "modifiedAt": "2026-06-01T00:00:00+00:00"}
 RULES = [
     on(*CLUSTERS, {"clusters": ["prod", "old"]}, {"clusters": ["bare"]}),
     *cluster("prod", "1.32", ["vpc-cni", "coredns", "kube-proxy"], ["agent", "no-default", "unlisted", "no-offers", "undescribed"]),
-    *cluster("old", "1.30", ["coredns", "kube-proxy"]), *cluster("bare", "", ["coredns"]),
+    *cluster("old", "1.30", ["coredns", "kube-proxy", "plain"]), *cluster("bare", "", ["coredns"]),
     # The newest by number; as text .4 sorts after .35.
     addon("prod", "vpc-cni", "v1.14.7-eksbuild.35", **STATE),
     offered("1.32", "vpc-cni", [("v1.14.7-eksbuild.4", [False]), ("v1.14.7-eksbuild.35", [True])]),
@@ -47,6 +47,8 @@ RULES = [
     addon("prod", "undescribed"), offered("1.32", "undescribed", [("v1.0.0-eksbuild.1", [True])]),
     addon("old", "coredns", "v1.11.1-eksbuild.4", **STATE), offered("1.30", "coredns", [("v1.11.1-eksbuild.4", [True])]),
     addon("old", "kube-proxy", "v1.30.0-eksbuild.3"), offered("1.30", "kube-proxy", [("v1.30.0-eksbuild.3", [True])]),
+    # No eksbuild number is the same as build 0, so build 1 is newer.
+    addon("old", "plain", "v1.9.0-eksbuild.1"), offered("1.30", "plain", [("v1.9.0", [True])]),
     addon("bare", "coredns", "v1.11.1-eksbuild.4"),
 ]
 
