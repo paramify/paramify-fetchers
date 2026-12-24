@@ -75,6 +75,8 @@ def _run(tmp_path: Path, fetcher: str, responses: dict) -> tuple[int, dict]:
     return len(log.read_text().splitlines()), json.loads(out.read_text())
 
 
+# ---- security groups
+
 def _security_groups(n_groups: int) -> dict:
     tcp = {"IpProtocol": "tcp", "FromPort": 443, "ToPort": 443, "IpRanges": [{"CidrIp": "0.0.0.0/0"}]}
     everything = {"IpProtocol": "-1", "IpRanges": [{"CidrIp": "0.0.0.0/0"}]}
@@ -173,6 +175,8 @@ def test_security_groups_keeps_group_and_prefix_list_sources(tmp_path):
         ("OUTBOUND RULES", "", "sg-self", ""),
     ]
 
+
+# ---- IAM
 
 def test_iam_mfa_status_tells_security_keys_from_virtual_devices(tmp_path):
     # Before 0.2.0 every ARN serial was "virtual", so a FIDO security key
