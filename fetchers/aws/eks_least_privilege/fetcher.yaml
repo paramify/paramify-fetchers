@@ -1,13 +1,13 @@
 name: aws_eks_least_privilege
-version: 0.2.1
+version: 0.2.2
 description: For each EKS cluster, collects the logging settings, add-ons and the IAM roles that workloads get through IRSA trust policies and pod-identity associations, with an account summary.
 category: aws
 
 supports_targets: true
 
 runtime:
-  type: bash
-  entry: fetcher.sh
+  type: python
+  entry: fetcher.py
 
 output:
   type: json
@@ -35,7 +35,7 @@ evidence_set:
   reference_id: EVD-EKS-PRIV
   name: EKS Least Privilege
   instructions: |
-    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/eks_least_privilege/fetcher.sh
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/eks_least_privilege/fetcher.py
 
     Access: sts:GetCallerIdentity, eks:ListClusters, eks:DescribeCluster, eks:ListPodIdentityAssociations, eks:DescribePodIdentityAssociation, eks:ListAddons, iam:ListOpenIDConnectProviders, iam:ListRoles, iam:ListAttachedRolePolicies and iam:ListRolePolicies. Read-only; the fetcher makes no write call. When a call fails, the fields that come from it are null, the other evidence is still written and the run fails.
 
