@@ -75,35 +75,6 @@ def _run(tmp_path: Path, fetcher: str, responses: dict) -> tuple[int, dict]:
     return len(log.read_text().splitlines()), json.loads(out.read_text())
 
 
-def _ebs(n_snapshots: int) -> dict:
-    snaps = [
-        {"SnapshotId": f"snap-{i}", "VolumeId": f"vol-{i % 7}", "Encrypted": i % 2 == 0,
-         "StartTime": "2026-01-01T00:00:00.000Z"}
-        for i in range(n_snapshots)
-    ]
-    return {
-        "ec2 describe-snapshots": snaps,
-        "ec2 describe-snapshots public": [s["SnapshotId"] for s in snaps if s["SnapshotId"].endswith("3")],
-        "ec2 describe-volumes": [{"VolumeId": f"vol-{j}", "Encrypted": True} for j in range(9)],
-    }
-
-
-def test_ebs_snapshot_status_makes_the_same_calls_at_any_snapshot_count(tmp_path):
-    (tmp_path / "small").mkdir()
-    (tmp_path / "large").mkdir()
-    small, _ = _run(tmp_path / "small", "ebs_snapshot_status", _ebs(20))
-    large, payload = _run(tmp_path / "large", "ebs_snapshot_status", _ebs(400))
-    assert small == large == 4
-
-    by_volume = {r["VolumeId"]: r for r in payload["results"]}
-    assert by_volume["vol-3"]["HasSnapshot"] is True
-    assert by_volume["vol-8"] == {"VolumeId": "vol-8", "Encrypted": True, "HasSnapshot": False, "Snapshots": []}
-    snaps = [s for r in payload["results"] for s in r["Snapshots"]]
-    assert len(snaps) == 400
-    assert {s["SnapshotId"] for s in snaps if s["Public"]} == {f"snap-{i}" for i in range(400) if str(i).endswith("3")}
-    assert list(snaps[0]) == ["SnapshotId", "VolumeId", "Encrypted", "StartTime", "Public"]
-
-
 # ---- security groups
 
 def _security_groups(n_groups: int) -> dict:

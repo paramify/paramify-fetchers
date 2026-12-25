@@ -1,0 +1,555 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_sqs_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "queues": [],
+     "summary": {
+      "total_queues": 0,
+      "encrypted_queues": 0,
+      "encryption_percentage": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "sqs",
+    "list_queues",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "empty_list": {
+  "exit": 0,
+  "files": {
+   "aws_sqs_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "queues": [],
+     "summary": {
+      "total_queues": 0,
+      "encrypted_queues": 0,
+      "encryption_percentage": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "sqs",
+    "list_queues",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_sqs_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "queues": [
+      {
+       "name": "orders",
+       "url": "https://sqs.us-gov-west-1.amazonaws.com/111122223333/orders",
+       "encrypted": true,
+       "kms_master_key_id": "alias/aws/sqs",
+       "sqs_managed_sse_enabled": "false"
+      },
+      {
+       "name": "alerts",
+       "url": "https://sqs.us-gov-west-1.amazonaws.com/111122223333/alerts",
+       "encrypted": true,
+       "kms_master_key_id": "None",
+       "sqs_managed_sse_enabled": "true"
+      },
+      {
+       "name": "audit.fifo",
+       "url": "https://sqs.us-gov-west-1.amazonaws.com/111122223333/audit.fifo",
+       "encrypted": true,
+       "kms_master_key_id": "1234abcd-example",
+       "sqs_managed_sse_enabled": "false"
+      },
+      {
+       "name": "plain",
+       "url": "https://sqs.us-gov-west-1.amazonaws.com/111122223333/plain",
+       "encrypted": false,
+       "kms_master_key_id": "None",
+       "sqs_managed_sse_enabled": "false"
+      },
+      {
+       "name": "both",
+       "url": "https://sqs.us-gov-west-1.amazonaws.com/111122223333/both",
+       "encrypted": true,
+       "kms_master_key_id": "",
+       "sqs_managed_sse_enabled": "true"
+      }
+     ],
+     "summary": {
+      "total_queues": 5,
+      "encrypted_queues": 4,
+      "encryption_percentage": 80
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "sqs",
+    "get_queue_attributes",
+    "us-gov-west-1",
+    {
+     "AttributeNames": [
+      "KmsMasterKeyId",
+      "SqsManagedSseEnabled"
+     ],
+     "QueueUrl": "https://sqs.us-gov-west-1.amazonaws.com/111122223333/alerts"
+    }
+   ],
+   [
+    "sqs",
+    "get_queue_attributes",
+    "us-gov-west-1",
+    {
+     "AttributeNames": [
+      "KmsMasterKeyId",
+      "SqsManagedSseEnabled"
+     ],
+     "QueueUrl": "https://sqs.us-gov-west-1.amazonaws.com/111122223333/audit.fifo"
+    }
+   ],
+   [
+    "sqs",
+    "get_queue_attributes",
+    "us-gov-west-1",
+    {
+     "AttributeNames": [
+      "KmsMasterKeyId",
+      "SqsManagedSseEnabled"
+     ],
+     "QueueUrl": "https://sqs.us-gov-west-1.amazonaws.com/111122223333/both"
+    }
+   ],
+   [
+    "sqs",
+    "get_queue_attributes",
+    "us-gov-west-1",
+    {
+     "AttributeNames": [
+      "KmsMasterKeyId",
+      "SqsManagedSseEnabled"
+     ],
+     "QueueUrl": "https://sqs.us-gov-west-1.amazonaws.com/111122223333/orders"
+    }
+   ],
+   [
+    "sqs",
+    "get_queue_attributes",
+    "us-gov-west-1",
+    {
+     "AttributeNames": [
+      "KmsMasterKeyId",
+      "SqsManagedSseEnabled"
+     ],
+     "QueueUrl": "https://sqs.us-gov-west-1.amazonaws.com/111122223333/plain"
+    }
+   ],
+   [
+    "sqs",
+    "list_queues",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "blank_values": {
+  "exit": 0,
+  "files": {
+   "aws_sqs_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "queues": [
+      {
+       "name": "a",
+       "url": "https://sqs.us-gov-west-1.amazonaws.com/111122223333/a",
+       "encrypted": true,
+       "kms_master_key_id": "",
+       "sqs_managed_sse_enabled": "false"
+      },
+      {
+       "name": "b",
+       "url": "https://sqs.us-gov-west-1.amazonaws.com/111122223333/b",
+       "encrypted": false,
+       "kms_master_key_id": "None",
+       "sqs_managed_sse_enabled": "false"
+      },
+      {
+       "name": "c",
+       "url": "https://sqs.us-gov-west-1.amazonaws.com/111122223333/c",
+       "encrypted": false,
+       "kms_master_key_id": "None",
+       "sqs_managed_sse_enabled": ""
+      }
+     ],
+     "summary": {
+      "total_queues": 3,
+      "encrypted_queues": 1,
+      "encryption_percentage": 33
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "sqs",
+    "get_queue_attributes",
+    "us-gov-west-1",
+    {
+     "AttributeNames": [
+      "KmsMasterKeyId",
+      "SqsManagedSseEnabled"
+     ],
+     "QueueUrl": "https://sqs.us-gov-west-1.amazonaws.com/111122223333/a"
+    }
+   ],
+   [
+    "sqs",
+    "get_queue_attributes",
+    "us-gov-west-1",
+    {
+     "AttributeNames": [
+      "KmsMasterKeyId",
+      "SqsManagedSseEnabled"
+     ],
+     "QueueUrl": "https://sqs.us-gov-west-1.amazonaws.com/111122223333/b"
+    }
+   ],
+   [
+    "sqs",
+    "get_queue_attributes",
+    "us-gov-west-1",
+    {
+     "AttributeNames": [
+      "KmsMasterKeyId",
+      "SqsManagedSseEnabled"
+     ],
+     "QueueUrl": "https://sqs.us-gov-west-1.amazonaws.com/111122223333/c"
+    }
+   ],
+   [
+    "sqs",
+    "list_queues",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_attributes": {
+  "exit": 1,
+  "files": {
+   "aws_sqs_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "queues": [
+      {
+       "name": "b",
+       "url": "https://sqs.us-gov-west-1.amazonaws.com/111122223333/b",
+       "encrypted": true,
+       "kms_master_key_id": "None",
+       "sqs_managed_sse_enabled": "true"
+      }
+     ],
+     "summary": {
+      "total_queues": 2,
+      "encrypted_queues": 1,
+      "encryption_percentage": 50
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: aws sqs get-queue-attributes (a) failed"
+  },
+  "requests": [
+   [
+    "sqs",
+    "get_queue_attributes",
+    "us-gov-west-1",
+    {
+     "AttributeNames": [
+      "KmsMasterKeyId",
+      "SqsManagedSseEnabled"
+     ],
+     "QueueUrl": "https://sqs.us-gov-west-1.amazonaws.com/111122223333/a"
+    }
+   ],
+   [
+    "sqs",
+    "get_queue_attributes",
+    "us-gov-west-1",
+    {
+     "AttributeNames": [
+      "KmsMasterKeyId",
+      "SqsManagedSseEnabled"
+     ],
+     "QueueUrl": "https://sqs.us-gov-west-1.amazonaws.com/111122223333/b"
+    }
+   ],
+   [
+    "sqs",
+    "list_queues",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "queue_denied": {
+  "exit": 1,
+  "files": {
+   "aws_sqs_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "queues": [
+      {
+       "name": "a",
+       "url": "https://sqs.us-gov-west-1.amazonaws.com/111122223333/a",
+       "encrypted": true,
+       "kms_master_key_id": "None",
+       "sqs_managed_sse_enabled": "true"
+      },
+      {
+       "name": "c",
+       "url": "https://sqs.us-gov-west-1.amazonaws.com/111122223333/c",
+       "encrypted": true,
+       "kms_master_key_id": "None",
+       "sqs_managed_sse_enabled": "true"
+      }
+     ],
+     "summary": {
+      "total_queues": 3,
+      "encrypted_queues": 2,
+      "encryption_percentage": 66
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws sqs get-queue-attributes (b) failed"
+  },
+  "requests": [
+   [
+    "sqs",
+    "get_queue_attributes",
+    "us-gov-west-1",
+    {
+     "AttributeNames": [
+      "KmsMasterKeyId",
+      "SqsManagedSseEnabled"
+     ],
+     "QueueUrl": "https://sqs.us-gov-west-1.amazonaws.com/111122223333/a"
+    }
+   ],
+   [
+    "sqs",
+    "get_queue_attributes",
+    "us-gov-west-1",
+    {
+     "AttributeNames": [
+      "KmsMasterKeyId",
+      "SqsManagedSseEnabled"
+     ],
+     "QueueUrl": "https://sqs.us-gov-west-1.amazonaws.com/111122223333/b"
+    }
+   ],
+   [
+    "sqs",
+    "get_queue_attributes",
+    "us-gov-west-1",
+    {
+     "AttributeNames": [
+      "KmsMasterKeyId",
+      "SqsManagedSseEnabled"
+     ],
+     "QueueUrl": "https://sqs.us-gov-west-1.amazonaws.com/111122223333/c"
+    }
+   ],
+   [
+    "sqs",
+    "list_queues",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_denied": {
+  "exit": 1,
+  "files": {
+   "aws_sqs_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "queues": [],
+     "summary": {
+      "total_queues": 0,
+      "encrypted_queues": 0,
+      "encryption_percentage": 0
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws sqs list-queues (list) failed"
+  },
+  "requests": [
+   [
+    "sqs",
+    "list_queues",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_sqs_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "queues": [],
+     "summary": {
+      "total_queues": 0,
+      "encrypted_queues": 0,
+      "encryption_percentage": 0
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: aws sqs list-queues (list) failed"
+  },
+  "requests": [
+   [
+    "sqs",
+    "list_queues",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

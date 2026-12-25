@@ -1,0 +1,485 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_rds_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "storage_inventory": {
+      "instances": [],
+      "clusters": []
+     },
+     "summary": {
+      "total_storage": 0,
+      "encrypted_storage": 0,
+      "encryption_percentage": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "rds",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_rds_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "storage_inventory": {
+      "instances": [
+       {
+        "name": "db-1",
+        "type": "rds_instance",
+        "encrypted": true,
+        "kms_key_id": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example",
+        "engine": "postgres"
+       },
+       {
+        "name": "db-2",
+        "type": "rds_instance",
+        "encrypted": false,
+        "kms_key_id": "None",
+        "engine": "mysql"
+       },
+       {
+        "name": "db-0",
+        "type": "rds_instance",
+        "encrypted": true,
+        "kms_key_id": "",
+        "engine": ""
+       }
+      ],
+      "clusters": [
+       {
+        "name": "cluster-2",
+        "type": "rds_aurora",
+        "encrypted": true,
+        "kms_key_id": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example",
+        "engine": "aurora-mysql"
+       },
+       {
+        "name": "cluster-1",
+        "type": "rds_aurora",
+        "encrypted": false,
+        "kms_key_id": "None",
+        "engine": "aurora-postgresql"
+       },
+       {
+        "name": "cluster-3",
+        "type": "rds_aurora",
+        "encrypted": true,
+        "kms_key_id": "None",
+        "engine": "docdb"
+       }
+      ]
+     },
+     "summary": {
+      "total_storage": 6,
+      "encrypted_storage": 4,
+      "encryption_percentage": 66
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "rds",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "missing_fields": {
+  "exit": 0,
+  "files": {
+   "aws_rds_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "storage_inventory": {
+      "instances": [
+       {
+        "name": "bare",
+        "type": "rds_instance",
+        "encrypted": null,
+        "kms_key_id": "None",
+        "engine": "null"
+       }
+      ],
+      "clusters": [
+       {
+        "name": "bare",
+        "type": "rds_aurora",
+        "encrypted": null,
+        "kms_key_id": "None",
+        "engine": "null"
+       }
+      ]
+     },
+     "summary": {
+      "total_storage": 2,
+      "encrypted_storage": 0,
+      "encryption_percentage": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "rds",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "two_of_three": {
+  "exit": 0,
+  "files": {
+   "aws_rds_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "storage_inventory": {
+      "instances": [
+       {
+        "name": "a",
+        "type": "rds_instance",
+        "encrypted": true,
+        "kms_key_id": "None",
+        "engine": "mysql"
+       },
+       {
+        "name": "b",
+        "type": "rds_instance",
+        "encrypted": true,
+        "kms_key_id": "None",
+        "engine": "mysql"
+       },
+       {
+        "name": "c",
+        "type": "rds_instance",
+        "encrypted": false,
+        "kms_key_id": "None",
+        "engine": "mysql"
+       }
+      ],
+      "clusters": []
+     },
+     "summary": {
+      "total_storage": 3,
+      "encrypted_storage": 2,
+      "encryption_percentage": 66
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "rds",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_lists": {
+  "exit": 0,
+  "files": {
+   "aws_rds_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "storage_inventory": {
+      "instances": [],
+      "clusters": []
+     },
+     "summary": {
+      "total_storage": 0,
+      "encrypted_storage": 0,
+      "encryption_percentage": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "rds",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "instances_denied": {
+  "exit": 1,
+  "files": {
+   "aws_rds_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "storage_inventory": {
+      "instances": [],
+      "clusters": [
+       {
+        "name": "c",
+        "type": "rds_aurora",
+        "encrypted": true,
+        "kms_key_id": "None",
+        "engine": "aurora"
+       }
+      ]
+     },
+     "summary": {
+      "total_storage": 1,
+      "encrypted_storage": 1,
+      "encryption_percentage": 100
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws rds describe-db-instances (list) failed"
+  },
+  "requests": [
+   [
+    "rds",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "clusters_second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_rds_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "storage_inventory": {
+      "instances": [
+       {
+        "name": "db",
+        "type": "rds_instance",
+        "encrypted": true,
+        "kms_key_id": "None",
+        "engine": "mysql"
+       }
+      ],
+      "clusters": []
+     },
+     "summary": {
+      "total_storage": 1,
+      "encrypted_storage": 1,
+      "encryption_percentage": 100
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws rds describe-db-clusters (list) failed"
+  },
+  "requests": [
+   [
+    "rds",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "all_denied": {
+  "exit": 1,
+  "files": {
+   "aws_rds_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown"
+    },
+    "results": {
+     "storage_inventory": {
+      "instances": [],
+      "clusters": []
+     },
+     "summary": {
+      "total_storage": 0,
+      "encrypted_storage": 0,
+      "encryption_percentage": 0
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "auth_failed",
+   "error": "3 AWS API failure(s); first: aws sts get-caller-identity failed; aws rds describe-db-instances (list) failed; aws rds describe-db-clusters (list) failed"
+  },
+  "requests": [
+   [
+    "rds",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

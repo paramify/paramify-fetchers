@@ -1,13 +1,13 @@
 name: aws_rds_encryption_status
-version: 0.2.0
+version: 0.2.1
 description: For each RDS instance and Aurora cluster, reports encryption at rest (StorageEncrypted, KMS key, engine). Aggregates a per-account encryption-coverage percentage.
 category: aws
 
 supports_targets: true
 
 runtime:
-  type: bash
-  entry: fetcher.sh
+  type: python
+  entry: fetcher.py
 
 output:
   type: json
@@ -34,4 +34,4 @@ ksis:
 evidence_set:
   reference_id: EVD-RDS-ENC
   name: RDS Encryption
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/rds_encryption_status/fetcher.sh. Commands executed: aws rds describe-db-instances, aws rds describe-db-clusters'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/rds_encryption_status/fetcher.py. Commands executed: aws rds describe-db-instances, aws rds describe-db-clusters'

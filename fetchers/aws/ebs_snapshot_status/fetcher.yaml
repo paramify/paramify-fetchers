@@ -1,13 +1,13 @@
 name: aws_ebs_snapshot_status
-version: 0.2.0
+version: 0.2.1
 description: Lists EBS volumes in the target region and whether each has at least one snapshot, plus per-snapshot encryption, age, and public-exposure status, as recovery/backup evidence.
 category: aws
 
 supports_targets: true
 
 runtime:
-  type: bash
-  entry: fetcher.sh
+  type: python
+  entry: fetcher.py
 
 output:
   type: json
@@ -34,4 +34,4 @@ ksis:
 evidence_set:
   reference_id: EVD-EBS-SNAPSHOT
   name: EBS Snapshot Status
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/ebs_snapshot_status/fetcher.sh. Commands executed: aws ec2 describe-snapshots --owner-ids self, aws ec2 describe-snapshots --owner-ids self --restorable-by-user-ids all, aws ec2 describe-volumes.'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/ebs_snapshot_status/fetcher.py. Commands executed: aws ec2 describe-snapshots --owner-ids self, aws ec2 describe-snapshots --owner-ids self --restorable-by-user-ids all, aws ec2 describe-volumes.'
