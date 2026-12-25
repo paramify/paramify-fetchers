@@ -11,6 +11,9 @@ schemas and the `paramify` CLI — not the internal code.
 ## [Unreleased]
 
 ### Added
+- **`kubernetes_falco_configuration` collects UDS Falco evidence.** Read the loaded rule configuration,
+  scheduled sensor health, and Loki and Alertmanager forwarding metrics through the cluster's
+  Kubernetes and Prometheus APIs.
 
 - **`github_pull_request_checks` 0.4.0: change records on merged pull requests.** With `include_change_records`, each
   merged pull request reports which `change_record_sections` it filled in (an unchanged template prompt reads as not
