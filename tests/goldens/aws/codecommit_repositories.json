@@ -1,0 +1,1558 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_codecommit_repositories_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "service_status": "enabled",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "codecommit",
+    "list_repositories",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_repositories_key": {
+  "exit": 0,
+  "files": {
+   "aws_codecommit_repositories_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "service_status": "enabled",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "codecommit",
+    "list_repositories",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_codecommit_repositories_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "service_status": "enabled",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "results": [
+     {
+      "repository_name": "full",
+      "repository_id": "id-full",
+      "arn": "arn:aws-us-gov:codecommit:us-gov-west-1:111122223333:full",
+      "account_id": "111122223333",
+      "description": "The é app",
+      "default_branch": "main",
+      "clone_url_http": "https://example/full",
+      "clone_url_ssh": "ssh://example/full",
+      "kms_key_id": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example",
+      "creation_date": "2026-01-02T03:04:05+00:00",
+      "last_modified_date": "2026-11-02T03:04:05.678000+00:00",
+      "error": null
+     },
+     {
+      "repository_name": "bare",
+      "repository_id": "id-bare",
+      "arn": "arn:aws-us-gov:codecommit:us-gov-west-1:111122223333:bare",
+      "account_id": "111122223333",
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": null
+     },
+     {
+      "repository_name": "blank",
+      "repository_id": "id-blank",
+      "arn": "arn:aws-us-gov:codecommit:us-gov-west-1:111122223333:blank",
+      "account_id": "111122223333",
+      "description": "",
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": null
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "codecommit",
+    "batch_get_repositories",
+    "us-gov-west-1",
+    {
+     "repositoryNames": [
+      "full",
+      "bare",
+      "blank"
+     ]
+    }
+   ],
+   [
+    "codecommit",
+    "list_repositories",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "not_in_use": {
+  "exit": 0,
+  "files": {
+   "aws_codecommit_repositories_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "service_status": "not-enabled",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "codecommit",
+    "list_repositories",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "not_in_use_and_no_identity": {
+  "exit": 1,
+  "files": {
+   "aws_codecommit_repositories_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown",
+     "service_status": "not-enabled",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "sts:GetCallerIdentity",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the GetCallerIdentity operation: User is not authorized to perform this action"
+      }
+     ]
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws sts get-caller-identity failed"
+  },
+  "requests": [
+   [
+    "codecommit",
+    "list_repositories",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_denied": {
+  "exit": 1,
+  "files": {
+   "aws_codecommit_repositories_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "service_status": "unknown",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "codecommit:ListRepositories",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the ListRepositories operation: User is not authorized to perform this action"
+      }
+     ]
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws codecommit list-repositories failed"
+  },
+  "requests": [
+   [
+    "codecommit",
+    "list_repositories",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_codecommit_repositories_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "service_status": "unknown",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "codecommit:ListRepositories",
+       "type": "rate_limited",
+       "message": "An error occurred (ThrottlingException) when calling the ListRepositories operation: example message"
+      }
+     ]
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws codecommit list-repositories failed"
+  },
+  "requests": [
+   [
+    "codecommit",
+    "list_repositories",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_identity": {
+  "exit": 1,
+  "files": {
+   "aws_codecommit_repositories_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown",
+     "service_status": "enabled",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "sts:GetCallerIdentity",
+       "type": "auth_failed",
+       "message": "An error occurred (ExpiredToken) when calling the GetCallerIdentity operation: example message"
+      }
+     ]
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "auth_failed",
+   "error": "1 AWS API failure(s); first: aws sts get-caller-identity failed"
+  },
+  "requests": [
+   [
+    "codecommit",
+    "list_repositories",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_region": {
+  "exit": 1,
+  "files": {
+   "aws_codecommit_repositories_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "service_status": "unknown",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "codecommit:ListRepositories",
+       "type": "partial_failure",
+       "message": "You must specify a region."
+      }
+     ]
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: aws codecommit list-repositories failed"
+  },
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "aws-global",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "unreadable_repositories": {
+  "exit": 1,
+  "files": {
+   "aws_codecommit_repositories_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "service_status": "enabled",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "codecommit:BatchGetRepositories",
+       "type": "partial_failure",
+       "message": "EncryptionKeyDisabledException: The key is disabled. "
+      },
+      {
+       "operation": "codecommit:BatchGetRepositories",
+       "type": "not_authorized",
+       "message": "EncryptionKeyAccessDeniedException: "
+      },
+      {
+       "operation": "codecommit:BatchGetRepositories",
+       "type": "partial_failure",
+       "message": "EncryptionKeyNotFoundException: No key "
+      }
+     ]
+    },
+    "results": [
+     {
+      "repository_name": "full",
+      "repository_id": "id-full",
+      "arn": "arn:aws-us-gov:codecommit:us-gov-west-1:111122223333:full",
+      "account_id": "111122223333",
+      "description": "The é app",
+      "default_branch": "main",
+      "clone_url_http": "https://example/full",
+      "clone_url_ssh": "ssh://example/full",
+      "kms_key_id": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example",
+      "creation_date": "2026-01-02T03:04:05+00:00",
+      "last_modified_date": "2026-11-02T03:04:05.678000+00:00",
+      "error": null
+     },
+     {
+      "repository_name": "disabled",
+      "repository_id": null,
+      "arn": null,
+      "account_id": null,
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": {
+       "type": "EncryptionKeyDisabledException",
+       "message": "The key  is disabled."
+      }
+     },
+     {
+      "repository_name": "key-denied",
+      "repository_id": null,
+      "arn": null,
+      "account_id": null,
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": {
+       "type": "EncryptionKeyAccessDeniedException",
+       "message": null
+      }
+     },
+     {
+      "repository_name": "gone",
+      "repository_id": null,
+      "arn": null,
+      "account_id": null,
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": {
+       "type": "RepositoryDoesNotExist",
+       "message": "the repository was listed but no longer exists"
+      }
+     },
+     {
+      "repository_name": "by-id",
+      "repository_id": null,
+      "arn": null,
+      "account_id": null,
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": {
+       "type": "partial_failure",
+       "message": "no details were returned for this repository"
+      }
+     },
+     {
+      "repository_name": "silent",
+      "repository_id": null,
+      "arn": null,
+      "account_id": null,
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": {
+       "type": "partial_failure",
+       "message": "no details were returned for this repository"
+      }
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "3 AWS API failure(s); first: aws codecommit batch-get-repositories could not read disabled (EncryptionKeyDisabledException); aws codecommit batch-get-repositories could not read key-denied (EncryptionKeyAccessDeniedException); aws codecommit batch-get-repositories could not read id-by-id (EncryptionKeyNotFoundException)"
+  },
+  "requests": [
+   [
+    "codecommit",
+    "batch_get_repositories",
+    "us-gov-west-1",
+    {
+     "repositoryNames": [
+      "full",
+      "disabled",
+      "key-denied",
+      "gone",
+      "by-id",
+      "silent"
+     ]
+    }
+   ],
+   [
+    "codecommit",
+    "list_repositories",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "deleted_repository": {
+  "exit": 0,
+  "files": {
+   "aws_codecommit_repositories_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "service_status": "enabled",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "results": [
+     {
+      "repository_name": "gone",
+      "repository_id": null,
+      "arn": null,
+      "account_id": null,
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": {
+       "type": "RepositoryDoesNotExist",
+       "message": "the repository was listed but no longer exists"
+      }
+     },
+     {
+      "repository_name": "full",
+      "repository_id": "id-full",
+      "arn": "arn:aws-us-gov:codecommit:us-gov-west-1:111122223333:full",
+      "account_id": "111122223333",
+      "description": "The é app",
+      "default_branch": "main",
+      "clone_url_http": "https://example/full",
+      "clone_url_ssh": "ssh://example/full",
+      "kms_key_id": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example",
+      "creation_date": "2026-01-02T03:04:05+00:00",
+      "last_modified_date": "2026-11-02T03:04:05.678000+00:00",
+      "error": null
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "codecommit",
+    "batch_get_repositories",
+    "us-gov-west-1",
+    {
+     "repositoryNames": [
+      "gone",
+      "full"
+     ]
+    }
+   ],
+   [
+    "codecommit",
+    "list_repositories",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "three_batches_one_fails": {
+  "exit": 1,
+  "files": {
+   "aws_codecommit_repositories_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "service_status": "enabled",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "codecommit:BatchGetRepositories",
+       "type": "rate_limited",
+       "message": "An error occurred (ThrottlingException) when calling the BatchGetRepositories operation: example message"
+      }
+     ]
+    },
+    "results": [
+     {
+      "repository_name": "r-00",
+      "repository_id": "id-r-00",
+      "arn": "arn:aws-us-gov:codecommit:us-gov-west-1:111122223333:r-00",
+      "account_id": "111122223333",
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": null
+     },
+     {
+      "repository_name": "r-01",
+      "repository_id": "id-r-01",
+      "arn": "arn:aws-us-gov:codecommit:us-gov-west-1:111122223333:r-01",
+      "account_id": "111122223333",
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": null
+     },
+     {
+      "repository_name": "r-02",
+      "repository_id": "id-r-02",
+      "arn": "arn:aws-us-gov:codecommit:us-gov-west-1:111122223333:r-02",
+      "account_id": "111122223333",
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": null
+     },
+     {
+      "repository_name": "r-03",
+      "repository_id": "id-r-03",
+      "arn": "arn:aws-us-gov:codecommit:us-gov-west-1:111122223333:r-03",
+      "account_id": "111122223333",
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": null
+     },
+     {
+      "repository_name": "r-04",
+      "repository_id": "id-r-04",
+      "arn": "arn:aws-us-gov:codecommit:us-gov-west-1:111122223333:r-04",
+      "account_id": "111122223333",
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": null
+     },
+     {
+      "repository_name": "r-05",
+      "repository_id": "id-r-05",
+      "arn": "arn:aws-us-gov:codecommit:us-gov-west-1:111122223333:r-05",
+      "account_id": "111122223333",
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": null
+     },
+     {
+      "repository_name": "r-06",
+      "repository_id": "id-r-06",
+      "arn": "arn:aws-us-gov:codecommit:us-gov-west-1:111122223333:r-06",
+      "account_id": "111122223333",
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": null
+     },
+     {
+      "repository_name": "r-07",
+      "repository_id": "id-r-07",
+      "arn": "arn:aws-us-gov:codecommit:us-gov-west-1:111122223333:r-07",
+      "account_id": "111122223333",
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": null
+     },
+     {
+      "repository_name": "r-08",
+      "repository_id": "id-r-08",
+      "arn": "arn:aws-us-gov:codecommit:us-gov-west-1:111122223333:r-08",
+      "account_id": "111122223333",
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": null
+     },
+     {
+      "repository_name": "r-09",
+      "repository_id": "id-r-09",
+      "arn": "arn:aws-us-gov:codecommit:us-gov-west-1:111122223333:r-09",
+      "account_id": "111122223333",
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": null
+     },
+     {
+      "repository_name": "r-10",
+      "repository_id": "id-r-10",
+      "arn": "arn:aws-us-gov:codecommit:us-gov-west-1:111122223333:r-10",
+      "account_id": "111122223333",
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": null
+     },
+     {
+      "repository_name": "r-11",
+      "repository_id": "id-r-11",
+      "arn": "arn:aws-us-gov:codecommit:us-gov-west-1:111122223333:r-11",
+      "account_id": "111122223333",
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": null
+     },
+     {
+      "repository_name": "r-12",
+      "repository_id": "id-r-12",
+      "arn": "arn:aws-us-gov:codecommit:us-gov-west-1:111122223333:r-12",
+      "account_id": "111122223333",
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": null
+     },
+     {
+      "repository_name": "r-13",
+      "repository_id": "id-r-13",
+      "arn": "arn:aws-us-gov:codecommit:us-gov-west-1:111122223333:r-13",
+      "account_id": "111122223333",
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": null
+     },
+     {
+      "repository_name": "r-14",
+      "repository_id": "id-r-14",
+      "arn": "arn:aws-us-gov:codecommit:us-gov-west-1:111122223333:r-14",
+      "account_id": "111122223333",
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": null
+     },
+     {
+      "repository_name": "r-15",
+      "repository_id": "id-r-15",
+      "arn": "arn:aws-us-gov:codecommit:us-gov-west-1:111122223333:r-15",
+      "account_id": "111122223333",
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": null
+     },
+     {
+      "repository_name": "r-16",
+      "repository_id": "id-r-16",
+      "arn": "arn:aws-us-gov:codecommit:us-gov-west-1:111122223333:r-16",
+      "account_id": "111122223333",
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": null
+     },
+     {
+      "repository_name": "r-17",
+      "repository_id": "id-r-17",
+      "arn": "arn:aws-us-gov:codecommit:us-gov-west-1:111122223333:r-17",
+      "account_id": "111122223333",
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": null
+     },
+     {
+      "repository_name": "r-18",
+      "repository_id": "id-r-18",
+      "arn": "arn:aws-us-gov:codecommit:us-gov-west-1:111122223333:r-18",
+      "account_id": "111122223333",
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": null
+     },
+     {
+      "repository_name": "r-19",
+      "repository_id": "id-r-19",
+      "arn": "arn:aws-us-gov:codecommit:us-gov-west-1:111122223333:r-19",
+      "account_id": "111122223333",
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": null
+     },
+     {
+      "repository_name": "r-20",
+      "repository_id": "id-r-20",
+      "arn": "arn:aws-us-gov:codecommit:us-gov-west-1:111122223333:r-20",
+      "account_id": "111122223333",
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": null
+     },
+     {
+      "repository_name": "r-21",
+      "repository_id": "id-r-21",
+      "arn": "arn:aws-us-gov:codecommit:us-gov-west-1:111122223333:r-21",
+      "account_id": "111122223333",
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": null
+     },
+     {
+      "repository_name": "r-22",
+      "repository_id": "id-r-22",
+      "arn": "arn:aws-us-gov:codecommit:us-gov-west-1:111122223333:r-22",
+      "account_id": "111122223333",
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": null
+     },
+     {
+      "repository_name": "r-23",
+      "repository_id": "id-r-23",
+      "arn": "arn:aws-us-gov:codecommit:us-gov-west-1:111122223333:r-23",
+      "account_id": "111122223333",
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": null
+     },
+     {
+      "repository_name": "r-24",
+      "repository_id": "id-r-24",
+      "arn": "arn:aws-us-gov:codecommit:us-gov-west-1:111122223333:r-24",
+      "account_id": "111122223333",
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": null
+     },
+     {
+      "repository_name": "r-25",
+      "repository_id": null,
+      "arn": null,
+      "account_id": null,
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": {
+       "type": "rate_limited",
+       "message": "An error occurred (ThrottlingException) when calling the BatchGetRepositories operation: example message"
+      }
+     },
+     {
+      "repository_name": "r-26",
+      "repository_id": null,
+      "arn": null,
+      "account_id": null,
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": {
+       "type": "rate_limited",
+       "message": "An error occurred (ThrottlingException) when calling the BatchGetRepositories operation: example message"
+      }
+     },
+     {
+      "repository_name": "r-27",
+      "repository_id": null,
+      "arn": null,
+      "account_id": null,
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": {
+       "type": "rate_limited",
+       "message": "An error occurred (ThrottlingException) when calling the BatchGetRepositories operation: example message"
+      }
+     },
+     {
+      "repository_name": "r-28",
+      "repository_id": null,
+      "arn": null,
+      "account_id": null,
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": {
+       "type": "rate_limited",
+       "message": "An error occurred (ThrottlingException) when calling the BatchGetRepositories operation: example message"
+      }
+     },
+     {
+      "repository_name": "r-29",
+      "repository_id": null,
+      "arn": null,
+      "account_id": null,
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": {
+       "type": "rate_limited",
+       "message": "An error occurred (ThrottlingException) when calling the BatchGetRepositories operation: example message"
+      }
+     },
+     {
+      "repository_name": "r-30",
+      "repository_id": null,
+      "arn": null,
+      "account_id": null,
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": {
+       "type": "rate_limited",
+       "message": "An error occurred (ThrottlingException) when calling the BatchGetRepositories operation: example message"
+      }
+     },
+     {
+      "repository_name": "r-31",
+      "repository_id": null,
+      "arn": null,
+      "account_id": null,
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": {
+       "type": "rate_limited",
+       "message": "An error occurred (ThrottlingException) when calling the BatchGetRepositories operation: example message"
+      }
+     },
+     {
+      "repository_name": "r-32",
+      "repository_id": null,
+      "arn": null,
+      "account_id": null,
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": {
+       "type": "rate_limited",
+       "message": "An error occurred (ThrottlingException) when calling the BatchGetRepositories operation: example message"
+      }
+     },
+     {
+      "repository_name": "r-33",
+      "repository_id": null,
+      "arn": null,
+      "account_id": null,
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": {
+       "type": "rate_limited",
+       "message": "An error occurred (ThrottlingException) when calling the BatchGetRepositories operation: example message"
+      }
+     },
+     {
+      "repository_name": "r-34",
+      "repository_id": null,
+      "arn": null,
+      "account_id": null,
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": {
+       "type": "rate_limited",
+       "message": "An error occurred (ThrottlingException) when calling the BatchGetRepositories operation: example message"
+      }
+     },
+     {
+      "repository_name": "r-35",
+      "repository_id": null,
+      "arn": null,
+      "account_id": null,
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": {
+       "type": "rate_limited",
+       "message": "An error occurred (ThrottlingException) when calling the BatchGetRepositories operation: example message"
+      }
+     },
+     {
+      "repository_name": "r-36",
+      "repository_id": null,
+      "arn": null,
+      "account_id": null,
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": {
+       "type": "rate_limited",
+       "message": "An error occurred (ThrottlingException) when calling the BatchGetRepositories operation: example message"
+      }
+     },
+     {
+      "repository_name": "r-37",
+      "repository_id": null,
+      "arn": null,
+      "account_id": null,
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": {
+       "type": "rate_limited",
+       "message": "An error occurred (ThrottlingException) when calling the BatchGetRepositories operation: example message"
+      }
+     },
+     {
+      "repository_name": "r-38",
+      "repository_id": null,
+      "arn": null,
+      "account_id": null,
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": {
+       "type": "rate_limited",
+       "message": "An error occurred (ThrottlingException) when calling the BatchGetRepositories operation: example message"
+      }
+     },
+     {
+      "repository_name": "r-39",
+      "repository_id": null,
+      "arn": null,
+      "account_id": null,
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": {
+       "type": "rate_limited",
+       "message": "An error occurred (ThrottlingException) when calling the BatchGetRepositories operation: example message"
+      }
+     },
+     {
+      "repository_name": "r-40",
+      "repository_id": null,
+      "arn": null,
+      "account_id": null,
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": {
+       "type": "rate_limited",
+       "message": "An error occurred (ThrottlingException) when calling the BatchGetRepositories operation: example message"
+      }
+     },
+     {
+      "repository_name": "r-41",
+      "repository_id": null,
+      "arn": null,
+      "account_id": null,
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": {
+       "type": "rate_limited",
+       "message": "An error occurred (ThrottlingException) when calling the BatchGetRepositories operation: example message"
+      }
+     },
+     {
+      "repository_name": "r-42",
+      "repository_id": null,
+      "arn": null,
+      "account_id": null,
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": {
+       "type": "rate_limited",
+       "message": "An error occurred (ThrottlingException) when calling the BatchGetRepositories operation: example message"
+      }
+     },
+     {
+      "repository_name": "r-43",
+      "repository_id": null,
+      "arn": null,
+      "account_id": null,
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": {
+       "type": "rate_limited",
+       "message": "An error occurred (ThrottlingException) when calling the BatchGetRepositories operation: example message"
+      }
+     },
+     {
+      "repository_name": "r-44",
+      "repository_id": null,
+      "arn": null,
+      "account_id": null,
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": {
+       "type": "rate_limited",
+       "message": "An error occurred (ThrottlingException) when calling the BatchGetRepositories operation: example message"
+      }
+     },
+     {
+      "repository_name": "r-45",
+      "repository_id": null,
+      "arn": null,
+      "account_id": null,
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": {
+       "type": "rate_limited",
+       "message": "An error occurred (ThrottlingException) when calling the BatchGetRepositories operation: example message"
+      }
+     },
+     {
+      "repository_name": "r-46",
+      "repository_id": null,
+      "arn": null,
+      "account_id": null,
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": {
+       "type": "rate_limited",
+       "message": "An error occurred (ThrottlingException) when calling the BatchGetRepositories operation: example message"
+      }
+     },
+     {
+      "repository_name": "r-47",
+      "repository_id": null,
+      "arn": null,
+      "account_id": null,
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": {
+       "type": "rate_limited",
+       "message": "An error occurred (ThrottlingException) when calling the BatchGetRepositories operation: example message"
+      }
+     },
+     {
+      "repository_name": "r-48",
+      "repository_id": null,
+      "arn": null,
+      "account_id": null,
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": {
+       "type": "rate_limited",
+       "message": "An error occurred (ThrottlingException) when calling the BatchGetRepositories operation: example message"
+      }
+     },
+     {
+      "repository_name": "r-49",
+      "repository_id": null,
+      "arn": null,
+      "account_id": null,
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": {
+       "type": "rate_limited",
+       "message": "An error occurred (ThrottlingException) when calling the BatchGetRepositories operation: example message"
+      }
+     },
+     {
+      "repository_name": "r-50",
+      "repository_id": "id-r-50",
+      "arn": "arn:aws-us-gov:codecommit:us-gov-west-1:111122223333:r-50",
+      "account_id": "111122223333",
+      "description": null,
+      "default_branch": null,
+      "clone_url_http": null,
+      "clone_url_ssh": null,
+      "kms_key_id": null,
+      "creation_date": null,
+      "last_modified_date": null,
+      "error": null
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws codecommit batch-get-repositories (r-25 r-26 r-27 r-28 r-29 r-30 r-31 r-32 r-33 r-34 r-35 r-36 r-37 r-38 r-39 r-40 r-41 r-42 r-43 r-44 r-45 r-46 r-47 r-48 r-49) failed"
+  },
+  "requests": [
+   [
+    "codecommit",
+    "batch_get_repositories",
+    "us-gov-west-1",
+    {
+     "repositoryNames": [
+      "r-00",
+      "r-01",
+      "r-02",
+      "r-03",
+      "r-04",
+      "r-05",
+      "r-06",
+      "r-07",
+      "r-08",
+      "r-09",
+      "r-10",
+      "r-11",
+      "r-12",
+      "r-13",
+      "r-14",
+      "r-15",
+      "r-16",
+      "r-17",
+      "r-18",
+      "r-19",
+      "r-20",
+      "r-21",
+      "r-22",
+      "r-23",
+      "r-24"
+     ]
+    }
+   ],
+   [
+    "codecommit",
+    "batch_get_repositories",
+    "us-gov-west-1",
+    {
+     "repositoryNames": [
+      "r-25",
+      "r-26",
+      "r-27",
+      "r-28",
+      "r-29",
+      "r-30",
+      "r-31",
+      "r-32",
+      "r-33",
+      "r-34",
+      "r-35",
+      "r-36",
+      "r-37",
+      "r-38",
+      "r-39",
+      "r-40",
+      "r-41",
+      "r-42",
+      "r-43",
+      "r-44",
+      "r-45",
+      "r-46",
+      "r-47",
+      "r-48",
+      "r-49"
+     ]
+    }
+   ],
+   [
+    "codecommit",
+    "batch_get_repositories",
+    "us-gov-west-1",
+    {
+     "repositoryNames": [
+      "r-50"
+     ]
+    }
+   ],
+   [
+    "codecommit",
+    "list_repositories",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

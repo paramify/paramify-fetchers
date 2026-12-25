@@ -1,0 +1,1457 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_shield_dos_protection_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "subscription_state": "ACTIVE",
+     "subscription_active": true,
+     "protections": [],
+     "attack_history": {
+      "status": "ok",
+      "lookback_days": 365,
+      "window_start": "2025-12-01T12:00:00Z",
+      "window_end": "2026-12-01T12:00:00Z",
+      "attacks": [],
+      "attack_count": 0,
+      "ongoing_attack_count": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "shield",
+    "get_subscription_state",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "shield",
+    "list_attacks",
+    "us-gov-west-1",
+    {
+     "StartTime": {
+      "FromInclusive": "1764590400",
+      "ToExclusive": "1796126400"
+     }
+    }
+   ],
+   [
+    "shield",
+    "list_protections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_list_keys": {
+  "exit": 1,
+  "files": {
+   "aws_shield_dos_protection_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "subscription_state": "ACTIVE",
+     "subscription_active": true,
+     "protections": [],
+     "attack_history": {
+      "status": "failed",
+      "lookback_days": 365,
+      "window_start": "2025-12-01T12:00:00Z",
+      "window_end": "2026-12-01T12:00:00Z",
+      "attacks": null,
+      "attack_count": null,
+      "ongoing_attack_count": null
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: aws shield list-attacks failed"
+  },
+  "requests": [
+   [
+    "shield",
+    "get_subscription_state",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "shield",
+    "list_attacks",
+    "us-gov-west-1",
+    {
+     "StartTime": {
+      "FromInclusive": "1764590400",
+      "ToExclusive": "1796126400"
+     }
+    }
+   ],
+   [
+    "shield",
+    "list_protections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_shield_dos_protection_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "subscription_state": "ACTIVE",
+     "subscription_active": true,
+     "protections": [
+      {
+       "id": "id-web",
+       "name": "web",
+       "resource_arn": "arn:aws:elasticloadbalancing:us-east-1:111122223333:loadbalancer/app/web/1",
+       "protection_arn": "arn:aws:shield::111122223333:protection/1"
+      },
+      {
+       "id": "id-api",
+       "name": "api",
+       "resource_arn": "arn:aws:elasticloadbalancing:us-east-1:111122223333:loadbalancer/app/api/1",
+       "protection_arn": null
+      },
+      {
+       "id": null,
+       "name": null,
+       "resource_arn": null,
+       "protection_arn": null
+      }
+     ],
+     "attack_history": {
+      "status": "ok",
+      "lookback_days": 365,
+      "window_start": "2025-12-01T12:00:00Z",
+      "window_end": "2026-12-01T12:00:00Z",
+      "attacks": [
+       {
+        "attack_id": "ended",
+        "resource_arn": "arn:aws:elasticloadbalancing:us-east-1:111122223333:loadbalancer/app/web/1",
+        "start_time": "2026-11-01T10:00:00+00:00",
+        "end_time": "2026-11-01T10:30:00.500000+00:00",
+        "attack_vectors": [
+         "SYN_FLOOD",
+         "UDP_TRAFFIC"
+        ]
+       },
+       {
+        "attack_id": "ongoing",
+        "resource_arn": "arn:aws:elasticloadbalancing:us-east-1:111122223333:loadbalancer/app/web/1",
+        "start_time": "2026-11-01T10:00:00+00:00",
+        "end_time": null,
+        "attack_vectors": []
+       },
+       {
+        "attack_id": "later",
+        "resource_arn": "arn:aws:elasticloadbalancing:us-east-1:111122223333:loadbalancer/app/web/1",
+        "start_time": "2026-11-01T10:00:00+00:00",
+        "end_time": null,
+        "attack_vectors": []
+       },
+       {
+        "attack_id": null,
+        "resource_arn": null,
+        "start_time": null,
+        "end_time": null,
+        "attack_vectors": []
+       }
+      ],
+      "attack_count": 4,
+      "ongoing_attack_count": 3
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "shield",
+    "get_subscription_state",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "shield",
+    "list_attacks",
+    "us-gov-west-1",
+    {
+     "StartTime": {
+      "FromInclusive": "1764590400",
+      "ToExclusive": "1796126400"
+     }
+    }
+   ],
+   [
+    "shield",
+    "list_protections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "inactive": {
+  "exit": 0,
+  "files": {
+   "aws_shield_dos_protection_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "subscription_state": "INACTIVE",
+     "subscription_active": false,
+     "protections": [],
+     "attack_history": {
+      "status": "not_subscribed",
+      "lookback_days": 365,
+      "window_start": "2025-12-01T12:00:00Z",
+      "window_end": "2026-12-01T12:00:00Z",
+      "attacks": null,
+      "attack_count": null,
+      "ongoing_attack_count": null
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "shield",
+    "get_subscription_state",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "never_subscribed": {
+  "exit": 0,
+  "files": {
+   "aws_shield_dos_protection_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "subscription_state": "INACTIVE",
+     "subscription_active": false,
+     "protections": [],
+     "attack_history": {
+      "status": "not_subscribed",
+      "lookback_days": 365,
+      "window_start": "2025-12-01T12:00:00Z",
+      "window_end": "2026-12-01T12:00:00Z",
+      "attacks": null,
+      "attack_count": null,
+      "ongoing_attack_count": null
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "shield",
+    "get_subscription_state",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "not_found_reads_as_not_subscribed": {
+  "exit": 0,
+  "files": {
+   "aws_shield_dos_protection_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "subscription_state": "INACTIVE",
+     "subscription_active": false,
+     "protections": [],
+     "attack_history": {
+      "status": "not_subscribed",
+      "lookback_days": 365,
+      "window_start": "2025-12-01T12:00:00Z",
+      "window_end": "2026-12-01T12:00:00Z",
+      "attacks": null,
+      "attack_count": null,
+      "ongoing_attack_count": null
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "shield",
+    "get_subscription_state",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "never_subscribed_and_no_identity": {
+  "exit": 0,
+  "files": {
+   "aws_shield_dos_protection_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown"
+    },
+    "results": {
+     "subscription_state": "INACTIVE",
+     "subscription_active": false,
+     "protections": [],
+     "attack_history": {
+      "status": "not_subscribed",
+      "lookback_days": 365,
+      "window_start": "2025-12-01T12:00:00Z",
+      "window_end": "2026-12-01T12:00:00Z",
+      "attacks": null,
+      "attack_count": null,
+      "ongoing_attack_count": null
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "shield",
+    "get_subscription_state",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "inactive_and_no_identity": {
+  "exit": 1,
+  "files": {
+   "aws_shield_dos_protection_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown"
+    },
+    "results": {
+     "subscription_state": "INACTIVE",
+     "subscription_active": false,
+     "protections": [],
+     "attack_history": {
+      "status": "not_subscribed",
+      "lookback_days": 365,
+      "window_start": "2025-12-01T12:00:00Z",
+      "window_end": "2026-12-01T12:00:00Z",
+      "attacks": null,
+      "attack_count": null,
+      "ongoing_attack_count": null
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws sts get-caller-identity failed"
+  },
+  "requests": [
+   [
+    "shield",
+    "get_subscription_state",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "state_missing": {
+  "exit": 0,
+  "files": {
+   "aws_shield_dos_protection_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "subscription_state": "None",
+     "subscription_active": false,
+     "protections": [],
+     "attack_history": {
+      "status": "not_subscribed",
+      "lookback_days": 365,
+      "window_start": "2025-12-01T12:00:00Z",
+      "window_end": "2026-12-01T12:00:00Z",
+      "attacks": null,
+      "attack_count": null,
+      "ongoing_attack_count": null
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "shield",
+    "get_subscription_state",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "state_denied": {
+  "exit": 1,
+  "files": {
+   "aws_shield_dos_protection_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "subscription_state": "UNKNOWN",
+     "subscription_active": false,
+     "protections": [],
+     "attack_history": {
+      "status": "not_read",
+      "lookback_days": 365,
+      "window_start": "2025-12-01T12:00:00Z",
+      "window_end": "2026-12-01T12:00:00Z",
+      "attacks": null,
+      "attack_count": null,
+      "ongoing_attack_count": null
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws shield get-subscription-state failed"
+  },
+  "requests": [
+   [
+    "shield",
+    "get_subscription_state",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "protections_denied": {
+  "exit": 1,
+  "files": {
+   "aws_shield_dos_protection_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "subscription_state": "ACTIVE",
+     "subscription_active": true,
+     "protections": [],
+     "attack_history": {
+      "status": "ok",
+      "lookback_days": 365,
+      "window_start": "2025-12-01T12:00:00Z",
+      "window_end": "2026-12-01T12:00:00Z",
+      "attacks": [
+       {
+        "attack_id": "ended",
+        "resource_arn": "arn:aws:elasticloadbalancing:us-east-1:111122223333:loadbalancer/app/web/1",
+        "start_time": "2026-11-01T10:00:00+00:00",
+        "end_time": "2026-11-01T10:30:00.500000+00:00",
+        "attack_vectors": [
+         "SYN_FLOOD",
+         "UDP_TRAFFIC"
+        ]
+       },
+       {
+        "attack_id": "ongoing",
+        "resource_arn": "arn:aws:elasticloadbalancing:us-east-1:111122223333:loadbalancer/app/web/1",
+        "start_time": "2026-11-01T10:00:00+00:00",
+        "end_time": null,
+        "attack_vectors": []
+       },
+       {
+        "attack_id": "later",
+        "resource_arn": "arn:aws:elasticloadbalancing:us-east-1:111122223333:loadbalancer/app/web/1",
+        "start_time": "2026-11-01T10:00:00+00:00",
+        "end_time": null,
+        "attack_vectors": []
+       },
+       {
+        "attack_id": null,
+        "resource_arn": null,
+        "start_time": null,
+        "end_time": null,
+        "attack_vectors": []
+       }
+      ],
+      "attack_count": 4,
+      "ongoing_attack_count": 3
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws shield list-protections failed"
+  },
+  "requests": [
+   [
+    "shield",
+    "get_subscription_state",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "shield",
+    "list_attacks",
+    "us-gov-west-1",
+    {
+     "StartTime": {
+      "FromInclusive": "1764590400",
+      "ToExclusive": "1796126400"
+     }
+    }
+   ],
+   [
+    "shield",
+    "list_protections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "protections_second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_shield_dos_protection_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "subscription_state": "ACTIVE",
+     "subscription_active": true,
+     "protections": [],
+     "attack_history": {
+      "status": "ok",
+      "lookback_days": 365,
+      "window_start": "2025-12-01T12:00:00Z",
+      "window_end": "2026-12-01T12:00:00Z",
+      "attacks": [
+       {
+        "attack_id": "ended",
+        "resource_arn": "arn:aws:elasticloadbalancing:us-east-1:111122223333:loadbalancer/app/web/1",
+        "start_time": "2026-11-01T10:00:00+00:00",
+        "end_time": "2026-11-01T10:30:00.500000+00:00",
+        "attack_vectors": [
+         "SYN_FLOOD",
+         "UDP_TRAFFIC"
+        ]
+       },
+       {
+        "attack_id": "ongoing",
+        "resource_arn": "arn:aws:elasticloadbalancing:us-east-1:111122223333:loadbalancer/app/web/1",
+        "start_time": "2026-11-01T10:00:00+00:00",
+        "end_time": null,
+        "attack_vectors": []
+       },
+       {
+        "attack_id": "later",
+        "resource_arn": "arn:aws:elasticloadbalancing:us-east-1:111122223333:loadbalancer/app/web/1",
+        "start_time": "2026-11-01T10:00:00+00:00",
+        "end_time": null,
+        "attack_vectors": []
+       },
+       {
+        "attack_id": null,
+        "resource_arn": null,
+        "start_time": null,
+        "end_time": null,
+        "attack_vectors": []
+       }
+      ],
+      "attack_count": 4,
+      "ongoing_attack_count": 3
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws shield list-protections failed"
+  },
+  "requests": [
+   [
+    "shield",
+    "get_subscription_state",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "shield",
+    "list_attacks",
+    "us-gov-west-1",
+    {
+     "StartTime": {
+      "FromInclusive": "1764590400",
+      "ToExclusive": "1796126400"
+     }
+    }
+   ],
+   [
+    "shield",
+    "list_protections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "attacks_denied": {
+  "exit": 1,
+  "files": {
+   "aws_shield_dos_protection_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "subscription_state": "ACTIVE",
+     "subscription_active": true,
+     "protections": [
+      {
+       "id": "id-web",
+       "name": "web",
+       "resource_arn": "arn:aws:elasticloadbalancing:us-east-1:111122223333:loadbalancer/app/web/1",
+       "protection_arn": "arn:aws:shield::111122223333:protection/1"
+      },
+      {
+       "id": "id-api",
+       "name": "api",
+       "resource_arn": "arn:aws:elasticloadbalancing:us-east-1:111122223333:loadbalancer/app/api/1",
+       "protection_arn": null
+      },
+      {
+       "id": null,
+       "name": null,
+       "resource_arn": null,
+       "protection_arn": null
+      }
+     ],
+     "attack_history": {
+      "status": "failed",
+      "lookback_days": 365,
+      "window_start": "2025-12-01T12:00:00Z",
+      "window_end": "2026-12-01T12:00:00Z",
+      "attacks": null,
+      "attack_count": null,
+      "ongoing_attack_count": null
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws shield list-attacks failed"
+  },
+  "requests": [
+   [
+    "shield",
+    "get_subscription_state",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "shield",
+    "list_attacks",
+    "us-gov-west-1",
+    {
+     "StartTime": {
+      "FromInclusive": "1764590400",
+      "ToExclusive": "1796126400"
+     }
+    }
+   ],
+   [
+    "shield",
+    "list_protections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "attacks_second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_shield_dos_protection_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "subscription_state": "ACTIVE",
+     "subscription_active": true,
+     "protections": [
+      {
+       "id": "id-web",
+       "name": "web",
+       "resource_arn": "arn:aws:elasticloadbalancing:us-east-1:111122223333:loadbalancer/app/web/1",
+       "protection_arn": "arn:aws:shield::111122223333:protection/1"
+      },
+      {
+       "id": "id-api",
+       "name": "api",
+       "resource_arn": "arn:aws:elasticloadbalancing:us-east-1:111122223333:loadbalancer/app/api/1",
+       "protection_arn": null
+      },
+      {
+       "id": null,
+       "name": null,
+       "resource_arn": null,
+       "protection_arn": null
+      }
+     ],
+     "attack_history": {
+      "status": "failed",
+      "lookback_days": 365,
+      "window_start": "2025-12-01T12:00:00Z",
+      "window_end": "2026-12-01T12:00:00Z",
+      "attacks": null,
+      "attack_count": null,
+      "ongoing_attack_count": null
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws shield list-attacks failed"
+  },
+  "requests": [
+   [
+    "shield",
+    "get_subscription_state",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "shield",
+    "list_attacks",
+    "us-gov-west-1",
+    {
+     "StartTime": {
+      "FromInclusive": "1764590400",
+      "ToExclusive": "1796126400"
+     }
+    }
+   ],
+   [
+    "shield",
+    "list_protections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_region": {
+  "exit": 0,
+  "files": {
+   "aws_shield_dos_protection_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-east-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "subscription_state": "ACTIVE",
+     "subscription_active": true,
+     "protections": [],
+     "attack_history": {
+      "status": "ok",
+      "lookback_days": 365,
+      "window_start": "2025-12-01T12:00:00Z",
+      "window_end": "2026-12-01T12:00:00Z",
+      "attacks": [],
+      "attack_count": 0,
+      "ongoing_attack_count": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "shield",
+    "get_subscription_state",
+    "aws-global",
+    {}
+   ],
+   [
+    "shield",
+    "list_attacks",
+    "aws-global",
+    {
+     "StartTime": {
+      "FromInclusive": "1764590400",
+      "ToExclusive": "1796126400"
+     }
+    }
+   ],
+   [
+    "shield",
+    "list_protections",
+    "aws-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-east-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "lookback_30": {
+  "exit": 0,
+  "files": {
+   "aws_shield_dos_protection_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "subscription_state": "ACTIVE",
+     "subscription_active": true,
+     "protections": [],
+     "attack_history": {
+      "status": "ok",
+      "lookback_days": 30,
+      "window_start": "2026-11-01T12:00:00Z",
+      "window_end": "2026-12-01T12:00:00Z",
+      "attacks": [],
+      "attack_count": 0,
+      "ongoing_attack_count": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "shield",
+    "get_subscription_state",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "shield",
+    "list_attacks",
+    "us-gov-west-1",
+    {
+     "StartTime": {
+      "FromInclusive": "1793534400",
+      "ToExclusive": "1796126400"
+     }
+    }
+   ],
+   [
+    "shield",
+    "list_protections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "lookback_blank_is_the_default": {
+  "exit": 0,
+  "files": {
+   "aws_shield_dos_protection_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "subscription_state": "ACTIVE",
+     "subscription_active": true,
+     "protections": [],
+     "attack_history": {
+      "status": "ok",
+      "lookback_days": 365,
+      "window_start": "2025-12-01T12:00:00Z",
+      "window_end": "2026-12-01T12:00:00Z",
+      "attacks": [],
+      "attack_count": 0,
+      "ongoing_attack_count": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "shield",
+    "get_subscription_state",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "shield",
+    "list_attacks",
+    "us-gov-west-1",
+    {
+     "StartTime": {
+      "FromInclusive": "1764590400",
+      "ToExclusive": "1796126400"
+     }
+    }
+   ],
+   [
+    "shield",
+    "list_protections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "lookback_leading_zero_is_decimal": {
+  "exit": 0,
+  "files": {
+   "aws_shield_dos_protection_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "subscription_state": "ACTIVE",
+     "subscription_active": true,
+     "protections": [],
+     "attack_history": {
+      "status": "ok",
+      "lookback_days": 365,
+      "window_start": "2025-12-01T12:00:00Z",
+      "window_end": "2026-12-01T12:00:00Z",
+      "attacks": [],
+      "attack_count": 0,
+      "ongoing_attack_count": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "shield",
+    "get_subscription_state",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "shield",
+    "list_attacks",
+    "us-gov-west-1",
+    {
+     "StartTime": {
+      "FromInclusive": "1764590400",
+      "ToExclusive": "1796126400"
+     }
+    }
+   ],
+   [
+    "shield",
+    "list_protections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "lookback_08": {
+  "exit": 0,
+  "files": {
+   "aws_shield_dos_protection_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "subscription_state": "ACTIVE",
+     "subscription_active": true,
+     "protections": [],
+     "attack_history": {
+      "status": "ok",
+      "lookback_days": 8,
+      "window_start": "2026-11-23T12:00:00Z",
+      "window_end": "2026-12-01T12:00:00Z",
+      "attacks": [],
+      "attack_count": 0,
+      "ongoing_attack_count": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "shield",
+    "get_subscription_state",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "shield",
+    "list_attacks",
+    "us-gov-west-1",
+    {
+     "StartTime": {
+      "FromInclusive": "1795435200",
+      "ToExclusive": "1796126400"
+     }
+    }
+   ],
+   [
+    "shield",
+    "list_protections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "lookback_smallest": {
+  "exit": 0,
+  "files": {
+   "aws_shield_dos_protection_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "subscription_state": "ACTIVE",
+     "subscription_active": true,
+     "protections": [],
+     "attack_history": {
+      "status": "ok",
+      "lookback_days": 1,
+      "window_start": "2026-11-30T12:00:00Z",
+      "window_end": "2026-12-01T12:00:00Z",
+      "attacks": [],
+      "attack_count": 0,
+      "ongoing_attack_count": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "shield",
+    "get_subscription_state",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "shield",
+    "list_attacks",
+    "us-gov-west-1",
+    {
+     "StartTime": {
+      "FromInclusive": "1796040000",
+      "ToExclusive": "1796126400"
+     }
+    }
+   ],
+   [
+    "shield",
+    "list_protections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "lookback_largest": {
+  "exit": 0,
+  "files": {
+   "aws_shield_dos_protection_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "subscription_state": "ACTIVE",
+     "subscription_active": true,
+     "protections": [],
+     "attack_history": {
+      "status": "ok",
+      "lookback_days": 3650,
+      "window_start": "2016-12-03T12:00:00Z",
+      "window_end": "2026-12-01T12:00:00Z",
+      "attacks": [],
+      "attack_count": 0,
+      "ongoing_attack_count": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "shield",
+    "get_subscription_state",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "shield",
+    "list_attacks",
+    "us-gov-west-1",
+    {
+     "StartTime": {
+      "FromInclusive": "1480766400",
+      "ToExclusive": "1796126400"
+     }
+    }
+   ],
+   [
+    "shield",
+    "list_protections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "lookback_zero": {
+  "exit": 1,
+  "files": {},
+  "failure": {
+   "code": "bad_config",
+   "error": "SHIELD_ATTACK_LOOKBACK_DAYS must be 1 to 3650, got '0'"
+  },
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "lookback_zeros": {
+  "exit": 1,
+  "files": {},
+  "failure": {
+   "code": "bad_config",
+   "error": "SHIELD_ATTACK_LOOKBACK_DAYS must be 1 to 3650, got '0'"
+  },
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "lookback_too_long": {
+  "exit": 1,
+  "files": {},
+  "failure": {
+   "code": "bad_config",
+   "error": "SHIELD_ATTACK_LOOKBACK_DAYS must be 1 to 3650, got '00000'"
+  },
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "lookback_too_large": {
+  "exit": 1,
+  "files": {},
+  "failure": {
+   "code": "bad_config",
+   "error": "SHIELD_ATTACK_LOOKBACK_DAYS must be 1 to 3650, got '3651'"
+  },
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "lookback_negative": {
+  "exit": 1,
+  "files": {},
+  "failure": {
+   "code": "bad_config",
+   "error": "SHIELD_ATTACK_LOOKBACK_DAYS must be a whole number, got '-5'"
+  },
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "lookback_not_a_number": {
+  "exit": 1,
+  "files": {},
+  "failure": {
+   "code": "bad_config",
+   "error": "SHIELD_ATTACK_LOOKBACK_DAYS must be a whole number, got '1.5'"
+  },
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "bad_lookback_and_no_identity": {
+  "exit": 1,
+  "files": {},
+  "failure": {
+   "code": "bad_config",
+   "error": "SHIELD_ATTACK_LOOKBACK_DAYS must be a whole number, got 'x'"
+  },
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

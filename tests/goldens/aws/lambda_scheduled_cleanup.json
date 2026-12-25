@@ -1,0 +1,561 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_lambda_scheduled_cleanup_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "rule_name": "cleanup-daily",
+     "function_name": "cleanup"
+    },
+    "results": {
+     "eventbridge_rule": {},
+     "rule_targets": [],
+     "lambda_function": {
+      "FunctionName": null,
+      "FunctionArn": null,
+      "Runtime": null,
+      "Handler": null,
+      "LastModified": null,
+      "State": null,
+      "StateReason": null,
+      "Timeout": null,
+      "MemorySize": null,
+      "Description": null
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "events",
+    "describe_rule",
+    "us-gov-west-1",
+    {
+     "Name": "cleanup-daily"
+    }
+   ],
+   [
+    "events",
+    "list_targets_by_rule",
+    "us-gov-west-1",
+    {
+     "Rule": "cleanup-daily"
+    }
+   ],
+   [
+    "lambda",
+    "get_function_configuration",
+    "us-gov-west-1",
+    {
+     "FunctionName": "cleanup"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_targets_key": {
+  "exit": 0,
+  "files": {
+   "aws_lambda_scheduled_cleanup_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "rule_name": "cleanup-daily",
+     "function_name": "cleanup"
+    },
+    "results": {
+     "eventbridge_rule": {
+      "Name": "cleanup-daily",
+      "Arn": "arn:aws-us-gov:events:us-gov-west-1:111122223333:rule/cleanup-daily",
+      "ScheduleExpression": "rate(1 day)",
+      "State": "ENABLED",
+      "Description": "Disable unused accounts",
+      "EventBusName": "default"
+     },
+     "rule_targets": [],
+     "lambda_function": {
+      "FunctionName": "cleanup",
+      "FunctionArn": "arn:aws-us-gov:lambda:us-gov-west-1:111122223333:function:cleanup",
+      "Runtime": "python3.12",
+      "Handler": "app.handler",
+      "LastModified": "2026-01-01T00:00:00.000+0000",
+      "State": "Inactive",
+      "StateReason": "Idle",
+      "Timeout": 30,
+      "MemorySize": 128,
+      "Description": ""
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "events",
+    "describe_rule",
+    "us-gov-west-1",
+    {
+     "Name": "cleanup-daily"
+    }
+   ],
+   [
+    "events",
+    "list_targets_by_rule",
+    "us-gov-west-1",
+    {
+     "Rule": "cleanup-daily"
+    }
+   ],
+   [
+    "lambda",
+    "get_function_configuration",
+    "us-gov-west-1",
+    {
+     "FunctionName": "cleanup"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_lambda_scheduled_cleanup_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "rule_name": "cleanup-daily",
+     "function_name": "cleanup"
+    },
+    "results": {
+     "eventbridge_rule": {
+      "Name": "cleanup-daily",
+      "Arn": "arn:aws-us-gov:events:us-gov-west-1:111122223333:rule/cleanup-daily",
+      "ScheduleExpression": "rate(1 day)",
+      "State": "ENABLED",
+      "Description": "Disable unused accounts",
+      "EventBusName": "default"
+     },
+     "rule_targets": [
+      {
+       "Id": "1",
+       "Arn": "arn:aws-us-gov:lambda:us-gov-west-1:111122223333:function:cleanup",
+       "Input": "{\"days\": 60}",
+       "InputPath": null
+      },
+      {
+       "Id": "2",
+       "Arn": "arn:aws-us-gov:lambda:us-gov-west-1:111122223333:function:cleanup:live",
+       "Input": null,
+       "InputPath": "$.detail"
+      }
+     ],
+     "lambda_function": {
+      "FunctionName": "cleanup",
+      "FunctionArn": "arn:aws-us-gov:lambda:us-gov-west-1:111122223333:function:cleanup",
+      "Runtime": "python3.12",
+      "Handler": "app.handler",
+      "LastModified": "2026-01-01T00:00:00.000+0000",
+      "State": "Inactive",
+      "StateReason": "Idle",
+      "Timeout": 30,
+      "MemorySize": 128,
+      "Description": ""
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "events",
+    "describe_rule",
+    "us-gov-west-1",
+    {
+     "Name": "cleanup-daily"
+    }
+   ],
+   [
+    "events",
+    "list_targets_by_rule",
+    "us-gov-west-1",
+    {
+     "Rule": "cleanup-daily"
+    }
+   ],
+   [
+    "lambda",
+    "get_function_configuration",
+    "us-gov-west-1",
+    {
+     "FunctionName": "cleanup"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "rule_denied": {
+  "exit": 1,
+  "files": {
+   "aws_lambda_scheduled_cleanup_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "rule_name": "cleanup-daily",
+     "function_name": "cleanup"
+    },
+    "results": {
+     "eventbridge_rule": {},
+     "rule_targets": [
+      {
+       "Id": "1",
+       "Arn": "arn:aws-us-gov:lambda:us-gov-west-1:111122223333:function:cleanup",
+       "Input": "{\"days\": 60}",
+       "InputPath": null
+      },
+      {
+       "Id": "2",
+       "Arn": "arn:aws-us-gov:lambda:us-gov-west-1:111122223333:function:cleanup:live",
+       "Input": null,
+       "InputPath": "$.detail"
+      }
+     ],
+     "lambda_function": {
+      "FunctionName": "cleanup",
+      "FunctionArn": "arn:aws-us-gov:lambda:us-gov-west-1:111122223333:function:cleanup",
+      "Runtime": "python3.12",
+      "Handler": "app.handler",
+      "LastModified": "2026-01-01T00:00:00.000+0000",
+      "State": "Inactive",
+      "StateReason": "Idle",
+      "Timeout": 30,
+      "MemorySize": 128,
+      "Description": ""
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws events describe-rule --name cleanup-daily failed"
+  },
+  "requests": [
+   [
+    "events",
+    "describe_rule",
+    "us-gov-west-1",
+    {
+     "Name": "cleanup-daily"
+    }
+   ],
+   [
+    "events",
+    "list_targets_by_rule",
+    "us-gov-west-1",
+    {
+     "Rule": "cleanup-daily"
+    }
+   ],
+   [
+    "lambda",
+    "get_function_configuration",
+    "us-gov-west-1",
+    {
+     "FunctionName": "cleanup"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "targets_second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_lambda_scheduled_cleanup_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "rule_name": "cleanup-daily",
+     "function_name": "cleanup"
+    },
+    "results": {
+     "eventbridge_rule": {
+      "Name": "cleanup-daily",
+      "Arn": "arn:aws-us-gov:events:us-gov-west-1:111122223333:rule/cleanup-daily",
+      "ScheduleExpression": "rate(1 day)",
+      "State": "ENABLED",
+      "Description": "Disable unused accounts",
+      "EventBusName": "default"
+     },
+     "rule_targets": [],
+     "lambda_function": {
+      "FunctionName": "cleanup",
+      "FunctionArn": "arn:aws-us-gov:lambda:us-gov-west-1:111122223333:function:cleanup",
+      "Runtime": "python3.12",
+      "Handler": "app.handler",
+      "LastModified": "2026-01-01T00:00:00.000+0000",
+      "State": "Inactive",
+      "StateReason": "Idle",
+      "Timeout": 30,
+      "MemorySize": 128,
+      "Description": ""
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws events list-targets-by-rule --rule cleanup-daily failed"
+  },
+  "requests": [
+   [
+    "events",
+    "describe_rule",
+    "us-gov-west-1",
+    {
+     "Name": "cleanup-daily"
+    }
+   ],
+   [
+    "events",
+    "list_targets_by_rule",
+    "us-gov-west-1",
+    {
+     "Rule": "cleanup-daily"
+    }
+   ],
+   [
+    "lambda",
+    "get_function_configuration",
+    "us-gov-west-1",
+    {
+     "FunctionName": "cleanup"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "function_not_found": {
+  "exit": 1,
+  "files": {
+   "aws_lambda_scheduled_cleanup_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "rule_name": "cleanup-daily",
+     "function_name": "cleanup"
+    },
+    "results": {
+     "eventbridge_rule": {
+      "Name": "cleanup-daily",
+      "Arn": "arn:aws-us-gov:events:us-gov-west-1:111122223333:rule/cleanup-daily",
+      "ScheduleExpression": "rate(1 day)",
+      "State": "ENABLED",
+      "Description": "Disable unused accounts",
+      "EventBusName": "default"
+     },
+     "rule_targets": [
+      {
+       "Id": "1",
+       "Arn": "arn:aws-us-gov:lambda:us-gov-west-1:111122223333:function:cleanup",
+       "Input": "{\"days\": 60}",
+       "InputPath": null
+      },
+      {
+       "Id": "2",
+       "Arn": "arn:aws-us-gov:lambda:us-gov-west-1:111122223333:function:cleanup:live",
+       "Input": null,
+       "InputPath": "$.detail"
+      }
+     ],
+     "lambda_function": {}
+    }
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: aws lambda get-function-configuration --function-name cleanup failed"
+  },
+  "requests": [
+   [
+    "events",
+    "describe_rule",
+    "us-gov-west-1",
+    {
+     "Name": "cleanup-daily"
+    }
+   ],
+   [
+    "events",
+    "list_targets_by_rule",
+    "us-gov-west-1",
+    {
+     "Rule": "cleanup-daily"
+    }
+   ],
+   [
+    "lambda",
+    "get_function_configuration",
+    "us-gov-west-1",
+    {
+     "FunctionName": "cleanup"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "everything_denied": {
+  "exit": 1,
+  "files": {
+   "aws_lambda_scheduled_cleanup_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown",
+     "rule_name": "cleanup-daily",
+     "function_name": "cleanup"
+    },
+    "results": {
+     "eventbridge_rule": {},
+     "rule_targets": [],
+     "lambda_function": {}
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "4 AWS API failure(s); first: aws sts get-caller-identity failed; aws events describe-rule --name cleanup-daily failed; aws events list-targets-by-rule --rule cleanup-daily failed(+1 more)"
+  },
+  "requests": [
+   [
+    "events",
+    "describe_rule",
+    "us-gov-west-1",
+    {
+     "Name": "cleanup-daily"
+    }
+   ],
+   [
+    "events",
+    "list_targets_by_rule",
+    "us-gov-west-1",
+    {
+     "Rule": "cleanup-daily"
+    }
+   ],
+   [
+    "lambda",
+    "get_function_configuration",
+    "us-gov-west-1",
+    {
+     "FunctionName": "cleanup"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_settings": {
+  "exit": 1,
+  "files": {},
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: LAMBDA_CLEANUP_RULE_NAME and LAMBDA_CLEANUP_FUNCTION_NAME must be set"
+  },
+  "requests": [],
+  "unexpected": []
+ },
+ "no_rule_name": {
+  "exit": 1,
+  "files": {},
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: LAMBDA_CLEANUP_RULE_NAME and LAMBDA_CLEANUP_FUNCTION_NAME must be set"
+  },
+  "requests": [],
+  "unexpected": []
+ },
+ "blank_function_name": {
+  "exit": 1,
+  "files": {},
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: LAMBDA_CLEANUP_RULE_NAME and LAMBDA_CLEANUP_FUNCTION_NAME must be set"
+  },
+  "requests": [],
+  "unexpected": []
+ },
+ "no_settings_and_no_identity": {
+  "exit": 1,
+  "files": {},
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: LAMBDA_CLEANUP_RULE_NAME and LAMBDA_CLEANUP_FUNCTION_NAME must be set"
+  },
+  "requests": [],
+  "unexpected": []
+ }
+}

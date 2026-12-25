@@ -1,0 +1,3114 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_alb_waf_coverage_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "load_balancers": [],
+     "web_acls": [],
+     "summary": {
+      "total_albs": 0,
+      "internet_facing_albs": 0,
+      "albs_with_web_acl": 0,
+      "albs_without_web_acl": 0,
+      "internet_facing_albs_without_web_acl": 0,
+      "albs_unread": 0,
+      "total_web_acls": 0,
+      "albs_confirmed_both_ways": 0,
+      "internet_facing_albs_confirmed_both_ways": 0,
+      "all_internet_facing_albs_confirmed_both_ways": null,
+      "albs_not_listed_by_their_web_acl": 0,
+      "web_acl_listings_not_matched": 0,
+      "web_acl_listings_unread": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "elbv2",
+    "describe_load_balancers",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "only_other_types": {
+  "exit": 0,
+  "files": {
+   "aws_alb_waf_coverage_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "load_balancers": [],
+     "web_acls": [],
+     "summary": {
+      "total_albs": 0,
+      "internet_facing_albs": 0,
+      "albs_with_web_acl": 0,
+      "albs_without_web_acl": 0,
+      "internet_facing_albs_without_web_acl": 0,
+      "albs_unread": 0,
+      "total_web_acls": 0,
+      "albs_confirmed_both_ways": 0,
+      "internet_facing_albs_confirmed_both_ways": 0,
+      "all_internet_facing_albs_confirmed_both_ways": null,
+      "albs_not_listed_by_their_web_acl": 0,
+      "web_acl_listings_not_matched": 0,
+      "web_acl_listings_unread": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "elbv2",
+    "describe_load_balancers",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_alb_waf_coverage_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "load_balancers": [
+      {
+       "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/1",
+       "Name": "web",
+       "Scheme": "internet-facing",
+       "State": "active",
+       "VpcId": "vpc-1",
+       "DNSName": "web.example.com",
+       "HasWebAcl": true,
+       "WebAclArn": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/zeta/id-zeta",
+       "WebAclName": "zeta",
+       "ListedByWebAcl": true
+      },
+      {
+       "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/api/1",
+       "Name": "api",
+       "Scheme": "internet-facing",
+       "State": "active",
+       "VpcId": "vpc-1",
+       "DNSName": "api.example.com",
+       "HasWebAcl": true,
+       "WebAclArn": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/alpha/id-alpha",
+       "WebAclName": "alpha",
+       "ListedByWebAcl": true
+      },
+      {
+       "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/inside/1",
+       "Name": "inside",
+       "Scheme": "internal",
+       "State": "active",
+       "VpcId": "vpc-1",
+       "DNSName": "inside.example.com",
+       "HasWebAcl": true,
+       "WebAclArn": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/zeta/id-zeta",
+       "WebAclName": "zeta",
+       "ListedByWebAcl": true
+      },
+      {
+       "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/bare/1",
+       "Name": "bare",
+       "Scheme": "internet-facing",
+       "State": "active",
+       "VpcId": "vpc-1",
+       "DNSName": "bare.example.com",
+       "HasWebAcl": false,
+       "WebAclArn": null,
+       "WebAclName": null,
+       "ListedByWebAcl": null
+      },
+      {
+       "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/minimal/1",
+       "Name": null,
+       "Scheme": null,
+       "State": null,
+       "VpcId": null,
+       "DNSName": null,
+       "HasWebAcl": false,
+       "WebAclArn": null,
+       "WebAclName": null,
+       "ListedByWebAcl": null
+      }
+     ],
+     "web_acls": [
+      {
+       "Name": "alpha",
+       "Id": "id-alpha",
+       "ARN": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/alpha/id-alpha",
+       "Description": "",
+       "DefaultAction": "Allow",
+       "ManagedByFirewallManager": false,
+       "Capacity": 0,
+       "CloudWatchMetricsEnabled": true,
+       "SampledRequestsEnabled": true,
+       "PreProcessFirewallManagerRuleGroups": [],
+       "Rules": [],
+       "PostProcessFirewallManagerRuleGroups": [],
+       "LoadBalancers": [
+        {
+         "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/api/1",
+         "Name": "api",
+         "Scheme": "internet-facing"
+        }
+       ]
+      },
+      {
+       "Name": "zeta",
+       "Id": "id-zeta",
+       "ARN": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/zeta/id-zeta",
+       "Description": "Edge",
+       "DefaultAction": "Block",
+       "ManagedByFirewallManager": true,
+       "Capacity": 750,
+       "CloudWatchMetricsEnabled": true,
+       "SampledRequestsEnabled": false,
+       "PreProcessFirewallManagerRuleGroups": [
+        {
+         "Name": "fms-managed",
+         "Priority": 0,
+         "OverrideAction": "None",
+         "ManagedRuleGroup": {
+          "VendorName": "AWS",
+          "Name": "AWSManagedRulesCommonRuleSet",
+          "Version": null,
+          "ExcludedRules": [
+           "SizeRestrictions_BODY",
+           "Other"
+          ],
+          "RuleActionOverrides": [
+           {
+            "Name": "XSS",
+            "Action": "Count"
+           },
+           {
+            "Name": "Agent",
+            "Action": "Block"
+           }
+          ]
+         },
+         "RuleGroup": null
+        },
+        {
+         "Name": "fms-group",
+         "Priority": 1,
+         "OverrideAction": "Count",
+         "ManagedRuleGroup": null,
+         "RuleGroup": {
+          "ARN": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/rulegroup/custom/1",
+          "ExcludedRules": [],
+          "RuleActionOverrides": []
+         }
+        }
+       ],
+       "Rules": [
+        {
+         "Name": "managed",
+         "Priority": 0,
+         "Action": null,
+         "OverrideAction": "None",
+         "ManagedRuleGroup": {
+          "VendorName": "AWS",
+          "Name": "AWSManagedRulesCommonRuleSet",
+          "Version": null,
+          "ExcludedRules": [],
+          "RuleActionOverrides": []
+         },
+         "RuleGroup": null,
+         "RateLimit": null
+        },
+        {
+         "Name": "managed-changed",
+         "Priority": 1,
+         "Action": null,
+         "OverrideAction": "Count",
+         "ManagedRuleGroup": {
+          "VendorName": "AWS",
+          "Name": "AWSManagedRulesCommonRuleSet",
+          "Version": "Version_1.10",
+          "ExcludedRules": [
+           "SizeRestrictions_BODY",
+           "Other"
+          ],
+          "RuleActionOverrides": [
+           {
+            "Name": "XSS",
+            "Action": "Count"
+           },
+           {
+            "Name": "Agent",
+            "Action": "Block"
+           }
+          ]
+         },
+         "RuleGroup": null,
+         "RateLimit": null
+        },
+        {
+         "Name": "group",
+         "Priority": 2,
+         "Action": null,
+         "OverrideAction": "None",
+         "ManagedRuleGroup": null,
+         "RuleGroup": {
+          "ARN": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/rulegroup/custom/1",
+          "ExcludedRules": [],
+          "RuleActionOverrides": []
+         },
+         "RateLimit": null
+        },
+        {
+         "Name": "group-changed",
+         "Priority": 3,
+         "Action": null,
+         "OverrideAction": "None",
+         "ManagedRuleGroup": null,
+         "RuleGroup": {
+          "ARN": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/rulegroup/custom/1",
+          "ExcludedRules": [
+           "SizeRestrictions_BODY",
+           "Other"
+          ],
+          "RuleActionOverrides": [
+           {
+            "Name": "XSS",
+            "Action": "Count"
+           },
+           {
+            "Name": "Agent",
+            "Action": "Block"
+           }
+          ]
+         },
+         "RateLimit": null
+        },
+        {
+         "Name": "rate",
+         "Priority": 4,
+         "Action": "Block",
+         "OverrideAction": null,
+         "ManagedRuleGroup": null,
+         "RuleGroup": null,
+         "RateLimit": 2000
+        },
+        {
+         "Name": "geo",
+         "Priority": 5,
+         "Action": "Allow",
+         "OverrideAction": null,
+         "ManagedRuleGroup": null,
+         "RuleGroup": null,
+         "RateLimit": null
+        },
+        {
+         "Name": "neither",
+         "Priority": 6,
+         "Action": null,
+         "OverrideAction": null,
+         "ManagedRuleGroup": null,
+         "RuleGroup": null,
+         "RateLimit": null
+        }
+       ],
+       "PostProcessFirewallManagerRuleGroups": [
+        {
+         "Name": "fms-group",
+         "Priority": 1,
+         "OverrideAction": "Count",
+         "ManagedRuleGroup": null,
+         "RuleGroup": {
+          "ARN": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/rulegroup/custom/1",
+          "ExcludedRules": [],
+          "RuleActionOverrides": []
+         }
+        }
+       ],
+       "LoadBalancers": [
+        {
+         "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/1",
+         "Name": "web",
+         "Scheme": "internet-facing"
+        },
+        {
+         "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/inside/1",
+         "Name": "inside",
+         "Scheme": "internal"
+        }
+       ]
+      }
+     ],
+     "summary": {
+      "total_albs": 5,
+      "internet_facing_albs": 3,
+      "albs_with_web_acl": 3,
+      "albs_without_web_acl": 2,
+      "internet_facing_albs_without_web_acl": 1,
+      "albs_unread": 0,
+      "total_web_acls": 2,
+      "albs_confirmed_both_ways": 3,
+      "internet_facing_albs_confirmed_both_ways": 2,
+      "all_internet_facing_albs_confirmed_both_ways": false,
+      "albs_not_listed_by_their_web_acl": 0,
+      "web_acl_listings_not_matched": 0,
+      "web_acl_listings_unread": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "elbv2",
+    "describe_load_balancers",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "wafv2",
+    "get_web_acl",
+    "us-gov-west-1",
+    {
+     "Id": "id-alpha",
+     "Name": "alpha",
+     "Scope": "REGIONAL"
+    }
+   ],
+   [
+    "wafv2",
+    "get_web_acl",
+    "us-gov-west-1",
+    {
+     "Id": "id-zeta",
+     "Name": "zeta",
+     "Scope": "REGIONAL"
+    }
+   ],
+   [
+    "wafv2",
+    "get_web_acl_for_resource",
+    "us-gov-west-1",
+    {
+     "ResourceArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/api/1"
+    }
+   ],
+   [
+    "wafv2",
+    "get_web_acl_for_resource",
+    "us-gov-west-1",
+    {
+     "ResourceArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/bare/1"
+    }
+   ],
+   [
+    "wafv2",
+    "get_web_acl_for_resource",
+    "us-gov-west-1",
+    {
+     "ResourceArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/inside/1"
+    }
+   ],
+   [
+    "wafv2",
+    "get_web_acl_for_resource",
+    "us-gov-west-1",
+    {
+     "ResourceArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/minimal/1"
+    }
+   ],
+   [
+    "wafv2",
+    "get_web_acl_for_resource",
+    "us-gov-west-1",
+    {
+     "ResourceArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/1"
+    }
+   ],
+   [
+    "wafv2",
+    "list_resources_for_web_acl",
+    "us-gov-west-1",
+    {
+     "ResourceType": "APPLICATION_LOAD_BALANCER",
+     "WebACLArn": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/alpha/id-alpha"
+    }
+   ],
+   [
+    "wafv2",
+    "list_resources_for_web_acl",
+    "us-gov-west-1",
+    {
+     "ResourceType": "APPLICATION_LOAD_BALANCER",
+     "WebACLArn": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/zeta/id-zeta"
+    }
+   ]
+  ],
+  "unexpected": []
+ },
+ "web_acl_without_optional_parts": {
+  "exit": 0,
+  "files": {
+   "aws_alb_waf_coverage_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "load_balancers": [
+      {
+       "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/1",
+       "Name": "web",
+       "Scheme": "internet-facing",
+       "State": "active",
+       "VpcId": "vpc-1",
+       "DNSName": "web.example.com",
+       "HasWebAcl": true,
+       "WebAclArn": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/alpha/id-alpha",
+       "WebAclName": "alpha",
+       "ListedByWebAcl": false
+      }
+     ],
+     "web_acls": [
+      {
+       "Name": "alpha",
+       "Id": "id-alpha",
+       "ARN": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/alpha/id-alpha",
+       "Description": null,
+       "DefaultAction": "Allow",
+       "ManagedByFirewallManager": null,
+       "Capacity": null,
+       "CloudWatchMetricsEnabled": true,
+       "SampledRequestsEnabled": true,
+       "PreProcessFirewallManagerRuleGroups": [],
+       "Rules": null,
+       "PostProcessFirewallManagerRuleGroups": [],
+       "LoadBalancers": []
+      }
+     ],
+     "summary": {
+      "total_albs": 1,
+      "internet_facing_albs": 1,
+      "albs_with_web_acl": 1,
+      "albs_without_web_acl": 0,
+      "internet_facing_albs_without_web_acl": 0,
+      "albs_unread": 0,
+      "total_web_acls": 1,
+      "albs_confirmed_both_ways": 0,
+      "internet_facing_albs_confirmed_both_ways": 0,
+      "all_internet_facing_albs_confirmed_both_ways": false,
+      "albs_not_listed_by_their_web_acl": 1,
+      "web_acl_listings_not_matched": 0,
+      "web_acl_listings_unread": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "elbv2",
+    "describe_load_balancers",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "wafv2",
+    "get_web_acl",
+    "us-gov-west-1",
+    {
+     "Id": "id-alpha",
+     "Name": "alpha",
+     "Scope": "REGIONAL"
+    }
+   ],
+   [
+    "wafv2",
+    "get_web_acl_for_resource",
+    "us-gov-west-1",
+    {
+     "ResourceArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/1"
+    }
+   ],
+   [
+    "wafv2",
+    "list_resources_for_web_acl",
+    "us-gov-west-1",
+    {
+     "ResourceType": "APPLICATION_LOAD_BALANCER",
+     "WebACLArn": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/alpha/id-alpha"
+    }
+   ]
+  ],
+  "unexpected": []
+ },
+ "every_public_alb_confirmed": {
+  "exit": 0,
+  "files": {
+   "aws_alb_waf_coverage_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "load_balancers": [
+      {
+       "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/1",
+       "Name": "web",
+       "Scheme": "internet-facing",
+       "State": "active",
+       "VpcId": "vpc-1",
+       "DNSName": "web.example.com",
+       "HasWebAcl": true,
+       "WebAclArn": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/alpha/id-alpha",
+       "WebAclName": "alpha",
+       "ListedByWebAcl": true
+      },
+      {
+       "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/api/1",
+       "Name": "api",
+       "Scheme": "internet-facing",
+       "State": "active",
+       "VpcId": "vpc-1",
+       "DNSName": "api.example.com",
+       "HasWebAcl": true,
+       "WebAclArn": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/alpha/id-alpha",
+       "WebAclName": "alpha",
+       "ListedByWebAcl": true
+      },
+      {
+       "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/inside/1",
+       "Name": "inside",
+       "Scheme": "internal",
+       "State": "active",
+       "VpcId": "vpc-1",
+       "DNSName": "inside.example.com",
+       "HasWebAcl": false,
+       "WebAclArn": null,
+       "WebAclName": null,
+       "ListedByWebAcl": null
+      }
+     ],
+     "web_acls": [
+      {
+       "Name": "alpha",
+       "Id": "id-alpha",
+       "ARN": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/alpha/id-alpha",
+       "Description": "",
+       "DefaultAction": "Allow",
+       "ManagedByFirewallManager": false,
+       "Capacity": 0,
+       "CloudWatchMetricsEnabled": true,
+       "SampledRequestsEnabled": true,
+       "PreProcessFirewallManagerRuleGroups": [],
+       "Rules": [],
+       "PostProcessFirewallManagerRuleGroups": [],
+       "LoadBalancers": [
+        {
+         "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/api/1",
+         "Name": "api",
+         "Scheme": "internet-facing"
+        },
+        {
+         "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/1",
+         "Name": "web",
+         "Scheme": "internet-facing"
+        }
+       ]
+      }
+     ],
+     "summary": {
+      "total_albs": 3,
+      "internet_facing_albs": 2,
+      "albs_with_web_acl": 2,
+      "albs_without_web_acl": 1,
+      "internet_facing_albs_without_web_acl": 0,
+      "albs_unread": 0,
+      "total_web_acls": 1,
+      "albs_confirmed_both_ways": 2,
+      "internet_facing_albs_confirmed_both_ways": 2,
+      "all_internet_facing_albs_confirmed_both_ways": true,
+      "albs_not_listed_by_their_web_acl": 0,
+      "web_acl_listings_not_matched": 0,
+      "web_acl_listings_unread": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "elbv2",
+    "describe_load_balancers",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "wafv2",
+    "get_web_acl",
+    "us-gov-west-1",
+    {
+     "Id": "id-alpha",
+     "Name": "alpha",
+     "Scope": "REGIONAL"
+    }
+   ],
+   [
+    "wafv2",
+    "get_web_acl_for_resource",
+    "us-gov-west-1",
+    {
+     "ResourceArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/api/1"
+    }
+   ],
+   [
+    "wafv2",
+    "get_web_acl_for_resource",
+    "us-gov-west-1",
+    {
+     "ResourceArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/inside/1"
+    }
+   ],
+   [
+    "wafv2",
+    "get_web_acl_for_resource",
+    "us-gov-west-1",
+    {
+     "ResourceArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/1"
+    }
+   ],
+   [
+    "wafv2",
+    "list_resources_for_web_acl",
+    "us-gov-west-1",
+    {
+     "ResourceType": "APPLICATION_LOAD_BALANCER",
+     "WebACLArn": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/alpha/id-alpha"
+    }
+   ]
+  ],
+  "unexpected": []
+ },
+ "only_internal_albs": {
+  "exit": 0,
+  "files": {
+   "aws_alb_waf_coverage_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "load_balancers": [
+      {
+       "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/inside/1",
+       "Name": "inside",
+       "Scheme": "internal",
+       "State": "active",
+       "VpcId": "vpc-1",
+       "DNSName": "inside.example.com",
+       "HasWebAcl": false,
+       "WebAclArn": null,
+       "WebAclName": null,
+       "ListedByWebAcl": null
+      }
+     ],
+     "web_acls": [],
+     "summary": {
+      "total_albs": 1,
+      "internet_facing_albs": 0,
+      "albs_with_web_acl": 0,
+      "albs_without_web_acl": 1,
+      "internet_facing_albs_without_web_acl": 0,
+      "albs_unread": 0,
+      "total_web_acls": 0,
+      "albs_confirmed_both_ways": 0,
+      "internet_facing_albs_confirmed_both_ways": 0,
+      "all_internet_facing_albs_confirmed_both_ways": null,
+      "albs_not_listed_by_their_web_acl": 0,
+      "web_acl_listings_not_matched": 0,
+      "web_acl_listings_unread": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "elbv2",
+    "describe_load_balancers",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "wafv2",
+    "get_web_acl_for_resource",
+    "us-gov-west-1",
+    {
+     "ResourceArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/inside/1"
+    }
+   ]
+  ],
+  "unexpected": []
+ },
+ "sides_disagree": {
+  "exit": 0,
+  "files": {
+   "aws_alb_waf_coverage_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "load_balancers": [
+      {
+       "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/1",
+       "Name": "web",
+       "Scheme": "internet-facing",
+       "State": "active",
+       "VpcId": "vpc-1",
+       "DNSName": "web.example.com",
+       "HasWebAcl": true,
+       "WebAclArn": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/zeta/id-zeta",
+       "WebAclName": "zeta",
+       "ListedByWebAcl": true
+      },
+      {
+       "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/api/1",
+       "Name": "api",
+       "Scheme": "internet-facing",
+       "State": "active",
+       "VpcId": "vpc-1",
+       "DNSName": "api.example.com",
+       "HasWebAcl": true,
+       "WebAclArn": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/alpha/id-alpha",
+       "WebAclName": "alpha",
+       "ListedByWebAcl": true
+      },
+      {
+       "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/inside/1",
+       "Name": "inside",
+       "Scheme": "internal",
+       "State": "active",
+       "VpcId": "vpc-1",
+       "DNSName": "inside.example.com",
+       "HasWebAcl": true,
+       "WebAclArn": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/zeta/id-zeta",
+       "WebAclName": "zeta",
+       "ListedByWebAcl": false
+      },
+      {
+       "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/bare/1",
+       "Name": "bare",
+       "Scheme": "internet-facing",
+       "State": "active",
+       "VpcId": "vpc-1",
+       "DNSName": "bare.example.com",
+       "HasWebAcl": false,
+       "WebAclArn": null,
+       "WebAclName": null,
+       "ListedByWebAcl": null
+      },
+      {
+       "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/minimal/1",
+       "Name": null,
+       "Scheme": null,
+       "State": null,
+       "VpcId": null,
+       "DNSName": null,
+       "HasWebAcl": false,
+       "WebAclArn": null,
+       "WebAclName": null,
+       "ListedByWebAcl": null
+      }
+     ],
+     "web_acls": [
+      {
+       "Name": "alpha",
+       "Id": "id-alpha",
+       "ARN": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/alpha/id-alpha",
+       "Description": "",
+       "DefaultAction": "Allow",
+       "ManagedByFirewallManager": false,
+       "Capacity": 0,
+       "CloudWatchMetricsEnabled": true,
+       "SampledRequestsEnabled": true,
+       "PreProcessFirewallManagerRuleGroups": [],
+       "Rules": [],
+       "PostProcessFirewallManagerRuleGroups": [],
+       "LoadBalancers": [
+        {
+         "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/api/1",
+         "Name": "api",
+         "Scheme": "internet-facing"
+        }
+       ]
+      },
+      {
+       "Name": "zeta",
+       "Id": "id-zeta",
+       "ARN": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/zeta/id-zeta",
+       "Description": "Edge",
+       "DefaultAction": "Block",
+       "ManagedByFirewallManager": true,
+       "Capacity": 750,
+       "CloudWatchMetricsEnabled": true,
+       "SampledRequestsEnabled": false,
+       "PreProcessFirewallManagerRuleGroups": [
+        {
+         "Name": "fms-managed",
+         "Priority": 0,
+         "OverrideAction": "None",
+         "ManagedRuleGroup": {
+          "VendorName": "AWS",
+          "Name": "AWSManagedRulesCommonRuleSet",
+          "Version": null,
+          "ExcludedRules": [
+           "SizeRestrictions_BODY",
+           "Other"
+          ],
+          "RuleActionOverrides": [
+           {
+            "Name": "XSS",
+            "Action": "Count"
+           },
+           {
+            "Name": "Agent",
+            "Action": "Block"
+           }
+          ]
+         },
+         "RuleGroup": null
+        },
+        {
+         "Name": "fms-group",
+         "Priority": 1,
+         "OverrideAction": "Count",
+         "ManagedRuleGroup": null,
+         "RuleGroup": {
+          "ARN": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/rulegroup/custom/1",
+          "ExcludedRules": [],
+          "RuleActionOverrides": []
+         }
+        }
+       ],
+       "Rules": [
+        {
+         "Name": "managed",
+         "Priority": 0,
+         "Action": null,
+         "OverrideAction": "None",
+         "ManagedRuleGroup": {
+          "VendorName": "AWS",
+          "Name": "AWSManagedRulesCommonRuleSet",
+          "Version": null,
+          "ExcludedRules": [],
+          "RuleActionOverrides": []
+         },
+         "RuleGroup": null,
+         "RateLimit": null
+        },
+        {
+         "Name": "managed-changed",
+         "Priority": 1,
+         "Action": null,
+         "OverrideAction": "Count",
+         "ManagedRuleGroup": {
+          "VendorName": "AWS",
+          "Name": "AWSManagedRulesCommonRuleSet",
+          "Version": "Version_1.10",
+          "ExcludedRules": [
+           "SizeRestrictions_BODY",
+           "Other"
+          ],
+          "RuleActionOverrides": [
+           {
+            "Name": "XSS",
+            "Action": "Count"
+           },
+           {
+            "Name": "Agent",
+            "Action": "Block"
+           }
+          ]
+         },
+         "RuleGroup": null,
+         "RateLimit": null
+        },
+        {
+         "Name": "group",
+         "Priority": 2,
+         "Action": null,
+         "OverrideAction": "None",
+         "ManagedRuleGroup": null,
+         "RuleGroup": {
+          "ARN": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/rulegroup/custom/1",
+          "ExcludedRules": [],
+          "RuleActionOverrides": []
+         },
+         "RateLimit": null
+        },
+        {
+         "Name": "group-changed",
+         "Priority": 3,
+         "Action": null,
+         "OverrideAction": "None",
+         "ManagedRuleGroup": null,
+         "RuleGroup": {
+          "ARN": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/rulegroup/custom/1",
+          "ExcludedRules": [
+           "SizeRestrictions_BODY",
+           "Other"
+          ],
+          "RuleActionOverrides": [
+           {
+            "Name": "XSS",
+            "Action": "Count"
+           },
+           {
+            "Name": "Agent",
+            "Action": "Block"
+           }
+          ]
+         },
+         "RateLimit": null
+        },
+        {
+         "Name": "rate",
+         "Priority": 4,
+         "Action": "Block",
+         "OverrideAction": null,
+         "ManagedRuleGroup": null,
+         "RuleGroup": null,
+         "RateLimit": 2000
+        },
+        {
+         "Name": "geo",
+         "Priority": 5,
+         "Action": "Allow",
+         "OverrideAction": null,
+         "ManagedRuleGroup": null,
+         "RuleGroup": null,
+         "RateLimit": null
+        },
+        {
+         "Name": "neither",
+         "Priority": 6,
+         "Action": null,
+         "OverrideAction": null,
+         "ManagedRuleGroup": null,
+         "RuleGroup": null,
+         "RateLimit": null
+        }
+       ],
+       "PostProcessFirewallManagerRuleGroups": [
+        {
+         "Name": "fms-group",
+         "Priority": 1,
+         "OverrideAction": "Count",
+         "ManagedRuleGroup": null,
+         "RuleGroup": {
+          "ARN": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/rulegroup/custom/1",
+          "ExcludedRules": [],
+          "RuleActionOverrides": []
+         }
+        }
+       ],
+       "LoadBalancers": [
+        {
+         "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/1",
+         "Name": "web",
+         "Scheme": "internet-facing"
+        },
+        {
+         "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/bare/1",
+         "Name": "bare",
+         "Scheme": "internet-facing"
+        },
+        {
+         "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/api/1",
+         "Name": "api",
+         "Scheme": "internet-facing"
+        },
+        {
+         "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/elsewhere/1",
+         "Name": null,
+         "Scheme": null
+        }
+       ]
+      }
+     ],
+     "summary": {
+      "total_albs": 5,
+      "internet_facing_albs": 3,
+      "albs_with_web_acl": 3,
+      "albs_without_web_acl": 2,
+      "internet_facing_albs_without_web_acl": 1,
+      "albs_unread": 0,
+      "total_web_acls": 2,
+      "albs_confirmed_both_ways": 2,
+      "internet_facing_albs_confirmed_both_ways": 2,
+      "all_internet_facing_albs_confirmed_both_ways": false,
+      "albs_not_listed_by_their_web_acl": 1,
+      "web_acl_listings_not_matched": 3,
+      "web_acl_listings_unread": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "elbv2",
+    "describe_load_balancers",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "wafv2",
+    "get_web_acl",
+    "us-gov-west-1",
+    {
+     "Id": "id-alpha",
+     "Name": "alpha",
+     "Scope": "REGIONAL"
+    }
+   ],
+   [
+    "wafv2",
+    "get_web_acl",
+    "us-gov-west-1",
+    {
+     "Id": "id-zeta",
+     "Name": "zeta",
+     "Scope": "REGIONAL"
+    }
+   ],
+   [
+    "wafv2",
+    "get_web_acl_for_resource",
+    "us-gov-west-1",
+    {
+     "ResourceArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/api/1"
+    }
+   ],
+   [
+    "wafv2",
+    "get_web_acl_for_resource",
+    "us-gov-west-1",
+    {
+     "ResourceArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/bare/1"
+    }
+   ],
+   [
+    "wafv2",
+    "get_web_acl_for_resource",
+    "us-gov-west-1",
+    {
+     "ResourceArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/inside/1"
+    }
+   ],
+   [
+    "wafv2",
+    "get_web_acl_for_resource",
+    "us-gov-west-1",
+    {
+     "ResourceArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/minimal/1"
+    }
+   ],
+   [
+    "wafv2",
+    "get_web_acl_for_resource",
+    "us-gov-west-1",
+    {
+     "ResourceArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/1"
+    }
+   ],
+   [
+    "wafv2",
+    "list_resources_for_web_acl",
+    "us-gov-west-1",
+    {
+     "ResourceType": "APPLICATION_LOAD_BALANCER",
+     "WebACLArn": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/alpha/id-alpha"
+    }
+   ],
+   [
+    "wafv2",
+    "list_resources_for_web_acl",
+    "us-gov-west-1",
+    {
+     "ResourceType": "APPLICATION_LOAD_BALANCER",
+     "WebACLArn": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/zeta/id-zeta"
+    }
+   ]
+  ],
+  "unexpected": []
+ },
+ "load_balancers_denied": {
+  "exit": 1,
+  "files": {
+   "aws_alb_waf_coverage_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "load_balancers": null,
+     "web_acls": null,
+     "summary": {
+      "total_albs": null,
+      "internet_facing_albs": null,
+      "albs_with_web_acl": null,
+      "albs_without_web_acl": null,
+      "internet_facing_albs_without_web_acl": null,
+      "albs_unread": null,
+      "total_web_acls": null,
+      "albs_confirmed_both_ways": null,
+      "internet_facing_albs_confirmed_both_ways": null,
+      "all_internet_facing_albs_confirmed_both_ways": null,
+      "albs_not_listed_by_their_web_acl": null,
+      "web_acl_listings_not_matched": null,
+      "web_acl_listings_unread": null
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws elbv2 describe-load-balancers failed"
+  },
+  "requests": [
+   [
+    "elbv2",
+    "describe_load_balancers",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "load_balancers_second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_alb_waf_coverage_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "load_balancers": null,
+     "web_acls": null,
+     "summary": {
+      "total_albs": null,
+      "internet_facing_albs": null,
+      "albs_with_web_acl": null,
+      "albs_without_web_acl": null,
+      "internet_facing_albs_without_web_acl": null,
+      "albs_unread": null,
+      "total_web_acls": null,
+      "albs_confirmed_both_ways": null,
+      "internet_facing_albs_confirmed_both_ways": null,
+      "all_internet_facing_albs_confirmed_both_ways": null,
+      "albs_not_listed_by_their_web_acl": null,
+      "web_acl_listings_not_matched": null,
+      "web_acl_listings_unread": null
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws elbv2 describe-load-balancers failed"
+  },
+  "requests": [
+   [
+    "elbv2",
+    "describe_load_balancers",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "public_association_denied": {
+  "exit": 1,
+  "files": {
+   "aws_alb_waf_coverage_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "load_balancers": [
+      {
+       "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/1",
+       "Name": "web",
+       "Scheme": "internet-facing",
+       "State": "active",
+       "VpcId": "vpc-1",
+       "DNSName": "web.example.com",
+       "HasWebAcl": null,
+       "WebAclArn": null,
+       "WebAclName": null,
+       "ListedByWebAcl": null
+      },
+      {
+       "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/api/1",
+       "Name": "api",
+       "Scheme": "internet-facing",
+       "State": "active",
+       "VpcId": "vpc-1",
+       "DNSName": "api.example.com",
+       "HasWebAcl": true,
+       "WebAclArn": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/alpha/id-alpha",
+       "WebAclName": "alpha",
+       "ListedByWebAcl": true
+      },
+      {
+       "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/inside/1",
+       "Name": "inside",
+       "Scheme": "internal",
+       "State": "active",
+       "VpcId": "vpc-1",
+       "DNSName": "inside.example.com",
+       "HasWebAcl": true,
+       "WebAclArn": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/zeta/id-zeta",
+       "WebAclName": "zeta",
+       "ListedByWebAcl": true
+      },
+      {
+       "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/bare/1",
+       "Name": "bare",
+       "Scheme": "internet-facing",
+       "State": "active",
+       "VpcId": "vpc-1",
+       "DNSName": "bare.example.com",
+       "HasWebAcl": false,
+       "WebAclArn": null,
+       "WebAclName": null,
+       "ListedByWebAcl": null
+      },
+      {
+       "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/minimal/1",
+       "Name": null,
+       "Scheme": null,
+       "State": null,
+       "VpcId": null,
+       "DNSName": null,
+       "HasWebAcl": false,
+       "WebAclArn": null,
+       "WebAclName": null,
+       "ListedByWebAcl": null
+      }
+     ],
+     "web_acls": [
+      {
+       "Name": "alpha",
+       "Id": "id-alpha",
+       "ARN": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/alpha/id-alpha",
+       "Description": "",
+       "DefaultAction": "Allow",
+       "ManagedByFirewallManager": false,
+       "Capacity": 0,
+       "CloudWatchMetricsEnabled": true,
+       "SampledRequestsEnabled": true,
+       "PreProcessFirewallManagerRuleGroups": [],
+       "Rules": [],
+       "PostProcessFirewallManagerRuleGroups": [],
+       "LoadBalancers": [
+        {
+         "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/api/1",
+         "Name": "api",
+         "Scheme": "internet-facing"
+        }
+       ]
+      },
+      {
+       "Name": "zeta",
+       "Id": "id-zeta",
+       "ARN": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/zeta/id-zeta",
+       "Description": "Edge",
+       "DefaultAction": "Block",
+       "ManagedByFirewallManager": true,
+       "Capacity": 750,
+       "CloudWatchMetricsEnabled": true,
+       "SampledRequestsEnabled": false,
+       "PreProcessFirewallManagerRuleGroups": [
+        {
+         "Name": "fms-managed",
+         "Priority": 0,
+         "OverrideAction": "None",
+         "ManagedRuleGroup": {
+          "VendorName": "AWS",
+          "Name": "AWSManagedRulesCommonRuleSet",
+          "Version": null,
+          "ExcludedRules": [
+           "SizeRestrictions_BODY",
+           "Other"
+          ],
+          "RuleActionOverrides": [
+           {
+            "Name": "XSS",
+            "Action": "Count"
+           },
+           {
+            "Name": "Agent",
+            "Action": "Block"
+           }
+          ]
+         },
+         "RuleGroup": null
+        },
+        {
+         "Name": "fms-group",
+         "Priority": 1,
+         "OverrideAction": "Count",
+         "ManagedRuleGroup": null,
+         "RuleGroup": {
+          "ARN": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/rulegroup/custom/1",
+          "ExcludedRules": [],
+          "RuleActionOverrides": []
+         }
+        }
+       ],
+       "Rules": [
+        {
+         "Name": "managed",
+         "Priority": 0,
+         "Action": null,
+         "OverrideAction": "None",
+         "ManagedRuleGroup": {
+          "VendorName": "AWS",
+          "Name": "AWSManagedRulesCommonRuleSet",
+          "Version": null,
+          "ExcludedRules": [],
+          "RuleActionOverrides": []
+         },
+         "RuleGroup": null,
+         "RateLimit": null
+        },
+        {
+         "Name": "managed-changed",
+         "Priority": 1,
+         "Action": null,
+         "OverrideAction": "Count",
+         "ManagedRuleGroup": {
+          "VendorName": "AWS",
+          "Name": "AWSManagedRulesCommonRuleSet",
+          "Version": "Version_1.10",
+          "ExcludedRules": [
+           "SizeRestrictions_BODY",
+           "Other"
+          ],
+          "RuleActionOverrides": [
+           {
+            "Name": "XSS",
+            "Action": "Count"
+           },
+           {
+            "Name": "Agent",
+            "Action": "Block"
+           }
+          ]
+         },
+         "RuleGroup": null,
+         "RateLimit": null
+        },
+        {
+         "Name": "group",
+         "Priority": 2,
+         "Action": null,
+         "OverrideAction": "None",
+         "ManagedRuleGroup": null,
+         "RuleGroup": {
+          "ARN": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/rulegroup/custom/1",
+          "ExcludedRules": [],
+          "RuleActionOverrides": []
+         },
+         "RateLimit": null
+        },
+        {
+         "Name": "group-changed",
+         "Priority": 3,
+         "Action": null,
+         "OverrideAction": "None",
+         "ManagedRuleGroup": null,
+         "RuleGroup": {
+          "ARN": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/rulegroup/custom/1",
+          "ExcludedRules": [
+           "SizeRestrictions_BODY",
+           "Other"
+          ],
+          "RuleActionOverrides": [
+           {
+            "Name": "XSS",
+            "Action": "Count"
+           },
+           {
+            "Name": "Agent",
+            "Action": "Block"
+           }
+          ]
+         },
+         "RateLimit": null
+        },
+        {
+         "Name": "rate",
+         "Priority": 4,
+         "Action": "Block",
+         "OverrideAction": null,
+         "ManagedRuleGroup": null,
+         "RuleGroup": null,
+         "RateLimit": 2000
+        },
+        {
+         "Name": "geo",
+         "Priority": 5,
+         "Action": "Allow",
+         "OverrideAction": null,
+         "ManagedRuleGroup": null,
+         "RuleGroup": null,
+         "RateLimit": null
+        },
+        {
+         "Name": "neither",
+         "Priority": 6,
+         "Action": null,
+         "OverrideAction": null,
+         "ManagedRuleGroup": null,
+         "RuleGroup": null,
+         "RateLimit": null
+        }
+       ],
+       "PostProcessFirewallManagerRuleGroups": [
+        {
+         "Name": "fms-group",
+         "Priority": 1,
+         "OverrideAction": "Count",
+         "ManagedRuleGroup": null,
+         "RuleGroup": {
+          "ARN": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/rulegroup/custom/1",
+          "ExcludedRules": [],
+          "RuleActionOverrides": []
+         }
+        }
+       ],
+       "LoadBalancers": [
+        {
+         "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/1",
+         "Name": "web",
+         "Scheme": "internet-facing"
+        },
+        {
+         "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/inside/1",
+         "Name": "inside",
+         "Scheme": "internal"
+        }
+       ]
+      }
+     ],
+     "summary": {
+      "total_albs": 5,
+      "internet_facing_albs": 3,
+      "albs_with_web_acl": null,
+      "albs_without_web_acl": null,
+      "internet_facing_albs_without_web_acl": null,
+      "albs_unread": 1,
+      "total_web_acls": 2,
+      "albs_confirmed_both_ways": null,
+      "internet_facing_albs_confirmed_both_ways": null,
+      "all_internet_facing_albs_confirmed_both_ways": null,
+      "albs_not_listed_by_their_web_acl": null,
+      "web_acl_listings_not_matched": null,
+      "web_acl_listings_unread": 0
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: aws wafv2 get-web-acl-for-resource (arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/1) failed"
+  },
+  "requests": [
+   [
+    "elbv2",
+    "describe_load_balancers",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "wafv2",
+    "get_web_acl",
+    "us-gov-west-1",
+    {
+     "Id": "id-alpha",
+     "Name": "alpha",
+     "Scope": "REGIONAL"
+    }
+   ],
+   [
+    "wafv2",
+    "get_web_acl",
+    "us-gov-west-1",
+    {
+     "Id": "id-zeta",
+     "Name": "zeta",
+     "Scope": "REGIONAL"
+    }
+   ],
+   [
+    "wafv2",
+    "get_web_acl_for_resource",
+    "us-gov-west-1",
+    {
+     "ResourceArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/api/1"
+    }
+   ],
+   [
+    "wafv2",
+    "get_web_acl_for_resource",
+    "us-gov-west-1",
+    {
+     "ResourceArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/bare/1"
+    }
+   ],
+   [
+    "wafv2",
+    "get_web_acl_for_resource",
+    "us-gov-west-1",
+    {
+     "ResourceArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/inside/1"
+    }
+   ],
+   [
+    "wafv2",
+    "get_web_acl_for_resource",
+    "us-gov-west-1",
+    {
+     "ResourceArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/minimal/1"
+    }
+   ],
+   [
+    "wafv2",
+    "get_web_acl_for_resource",
+    "us-gov-west-1",
+    {
+     "ResourceArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/1"
+    }
+   ],
+   [
+    "wafv2",
+    "list_resources_for_web_acl",
+    "us-gov-west-1",
+    {
+     "ResourceType": "APPLICATION_LOAD_BALANCER",
+     "WebACLArn": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/alpha/id-alpha"
+    }
+   ],
+   [
+    "wafv2",
+    "list_resources_for_web_acl",
+    "us-gov-west-1",
+    {
+     "ResourceType": "APPLICATION_LOAD_BALANCER",
+     "WebACLArn": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/zeta/id-zeta"
+    }
+   ]
+  ],
+  "unexpected": []
+ },
+ "internal_association_denied": {
+  "exit": 1,
+  "files": {
+   "aws_alb_waf_coverage_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "load_balancers": [
+      {
+       "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/1",
+       "Name": "web",
+       "Scheme": "internet-facing",
+       "State": "active",
+       "VpcId": "vpc-1",
+       "DNSName": "web.example.com",
+       "HasWebAcl": true,
+       "WebAclArn": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/zeta/id-zeta",
+       "WebAclName": "zeta",
+       "ListedByWebAcl": true
+      },
+      {
+       "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/api/1",
+       "Name": "api",
+       "Scheme": "internet-facing",
+       "State": "active",
+       "VpcId": "vpc-1",
+       "DNSName": "api.example.com",
+       "HasWebAcl": true,
+       "WebAclArn": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/alpha/id-alpha",
+       "WebAclName": "alpha",
+       "ListedByWebAcl": true
+      },
+      {
+       "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/inside/1",
+       "Name": "inside",
+       "Scheme": "internal",
+       "State": "active",
+       "VpcId": "vpc-1",
+       "DNSName": "inside.example.com",
+       "HasWebAcl": null,
+       "WebAclArn": null,
+       "WebAclName": null,
+       "ListedByWebAcl": null
+      },
+      {
+       "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/bare/1",
+       "Name": "bare",
+       "Scheme": "internet-facing",
+       "State": "active",
+       "VpcId": "vpc-1",
+       "DNSName": "bare.example.com",
+       "HasWebAcl": false,
+       "WebAclArn": null,
+       "WebAclName": null,
+       "ListedByWebAcl": null
+      },
+      {
+       "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/minimal/1",
+       "Name": null,
+       "Scheme": null,
+       "State": null,
+       "VpcId": null,
+       "DNSName": null,
+       "HasWebAcl": false,
+       "WebAclArn": null,
+       "WebAclName": null,
+       "ListedByWebAcl": null
+      }
+     ],
+     "web_acls": [
+      {
+       "Name": "alpha",
+       "Id": "id-alpha",
+       "ARN": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/alpha/id-alpha",
+       "Description": "",
+       "DefaultAction": "Allow",
+       "ManagedByFirewallManager": false,
+       "Capacity": 0,
+       "CloudWatchMetricsEnabled": true,
+       "SampledRequestsEnabled": true,
+       "PreProcessFirewallManagerRuleGroups": [],
+       "Rules": [],
+       "PostProcessFirewallManagerRuleGroups": [],
+       "LoadBalancers": [
+        {
+         "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/api/1",
+         "Name": "api",
+         "Scheme": "internet-facing"
+        }
+       ]
+      },
+      {
+       "Name": "zeta",
+       "Id": "id-zeta",
+       "ARN": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/zeta/id-zeta",
+       "Description": "Edge",
+       "DefaultAction": "Block",
+       "ManagedByFirewallManager": true,
+       "Capacity": 750,
+       "CloudWatchMetricsEnabled": true,
+       "SampledRequestsEnabled": false,
+       "PreProcessFirewallManagerRuleGroups": [
+        {
+         "Name": "fms-managed",
+         "Priority": 0,
+         "OverrideAction": "None",
+         "ManagedRuleGroup": {
+          "VendorName": "AWS",
+          "Name": "AWSManagedRulesCommonRuleSet",
+          "Version": null,
+          "ExcludedRules": [
+           "SizeRestrictions_BODY",
+           "Other"
+          ],
+          "RuleActionOverrides": [
+           {
+            "Name": "XSS",
+            "Action": "Count"
+           },
+           {
+            "Name": "Agent",
+            "Action": "Block"
+           }
+          ]
+         },
+         "RuleGroup": null
+        },
+        {
+         "Name": "fms-group",
+         "Priority": 1,
+         "OverrideAction": "Count",
+         "ManagedRuleGroup": null,
+         "RuleGroup": {
+          "ARN": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/rulegroup/custom/1",
+          "ExcludedRules": [],
+          "RuleActionOverrides": []
+         }
+        }
+       ],
+       "Rules": [
+        {
+         "Name": "managed",
+         "Priority": 0,
+         "Action": null,
+         "OverrideAction": "None",
+         "ManagedRuleGroup": {
+          "VendorName": "AWS",
+          "Name": "AWSManagedRulesCommonRuleSet",
+          "Version": null,
+          "ExcludedRules": [],
+          "RuleActionOverrides": []
+         },
+         "RuleGroup": null,
+         "RateLimit": null
+        },
+        {
+         "Name": "managed-changed",
+         "Priority": 1,
+         "Action": null,
+         "OverrideAction": "Count",
+         "ManagedRuleGroup": {
+          "VendorName": "AWS",
+          "Name": "AWSManagedRulesCommonRuleSet",
+          "Version": "Version_1.10",
+          "ExcludedRules": [
+           "SizeRestrictions_BODY",
+           "Other"
+          ],
+          "RuleActionOverrides": [
+           {
+            "Name": "XSS",
+            "Action": "Count"
+           },
+           {
+            "Name": "Agent",
+            "Action": "Block"
+           }
+          ]
+         },
+         "RuleGroup": null,
+         "RateLimit": null
+        },
+        {
+         "Name": "group",
+         "Priority": 2,
+         "Action": null,
+         "OverrideAction": "None",
+         "ManagedRuleGroup": null,
+         "RuleGroup": {
+          "ARN": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/rulegroup/custom/1",
+          "ExcludedRules": [],
+          "RuleActionOverrides": []
+         },
+         "RateLimit": null
+        },
+        {
+         "Name": "group-changed",
+         "Priority": 3,
+         "Action": null,
+         "OverrideAction": "None",
+         "ManagedRuleGroup": null,
+         "RuleGroup": {
+          "ARN": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/rulegroup/custom/1",
+          "ExcludedRules": [
+           "SizeRestrictions_BODY",
+           "Other"
+          ],
+          "RuleActionOverrides": [
+           {
+            "Name": "XSS",
+            "Action": "Count"
+           },
+           {
+            "Name": "Agent",
+            "Action": "Block"
+           }
+          ]
+         },
+         "RateLimit": null
+        },
+        {
+         "Name": "rate",
+         "Priority": 4,
+         "Action": "Block",
+         "OverrideAction": null,
+         "ManagedRuleGroup": null,
+         "RuleGroup": null,
+         "RateLimit": 2000
+        },
+        {
+         "Name": "geo",
+         "Priority": 5,
+         "Action": "Allow",
+         "OverrideAction": null,
+         "ManagedRuleGroup": null,
+         "RuleGroup": null,
+         "RateLimit": null
+        },
+        {
+         "Name": "neither",
+         "Priority": 6,
+         "Action": null,
+         "OverrideAction": null,
+         "ManagedRuleGroup": null,
+         "RuleGroup": null,
+         "RateLimit": null
+        }
+       ],
+       "PostProcessFirewallManagerRuleGroups": [
+        {
+         "Name": "fms-group",
+         "Priority": 1,
+         "OverrideAction": "Count",
+         "ManagedRuleGroup": null,
+         "RuleGroup": {
+          "ARN": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/rulegroup/custom/1",
+          "ExcludedRules": [],
+          "RuleActionOverrides": []
+         }
+        }
+       ],
+       "LoadBalancers": [
+        {
+         "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/1",
+         "Name": "web",
+         "Scheme": "internet-facing"
+        },
+        {
+         "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/inside/1",
+         "Name": "inside",
+         "Scheme": "internal"
+        }
+       ]
+      }
+     ],
+     "summary": {
+      "total_albs": 5,
+      "internet_facing_albs": 3,
+      "albs_with_web_acl": null,
+      "albs_without_web_acl": null,
+      "internet_facing_albs_without_web_acl": 1,
+      "albs_unread": 1,
+      "total_web_acls": 2,
+      "albs_confirmed_both_ways": null,
+      "internet_facing_albs_confirmed_both_ways": 2,
+      "all_internet_facing_albs_confirmed_both_ways": false,
+      "albs_not_listed_by_their_web_acl": null,
+      "web_acl_listings_not_matched": null,
+      "web_acl_listings_unread": 0
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws wafv2 get-web-acl-for-resource (arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/inside/1) failed"
+  },
+  "requests": [
+   [
+    "elbv2",
+    "describe_load_balancers",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "wafv2",
+    "get_web_acl",
+    "us-gov-west-1",
+    {
+     "Id": "id-alpha",
+     "Name": "alpha",
+     "Scope": "REGIONAL"
+    }
+   ],
+   [
+    "wafv2",
+    "get_web_acl",
+    "us-gov-west-1",
+    {
+     "Id": "id-zeta",
+     "Name": "zeta",
+     "Scope": "REGIONAL"
+    }
+   ],
+   [
+    "wafv2",
+    "get_web_acl_for_resource",
+    "us-gov-west-1",
+    {
+     "ResourceArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/api/1"
+    }
+   ],
+   [
+    "wafv2",
+    "get_web_acl_for_resource",
+    "us-gov-west-1",
+    {
+     "ResourceArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/bare/1"
+    }
+   ],
+   [
+    "wafv2",
+    "get_web_acl_for_resource",
+    "us-gov-west-1",
+    {
+     "ResourceArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/inside/1"
+    }
+   ],
+   [
+    "wafv2",
+    "get_web_acl_for_resource",
+    "us-gov-west-1",
+    {
+     "ResourceArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/minimal/1"
+    }
+   ],
+   [
+    "wafv2",
+    "get_web_acl_for_resource",
+    "us-gov-west-1",
+    {
+     "ResourceArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/1"
+    }
+   ],
+   [
+    "wafv2",
+    "list_resources_for_web_acl",
+    "us-gov-west-1",
+    {
+     "ResourceType": "APPLICATION_LOAD_BALANCER",
+     "WebACLArn": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/alpha/id-alpha"
+    }
+   ],
+   [
+    "wafv2",
+    "list_resources_for_web_acl",
+    "us-gov-west-1",
+    {
+     "ResourceType": "APPLICATION_LOAD_BALANCER",
+     "WebACLArn": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/zeta/id-zeta"
+    }
+   ]
+  ],
+  "unexpected": []
+ },
+ "web_acl_denied": {
+  "exit": 1,
+  "files": {
+   "aws_alb_waf_coverage_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "load_balancers": [
+      {
+       "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/1",
+       "Name": "web",
+       "Scheme": "internet-facing",
+       "State": "active",
+       "VpcId": "vpc-1",
+       "DNSName": "web.example.com",
+       "HasWebAcl": true,
+       "WebAclArn": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/zeta/id-zeta",
+       "WebAclName": "zeta",
+       "ListedByWebAcl": true
+      },
+      {
+       "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/api/1",
+       "Name": "api",
+       "Scheme": "internet-facing",
+       "State": "active",
+       "VpcId": "vpc-1",
+       "DNSName": "api.example.com",
+       "HasWebAcl": true,
+       "WebAclArn": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/alpha/id-alpha",
+       "WebAclName": "alpha",
+       "ListedByWebAcl": true
+      },
+      {
+       "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/inside/1",
+       "Name": "inside",
+       "Scheme": "internal",
+       "State": "active",
+       "VpcId": "vpc-1",
+       "DNSName": "inside.example.com",
+       "HasWebAcl": true,
+       "WebAclArn": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/zeta/id-zeta",
+       "WebAclName": "zeta",
+       "ListedByWebAcl": true
+      },
+      {
+       "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/bare/1",
+       "Name": "bare",
+       "Scheme": "internet-facing",
+       "State": "active",
+       "VpcId": "vpc-1",
+       "DNSName": "bare.example.com",
+       "HasWebAcl": false,
+       "WebAclArn": null,
+       "WebAclName": null,
+       "ListedByWebAcl": null
+      },
+      {
+       "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/minimal/1",
+       "Name": null,
+       "Scheme": null,
+       "State": null,
+       "VpcId": null,
+       "DNSName": null,
+       "HasWebAcl": false,
+       "WebAclArn": null,
+       "WebAclName": null,
+       "ListedByWebAcl": null
+      }
+     ],
+     "web_acls": [
+      {
+       "Name": "alpha",
+       "Id": "id-alpha",
+       "ARN": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/alpha/id-alpha",
+       "Description": null,
+       "DefaultAction": null,
+       "ManagedByFirewallManager": null,
+       "Capacity": null,
+       "CloudWatchMetricsEnabled": null,
+       "SampledRequestsEnabled": null,
+       "PreProcessFirewallManagerRuleGroups": null,
+       "Rules": null,
+       "PostProcessFirewallManagerRuleGroups": null,
+       "LoadBalancers": [
+        {
+         "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/api/1",
+         "Name": "api",
+         "Scheme": "internet-facing"
+        }
+       ]
+      },
+      {
+       "Name": "zeta",
+       "Id": "id-zeta",
+       "ARN": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/zeta/id-zeta",
+       "Description": "Edge",
+       "DefaultAction": "Block",
+       "ManagedByFirewallManager": true,
+       "Capacity": 750,
+       "CloudWatchMetricsEnabled": true,
+       "SampledRequestsEnabled": false,
+       "PreProcessFirewallManagerRuleGroups": [
+        {
+         "Name": "fms-managed",
+         "Priority": 0,
+         "OverrideAction": "None",
+         "ManagedRuleGroup": {
+          "VendorName": "AWS",
+          "Name": "AWSManagedRulesCommonRuleSet",
+          "Version": null,
+          "ExcludedRules": [
+           "SizeRestrictions_BODY",
+           "Other"
+          ],
+          "RuleActionOverrides": [
+           {
+            "Name": "XSS",
+            "Action": "Count"
+           },
+           {
+            "Name": "Agent",
+            "Action": "Block"
+           }
+          ]
+         },
+         "RuleGroup": null
+        },
+        {
+         "Name": "fms-group",
+         "Priority": 1,
+         "OverrideAction": "Count",
+         "ManagedRuleGroup": null,
+         "RuleGroup": {
+          "ARN": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/rulegroup/custom/1",
+          "ExcludedRules": [],
+          "RuleActionOverrides": []
+         }
+        }
+       ],
+       "Rules": [
+        {
+         "Name": "managed",
+         "Priority": 0,
+         "Action": null,
+         "OverrideAction": "None",
+         "ManagedRuleGroup": {
+          "VendorName": "AWS",
+          "Name": "AWSManagedRulesCommonRuleSet",
+          "Version": null,
+          "ExcludedRules": [],
+          "RuleActionOverrides": []
+         },
+         "RuleGroup": null,
+         "RateLimit": null
+        },
+        {
+         "Name": "managed-changed",
+         "Priority": 1,
+         "Action": null,
+         "OverrideAction": "Count",
+         "ManagedRuleGroup": {
+          "VendorName": "AWS",
+          "Name": "AWSManagedRulesCommonRuleSet",
+          "Version": "Version_1.10",
+          "ExcludedRules": [
+           "SizeRestrictions_BODY",
+           "Other"
+          ],
+          "RuleActionOverrides": [
+           {
+            "Name": "XSS",
+            "Action": "Count"
+           },
+           {
+            "Name": "Agent",
+            "Action": "Block"
+           }
+          ]
+         },
+         "RuleGroup": null,
+         "RateLimit": null
+        },
+        {
+         "Name": "group",
+         "Priority": 2,
+         "Action": null,
+         "OverrideAction": "None",
+         "ManagedRuleGroup": null,
+         "RuleGroup": {
+          "ARN": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/rulegroup/custom/1",
+          "ExcludedRules": [],
+          "RuleActionOverrides": []
+         },
+         "RateLimit": null
+        },
+        {
+         "Name": "group-changed",
+         "Priority": 3,
+         "Action": null,
+         "OverrideAction": "None",
+         "ManagedRuleGroup": null,
+         "RuleGroup": {
+          "ARN": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/rulegroup/custom/1",
+          "ExcludedRules": [
+           "SizeRestrictions_BODY",
+           "Other"
+          ],
+          "RuleActionOverrides": [
+           {
+            "Name": "XSS",
+            "Action": "Count"
+           },
+           {
+            "Name": "Agent",
+            "Action": "Block"
+           }
+          ]
+         },
+         "RateLimit": null
+        },
+        {
+         "Name": "rate",
+         "Priority": 4,
+         "Action": "Block",
+         "OverrideAction": null,
+         "ManagedRuleGroup": null,
+         "RuleGroup": null,
+         "RateLimit": 2000
+        },
+        {
+         "Name": "geo",
+         "Priority": 5,
+         "Action": "Allow",
+         "OverrideAction": null,
+         "ManagedRuleGroup": null,
+         "RuleGroup": null,
+         "RateLimit": null
+        },
+        {
+         "Name": "neither",
+         "Priority": 6,
+         "Action": null,
+         "OverrideAction": null,
+         "ManagedRuleGroup": null,
+         "RuleGroup": null,
+         "RateLimit": null
+        }
+       ],
+       "PostProcessFirewallManagerRuleGroups": [
+        {
+         "Name": "fms-group",
+         "Priority": 1,
+         "OverrideAction": "Count",
+         "ManagedRuleGroup": null,
+         "RuleGroup": {
+          "ARN": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/rulegroup/custom/1",
+          "ExcludedRules": [],
+          "RuleActionOverrides": []
+         }
+        }
+       ],
+       "LoadBalancers": [
+        {
+         "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/1",
+         "Name": "web",
+         "Scheme": "internet-facing"
+        },
+        {
+         "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/inside/1",
+         "Name": "inside",
+         "Scheme": "internal"
+        }
+       ]
+      }
+     ],
+     "summary": {
+      "total_albs": 5,
+      "internet_facing_albs": 3,
+      "albs_with_web_acl": 3,
+      "albs_without_web_acl": 2,
+      "internet_facing_albs_without_web_acl": 1,
+      "albs_unread": 0,
+      "total_web_acls": 2,
+      "albs_confirmed_both_ways": 3,
+      "internet_facing_albs_confirmed_both_ways": 2,
+      "all_internet_facing_albs_confirmed_both_ways": false,
+      "albs_not_listed_by_their_web_acl": 0,
+      "web_acl_listings_not_matched": 0,
+      "web_acl_listings_unread": 0
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws wafv2 get-web-acl (alpha) failed"
+  },
+  "requests": [
+   [
+    "elbv2",
+    "describe_load_balancers",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "wafv2",
+    "get_web_acl",
+    "us-gov-west-1",
+    {
+     "Id": "id-alpha",
+     "Name": "alpha",
+     "Scope": "REGIONAL"
+    }
+   ],
+   [
+    "wafv2",
+    "get_web_acl",
+    "us-gov-west-1",
+    {
+     "Id": "id-zeta",
+     "Name": "zeta",
+     "Scope": "REGIONAL"
+    }
+   ],
+   [
+    "wafv2",
+    "get_web_acl_for_resource",
+    "us-gov-west-1",
+    {
+     "ResourceArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/api/1"
+    }
+   ],
+   [
+    "wafv2",
+    "get_web_acl_for_resource",
+    "us-gov-west-1",
+    {
+     "ResourceArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/bare/1"
+    }
+   ],
+   [
+    "wafv2",
+    "get_web_acl_for_resource",
+    "us-gov-west-1",
+    {
+     "ResourceArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/inside/1"
+    }
+   ],
+   [
+    "wafv2",
+    "get_web_acl_for_resource",
+    "us-gov-west-1",
+    {
+     "ResourceArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/minimal/1"
+    }
+   ],
+   [
+    "wafv2",
+    "get_web_acl_for_resource",
+    "us-gov-west-1",
+    {
+     "ResourceArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/1"
+    }
+   ],
+   [
+    "wafv2",
+    "list_resources_for_web_acl",
+    "us-gov-west-1",
+    {
+     "ResourceType": "APPLICATION_LOAD_BALANCER",
+     "WebACLArn": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/alpha/id-alpha"
+    }
+   ],
+   [
+    "wafv2",
+    "list_resources_for_web_acl",
+    "us-gov-west-1",
+    {
+     "ResourceType": "APPLICATION_LOAD_BALANCER",
+     "WebACLArn": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/zeta/id-zeta"
+    }
+   ]
+  ],
+  "unexpected": []
+ },
+ "listing_denied": {
+  "exit": 1,
+  "files": {
+   "aws_alb_waf_coverage_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "load_balancers": [
+      {
+       "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/1",
+       "Name": "web",
+       "Scheme": "internet-facing",
+       "State": "active",
+       "VpcId": "vpc-1",
+       "DNSName": "web.example.com",
+       "HasWebAcl": true,
+       "WebAclArn": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/zeta/id-zeta",
+       "WebAclName": "zeta",
+       "ListedByWebAcl": true
+      },
+      {
+       "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/api/1",
+       "Name": "api",
+       "Scheme": "internet-facing",
+       "State": "active",
+       "VpcId": "vpc-1",
+       "DNSName": "api.example.com",
+       "HasWebAcl": true,
+       "WebAclArn": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/alpha/id-alpha",
+       "WebAclName": "alpha",
+       "ListedByWebAcl": null
+      },
+      {
+       "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/inside/1",
+       "Name": "inside",
+       "Scheme": "internal",
+       "State": "active",
+       "VpcId": "vpc-1",
+       "DNSName": "inside.example.com",
+       "HasWebAcl": true,
+       "WebAclArn": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/zeta/id-zeta",
+       "WebAclName": "zeta",
+       "ListedByWebAcl": true
+      },
+      {
+       "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/bare/1",
+       "Name": "bare",
+       "Scheme": "internet-facing",
+       "State": "active",
+       "VpcId": "vpc-1",
+       "DNSName": "bare.example.com",
+       "HasWebAcl": false,
+       "WebAclArn": null,
+       "WebAclName": null,
+       "ListedByWebAcl": null
+      },
+      {
+       "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/minimal/1",
+       "Name": null,
+       "Scheme": null,
+       "State": null,
+       "VpcId": null,
+       "DNSName": null,
+       "HasWebAcl": false,
+       "WebAclArn": null,
+       "WebAclName": null,
+       "ListedByWebAcl": null
+      }
+     ],
+     "web_acls": [
+      {
+       "Name": "alpha",
+       "Id": "id-alpha",
+       "ARN": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/alpha/id-alpha",
+       "Description": "",
+       "DefaultAction": "Allow",
+       "ManagedByFirewallManager": false,
+       "Capacity": 0,
+       "CloudWatchMetricsEnabled": true,
+       "SampledRequestsEnabled": true,
+       "PreProcessFirewallManagerRuleGroups": [],
+       "Rules": [],
+       "PostProcessFirewallManagerRuleGroups": [],
+       "LoadBalancers": null
+      },
+      {
+       "Name": "zeta",
+       "Id": "id-zeta",
+       "ARN": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/zeta/id-zeta",
+       "Description": "Edge",
+       "DefaultAction": "Block",
+       "ManagedByFirewallManager": true,
+       "Capacity": 750,
+       "CloudWatchMetricsEnabled": true,
+       "SampledRequestsEnabled": false,
+       "PreProcessFirewallManagerRuleGroups": [
+        {
+         "Name": "fms-managed",
+         "Priority": 0,
+         "OverrideAction": "None",
+         "ManagedRuleGroup": {
+          "VendorName": "AWS",
+          "Name": "AWSManagedRulesCommonRuleSet",
+          "Version": null,
+          "ExcludedRules": [
+           "SizeRestrictions_BODY",
+           "Other"
+          ],
+          "RuleActionOverrides": [
+           {
+            "Name": "XSS",
+            "Action": "Count"
+           },
+           {
+            "Name": "Agent",
+            "Action": "Block"
+           }
+          ]
+         },
+         "RuleGroup": null
+        },
+        {
+         "Name": "fms-group",
+         "Priority": 1,
+         "OverrideAction": "Count",
+         "ManagedRuleGroup": null,
+         "RuleGroup": {
+          "ARN": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/rulegroup/custom/1",
+          "ExcludedRules": [],
+          "RuleActionOverrides": []
+         }
+        }
+       ],
+       "Rules": [
+        {
+         "Name": "managed",
+         "Priority": 0,
+         "Action": null,
+         "OverrideAction": "None",
+         "ManagedRuleGroup": {
+          "VendorName": "AWS",
+          "Name": "AWSManagedRulesCommonRuleSet",
+          "Version": null,
+          "ExcludedRules": [],
+          "RuleActionOverrides": []
+         },
+         "RuleGroup": null,
+         "RateLimit": null
+        },
+        {
+         "Name": "managed-changed",
+         "Priority": 1,
+         "Action": null,
+         "OverrideAction": "Count",
+         "ManagedRuleGroup": {
+          "VendorName": "AWS",
+          "Name": "AWSManagedRulesCommonRuleSet",
+          "Version": "Version_1.10",
+          "ExcludedRules": [
+           "SizeRestrictions_BODY",
+           "Other"
+          ],
+          "RuleActionOverrides": [
+           {
+            "Name": "XSS",
+            "Action": "Count"
+           },
+           {
+            "Name": "Agent",
+            "Action": "Block"
+           }
+          ]
+         },
+         "RuleGroup": null,
+         "RateLimit": null
+        },
+        {
+         "Name": "group",
+         "Priority": 2,
+         "Action": null,
+         "OverrideAction": "None",
+         "ManagedRuleGroup": null,
+         "RuleGroup": {
+          "ARN": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/rulegroup/custom/1",
+          "ExcludedRules": [],
+          "RuleActionOverrides": []
+         },
+         "RateLimit": null
+        },
+        {
+         "Name": "group-changed",
+         "Priority": 3,
+         "Action": null,
+         "OverrideAction": "None",
+         "ManagedRuleGroup": null,
+         "RuleGroup": {
+          "ARN": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/rulegroup/custom/1",
+          "ExcludedRules": [
+           "SizeRestrictions_BODY",
+           "Other"
+          ],
+          "RuleActionOverrides": [
+           {
+            "Name": "XSS",
+            "Action": "Count"
+           },
+           {
+            "Name": "Agent",
+            "Action": "Block"
+           }
+          ]
+         },
+         "RateLimit": null
+        },
+        {
+         "Name": "rate",
+         "Priority": 4,
+         "Action": "Block",
+         "OverrideAction": null,
+         "ManagedRuleGroup": null,
+         "RuleGroup": null,
+         "RateLimit": 2000
+        },
+        {
+         "Name": "geo",
+         "Priority": 5,
+         "Action": "Allow",
+         "OverrideAction": null,
+         "ManagedRuleGroup": null,
+         "RuleGroup": null,
+         "RateLimit": null
+        },
+        {
+         "Name": "neither",
+         "Priority": 6,
+         "Action": null,
+         "OverrideAction": null,
+         "ManagedRuleGroup": null,
+         "RuleGroup": null,
+         "RateLimit": null
+        }
+       ],
+       "PostProcessFirewallManagerRuleGroups": [
+        {
+         "Name": "fms-group",
+         "Priority": 1,
+         "OverrideAction": "Count",
+         "ManagedRuleGroup": null,
+         "RuleGroup": {
+          "ARN": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/rulegroup/custom/1",
+          "ExcludedRules": [],
+          "RuleActionOverrides": []
+         }
+        }
+       ],
+       "LoadBalancers": [
+        {
+         "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/1",
+         "Name": "web",
+         "Scheme": "internet-facing"
+        },
+        {
+         "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/inside/1",
+         "Name": "inside",
+         "Scheme": "internal"
+        }
+       ]
+      }
+     ],
+     "summary": {
+      "total_albs": 5,
+      "internet_facing_albs": 3,
+      "albs_with_web_acl": 3,
+      "albs_without_web_acl": 2,
+      "internet_facing_albs_without_web_acl": 1,
+      "albs_unread": 0,
+      "total_web_acls": 2,
+      "albs_confirmed_both_ways": null,
+      "internet_facing_albs_confirmed_both_ways": null,
+      "all_internet_facing_albs_confirmed_both_ways": null,
+      "albs_not_listed_by_their_web_acl": null,
+      "web_acl_listings_not_matched": null,
+      "web_acl_listings_unread": 1
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws wafv2 list-resources-for-web-acl (alpha) failed"
+  },
+  "requests": [
+   [
+    "elbv2",
+    "describe_load_balancers",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "wafv2",
+    "get_web_acl",
+    "us-gov-west-1",
+    {
+     "Id": "id-alpha",
+     "Name": "alpha",
+     "Scope": "REGIONAL"
+    }
+   ],
+   [
+    "wafv2",
+    "get_web_acl",
+    "us-gov-west-1",
+    {
+     "Id": "id-zeta",
+     "Name": "zeta",
+     "Scope": "REGIONAL"
+    }
+   ],
+   [
+    "wafv2",
+    "get_web_acl_for_resource",
+    "us-gov-west-1",
+    {
+     "ResourceArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/api/1"
+    }
+   ],
+   [
+    "wafv2",
+    "get_web_acl_for_resource",
+    "us-gov-west-1",
+    {
+     "ResourceArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/bare/1"
+    }
+   ],
+   [
+    "wafv2",
+    "get_web_acl_for_resource",
+    "us-gov-west-1",
+    {
+     "ResourceArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/inside/1"
+    }
+   ],
+   [
+    "wafv2",
+    "get_web_acl_for_resource",
+    "us-gov-west-1",
+    {
+     "ResourceArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/minimal/1"
+    }
+   ],
+   [
+    "wafv2",
+    "get_web_acl_for_resource",
+    "us-gov-west-1",
+    {
+     "ResourceArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/1"
+    }
+   ],
+   [
+    "wafv2",
+    "list_resources_for_web_acl",
+    "us-gov-west-1",
+    {
+     "ResourceType": "APPLICATION_LOAD_BALANCER",
+     "WebACLArn": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/alpha/id-alpha"
+    }
+   ],
+   [
+    "wafv2",
+    "list_resources_for_web_acl",
+    "us-gov-west-1",
+    {
+     "ResourceType": "APPLICATION_LOAD_BALANCER",
+     "WebACLArn": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/zeta/id-zeta"
+    }
+   ]
+  ],
+  "unexpected": []
+ },
+ "everything_after_the_list_denied": {
+  "exit": 1,
+  "files": {
+   "aws_alb_waf_coverage_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "load_balancers": [
+      {
+       "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/1",
+       "Name": "web",
+       "Scheme": "internet-facing",
+       "State": "active",
+       "VpcId": "vpc-1",
+       "DNSName": "web.example.com",
+       "HasWebAcl": null,
+       "WebAclArn": null,
+       "WebAclName": null,
+       "ListedByWebAcl": null
+      },
+      {
+       "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/api/1",
+       "Name": "api",
+       "Scheme": "internet-facing",
+       "State": "active",
+       "VpcId": "vpc-1",
+       "DNSName": "api.example.com",
+       "HasWebAcl": null,
+       "WebAclArn": null,
+       "WebAclName": null,
+       "ListedByWebAcl": null
+      },
+      {
+       "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/inside/1",
+       "Name": "inside",
+       "Scheme": "internal",
+       "State": "active",
+       "VpcId": "vpc-1",
+       "DNSName": "inside.example.com",
+       "HasWebAcl": null,
+       "WebAclArn": null,
+       "WebAclName": null,
+       "ListedByWebAcl": null
+      },
+      {
+       "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/bare/1",
+       "Name": "bare",
+       "Scheme": "internet-facing",
+       "State": "active",
+       "VpcId": "vpc-1",
+       "DNSName": "bare.example.com",
+       "HasWebAcl": null,
+       "WebAclArn": null,
+       "WebAclName": null,
+       "ListedByWebAcl": null
+      },
+      {
+       "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/minimal/1",
+       "Name": null,
+       "Scheme": null,
+       "State": null,
+       "VpcId": null,
+       "DNSName": null,
+       "HasWebAcl": null,
+       "WebAclArn": null,
+       "WebAclName": null,
+       "ListedByWebAcl": null
+      }
+     ],
+     "web_acls": [],
+     "summary": {
+      "total_albs": 5,
+      "internet_facing_albs": 3,
+      "albs_with_web_acl": null,
+      "albs_without_web_acl": null,
+      "internet_facing_albs_without_web_acl": null,
+      "albs_unread": 5,
+      "total_web_acls": 0,
+      "albs_confirmed_both_ways": null,
+      "internet_facing_albs_confirmed_both_ways": null,
+      "all_internet_facing_albs_confirmed_both_ways": null,
+      "albs_not_listed_by_their_web_acl": null,
+      "web_acl_listings_not_matched": null,
+      "web_acl_listings_unread": 0
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "5 AWS API failure(s); first: aws wafv2 get-web-acl-for-resource (arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/1) failed; aws wafv2 get-web-acl-for-resource (arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/api/1) failed; aws wafv2 get-web-acl-for-resource (arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/inside/1) failed(+2 more)"
+  },
+  "requests": [
+   [
+    "elbv2",
+    "describe_load_balancers",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "wafv2",
+    "get_web_acl_for_resource",
+    "us-gov-west-1",
+    {
+     "ResourceArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/api/1"
+    }
+   ],
+   [
+    "wafv2",
+    "get_web_acl_for_resource",
+    "us-gov-west-1",
+    {
+     "ResourceArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/bare/1"
+    }
+   ],
+   [
+    "wafv2",
+    "get_web_acl_for_resource",
+    "us-gov-west-1",
+    {
+     "ResourceArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/inside/1"
+    }
+   ],
+   [
+    "wafv2",
+    "get_web_acl_for_resource",
+    "us-gov-west-1",
+    {
+     "ResourceArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/minimal/1"
+    }
+   ],
+   [
+    "wafv2",
+    "get_web_acl_for_resource",
+    "us-gov-west-1",
+    {
+     "ResourceArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/1"
+    }
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_identity": {
+  "exit": 1,
+  "files": {
+   "aws_alb_waf_coverage_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown"
+    },
+    "results": {
+     "load_balancers": [],
+     "web_acls": [],
+     "summary": {
+      "total_albs": 0,
+      "internet_facing_albs": 0,
+      "albs_with_web_acl": 0,
+      "albs_without_web_acl": 0,
+      "internet_facing_albs_without_web_acl": 0,
+      "albs_unread": 0,
+      "total_web_acls": 0,
+      "albs_confirmed_both_ways": 0,
+      "internet_facing_albs_confirmed_both_ways": 0,
+      "all_internet_facing_albs_confirmed_both_ways": null,
+      "albs_not_listed_by_their_web_acl": 0,
+      "web_acl_listings_not_matched": 0,
+      "web_acl_listings_unread": 0
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws sts get-caller-identity failed"
+  },
+  "requests": [
+   [
+    "elbv2",
+    "describe_load_balancers",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}
