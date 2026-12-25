@@ -1,13 +1,13 @@
 name: aws_secrets_manager_rotation
-version: 0.3.0
+version: 0.3.1
 description: Shows each Secrets Manager secret's rotation status and interval, last rotation date, KMS key, owning service, primary region and the resource policy that controls who can read it.
 category: aws
 
 supports_targets: true
 
 runtime:
-  type: bash
-  entry: fetcher.sh
+  type: python
+  entry: fetcher.py
   timeout: 1800         # one get-resource-policy call for each secret
 
 output:
@@ -36,7 +36,7 @@ evidence_set:
   reference_id: EVD-SECRETS-ROTATION
   name: Secrets Manager Rotation
   instructions: |
-    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/secrets_manager_rotation/fetcher.sh
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/secrets_manager_rotation/fetcher.py
 
     Access: sts:GetCallerIdentity, secretsmanager:ListSecrets and secretsmanager:GetResourcePolicy. The AWS managed policies SecurityAudit and ReadOnlyAccess both have them. The fetcher does not need secretsmanager:GetSecretValue, and it never reads a secret value.
 

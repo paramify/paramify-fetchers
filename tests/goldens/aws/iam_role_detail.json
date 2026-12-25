@@ -1,0 +1,1957 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_iam_role_detail_ambient_app.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "role_requested": "app",
+     "role_name": "app",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "results": [
+     {
+      "RoleName": "app",
+      "RoleId": "AROA1",
+      "Arn": "arn:aws-us-gov:iam::111122223333:role/svc/app",
+      "Path": "/svc/",
+      "Description": null,
+      "CreateDate": "2026-01-01T00:00:00+00:00",
+      "LastActivity": {
+       "LastUsedDate": null,
+       "Region": null,
+       "DaysSinceLastUsed": null
+      },
+      "MaxSessionDuration": null,
+      "TrustPolicy": {
+       "Version": "2012-10-17",
+       "Statement": [
+        {
+         "Effect": "Allow",
+         "Action": "sts:AssumeRole",
+         "Resource": "*"
+        }
+       ]
+      },
+      "PermissionsBoundary": null,
+      "AttachedPolicies": [],
+      "InlinePolicies": [],
+      "Tags": []
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "iam",
+    "get_role",
+    "aws-us-gov-global",
+    {
+     "RoleName": "app"
+    }
+   ],
+   [
+    "iam",
+    "list_attached_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "app"
+    }
+   ],
+   [
+    "iam",
+    "list_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "app"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_iam_role_detail_ambient_app.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "role_requested": "app",
+     "role_name": "app",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "results": [
+     {
+      "RoleName": "app",
+      "RoleId": "AROA1",
+      "Arn": "arn:aws-us-gov:iam::111122223333:role/svc/app",
+      "Path": "/svc/",
+      "Description": "App é",
+      "CreateDate": "2026-01-01T00:00:00+00:00",
+      "LastActivity": {
+       "LastUsedDate": "2026-11-20T12:00:01+00:00",
+       "Region": "us-gov-west-1",
+       "DaysSinceLastUsed": 10
+      },
+      "MaxSessionDuration": 3600,
+      "TrustPolicy": {
+       "Version": "2012-10-17",
+       "Statement": [
+        {
+         "Effect": "Allow",
+         "Action": "sts:AssumeRole",
+         "Resource": "*"
+        }
+       ]
+      },
+      "PermissionsBoundary": {
+       "PolicyName": "dge",
+       "PolicyArn": "arn:aws-us-gov:iam::111122223333:policy/edge",
+       "PolicyId": "ANPA1",
+       "DefaultVersionId": "v3",
+       "AttachmentCount": 0,
+       "AwsManaged": false,
+       "CreateDate": "2026-01-01T00:00:00+00:00",
+       "UpdateDate": "2026-02-01T00:00:00+00:00",
+       "Description": null,
+       "PolicyDocument": {
+        "Version": "2012-10-17",
+        "Statement": [
+         {
+          "Effect": "Allow",
+          "Action": "s3:dge",
+          "Resource": "*"
+         }
+        ]
+       },
+       "Resolved": true
+      },
+      "AttachedPolicies": [
+       {
+        "PolicyName": "dit",
+        "PolicyArn": "arn:aws-us-gov:iam::aws:policy/SecurityAudit",
+        "PolicyId": "ANPA1",
+        "DefaultVersionId": "v3",
+        "AttachmentCount": 0,
+        "AwsManaged": true,
+        "CreateDate": "2026-01-01T00:00:00+00:00",
+        "UpdateDate": "2026-02-01T00:00:00+00:00",
+        "Description": "Audit",
+        "PolicyDocument": {
+         "Version": "2012-10-17",
+         "Statement": [
+          {
+           "Effect": "Allow",
+           "Action": "s3:dit",
+           "Resource": "*"
+          }
+         ]
+        },
+        "Resolved": true
+       },
+       {
+        "PolicyName": "own",
+        "PolicyArn": "arn:aws-us-gov:iam::111122223333:policy/arn:aws:iam::aws:policy/own",
+        "PolicyId": "ANPA1",
+        "DefaultVersionId": "v3",
+        "AttachmentCount": 0,
+        "AwsManaged": false,
+        "CreateDate": "2026-01-01T00:00:00+00:00",
+        "UpdateDate": "2026-02-01T00:00:00+00:00",
+        "Description": null,
+        "PolicyDocument": {
+         "Version": "2012-10-17",
+         "Statement": [
+          {
+           "Effect": "Allow",
+           "Action": "s3:own",
+           "Resource": "*"
+          }
+         ]
+        },
+        "Resolved": true
+       }
+      ],
+      "InlinePolicies": [
+       {
+        "PolicyName": "one",
+        "PolicyDocument": {
+         "Version": "2012-10-17",
+         "Statement": [
+          {
+           "Effect": "Allow",
+           "Action": "s3:one",
+           "Resource": "*"
+          }
+         ]
+        },
+        "Resolved": true
+       },
+       {
+        "PolicyName": "two words",
+        "PolicyDocument": {
+         "Version": "2012-10-17",
+         "Statement": [
+          {
+           "Effect": "Allow",
+           "Action": "s3:two words",
+           "Resource": "*"
+          }
+         ]
+        },
+        "Resolved": true
+       }
+      ],
+      "Tags": [
+       {
+        "Key": "env",
+        "Value": "prod"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "iam",
+    "get_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyArn": "arn:aws-us-gov:iam::111122223333:policy/arn:aws:iam::aws:policy/own"
+    }
+   ],
+   [
+    "iam",
+    "get_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyArn": "arn:aws-us-gov:iam::111122223333:policy/edge"
+    }
+   ],
+   [
+    "iam",
+    "get_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyArn": "arn:aws-us-gov:iam::aws:policy/SecurityAudit"
+    }
+   ],
+   [
+    "iam",
+    "get_policy_version",
+    "aws-us-gov-global",
+    {
+     "PolicyArn": "arn:aws-us-gov:iam::111122223333:policy/arn:aws:iam::aws:policy/own",
+     "VersionId": "v3"
+    }
+   ],
+   [
+    "iam",
+    "get_policy_version",
+    "aws-us-gov-global",
+    {
+     "PolicyArn": "arn:aws-us-gov:iam::111122223333:policy/edge",
+     "VersionId": "v3"
+    }
+   ],
+   [
+    "iam",
+    "get_policy_version",
+    "aws-us-gov-global",
+    {
+     "PolicyArn": "arn:aws-us-gov:iam::aws:policy/SecurityAudit",
+     "VersionId": "v3"
+    }
+   ],
+   [
+    "iam",
+    "get_role",
+    "aws-us-gov-global",
+    {
+     "RoleName": "app"
+    }
+   ],
+   [
+    "iam",
+    "get_role_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyName": "one",
+     "RoleName": "app"
+    }
+   ],
+   [
+    "iam",
+    "get_role_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyName": "two words",
+     "RoleName": "app"
+    }
+   ],
+   [
+    "iam",
+    "list_attached_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "app"
+    }
+   ],
+   [
+    "iam",
+    "list_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "app"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "role_as_arn": {
+  "exit": 0,
+  "files": {
+   "aws_iam_role_detail_ambient_app.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "role_requested": "arn:aws-us-gov:iam::111122223333:role/svc/app",
+     "role_name": "app",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "results": [
+     {
+      "RoleName": "app",
+      "RoleId": "AROA1",
+      "Arn": "arn:aws-us-gov:iam::111122223333:role/svc/app",
+      "Path": "/svc/",
+      "Description": null,
+      "CreateDate": "2026-01-01T00:00:00+00:00",
+      "LastActivity": {
+       "LastUsedDate": null,
+       "Region": null,
+       "DaysSinceLastUsed": null
+      },
+      "MaxSessionDuration": null,
+      "TrustPolicy": {
+       "Version": "2012-10-17",
+       "Statement": [
+        {
+         "Effect": "Allow",
+         "Action": "sts:AssumeRole",
+         "Resource": "*"
+        }
+       ]
+      },
+      "PermissionsBoundary": null,
+      "AttachedPolicies": [],
+      "InlinePolicies": [],
+      "Tags": []
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "iam",
+    "get_role",
+    "aws-us-gov-global",
+    {
+     "RoleName": "app"
+    }
+   ],
+   [
+    "iam",
+    "list_attached_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "app"
+    }
+   ],
+   [
+    "iam",
+    "list_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "app"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "odd_characters_in_the_file_name": {
+  "exit": 0,
+  "files": {
+   "aws_iam_role_detail_ambient_a_b_c_d_e.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "role_requested": "a+b=c,d@e",
+     "role_name": "a+b=c,d@e",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "results": [
+     {
+      "RoleName": "a+b=c,d@e",
+      "RoleId": null,
+      "Arn": null,
+      "Path": null,
+      "Description": null,
+      "CreateDate": null,
+      "LastActivity": {
+       "LastUsedDate": null,
+       "Region": null,
+       "DaysSinceLastUsed": null
+      },
+      "MaxSessionDuration": null,
+      "TrustPolicy": null,
+      "PermissionsBoundary": null,
+      "AttachedPolicies": [],
+      "InlinePolicies": [],
+      "Tags": []
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "iam",
+    "get_role",
+    "aws-us-gov-global",
+    {
+     "RoleName": "a+b=c,d@e"
+    }
+   ],
+   [
+    "iam",
+    "list_attached_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "a+b=c,d@e"
+    }
+   ],
+   [
+    "iam",
+    "list_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "a+b=c,d@e"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "used_in_the_future": {
+  "exit": 0,
+  "files": {
+   "aws_iam_role_detail_ambient_app.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "role_requested": "app",
+     "role_name": "app",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "results": [
+     {
+      "RoleName": "app",
+      "RoleId": "AROA1",
+      "Arn": "arn:aws-us-gov:iam::111122223333:role/svc/app",
+      "Path": "/svc/",
+      "Description": null,
+      "CreateDate": "2026-01-01T00:00:00+00:00",
+      "LastActivity": {
+       "LastUsedDate": "2026-12-01T12:05:00+00:00",
+       "Region": "us-gov-west-1",
+       "DaysSinceLastUsed": 0
+      },
+      "MaxSessionDuration": null,
+      "TrustPolicy": {
+       "Version": "2012-10-17",
+       "Statement": [
+        {
+         "Effect": "Allow",
+         "Action": "sts:AssumeRole",
+         "Resource": "*"
+        }
+       ]
+      },
+      "PermissionsBoundary": null,
+      "AttachedPolicies": [],
+      "InlinePolicies": [],
+      "Tags": []
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "iam",
+    "get_role",
+    "aws-us-gov-global",
+    {
+     "RoleName": "app"
+    }
+   ],
+   [
+    "iam",
+    "list_attached_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "app"
+    }
+   ],
+   [
+    "iam",
+    "list_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "app"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "used_today": {
+  "exit": 0,
+  "files": {
+   "aws_iam_role_detail_ambient_app.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "role_requested": "app",
+     "role_name": "app",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "results": [
+     {
+      "RoleName": "app",
+      "RoleId": "AROA1",
+      "Arn": "arn:aws-us-gov:iam::111122223333:role/svc/app",
+      "Path": "/svc/",
+      "Description": null,
+      "CreateDate": "2026-01-01T00:00:00+00:00",
+      "LastActivity": {
+       "LastUsedDate": "2026-12-01T00:00:00+00:00",
+       "Region": "us-gov-west-1",
+       "DaysSinceLastUsed": 0
+      },
+      "MaxSessionDuration": null,
+      "TrustPolicy": {
+       "Version": "2012-10-17",
+       "Statement": [
+        {
+         "Effect": "Allow",
+         "Action": "sts:AssumeRole",
+         "Resource": "*"
+        }
+       ]
+      },
+      "PermissionsBoundary": null,
+      "AttachedPolicies": [],
+      "InlinePolicies": [],
+      "Tags": []
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "iam",
+    "get_role",
+    "aws-us-gov-global",
+    {
+     "RoleName": "app"
+    }
+   ],
+   [
+    "iam",
+    "list_attached_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "app"
+    }
+   ],
+   [
+    "iam",
+    "list_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "app"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "used_exactly_ten_days_ago": {
+  "exit": 0,
+  "files": {
+   "aws_iam_role_detail_ambient_app.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "role_requested": "app",
+     "role_name": "app",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "results": [
+     {
+      "RoleName": "app",
+      "RoleId": "AROA1",
+      "Arn": "arn:aws-us-gov:iam::111122223333:role/svc/app",
+      "Path": "/svc/",
+      "Description": null,
+      "CreateDate": "2026-01-01T00:00:00+00:00",
+      "LastActivity": {
+       "LastUsedDate": "2026-11-21T12:00:00+00:00",
+       "Region": "us-gov-west-1",
+       "DaysSinceLastUsed": 10
+      },
+      "MaxSessionDuration": null,
+      "TrustPolicy": {
+       "Version": "2012-10-17",
+       "Statement": [
+        {
+         "Effect": "Allow",
+         "Action": "sts:AssumeRole",
+         "Resource": "*"
+        }
+       ]
+      },
+      "PermissionsBoundary": null,
+      "AttachedPolicies": [],
+      "InlinePolicies": [],
+      "Tags": []
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "iam",
+    "get_role",
+    "aws-us-gov-global",
+    {
+     "RoleName": "app"
+    }
+   ],
+   [
+    "iam",
+    "list_attached_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "app"
+    }
+   ],
+   [
+    "iam",
+    "list_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "app"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "used_without_a_date": {
+  "exit": 0,
+  "files": {
+   "aws_iam_role_detail_ambient_app.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "role_requested": "app",
+     "role_name": "app",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "results": [
+     {
+      "RoleName": "app",
+      "RoleId": "AROA1",
+      "Arn": "arn:aws-us-gov:iam::111122223333:role/svc/app",
+      "Path": "/svc/",
+      "Description": null,
+      "CreateDate": "2026-01-01T00:00:00+00:00",
+      "LastActivity": {
+       "LastUsedDate": null,
+       "Region": null,
+       "DaysSinceLastUsed": null
+      },
+      "MaxSessionDuration": 0,
+      "TrustPolicy": {
+       "Version": "2012-10-17",
+       "Statement": [
+        {
+         "Effect": "Allow",
+         "Action": "sts:AssumeRole",
+         "Resource": "*"
+        }
+       ]
+      },
+      "PermissionsBoundary": null,
+      "AttachedPolicies": [],
+      "InlinePolicies": [],
+      "Tags": []
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "iam",
+    "get_role",
+    "aws-us-gov-global",
+    {
+     "RoleName": "app"
+    }
+   ],
+   [
+    "iam",
+    "list_attached_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "app"
+    }
+   ],
+   [
+    "iam",
+    "list_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "app"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "policy_fields_missing": {
+  "exit": 0,
+  "files": {
+   "aws_iam_role_detail_ambient_app.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "role_requested": "app",
+     "role_name": "app",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "results": [
+     {
+      "RoleName": "app",
+      "RoleId": "AROA1",
+      "Arn": "arn:aws-us-gov:iam::111122223333:role/svc/app",
+      "Path": "/svc/",
+      "Description": null,
+      "CreateDate": "2026-01-01T00:00:00+00:00",
+      "LastActivity": {
+       "LastUsedDate": null,
+       "Region": null,
+       "DaysSinceLastUsed": null
+      },
+      "MaxSessionDuration": null,
+      "TrustPolicy": {
+       "Version": "2012-10-17",
+       "Statement": [
+        {
+         "Effect": "Allow",
+         "Action": "sts:AssumeRole",
+         "Resource": "*"
+        }
+       ]
+      },
+      "PermissionsBoundary": null,
+      "AttachedPolicies": [
+       {
+        "PolicyName": null,
+        "PolicyArn": "arn:aws-us-gov:iam::aws:policy/SecurityAudit",
+        "PolicyId": null,
+        "DefaultVersionId": null,
+        "AttachmentCount": null,
+        "AwsManaged": true,
+        "CreateDate": null,
+        "UpdateDate": null,
+        "Description": null,
+        "PolicyDocument": null,
+        "Resolved": false
+       },
+       {
+        "PolicyName": "own",
+        "PolicyArn": "arn:aws-us-gov:iam::111122223333:policy/arn:aws:iam::aws:policy/own",
+        "PolicyId": "ANPA1",
+        "DefaultVersionId": "v3",
+        "AttachmentCount": 0,
+        "AwsManaged": false,
+        "CreateDate": "2026-01-01T00:00:00+00:00",
+        "UpdateDate": "2026-02-01T00:00:00+00:00",
+        "Description": null,
+        "PolicyDocument": null,
+        "Resolved": false
+       },
+       {
+        "PolicyName": null,
+        "PolicyArn": null,
+        "PolicyId": null,
+        "DefaultVersionId": null,
+        "AttachmentCount": null,
+        "AwsManaged": false,
+        "CreateDate": null,
+        "UpdateDate": null,
+        "Description": null,
+        "PolicyDocument": null,
+        "Resolved": false
+       }
+      ],
+      "InlinePolicies": [
+       {
+        "PolicyName": "one",
+        "PolicyDocument": null,
+        "Resolved": false
+       },
+       {
+        "PolicyName": "two",
+        "PolicyDocument": null,
+        "Resolved": false
+       }
+      ],
+      "Tags": []
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "iam",
+    "get_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyArn": "arn:aws-us-gov:iam::111122223333:policy/arn:aws:iam::aws:policy/own"
+    }
+   ],
+   [
+    "iam",
+    "get_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyArn": "arn:aws-us-gov:iam::111122223333:policy/edge"
+    }
+   ],
+   [
+    "iam",
+    "get_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyArn": "arn:aws-us-gov:iam::aws:policy/SecurityAudit"
+    }
+   ],
+   [
+    "iam",
+    "get_policy_version",
+    "aws-us-gov-global",
+    {
+     "PolicyArn": "arn:aws-us-gov:iam::111122223333:policy/arn:aws:iam::aws:policy/own",
+     "VersionId": "v3"
+    }
+   ],
+   [
+    "iam",
+    "get_role",
+    "aws-us-gov-global",
+    {
+     "RoleName": "app"
+    }
+   ],
+   [
+    "iam",
+    "get_role_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyName": "one",
+     "RoleName": "app"
+    }
+   ],
+   [
+    "iam",
+    "get_role_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyName": "two",
+     "RoleName": "app"
+    }
+   ],
+   [
+    "iam",
+    "list_attached_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "app"
+    }
+   ],
+   [
+    "iam",
+    "list_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "app"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "policy_document_blank": {
+  "exit": 0,
+  "files": {
+   "aws_iam_role_detail_ambient_app.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "role_requested": "app",
+     "role_name": "app",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "results": [
+     {
+      "RoleName": "app",
+      "RoleId": "AROA1",
+      "Arn": "arn:aws-us-gov:iam::111122223333:role/svc/app",
+      "Path": "/svc/",
+      "Description": null,
+      "CreateDate": "2026-01-01T00:00:00+00:00",
+      "LastActivity": {
+       "LastUsedDate": null,
+       "Region": null,
+       "DaysSinceLastUsed": null
+      },
+      "MaxSessionDuration": null,
+      "TrustPolicy": {
+       "Version": "2012-10-17",
+       "Statement": [
+        {
+         "Effect": "Allow",
+         "Action": "sts:AssumeRole",
+         "Resource": "*"
+        }
+       ]
+      },
+      "PermissionsBoundary": null,
+      "AttachedPolicies": [
+       {
+        "PolicyName": "own",
+        "PolicyArn": "arn:aws-us-gov:iam::111122223333:policy/arn:aws:iam::aws:policy/own",
+        "PolicyId": "ANPA1",
+        "DefaultVersionId": "v3",
+        "AttachmentCount": 0,
+        "AwsManaged": false,
+        "CreateDate": "2026-01-01T00:00:00+00:00",
+        "UpdateDate": "2026-02-01T00:00:00+00:00",
+        "Description": null,
+        "PolicyDocument": null,
+        "Resolved": false
+       }
+      ],
+      "InlinePolicies": [],
+      "Tags": []
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "iam",
+    "get_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyArn": "arn:aws-us-gov:iam::111122223333:policy/arn:aws:iam::aws:policy/own"
+    }
+   ],
+   [
+    "iam",
+    "get_policy_version",
+    "aws-us-gov-global",
+    {
+     "PolicyArn": "arn:aws-us-gov:iam::111122223333:policy/arn:aws:iam::aws:policy/own",
+     "VersionId": "v3"
+    }
+   ],
+   [
+    "iam",
+    "get_role",
+    "aws-us-gov-global",
+    {
+     "RoleName": "app"
+    }
+   ],
+   [
+    "iam",
+    "list_attached_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "app"
+    }
+   ],
+   [
+    "iam",
+    "list_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "app"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "not_set": {
+  "exit": 1,
+  "files": {},
+  "failure": {
+   "code": "bad_config",
+   "error": "IAM_ROLE is not set; name the role in the manifest target (role name or role ARN)"
+  },
+  "requests": [],
+  "unexpected": []
+ },
+ "names_no_role": {
+  "exit": 1,
+  "files": {},
+  "failure": {
+   "code": "bad_config",
+   "error": "IAM_ROLE=arn:aws:iam::1:role/ names no role; give a role name or a role ARN ending in one"
+  },
+  "requests": [],
+  "unexpected": []
+ },
+ "role_missing": {
+  "exit": 1,
+  "files": {
+   "aws_iam_role_detail_ambient_app.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "role_requested": "app",
+     "role_name": "app",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "aws iam get-role (app)",
+       "type": "NoSuchEntity",
+       "message": "no IAM role named app in account 111122223333"
+      }
+     ]
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "bad_config",
+   "error": "IAM role app does not exist in account 111122223333"
+  },
+  "requests": [
+   [
+    "iam",
+    "get_role",
+    "aws-us-gov-global",
+    {
+     "RoleName": "app"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "role_denied": {
+  "exit": 1,
+  "files": {
+   "aws_iam_role_detail_ambient_app.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "role_requested": "app",
+     "role_name": "app",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "aws iam get-role (app)",
+       "type": "AwsCliError",
+       "message": "could not read the role app"
+      }
+     ]
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "aws iam get-role failed for app"
+  },
+  "requests": [
+   [
+    "iam",
+    "get_role",
+    "aws-us-gov-global",
+    {
+     "RoleName": "app"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "role_denied_without_identity": {
+  "exit": 1,
+  "files": {
+   "aws_iam_role_detail_ambient_app.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown",
+     "role_requested": "app",
+     "role_name": "app",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "aws iam get-role (app)",
+       "type": "AwsCliError",
+       "message": "could not read the role app"
+      }
+     ]
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "auth_failed",
+   "error": "aws iam get-role failed for app"
+  },
+  "requests": [
+   [
+    "iam",
+    "get_role",
+    "aws-us-gov-global",
+    {
+     "RoleName": "app"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "identity_denied": {
+  "exit": 1,
+  "files": {
+   "aws_iam_role_detail_ambient_app.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown",
+     "role_requested": "app",
+     "role_name": "app",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "results": [
+     {
+      "RoleName": "app",
+      "RoleId": "AROA1",
+      "Arn": "arn:aws-us-gov:iam::111122223333:role/svc/app",
+      "Path": "/svc/",
+      "Description": null,
+      "CreateDate": "2026-01-01T00:00:00+00:00",
+      "LastActivity": {
+       "LastUsedDate": null,
+       "Region": null,
+       "DaysSinceLastUsed": null
+      },
+      "MaxSessionDuration": null,
+      "TrustPolicy": {
+       "Version": "2012-10-17",
+       "Statement": [
+        {
+         "Effect": "Allow",
+         "Action": "sts:AssumeRole",
+         "Resource": "*"
+        }
+       ]
+      },
+      "PermissionsBoundary": null,
+      "AttachedPolicies": [],
+      "InlinePolicies": [],
+      "Tags": []
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws sts get-caller-identity failed"
+  },
+  "requests": [
+   [
+    "iam",
+    "get_role",
+    "aws-us-gov-global",
+    {
+     "RoleName": "app"
+    }
+   ],
+   [
+    "iam",
+    "list_attached_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "app"
+    }
+   ],
+   [
+    "iam",
+    "list_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "app"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "lists_denied": {
+  "exit": 1,
+  "files": {
+   "aws_iam_role_detail_ambient_app.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "role_requested": "app",
+     "role_name": "app",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "aws iam list-attached-role-policies (app)",
+       "type": "AwsCliError",
+       "message": "could not list the managed policies attached to app"
+      },
+      {
+       "operation": "aws iam list-role-policies (app)",
+       "type": "AwsCliError",
+       "message": "could not list the inline policies on app"
+      }
+     ]
+    },
+    "results": [
+     {
+      "RoleName": "app",
+      "RoleId": "AROA1",
+      "Arn": "arn:aws-us-gov:iam::111122223333:role/svc/app",
+      "Path": "/svc/",
+      "Description": null,
+      "CreateDate": "2026-01-01T00:00:00+00:00",
+      "LastActivity": {
+       "LastUsedDate": null,
+       "Region": null,
+       "DaysSinceLastUsed": null
+      },
+      "MaxSessionDuration": null,
+      "TrustPolicy": {
+       "Version": "2012-10-17",
+       "Statement": [
+        {
+         "Effect": "Allow",
+         "Action": "sts:AssumeRole",
+         "Resource": "*"
+        }
+       ]
+      },
+      "PermissionsBoundary": null,
+      "AttachedPolicies": null,
+      "InlinePolicies": null,
+      "Tags": []
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "2 AWS API failure(s); first: aws iam list-attached-role-policies (app) failed; aws iam list-role-policies (app) failed"
+  },
+  "requests": [
+   [
+    "iam",
+    "get_role",
+    "aws-us-gov-global",
+    {
+     "RoleName": "app"
+    }
+   ],
+   [
+    "iam",
+    "list_attached_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "app"
+    }
+   ],
+   [
+    "iam",
+    "list_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "app"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "second_pages_fail": {
+  "exit": 1,
+  "files": {
+   "aws_iam_role_detail_ambient_app.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "role_requested": "app",
+     "role_name": "app",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "aws iam list-attached-role-policies (app)",
+       "type": "AwsCliError",
+       "message": "could not list the managed policies attached to app"
+      },
+      {
+       "operation": "aws iam list-role-policies (app)",
+       "type": "AwsCliError",
+       "message": "could not list the inline policies on app"
+      }
+     ]
+    },
+    "results": [
+     {
+      "RoleName": "app",
+      "RoleId": "AROA1",
+      "Arn": "arn:aws-us-gov:iam::111122223333:role/svc/app",
+      "Path": "/svc/",
+      "Description": null,
+      "CreateDate": "2026-01-01T00:00:00+00:00",
+      "LastActivity": {
+       "LastUsedDate": null,
+       "Region": null,
+       "DaysSinceLastUsed": null
+      },
+      "MaxSessionDuration": null,
+      "TrustPolicy": {
+       "Version": "2012-10-17",
+       "Statement": [
+        {
+         "Effect": "Allow",
+         "Action": "sts:AssumeRole",
+         "Resource": "*"
+        }
+       ]
+      },
+      "PermissionsBoundary": null,
+      "AttachedPolicies": null,
+      "InlinePolicies": null,
+      "Tags": []
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "2 AWS API failure(s); first: aws iam list-attached-role-policies (app) failed; aws iam list-role-policies (app) failed"
+  },
+  "requests": [
+   [
+    "iam",
+    "get_role",
+    "aws-us-gov-global",
+    {
+     "RoleName": "app"
+    }
+   ],
+   [
+    "iam",
+    "list_attached_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "app"
+    }
+   ],
+   [
+    "iam",
+    "list_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "app"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "policies_denied": {
+  "exit": 1,
+  "files": {
+   "aws_iam_role_detail_ambient_app.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "role_requested": "app",
+     "role_name": "app",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "aws iam get-policy (arn:aws-us-gov:iam::aws:policy/SecurityAudit)",
+       "type": "AwsCliError",
+       "message": "could not read the policy attached as arn:aws-us-gov:iam::aws:policy/SecurityAudit"
+      },
+      {
+       "operation": "aws iam get-policy-version (arn:aws-us-gov:iam::111122223333:policy/arn:aws:iam::aws:policy/own)",
+       "type": "AwsCliError",
+       "message": "could not read version v3 of arn:aws-us-gov:iam::111122223333:policy/arn:aws:iam::aws:policy/own"
+      },
+      {
+       "operation": "aws iam get-role-policy (one)",
+       "type": "AwsCliError",
+       "message": "could not read the inline policy one on app"
+      },
+      {
+       "operation": "aws iam get-policy (arn:aws-us-gov:iam::111122223333:policy/edge)",
+       "type": "AwsCliError",
+       "message": "could not read the policy attached as arn:aws-us-gov:iam::111122223333:policy/edge"
+      }
+     ]
+    },
+    "results": [
+     {
+      "RoleName": "app",
+      "RoleId": "AROA1",
+      "Arn": "arn:aws-us-gov:iam::111122223333:role/svc/app",
+      "Path": "/svc/",
+      "Description": "App é",
+      "CreateDate": "2026-01-01T00:00:00+00:00",
+      "LastActivity": {
+       "LastUsedDate": "2026-11-20T12:00:01+00:00",
+       "Region": "us-gov-west-1",
+       "DaysSinceLastUsed": 10
+      },
+      "MaxSessionDuration": 3600,
+      "TrustPolicy": {
+       "Version": "2012-10-17",
+       "Statement": [
+        {
+         "Effect": "Allow",
+         "Action": "sts:AssumeRole",
+         "Resource": "*"
+        }
+       ]
+      },
+      "PermissionsBoundary": {
+       "PolicyArn": "arn:aws-us-gov:iam::111122223333:policy/edge",
+       "PolicyDocument": null,
+       "Resolved": false
+      },
+      "AttachedPolicies": [
+       {
+        "PolicyArn": "arn:aws-us-gov:iam::aws:policy/SecurityAudit",
+        "PolicyDocument": null,
+        "Resolved": false
+       },
+       {
+        "PolicyName": "own",
+        "PolicyArn": "arn:aws-us-gov:iam::111122223333:policy/arn:aws:iam::aws:policy/own",
+        "PolicyId": "ANPA1",
+        "DefaultVersionId": "v3",
+        "AttachmentCount": 0,
+        "AwsManaged": false,
+        "CreateDate": "2026-01-01T00:00:00+00:00",
+        "UpdateDate": "2026-02-01T00:00:00+00:00",
+        "Description": null,
+        "PolicyDocument": null,
+        "Resolved": false
+       }
+      ],
+      "InlinePolicies": [
+       {
+        "PolicyName": "one",
+        "PolicyDocument": null,
+        "Resolved": false
+       },
+       {
+        "PolicyName": "two words",
+        "PolicyDocument": {
+         "Version": "2012-10-17",
+         "Statement": [
+          {
+           "Effect": "Allow",
+           "Action": "s3:two words",
+           "Resource": "*"
+          }
+         ]
+        },
+        "Resolved": true
+       }
+      ],
+      "Tags": [
+       {
+        "Key": "env",
+        "Value": "prod"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "4 AWS API failure(s); first: aws iam get-policy (arn:aws-us-gov:iam::aws:policy/SecurityAudit) failed; aws iam get-policy-version (arn:aws-us-gov:iam::111122223333:policy/arn:aws:iam::aws:policy/own) failed; aws iam get-role-policy (one) failed(+1 more)"
+  },
+  "requests": [
+   [
+    "iam",
+    "get_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyArn": "arn:aws-us-gov:iam::111122223333:policy/arn:aws:iam::aws:policy/own"
+    }
+   ],
+   [
+    "iam",
+    "get_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyArn": "arn:aws-us-gov:iam::111122223333:policy/edge"
+    }
+   ],
+   [
+    "iam",
+    "get_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyArn": "arn:aws-us-gov:iam::aws:policy/SecurityAudit"
+    }
+   ],
+   [
+    "iam",
+    "get_policy_version",
+    "aws-us-gov-global",
+    {
+     "PolicyArn": "arn:aws-us-gov:iam::111122223333:policy/arn:aws:iam::aws:policy/own",
+     "VersionId": "v3"
+    }
+   ],
+   [
+    "iam",
+    "get_role",
+    "aws-us-gov-global",
+    {
+     "RoleName": "app"
+    }
+   ],
+   [
+    "iam",
+    "get_role_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyName": "one",
+     "RoleName": "app"
+    }
+   ],
+   [
+    "iam",
+    "get_role_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyName": "two words",
+     "RoleName": "app"
+    }
+   ],
+   [
+    "iam",
+    "list_attached_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "app"
+    }
+   ],
+   [
+    "iam",
+    "list_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "app"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "boundary_version_denied": {
+  "exit": 1,
+  "files": {
+   "aws_iam_role_detail_ambient_app.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "role_requested": "app",
+     "role_name": "app",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "aws iam get-policy-version (arn:aws-us-gov:iam::111122223333:policy/edge)",
+       "type": "AwsCliError",
+       "message": "could not read version v3 of arn:aws-us-gov:iam::111122223333:policy/edge"
+      }
+     ]
+    },
+    "results": [
+     {
+      "RoleName": "app",
+      "RoleId": "AROA1",
+      "Arn": "arn:aws-us-gov:iam::111122223333:role/svc/app",
+      "Path": "/svc/",
+      "Description": null,
+      "CreateDate": "2026-01-01T00:00:00+00:00",
+      "LastActivity": {
+       "LastUsedDate": null,
+       "Region": null,
+       "DaysSinceLastUsed": null
+      },
+      "MaxSessionDuration": null,
+      "TrustPolicy": {
+       "Version": "2012-10-17",
+       "Statement": [
+        {
+         "Effect": "Allow",
+         "Action": "sts:AssumeRole",
+         "Resource": "*"
+        }
+       ]
+      },
+      "PermissionsBoundary": {
+       "PolicyName": "dge",
+       "PolicyArn": "arn:aws-us-gov:iam::111122223333:policy/edge",
+       "PolicyId": "ANPA1",
+       "DefaultVersionId": "v3",
+       "AttachmentCount": 0,
+       "AwsManaged": false,
+       "CreateDate": "2026-01-01T00:00:00+00:00",
+       "UpdateDate": "2026-02-01T00:00:00+00:00",
+       "Description": null,
+       "PolicyDocument": null,
+       "Resolved": false
+      },
+      "AttachedPolicies": [],
+      "InlinePolicies": [],
+      "Tags": []
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws iam get-policy-version (arn:aws-us-gov:iam::111122223333:policy/edge) failed"
+  },
+  "requests": [
+   [
+    "iam",
+    "get_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyArn": "arn:aws-us-gov:iam::111122223333:policy/edge"
+    }
+   ],
+   [
+    "iam",
+    "get_policy_version",
+    "aws-us-gov-global",
+    {
+     "PolicyArn": "arn:aws-us-gov:iam::111122223333:policy/edge",
+     "VersionId": "v3"
+    }
+   ],
+   [
+    "iam",
+    "get_role",
+    "aws-us-gov-global",
+    {
+     "RoleName": "app"
+    }
+   ],
+   [
+    "iam",
+    "list_attached_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "app"
+    }
+   ],
+   [
+    "iam",
+    "list_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "app"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_region": {
+  "exit": 0,
+  "files": {
+   "aws_iam_role_detail_ambient_app.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-east-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "role_requested": "app",
+     "role_name": "app",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "results": [
+     {
+      "RoleName": "app",
+      "RoleId": "AROA1",
+      "Arn": "arn:aws-us-gov:iam::111122223333:role/svc/app",
+      "Path": "/svc/",
+      "Description": null,
+      "CreateDate": "2026-01-01T00:00:00+00:00",
+      "LastActivity": {
+       "LastUsedDate": null,
+       "Region": null,
+       "DaysSinceLastUsed": null
+      },
+      "MaxSessionDuration": null,
+      "TrustPolicy": {
+       "Version": "2012-10-17",
+       "Statement": [
+        {
+         "Effect": "Allow",
+         "Action": "sts:AssumeRole",
+         "Resource": "*"
+        }
+       ]
+      },
+      "PermissionsBoundary": null,
+      "AttachedPolicies": [],
+      "InlinePolicies": [],
+      "Tags": []
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "iam",
+    "get_role",
+    "aws-global",
+    {
+     "RoleName": "app"
+    }
+   ],
+   [
+    "iam",
+    "list_attached_role_policies",
+    "aws-global",
+    {
+     "RoleName": "app"
+    }
+   ],
+   [
+    "iam",
+    "list_role_policies",
+    "aws-global",
+    {
+     "RoleName": "app"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-east-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

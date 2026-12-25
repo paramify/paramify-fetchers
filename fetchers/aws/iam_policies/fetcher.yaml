@@ -1,13 +1,13 @@
 name: aws_iam_policies
-version: 0.3.0
+version: 0.3.1
 description: Lists local (customer-managed) IAM policies and per-policy detail (default version document, attached users/groups/roles, and the users/roles that use it as their permissions boundary).
 category: aws
 
 supports_targets: true
 
 runtime:
-  type: bash
-  entry: fetcher.sh
+  type: python
+  entry: fetcher.py
 
 output:
   type: json
@@ -34,4 +34,4 @@ ksis:
 evidence_set:
   reference_id: EVD-IAM-POLICIES
   name: IAM Policies
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/iam_policies/fetcher.sh. Commands executed: aws iam list-policies --scope Local, aws iam get-account-authorization-details --filter LocalManagedPolicy User Group Role'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/iam_policies/fetcher.py. Commands executed: aws iam list-policies --scope Local, aws iam get-account-authorization-details --filter LocalManagedPolicy User Group Role'

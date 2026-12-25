@@ -1,13 +1,13 @@
 name: aws_iam_users_groups
-version: 0.3.1
+version: 0.3.2
 description: Lists IAM users with their groups, access keys, MFA devices, login profile, direct policies and permissions boundary, and IAM groups with their attached and inline policies.
 category: aws
 
 supports_targets: true
 
 runtime:
-  type: bash
-  entry: fetcher.sh
+  type: python
+  entry: fetcher.py
 
 output:
   type: json
@@ -36,7 +36,7 @@ evidence_set:
   reference_id: EVD-IAM-USERS-GROUPS
   name: IAM Users and Groups
   instructions: |
-    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/iam_users_groups/fetcher.sh
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/iam_users_groups/fetcher.py
 
     Access: iam:ListUsers, iam:ListGroups, iam:GetAccountAuthorizationDetails, iam:ListAccessKeys, iam:ListMFADevices and iam:GetLoginProfile, all in the ReadOnlyAccess and SecurityAudit managed policies. Optional: sts:GetCallerIdentity; without it, the account ID and the caller ARN read as unknown.
 

@@ -1,0 +1,1326 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_iam_users_groups_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "users": [],
+     "groups": []
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "iam",
+    "list_groups",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_users",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_iam_users_groups_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "users": [
+      {
+       "UserName": "ann",
+       "CreateDate": "2026-01-01T00:00:00+00:00",
+       "PasswordLastUsed": "2026-11-01T00:00:00+00:00",
+       "Groups": [],
+       "AccessKeys": [
+        [
+         "AKIA1",
+         "Active",
+         "2026-01-01T00:00:00+00:00"
+        ],
+        [
+         "AKIA2",
+         "Inactive",
+         "2026-01-01T00:00:00+00:00"
+        ],
+        [
+         "AKIA3",
+         null,
+         null
+        ]
+       ],
+       "MFADevices": [
+        [
+         "arn:aws:iam::111122223333:mfa/ann",
+         "2026-01-01T00:00:00+00:00"
+        ],
+        [
+         "GAHT1",
+         null
+        ]
+       ],
+       "HasLoginProfile": true,
+       "AttachedPolicies": [
+        [
+         "ReadOnlyAccess",
+         "arn:aws:iam::aws:policy/ReadOnlyAccess"
+        ],
+        [
+         "AdministratorAccess",
+         "arn:aws:iam::aws:policy/AdministratorAccess"
+        ]
+       ],
+       "InlinePolicies": [
+        {
+         "PolicyName": "one",
+         "PolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+           {
+            "Effect": "Allow",
+            "Action": "s3:*",
+            "Resource": "*"
+           }
+          ]
+         }
+        },
+        {
+         "PolicyName": "two",
+         "PolicyDocument": null
+        }
+       ],
+       "HasPermissionsBoundary": true,
+       "PermissionsBoundary": {
+        "PolicyArn": "arn:aws:iam::111122223333:policy/edge"
+       }
+      },
+      {
+       "UserName": "bob",
+       "CreateDate": "2026-01-01T00:00:00+00:00",
+       "PasswordLastUsed": null,
+       "Groups": [
+        "ops",
+        "dev"
+       ],
+       "AccessKeys": [],
+       "MFADevices": [],
+       "HasLoginProfile": false,
+       "AttachedPolicies": [],
+       "InlinePolicies": [],
+       "HasPermissionsBoundary": false,
+       "PermissionsBoundary": null
+      },
+      {
+       "UserName": "cat",
+       "CreateDate": "2026-01-01T00:00:00+00:00",
+       "PasswordLastUsed": null,
+       "Groups": [],
+       "AccessKeys": [],
+       "MFADevices": [],
+       "HasLoginProfile": false,
+       "AttachedPolicies": [],
+       "InlinePolicies": [],
+       "HasPermissionsBoundary": false,
+       "PermissionsBoundary": null
+      },
+      {
+       "UserName": "new",
+       "CreateDate": "2026-01-01T00:00:00+00:00",
+       "PasswordLastUsed": null,
+       "Groups": [],
+       "AccessKeys": [],
+       "MFADevices": [],
+       "HasLoginProfile": false,
+       "AttachedPolicies": null,
+       "InlinePolicies": null,
+       "HasPermissionsBoundary": null,
+       "PermissionsBoundary": null
+      }
+     ],
+     "groups": [
+      {
+       "GroupName": "ops",
+       "CreateDate": "2026-01-01T00:00:00+00:00",
+       "Policies": [
+        [
+         "AdministratorAccess",
+         "arn:aws:iam::aws:policy/AdministratorAccess"
+        ],
+        [
+         "ReadOnlyAccess",
+         "arn:aws:iam::aws:policy/ReadOnlyAccess"
+        ]
+       ],
+       "InlinePolicies": [
+        {
+         "PolicyName": "one",
+         "PolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+           {
+            "Effect": "Allow",
+            "Action": "s3:*",
+            "Resource": "*"
+           }
+          ]
+         }
+        },
+        {
+         "PolicyName": "two",
+         "PolicyDocument": null
+        }
+       ]
+      },
+      {
+       "GroupName": "dev",
+       "CreateDate": "2026-01-01T00:00:00+00:00",
+       "Policies": [],
+       "InlinePolicies": []
+      },
+      {
+       "GroupName": "new",
+       "CreateDate": "2026-01-01T00:00:00+00:00",
+       "Policies": [],
+       "InlinePolicies": null
+      }
+     ]
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "iam",
+    "get_account_authorization_details",
+    "aws-us-gov-global",
+    {
+     "Filter": [
+      "User",
+      "Group"
+     ]
+    }
+   ],
+   [
+    "iam",
+    "get_login_profile",
+    "aws-us-gov-global",
+    {
+     "UserName": "ann"
+    }
+   ],
+   [
+    "iam",
+    "get_login_profile",
+    "aws-us-gov-global",
+    {
+     "UserName": "bob"
+    }
+   ],
+   [
+    "iam",
+    "get_login_profile",
+    "aws-us-gov-global",
+    {
+     "UserName": "cat"
+    }
+   ],
+   [
+    "iam",
+    "get_login_profile",
+    "aws-us-gov-global",
+    {
+     "UserName": "new"
+    }
+   ],
+   [
+    "iam",
+    "list_access_keys",
+    "aws-us-gov-global",
+    {
+     "UserName": "ann"
+    }
+   ],
+   [
+    "iam",
+    "list_access_keys",
+    "aws-us-gov-global",
+    {
+     "UserName": "bob"
+    }
+   ],
+   [
+    "iam",
+    "list_access_keys",
+    "aws-us-gov-global",
+    {
+     "UserName": "cat"
+    }
+   ],
+   [
+    "iam",
+    "list_access_keys",
+    "aws-us-gov-global",
+    {
+     "UserName": "new"
+    }
+   ],
+   [
+    "iam",
+    "list_groups",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_mfa_devices",
+    "aws-us-gov-global",
+    {
+     "UserName": "ann"
+    }
+   ],
+   [
+    "iam",
+    "list_mfa_devices",
+    "aws-us-gov-global",
+    {
+     "UserName": "bob"
+    }
+   ],
+   [
+    "iam",
+    "list_mfa_devices",
+    "aws-us-gov-global",
+    {
+     "UserName": "cat"
+    }
+   ],
+   [
+    "iam",
+    "list_mfa_devices",
+    "aws-us-gov-global",
+    {
+     "UserName": "new"
+    }
+   ],
+   [
+    "iam",
+    "list_users",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "boundary_without_arn": {
+  "exit": 0,
+  "files": {
+   "aws_iam_users_groups_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "users": [
+      {
+       "UserName": "ann",
+       "CreateDate": "2026-01-01T00:00:00+00:00",
+       "PasswordLastUsed": null,
+       "Groups": [],
+       "AccessKeys": [],
+       "MFADevices": [],
+       "HasLoginProfile": false,
+       "AttachedPolicies": [],
+       "InlinePolicies": [],
+       "HasPermissionsBoundary": true,
+       "PermissionsBoundary": {
+        "PolicyArn": null
+       }
+      }
+     ],
+     "groups": []
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "iam",
+    "get_account_authorization_details",
+    "aws-us-gov-global",
+    {
+     "Filter": [
+      "User",
+      "Group"
+     ]
+    }
+   ],
+   [
+    "iam",
+    "get_login_profile",
+    "aws-us-gov-global",
+    {
+     "UserName": "ann"
+    }
+   ],
+   [
+    "iam",
+    "list_access_keys",
+    "aws-us-gov-global",
+    {
+     "UserName": "ann"
+    }
+   ],
+   [
+    "iam",
+    "list_groups",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_mfa_devices",
+    "aws-us-gov-global",
+    {
+     "UserName": "ann"
+    }
+   ],
+   [
+    "iam",
+    "list_users",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "groups_only": {
+  "exit": 0,
+  "files": {
+   "aws_iam_users_groups_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "users": [],
+     "groups": [
+      {
+       "GroupName": "ops",
+       "CreateDate": "2026-01-01T00:00:00+00:00",
+       "Policies": [
+        [
+         "AdministratorAccess",
+         "arn:aws:iam::aws:policy/AdministratorAccess"
+        ],
+        [
+         "ReadOnlyAccess",
+         "arn:aws:iam::aws:policy/ReadOnlyAccess"
+        ]
+       ],
+       "InlinePolicies": [
+        {
+         "PolicyName": "one",
+         "PolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+           {
+            "Effect": "Allow",
+            "Action": "s3:*",
+            "Resource": "*"
+           }
+          ]
+         }
+        },
+        {
+         "PolicyName": "two",
+         "PolicyDocument": null
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "iam",
+    "get_account_authorization_details",
+    "aws-us-gov-global",
+    {
+     "Filter": [
+      "User",
+      "Group"
+     ]
+    }
+   ],
+   [
+    "iam",
+    "list_groups",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_users",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "users_denied": {
+  "exit": 1,
+  "files": {
+   "aws_iam_users_groups_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "users": [],
+     "groups": [
+      {
+       "GroupName": "ops",
+       "CreateDate": "2026-01-01T00:00:00+00:00",
+       "Policies": [
+        [
+         "AdministratorAccess",
+         "arn:aws:iam::aws:policy/AdministratorAccess"
+        ],
+        [
+         "ReadOnlyAccess",
+         "arn:aws:iam::aws:policy/ReadOnlyAccess"
+        ]
+       ],
+       "InlinePolicies": [
+        {
+         "PolicyName": "one",
+         "PolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+           {
+            "Effect": "Allow",
+            "Action": "s3:*",
+            "Resource": "*"
+           }
+          ]
+         }
+        },
+        {
+         "PolicyName": "two",
+         "PolicyDocument": null
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws iam list-users failed"
+  },
+  "requests": [
+   [
+    "iam",
+    "get_account_authorization_details",
+    "aws-us-gov-global",
+    {
+     "Filter": [
+      "User",
+      "Group"
+     ]
+    }
+   ],
+   [
+    "iam",
+    "list_groups",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_users",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "groups_denied": {
+  "exit": 1,
+  "files": {
+   "aws_iam_users_groups_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "users": [
+      {
+       "UserName": "ann",
+       "CreateDate": "2026-01-01T00:00:00+00:00",
+       "PasswordLastUsed": null,
+       "Groups": [],
+       "AccessKeys": [],
+       "MFADevices": [],
+       "HasLoginProfile": false,
+       "AttachedPolicies": [
+        [
+         "ReadOnlyAccess",
+         "arn:aws:iam::aws:policy/ReadOnlyAccess"
+        ],
+        [
+         "AdministratorAccess",
+         "arn:aws:iam::aws:policy/AdministratorAccess"
+        ]
+       ],
+       "InlinePolicies": [
+        {
+         "PolicyName": "one",
+         "PolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+           {
+            "Effect": "Allow",
+            "Action": "s3:*",
+            "Resource": "*"
+           }
+          ]
+         }
+        },
+        {
+         "PolicyName": "two",
+         "PolicyDocument": null
+        }
+       ],
+       "HasPermissionsBoundary": true,
+       "PermissionsBoundary": {
+        "PolicyArn": "arn:aws:iam::111122223333:policy/edge"
+       }
+      }
+     ],
+     "groups": []
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws iam list-groups failed"
+  },
+  "requests": [
+   [
+    "iam",
+    "get_account_authorization_details",
+    "aws-us-gov-global",
+    {
+     "Filter": [
+      "User",
+      "Group"
+     ]
+    }
+   ],
+   [
+    "iam",
+    "get_login_profile",
+    "aws-us-gov-global",
+    {
+     "UserName": "ann"
+    }
+   ],
+   [
+    "iam",
+    "list_access_keys",
+    "aws-us-gov-global",
+    {
+     "UserName": "ann"
+    }
+   ],
+   [
+    "iam",
+    "list_groups",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_mfa_devices",
+    "aws-us-gov-global",
+    {
+     "UserName": "ann"
+    }
+   ],
+   [
+    "iam",
+    "list_users",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "lists_denied": {
+  "exit": 1,
+  "files": {
+   "aws_iam_users_groups_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "users": [],
+     "groups": []
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "2 AWS API failure(s); first: aws iam list-users failed; aws iam list-groups failed"
+  },
+  "requests": [
+   [
+    "iam",
+    "list_groups",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_users",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "details_denied": {
+  "exit": 1,
+  "files": {
+   "aws_iam_users_groups_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "users": [
+      {
+       "UserName": "ann",
+       "CreateDate": "2026-01-01T00:00:00+00:00",
+       "PasswordLastUsed": null,
+       "Groups": [],
+       "AccessKeys": [],
+       "MFADevices": [],
+       "HasLoginProfile": true,
+       "AttachedPolicies": null,
+       "InlinePolicies": null,
+       "HasPermissionsBoundary": null,
+       "PermissionsBoundary": null
+      }
+     ],
+     "groups": [
+      {
+       "GroupName": "ops",
+       "CreateDate": "2026-01-01T00:00:00+00:00",
+       "Policies": [],
+       "InlinePolicies": null
+      }
+     ]
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws iam get-account-authorization-details (users, groups) failed"
+  },
+  "requests": [
+   [
+    "iam",
+    "get_account_authorization_details",
+    "aws-us-gov-global",
+    {
+     "Filter": [
+      "User",
+      "Group"
+     ]
+    }
+   ],
+   [
+    "iam",
+    "get_login_profile",
+    "aws-us-gov-global",
+    {
+     "UserName": "ann"
+    }
+   ],
+   [
+    "iam",
+    "list_access_keys",
+    "aws-us-gov-global",
+    {
+     "UserName": "ann"
+    }
+   ],
+   [
+    "iam",
+    "list_groups",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_mfa_devices",
+    "aws-us-gov-global",
+    {
+     "UserName": "ann"
+    }
+   ],
+   [
+    "iam",
+    "list_users",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "details_second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_iam_users_groups_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "users": [
+      {
+       "UserName": "bob",
+       "CreateDate": "2026-01-01T00:00:00+00:00",
+       "PasswordLastUsed": null,
+       "Groups": [],
+       "AccessKeys": [],
+       "MFADevices": [],
+       "HasLoginProfile": false,
+       "AttachedPolicies": null,
+       "InlinePolicies": null,
+       "HasPermissionsBoundary": null,
+       "PermissionsBoundary": null
+      }
+     ],
+     "groups": []
+    }
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws iam get-account-authorization-details (users, groups) failed"
+  },
+  "requests": [
+   [
+    "iam",
+    "get_account_authorization_details",
+    "aws-us-gov-global",
+    {
+     "Filter": [
+      "User",
+      "Group"
+     ]
+    }
+   ],
+   [
+    "iam",
+    "get_login_profile",
+    "aws-us-gov-global",
+    {
+     "UserName": "bob"
+    }
+   ],
+   [
+    "iam",
+    "list_access_keys",
+    "aws-us-gov-global",
+    {
+     "UserName": "bob"
+    }
+   ],
+   [
+    "iam",
+    "list_groups",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_mfa_devices",
+    "aws-us-gov-global",
+    {
+     "UserName": "bob"
+    }
+   ],
+   [
+    "iam",
+    "list_users",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "one_user_denied": {
+  "exit": 1,
+  "files": {
+   "aws_iam_users_groups_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "users": [
+      {
+       "UserName": "ann",
+       "CreateDate": "2026-01-01T00:00:00+00:00",
+       "PasswordLastUsed": null,
+       "Groups": [],
+       "AccessKeys": [],
+       "MFADevices": [],
+       "HasLoginProfile": true,
+       "AttachedPolicies": [
+        [
+         "ReadOnlyAccess",
+         "arn:aws:iam::aws:policy/ReadOnlyAccess"
+        ],
+        [
+         "AdministratorAccess",
+         "arn:aws:iam::aws:policy/AdministratorAccess"
+        ]
+       ],
+       "InlinePolicies": [
+        {
+         "PolicyName": "one",
+         "PolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+           {
+            "Effect": "Allow",
+            "Action": "s3:*",
+            "Resource": "*"
+           }
+          ]
+         }
+        },
+        {
+         "PolicyName": "two",
+         "PolicyDocument": null
+        }
+       ],
+       "HasPermissionsBoundary": true,
+       "PermissionsBoundary": {
+        "PolicyArn": "arn:aws:iam::111122223333:policy/edge"
+       }
+      },
+      {
+       "UserName": "bob",
+       "CreateDate": "2026-01-01T00:00:00+00:00",
+       "PasswordLastUsed": null,
+       "Groups": [
+        "ops",
+        "dev"
+       ],
+       "AccessKeys": [],
+       "MFADevices": [],
+       "HasLoginProfile": false,
+       "AttachedPolicies": [],
+       "InlinePolicies": [],
+       "HasPermissionsBoundary": false,
+       "PermissionsBoundary": null
+      },
+      {
+       "UserName": "cat",
+       "CreateDate": "2026-01-01T00:00:00+00:00",
+       "PasswordLastUsed": null,
+       "Groups": [],
+       "AccessKeys": [
+        [
+         "AKIA1",
+         "Active",
+         "2026-01-01T00:00:00+00:00"
+        ]
+       ],
+       "MFADevices": [],
+       "HasLoginProfile": false,
+       "AttachedPolicies": [],
+       "InlinePolicies": [],
+       "HasPermissionsBoundary": false,
+       "PermissionsBoundary": null
+      }
+     ],
+     "groups": []
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "3 AWS API failure(s); first: aws iam list-access-keys (bob) failed; aws iam list-mfa-devices (bob) failed; aws iam list-mfa-devices (cat) failed"
+  },
+  "requests": [
+   [
+    "iam",
+    "get_account_authorization_details",
+    "aws-us-gov-global",
+    {
+     "Filter": [
+      "User",
+      "Group"
+     ]
+    }
+   ],
+   [
+    "iam",
+    "get_login_profile",
+    "aws-us-gov-global",
+    {
+     "UserName": "ann"
+    }
+   ],
+   [
+    "iam",
+    "get_login_profile",
+    "aws-us-gov-global",
+    {
+     "UserName": "bob"
+    }
+   ],
+   [
+    "iam",
+    "get_login_profile",
+    "aws-us-gov-global",
+    {
+     "UserName": "cat"
+    }
+   ],
+   [
+    "iam",
+    "list_access_keys",
+    "aws-us-gov-global",
+    {
+     "UserName": "ann"
+    }
+   ],
+   [
+    "iam",
+    "list_access_keys",
+    "aws-us-gov-global",
+    {
+     "UserName": "bob"
+    }
+   ],
+   [
+    "iam",
+    "list_access_keys",
+    "aws-us-gov-global",
+    {
+     "UserName": "cat"
+    }
+   ],
+   [
+    "iam",
+    "list_groups",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_mfa_devices",
+    "aws-us-gov-global",
+    {
+     "UserName": "ann"
+    }
+   ],
+   [
+    "iam",
+    "list_mfa_devices",
+    "aws-us-gov-global",
+    {
+     "UserName": "bob"
+    }
+   ],
+   [
+    "iam",
+    "list_mfa_devices",
+    "aws-us-gov-global",
+    {
+     "UserName": "cat"
+    }
+   ],
+   [
+    "iam",
+    "list_users",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "login_profile_denied": {
+  "exit": 0,
+  "files": {
+   "aws_iam_users_groups_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "users": [
+      {
+       "UserName": "ann",
+       "CreateDate": "2026-01-01T00:00:00+00:00",
+       "PasswordLastUsed": null,
+       "Groups": [],
+       "AccessKeys": [],
+       "MFADevices": [],
+       "HasLoginProfile": false,
+       "AttachedPolicies": [
+        [
+         "ReadOnlyAccess",
+         "arn:aws:iam::aws:policy/ReadOnlyAccess"
+        ],
+        [
+         "AdministratorAccess",
+         "arn:aws:iam::aws:policy/AdministratorAccess"
+        ]
+       ],
+       "InlinePolicies": [
+        {
+         "PolicyName": "one",
+         "PolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+           {
+            "Effect": "Allow",
+            "Action": "s3:*",
+            "Resource": "*"
+           }
+          ]
+         }
+        },
+        {
+         "PolicyName": "two",
+         "PolicyDocument": null
+        }
+       ],
+       "HasPermissionsBoundary": true,
+       "PermissionsBoundary": {
+        "PolicyArn": "arn:aws:iam::111122223333:policy/edge"
+       }
+      }
+     ],
+     "groups": []
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "iam",
+    "get_account_authorization_details",
+    "aws-us-gov-global",
+    {
+     "Filter": [
+      "User",
+      "Group"
+     ]
+    }
+   ],
+   [
+    "iam",
+    "get_login_profile",
+    "aws-us-gov-global",
+    {
+     "UserName": "ann"
+    }
+   ],
+   [
+    "iam",
+    "list_access_keys",
+    "aws-us-gov-global",
+    {
+     "UserName": "ann"
+    }
+   ],
+   [
+    "iam",
+    "list_groups",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_mfa_devices",
+    "aws-us-gov-global",
+    {
+     "UserName": "ann"
+    }
+   ],
+   [
+    "iam",
+    "list_users",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_region": {
+  "exit": 0,
+  "files": {
+   "aws_iam_users_groups_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-east-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "users": [],
+     "groups": []
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "iam",
+    "list_groups",
+    "aws-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_users",
+    "aws-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-east-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

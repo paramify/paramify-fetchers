@@ -1,0 +1,1318 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_access_analyzer_findings_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [],
+    "unused_access": {
+     "analyzer_status": "not_configured",
+     "analyzers": 0,
+     "active_analyzers": 0
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "accessanalyzer",
+    "list_analyzers",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_access_analyzer_findings_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "arn": "arn:aws-us-gov:access-analyzer:us-gov-west-1:111122223333:analyzer/un",
+      "name": "un",
+      "status": "ACTIVE",
+      "type": "ACCOUNT_UNUSED_ACCESS",
+      "findings": [],
+      "access_type": "unused_access",
+      "findings_status": "read",
+      "unused_access_age_days": 90,
+      "unused_access_exclusions": [
+       {
+        "accountIds": [
+         "1"
+        ],
+        "resourceTags": [
+         {
+          "k": "v"
+         }
+        ]
+       }
+      ],
+      "unused_access_finding_counts": {
+       "UnusedIAMRole": 1,
+       "UnusedIAMUserAccessKey": 2,
+       "UnusedIAMUserPassword": 0,
+       "UnusedPermission": 1,
+       "SomethingNew": 1,
+       "unknown": 1
+      },
+      "unused_access_findings": [
+       {
+        "id": "r",
+        "findingType": "UnusedIAMRole",
+        "status": "ACTIVE",
+        "resource": "arn:role/r",
+        "resourceType": "AWS::IAM::Role",
+        "resourceOwnerAccount": "1",
+        "createdAt": "2026-10-01T00:00:00+00:00",
+        "updatedAt": "2026-10-01T00:00:00+00:00",
+        "analyzedAt": "2026-10-01T00:00:00+00:00",
+        "error": null
+       },
+       {
+        "id": "k1",
+        "findingType": "UnusedIAMUserAccessKey",
+        "status": "ACTIVE",
+        "resource": "arn:role/k1",
+        "resourceType": "AWS::IAM::Role",
+        "resourceOwnerAccount": "1",
+        "createdAt": "2026-10-01T00:00:00+00:00",
+        "updatedAt": "2026-10-01T00:00:00+00:00",
+        "analyzedAt": "2026-10-01T00:00:00+00:00",
+        "error": null
+       },
+       {
+        "id": "k2",
+        "findingType": "UnusedIAMUserAccessKey",
+        "status": "ACTIVE",
+        "resource": "arn:role/k2",
+        "resourceType": "AWS::IAM::Role",
+        "resourceOwnerAccount": "1",
+        "createdAt": "2026-10-01T00:00:00+00:00",
+        "updatedAt": "2026-10-01T00:00:00+00:00",
+        "analyzedAt": "2026-10-01T00:00:00+00:00",
+        "error": null
+       },
+       {
+        "id": "n",
+        "findingType": "SomethingNew",
+        "status": "ACTIVE",
+        "resource": "arn:role/n",
+        "resourceType": "AWS::IAM::Role",
+        "resourceOwnerAccount": "1",
+        "createdAt": "2026-10-01T00:00:00+00:00",
+        "updatedAt": "2026-10-01T00:00:00+00:00",
+        "analyzedAt": "2026-10-01T00:00:00+00:00",
+        "error": null
+       },
+       {
+        "id": "p",
+        "findingType": "UnusedPermission",
+        "status": "ACTIVE",
+        "resource": "arn:role/p",
+        "resourceType": "AWS::IAM::Role",
+        "resourceOwnerAccount": "1",
+        "createdAt": "2026-10-01T00:00:00+00:00",
+        "updatedAt": "2026-10-01T00:00:00+00:00",
+        "analyzedAt": "2026-10-01T00:00:00+00:00",
+        "error": "ACCESS_DENIED"
+       },
+       {
+        "id": "x",
+        "findingType": null,
+        "status": "ACTIVE",
+        "resource": "arn:role/x",
+        "resourceType": "AWS::IAM::Role",
+        "resourceOwnerAccount": "1",
+        "createdAt": "2026-10-01T00:00:00+00:00",
+        "updatedAt": "2026-10-01T00:00:00+00:00",
+        "analyzedAt": "2026-10-01T00:00:00+00:00",
+        "error": null
+       }
+      ]
+     },
+     {
+      "arn": "arn:aws-us-gov:access-analyzer:us-gov-west-1:111122223333:analyzer/ext",
+      "name": "ext",
+      "status": "ACTIVE",
+      "type": "ACCOUNT",
+      "findings": [
+       {
+        "id": "e1",
+        "status": "ACTIVE",
+        "resource": "arn:aws:s3:::b",
+        "resourceType": "AWS::S3::Bucket",
+        "principal": {
+         "AWS": "*"
+        },
+        "isPublic": true
+       },
+       {
+        "id": "e2",
+        "status": "ACTIVE",
+        "resource": "arn:aws:s3:::b",
+        "resourceType": "AWS::S3::Bucket",
+        "principal": {
+         "AWS": "*"
+        },
+        "isPublic": false
+       },
+       {
+        "id": "e3",
+        "status": "ACTIVE",
+        "resource": null,
+        "resourceType": "AWS::KMS::Key",
+        "principal": null,
+        "isPublic": null
+       }
+      ],
+      "access_type": "external_access",
+      "findings_status": "read"
+     },
+     {
+      "arn": "arn:aws-us-gov:access-analyzer:us-gov-west-1:111122223333:analyzer/org",
+      "name": "org",
+      "status": "ACTIVE",
+      "type": "ORGANIZATION",
+      "findings": [],
+      "access_type": "external_access",
+      "findings_status": "read"
+     },
+     {
+      "arn": "arn:aws-us-gov:access-analyzer:us-gov-west-1:111122223333:analyzer/un-org",
+      "name": "un-org",
+      "status": "ACTIVE",
+      "type": "ORGANIZATION_UNUSED_ACCESS",
+      "findings": [],
+      "access_type": "unused_access",
+      "findings_status": "read",
+      "unused_access_age_days": 0,
+      "unused_access_exclusions": [],
+      "unused_access_finding_counts": {
+       "UnusedIAMRole": 0,
+       "UnusedIAMUserAccessKey": 0,
+       "UnusedIAMUserPassword": 0,
+       "UnusedPermission": 0
+      },
+      "unused_access_findings": []
+     }
+    ],
+    "unused_access": {
+     "analyzer_status": "configured",
+     "analyzers": 2,
+     "active_analyzers": 2
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "accessanalyzer",
+    "get_analyzer",
+    "us-gov-west-1",
+    {
+     "analyzerName": "un"
+    }
+   ],
+   [
+    "accessanalyzer",
+    "get_analyzer",
+    "us-gov-west-1",
+    {
+     "analyzerName": "un-org"
+    }
+   ],
+   [
+    "accessanalyzer",
+    "list_analyzers",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "accessanalyzer",
+    "list_findings",
+    "us-gov-west-1",
+    {
+     "analyzerArn": "arn:aws-us-gov:access-analyzer:us-gov-west-1:111122223333:analyzer/ext",
+     "filter": {
+      "status": {
+       "eq": [
+        "ACTIVE"
+       ]
+      }
+     }
+    }
+   ],
+   [
+    "accessanalyzer",
+    "list_findings",
+    "us-gov-west-1",
+    {
+     "analyzerArn": "arn:aws-us-gov:access-analyzer:us-gov-west-1:111122223333:analyzer/org",
+     "filter": {
+      "status": {
+       "eq": [
+        "ACTIVE"
+       ]
+      }
+     }
+    }
+   ],
+   [
+    "accessanalyzer",
+    "list_findings_v2",
+    "us-gov-west-1",
+    {
+     "analyzerArn": "arn:aws-us-gov:access-analyzer:us-gov-west-1:111122223333:analyzer/un",
+     "filter": {
+      "status": {
+       "eq": [
+        "ACTIVE"
+       ]
+      }
+     }
+    }
+   ],
+   [
+    "accessanalyzer",
+    "list_findings_v2",
+    "us-gov-west-1",
+    {
+     "analyzerArn": "arn:aws-us-gov:access-analyzer:us-gov-west-1:111122223333:analyzer/un-org",
+     "filter": {
+      "status": {
+       "eq": [
+        "ACTIVE"
+       ]
+      }
+     }
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "not_active": {
+  "exit": 0,
+  "files": {
+   "aws_access_analyzer_findings_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "arn": "arn:aws-us-gov:access-analyzer:us-gov-west-1:111122223333:analyzer/un",
+      "name": "un",
+      "status": "DISABLED",
+      "type": "ACCOUNT_UNUSED_ACCESS",
+      "findings": [],
+      "access_type": "unused_access",
+      "findings_status": "analyzer_not_active",
+      "unused_access_age_days": 90,
+      "unused_access_exclusions": [
+       {
+        "accountIds": [
+         "1"
+        ],
+        "resourceTags": [
+         {
+          "k": "v"
+         }
+        ]
+       }
+      ],
+      "unused_access_finding_counts": null,
+      "unused_access_findings": null
+     },
+     {
+      "arn": "arn:aws-us-gov:access-analyzer:us-gov-west-1:111122223333:analyzer/ext",
+      "name": "ext",
+      "status": "CREATING",
+      "type": "ACCOUNT",
+      "findings": [],
+      "access_type": "external_access",
+      "findings_status": "analyzer_not_active"
+     },
+     {
+      "arn": "arn:aws-us-gov:access-analyzer:us-gov-west-1:111122223333:analyzer/in",
+      "name": "in",
+      "status": "FAILED",
+      "type": "ACCOUNT_INTERNAL_ACCESS",
+      "findings": [],
+      "access_type": "internal_access",
+      "findings_status": "not_collected"
+     }
+    ],
+    "unused_access": {
+     "analyzer_status": "configured",
+     "analyzers": 1,
+     "active_analyzers": 0
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "accessanalyzer",
+    "get_analyzer",
+    "us-gov-west-1",
+    {
+     "analyzerName": "un"
+    }
+   ],
+   [
+    "accessanalyzer",
+    "list_analyzers",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "other_types": {
+  "exit": 0,
+  "files": {
+   "aws_access_analyzer_findings_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "arn": "arn:aws-us-gov:access-analyzer:us-gov-west-1:111122223333:analyzer/a",
+      "name": "a",
+      "status": "ACTIVE",
+      "type": "ACCOUNT_INTERNAL_ACCESS",
+      "findings": [],
+      "access_type": "internal_access",
+      "findings_status": "not_collected"
+     },
+     {
+      "arn": "arn:aws-us-gov:access-analyzer:us-gov-west-1:111122223333:analyzer/b",
+      "name": "b",
+      "status": "ACTIVE",
+      "type": "ORGANIZATION_INTERNAL_ACCESS",
+      "findings": [],
+      "access_type": "internal_access",
+      "findings_status": "not_collected"
+     },
+     {
+      "arn": "arn:aws-us-gov:access-analyzer:us-gov-west-1:111122223333:analyzer/c",
+      "name": "c",
+      "status": "ACTIVE",
+      "type": "ACCOUNT_SOMETHING_NEW",
+      "findings": [],
+      "access_type": "unknown",
+      "findings_status": "not_collected"
+     },
+     {
+      "arn": "arn:aws-us-gov:access-analyzer:us-gov-west-1:111122223333:analyzer/d",
+      "name": "d",
+      "status": null,
+      "type": null,
+      "findings": [],
+      "access_type": "unknown",
+      "findings_status": "not_collected"
+     }
+    ],
+    "unused_access": {
+     "analyzer_status": "not_configured",
+     "analyzers": 0,
+     "active_analyzers": 0
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "accessanalyzer",
+    "list_analyzers",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_unused_configuration": {
+  "exit": 1,
+  "files": {
+   "aws_access_analyzer_findings_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "arn": "arn:aws-us-gov:access-analyzer:us-gov-west-1:111122223333:analyzer/a",
+      "name": "a",
+      "status": "ACTIVE",
+      "type": "ACCOUNT_UNUSED_ACCESS",
+      "findings": [],
+      "access_type": "unused_access",
+      "findings_status": "read",
+      "unused_access_age_days": null,
+      "unused_access_exclusions": null,
+      "unused_access_finding_counts": {
+       "UnusedIAMRole": 0,
+       "UnusedIAMUserAccessKey": 0,
+       "UnusedIAMUserPassword": 0,
+       "UnusedPermission": 0
+      },
+      "unused_access_findings": []
+     },
+     {
+      "arn": "arn:aws-us-gov:access-analyzer:us-gov-west-1:111122223333:analyzer/b",
+      "name": "b",
+      "status": "ACTIVE",
+      "type": "ACCOUNT_UNUSED_ACCESS",
+      "findings": [],
+      "access_type": "unused_access",
+      "findings_status": "read",
+      "unused_access_age_days": null,
+      "unused_access_exclusions": null,
+      "unused_access_finding_counts": {
+       "UnusedIAMRole": 1,
+       "UnusedIAMUserAccessKey": 0,
+       "UnusedIAMUserPassword": 0,
+       "UnusedPermission": 0
+      },
+      "unused_access_findings": [
+       {
+        "id": "r",
+        "findingType": "UnusedIAMRole",
+        "status": "ACTIVE",
+        "resource": "arn:role/r",
+        "resourceType": "AWS::IAM::Role",
+        "resourceOwnerAccount": "1",
+        "createdAt": "2026-10-01T00:00:00+00:00",
+        "updatedAt": "2026-10-01T00:00:00+00:00",
+        "analyzedAt": "2026-10-01T00:00:00+00:00",
+        "error": null
+       }
+      ]
+     },
+     {
+      "arn": "arn:aws-us-gov:access-analyzer:us-gov-west-1:111122223333:analyzer/c",
+      "name": "c",
+      "status": "ACTIVE",
+      "type": "ACCOUNT_UNUSED_ACCESS",
+      "findings": [],
+      "access_type": "unused_access",
+      "findings_status": "read",
+      "unused_access_age_days": null,
+      "unused_access_exclusions": [],
+      "unused_access_finding_counts": {
+       "UnusedIAMRole": 0,
+       "UnusedIAMUserAccessKey": 0,
+       "UnusedIAMUserPassword": 0,
+       "UnusedPermission": 0
+      },
+      "unused_access_findings": []
+     }
+    ],
+    "unused_access": {
+     "analyzer_status": "configured",
+     "analyzers": 3,
+     "active_analyzers": 3
+    }
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "2 AWS API failure(s); first: aws accessanalyzer get-analyzer (arn:aws-us-gov:access-analyzer:us-gov-west-1:111122223333:analyzer/a) failed; aws accessanalyzer get-analyzer (arn:aws-us-gov:access-analyzer:us-gov-west-1:111122223333:analyzer/b) failed"
+  },
+  "requests": [
+   [
+    "accessanalyzer",
+    "get_analyzer",
+    "us-gov-west-1",
+    {
+     "analyzerName": "a"
+    }
+   ],
+   [
+    "accessanalyzer",
+    "get_analyzer",
+    "us-gov-west-1",
+    {
+     "analyzerName": "b"
+    }
+   ],
+   [
+    "accessanalyzer",
+    "get_analyzer",
+    "us-gov-west-1",
+    {
+     "analyzerName": "c"
+    }
+   ],
+   [
+    "accessanalyzer",
+    "list_analyzers",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "accessanalyzer",
+    "list_findings_v2",
+    "us-gov-west-1",
+    {
+     "analyzerArn": "arn:aws-us-gov:access-analyzer:us-gov-west-1:111122223333:analyzer/a",
+     "filter": {
+      "status": {
+       "eq": [
+        "ACTIVE"
+       ]
+      }
+     }
+    }
+   ],
+   [
+    "accessanalyzer",
+    "list_findings_v2",
+    "us-gov-west-1",
+    {
+     "analyzerArn": "arn:aws-us-gov:access-analyzer:us-gov-west-1:111122223333:analyzer/b",
+     "filter": {
+      "status": {
+       "eq": [
+        "ACTIVE"
+       ]
+      }
+     }
+    }
+   ],
+   [
+    "accessanalyzer",
+    "list_findings_v2",
+    "us-gov-west-1",
+    {
+     "analyzerArn": "arn:aws-us-gov:access-analyzer:us-gov-west-1:111122223333:analyzer/c",
+     "filter": {
+      "status": {
+       "eq": [
+        "ACTIVE"
+       ]
+      }
+     }
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_missing": {
+  "exit": 0,
+  "files": {
+   "aws_access_analyzer_findings_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [],
+    "unused_access": {
+     "analyzer_status": "unknown",
+     "analyzers": null,
+     "active_analyzers": null
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "accessanalyzer",
+    "list_analyzers",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "findings_missing": {
+  "exit": 1,
+  "files": {
+   "aws_access_analyzer_findings_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "arn": "arn:aws-us-gov:access-analyzer:us-gov-west-1:111122223333:analyzer/ext",
+      "name": "ext",
+      "status": "ACTIVE",
+      "type": "ACCOUNT",
+      "findings": null,
+      "access_type": "external_access",
+      "findings_status": "read"
+     },
+     {
+      "arn": "arn:aws-us-gov:access-analyzer:us-gov-west-1:111122223333:analyzer/un",
+      "name": "un",
+      "status": "ACTIVE",
+      "type": "ACCOUNT_UNUSED_ACCESS",
+      "findings": [],
+      "access_type": "unused_access",
+      "findings_status": "read_failed",
+      "unused_access_age_days": 90,
+      "unused_access_exclusions": [
+       {
+        "accountIds": [
+         "1"
+        ],
+        "resourceTags": [
+         {
+          "k": "v"
+         }
+        ]
+       }
+      ],
+      "unused_access_finding_counts": null,
+      "unused_access_findings": null
+     }
+    ],
+    "unused_access": {
+     "analyzer_status": "configured",
+     "analyzers": 1,
+     "active_analyzers": 1
+    }
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: aws accessanalyzer list-findings-v2 (arn:aws-us-gov:access-analyzer:us-gov-west-1:111122223333:analyzer/un) failed"
+  },
+  "requests": [
+   [
+    "accessanalyzer",
+    "get_analyzer",
+    "us-gov-west-1",
+    {
+     "analyzerName": "un"
+    }
+   ],
+   [
+    "accessanalyzer",
+    "list_analyzers",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "accessanalyzer",
+    "list_findings",
+    "us-gov-west-1",
+    {
+     "analyzerArn": "arn:aws-us-gov:access-analyzer:us-gov-west-1:111122223333:analyzer/ext",
+     "filter": {
+      "status": {
+       "eq": [
+        "ACTIVE"
+       ]
+      }
+     }
+    }
+   ],
+   [
+    "accessanalyzer",
+    "list_findings_v2",
+    "us-gov-west-1",
+    {
+     "analyzerArn": "arn:aws-us-gov:access-analyzer:us-gov-west-1:111122223333:analyzer/un",
+     "filter": {
+      "status": {
+       "eq": [
+        "ACTIVE"
+       ]
+      }
+     }
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_denied": {
+  "exit": 1,
+  "files": {
+   "aws_access_analyzer_findings_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [],
+    "unused_access": {
+     "analyzer_status": "unknown",
+     "analyzers": null,
+     "active_analyzers": null
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws accessanalyzer list-analyzers failed"
+  },
+  "requests": [
+   [
+    "accessanalyzer",
+    "list_analyzers",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_access_analyzer_findings_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [],
+    "unused_access": {
+     "analyzer_status": "unknown",
+     "analyzers": null,
+     "active_analyzers": null
+    }
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws accessanalyzer list-analyzers failed"
+  },
+  "requests": [
+   [
+    "accessanalyzer",
+    "list_analyzers",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "external_denied": {
+  "exit": 1,
+  "files": {
+   "aws_access_analyzer_findings_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "arn": "arn:aws-us-gov:access-analyzer:us-gov-west-1:111122223333:analyzer/ext",
+      "name": "ext",
+      "status": "ACTIVE",
+      "type": "ACCOUNT",
+      "findings": [],
+      "access_type": "external_access",
+      "findings_status": "read_failed"
+     },
+     {
+      "arn": "arn:aws-us-gov:access-analyzer:us-gov-west-1:111122223333:analyzer/org",
+      "name": "org",
+      "status": "ACTIVE",
+      "type": "ORGANIZATION",
+      "findings": [
+       {
+        "id": "e1",
+        "status": "ACTIVE",
+        "resource": "arn:aws:s3:::b",
+        "resourceType": "AWS::S3::Bucket",
+        "principal": {
+         "AWS": "*"
+        },
+        "isPublic": true
+       }
+      ],
+      "access_type": "external_access",
+      "findings_status": "read"
+     }
+    ],
+    "unused_access": {
+     "analyzer_status": "not_configured",
+     "analyzers": 0,
+     "active_analyzers": 0
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws accessanalyzer list-findings (arn:aws-us-gov:access-analyzer:us-gov-west-1:111122223333:analyzer/ext) failed"
+  },
+  "requests": [
+   [
+    "accessanalyzer",
+    "list_analyzers",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "accessanalyzer",
+    "list_findings",
+    "us-gov-west-1",
+    {
+     "analyzerArn": "arn:aws-us-gov:access-analyzer:us-gov-west-1:111122223333:analyzer/ext",
+     "filter": {
+      "status": {
+       "eq": [
+        "ACTIVE"
+       ]
+      }
+     }
+    }
+   ],
+   [
+    "accessanalyzer",
+    "list_findings",
+    "us-gov-west-1",
+    {
+     "analyzerArn": "arn:aws-us-gov:access-analyzer:us-gov-west-1:111122223333:analyzer/org",
+     "filter": {
+      "status": {
+       "eq": [
+        "ACTIVE"
+       ]
+      }
+     }
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "external_second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_access_analyzer_findings_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "arn": "arn:aws-us-gov:access-analyzer:us-gov-west-1:111122223333:analyzer/ext",
+      "name": "ext",
+      "status": "ACTIVE",
+      "type": "ACCOUNT",
+      "findings": [],
+      "access_type": "external_access",
+      "findings_status": "read_failed"
+     }
+    ],
+    "unused_access": {
+     "analyzer_status": "not_configured",
+     "analyzers": 0,
+     "active_analyzers": 0
+    }
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws accessanalyzer list-findings (arn:aws-us-gov:access-analyzer:us-gov-west-1:111122223333:analyzer/ext) failed"
+  },
+  "requests": [
+   [
+    "accessanalyzer",
+    "list_analyzers",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "accessanalyzer",
+    "list_findings",
+    "us-gov-west-1",
+    {
+     "analyzerArn": "arn:aws-us-gov:access-analyzer:us-gov-west-1:111122223333:analyzer/ext",
+     "filter": {
+      "status": {
+       "eq": [
+        "ACTIVE"
+       ]
+      }
+     }
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "unused_denied": {
+  "exit": 1,
+  "files": {
+   "aws_access_analyzer_findings_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "arn": "arn:aws-us-gov:access-analyzer:us-gov-west-1:111122223333:analyzer/un",
+      "name": "un",
+      "status": "ACTIVE",
+      "type": "ACCOUNT_UNUSED_ACCESS",
+      "findings": [],
+      "access_type": "unused_access",
+      "findings_status": "read_failed",
+      "unused_access_age_days": null,
+      "unused_access_exclusions": null,
+      "unused_access_finding_counts": null,
+      "unused_access_findings": null
+     }
+    ],
+    "unused_access": {
+     "analyzer_status": "configured",
+     "analyzers": 1,
+     "active_analyzers": 1
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "2 AWS API failure(s); first: aws accessanalyzer get-analyzer (arn:aws-us-gov:access-analyzer:us-gov-west-1:111122223333:analyzer/un) failed; aws accessanalyzer list-findings-v2 (arn:aws-us-gov:access-analyzer:us-gov-west-1:111122223333:analyzer/un) failed"
+  },
+  "requests": [
+   [
+    "accessanalyzer",
+    "get_analyzer",
+    "us-gov-west-1",
+    {
+     "analyzerName": "un"
+    }
+   ],
+   [
+    "accessanalyzer",
+    "list_analyzers",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "accessanalyzer",
+    "list_findings_v2",
+    "us-gov-west-1",
+    {
+     "analyzerArn": "arn:aws-us-gov:access-analyzer:us-gov-west-1:111122223333:analyzer/un",
+     "filter": {
+      "status": {
+       "eq": [
+        "ACTIVE"
+       ]
+      }
+     }
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "unused_findings_denied": {
+  "exit": 1,
+  "files": {
+   "aws_access_analyzer_findings_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "arn": "arn:aws-us-gov:access-analyzer:us-gov-west-1:111122223333:analyzer/un",
+      "name": "un",
+      "status": "ACTIVE",
+      "type": "ACCOUNT_UNUSED_ACCESS",
+      "findings": [],
+      "access_type": "unused_access",
+      "findings_status": "read_failed",
+      "unused_access_age_days": 90,
+      "unused_access_exclusions": [
+       {
+        "accountIds": [
+         "1"
+        ],
+        "resourceTags": [
+         {
+          "k": "v"
+         }
+        ]
+       }
+      ],
+      "unused_access_finding_counts": null,
+      "unused_access_findings": null
+     }
+    ],
+    "unused_access": {
+     "analyzer_status": "configured",
+     "analyzers": 1,
+     "active_analyzers": 1
+    }
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws accessanalyzer list-findings-v2 (arn:aws-us-gov:access-analyzer:us-gov-west-1:111122223333:analyzer/un) failed"
+  },
+  "requests": [
+   [
+    "accessanalyzer",
+    "get_analyzer",
+    "us-gov-west-1",
+    {
+     "analyzerName": "un"
+    }
+   ],
+   [
+    "accessanalyzer",
+    "list_analyzers",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "accessanalyzer",
+    "list_findings_v2",
+    "us-gov-west-1",
+    {
+     "analyzerArn": "arn:aws-us-gov:access-analyzer:us-gov-west-1:111122223333:analyzer/un",
+     "filter": {
+      "status": {
+       "eq": [
+        "ACTIVE"
+       ]
+      }
+     }
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_identity": {
+  "exit": 1,
+  "files": {
+   "aws_access_analyzer_findings_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown"
+    },
+    "results": [],
+    "unused_access": {
+     "analyzer_status": "not_configured",
+     "analyzers": 0,
+     "active_analyzers": 0
+    }
+   }
+  },
+  "failure": {
+   "code": "auth_failed",
+   "error": "1 AWS API failure(s); first: aws sts get-caller-identity failed"
+  },
+  "requests": [
+   [
+    "accessanalyzer",
+    "list_analyzers",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "unreachable": {
+  "exit": 1,
+  "files": {
+   "aws_access_analyzer_findings_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [],
+    "unused_access": {
+     "analyzer_status": "unknown",
+     "analyzers": null,
+     "active_analyzers": null
+    }
+   }
+  },
+  "failure": {
+   "code": "target_unreachable",
+   "error": "1 AWS API failure(s); first: aws accessanalyzer list-analyzers failed"
+  },
+  "requests": [
+   [
+    "accessanalyzer",
+    "list_analyzers",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_region": {
+  "exit": 1,
+  "files": {
+   "aws_access_analyzer_findings_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [],
+    "unused_access": {
+     "analyzer_status": "unknown",
+     "analyzers": null,
+     "active_analyzers": null
+    }
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: aws accessanalyzer list-analyzers failed"
+  },
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "aws-global",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

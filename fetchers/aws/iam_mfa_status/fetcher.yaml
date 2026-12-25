@@ -1,13 +1,13 @@
 name: aws_iam_mfa_status
-version: 0.2.0
+version: 0.2.1
 description: Reports MFA enforcement for the root account and every IAM user, including whether each MFA device is a FIDO security key, hardware TOTP or virtual, for MFA evidence.
 category: aws
 
 supports_targets: true
 
 runtime:
-  type: bash
-  entry: fetcher.sh
+  type: python
+  entry: fetcher.py
 
 output:
   type: json
@@ -33,4 +33,4 @@ ksis:
 evidence_set:
   reference_id: EVD-IAM-MFA
   name: IAM MFA Status
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/iam_mfa_status/fetcher.sh. Commands executed: aws iam get-account-summary, aws iam list-virtual-mfa-devices, aws iam list-users, aws iam list-mfa-devices.'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/iam_mfa_status/fetcher.py. Commands executed: aws iam get-account-summary, aws iam list-virtual-mfa-devices, aws iam list-users, aws iam list-mfa-devices.'

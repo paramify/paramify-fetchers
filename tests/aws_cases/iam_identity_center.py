@@ -1,0 +1,35 @@
+from tests.aws_parity import case, on
+
+SAML, SAML_ONE = ("iam", "list_saml_providers"), ("iam", "get_saml_provider")
+OIDC, OIDC_ONE = ("iam", "list_open_id_connect_providers"), ("iam", "get_open_id_connect_provider")
+INSTANCES = ("sso-admin", "list_instances")
+PREFIX = "arn:aws-us-gov:iam::111122223333:"
+NO_SAML, NO_OIDC = on(*SAML, {"SAMLProviderList": []}), on(*OIDC, {"OpenIDConnectProviderList": []})
+NO_INSTANCES = on(*INSTANCES, {"Instances": []})
+TWO_SAML = on(*SAML, {"SAMLProviderList": [{"Arn": PREFIX + "saml-provider/Okta", "CreateDate": "2026-01-01T00:00:00+00:00"},
+                                           {"Arn": PREFIX + "saml-provider/Entra"}]})
+TWO_OIDC = on(*OIDC, {"OpenIDConnectProviderList": [{"Arn": PREFIX + "oidc-provider/github"}, {"Arn": PREFIX + "oidc-provider/eks"}]})
+SAML_DOC = on(*SAML_ONE, {"SAMLMetadataDocument": "<EntityDescriptor/>", "ValidUntil": "2027-01-01T00:00:00+00:00"})
+OIDC_DOC = on(*OIDC_ONE, {"Url": "token.actions.githubusercontent.com", "ClientIDList": ["sts.amazonaws.com"]})
+
+
+def instance(name: str) -> dict:
+    return {"InstanceArn": "arn:aws-us-gov:sso:::instance/" + name, "IdentityStoreId": "d-1", "Status": "ACTIVE",
+            "OwnerAccountId": "111122223333"}
+
+
+CASES = {
+    "empty": case(NO_SAML, NO_OIDC, NO_INSTANCES),
+    # AWS returns no InstanceId, so the bash skipped every instance; the provider details are null for a like reason.
+    # tests/test_aws_iam_identity_center.py covers what the fetcher does with an instance that has one.
+    "populated": case(TWO_SAML, SAML_DOC, TWO_OIDC, OIDC_DOC,
+                      on(*INSTANCES, {"Instances": [instance("ssoins-1")]}, {"Instances": [instance("ssoins-2")]})),
+    "lists_denied": case(on(*SAML, error="AccessDenied"), on(*OIDC, error="AccessDenied"), on(*INSTANCES, error="AccessDenied")),
+    "saml_denied": case(on(*SAML, error="AccessDenied"), TWO_OIDC, OIDC_DOC, NO_INSTANCES),
+    "oidc_denied": case(TWO_SAML, SAML_DOC, on(*OIDC, error="Throttling"), NO_INSTANCES),
+    "one_provider_denied": case(
+        TWO_SAML, on(*SAML_ONE, error="AccessDenied", when={"SAMLProviderArn": PREFIX + "saml-provider/Okta"}), SAML_DOC,
+        TWO_OIDC, on(*OIDC_ONE, error="AccessDenied", when={"OpenIDConnectProviderArn": PREFIX + "oidc-provider/eks"}), OIDC_DOC,
+        NO_INSTANCES),
+    "no_region": case(NO_SAML, NO_OIDC, region=""),
+}
