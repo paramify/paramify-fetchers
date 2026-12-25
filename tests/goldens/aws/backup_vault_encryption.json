@@ -1,0 +1,283 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_backup_vault_encryption_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "vaults": [],
+     "summary": {
+      "total_vaults": 0,
+      "customer_managed_key_vaults": 0,
+      "aws_managed_key_vaults": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "backup",
+    "list_backup_vaults",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_backup_vault_encryption_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "vaults": [
+      {
+       "BackupVaultName": "cmk",
+       "BackupVaultArn": "arn:aws-us-gov:backup:us-gov-west-1:111122223333:backup-vault:cmk",
+       "EncryptionKeyArn": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/1",
+       "NumberOfRecoveryPoints": 7,
+       "CreationDate": "2026-01-01T00:00:00.123000+00:00"
+      },
+      {
+       "BackupVaultName": "default",
+       "BackupVaultArn": "arn:aws-us-gov:backup:us-gov-west-1:111122223333:backup-vault:default",
+       "EncryptionKeyArn": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:alias/aws/backup",
+       "NumberOfRecoveryPoints": 0,
+       "CreationDate": "2026-01-01T00:00:00.123000+00:00"
+      },
+      {
+       "BackupVaultName": "no-key",
+       "BackupVaultArn": "arn:aws-us-gov:backup:us-gov-west-1:111122223333:backup-vault:no-key",
+       "EncryptionKeyArn": null,
+       "NumberOfRecoveryPoints": 0,
+       "CreationDate": "2026-01-01T00:00:00.123000+00:00"
+      },
+      {
+       "BackupVaultName": "cmk-2",
+       "BackupVaultArn": "arn:aws-us-gov:backup:us-gov-west-1:111122223333:backup-vault:cmk-2",
+       "EncryptionKeyArn": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/2",
+       "NumberOfRecoveryPoints": 0,
+       "CreationDate": "2026-01-01T00:00:00.123000+00:00"
+      },
+      {
+       "BackupVaultName": null,
+       "BackupVaultArn": null,
+       "EncryptionKeyArn": null,
+       "NumberOfRecoveryPoints": null,
+       "CreationDate": null
+      }
+     ],
+     "summary": {
+      "total_vaults": 5,
+      "customer_managed_key_vaults": 2,
+      "aws_managed_key_vaults": 1
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "backup",
+    "list_backup_vaults",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "blank_key": {
+  "exit": 0,
+  "files": {
+   "aws_backup_vault_encryption_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "vaults": [
+      {
+       "BackupVaultName": "a",
+       "BackupVaultArn": "arn:aws-us-gov:backup:us-gov-west-1:111122223333:backup-vault:a",
+       "EncryptionKeyArn": "",
+       "NumberOfRecoveryPoints": 0,
+       "CreationDate": "2026-01-01T00:00:00.123000+00:00"
+      }
+     ],
+     "summary": {
+      "total_vaults": 1,
+      "customer_managed_key_vaults": 1,
+      "aws_managed_key_vaults": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "backup",
+    "list_backup_vaults",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "denied": {
+  "exit": 1,
+  "files": {
+   "aws_backup_vault_encryption_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "vaults": [],
+     "summary": {
+      "total_vaults": 0,
+      "customer_managed_key_vaults": 0,
+      "aws_managed_key_vaults": 0
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws backup list-backup-vaults failed"
+  },
+  "requests": [
+   [
+    "backup",
+    "list_backup_vaults",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_backup_vault_encryption_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "vaults": [],
+     "summary": {
+      "total_vaults": 0,
+      "customer_managed_key_vaults": 0,
+      "aws_managed_key_vaults": 0
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws backup list-backup-vaults failed"
+  },
+  "requests": [
+   [
+    "backup",
+    "list_backup_vaults",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_identity": {
+  "exit": 1,
+  "files": {
+   "aws_backup_vault_encryption_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown"
+    },
+    "results": {
+     "vaults": [],
+     "summary": {
+      "total_vaults": 0,
+      "customer_managed_key_vaults": 0,
+      "aws_managed_key_vaults": 0
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "auth_failed",
+   "error": "2 AWS API failure(s); first: aws sts get-caller-identity failed; aws backup list-backup-vaults failed"
+  },
+  "requests": [
+   [
+    "backup",
+    "list_backup_vaults",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

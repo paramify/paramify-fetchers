@@ -1,0 +1,524 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_dynamodb_pitr_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "dynamodb",
+    "list_tables",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_dynamodb_pitr_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "TableName": "zeta",
+      "PITREnabled": true,
+      "PointInTimeRecoveryStatus": "ENABLED",
+      "ContinuousBackupsStatus": "ENABLED",
+      "EarliestRestorableDateTime": "2026-11-01T00:00:00+00:00",
+      "LatestRestorableDateTime": "2026-12-01T11:55:00.250000+00:00"
+     },
+     {
+      "TableName": "off",
+      "PITREnabled": false,
+      "PointInTimeRecoveryStatus": "DISABLED",
+      "ContinuousBackupsStatus": "ENABLED",
+      "EarliestRestorableDateTime": "N/A",
+      "LatestRestorableDateTime": "N/A"
+     },
+     {
+      "TableName": "none-set",
+      "PITREnabled": false,
+      "PointInTimeRecoveryStatus": "DISABLED",
+      "ContinuousBackupsStatus": "ENABLED",
+      "EarliestRestorableDateTime": "N/A",
+      "LatestRestorableDateTime": "N/A"
+     },
+     {
+      "TableName": "disabled",
+      "PITREnabled": false,
+      "PointInTimeRecoveryStatus": "DISABLED",
+      "ContinuousBackupsStatus": "DISABLED",
+      "EarliestRestorableDateTime": "N/A",
+      "LatestRestorableDateTime": "N/A"
+     },
+     {
+      "TableName": "no-latest",
+      "PITREnabled": true,
+      "PointInTimeRecoveryStatus": "ENABLED",
+      "ContinuousBackupsStatus": "ENABLED",
+      "EarliestRestorableDateTime": "2026-11-01T00:00:00+00:00",
+      "LatestRestorableDateTime": "N/A"
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "dynamodb",
+    "describe_continuous_backups",
+    "us-gov-west-1",
+    {
+     "TableName": "disabled"
+    }
+   ],
+   [
+    "dynamodb",
+    "describe_continuous_backups",
+    "us-gov-west-1",
+    {
+     "TableName": "no-latest"
+    }
+   ],
+   [
+    "dynamodb",
+    "describe_continuous_backups",
+    "us-gov-west-1",
+    {
+     "TableName": "none-set"
+    }
+   ],
+   [
+    "dynamodb",
+    "describe_continuous_backups",
+    "us-gov-west-1",
+    {
+     "TableName": "off"
+    }
+   ],
+   [
+    "dynamodb",
+    "describe_continuous_backups",
+    "us-gov-west-1",
+    {
+     "TableName": "zeta"
+    }
+   ],
+   [
+    "dynamodb",
+    "list_tables",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "status_absent": {
+  "exit": 0,
+  "files": {
+   "aws_dynamodb_pitr_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "TableName": "a",
+      "PITREnabled": false,
+      "PointInTimeRecoveryStatus": "DISABLED",
+      "ContinuousBackupsStatus": "DISABLED",
+      "EarliestRestorableDateTime": "N/A",
+      "LatestRestorableDateTime": "N/A"
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "dynamodb",
+    "describe_continuous_backups",
+    "us-gov-west-1",
+    {
+     "TableName": "a"
+    }
+   ],
+   [
+    "dynamodb",
+    "list_tables",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "empty_details": {
+  "exit": 1,
+  "files": {
+   "aws_dynamodb_pitr_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "TableName": "b",
+      "PITREnabled": true,
+      "PointInTimeRecoveryStatus": "ENABLED",
+      "ContinuousBackupsStatus": "ENABLED",
+      "EarliestRestorableDateTime": "2026-11-01T00:00:00+00:00",
+      "LatestRestorableDateTime": "2026-12-01T11:55:00.250000+00:00"
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: aws dynamodb describe-continuous-backups (a) failed"
+  },
+  "requests": [
+   [
+    "dynamodb",
+    "describe_continuous_backups",
+    "us-gov-west-1",
+    {
+     "TableName": "a"
+    }
+   ],
+   [
+    "dynamodb",
+    "describe_continuous_backups",
+    "us-gov-west-1",
+    {
+     "TableName": "b"
+    }
+   ],
+   [
+    "dynamodb",
+    "list_tables",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "lone_table_named_none": {
+  "exit": 0,
+  "files": {
+   "aws_dynamodb_pitr_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "dynamodb",
+    "list_tables",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "table_named_none": {
+  "exit": 0,
+  "files": {
+   "aws_dynamodb_pitr_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "TableName": "None",
+      "PITREnabled": true,
+      "PointInTimeRecoveryStatus": "ENABLED",
+      "ContinuousBackupsStatus": "ENABLED",
+      "EarliestRestorableDateTime": "2026-11-01T00:00:00+00:00",
+      "LatestRestorableDateTime": "2026-12-01T11:55:00.250000+00:00"
+     },
+     {
+      "TableName": "b",
+      "PITREnabled": false,
+      "PointInTimeRecoveryStatus": "DISABLED",
+      "ContinuousBackupsStatus": "ENABLED",
+      "EarliestRestorableDateTime": "N/A",
+      "LatestRestorableDateTime": "N/A"
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "dynamodb",
+    "describe_continuous_backups",
+    "us-gov-west-1",
+    {
+     "TableName": "None"
+    }
+   ],
+   [
+    "dynamodb",
+    "describe_continuous_backups",
+    "us-gov-west-1",
+    {
+     "TableName": "b"
+    }
+   ],
+   [
+    "dynamodb",
+    "list_tables",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_denied": {
+  "exit": 1,
+  "files": {
+   "aws_dynamodb_pitr_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws dynamodb list-tables failed"
+  },
+  "requests": [
+   [
+    "dynamodb",
+    "list_tables",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_dynamodb_pitr_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws dynamodb list-tables failed"
+  },
+  "requests": [
+   [
+    "dynamodb",
+    "list_tables",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "one_table_denied": {
+  "exit": 1,
+  "files": {
+   "aws_dynamodb_pitr_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "TableName": "a",
+      "PITREnabled": true,
+      "PointInTimeRecoveryStatus": "ENABLED",
+      "ContinuousBackupsStatus": "ENABLED",
+      "EarliestRestorableDateTime": "2026-11-01T00:00:00+00:00",
+      "LatestRestorableDateTime": "2026-12-01T11:55:00.250000+00:00"
+     },
+     {
+      "TableName": "c",
+      "PITREnabled": false,
+      "PointInTimeRecoveryStatus": "DISABLED",
+      "ContinuousBackupsStatus": "ENABLED",
+      "EarliestRestorableDateTime": "N/A",
+      "LatestRestorableDateTime": "N/A"
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws dynamodb describe-continuous-backups (b) failed"
+  },
+  "requests": [
+   [
+    "dynamodb",
+    "describe_continuous_backups",
+    "us-gov-west-1",
+    {
+     "TableName": "a"
+    }
+   ],
+   [
+    "dynamodb",
+    "describe_continuous_backups",
+    "us-gov-west-1",
+    {
+     "TableName": "b"
+    }
+   ],
+   [
+    "dynamodb",
+    "describe_continuous_backups",
+    "us-gov-west-1",
+    {
+     "TableName": "c"
+    }
+   ],
+   [
+    "dynamodb",
+    "list_tables",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_identity": {
+  "exit": 1,
+  "files": {
+   "aws_dynamodb_pitr_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "auth_failed",
+   "error": "2 AWS API failure(s); first: aws sts get-caller-identity failed; aws dynamodb list-tables failed"
+  },
+  "requests": [
+   [
+    "dynamodb",
+    "list_tables",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}
