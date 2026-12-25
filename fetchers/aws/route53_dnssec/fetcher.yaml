@@ -1,5 +1,5 @@
 name: aws_route53_dnssec
-version: 0.1.1
+version: 0.1.2
 status: beta
 description: Shows whether each public Route 53 hosted zone signs its records with DNSSEC, and the algorithm, status and KMS key of each key-signing key.
 category: aws
@@ -7,8 +7,8 @@ category: aws
 supports_targets: true
 
 runtime:
-  type: bash
-  entry: fetcher.sh
+  type: python
+  entry: fetcher.py
 
 output:
   type: json
@@ -41,11 +41,14 @@ evidence_set:
   reference_id: EVD-ROUTE53-DNSSEC
   name: Route 53 DNSSEC Signing
   instructions: |
-    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/route53_dnssec/fetcher.sh
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/route53_dnssec/fetcher.py
 
     Shared code:
-    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/_shared/aws.sh — the target id in the output file name, and the AWS CLI wrapper and closing step that record why each call failed and set the exit code
-    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/status.sh — writes the failure reason and code for the runner
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/_shared/aws_common.py — the AWS calls, with every page merged, the target id in the output file name, the evidence file, and the record of why each call failed
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/_shared/aws_json.py — turns boto3 timestamps into the ISO 8601 text that the AWS CLI prints
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/failure_rules.py — imported by fetcher_run, not called here
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_run.py — finds the .env and reads LOG_LEVEL before the run starts
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
 
     Access: sts:GetCallerIdentity, route53:ListHostedZones and route53:GetDNSSEC. Read-only; the fetcher makes no write call. Without route53:ListHostedZones the run fails and results is null. Without route53:GetDNSSEC each public zone's DNSSEC fields are null and the run fails.
 

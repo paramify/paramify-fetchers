@@ -1,51 +1,20 @@
 """aws_transit_gateway_routes reports each gateway's attachments and each route table's associations and routes.
 
-The fetcher runs against a fake `aws` on PATH that answers with raw EC2
-responses and applies the fetcher's own `--query` with jmespath, so a query
-naming a field the response lacks reads null here as it would against AWS.
+The fetcher runs against a fake AWS that answers with raw EC2 responses and
+refuses a field that the EC2 model does not have.
 """
 from __future__ import annotations
 
-import importlib.util
-import json
-import os
-import shutil
-import subprocess
-import sys
 from pathlib import Path
 
 import pytest
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
-FETCHER = REPO_ROOT / "fetchers" / "aws" / "transit_gateway_routes" / "fetcher.sh"
+pytest.importorskip("boto3")
 
-pytestmark = [pytest.mark.shell_only, pytest.mark.skipif(
-    not (shutil.which("bash") and shutil.which("jq") and importlib.util.find_spec("jmespath")),
-    reason="requires bash, jq and jmespath",
-)]
+import botocore.client  # noqa: E402
 
-# Keyed by service, operation and the gateway or route table the call is for.
-FAKE_AWS = r"""#!@PYTHON@
-import json, os, sys
-import jmespath
-
-args = sys.argv[1:]
-key = " ".join(args[:2])
-if "--transit-gateway-route-table-id" in args:
-    key += " " + args[args.index("--transit-gateway-route-table-id") + 1]
-elif "--filters" in args and "transit-gateway-id" in args[args.index("--filters") + 1]:
-    key += " " + args[args.index("--filters") + 1].split("Values=")[1]
-
-responses = json.load(open(os.environ["FAKE_AWS_RESPONSES"]))
-if key not in responses:
-    sys.stderr.write("An error occurred (UnauthorizedOperation): not authorized to perform " + key + "\n")
-    sys.exit(254)
-
-result = responses[key]
-if "--query" in args:
-    result = jmespath.search(args[args.index("--query") + 1], result)
-print(json.dumps(result))
-"""
+from tests import aws_parity  # noqa: E402
+from tests.aws_fake import on  # noqa: E402
 
 SPOKE_RTB = "tgw-rtb-spoke"
 INSPECTION_RTB = "tgw-rtb-inspection"
@@ -83,8 +52,8 @@ def _assoc(att_id, rtype, resource):
             "ResourceId": resource, "State": "associated"}
 
 
+# Keyed by service, operation and the gateway or route table the call is for.
 RESPONSES = {
-    "sts get-caller-identity": {"Account": "111122223333", "Arn": "arn:aws:iam::111122223333:role/test"},
     "ec2 describe-transit-gateways": {"TransitGateways": [{
         "TransitGatewayId": "tgw-1", "TransitGatewayArn": "arn:aws:ec2:us-east-1:111122223333:transit-gateway/tgw-1",
         "Description": "hub", "State": "available", "OwnerId": "111122223333",
@@ -119,31 +88,26 @@ RESPONSES = {
 }
 
 
-def _run(tmp_path: Path, responses: dict) -> tuple[subprocess.CompletedProcess, dict]:
-    bin_dir = tmp_path / "bin"
-    bin_dir.mkdir()
-    exe = bin_dir / "aws"
-    exe.write_text(FAKE_AWS.replace("@PYTHON@", sys.executable))
-    exe.chmod(0o755)
-    resp_file = tmp_path / "responses.json"
-    resp_file.write_text(json.dumps(responses))
-    evidence = tmp_path / "evidence"
-    env = {k: v for k, v in os.environ.items() if not k.startswith("AWS_")} | {
-        "PATH": f"{bin_dir}:{os.environ['PATH']}",
-        "FAKE_AWS_RESPONSES": str(resp_file),
-        "EVIDENCE_DIR": str(evidence),
-        "FETCHER_STATUS_FILE": str(tmp_path / "status.json"),
-        "AWS_DEFAULT_REGION": "us-east-1",
-    }
-    r = subprocess.run(["bash", str(FETCHER)], cwd=tmp_path, env=env, capture_output=True, text=True)
-    (out,) = evidence.glob("*.json")
-    assert out.name == "aws_transit_gateway_routes_ambient_us-east-1.json"
-    return r, json.loads(out.read_text())
+def _run(tmp_path: Path, responses: dict) -> tuple[dict, dict]:
+    """A call with no answer in `responses` is denied."""
+    rules = []
+    for call, answer in responses.items():
+        service, command, *of = call.split()
+        when = {}
+        if of and of[0].startswith("tgw-rtb-"):
+            when = {"TransitGatewayRouteTableId": of[0]}
+        elif of:
+            when = {"Filters": [{"Name": "transit-gateway-id", "Values": of}]}
+        rules.append(on(service, command.replace("-", "_"), answer, when=when))
+    run = aws_parity.run_python("transit_gateway_routes", aws_parity.case(*rules, region="us-east-1"), tmp_path)
+    ((name, evidence),) = run["files"].items()
+    assert name == "aws_transit_gateway_routes_ambient_us-east-1.json"
+    return run, evidence
 
 
 def test_attachments_show_which_route_table_each_vpc_is_on(tmp_path):
     r, doc = _run(tmp_path, RESPONSES)
-    assert r.returncode == 0, r.stderr
+    assert r["exit"] == 0, r["stderr"]
     (tgw,) = doc["results"]["transit_gateways"]
     by_id = {a["TransitGatewayAttachmentId"]: a for a in tgw["attachments"]}
     assert by_id["tgw-attach-a"] == {
@@ -158,7 +122,7 @@ def test_attachments_show_which_route_table_each_vpc_is_on(tmp_path):
 
 def test_route_tables_carry_their_name_and_associations(tmp_path):
     r, doc = _run(tmp_path, RESPONSES)
-    assert r.returncode == 0, r.stderr
+    assert r["exit"] == 0, r["stderr"]
     (tgw,) = doc["results"]["transit_gateways"]
     rts = {rt["TransitGatewayRouteTableId"]: rt for rt in tgw["route_tables"]}
     assert rts[SPOKE_RTB]["Name"] == "spoke-rt"
@@ -174,7 +138,7 @@ def test_route_tables_carry_their_name_and_associations(tmp_path):
 
 def test_summary_counts_attachments_and_associations(tmp_path):
     r, doc = _run(tmp_path, RESPONSES)
-    assert r.returncode == 0, r.stderr
+    assert r["exit"] == 0, r["stderr"]
     assert doc["results"]["summary"] == {
         "total_gateways": 1,
         "total_attachments": 5,
@@ -192,23 +156,51 @@ def test_a_failed_association_read_is_null_and_fails_the_run(tmp_path):
     responses = {k: v for k, v in RESPONSES.items()
                  if k != f"ec2 get-transit-gateway-route-table-associations {INSPECTION_RTB}"}
     r, doc = _run(tmp_path, responses)
-    assert r.returncode == 1
+    assert r["exit"] == 1
     (tgw,) = doc["results"]["transit_gateways"]
     rts = {rt["TransitGatewayRouteTableId"]: rt for rt in tgw["route_tables"]}
     assert rts[INSPECTION_RTB]["associations"] is None
     assert rts[INSPECTION_RTB]["summary"]["total_associations"] is None
     assert len(rts[SPOKE_RTB]["associations"]) == 2
     assert doc["results"]["summary"]["total_associations"] is None
-    status = json.loads((tmp_path / "status.json").read_text())
+    status = r["failure"]
     assert status["code"] == "not_authorized" and INSPECTION_RTB in status["error"]
 
 
 def test_a_failed_attachment_read_is_null_and_fails_the_run(tmp_path):
     responses = {k: v for k, v in RESPONSES.items() if k != "ec2 describe-transit-gateway-attachments tgw-1"}
     r, doc = _run(tmp_path, responses)
-    assert r.returncode == 1
+    assert r["exit"] == 1
     (tgw,) = doc["results"]["transit_gateways"]
     assert tgw["attachments"] is None
     assert doc["results"]["summary"]["total_attachments"] is None
     assert doc["results"]["summary"]["unassociated_attachments"] is None
     assert doc["results"]["summary"]["total_associations"] == 3
+
+
+def test_a_gateway_whose_answers_have_no_lists_is_kept(tmp_path):
+    """The bash version lost the gateway here, and passed."""
+    r, doc = _run(tmp_path, RESPONSES | {"ec2 describe-transit-gateway-attachments tgw-1": {},
+                                         f"ec2 search-transit-gateway-routes {SPOKE_RTB}": {},
+                                         f"ec2 get-transit-gateway-route-table-associations {SPOKE_RTB}": {}})
+    assert r["exit"] == 0, r["stderr"]
+    (tgw,) = doc["results"]["transit_gateways"]
+    assert tgw["attachments"] == [] and [
+        (len(t["associations"]), len(t["routes"])) for t in tgw["route_tables"]] == [(0, 0), (1, 3)]
+    assert doc["results"]["summary"]["total_attachments"] == 0
+    assert doc["results"]["summary"]["total_associations"] == 1
+
+
+def test_a_search_that_boto3_cannot_page_is_reported_as_truncated(tmp_path, monkeypatch):
+    """An older boto3 has no paginator for the search: it answers the first 1000 routes and a flag."""
+    can_paginate = botocore.client.BaseClient.can_paginate
+    monkeypatch.setattr(botocore.client.BaseClient, "can_paginate", lambda client, operation: (
+        operation != "search_transit_gateway_routes" and can_paginate(client, operation)))
+    search = f"ec2 search-transit-gateway-routes {SPOKE_RTB}"
+    r, doc = _run(tmp_path, RESPONSES | {search: RESPONSES[search] | {"AdditionalRoutesAvailable": True}})
+    assert r["exit"] == 1
+    assert r["failure"] == {"code": "partial_failure", "error": (
+        f"1 AWS API failure(s); first: search-transit-gateway-routes ({SPOKE_RTB}) truncated at 1000 routes; "
+        "AdditionalRoutesAvailable=true")}
+    (tgw,) = doc["results"]["transit_gateways"]
+    assert [t["routes_truncated"] for t in tgw["route_tables"]] == [True, False]

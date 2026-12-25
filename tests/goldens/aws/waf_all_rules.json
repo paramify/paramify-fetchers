@@ -1,0 +1,591 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_waf_all_rules_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "wafv2",
+    "list_web_acls",
+    "us-gov-west-1",
+    {
+     "Scope": "REGIONAL"
+    }
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_list_in_answer": {
+  "exit": 0,
+  "files": {
+   "aws_waf_all_rules_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "wafv2",
+    "list_web_acls",
+    "us-gov-west-1",
+    {
+     "Scope": "REGIONAL"
+    }
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_waf_all_rules_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Name": "web-b",
+      "Id": "id-b",
+      "ARN": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/web-b/id-b",
+      "DefaultAction": {
+       "Allow": {}
+      },
+      "Description": "é",
+      "VisibilityConfig": {
+       "SampledRequestsEnabled": false,
+       "CloudWatchMetricsEnabled": true,
+       "MetricName": "m"
+      },
+      "Capacity": 0,
+      "ManagedByFirewallManager": false,
+      "Rules": [
+       {
+        "Name": "match",
+        "Priority": 0,
+        "Statement": {
+         "ByteMatchStatement": {
+          "SearchString": "YmFkYm90",
+          "FieldToMatch": {
+           "UriPath": {}
+          },
+          "PositionalConstraint": "CONTAINS",
+          "TextTransformations": [
+           {
+            "Priority": 0,
+            "Type": "NONE"
+           }
+          ]
+         }
+        },
+        "VisibilityConfig": {
+         "SampledRequestsEnabled": false,
+         "CloudWatchMetricsEnabled": true,
+         "MetricName": "m"
+        },
+        "Action": {
+         "Block": {}
+        }
+       },
+       {
+        "Name": "rate",
+        "Priority": 0,
+        "Statement": {
+         "RateBasedStatement": {
+          "Limit": 2000,
+          "AggregateKeyType": "IP"
+         }
+        },
+        "VisibilityConfig": {
+         "SampledRequestsEnabled": false,
+         "CloudWatchMetricsEnabled": true,
+         "MetricName": "m"
+        }
+       }
+      ]
+     },
+     {
+      "Name": "web-a",
+      "Id": "id-a",
+      "ARN": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/web-a/id-a",
+      "DefaultAction": {
+       "Allow": {}
+      },
+      "Description": "é",
+      "VisibilityConfig": {
+       "SampledRequestsEnabled": false,
+       "CloudWatchMetricsEnabled": true,
+       "MetricName": "m"
+      },
+      "Capacity": 0,
+      "ManagedByFirewallManager": false,
+      "Rules": []
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "wafv2",
+    "get_web_acl",
+    "us-gov-west-1",
+    {
+     "Id": "id-a",
+     "Name": "web-a",
+     "Scope": "REGIONAL"
+    }
+   ],
+   [
+    "wafv2",
+    "get_web_acl",
+    "us-gov-west-1",
+    {
+     "Id": "id-b",
+     "Name": "web-b",
+     "Scope": "REGIONAL"
+    }
+   ],
+   [
+    "wafv2",
+    "list_web_acls",
+    "us-gov-west-1",
+    {
+     "Scope": "REGIONAL"
+    }
+   ]
+  ],
+  "unexpected": []
+ },
+ "more_pages_are_not_read": {
+  "exit": 0,
+  "files": {
+   "aws_waf_all_rules_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Name": "web-a",
+      "Id": "id-a",
+      "ARN": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/web-a/id-a",
+      "DefaultAction": {
+       "Allow": {}
+      },
+      "Description": "é",
+      "VisibilityConfig": {
+       "SampledRequestsEnabled": false,
+       "CloudWatchMetricsEnabled": true,
+       "MetricName": "m"
+      },
+      "Capacity": 0,
+      "ManagedByFirewallManager": false
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "wafv2",
+    "get_web_acl",
+    "us-gov-west-1",
+    {
+     "Id": "id-a",
+     "Name": "web-a",
+     "Scope": "REGIONAL"
+    }
+   ],
+   [
+    "wafv2",
+    "list_web_acls",
+    "us-gov-west-1",
+    {
+     "Scope": "REGIONAL"
+    }
+   ]
+  ],
+  "unexpected": []
+ },
+ "id_is_an_arn": {
+  "exit": 0,
+  "files": {
+   "aws_waf_all_rules_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Name": "web-a",
+      "Id": "id-a",
+      "ARN": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/web-a/id-a",
+      "DefaultAction": {
+       "Allow": {}
+      },
+      "Description": "é",
+      "VisibilityConfig": {
+       "SampledRequestsEnabled": false,
+       "CloudWatchMetricsEnabled": true,
+       "MetricName": "m"
+      },
+      "Capacity": 0,
+      "ManagedByFirewallManager": false
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "wafv2",
+    "get_web_acl",
+    "us-gov-west-1",
+    {
+     "Id": "id-a",
+     "Name": "web-a",
+     "Scope": "REGIONAL"
+    }
+   ],
+   [
+    "wafv2",
+    "list_web_acls",
+    "us-gov-west-1",
+    {
+     "Scope": "REGIONAL"
+    }
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_name_or_id": {
+  "exit": 0,
+  "files": {
+   "aws_waf_all_rules_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Name": "web-a",
+      "Id": "id-a",
+      "ARN": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/web-a/id-a",
+      "DefaultAction": {
+       "Allow": {}
+      },
+      "Description": "é",
+      "VisibilityConfig": {
+       "SampledRequestsEnabled": false,
+       "CloudWatchMetricsEnabled": true,
+       "MetricName": "m"
+      },
+      "Capacity": 0,
+      "ManagedByFirewallManager": false
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "wafv2",
+    "get_web_acl",
+    "us-gov-west-1",
+    {
+     "Id": "id-a",
+     "Name": "web-a",
+     "Scope": "REGIONAL"
+    }
+   ],
+   [
+    "wafv2",
+    "list_web_acls",
+    "us-gov-west-1",
+    {
+     "Scope": "REGIONAL"
+    }
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_denied": {
+  "exit": 1,
+  "files": {
+   "aws_waf_all_rules_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws wafv2 list-web-acls failed"
+  },
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "wafv2",
+    "list_web_acls",
+    "us-gov-west-1",
+    {
+     "Scope": "REGIONAL"
+    }
+   ]
+  ],
+  "unexpected": []
+ },
+ "one_acl_denied": {
+  "exit": 1,
+  "files": {
+   "aws_waf_all_rules_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Name": "web-a",
+      "Id": "id-a",
+      "ARN": "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl/web-a/id-a",
+      "DefaultAction": {
+       "Allow": {}
+      },
+      "Description": "é",
+      "VisibilityConfig": {
+       "SampledRequestsEnabled": false,
+       "CloudWatchMetricsEnabled": true,
+       "MetricName": "m"
+      },
+      "Capacity": 0,
+      "ManagedByFirewallManager": false,
+      "Rules": [
+       {
+        "Name": "rate",
+        "Priority": 0,
+        "Statement": {
+         "RateBasedStatement": {
+          "Limit": 2000,
+          "AggregateKeyType": "IP"
+         }
+        },
+        "VisibilityConfig": {
+         "SampledRequestsEnabled": false,
+         "CloudWatchMetricsEnabled": true,
+         "MetricName": "m"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws wafv2 get-web-acl failed for web-b (id-b)"
+  },
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "wafv2",
+    "get_web_acl",
+    "us-gov-west-1",
+    {
+     "Id": "id-a",
+     "Name": "web-a",
+     "Scope": "REGIONAL"
+    }
+   ],
+   [
+    "wafv2",
+    "get_web_acl",
+    "us-gov-west-1",
+    {
+     "Id": "id-b",
+     "Name": "web-b",
+     "Scope": "REGIONAL"
+    }
+   ],
+   [
+    "wafv2",
+    "list_web_acls",
+    "us-gov-west-1",
+    {
+     "Scope": "REGIONAL"
+    }
+   ]
+  ],
+  "unexpected": []
+ },
+ "every_acl_denied": {
+  "exit": 1,
+  "files": {
+   "aws_waf_all_rules_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "5 AWS API failure(s); first: aws wafv2 get-web-acl failed for web-0 (id-0); aws wafv2 get-web-acl failed for web-1 (id-1); aws wafv2 get-web-acl failed for web-2 (id-2)(+2 more)"
+  },
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "wafv2",
+    "get_web_acl",
+    "us-gov-west-1",
+    {
+     "Id": "id-0",
+     "Name": "web-0",
+     "Scope": "REGIONAL"
+    }
+   ],
+   [
+    "wafv2",
+    "get_web_acl",
+    "us-gov-west-1",
+    {
+     "Id": "id-1",
+     "Name": "web-1",
+     "Scope": "REGIONAL"
+    }
+   ],
+   [
+    "wafv2",
+    "get_web_acl",
+    "us-gov-west-1",
+    {
+     "Id": "id-2",
+     "Name": "web-2",
+     "Scope": "REGIONAL"
+    }
+   ],
+   [
+    "wafv2",
+    "get_web_acl",
+    "us-gov-west-1",
+    {
+     "Id": "id-3",
+     "Name": "web-3",
+     "Scope": "REGIONAL"
+    }
+   ],
+   [
+    "wafv2",
+    "get_web_acl",
+    "us-gov-west-1",
+    {
+     "Id": "id-4",
+     "Name": "web-4",
+     "Scope": "REGIONAL"
+    }
+   ],
+   [
+    "wafv2",
+    "list_web_acls",
+    "us-gov-west-1",
+    {
+     "Scope": "REGIONAL"
+    }
+   ]
+  ],
+  "unexpected": []
+ }
+}

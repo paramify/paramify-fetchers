@@ -1,13 +1,13 @@
 name: aws_ec2_public_exposure
-version: 0.2.0
+version: 0.2.1
 description: Lists EC2 instances with their public IP/DNS, IMDSv2 metadata options (http_tokens, http_endpoint), and attached security groups.
 category: aws
 
 supports_targets: true
 
 runtime:
-  type: bash
-  entry: fetcher.sh
+  type: python
+  entry: fetcher.py
 
 output:
   type: json
@@ -33,4 +33,4 @@ ksis:
 evidence_set:
   reference_id: EVD-EC2-PUBLIC-EXPOSURE
   name: EC2 Public Exposure
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/ec2_public_exposure/fetcher.sh. Commands executed: aws ec2 describe-instances.'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/ec2_public_exposure/fetcher.py. Commands executed: aws ec2 describe-instances.'

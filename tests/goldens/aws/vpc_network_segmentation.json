@@ -1,0 +1,7588 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_vpc_network_segmentation_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "ResourceType": "Vpcs",
+      "Items": []
+     },
+     {
+      "ResourceType": "Subnets",
+      "Items": []
+     },
+     {
+      "ResourceType": "VpcPeeringConnections",
+      "Items": []
+     },
+     {
+      "ResourceType": "VpcEndpoints",
+      "Items": []
+     },
+     {
+      "ResourceType": "RouteTables",
+      "Items": []
+     },
+     {
+      "ResourceType": "InternetGateways",
+      "Items": []
+     },
+     {
+      "ResourceType": "NatGateways",
+      "Items": []
+     },
+     {
+      "ResourceType": "SubnetRouteTables",
+      "Items": []
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "ec2",
+    "describe_internet_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_nat_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_route_tables",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_subnets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpc_endpoints",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpc_peering_connections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpcs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_vpc_network_segmentation_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "ResourceType": "Vpcs",
+      "Items": [
+       {
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.0.0/16",
+        "IsDefault": false,
+        "State": "available",
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "VpcId": "vpc-2",
+        "CidrBlock": null,
+        "IsDefault": true,
+        "State": null,
+        "Tags": null
+       }
+      ]
+     },
+     {
+      "ResourceType": "Subnets",
+      "Items": [
+       {
+        "SubnetId": "s-explicit",
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-main",
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-associating",
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-left",
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-no-state",
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-twice",
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-lost",
+        "VpcId": "vpc-9",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-2",
+        "VpcId": "vpc-2",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "ResourceType": "VpcPeeringConnections",
+      "Items": [
+       {
+        "VpcPeeringConnectionId": "pcx-1",
+        "Status": "active",
+        "RequesterVpc": "vpc-1",
+        "RequesterCidr": "10.0.0.0/16",
+        "AccepterVpc": "vpc-2",
+        "AccepterCidr": "10.2.0.0/16",
+        "Tags": []
+       },
+       {
+        "VpcPeeringConnectionId": "pcx-2",
+        "Status": null,
+        "RequesterVpc": null,
+        "RequesterCidr": null,
+        "AccepterVpc": null,
+        "AccepterCidr": null,
+        "Tags": null
+       }
+      ]
+     },
+     {
+      "ResourceType": "VpcEndpoints",
+      "Items": [
+       {
+        "VpcEndpointId": "vpce-s3",
+        "VpcId": "vpc-1",
+        "ServiceName": "s3",
+        "VpcEndpointType": "Gateway",
+        "State": "available",
+        "SubnetIds": [],
+        "OwnerId": "1",
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "VpcEndpointId": "vpce-fw",
+        "VpcId": null,
+        "ServiceName": null,
+        "VpcEndpointType": "GatewayLoadBalancer",
+        "State": null,
+        "SubnetIds": [
+         "s-main"
+        ],
+        "OwnerId": null,
+        "Tags": null
+       },
+       {
+        "VpcEndpointId": "vpce-typeless",
+        "VpcId": null,
+        "ServiceName": null,
+        "VpcEndpointType": null,
+        "State": null,
+        "SubnetIds": null,
+        "OwnerId": null,
+        "Tags": null
+       }
+      ]
+     },
+     {
+      "ResourceType": "RouteTables",
+      "Items": [
+       {
+        "RouteTableId": "rtb-main",
+        "VpcId": "vpc-1",
+        "OwnerId": "111122223333",
+        "Associations": [
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": true,
+          "SubnetId": null,
+          "GatewayId": null,
+          "State": "associated"
+         }
+        ],
+        "Routes": [
+         {
+          "Destination": "10.0.0.0/16",
+          "TargetType": "local",
+          "TargetId": "local",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.9.0.0/16",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-gone",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "blackhole",
+          "Origin": "CreateRoute"
+         }
+        ],
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "RouteTableId": "rtb-explicit",
+        "VpcId": "vpc-1",
+        "OwnerId": "111122223333",
+        "Associations": [
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": "s-explicit",
+          "GatewayId": null,
+          "State": "associated"
+         },
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": "s-associating",
+          "GatewayId": null,
+          "State": "associating"
+         },
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": "s-no-state",
+          "GatewayId": null,
+          "State": null
+         },
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": "s-left",
+          "GatewayId": null,
+          "State": "disassociated"
+         },
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": "s-twice",
+          "GatewayId": null,
+          "State": "associated"
+         }
+        ],
+        "Routes": [
+         {
+          "Destination": "10.0.0.0/16",
+          "TargetType": "local",
+          "TargetId": "local",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-fw",
+          "TargetEndpointType": "GatewayLoadBalancer",
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "::/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         },
+         {
+          "Destination": "pl-1",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-s3",
+          "TargetEndpointType": "Gateway",
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         },
+         {
+          "Destination": "pl-2",
+          "TargetType": null,
+          "TargetId": null,
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         }
+        ],
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "RouteTableId": "rtb-edge",
+        "VpcId": "vpc-1",
+        "OwnerId": "111122223333",
+        "Associations": [
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": null,
+          "GatewayId": "igw-1",
+          "State": "associated"
+         },
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": null,
+          "GatewayId": "igw-2",
+          "State": "disassociated"
+         }
+        ],
+        "Routes": [
+         {
+          "Destination": "10.0.0.0/16",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.1.0.0/16",
+          "TargetType": "virtual-private-gateway",
+          "TargetId": "vgw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.2.0.0/16",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-s3",
+          "TargetEndpointType": "Gateway",
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.3.0.0/16",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-unknown",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.4.0.0/16",
+          "TargetType": "other-gateway",
+          "TargetId": "VpcLattice",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.5.0.0/16",
+          "TargetType": "nat-gateway",
+          "TargetId": "nat-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.6.0.0/16",
+          "TargetType": "egress-only-internet-gateway",
+          "TargetId": "eigw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.7.0.0/16",
+          "TargetType": "transit-gateway",
+          "TargetId": "tgw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.8.0.0/16",
+          "TargetType": "vpc-peering-connection",
+          "TargetId": "pcx-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.9.0.0/16",
+          "TargetType": "instance",
+          "TargetId": "i-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.10.0.0/16",
+          "TargetType": "network-interface",
+          "TargetId": "eni-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.11.0.0/16",
+          "TargetType": "local-gateway",
+          "TargetId": "lgw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.12.0.0/16",
+          "TargetType": "carrier-gateway",
+          "TargetId": "cagw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.13.0.0/16",
+          "TargetType": "core-network",
+          "TargetId": "arn:core",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.14.0.0/16",
+          "TargetType": "odb-network",
+          "TargetId": "arn:odb",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.15.0.0/16",
+          "TargetType": null,
+          "TargetId": null,
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.16.0.0/16",
+          "TargetType": null,
+          "TargetId": null,
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         }
+        ],
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "RouteTableId": "rtb-edge-2",
+        "VpcId": "vpc-1",
+        "OwnerId": "111122223333",
+        "Associations": [
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": null,
+          "GatewayId": "igw-1",
+          "State": null
+         },
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": null,
+          "GatewayId": "igw-1",
+          "State": "associating"
+         }
+        ],
+        "Routes": [],
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "RouteTableId": "rtb-twice",
+        "VpcId": "vpc-1",
+        "OwnerId": "111122223333",
+        "Associations": [
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": "s-twice",
+          "GatewayId": null,
+          "State": "associated"
+         }
+        ],
+        "Routes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-gone",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "blackhole",
+          "Origin": "CreateRoute"
+         }
+        ],
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "RouteTableId": "rtb-main-2",
+        "VpcId": "vpc-2",
+        "OwnerId": "111122223333",
+        "Associations": [
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": true,
+          "SubnetId": null,
+          "GatewayId": null,
+          "State": "disassociated"
+         }
+        ],
+        "Routes": [
+         {
+          "Destination": "10.0.0.0/8",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-typeless",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         }
+        ],
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "ResourceType": "InternetGateways",
+      "Items": [
+       {
+        "InternetGatewayId": "igw-2",
+        "OwnerId": "1",
+        "Attachments": [],
+        "EdgeRouteTableIds": [],
+        "Tags": []
+       },
+       {
+        "InternetGatewayId": "igw-1",
+        "OwnerId": "1",
+        "Attachments": [
+         {
+          "VpcId": "vpc-1",
+          "State": "available"
+         },
+         {
+          "VpcId": null,
+          "State": null
+         }
+        ],
+        "EdgeRouteTableIds": [
+         "rtb-edge",
+         "rtb-edge-2"
+        ],
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "ResourceType": "NatGateways",
+      "Items": [
+       {
+        "NatGatewayId": "nat-1",
+        "VpcId": "vpc-1",
+        "SubnetId": "s-main",
+        "ConnectivityType": "public",
+        "AvailabilityMode": "zonal",
+        "RouteTableId": null,
+        "State": "available",
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "NatGatewayId": "nat-2",
+        "VpcId": null,
+        "SubnetId": null,
+        "ConnectivityType": null,
+        "AvailabilityMode": null,
+        "RouteTableId": "rtb",
+        "State": null,
+        "Tags": null
+       }
+      ]
+     },
+     {
+      "ResourceType": "SubnetRouteTables",
+      "Items": [
+       {
+        "SubnetId": "s-explicit",
+        "VpcId": "vpc-1",
+        "RouteTableId": "rtb-explicit",
+        "RouteTableSource": "explicit",
+        "DirectInternetGatewayRoute": true,
+        "InternetGatewayRoutes": [
+         {
+          "Destination": "::/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         }
+        ],
+        "DefaultRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-fw",
+          "TargetEndpointType": "GatewayLoadBalancer",
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "::/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-main",
+        "VpcId": "vpc-1",
+        "RouteTableId": "rtb-main",
+        "RouteTableSource": "main",
+        "DirectInternetGatewayRoute": true,
+        "InternetGatewayRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.9.0.0/16",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-gone",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "blackhole",
+          "Origin": "CreateRoute"
+         }
+        ],
+        "DefaultRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-associating",
+        "VpcId": "vpc-1",
+        "RouteTableId": "rtb-explicit",
+        "RouteTableSource": "explicit",
+        "DirectInternetGatewayRoute": true,
+        "InternetGatewayRoutes": [
+         {
+          "Destination": "::/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         }
+        ],
+        "DefaultRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-fw",
+          "TargetEndpointType": "GatewayLoadBalancer",
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "::/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-left",
+        "VpcId": "vpc-1",
+        "RouteTableId": "rtb-main",
+        "RouteTableSource": "main",
+        "DirectInternetGatewayRoute": true,
+        "InternetGatewayRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.9.0.0/16",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-gone",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "blackhole",
+          "Origin": "CreateRoute"
+         }
+        ],
+        "DefaultRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-no-state",
+        "VpcId": "vpc-1",
+        "RouteTableId": "rtb-explicit",
+        "RouteTableSource": "explicit",
+        "DirectInternetGatewayRoute": true,
+        "InternetGatewayRoutes": [
+         {
+          "Destination": "::/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         }
+        ],
+        "DefaultRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-fw",
+          "TargetEndpointType": "GatewayLoadBalancer",
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "::/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-twice",
+        "VpcId": "vpc-1",
+        "RouteTableId": "rtb-twice",
+        "RouteTableSource": "explicit",
+        "DirectInternetGatewayRoute": false,
+        "InternetGatewayRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-gone",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "blackhole",
+          "Origin": "CreateRoute"
+         }
+        ],
+        "DefaultRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-gone",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "blackhole",
+          "Origin": "CreateRoute"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-lost",
+        "VpcId": "vpc-9",
+        "RouteTableId": null,
+        "RouteTableSource": null,
+        "DirectInternetGatewayRoute": null,
+        "InternetGatewayRoutes": null,
+        "DefaultRoutes": null
+       },
+       {
+        "SubnetId": "s-2",
+        "VpcId": "vpc-2",
+        "RouteTableId": "rtb-main-2",
+        "RouteTableSource": "main",
+        "DirectInternetGatewayRoute": false,
+        "InternetGatewayRoutes": [],
+        "DefaultRoutes": []
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "ec2",
+    "describe_internet_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_nat_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_route_tables",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_subnets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpc_endpoints",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpc_peering_connections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpcs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "missing_fields": {
+  "exit": 0,
+  "files": {
+   "aws_vpc_network_segmentation_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "ResourceType": "Vpcs",
+      "Items": [
+       {
+        "VpcId": null,
+        "CidrBlock": null,
+        "IsDefault": null,
+        "State": null,
+        "Tags": null
+       }
+      ]
+     },
+     {
+      "ResourceType": "Subnets",
+      "Items": [
+       {
+        "SubnetId": "s-1",
+        "VpcId": "vpc-1",
+        "CidrBlock": null,
+        "AvailabilityZone": null,
+        "DefaultForAz": null,
+        "MapPublicIpOnLaunch": null,
+        "Tags": null
+       }
+      ]
+     },
+     {
+      "ResourceType": "VpcPeeringConnections",
+      "Items": [
+       {
+        "VpcPeeringConnectionId": null,
+        "Status": null,
+        "RequesterVpc": null,
+        "RequesterCidr": null,
+        "AccepterVpc": null,
+        "AccepterCidr": null,
+        "Tags": null
+       }
+      ]
+     },
+     {
+      "ResourceType": "VpcEndpoints",
+      "Items": []
+     },
+     {
+      "ResourceType": "RouteTables",
+      "Items": [
+       {
+        "RouteTableId": "rtb-1",
+        "VpcId": "vpc-1",
+        "OwnerId": null,
+        "Associations": [],
+        "Routes": [],
+        "Tags": null
+       }
+      ]
+     },
+     {
+      "ResourceType": "InternetGateways",
+      "Items": [
+       {
+        "InternetGatewayId": "igw-1",
+        "OwnerId": null,
+        "Attachments": [],
+        "EdgeRouteTableIds": [],
+        "Tags": null
+       }
+      ]
+     },
+     {
+      "ResourceType": "NatGateways",
+      "Items": [
+       {
+        "NatGatewayId": null,
+        "VpcId": null,
+        "SubnetId": null,
+        "ConnectivityType": null,
+        "AvailabilityMode": null,
+        "RouteTableId": null,
+        "State": null,
+        "Tags": null
+       }
+      ]
+     },
+     {
+      "ResourceType": "SubnetRouteTables",
+      "Items": [
+       {
+        "SubnetId": "s-1",
+        "VpcId": "vpc-1",
+        "RouteTableId": null,
+        "RouteTableSource": null,
+        "DirectInternetGatewayRoute": null,
+        "InternetGatewayRoutes": null,
+        "DefaultRoutes": null
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "ec2",
+    "describe_internet_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_nat_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_route_tables",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_subnets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpc_endpoints",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpc_peering_connections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpcs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "vpcs_denied": {
+  "exit": 1,
+  "files": {
+   "aws_vpc_network_segmentation_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "ResourceType": "Subnets",
+      "Items": [
+       {
+        "SubnetId": "s-explicit",
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-main",
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-associating",
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-left",
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-no-state",
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-twice",
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-lost",
+        "VpcId": "vpc-9",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-2",
+        "VpcId": "vpc-2",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "ResourceType": "VpcPeeringConnections",
+      "Items": [
+       {
+        "VpcPeeringConnectionId": "pcx-1",
+        "Status": "active",
+        "RequesterVpc": "vpc-1",
+        "RequesterCidr": "10.0.0.0/16",
+        "AccepterVpc": "vpc-2",
+        "AccepterCidr": "10.2.0.0/16",
+        "Tags": []
+       },
+       {
+        "VpcPeeringConnectionId": "pcx-2",
+        "Status": null,
+        "RequesterVpc": null,
+        "RequesterCidr": null,
+        "AccepterVpc": null,
+        "AccepterCidr": null,
+        "Tags": null
+       }
+      ]
+     },
+     {
+      "ResourceType": "VpcEndpoints",
+      "Items": [
+       {
+        "VpcEndpointId": "vpce-s3",
+        "VpcId": "vpc-1",
+        "ServiceName": "s3",
+        "VpcEndpointType": "Gateway",
+        "State": "available",
+        "SubnetIds": [],
+        "OwnerId": "1",
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "VpcEndpointId": "vpce-fw",
+        "VpcId": null,
+        "ServiceName": null,
+        "VpcEndpointType": "GatewayLoadBalancer",
+        "State": null,
+        "SubnetIds": [
+         "s-main"
+        ],
+        "OwnerId": null,
+        "Tags": null
+       },
+       {
+        "VpcEndpointId": "vpce-typeless",
+        "VpcId": null,
+        "ServiceName": null,
+        "VpcEndpointType": null,
+        "State": null,
+        "SubnetIds": null,
+        "OwnerId": null,
+        "Tags": null
+       }
+      ]
+     },
+     {
+      "ResourceType": "RouteTables",
+      "Items": [
+       {
+        "RouteTableId": "rtb-main",
+        "VpcId": "vpc-1",
+        "OwnerId": "111122223333",
+        "Associations": [
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": true,
+          "SubnetId": null,
+          "GatewayId": null,
+          "State": "associated"
+         }
+        ],
+        "Routes": [
+         {
+          "Destination": "10.0.0.0/16",
+          "TargetType": "local",
+          "TargetId": "local",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.9.0.0/16",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-gone",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "blackhole",
+          "Origin": "CreateRoute"
+         }
+        ],
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "RouteTableId": "rtb-explicit",
+        "VpcId": "vpc-1",
+        "OwnerId": "111122223333",
+        "Associations": [
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": "s-explicit",
+          "GatewayId": null,
+          "State": "associated"
+         },
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": "s-associating",
+          "GatewayId": null,
+          "State": "associating"
+         },
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": "s-no-state",
+          "GatewayId": null,
+          "State": null
+         },
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": "s-left",
+          "GatewayId": null,
+          "State": "disassociated"
+         },
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": "s-twice",
+          "GatewayId": null,
+          "State": "associated"
+         }
+        ],
+        "Routes": [
+         {
+          "Destination": "10.0.0.0/16",
+          "TargetType": "local",
+          "TargetId": "local",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-fw",
+          "TargetEndpointType": "GatewayLoadBalancer",
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "::/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         },
+         {
+          "Destination": "pl-1",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-s3",
+          "TargetEndpointType": "Gateway",
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         },
+         {
+          "Destination": "pl-2",
+          "TargetType": null,
+          "TargetId": null,
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         }
+        ],
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "RouteTableId": "rtb-edge",
+        "VpcId": "vpc-1",
+        "OwnerId": "111122223333",
+        "Associations": [
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": null,
+          "GatewayId": "igw-1",
+          "State": "associated"
+         },
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": null,
+          "GatewayId": "igw-2",
+          "State": "disassociated"
+         }
+        ],
+        "Routes": [
+         {
+          "Destination": "10.0.0.0/16",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.1.0.0/16",
+          "TargetType": "virtual-private-gateway",
+          "TargetId": "vgw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.2.0.0/16",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-s3",
+          "TargetEndpointType": "Gateway",
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.3.0.0/16",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-unknown",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.4.0.0/16",
+          "TargetType": "other-gateway",
+          "TargetId": "VpcLattice",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.5.0.0/16",
+          "TargetType": "nat-gateway",
+          "TargetId": "nat-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.6.0.0/16",
+          "TargetType": "egress-only-internet-gateway",
+          "TargetId": "eigw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.7.0.0/16",
+          "TargetType": "transit-gateway",
+          "TargetId": "tgw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.8.0.0/16",
+          "TargetType": "vpc-peering-connection",
+          "TargetId": "pcx-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.9.0.0/16",
+          "TargetType": "instance",
+          "TargetId": "i-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.10.0.0/16",
+          "TargetType": "network-interface",
+          "TargetId": "eni-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.11.0.0/16",
+          "TargetType": "local-gateway",
+          "TargetId": "lgw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.12.0.0/16",
+          "TargetType": "carrier-gateway",
+          "TargetId": "cagw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.13.0.0/16",
+          "TargetType": "core-network",
+          "TargetId": "arn:core",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.14.0.0/16",
+          "TargetType": "odb-network",
+          "TargetId": "arn:odb",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.15.0.0/16",
+          "TargetType": null,
+          "TargetId": null,
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.16.0.0/16",
+          "TargetType": null,
+          "TargetId": null,
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         }
+        ],
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "RouteTableId": "rtb-edge-2",
+        "VpcId": "vpc-1",
+        "OwnerId": "111122223333",
+        "Associations": [
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": null,
+          "GatewayId": "igw-1",
+          "State": null
+         },
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": null,
+          "GatewayId": "igw-1",
+          "State": "associating"
+         }
+        ],
+        "Routes": [],
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "RouteTableId": "rtb-twice",
+        "VpcId": "vpc-1",
+        "OwnerId": "111122223333",
+        "Associations": [
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": "s-twice",
+          "GatewayId": null,
+          "State": "associated"
+         }
+        ],
+        "Routes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-gone",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "blackhole",
+          "Origin": "CreateRoute"
+         }
+        ],
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "RouteTableId": "rtb-main-2",
+        "VpcId": "vpc-2",
+        "OwnerId": "111122223333",
+        "Associations": [
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": true,
+          "SubnetId": null,
+          "GatewayId": null,
+          "State": "disassociated"
+         }
+        ],
+        "Routes": [
+         {
+          "Destination": "10.0.0.0/8",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-typeless",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         }
+        ],
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "ResourceType": "InternetGateways",
+      "Items": [
+       {
+        "InternetGatewayId": "igw-2",
+        "OwnerId": "1",
+        "Attachments": [],
+        "EdgeRouteTableIds": [],
+        "Tags": []
+       },
+       {
+        "InternetGatewayId": "igw-1",
+        "OwnerId": "1",
+        "Attachments": [
+         {
+          "VpcId": "vpc-1",
+          "State": "available"
+         },
+         {
+          "VpcId": null,
+          "State": null
+         }
+        ],
+        "EdgeRouteTableIds": [
+         "rtb-edge",
+         "rtb-edge-2"
+        ],
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "ResourceType": "NatGateways",
+      "Items": [
+       {
+        "NatGatewayId": "nat-1",
+        "VpcId": "vpc-1",
+        "SubnetId": "s-main",
+        "ConnectivityType": "public",
+        "AvailabilityMode": "zonal",
+        "RouteTableId": null,
+        "State": "available",
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "NatGatewayId": "nat-2",
+        "VpcId": null,
+        "SubnetId": null,
+        "ConnectivityType": null,
+        "AvailabilityMode": null,
+        "RouteTableId": "rtb",
+        "State": null,
+        "Tags": null
+       }
+      ]
+     },
+     {
+      "ResourceType": "SubnetRouteTables",
+      "Items": [
+       {
+        "SubnetId": "s-explicit",
+        "VpcId": "vpc-1",
+        "RouteTableId": "rtb-explicit",
+        "RouteTableSource": "explicit",
+        "DirectInternetGatewayRoute": true,
+        "InternetGatewayRoutes": [
+         {
+          "Destination": "::/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         }
+        ],
+        "DefaultRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-fw",
+          "TargetEndpointType": "GatewayLoadBalancer",
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "::/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-main",
+        "VpcId": "vpc-1",
+        "RouteTableId": "rtb-main",
+        "RouteTableSource": "main",
+        "DirectInternetGatewayRoute": true,
+        "InternetGatewayRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.9.0.0/16",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-gone",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "blackhole",
+          "Origin": "CreateRoute"
+         }
+        ],
+        "DefaultRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-associating",
+        "VpcId": "vpc-1",
+        "RouteTableId": "rtb-explicit",
+        "RouteTableSource": "explicit",
+        "DirectInternetGatewayRoute": true,
+        "InternetGatewayRoutes": [
+         {
+          "Destination": "::/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         }
+        ],
+        "DefaultRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-fw",
+          "TargetEndpointType": "GatewayLoadBalancer",
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "::/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-left",
+        "VpcId": "vpc-1",
+        "RouteTableId": "rtb-main",
+        "RouteTableSource": "main",
+        "DirectInternetGatewayRoute": true,
+        "InternetGatewayRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.9.0.0/16",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-gone",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "blackhole",
+          "Origin": "CreateRoute"
+         }
+        ],
+        "DefaultRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-no-state",
+        "VpcId": "vpc-1",
+        "RouteTableId": "rtb-explicit",
+        "RouteTableSource": "explicit",
+        "DirectInternetGatewayRoute": true,
+        "InternetGatewayRoutes": [
+         {
+          "Destination": "::/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         }
+        ],
+        "DefaultRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-fw",
+          "TargetEndpointType": "GatewayLoadBalancer",
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "::/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-twice",
+        "VpcId": "vpc-1",
+        "RouteTableId": "rtb-twice",
+        "RouteTableSource": "explicit",
+        "DirectInternetGatewayRoute": false,
+        "InternetGatewayRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-gone",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "blackhole",
+          "Origin": "CreateRoute"
+         }
+        ],
+        "DefaultRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-gone",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "blackhole",
+          "Origin": "CreateRoute"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-lost",
+        "VpcId": "vpc-9",
+        "RouteTableId": null,
+        "RouteTableSource": null,
+        "DirectInternetGatewayRoute": null,
+        "InternetGatewayRoutes": null,
+        "DefaultRoutes": null
+       },
+       {
+        "SubnetId": "s-2",
+        "VpcId": "vpc-2",
+        "RouteTableId": "rtb-main-2",
+        "RouteTableSource": "main",
+        "DirectInternetGatewayRoute": false,
+        "InternetGatewayRoutes": [],
+        "DefaultRoutes": []
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws ec2 describe-vpcs failed"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_internet_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_nat_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_route_tables",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_subnets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpc_endpoints",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpc_peering_connections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpcs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "subnets_denied": {
+  "exit": 1,
+  "files": {
+   "aws_vpc_network_segmentation_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "ResourceType": "Vpcs",
+      "Items": [
+       {
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.0.0/16",
+        "IsDefault": false,
+        "State": "available",
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "VpcId": "vpc-2",
+        "CidrBlock": null,
+        "IsDefault": true,
+        "State": null,
+        "Tags": null
+       }
+      ]
+     },
+     {
+      "ResourceType": "VpcPeeringConnections",
+      "Items": [
+       {
+        "VpcPeeringConnectionId": "pcx-1",
+        "Status": "active",
+        "RequesterVpc": "vpc-1",
+        "RequesterCidr": "10.0.0.0/16",
+        "AccepterVpc": "vpc-2",
+        "AccepterCidr": "10.2.0.0/16",
+        "Tags": []
+       },
+       {
+        "VpcPeeringConnectionId": "pcx-2",
+        "Status": null,
+        "RequesterVpc": null,
+        "RequesterCidr": null,
+        "AccepterVpc": null,
+        "AccepterCidr": null,
+        "Tags": null
+       }
+      ]
+     },
+     {
+      "ResourceType": "VpcEndpoints",
+      "Items": [
+       {
+        "VpcEndpointId": "vpce-s3",
+        "VpcId": "vpc-1",
+        "ServiceName": "s3",
+        "VpcEndpointType": "Gateway",
+        "State": "available",
+        "SubnetIds": [],
+        "OwnerId": "1",
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "VpcEndpointId": "vpce-fw",
+        "VpcId": null,
+        "ServiceName": null,
+        "VpcEndpointType": "GatewayLoadBalancer",
+        "State": null,
+        "SubnetIds": [
+         "s-main"
+        ],
+        "OwnerId": null,
+        "Tags": null
+       },
+       {
+        "VpcEndpointId": "vpce-typeless",
+        "VpcId": null,
+        "ServiceName": null,
+        "VpcEndpointType": null,
+        "State": null,
+        "SubnetIds": null,
+        "OwnerId": null,
+        "Tags": null
+       }
+      ]
+     },
+     {
+      "ResourceType": "RouteTables",
+      "Items": [
+       {
+        "RouteTableId": "rtb-main",
+        "VpcId": "vpc-1",
+        "OwnerId": "111122223333",
+        "Associations": [
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": true,
+          "SubnetId": null,
+          "GatewayId": null,
+          "State": "associated"
+         }
+        ],
+        "Routes": [
+         {
+          "Destination": "10.0.0.0/16",
+          "TargetType": "local",
+          "TargetId": "local",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.9.0.0/16",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-gone",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "blackhole",
+          "Origin": "CreateRoute"
+         }
+        ],
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "RouteTableId": "rtb-explicit",
+        "VpcId": "vpc-1",
+        "OwnerId": "111122223333",
+        "Associations": [
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": "s-explicit",
+          "GatewayId": null,
+          "State": "associated"
+         },
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": "s-associating",
+          "GatewayId": null,
+          "State": "associating"
+         },
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": "s-no-state",
+          "GatewayId": null,
+          "State": null
+         },
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": "s-left",
+          "GatewayId": null,
+          "State": "disassociated"
+         },
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": "s-twice",
+          "GatewayId": null,
+          "State": "associated"
+         }
+        ],
+        "Routes": [
+         {
+          "Destination": "10.0.0.0/16",
+          "TargetType": "local",
+          "TargetId": "local",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-fw",
+          "TargetEndpointType": "GatewayLoadBalancer",
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "::/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         },
+         {
+          "Destination": "pl-1",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-s3",
+          "TargetEndpointType": "Gateway",
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         },
+         {
+          "Destination": "pl-2",
+          "TargetType": null,
+          "TargetId": null,
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         }
+        ],
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "RouteTableId": "rtb-edge",
+        "VpcId": "vpc-1",
+        "OwnerId": "111122223333",
+        "Associations": [
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": null,
+          "GatewayId": "igw-1",
+          "State": "associated"
+         },
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": null,
+          "GatewayId": "igw-2",
+          "State": "disassociated"
+         }
+        ],
+        "Routes": [
+         {
+          "Destination": "10.0.0.0/16",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.1.0.0/16",
+          "TargetType": "virtual-private-gateway",
+          "TargetId": "vgw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.2.0.0/16",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-s3",
+          "TargetEndpointType": "Gateway",
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.3.0.0/16",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-unknown",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.4.0.0/16",
+          "TargetType": "other-gateway",
+          "TargetId": "VpcLattice",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.5.0.0/16",
+          "TargetType": "nat-gateway",
+          "TargetId": "nat-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.6.0.0/16",
+          "TargetType": "egress-only-internet-gateway",
+          "TargetId": "eigw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.7.0.0/16",
+          "TargetType": "transit-gateway",
+          "TargetId": "tgw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.8.0.0/16",
+          "TargetType": "vpc-peering-connection",
+          "TargetId": "pcx-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.9.0.0/16",
+          "TargetType": "instance",
+          "TargetId": "i-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.10.0.0/16",
+          "TargetType": "network-interface",
+          "TargetId": "eni-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.11.0.0/16",
+          "TargetType": "local-gateway",
+          "TargetId": "lgw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.12.0.0/16",
+          "TargetType": "carrier-gateway",
+          "TargetId": "cagw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.13.0.0/16",
+          "TargetType": "core-network",
+          "TargetId": "arn:core",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.14.0.0/16",
+          "TargetType": "odb-network",
+          "TargetId": "arn:odb",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.15.0.0/16",
+          "TargetType": null,
+          "TargetId": null,
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.16.0.0/16",
+          "TargetType": null,
+          "TargetId": null,
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         }
+        ],
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "RouteTableId": "rtb-edge-2",
+        "VpcId": "vpc-1",
+        "OwnerId": "111122223333",
+        "Associations": [
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": null,
+          "GatewayId": "igw-1",
+          "State": null
+         },
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": null,
+          "GatewayId": "igw-1",
+          "State": "associating"
+         }
+        ],
+        "Routes": [],
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "RouteTableId": "rtb-twice",
+        "VpcId": "vpc-1",
+        "OwnerId": "111122223333",
+        "Associations": [
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": "s-twice",
+          "GatewayId": null,
+          "State": "associated"
+         }
+        ],
+        "Routes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-gone",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "blackhole",
+          "Origin": "CreateRoute"
+         }
+        ],
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "RouteTableId": "rtb-main-2",
+        "VpcId": "vpc-2",
+        "OwnerId": "111122223333",
+        "Associations": [
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": true,
+          "SubnetId": null,
+          "GatewayId": null,
+          "State": "disassociated"
+         }
+        ],
+        "Routes": [
+         {
+          "Destination": "10.0.0.0/8",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-typeless",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         }
+        ],
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "ResourceType": "InternetGateways",
+      "Items": [
+       {
+        "InternetGatewayId": "igw-2",
+        "OwnerId": "1",
+        "Attachments": [],
+        "EdgeRouteTableIds": [],
+        "Tags": []
+       },
+       {
+        "InternetGatewayId": "igw-1",
+        "OwnerId": "1",
+        "Attachments": [
+         {
+          "VpcId": "vpc-1",
+          "State": "available"
+         },
+         {
+          "VpcId": null,
+          "State": null
+         }
+        ],
+        "EdgeRouteTableIds": [
+         "rtb-edge",
+         "rtb-edge-2"
+        ],
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "ResourceType": "NatGateways",
+      "Items": [
+       {
+        "NatGatewayId": "nat-1",
+        "VpcId": "vpc-1",
+        "SubnetId": "s-main",
+        "ConnectivityType": "public",
+        "AvailabilityMode": "zonal",
+        "RouteTableId": null,
+        "State": "available",
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "NatGatewayId": "nat-2",
+        "VpcId": null,
+        "SubnetId": null,
+        "ConnectivityType": null,
+        "AvailabilityMode": null,
+        "RouteTableId": "rtb",
+        "State": null,
+        "Tags": null
+       }
+      ]
+     },
+     {
+      "ResourceType": "SubnetRouteTables",
+      "Items": null
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws ec2 describe-subnets failed"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_internet_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_nat_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_route_tables",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_subnets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpc_endpoints",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpc_peering_connections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpcs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "peerings_denied": {
+  "exit": 1,
+  "files": {
+   "aws_vpc_network_segmentation_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "ResourceType": "Vpcs",
+      "Items": [
+       {
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.0.0/16",
+        "IsDefault": false,
+        "State": "available",
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "VpcId": "vpc-2",
+        "CidrBlock": null,
+        "IsDefault": true,
+        "State": null,
+        "Tags": null
+       }
+      ]
+     },
+     {
+      "ResourceType": "Subnets",
+      "Items": [
+       {
+        "SubnetId": "s-explicit",
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-main",
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-associating",
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-left",
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-no-state",
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-twice",
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-lost",
+        "VpcId": "vpc-9",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-2",
+        "VpcId": "vpc-2",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "ResourceType": "VpcEndpoints",
+      "Items": [
+       {
+        "VpcEndpointId": "vpce-s3",
+        "VpcId": "vpc-1",
+        "ServiceName": "s3",
+        "VpcEndpointType": "Gateway",
+        "State": "available",
+        "SubnetIds": [],
+        "OwnerId": "1",
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "VpcEndpointId": "vpce-fw",
+        "VpcId": null,
+        "ServiceName": null,
+        "VpcEndpointType": "GatewayLoadBalancer",
+        "State": null,
+        "SubnetIds": [
+         "s-main"
+        ],
+        "OwnerId": null,
+        "Tags": null
+       },
+       {
+        "VpcEndpointId": "vpce-typeless",
+        "VpcId": null,
+        "ServiceName": null,
+        "VpcEndpointType": null,
+        "State": null,
+        "SubnetIds": null,
+        "OwnerId": null,
+        "Tags": null
+       }
+      ]
+     },
+     {
+      "ResourceType": "RouteTables",
+      "Items": [
+       {
+        "RouteTableId": "rtb-main",
+        "VpcId": "vpc-1",
+        "OwnerId": "111122223333",
+        "Associations": [
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": true,
+          "SubnetId": null,
+          "GatewayId": null,
+          "State": "associated"
+         }
+        ],
+        "Routes": [
+         {
+          "Destination": "10.0.0.0/16",
+          "TargetType": "local",
+          "TargetId": "local",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.9.0.0/16",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-gone",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "blackhole",
+          "Origin": "CreateRoute"
+         }
+        ],
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "RouteTableId": "rtb-explicit",
+        "VpcId": "vpc-1",
+        "OwnerId": "111122223333",
+        "Associations": [
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": "s-explicit",
+          "GatewayId": null,
+          "State": "associated"
+         },
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": "s-associating",
+          "GatewayId": null,
+          "State": "associating"
+         },
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": "s-no-state",
+          "GatewayId": null,
+          "State": null
+         },
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": "s-left",
+          "GatewayId": null,
+          "State": "disassociated"
+         },
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": "s-twice",
+          "GatewayId": null,
+          "State": "associated"
+         }
+        ],
+        "Routes": [
+         {
+          "Destination": "10.0.0.0/16",
+          "TargetType": "local",
+          "TargetId": "local",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-fw",
+          "TargetEndpointType": "GatewayLoadBalancer",
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "::/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         },
+         {
+          "Destination": "pl-1",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-s3",
+          "TargetEndpointType": "Gateway",
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         },
+         {
+          "Destination": "pl-2",
+          "TargetType": null,
+          "TargetId": null,
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         }
+        ],
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "RouteTableId": "rtb-edge",
+        "VpcId": "vpc-1",
+        "OwnerId": "111122223333",
+        "Associations": [
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": null,
+          "GatewayId": "igw-1",
+          "State": "associated"
+         },
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": null,
+          "GatewayId": "igw-2",
+          "State": "disassociated"
+         }
+        ],
+        "Routes": [
+         {
+          "Destination": "10.0.0.0/16",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.1.0.0/16",
+          "TargetType": "virtual-private-gateway",
+          "TargetId": "vgw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.2.0.0/16",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-s3",
+          "TargetEndpointType": "Gateway",
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.3.0.0/16",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-unknown",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.4.0.0/16",
+          "TargetType": "other-gateway",
+          "TargetId": "VpcLattice",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.5.0.0/16",
+          "TargetType": "nat-gateway",
+          "TargetId": "nat-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.6.0.0/16",
+          "TargetType": "egress-only-internet-gateway",
+          "TargetId": "eigw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.7.0.0/16",
+          "TargetType": "transit-gateway",
+          "TargetId": "tgw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.8.0.0/16",
+          "TargetType": "vpc-peering-connection",
+          "TargetId": "pcx-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.9.0.0/16",
+          "TargetType": "instance",
+          "TargetId": "i-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.10.0.0/16",
+          "TargetType": "network-interface",
+          "TargetId": "eni-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.11.0.0/16",
+          "TargetType": "local-gateway",
+          "TargetId": "lgw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.12.0.0/16",
+          "TargetType": "carrier-gateway",
+          "TargetId": "cagw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.13.0.0/16",
+          "TargetType": "core-network",
+          "TargetId": "arn:core",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.14.0.0/16",
+          "TargetType": "odb-network",
+          "TargetId": "arn:odb",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.15.0.0/16",
+          "TargetType": null,
+          "TargetId": null,
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.16.0.0/16",
+          "TargetType": null,
+          "TargetId": null,
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         }
+        ],
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "RouteTableId": "rtb-edge-2",
+        "VpcId": "vpc-1",
+        "OwnerId": "111122223333",
+        "Associations": [
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": null,
+          "GatewayId": "igw-1",
+          "State": null
+         },
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": null,
+          "GatewayId": "igw-1",
+          "State": "associating"
+         }
+        ],
+        "Routes": [],
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "RouteTableId": "rtb-twice",
+        "VpcId": "vpc-1",
+        "OwnerId": "111122223333",
+        "Associations": [
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": "s-twice",
+          "GatewayId": null,
+          "State": "associated"
+         }
+        ],
+        "Routes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-gone",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "blackhole",
+          "Origin": "CreateRoute"
+         }
+        ],
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "RouteTableId": "rtb-main-2",
+        "VpcId": "vpc-2",
+        "OwnerId": "111122223333",
+        "Associations": [
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": true,
+          "SubnetId": null,
+          "GatewayId": null,
+          "State": "disassociated"
+         }
+        ],
+        "Routes": [
+         {
+          "Destination": "10.0.0.0/8",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-typeless",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         }
+        ],
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "ResourceType": "InternetGateways",
+      "Items": [
+       {
+        "InternetGatewayId": "igw-2",
+        "OwnerId": "1",
+        "Attachments": [],
+        "EdgeRouteTableIds": [],
+        "Tags": []
+       },
+       {
+        "InternetGatewayId": "igw-1",
+        "OwnerId": "1",
+        "Attachments": [
+         {
+          "VpcId": "vpc-1",
+          "State": "available"
+         },
+         {
+          "VpcId": null,
+          "State": null
+         }
+        ],
+        "EdgeRouteTableIds": [
+         "rtb-edge",
+         "rtb-edge-2"
+        ],
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "ResourceType": "NatGateways",
+      "Items": [
+       {
+        "NatGatewayId": "nat-1",
+        "VpcId": "vpc-1",
+        "SubnetId": "s-main",
+        "ConnectivityType": "public",
+        "AvailabilityMode": "zonal",
+        "RouteTableId": null,
+        "State": "available",
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "NatGatewayId": "nat-2",
+        "VpcId": null,
+        "SubnetId": null,
+        "ConnectivityType": null,
+        "AvailabilityMode": null,
+        "RouteTableId": "rtb",
+        "State": null,
+        "Tags": null
+       }
+      ]
+     },
+     {
+      "ResourceType": "SubnetRouteTables",
+      "Items": [
+       {
+        "SubnetId": "s-explicit",
+        "VpcId": "vpc-1",
+        "RouteTableId": "rtb-explicit",
+        "RouteTableSource": "explicit",
+        "DirectInternetGatewayRoute": true,
+        "InternetGatewayRoutes": [
+         {
+          "Destination": "::/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         }
+        ],
+        "DefaultRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-fw",
+          "TargetEndpointType": "GatewayLoadBalancer",
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "::/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-main",
+        "VpcId": "vpc-1",
+        "RouteTableId": "rtb-main",
+        "RouteTableSource": "main",
+        "DirectInternetGatewayRoute": true,
+        "InternetGatewayRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.9.0.0/16",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-gone",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "blackhole",
+          "Origin": "CreateRoute"
+         }
+        ],
+        "DefaultRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-associating",
+        "VpcId": "vpc-1",
+        "RouteTableId": "rtb-explicit",
+        "RouteTableSource": "explicit",
+        "DirectInternetGatewayRoute": true,
+        "InternetGatewayRoutes": [
+         {
+          "Destination": "::/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         }
+        ],
+        "DefaultRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-fw",
+          "TargetEndpointType": "GatewayLoadBalancer",
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "::/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-left",
+        "VpcId": "vpc-1",
+        "RouteTableId": "rtb-main",
+        "RouteTableSource": "main",
+        "DirectInternetGatewayRoute": true,
+        "InternetGatewayRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.9.0.0/16",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-gone",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "blackhole",
+          "Origin": "CreateRoute"
+         }
+        ],
+        "DefaultRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-no-state",
+        "VpcId": "vpc-1",
+        "RouteTableId": "rtb-explicit",
+        "RouteTableSource": "explicit",
+        "DirectInternetGatewayRoute": true,
+        "InternetGatewayRoutes": [
+         {
+          "Destination": "::/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         }
+        ],
+        "DefaultRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-fw",
+          "TargetEndpointType": "GatewayLoadBalancer",
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "::/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-twice",
+        "VpcId": "vpc-1",
+        "RouteTableId": "rtb-twice",
+        "RouteTableSource": "explicit",
+        "DirectInternetGatewayRoute": false,
+        "InternetGatewayRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-gone",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "blackhole",
+          "Origin": "CreateRoute"
+         }
+        ],
+        "DefaultRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-gone",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "blackhole",
+          "Origin": "CreateRoute"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-lost",
+        "VpcId": "vpc-9",
+        "RouteTableId": null,
+        "RouteTableSource": null,
+        "DirectInternetGatewayRoute": null,
+        "InternetGatewayRoutes": null,
+        "DefaultRoutes": null
+       },
+       {
+        "SubnetId": "s-2",
+        "VpcId": "vpc-2",
+        "RouteTableId": "rtb-main-2",
+        "RouteTableSource": "main",
+        "DirectInternetGatewayRoute": false,
+        "InternetGatewayRoutes": [],
+        "DefaultRoutes": []
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws ec2 describe-vpc-peering-connections failed"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_internet_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_nat_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_route_tables",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_subnets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpc_endpoints",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpc_peering_connections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpcs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "endpoints_denied": {
+  "exit": 1,
+  "files": {
+   "aws_vpc_network_segmentation_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "ResourceType": "Vpcs",
+      "Items": [
+       {
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.0.0/16",
+        "IsDefault": false,
+        "State": "available",
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "VpcId": "vpc-2",
+        "CidrBlock": null,
+        "IsDefault": true,
+        "State": null,
+        "Tags": null
+       }
+      ]
+     },
+     {
+      "ResourceType": "Subnets",
+      "Items": [
+       {
+        "SubnetId": "s-explicit",
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-main",
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-associating",
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-left",
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-no-state",
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-twice",
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-lost",
+        "VpcId": "vpc-9",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-2",
+        "VpcId": "vpc-2",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "ResourceType": "VpcPeeringConnections",
+      "Items": [
+       {
+        "VpcPeeringConnectionId": "pcx-1",
+        "Status": "active",
+        "RequesterVpc": "vpc-1",
+        "RequesterCidr": "10.0.0.0/16",
+        "AccepterVpc": "vpc-2",
+        "AccepterCidr": "10.2.0.0/16",
+        "Tags": []
+       },
+       {
+        "VpcPeeringConnectionId": "pcx-2",
+        "Status": null,
+        "RequesterVpc": null,
+        "RequesterCidr": null,
+        "AccepterVpc": null,
+        "AccepterCidr": null,
+        "Tags": null
+       }
+      ]
+     },
+     {
+      "ResourceType": "RouteTables",
+      "Items": [
+       {
+        "RouteTableId": "rtb-main",
+        "VpcId": "vpc-1",
+        "OwnerId": "111122223333",
+        "Associations": [
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": true,
+          "SubnetId": null,
+          "GatewayId": null,
+          "State": "associated"
+         }
+        ],
+        "Routes": [
+         {
+          "Destination": "10.0.0.0/16",
+          "TargetType": "local",
+          "TargetId": "local",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.9.0.0/16",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-gone",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "blackhole",
+          "Origin": "CreateRoute"
+         }
+        ],
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "RouteTableId": "rtb-explicit",
+        "VpcId": "vpc-1",
+        "OwnerId": "111122223333",
+        "Associations": [
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": "s-explicit",
+          "GatewayId": null,
+          "State": "associated"
+         },
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": "s-associating",
+          "GatewayId": null,
+          "State": "associating"
+         },
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": "s-no-state",
+          "GatewayId": null,
+          "State": null
+         },
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": "s-left",
+          "GatewayId": null,
+          "State": "disassociated"
+         },
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": "s-twice",
+          "GatewayId": null,
+          "State": "associated"
+         }
+        ],
+        "Routes": [
+         {
+          "Destination": "10.0.0.0/16",
+          "TargetType": "local",
+          "TargetId": "local",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-fw",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "::/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         },
+         {
+          "Destination": "pl-1",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-s3",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         },
+         {
+          "Destination": "pl-2",
+          "TargetType": null,
+          "TargetId": null,
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         }
+        ],
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "RouteTableId": "rtb-edge",
+        "VpcId": "vpc-1",
+        "OwnerId": "111122223333",
+        "Associations": [
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": null,
+          "GatewayId": "igw-1",
+          "State": "associated"
+         },
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": null,
+          "GatewayId": "igw-2",
+          "State": "disassociated"
+         }
+        ],
+        "Routes": [
+         {
+          "Destination": "10.0.0.0/16",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.1.0.0/16",
+          "TargetType": "virtual-private-gateway",
+          "TargetId": "vgw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.2.0.0/16",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-s3",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.3.0.0/16",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-unknown",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.4.0.0/16",
+          "TargetType": "other-gateway",
+          "TargetId": "VpcLattice",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.5.0.0/16",
+          "TargetType": "nat-gateway",
+          "TargetId": "nat-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.6.0.0/16",
+          "TargetType": "egress-only-internet-gateway",
+          "TargetId": "eigw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.7.0.0/16",
+          "TargetType": "transit-gateway",
+          "TargetId": "tgw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.8.0.0/16",
+          "TargetType": "vpc-peering-connection",
+          "TargetId": "pcx-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.9.0.0/16",
+          "TargetType": "instance",
+          "TargetId": "i-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.10.0.0/16",
+          "TargetType": "network-interface",
+          "TargetId": "eni-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.11.0.0/16",
+          "TargetType": "local-gateway",
+          "TargetId": "lgw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.12.0.0/16",
+          "TargetType": "carrier-gateway",
+          "TargetId": "cagw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.13.0.0/16",
+          "TargetType": "core-network",
+          "TargetId": "arn:core",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.14.0.0/16",
+          "TargetType": "odb-network",
+          "TargetId": "arn:odb",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.15.0.0/16",
+          "TargetType": null,
+          "TargetId": null,
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.16.0.0/16",
+          "TargetType": null,
+          "TargetId": null,
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         }
+        ],
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "RouteTableId": "rtb-edge-2",
+        "VpcId": "vpc-1",
+        "OwnerId": "111122223333",
+        "Associations": [
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": null,
+          "GatewayId": "igw-1",
+          "State": null
+         },
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": null,
+          "GatewayId": "igw-1",
+          "State": "associating"
+         }
+        ],
+        "Routes": [],
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "RouteTableId": "rtb-twice",
+        "VpcId": "vpc-1",
+        "OwnerId": "111122223333",
+        "Associations": [
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": "s-twice",
+          "GatewayId": null,
+          "State": "associated"
+         }
+        ],
+        "Routes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-gone",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "blackhole",
+          "Origin": "CreateRoute"
+         }
+        ],
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "RouteTableId": "rtb-main-2",
+        "VpcId": "vpc-2",
+        "OwnerId": "111122223333",
+        "Associations": [
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": true,
+          "SubnetId": null,
+          "GatewayId": null,
+          "State": "disassociated"
+         }
+        ],
+        "Routes": [
+         {
+          "Destination": "10.0.0.0/8",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-typeless",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         }
+        ],
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "ResourceType": "InternetGateways",
+      "Items": [
+       {
+        "InternetGatewayId": "igw-2",
+        "OwnerId": "1",
+        "Attachments": [],
+        "EdgeRouteTableIds": [],
+        "Tags": []
+       },
+       {
+        "InternetGatewayId": "igw-1",
+        "OwnerId": "1",
+        "Attachments": [
+         {
+          "VpcId": "vpc-1",
+          "State": "available"
+         },
+         {
+          "VpcId": null,
+          "State": null
+         }
+        ],
+        "EdgeRouteTableIds": [
+         "rtb-edge",
+         "rtb-edge-2"
+        ],
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "ResourceType": "NatGateways",
+      "Items": [
+       {
+        "NatGatewayId": "nat-1",
+        "VpcId": "vpc-1",
+        "SubnetId": "s-main",
+        "ConnectivityType": "public",
+        "AvailabilityMode": "zonal",
+        "RouteTableId": null,
+        "State": "available",
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "NatGatewayId": "nat-2",
+        "VpcId": null,
+        "SubnetId": null,
+        "ConnectivityType": null,
+        "AvailabilityMode": null,
+        "RouteTableId": "rtb",
+        "State": null,
+        "Tags": null
+       }
+      ]
+     },
+     {
+      "ResourceType": "SubnetRouteTables",
+      "Items": [
+       {
+        "SubnetId": "s-explicit",
+        "VpcId": "vpc-1",
+        "RouteTableId": "rtb-explicit",
+        "RouteTableSource": "explicit",
+        "DirectInternetGatewayRoute": true,
+        "InternetGatewayRoutes": [
+         {
+          "Destination": "::/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         }
+        ],
+        "DefaultRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-fw",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "::/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-main",
+        "VpcId": "vpc-1",
+        "RouteTableId": "rtb-main",
+        "RouteTableSource": "main",
+        "DirectInternetGatewayRoute": true,
+        "InternetGatewayRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.9.0.0/16",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-gone",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "blackhole",
+          "Origin": "CreateRoute"
+         }
+        ],
+        "DefaultRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-associating",
+        "VpcId": "vpc-1",
+        "RouteTableId": "rtb-explicit",
+        "RouteTableSource": "explicit",
+        "DirectInternetGatewayRoute": true,
+        "InternetGatewayRoutes": [
+         {
+          "Destination": "::/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         }
+        ],
+        "DefaultRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-fw",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "::/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-left",
+        "VpcId": "vpc-1",
+        "RouteTableId": "rtb-main",
+        "RouteTableSource": "main",
+        "DirectInternetGatewayRoute": true,
+        "InternetGatewayRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.9.0.0/16",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-gone",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "blackhole",
+          "Origin": "CreateRoute"
+         }
+        ],
+        "DefaultRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-no-state",
+        "VpcId": "vpc-1",
+        "RouteTableId": "rtb-explicit",
+        "RouteTableSource": "explicit",
+        "DirectInternetGatewayRoute": true,
+        "InternetGatewayRoutes": [
+         {
+          "Destination": "::/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         }
+        ],
+        "DefaultRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-fw",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "::/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-twice",
+        "VpcId": "vpc-1",
+        "RouteTableId": "rtb-twice",
+        "RouteTableSource": "explicit",
+        "DirectInternetGatewayRoute": false,
+        "InternetGatewayRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-gone",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "blackhole",
+          "Origin": "CreateRoute"
+         }
+        ],
+        "DefaultRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-gone",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "blackhole",
+          "Origin": "CreateRoute"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-lost",
+        "VpcId": "vpc-9",
+        "RouteTableId": null,
+        "RouteTableSource": null,
+        "DirectInternetGatewayRoute": null,
+        "InternetGatewayRoutes": null,
+        "DefaultRoutes": null
+       },
+       {
+        "SubnetId": "s-2",
+        "VpcId": "vpc-2",
+        "RouteTableId": "rtb-main-2",
+        "RouteTableSource": "main",
+        "DirectInternetGatewayRoute": false,
+        "InternetGatewayRoutes": [],
+        "DefaultRoutes": []
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws ec2 describe-vpc-endpoints failed"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_internet_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_nat_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_route_tables",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_subnets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpc_endpoints",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpc_peering_connections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpcs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "tables_denied": {
+  "exit": 1,
+  "files": {
+   "aws_vpc_network_segmentation_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "ResourceType": "Vpcs",
+      "Items": [
+       {
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.0.0/16",
+        "IsDefault": false,
+        "State": "available",
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "VpcId": "vpc-2",
+        "CidrBlock": null,
+        "IsDefault": true,
+        "State": null,
+        "Tags": null
+       }
+      ]
+     },
+     {
+      "ResourceType": "Subnets",
+      "Items": [
+       {
+        "SubnetId": "s-explicit",
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-main",
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-associating",
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-left",
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-no-state",
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-twice",
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-lost",
+        "VpcId": "vpc-9",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-2",
+        "VpcId": "vpc-2",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "ResourceType": "VpcPeeringConnections",
+      "Items": [
+       {
+        "VpcPeeringConnectionId": "pcx-1",
+        "Status": "active",
+        "RequesterVpc": "vpc-1",
+        "RequesterCidr": "10.0.0.0/16",
+        "AccepterVpc": "vpc-2",
+        "AccepterCidr": "10.2.0.0/16",
+        "Tags": []
+       },
+       {
+        "VpcPeeringConnectionId": "pcx-2",
+        "Status": null,
+        "RequesterVpc": null,
+        "RequesterCidr": null,
+        "AccepterVpc": null,
+        "AccepterCidr": null,
+        "Tags": null
+       }
+      ]
+     },
+     {
+      "ResourceType": "VpcEndpoints",
+      "Items": [
+       {
+        "VpcEndpointId": "vpce-s3",
+        "VpcId": "vpc-1",
+        "ServiceName": "s3",
+        "VpcEndpointType": "Gateway",
+        "State": "available",
+        "SubnetIds": [],
+        "OwnerId": "1",
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "VpcEndpointId": "vpce-fw",
+        "VpcId": null,
+        "ServiceName": null,
+        "VpcEndpointType": "GatewayLoadBalancer",
+        "State": null,
+        "SubnetIds": [
+         "s-main"
+        ],
+        "OwnerId": null,
+        "Tags": null
+       },
+       {
+        "VpcEndpointId": "vpce-typeless",
+        "VpcId": null,
+        "ServiceName": null,
+        "VpcEndpointType": null,
+        "State": null,
+        "SubnetIds": null,
+        "OwnerId": null,
+        "Tags": null
+       }
+      ]
+     },
+     {
+      "ResourceType": "RouteTables",
+      "Items": null
+     },
+     {
+      "ResourceType": "InternetGateways",
+      "Items": [
+       {
+        "InternetGatewayId": "igw-2",
+        "OwnerId": "1",
+        "Attachments": [],
+        "EdgeRouteTableIds": null,
+        "Tags": []
+       },
+       {
+        "InternetGatewayId": "igw-1",
+        "OwnerId": "1",
+        "Attachments": [
+         {
+          "VpcId": "vpc-1",
+          "State": "available"
+         },
+         {
+          "VpcId": null,
+          "State": null
+         }
+        ],
+        "EdgeRouteTableIds": null,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "ResourceType": "NatGateways",
+      "Items": [
+       {
+        "NatGatewayId": "nat-1",
+        "VpcId": "vpc-1",
+        "SubnetId": "s-main",
+        "ConnectivityType": "public",
+        "AvailabilityMode": "zonal",
+        "RouteTableId": null,
+        "State": "available",
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "NatGatewayId": "nat-2",
+        "VpcId": null,
+        "SubnetId": null,
+        "ConnectivityType": null,
+        "AvailabilityMode": null,
+        "RouteTableId": "rtb",
+        "State": null,
+        "Tags": null
+       }
+      ]
+     },
+     {
+      "ResourceType": "SubnetRouteTables",
+      "Items": null
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws ec2 describe-route-tables failed"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_internet_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_nat_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_route_tables",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_subnets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpc_endpoints",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpc_peering_connections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpcs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "igws_denied": {
+  "exit": 1,
+  "files": {
+   "aws_vpc_network_segmentation_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "ResourceType": "Vpcs",
+      "Items": [
+       {
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.0.0/16",
+        "IsDefault": false,
+        "State": "available",
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "VpcId": "vpc-2",
+        "CidrBlock": null,
+        "IsDefault": true,
+        "State": null,
+        "Tags": null
+       }
+      ]
+     },
+     {
+      "ResourceType": "Subnets",
+      "Items": [
+       {
+        "SubnetId": "s-explicit",
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-main",
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-associating",
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-left",
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-no-state",
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-twice",
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-lost",
+        "VpcId": "vpc-9",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-2",
+        "VpcId": "vpc-2",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "ResourceType": "VpcPeeringConnections",
+      "Items": [
+       {
+        "VpcPeeringConnectionId": "pcx-1",
+        "Status": "active",
+        "RequesterVpc": "vpc-1",
+        "RequesterCidr": "10.0.0.0/16",
+        "AccepterVpc": "vpc-2",
+        "AccepterCidr": "10.2.0.0/16",
+        "Tags": []
+       },
+       {
+        "VpcPeeringConnectionId": "pcx-2",
+        "Status": null,
+        "RequesterVpc": null,
+        "RequesterCidr": null,
+        "AccepterVpc": null,
+        "AccepterCidr": null,
+        "Tags": null
+       }
+      ]
+     },
+     {
+      "ResourceType": "VpcEndpoints",
+      "Items": [
+       {
+        "VpcEndpointId": "vpce-s3",
+        "VpcId": "vpc-1",
+        "ServiceName": "s3",
+        "VpcEndpointType": "Gateway",
+        "State": "available",
+        "SubnetIds": [],
+        "OwnerId": "1",
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "VpcEndpointId": "vpce-fw",
+        "VpcId": null,
+        "ServiceName": null,
+        "VpcEndpointType": "GatewayLoadBalancer",
+        "State": null,
+        "SubnetIds": [
+         "s-main"
+        ],
+        "OwnerId": null,
+        "Tags": null
+       },
+       {
+        "VpcEndpointId": "vpce-typeless",
+        "VpcId": null,
+        "ServiceName": null,
+        "VpcEndpointType": null,
+        "State": null,
+        "SubnetIds": null,
+        "OwnerId": null,
+        "Tags": null
+       }
+      ]
+     },
+     {
+      "ResourceType": "RouteTables",
+      "Items": [
+       {
+        "RouteTableId": "rtb-main",
+        "VpcId": "vpc-1",
+        "OwnerId": "111122223333",
+        "Associations": [
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": true,
+          "SubnetId": null,
+          "GatewayId": null,
+          "State": "associated"
+         }
+        ],
+        "Routes": [
+         {
+          "Destination": "10.0.0.0/16",
+          "TargetType": "local",
+          "TargetId": "local",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.9.0.0/16",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-gone",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "blackhole",
+          "Origin": "CreateRoute"
+         }
+        ],
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "RouteTableId": "rtb-explicit",
+        "VpcId": "vpc-1",
+        "OwnerId": "111122223333",
+        "Associations": [
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": "s-explicit",
+          "GatewayId": null,
+          "State": "associated"
+         },
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": "s-associating",
+          "GatewayId": null,
+          "State": "associating"
+         },
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": "s-no-state",
+          "GatewayId": null,
+          "State": null
+         },
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": "s-left",
+          "GatewayId": null,
+          "State": "disassociated"
+         },
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": "s-twice",
+          "GatewayId": null,
+          "State": "associated"
+         }
+        ],
+        "Routes": [
+         {
+          "Destination": "10.0.0.0/16",
+          "TargetType": "local",
+          "TargetId": "local",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-fw",
+          "TargetEndpointType": "GatewayLoadBalancer",
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "::/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         },
+         {
+          "Destination": "pl-1",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-s3",
+          "TargetEndpointType": "Gateway",
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         },
+         {
+          "Destination": "pl-2",
+          "TargetType": null,
+          "TargetId": null,
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         }
+        ],
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "RouteTableId": "rtb-edge",
+        "VpcId": "vpc-1",
+        "OwnerId": "111122223333",
+        "Associations": [
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": null,
+          "GatewayId": "igw-1",
+          "State": "associated"
+         },
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": null,
+          "GatewayId": "igw-2",
+          "State": "disassociated"
+         }
+        ],
+        "Routes": [
+         {
+          "Destination": "10.0.0.0/16",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.1.0.0/16",
+          "TargetType": "virtual-private-gateway",
+          "TargetId": "vgw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.2.0.0/16",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-s3",
+          "TargetEndpointType": "Gateway",
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.3.0.0/16",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-unknown",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.4.0.0/16",
+          "TargetType": "other-gateway",
+          "TargetId": "VpcLattice",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.5.0.0/16",
+          "TargetType": "nat-gateway",
+          "TargetId": "nat-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.6.0.0/16",
+          "TargetType": "egress-only-internet-gateway",
+          "TargetId": "eigw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.7.0.0/16",
+          "TargetType": "transit-gateway",
+          "TargetId": "tgw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.8.0.0/16",
+          "TargetType": "vpc-peering-connection",
+          "TargetId": "pcx-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.9.0.0/16",
+          "TargetType": "instance",
+          "TargetId": "i-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.10.0.0/16",
+          "TargetType": "network-interface",
+          "TargetId": "eni-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.11.0.0/16",
+          "TargetType": "local-gateway",
+          "TargetId": "lgw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.12.0.0/16",
+          "TargetType": "carrier-gateway",
+          "TargetId": "cagw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.13.0.0/16",
+          "TargetType": "core-network",
+          "TargetId": "arn:core",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.14.0.0/16",
+          "TargetType": "odb-network",
+          "TargetId": "arn:odb",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.15.0.0/16",
+          "TargetType": null,
+          "TargetId": null,
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.16.0.0/16",
+          "TargetType": null,
+          "TargetId": null,
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         }
+        ],
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "RouteTableId": "rtb-edge-2",
+        "VpcId": "vpc-1",
+        "OwnerId": "111122223333",
+        "Associations": [
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": null,
+          "GatewayId": "igw-1",
+          "State": null
+         },
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": null,
+          "GatewayId": "igw-1",
+          "State": "associating"
+         }
+        ],
+        "Routes": [],
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "RouteTableId": "rtb-twice",
+        "VpcId": "vpc-1",
+        "OwnerId": "111122223333",
+        "Associations": [
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": "s-twice",
+          "GatewayId": null,
+          "State": "associated"
+         }
+        ],
+        "Routes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-gone",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "blackhole",
+          "Origin": "CreateRoute"
+         }
+        ],
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "RouteTableId": "rtb-main-2",
+        "VpcId": "vpc-2",
+        "OwnerId": "111122223333",
+        "Associations": [
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": true,
+          "SubnetId": null,
+          "GatewayId": null,
+          "State": "disassociated"
+         }
+        ],
+        "Routes": [
+         {
+          "Destination": "10.0.0.0/8",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-typeless",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         }
+        ],
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "ResourceType": "InternetGateways",
+      "Items": null
+     },
+     {
+      "ResourceType": "NatGateways",
+      "Items": [
+       {
+        "NatGatewayId": "nat-1",
+        "VpcId": "vpc-1",
+        "SubnetId": "s-main",
+        "ConnectivityType": "public",
+        "AvailabilityMode": "zonal",
+        "RouteTableId": null,
+        "State": "available",
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "NatGatewayId": "nat-2",
+        "VpcId": null,
+        "SubnetId": null,
+        "ConnectivityType": null,
+        "AvailabilityMode": null,
+        "RouteTableId": "rtb",
+        "State": null,
+        "Tags": null
+       }
+      ]
+     },
+     {
+      "ResourceType": "SubnetRouteTables",
+      "Items": [
+       {
+        "SubnetId": "s-explicit",
+        "VpcId": "vpc-1",
+        "RouteTableId": "rtb-explicit",
+        "RouteTableSource": "explicit",
+        "DirectInternetGatewayRoute": true,
+        "InternetGatewayRoutes": [
+         {
+          "Destination": "::/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         }
+        ],
+        "DefaultRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-fw",
+          "TargetEndpointType": "GatewayLoadBalancer",
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "::/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-main",
+        "VpcId": "vpc-1",
+        "RouteTableId": "rtb-main",
+        "RouteTableSource": "main",
+        "DirectInternetGatewayRoute": true,
+        "InternetGatewayRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.9.0.0/16",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-gone",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "blackhole",
+          "Origin": "CreateRoute"
+         }
+        ],
+        "DefaultRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-associating",
+        "VpcId": "vpc-1",
+        "RouteTableId": "rtb-explicit",
+        "RouteTableSource": "explicit",
+        "DirectInternetGatewayRoute": true,
+        "InternetGatewayRoutes": [
+         {
+          "Destination": "::/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         }
+        ],
+        "DefaultRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-fw",
+          "TargetEndpointType": "GatewayLoadBalancer",
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "::/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-left",
+        "VpcId": "vpc-1",
+        "RouteTableId": "rtb-main",
+        "RouteTableSource": "main",
+        "DirectInternetGatewayRoute": true,
+        "InternetGatewayRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.9.0.0/16",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-gone",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "blackhole",
+          "Origin": "CreateRoute"
+         }
+        ],
+        "DefaultRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-no-state",
+        "VpcId": "vpc-1",
+        "RouteTableId": "rtb-explicit",
+        "RouteTableSource": "explicit",
+        "DirectInternetGatewayRoute": true,
+        "InternetGatewayRoutes": [
+         {
+          "Destination": "::/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         }
+        ],
+        "DefaultRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-fw",
+          "TargetEndpointType": "GatewayLoadBalancer",
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "::/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-twice",
+        "VpcId": "vpc-1",
+        "RouteTableId": "rtb-twice",
+        "RouteTableSource": "explicit",
+        "DirectInternetGatewayRoute": false,
+        "InternetGatewayRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-gone",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "blackhole",
+          "Origin": "CreateRoute"
+         }
+        ],
+        "DefaultRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-gone",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "blackhole",
+          "Origin": "CreateRoute"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-lost",
+        "VpcId": "vpc-9",
+        "RouteTableId": null,
+        "RouteTableSource": null,
+        "DirectInternetGatewayRoute": null,
+        "InternetGatewayRoutes": null,
+        "DefaultRoutes": null
+       },
+       {
+        "SubnetId": "s-2",
+        "VpcId": "vpc-2",
+        "RouteTableId": "rtb-main-2",
+        "RouteTableSource": "main",
+        "DirectInternetGatewayRoute": false,
+        "InternetGatewayRoutes": [],
+        "DefaultRoutes": []
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws ec2 describe-internet-gateways failed"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_internet_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_nat_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_route_tables",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_subnets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpc_endpoints",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpc_peering_connections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpcs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "nats_denied": {
+  "exit": 1,
+  "files": {
+   "aws_vpc_network_segmentation_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "ResourceType": "Vpcs",
+      "Items": [
+       {
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.0.0/16",
+        "IsDefault": false,
+        "State": "available",
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "VpcId": "vpc-2",
+        "CidrBlock": null,
+        "IsDefault": true,
+        "State": null,
+        "Tags": null
+       }
+      ]
+     },
+     {
+      "ResourceType": "Subnets",
+      "Items": [
+       {
+        "SubnetId": "s-explicit",
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-main",
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-associating",
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-left",
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-no-state",
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-twice",
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-lost",
+        "VpcId": "vpc-9",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-2",
+        "VpcId": "vpc-2",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "ResourceType": "VpcPeeringConnections",
+      "Items": [
+       {
+        "VpcPeeringConnectionId": "pcx-1",
+        "Status": "active",
+        "RequesterVpc": "vpc-1",
+        "RequesterCidr": "10.0.0.0/16",
+        "AccepterVpc": "vpc-2",
+        "AccepterCidr": "10.2.0.0/16",
+        "Tags": []
+       },
+       {
+        "VpcPeeringConnectionId": "pcx-2",
+        "Status": null,
+        "RequesterVpc": null,
+        "RequesterCidr": null,
+        "AccepterVpc": null,
+        "AccepterCidr": null,
+        "Tags": null
+       }
+      ]
+     },
+     {
+      "ResourceType": "VpcEndpoints",
+      "Items": [
+       {
+        "VpcEndpointId": "vpce-s3",
+        "VpcId": "vpc-1",
+        "ServiceName": "s3",
+        "VpcEndpointType": "Gateway",
+        "State": "available",
+        "SubnetIds": [],
+        "OwnerId": "1",
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "VpcEndpointId": "vpce-fw",
+        "VpcId": null,
+        "ServiceName": null,
+        "VpcEndpointType": "GatewayLoadBalancer",
+        "State": null,
+        "SubnetIds": [
+         "s-main"
+        ],
+        "OwnerId": null,
+        "Tags": null
+       },
+       {
+        "VpcEndpointId": "vpce-typeless",
+        "VpcId": null,
+        "ServiceName": null,
+        "VpcEndpointType": null,
+        "State": null,
+        "SubnetIds": null,
+        "OwnerId": null,
+        "Tags": null
+       }
+      ]
+     },
+     {
+      "ResourceType": "RouteTables",
+      "Items": [
+       {
+        "RouteTableId": "rtb-main",
+        "VpcId": "vpc-1",
+        "OwnerId": "111122223333",
+        "Associations": [
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": true,
+          "SubnetId": null,
+          "GatewayId": null,
+          "State": "associated"
+         }
+        ],
+        "Routes": [
+         {
+          "Destination": "10.0.0.0/16",
+          "TargetType": "local",
+          "TargetId": "local",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.9.0.0/16",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-gone",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "blackhole",
+          "Origin": "CreateRoute"
+         }
+        ],
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "RouteTableId": "rtb-explicit",
+        "VpcId": "vpc-1",
+        "OwnerId": "111122223333",
+        "Associations": [
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": "s-explicit",
+          "GatewayId": null,
+          "State": "associated"
+         },
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": "s-associating",
+          "GatewayId": null,
+          "State": "associating"
+         },
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": "s-no-state",
+          "GatewayId": null,
+          "State": null
+         },
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": "s-left",
+          "GatewayId": null,
+          "State": "disassociated"
+         },
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": "s-twice",
+          "GatewayId": null,
+          "State": "associated"
+         }
+        ],
+        "Routes": [
+         {
+          "Destination": "10.0.0.0/16",
+          "TargetType": "local",
+          "TargetId": "local",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-fw",
+          "TargetEndpointType": "GatewayLoadBalancer",
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "::/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         },
+         {
+          "Destination": "pl-1",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-s3",
+          "TargetEndpointType": "Gateway",
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         },
+         {
+          "Destination": "pl-2",
+          "TargetType": null,
+          "TargetId": null,
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         }
+        ],
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "RouteTableId": "rtb-edge",
+        "VpcId": "vpc-1",
+        "OwnerId": "111122223333",
+        "Associations": [
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": null,
+          "GatewayId": "igw-1",
+          "State": "associated"
+         },
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": null,
+          "GatewayId": "igw-2",
+          "State": "disassociated"
+         }
+        ],
+        "Routes": [
+         {
+          "Destination": "10.0.0.0/16",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.1.0.0/16",
+          "TargetType": "virtual-private-gateway",
+          "TargetId": "vgw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.2.0.0/16",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-s3",
+          "TargetEndpointType": "Gateway",
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.3.0.0/16",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-unknown",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.4.0.0/16",
+          "TargetType": "other-gateway",
+          "TargetId": "VpcLattice",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.5.0.0/16",
+          "TargetType": "nat-gateway",
+          "TargetId": "nat-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.6.0.0/16",
+          "TargetType": "egress-only-internet-gateway",
+          "TargetId": "eigw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.7.0.0/16",
+          "TargetType": "transit-gateway",
+          "TargetId": "tgw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.8.0.0/16",
+          "TargetType": "vpc-peering-connection",
+          "TargetId": "pcx-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.9.0.0/16",
+          "TargetType": "instance",
+          "TargetId": "i-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.10.0.0/16",
+          "TargetType": "network-interface",
+          "TargetId": "eni-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.11.0.0/16",
+          "TargetType": "local-gateway",
+          "TargetId": "lgw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.12.0.0/16",
+          "TargetType": "carrier-gateway",
+          "TargetId": "cagw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.13.0.0/16",
+          "TargetType": "core-network",
+          "TargetId": "arn:core",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.14.0.0/16",
+          "TargetType": "odb-network",
+          "TargetId": "arn:odb",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.15.0.0/16",
+          "TargetType": null,
+          "TargetId": null,
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.16.0.0/16",
+          "TargetType": null,
+          "TargetId": null,
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         }
+        ],
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "RouteTableId": "rtb-edge-2",
+        "VpcId": "vpc-1",
+        "OwnerId": "111122223333",
+        "Associations": [
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": null,
+          "GatewayId": "igw-1",
+          "State": null
+         },
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": null,
+          "GatewayId": "igw-1",
+          "State": "associating"
+         }
+        ],
+        "Routes": [],
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "RouteTableId": "rtb-twice",
+        "VpcId": "vpc-1",
+        "OwnerId": "111122223333",
+        "Associations": [
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": false,
+          "SubnetId": "s-twice",
+          "GatewayId": null,
+          "State": "associated"
+         }
+        ],
+        "Routes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-gone",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "blackhole",
+          "Origin": "CreateRoute"
+         }
+        ],
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "RouteTableId": "rtb-main-2",
+        "VpcId": "vpc-2",
+        "OwnerId": "111122223333",
+        "Associations": [
+         {
+          "RouteTableAssociationId": "rtbassoc",
+          "Main": true,
+          "SubnetId": null,
+          "GatewayId": null,
+          "State": "disassociated"
+         }
+        ],
+        "Routes": [
+         {
+          "Destination": "10.0.0.0/8",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-typeless",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         }
+        ],
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "ResourceType": "InternetGateways",
+      "Items": [
+       {
+        "InternetGatewayId": "igw-2",
+        "OwnerId": "1",
+        "Attachments": [],
+        "EdgeRouteTableIds": [],
+        "Tags": []
+       },
+       {
+        "InternetGatewayId": "igw-1",
+        "OwnerId": "1",
+        "Attachments": [
+         {
+          "VpcId": "vpc-1",
+          "State": "available"
+         },
+         {
+          "VpcId": null,
+          "State": null
+         }
+        ],
+        "EdgeRouteTableIds": [
+         "rtb-edge",
+         "rtb-edge-2"
+        ],
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "ResourceType": "NatGateways",
+      "Items": null
+     },
+     {
+      "ResourceType": "SubnetRouteTables",
+      "Items": [
+       {
+        "SubnetId": "s-explicit",
+        "VpcId": "vpc-1",
+        "RouteTableId": "rtb-explicit",
+        "RouteTableSource": "explicit",
+        "DirectInternetGatewayRoute": true,
+        "InternetGatewayRoutes": [
+         {
+          "Destination": "::/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         }
+        ],
+        "DefaultRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-fw",
+          "TargetEndpointType": "GatewayLoadBalancer",
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "::/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-main",
+        "VpcId": "vpc-1",
+        "RouteTableId": "rtb-main",
+        "RouteTableSource": "main",
+        "DirectInternetGatewayRoute": true,
+        "InternetGatewayRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.9.0.0/16",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-gone",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "blackhole",
+          "Origin": "CreateRoute"
+         }
+        ],
+        "DefaultRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-associating",
+        "VpcId": "vpc-1",
+        "RouteTableId": "rtb-explicit",
+        "RouteTableSource": "explicit",
+        "DirectInternetGatewayRoute": true,
+        "InternetGatewayRoutes": [
+         {
+          "Destination": "::/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         }
+        ],
+        "DefaultRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-fw",
+          "TargetEndpointType": "GatewayLoadBalancer",
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "::/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-left",
+        "VpcId": "vpc-1",
+        "RouteTableId": "rtb-main",
+        "RouteTableSource": "main",
+        "DirectInternetGatewayRoute": true,
+        "InternetGatewayRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "10.9.0.0/16",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-gone",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "blackhole",
+          "Origin": "CreateRoute"
+         }
+        ],
+        "DefaultRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-no-state",
+        "VpcId": "vpc-1",
+        "RouteTableId": "rtb-explicit",
+        "RouteTableSource": "explicit",
+        "DirectInternetGatewayRoute": true,
+        "InternetGatewayRoutes": [
+         {
+          "Destination": "::/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         }
+        ],
+        "DefaultRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "vpc-endpoint",
+          "TargetId": "vpce-fw",
+          "TargetEndpointType": "GatewayLoadBalancer",
+          "TargetField": null,
+          "State": "active",
+          "Origin": "CreateRoute"
+         },
+         {
+          "Destination": "::/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-1",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "active",
+          "Origin": null
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-twice",
+        "VpcId": "vpc-1",
+        "RouteTableId": "rtb-twice",
+        "RouteTableSource": "explicit",
+        "DirectInternetGatewayRoute": false,
+        "InternetGatewayRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-gone",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "blackhole",
+          "Origin": "CreateRoute"
+         }
+        ],
+        "DefaultRoutes": [
+         {
+          "Destination": "0.0.0.0/0",
+          "TargetType": "internet-gateway",
+          "TargetId": "igw-gone",
+          "TargetEndpointType": null,
+          "TargetField": null,
+          "State": "blackhole",
+          "Origin": "CreateRoute"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-lost",
+        "VpcId": "vpc-9",
+        "RouteTableId": null,
+        "RouteTableSource": null,
+        "DirectInternetGatewayRoute": null,
+        "InternetGatewayRoutes": null,
+        "DefaultRoutes": null
+       },
+       {
+        "SubnetId": "s-2",
+        "VpcId": "vpc-2",
+        "RouteTableId": "rtb-main-2",
+        "RouteTableSource": "main",
+        "DirectInternetGatewayRoute": false,
+        "InternetGatewayRoutes": [],
+        "DefaultRoutes": []
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws ec2 describe-nat-gateways failed"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_internet_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_nat_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_route_tables",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_subnets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpc_endpoints",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpc_peering_connections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpcs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "later_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_vpc_network_segmentation_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "ResourceType": "Vpcs",
+      "Items": [
+       {
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.0.0/16",
+        "IsDefault": false,
+        "State": "available",
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "VpcId": "vpc-2",
+        "CidrBlock": null,
+        "IsDefault": true,
+        "State": null,
+        "Tags": null
+       }
+      ]
+     },
+     {
+      "ResourceType": "Subnets",
+      "Items": [
+       {
+        "SubnetId": "s-explicit",
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-main",
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-associating",
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-left",
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-no-state",
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-twice",
+        "VpcId": "vpc-1",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-lost",
+        "VpcId": "vpc-9",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "SubnetId": "s-2",
+        "VpcId": "vpc-2",
+        "CidrBlock": "10.0.1.0/24",
+        "AvailabilityZone": "a",
+        "DefaultForAz": false,
+        "MapPublicIpOnLaunch": true,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "ResourceType": "VpcPeeringConnections",
+      "Items": [
+       {
+        "VpcPeeringConnectionId": "pcx-1",
+        "Status": "active",
+        "RequesterVpc": "vpc-1",
+        "RequesterCidr": "10.0.0.0/16",
+        "AccepterVpc": "vpc-2",
+        "AccepterCidr": "10.2.0.0/16",
+        "Tags": []
+       },
+       {
+        "VpcPeeringConnectionId": "pcx-2",
+        "Status": null,
+        "RequesterVpc": null,
+        "RequesterCidr": null,
+        "AccepterVpc": null,
+        "AccepterCidr": null,
+        "Tags": null
+       }
+      ]
+     },
+     {
+      "ResourceType": "VpcEndpoints",
+      "Items": [
+       {
+        "VpcEndpointId": "vpce-s3",
+        "VpcId": "vpc-1",
+        "ServiceName": "s3",
+        "VpcEndpointType": "Gateway",
+        "State": "available",
+        "SubnetIds": [],
+        "OwnerId": "1",
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "VpcEndpointId": "vpce-fw",
+        "VpcId": null,
+        "ServiceName": null,
+        "VpcEndpointType": "GatewayLoadBalancer",
+        "State": null,
+        "SubnetIds": [
+         "s-main"
+        ],
+        "OwnerId": null,
+        "Tags": null
+       },
+       {
+        "VpcEndpointId": "vpce-typeless",
+        "VpcId": null,
+        "ServiceName": null,
+        "VpcEndpointType": null,
+        "State": null,
+        "SubnetIds": null,
+        "OwnerId": null,
+        "Tags": null
+       }
+      ]
+     },
+     {
+      "ResourceType": "RouteTables",
+      "Items": null
+     },
+     {
+      "ResourceType": "InternetGateways",
+      "Items": [
+       {
+        "InternetGatewayId": "igw-2",
+        "OwnerId": "1",
+        "Attachments": [],
+        "EdgeRouteTableIds": null,
+        "Tags": []
+       },
+       {
+        "InternetGatewayId": "igw-1",
+        "OwnerId": "1",
+        "Attachments": [
+         {
+          "VpcId": "vpc-1",
+          "State": "available"
+         },
+         {
+          "VpcId": null,
+          "State": null
+         }
+        ],
+        "EdgeRouteTableIds": null,
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "ResourceType": "NatGateways",
+      "Items": [
+       {
+        "NatGatewayId": "nat-1",
+        "VpcId": "vpc-1",
+        "SubnetId": "s-main",
+        "ConnectivityType": "public",
+        "AvailabilityMode": "zonal",
+        "RouteTableId": null,
+        "State": "available",
+        "Tags": [
+         {
+          "Key": "Name",
+          "Value": "é"
+         }
+        ]
+       },
+       {
+        "NatGatewayId": "nat-2",
+        "VpcId": null,
+        "SubnetId": null,
+        "ConnectivityType": null,
+        "AvailabilityMode": null,
+        "RouteTableId": "rtb",
+        "State": null,
+        "Tags": null
+       }
+      ]
+     },
+     {
+      "ResourceType": "SubnetRouteTables",
+      "Items": null
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws ec2 describe-route-tables failed"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_internet_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_nat_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_route_tables",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_subnets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpc_endpoints",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpc_peering_connections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpcs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "all_denied": {
+  "exit": 1,
+  "files": {
+   "aws_vpc_network_segmentation_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "ResourceType": "RouteTables",
+      "Items": null
+     },
+     {
+      "ResourceType": "InternetGateways",
+      "Items": null
+     },
+     {
+      "ResourceType": "NatGateways",
+      "Items": null
+     },
+     {
+      "ResourceType": "SubnetRouteTables",
+      "Items": null
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "7 AWS API failure(s); first: aws ec2 describe-vpcs failed; aws ec2 describe-subnets failed; aws ec2 describe-vpc-peering-connections failed(+4 more)"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_internet_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_nat_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_route_tables",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_subnets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpc_endpoints",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpc_peering_connections",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpcs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

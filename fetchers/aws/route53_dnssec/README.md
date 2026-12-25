@@ -82,7 +82,7 @@ chain of trust. To check the parent DS record, use a DNS query such as
 Route 53 is a global service, so the output file name has the profile and no
 region: `aws_route53_dnssec_<profile>.json`. The region only selects the API
 endpoint of the partition. The fetcher uses the region from the target or the
-environment. If neither sets a region, the CLI uses the region of the profile.
+environment. If neither sets a region, boto3 uses the region of the profile.
 If there is no profile either, the fetcher uses `us-east-1`. In AWS GovCloud
 (US), set the region to `us-gov-west-1`. The Route 53 control plane
 for GovCloud is in that region.
@@ -91,5 +91,5 @@ for GovCloud is in that region.
 
 ```bash
 AWS_PROFILE=<profile> AWS_DEFAULT_REGION=<region> \
-  EVIDENCE_DIR=./evidence bash fetchers/aws/route53_dnssec/fetcher.sh
+  EVIDENCE_DIR=./evidence python fetchers/aws/route53_dnssec/fetcher.py
 ```

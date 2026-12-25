@@ -1,0 +1,346 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_security_groups_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "ec2",
+    "describe_security_groups",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_security_groups_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "GroupId": "sg-2",
+      "Rules": [
+       {
+        "Direction": "INBOUND RULES",
+        "Protocol": "tcp",
+        "FromPort": 443,
+        "ToPort": 443,
+        "CIDRs": "10.0.0.0/8, 0.0.0.0/0",
+        "IPv6CIDRs": "2001:db8::/32, ::/0",
+        "SecurityGroupIds": "",
+        "PrefixListIds": ""
+       },
+       {
+        "Direction": "INBOUND RULES",
+        "Protocol": "tcp",
+        "FromPort": 0,
+        "ToPort": 0,
+        "CIDRs": "",
+        "IPv6CIDRs": "",
+        "SecurityGroupIds": "",
+        "PrefixListIds": ""
+       },
+       {
+        "Direction": "INBOUND RULES",
+        "Protocol": "-1",
+        "FromPort": null,
+        "ToPort": null,
+        "CIDRs": "0.0.0.0/0",
+        "IPv6CIDRs": "",
+        "SecurityGroupIds": "",
+        "PrefixListIds": ""
+       },
+       {
+        "Direction": "OUTBOUND RULES",
+        "Protocol": "-1",
+        "FromPort": null,
+        "ToPort": null,
+        "CIDRs": "0.0.0.0/0",
+        "IPv6CIDRs": "",
+        "SecurityGroupIds": "",
+        "PrefixListIds": ""
+       }
+      ],
+      "GroupName": "name-sg-2",
+      "VpcId": "vpc-1"
+     },
+     {
+      "GroupId": "sg-1",
+      "Rules": [],
+      "GroupName": "name-sg-1",
+      "VpcId": "vpc-1"
+     },
+     {
+      "GroupId": "sg-3é",
+      "Rules": [
+       {
+        "Direction": "INBOUND RULES",
+        "Protocol": "tcp",
+        "FromPort": 5432,
+        "ToPort": 5432,
+        "CIDRs": "",
+        "IPv6CIDRs": "",
+        "SecurityGroupIds": "sg-app, 444455556666/sg-peer, sg-self",
+        "PrefixListIds": ""
+       },
+       {
+        "Direction": "INBOUND RULES",
+        "Protocol": "icmp",
+        "FromPort": -1,
+        "ToPort": -1,
+        "CIDRs": "",
+        "IPv6CIDRs": "",
+        "SecurityGroupIds": "",
+        "PrefixListIds": ""
+       },
+       {
+        "Direction": "OUTBOUND RULES",
+        "Protocol": "tcp",
+        "FromPort": 443,
+        "ToPort": 443,
+        "CIDRs": "",
+        "IPv6CIDRs": "",
+        "SecurityGroupIds": "",
+        "PrefixListIds": "pl-s3, pl-b"
+       }
+      ],
+      "GroupName": "name-sg-3é",
+      "VpcId": "vpc-1"
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "ec2",
+    "describe_security_groups",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "missing_fields": {
+  "exit": 0,
+  "files": {
+   "aws_security_groups_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "GroupId": "sg-1",
+      "Rules": [],
+      "GroupName": null,
+      "VpcId": null
+     },
+     {
+      "GroupId": "sg-2",
+      "Rules": [
+       {
+        "Direction": "INBOUND RULES",
+        "Protocol": "None",
+        "FromPort": null,
+        "ToPort": null,
+        "CIDRs": "",
+        "IPv6CIDRs": "",
+        "SecurityGroupIds": "",
+        "PrefixListIds": ""
+       },
+       {
+        "Direction": "INBOUND RULES",
+        "Protocol": "",
+        "FromPort": null,
+        "ToPort": null,
+        "CIDRs": "",
+        "IPv6CIDRs": "",
+        "SecurityGroupIds": "",
+        "PrefixListIds": ""
+       }
+      ],
+      "GroupName": null,
+      "VpcId": null
+     },
+     {
+      "GroupId": null,
+      "Rules": [],
+      "GroupName": null,
+      "VpcId": null
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "ec2",
+    "describe_security_groups",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "denied": {
+  "exit": 1,
+  "files": {
+   "aws_security_groups_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws ec2 describe-security-groups (list) failed"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_security_groups",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_security_groups_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws ec2 describe-security-groups (list) failed"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_security_groups",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_identity": {
+  "exit": 1,
+  "files": {
+   "aws_security_groups_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown"
+    },
+    "results": [
+     {
+      "GroupId": "sg-1",
+      "Rules": [
+       {
+        "Direction": "INBOUND RULES",
+        "Protocol": "tcp",
+        "FromPort": 22,
+        "ToPort": 22,
+        "CIDRs": "",
+        "IPv6CIDRs": "",
+        "SecurityGroupIds": "111122223333/sg-app, 444455556666/sg-peer, sg-self",
+        "PrefixListIds": ""
+       }
+      ],
+      "GroupName": "name-sg-1",
+      "VpcId": "vpc-1"
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "auth_failed",
+   "error": "1 AWS API failure(s); first: aws sts get-caller-identity failed"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_security_groups",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}
