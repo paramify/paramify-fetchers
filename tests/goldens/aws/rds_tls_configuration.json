@@ -1,0 +1,2713 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_rds_tls_configuration_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "instances": [],
+     "parameter_groups": [],
+     "ca_certificates": [],
+     "clusters": [],
+     "summary": {
+      "total_instances": 0,
+      "force_ssl_enabled": 0,
+      "require_secure_transport_enabled": 0,
+      "ssl_enforced": 0,
+      "tls_1_2_minimum_enforced": 0,
+      "parameter_groups_in_sync": 0,
+      "iam_database_authentication_enabled_instances": 0,
+      "total_clusters": 0,
+      "iam_database_authentication_enabled_clusters": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "rds",
+    "describe_certificates",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_rds_tls_configuration_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "instances": [
+      {
+       "instance_id": "z-pg",
+       "engine": "postgres",
+       "engine_version": "16.3",
+       "ca_certificate": "rds-ca-1",
+       "parameter_group": "pg",
+       "parameter_group_sync_status": "in-sync",
+       "instance_status": "available",
+       "tls_configuration": {
+        "parameter_group_name": "pg",
+        "force_ssl": true,
+        "force_ssl_source": "user",
+        "require_secure_transport": false,
+        "require_secure_transport_source": "",
+        "ssl_enforced": true,
+        "ssl_min_protocol_version": "TLSv1.2",
+        "ssl_min_source": "user",
+        "ssl_max_protocol_version": "TLSv1.3",
+        "raw_parameters": [
+         {
+          "name": "rds.force_ssl",
+          "value": "1",
+          "source": "user",
+          "apply_method": "immediate",
+          "allowed_values": "0,1"
+         },
+         {
+          "name": "ssl_min_protocol_version",
+          "value": "TLSv1.2",
+          "source": "user",
+          "apply_method": "immediate",
+          "allowed_values": "0,1"
+         },
+         {
+          "name": "ssl_max_protocol_version",
+          "value": "TLSv1.3",
+          "source": "system",
+          "apply_method": "immediate",
+          "allowed_values": "0,1"
+         }
+        ]
+       },
+       "db_cluster_identifier": null,
+       "iam_database_authentication_enabled": true
+      },
+      {
+       "instance_id": "db-mysql",
+       "engine": "postgres",
+       "engine_version": "16.3",
+       "ca_certificate": "rds-ca-1",
+       "parameter_group": "mysql",
+       "parameter_group_sync_status": "pending-reboot",
+       "instance_status": "available",
+       "tls_configuration": {
+        "parameter_group_name": "mysql",
+        "force_ssl": false,
+        "force_ssl_source": "",
+        "require_secure_transport": true,
+        "require_secure_transport_source": "user",
+        "ssl_enforced": true,
+        "ssl_min_protocol_version": "",
+        "ssl_min_source": "",
+        "ssl_max_protocol_version": "unrestricted",
+        "raw_parameters": [
+         {
+          "name": "require_secure_transport",
+          "value": "ON",
+          "source": "user",
+          "apply_method": "immediate",
+          "allowed_values": "0,1"
+         }
+        ]
+       },
+       "db_cluster_identifier": null,
+       "iam_database_authentication_enabled": null
+      },
+      {
+       "instance_id": "db-mysql-1",
+       "engine": "postgres",
+       "engine_version": "16.3",
+       "ca_certificate": "rds-ca-1",
+       "parameter_group": "mysql-1",
+       "parameter_group_sync_status": "in-sync",
+       "instance_status": "available",
+       "tls_configuration": {
+        "parameter_group_name": "mysql-1",
+        "force_ssl": false,
+        "force_ssl_source": "user",
+        "require_secure_transport": true,
+        "require_secure_transport_source": "user",
+        "ssl_enforced": true,
+        "ssl_min_protocol_version": "",
+        "ssl_min_source": "",
+        "ssl_max_protocol_version": "unrestricted",
+        "raw_parameters": [
+         {
+          "name": "require_secure_transport",
+          "value": "1",
+          "source": "user",
+          "apply_method": "immediate",
+          "allowed_values": "0,1"
+         },
+         {
+          "name": "rds.force_ssl",
+          "value": "0",
+          "source": "user",
+          "apply_method": "immediate",
+          "allowed_values": "0,1"
+         }
+        ]
+       },
+       "db_cluster_identifier": "c-on",
+       "iam_database_authentication_enabled": false
+      },
+      {
+       "instance_id": "db-true",
+       "engine": "postgres",
+       "engine_version": "16.3",
+       "ca_certificate": "rds-ca-1",
+       "parameter_group": "mysql-true",
+       "parameter_group_sync_status": "in-sync",
+       "instance_status": "available",
+       "tls_configuration": {
+        "parameter_group_name": "mysql-true",
+        "force_ssl": false,
+        "force_ssl_source": "",
+        "require_secure_transport": true,
+        "require_secure_transport_source": "user",
+        "ssl_enforced": true,
+        "ssl_min_protocol_version": "",
+        "ssl_min_source": "",
+        "ssl_max_protocol_version": "unrestricted",
+        "raw_parameters": [
+         {
+          "name": "require_secure_transport",
+          "value": "True",
+          "source": "user",
+          "apply_method": "immediate",
+          "allowed_values": "0,1"
+         }
+        ]
+       },
+       "db_cluster_identifier": null,
+       "iam_database_authentication_enabled": null
+      },
+      {
+       "instance_id": "db-off",
+       "engine": "postgres",
+       "engine_version": "16.3",
+       "ca_certificate": "rds-ca-1",
+       "parameter_group": "mysql-off",
+       "parameter_group_sync_status": "in-sync",
+       "instance_status": "available",
+       "tls_configuration": {
+        "parameter_group_name": "mysql-off",
+        "force_ssl": false,
+        "force_ssl_source": "",
+        "require_secure_transport": false,
+        "require_secure_transport_source": "user",
+        "ssl_enforced": false,
+        "ssl_min_protocol_version": "TLSv1",
+        "ssl_min_source": "user",
+        "ssl_max_protocol_version": "unrestricted",
+        "raw_parameters": [
+         {
+          "name": "require_secure_transport",
+          "value": "OFF",
+          "source": "user",
+          "apply_method": "immediate",
+          "allowed_values": "0,1"
+         },
+         {
+          "name": "ssl_min_protocol_version",
+          "value": "TLSv1",
+          "source": "user",
+          "apply_method": "immediate",
+          "allowed_values": "0,1"
+         }
+        ]
+       },
+       "db_cluster_identifier": null,
+       "iam_database_authentication_enabled": null
+      },
+      {
+       "instance_id": "a-pg",
+       "engine": "postgres",
+       "engine_version": "16.3",
+       "ca_certificate": "rds-ca-1",
+       "parameter_group": "pg",
+       "parameter_group_sync_status": "in-sync",
+       "instance_status": "available",
+       "tls_configuration": {
+        "parameter_group_name": "pg",
+        "force_ssl": true,
+        "force_ssl_source": "user",
+        "require_secure_transport": false,
+        "require_secure_transport_source": "",
+        "ssl_enforced": true,
+        "ssl_min_protocol_version": "TLSv1.2",
+        "ssl_min_source": "user",
+        "ssl_max_protocol_version": "TLSv1.3",
+        "raw_parameters": [
+         {
+          "name": "rds.force_ssl",
+          "value": "1",
+          "source": "user",
+          "apply_method": "immediate",
+          "allowed_values": "0,1"
+         },
+         {
+          "name": "ssl_min_protocol_version",
+          "value": "TLSv1.2",
+          "source": "user",
+          "apply_method": "immediate",
+          "allowed_values": "0,1"
+         },
+         {
+          "name": "ssl_max_protocol_version",
+          "value": "TLSv1.3",
+          "source": "system",
+          "apply_method": "immediate",
+          "allowed_values": "0,1"
+         }
+        ]
+       },
+       "db_cluster_identifier": null,
+       "iam_database_authentication_enabled": null
+      },
+      {
+       "instance_id": "db-unset",
+       "engine": "postgres",
+       "engine_version": "16.3",
+       "ca_certificate": "rds-ca-1",
+       "parameter_group": "unset",
+       "parameter_group_sync_status": "in-sync",
+       "instance_status": "available",
+       "tls_configuration": {
+        "parameter_group_name": "unset",
+        "force_ssl": false,
+        "force_ssl_source": "unknown",
+        "require_secure_transport": false,
+        "require_secure_transport_source": "unknown",
+        "ssl_enforced": false,
+        "ssl_min_protocol_version": "unknown",
+        "ssl_min_source": "unknown",
+        "ssl_max_protocol_version": "unrestricted",
+        "raw_parameters": [
+         {
+          "name": "rds.force_ssl",
+          "value": null,
+          "source": null,
+          "apply_method": null,
+          "allowed_values": null
+         },
+         {
+          "name": "require_secure_transport",
+          "value": null,
+          "source": null,
+          "apply_method": null,
+          "allowed_values": null
+         },
+         {
+          "name": "ssl_min_protocol_version",
+          "value": null,
+          "source": null,
+          "apply_method": null,
+          "allowed_values": null
+         },
+         {
+          "name": "ssl_max_protocol_version",
+          "value": null,
+          "source": null,
+          "apply_method": null,
+          "allowed_values": null
+         }
+        ]
+       },
+       "db_cluster_identifier": null,
+       "iam_database_authentication_enabled": null
+      },
+      {
+       "instance_id": "db-blank",
+       "engine": "postgres",
+       "engine_version": "16.3",
+       "ca_certificate": "rds-ca-1",
+       "parameter_group": "blank",
+       "parameter_group_sync_status": "in-sync",
+       "instance_status": "available",
+       "tls_configuration": {
+        "parameter_group_name": "blank",
+        "force_ssl": false,
+        "force_ssl_source": "",
+        "require_secure_transport": false,
+        "require_secure_transport_source": "",
+        "ssl_enforced": false,
+        "ssl_min_protocol_version": "",
+        "ssl_min_source": "user",
+        "ssl_max_protocol_version": "unrestricted",
+        "raw_parameters": [
+         {
+          "name": "ssl_min_protocol_version",
+          "value": "",
+          "source": "user",
+          "apply_method": "immediate",
+          "allowed_values": "0,1"
+         },
+         {
+          "name": "ssl_max_protocol_version",
+          "value": "",
+          "source": "",
+          "apply_method": "immediate",
+          "allowed_values": "0,1"
+         }
+        ]
+       },
+       "db_cluster_identifier": null,
+       "iam_database_authentication_enabled": null
+      },
+      {
+       "instance_id": "db-none",
+       "engine": "postgres",
+       "engine_version": "16.3",
+       "ca_certificate": "rds-ca-1",
+       "parameter_group": "none",
+       "parameter_group_sync_status": "in-sync",
+       "instance_status": "available",
+       "tls_configuration": {
+        "parameter_group_name": "none",
+        "force_ssl": false,
+        "force_ssl_source": "",
+        "require_secure_transport": false,
+        "require_secure_transport_source": "",
+        "ssl_enforced": false,
+        "ssl_min_protocol_version": "",
+        "ssl_min_source": "",
+        "ssl_max_protocol_version": "unrestricted",
+        "raw_parameters": []
+       },
+       "db_cluster_identifier": null,
+       "iam_database_authentication_enabled": null
+      },
+      {
+       "instance_id": "no-engine",
+       "engine": "",
+       "engine_version": "16.3",
+       "ca_certificate": "rds-ca-1",
+       "parameter_group": "pg",
+       "parameter_group_sync_status": "in-sync",
+       "instance_status": "available",
+       "tls_configuration": {
+        "parameter_group_name": "pg",
+        "force_ssl": true,
+        "force_ssl_source": "user",
+        "require_secure_transport": false,
+        "require_secure_transport_source": "",
+        "ssl_enforced": true,
+        "ssl_min_protocol_version": "TLSv1.2",
+        "ssl_min_source": "user",
+        "ssl_max_protocol_version": "TLSv1.3",
+        "raw_parameters": [
+         {
+          "name": "rds.force_ssl",
+          "value": "1",
+          "source": "user",
+          "apply_method": "immediate",
+          "allowed_values": "0,1"
+         },
+         {
+          "name": "ssl_min_protocol_version",
+          "value": "TLSv1.2",
+          "source": "user",
+          "apply_method": "immediate",
+          "allowed_values": "0,1"
+         },
+         {
+          "name": "ssl_max_protocol_version",
+          "value": "TLSv1.3",
+          "source": "system",
+          "apply_method": "immediate",
+          "allowed_values": "0,1"
+         }
+        ]
+       },
+       "db_cluster_identifier": null,
+       "iam_database_authentication_enabled": null
+      }
+     ],
+     "parameter_groups": [
+      {
+       "parameter_group_name": "blank",
+       "force_ssl": false,
+       "force_ssl_source": "",
+       "require_secure_transport": false,
+       "require_secure_transport_source": "",
+       "ssl_enforced": false,
+       "ssl_min_protocol_version": "",
+       "ssl_min_source": "user",
+       "ssl_max_protocol_version": "unrestricted",
+       "raw_parameters": [
+        {
+         "name": "ssl_min_protocol_version",
+         "value": "",
+         "source": "user",
+         "apply_method": "immediate",
+         "allowed_values": "0,1"
+        },
+        {
+         "name": "ssl_max_protocol_version",
+         "value": "",
+         "source": "",
+         "apply_method": "immediate",
+         "allowed_values": "0,1"
+        }
+       ]
+      },
+      {
+       "parameter_group_name": "mysql",
+       "force_ssl": false,
+       "force_ssl_source": "",
+       "require_secure_transport": true,
+       "require_secure_transport_source": "user",
+       "ssl_enforced": true,
+       "ssl_min_protocol_version": "",
+       "ssl_min_source": "",
+       "ssl_max_protocol_version": "unrestricted",
+       "raw_parameters": [
+        {
+         "name": "require_secure_transport",
+         "value": "ON",
+         "source": "user",
+         "apply_method": "immediate",
+         "allowed_values": "0,1"
+        }
+       ]
+      },
+      {
+       "parameter_group_name": "mysql-1",
+       "force_ssl": false,
+       "force_ssl_source": "user",
+       "require_secure_transport": true,
+       "require_secure_transport_source": "user",
+       "ssl_enforced": true,
+       "ssl_min_protocol_version": "",
+       "ssl_min_source": "",
+       "ssl_max_protocol_version": "unrestricted",
+       "raw_parameters": [
+        {
+         "name": "require_secure_transport",
+         "value": "1",
+         "source": "user",
+         "apply_method": "immediate",
+         "allowed_values": "0,1"
+        },
+        {
+         "name": "rds.force_ssl",
+         "value": "0",
+         "source": "user",
+         "apply_method": "immediate",
+         "allowed_values": "0,1"
+        }
+       ]
+      },
+      {
+       "parameter_group_name": "mysql-off",
+       "force_ssl": false,
+       "force_ssl_source": "",
+       "require_secure_transport": false,
+       "require_secure_transport_source": "user",
+       "ssl_enforced": false,
+       "ssl_min_protocol_version": "TLSv1",
+       "ssl_min_source": "user",
+       "ssl_max_protocol_version": "unrestricted",
+       "raw_parameters": [
+        {
+         "name": "require_secure_transport",
+         "value": "OFF",
+         "source": "user",
+         "apply_method": "immediate",
+         "allowed_values": "0,1"
+        },
+        {
+         "name": "ssl_min_protocol_version",
+         "value": "TLSv1",
+         "source": "user",
+         "apply_method": "immediate",
+         "allowed_values": "0,1"
+        }
+       ]
+      },
+      {
+       "parameter_group_name": "mysql-true",
+       "force_ssl": false,
+       "force_ssl_source": "",
+       "require_secure_transport": true,
+       "require_secure_transport_source": "user",
+       "ssl_enforced": true,
+       "ssl_min_protocol_version": "",
+       "ssl_min_source": "",
+       "ssl_max_protocol_version": "unrestricted",
+       "raw_parameters": [
+        {
+         "name": "require_secure_transport",
+         "value": "True",
+         "source": "user",
+         "apply_method": "immediate",
+         "allowed_values": "0,1"
+        }
+       ]
+      },
+      {
+       "parameter_group_name": "none",
+       "force_ssl": false,
+       "force_ssl_source": "",
+       "require_secure_transport": false,
+       "require_secure_transport_source": "",
+       "ssl_enforced": false,
+       "ssl_min_protocol_version": "",
+       "ssl_min_source": "",
+       "ssl_max_protocol_version": "unrestricted",
+       "raw_parameters": []
+      },
+      {
+       "parameter_group_name": "pg",
+       "force_ssl": true,
+       "force_ssl_source": "user",
+       "require_secure_transport": false,
+       "require_secure_transport_source": "",
+       "ssl_enforced": true,
+       "ssl_min_protocol_version": "TLSv1.2",
+       "ssl_min_source": "user",
+       "ssl_max_protocol_version": "TLSv1.3",
+       "raw_parameters": [
+        {
+         "name": "rds.force_ssl",
+         "value": "1",
+         "source": "user",
+         "apply_method": "immediate",
+         "allowed_values": "0,1"
+        },
+        {
+         "name": "ssl_min_protocol_version",
+         "value": "TLSv1.2",
+         "source": "user",
+         "apply_method": "immediate",
+         "allowed_values": "0,1"
+        },
+        {
+         "name": "ssl_max_protocol_version",
+         "value": "TLSv1.3",
+         "source": "system",
+         "apply_method": "immediate",
+         "allowed_values": "0,1"
+        }
+       ]
+      },
+      {
+       "parameter_group_name": "unset",
+       "force_ssl": false,
+       "force_ssl_source": "unknown",
+       "require_secure_transport": false,
+       "require_secure_transport_source": "unknown",
+       "ssl_enforced": false,
+       "ssl_min_protocol_version": "unknown",
+       "ssl_min_source": "unknown",
+       "ssl_max_protocol_version": "unrestricted",
+       "raw_parameters": [
+        {
+         "name": "rds.force_ssl",
+         "value": null,
+         "source": null,
+         "apply_method": null,
+         "allowed_values": null
+        },
+        {
+         "name": "require_secure_transport",
+         "value": null,
+         "source": null,
+         "apply_method": null,
+         "allowed_values": null
+        },
+        {
+         "name": "ssl_min_protocol_version",
+         "value": null,
+         "source": null,
+         "apply_method": null,
+         "allowed_values": null
+        },
+        {
+         "name": "ssl_max_protocol_version",
+         "value": null,
+         "source": null,
+         "apply_method": null,
+         "allowed_values": null
+        }
+       ]
+      }
+     ],
+     "ca_certificates": [
+      {
+       "id": "rds-ca-1",
+       "type": "CA",
+       "valid_from": "2021-01-01T00:00:00+00:00",
+       "valid_till": "2061-01-01T00:00:00+00:00"
+      },
+      {
+       "id": "bare",
+       "type": null,
+       "valid_from": null,
+       "valid_till": null
+      }
+     ],
+     "clusters": [
+      {
+       "cluster_id": "c-on",
+       "engine": "aurora-postgresql",
+       "engine_version": "16.3",
+       "cluster_status": "available",
+       "iam_database_authentication_enabled": true
+      },
+      {
+       "cluster_id": "c-off",
+       "engine": null,
+       "engine_version": null,
+       "cluster_status": null,
+       "iam_database_authentication_enabled": false
+      },
+      {
+       "cluster_id": "c-silent",
+       "engine": null,
+       "engine_version": null,
+       "cluster_status": null,
+       "iam_database_authentication_enabled": null
+      }
+     ],
+     "summary": {
+      "total_instances": 10,
+      "force_ssl_enabled": 3,
+      "require_secure_transport_enabled": 3,
+      "ssl_enforced": 6,
+      "tls_1_2_minimum_enforced": 3,
+      "parameter_groups_in_sync": 9,
+      "iam_database_authentication_enabled_instances": 1,
+      "total_clusters": 3,
+      "iam_database_authentication_enabled_clusters": 1
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "rds",
+    "describe_certificates",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_parameters",
+    "us-gov-west-1",
+    {
+     "DBParameterGroupName": "blank"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_parameters",
+    "us-gov-west-1",
+    {
+     "DBParameterGroupName": "mysql"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_parameters",
+    "us-gov-west-1",
+    {
+     "DBParameterGroupName": "mysql-1"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_parameters",
+    "us-gov-west-1",
+    {
+     "DBParameterGroupName": "mysql-off"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_parameters",
+    "us-gov-west-1",
+    {
+     "DBParameterGroupName": "mysql-true"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_parameters",
+    "us-gov-west-1",
+    {
+     "DBParameterGroupName": "none"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_parameters",
+    "us-gov-west-1",
+    {
+     "DBParameterGroupName": "pg"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_parameters",
+    "us-gov-west-1",
+    {
+     "DBParameterGroupName": "unset"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_parameter_group": {
+  "exit": 1,
+  "files": {
+   "aws_rds_tls_configuration_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "instances": [
+      {
+       "instance_id": "bare",
+       "engine": "null",
+       "engine_version": "null",
+       "ca_certificate": "null",
+       "parameter_group": "null",
+       "parameter_group_sync_status": "null",
+       "instance_status": "null",
+       "tls_configuration": {
+        "parameter_group_name": "null",
+        "force_ssl": false,
+        "force_ssl_source": "",
+        "require_secure_transport": false,
+        "require_secure_transport_source": "",
+        "ssl_enforced": false,
+        "ssl_min_protocol_version": "",
+        "ssl_min_source": "",
+        "ssl_max_protocol_version": "unrestricted",
+        "raw_parameters": []
+       },
+       "db_cluster_identifier": null,
+       "iam_database_authentication_enabled": null
+      },
+      {
+       "instance_id": "db",
+       "engine": "postgres",
+       "engine_version": "16.3",
+       "ca_certificate": "rds-ca-1",
+       "parameter_group": "pg",
+       "parameter_group_sync_status": "in-sync",
+       "instance_status": "available",
+       "tls_configuration": {
+        "parameter_group_name": "pg",
+        "force_ssl": true,
+        "force_ssl_source": "user",
+        "require_secure_transport": false,
+        "require_secure_transport_source": "",
+        "ssl_enforced": true,
+        "ssl_min_protocol_version": "TLSv1.2",
+        "ssl_min_source": "user",
+        "ssl_max_protocol_version": "TLSv1.3",
+        "raw_parameters": [
+         {
+          "name": "rds.force_ssl",
+          "value": "1",
+          "source": "user",
+          "apply_method": "immediate",
+          "allowed_values": "0,1"
+         },
+         {
+          "name": "ssl_min_protocol_version",
+          "value": "TLSv1.2",
+          "source": "user",
+          "apply_method": "immediate",
+          "allowed_values": "0,1"
+         },
+         {
+          "name": "ssl_max_protocol_version",
+          "value": "TLSv1.3",
+          "source": "system",
+          "apply_method": "immediate",
+          "allowed_values": "0,1"
+         }
+        ]
+       },
+       "db_cluster_identifier": null,
+       "iam_database_authentication_enabled": null
+      }
+     ],
+     "parameter_groups": [
+      {
+       "parameter_group_name": "null",
+       "force_ssl": false,
+       "force_ssl_source": "",
+       "require_secure_transport": false,
+       "require_secure_transport_source": "",
+       "ssl_enforced": false,
+       "ssl_min_protocol_version": "",
+       "ssl_min_source": "",
+       "ssl_max_protocol_version": "unrestricted",
+       "raw_parameters": []
+      },
+      {
+       "parameter_group_name": "pg",
+       "force_ssl": true,
+       "force_ssl_source": "user",
+       "require_secure_transport": false,
+       "require_secure_transport_source": "",
+       "ssl_enforced": true,
+       "ssl_min_protocol_version": "TLSv1.2",
+       "ssl_min_source": "user",
+       "ssl_max_protocol_version": "TLSv1.3",
+       "raw_parameters": [
+        {
+         "name": "rds.force_ssl",
+         "value": "1",
+         "source": "user",
+         "apply_method": "immediate",
+         "allowed_values": "0,1"
+        },
+        {
+         "name": "ssl_min_protocol_version",
+         "value": "TLSv1.2",
+         "source": "user",
+         "apply_method": "immediate",
+         "allowed_values": "0,1"
+        },
+        {
+         "name": "ssl_max_protocol_version",
+         "value": "TLSv1.3",
+         "source": "system",
+         "apply_method": "immediate",
+         "allowed_values": "0,1"
+        }
+       ]
+      }
+     ],
+     "ca_certificates": [
+      {
+       "id": "rds-ca-1",
+       "type": "CA",
+       "valid_from": "2021-01-01T00:00:00+00:00",
+       "valid_till": "2061-01-01T00:00:00+00:00"
+      },
+      {
+       "id": "bare",
+       "type": null,
+       "valid_from": null,
+       "valid_till": null
+      }
+     ],
+     "clusters": [
+      {
+       "cluster_id": "c-on",
+       "engine": "aurora-postgresql",
+       "engine_version": "16.3",
+       "cluster_status": "available",
+       "iam_database_authentication_enabled": true
+      },
+      {
+       "cluster_id": "c-off",
+       "engine": null,
+       "engine_version": null,
+       "cluster_status": null,
+       "iam_database_authentication_enabled": false
+      },
+      {
+       "cluster_id": "c-silent",
+       "engine": null,
+       "engine_version": null,
+       "cluster_status": null,
+       "iam_database_authentication_enabled": null
+      }
+     ],
+     "summary": {
+      "total_instances": 2,
+      "force_ssl_enabled": 1,
+      "require_secure_transport_enabled": 0,
+      "ssl_enforced": 1,
+      "tls_1_2_minimum_enforced": 1,
+      "parameter_groups_in_sync": 1,
+      "iam_database_authentication_enabled_instances": 0,
+      "total_clusters": 3,
+      "iam_database_authentication_enabled_clusters": 1
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: aws rds describe-db-parameters failed for null"
+  },
+  "requests": [
+   [
+    "rds",
+    "describe_certificates",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_parameters",
+    "us-gov-west-1",
+    {
+     "DBParameterGroupName": "null"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_parameters",
+    "us-gov-west-1",
+    {
+     "DBParameterGroupName": "pg"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "instances_denied": {
+  "exit": 1,
+  "files": {
+   "aws_rds_tls_configuration_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "instances": [],
+     "parameter_groups": [],
+     "ca_certificates": [
+      {
+       "id": "rds-ca-1",
+       "type": "CA",
+       "valid_from": "2021-01-01T00:00:00+00:00",
+       "valid_till": "2061-01-01T00:00:00+00:00"
+      },
+      {
+       "id": "bare",
+       "type": null,
+       "valid_from": null,
+       "valid_till": null
+      }
+     ],
+     "clusters": [
+      {
+       "cluster_id": "c-on",
+       "engine": "aurora-postgresql",
+       "engine_version": "16.3",
+       "cluster_status": "available",
+       "iam_database_authentication_enabled": true
+      },
+      {
+       "cluster_id": "c-off",
+       "engine": null,
+       "engine_version": null,
+       "cluster_status": null,
+       "iam_database_authentication_enabled": false
+      },
+      {
+       "cluster_id": "c-silent",
+       "engine": null,
+       "engine_version": null,
+       "cluster_status": null,
+       "iam_database_authentication_enabled": null
+      }
+     ],
+     "summary": {
+      "total_instances": 0,
+      "force_ssl_enabled": 0,
+      "require_secure_transport_enabled": 0,
+      "ssl_enforced": 0,
+      "tls_1_2_minimum_enforced": 0,
+      "parameter_groups_in_sync": 0,
+      "iam_database_authentication_enabled_instances": null,
+      "total_clusters": 3,
+      "iam_database_authentication_enabled_clusters": 1
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws rds describe-db-instances failed"
+  },
+  "requests": [
+   [
+    "rds",
+    "describe_certificates",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "clusters_denied": {
+  "exit": 1,
+  "files": {
+   "aws_rds_tls_configuration_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "instances": [
+      {
+       "instance_id": "z-pg",
+       "engine": "postgres",
+       "engine_version": "16.3",
+       "ca_certificate": "rds-ca-1",
+       "parameter_group": "pg",
+       "parameter_group_sync_status": "in-sync",
+       "instance_status": "available",
+       "tls_configuration": {
+        "parameter_group_name": "pg",
+        "force_ssl": true,
+        "force_ssl_source": "user",
+        "require_secure_transport": false,
+        "require_secure_transport_source": "",
+        "ssl_enforced": true,
+        "ssl_min_protocol_version": "TLSv1.2",
+        "ssl_min_source": "user",
+        "ssl_max_protocol_version": "TLSv1.3",
+        "raw_parameters": [
+         {
+          "name": "rds.force_ssl",
+          "value": "1",
+          "source": "user",
+          "apply_method": "immediate",
+          "allowed_values": "0,1"
+         },
+         {
+          "name": "ssl_min_protocol_version",
+          "value": "TLSv1.2",
+          "source": "user",
+          "apply_method": "immediate",
+          "allowed_values": "0,1"
+         },
+         {
+          "name": "ssl_max_protocol_version",
+          "value": "TLSv1.3",
+          "source": "system",
+          "apply_method": "immediate",
+          "allowed_values": "0,1"
+         }
+        ]
+       },
+       "db_cluster_identifier": null,
+       "iam_database_authentication_enabled": true
+      },
+      {
+       "instance_id": "db-mysql",
+       "engine": "postgres",
+       "engine_version": "16.3",
+       "ca_certificate": "rds-ca-1",
+       "parameter_group": "mysql",
+       "parameter_group_sync_status": "pending-reboot",
+       "instance_status": "available",
+       "tls_configuration": {
+        "parameter_group_name": "mysql",
+        "force_ssl": false,
+        "force_ssl_source": "",
+        "require_secure_transport": true,
+        "require_secure_transport_source": "user",
+        "ssl_enforced": true,
+        "ssl_min_protocol_version": "",
+        "ssl_min_source": "",
+        "ssl_max_protocol_version": "unrestricted",
+        "raw_parameters": [
+         {
+          "name": "require_secure_transport",
+          "value": "ON",
+          "source": "user",
+          "apply_method": "immediate",
+          "allowed_values": "0,1"
+         }
+        ]
+       },
+       "db_cluster_identifier": null,
+       "iam_database_authentication_enabled": null
+      },
+      {
+       "instance_id": "db-mysql-1",
+       "engine": "postgres",
+       "engine_version": "16.3",
+       "ca_certificate": "rds-ca-1",
+       "parameter_group": "mysql-1",
+       "parameter_group_sync_status": "in-sync",
+       "instance_status": "available",
+       "tls_configuration": {
+        "parameter_group_name": "mysql-1",
+        "force_ssl": false,
+        "force_ssl_source": "user",
+        "require_secure_transport": true,
+        "require_secure_transport_source": "user",
+        "ssl_enforced": true,
+        "ssl_min_protocol_version": "",
+        "ssl_min_source": "",
+        "ssl_max_protocol_version": "unrestricted",
+        "raw_parameters": [
+         {
+          "name": "require_secure_transport",
+          "value": "1",
+          "source": "user",
+          "apply_method": "immediate",
+          "allowed_values": "0,1"
+         },
+         {
+          "name": "rds.force_ssl",
+          "value": "0",
+          "source": "user",
+          "apply_method": "immediate",
+          "allowed_values": "0,1"
+         }
+        ]
+       },
+       "db_cluster_identifier": "c-on",
+       "iam_database_authentication_enabled": false
+      },
+      {
+       "instance_id": "db-true",
+       "engine": "postgres",
+       "engine_version": "16.3",
+       "ca_certificate": "rds-ca-1",
+       "parameter_group": "mysql-true",
+       "parameter_group_sync_status": "in-sync",
+       "instance_status": "available",
+       "tls_configuration": {
+        "parameter_group_name": "mysql-true",
+        "force_ssl": false,
+        "force_ssl_source": "",
+        "require_secure_transport": true,
+        "require_secure_transport_source": "user",
+        "ssl_enforced": true,
+        "ssl_min_protocol_version": "",
+        "ssl_min_source": "",
+        "ssl_max_protocol_version": "unrestricted",
+        "raw_parameters": [
+         {
+          "name": "require_secure_transport",
+          "value": "True",
+          "source": "user",
+          "apply_method": "immediate",
+          "allowed_values": "0,1"
+         }
+        ]
+       },
+       "db_cluster_identifier": null,
+       "iam_database_authentication_enabled": null
+      },
+      {
+       "instance_id": "db-off",
+       "engine": "postgres",
+       "engine_version": "16.3",
+       "ca_certificate": "rds-ca-1",
+       "parameter_group": "mysql-off",
+       "parameter_group_sync_status": "in-sync",
+       "instance_status": "available",
+       "tls_configuration": {
+        "parameter_group_name": "mysql-off",
+        "force_ssl": false,
+        "force_ssl_source": "",
+        "require_secure_transport": false,
+        "require_secure_transport_source": "user",
+        "ssl_enforced": false,
+        "ssl_min_protocol_version": "TLSv1",
+        "ssl_min_source": "user",
+        "ssl_max_protocol_version": "unrestricted",
+        "raw_parameters": [
+         {
+          "name": "require_secure_transport",
+          "value": "OFF",
+          "source": "user",
+          "apply_method": "immediate",
+          "allowed_values": "0,1"
+         },
+         {
+          "name": "ssl_min_protocol_version",
+          "value": "TLSv1",
+          "source": "user",
+          "apply_method": "immediate",
+          "allowed_values": "0,1"
+         }
+        ]
+       },
+       "db_cluster_identifier": null,
+       "iam_database_authentication_enabled": null
+      },
+      {
+       "instance_id": "a-pg",
+       "engine": "postgres",
+       "engine_version": "16.3",
+       "ca_certificate": "rds-ca-1",
+       "parameter_group": "pg",
+       "parameter_group_sync_status": "in-sync",
+       "instance_status": "available",
+       "tls_configuration": {
+        "parameter_group_name": "pg",
+        "force_ssl": true,
+        "force_ssl_source": "user",
+        "require_secure_transport": false,
+        "require_secure_transport_source": "",
+        "ssl_enforced": true,
+        "ssl_min_protocol_version": "TLSv1.2",
+        "ssl_min_source": "user",
+        "ssl_max_protocol_version": "TLSv1.3",
+        "raw_parameters": [
+         {
+          "name": "rds.force_ssl",
+          "value": "1",
+          "source": "user",
+          "apply_method": "immediate",
+          "allowed_values": "0,1"
+         },
+         {
+          "name": "ssl_min_protocol_version",
+          "value": "TLSv1.2",
+          "source": "user",
+          "apply_method": "immediate",
+          "allowed_values": "0,1"
+         },
+         {
+          "name": "ssl_max_protocol_version",
+          "value": "TLSv1.3",
+          "source": "system",
+          "apply_method": "immediate",
+          "allowed_values": "0,1"
+         }
+        ]
+       },
+       "db_cluster_identifier": null,
+       "iam_database_authentication_enabled": null
+      },
+      {
+       "instance_id": "db-unset",
+       "engine": "postgres",
+       "engine_version": "16.3",
+       "ca_certificate": "rds-ca-1",
+       "parameter_group": "unset",
+       "parameter_group_sync_status": "in-sync",
+       "instance_status": "available",
+       "tls_configuration": {
+        "parameter_group_name": "unset",
+        "force_ssl": false,
+        "force_ssl_source": "unknown",
+        "require_secure_transport": false,
+        "require_secure_transport_source": "unknown",
+        "ssl_enforced": false,
+        "ssl_min_protocol_version": "unknown",
+        "ssl_min_source": "unknown",
+        "ssl_max_protocol_version": "unrestricted",
+        "raw_parameters": [
+         {
+          "name": "rds.force_ssl",
+          "value": null,
+          "source": null,
+          "apply_method": null,
+          "allowed_values": null
+         },
+         {
+          "name": "require_secure_transport",
+          "value": null,
+          "source": null,
+          "apply_method": null,
+          "allowed_values": null
+         },
+         {
+          "name": "ssl_min_protocol_version",
+          "value": null,
+          "source": null,
+          "apply_method": null,
+          "allowed_values": null
+         },
+         {
+          "name": "ssl_max_protocol_version",
+          "value": null,
+          "source": null,
+          "apply_method": null,
+          "allowed_values": null
+         }
+        ]
+       },
+       "db_cluster_identifier": null,
+       "iam_database_authentication_enabled": null
+      },
+      {
+       "instance_id": "db-blank",
+       "engine": "postgres",
+       "engine_version": "16.3",
+       "ca_certificate": "rds-ca-1",
+       "parameter_group": "blank",
+       "parameter_group_sync_status": "in-sync",
+       "instance_status": "available",
+       "tls_configuration": {
+        "parameter_group_name": "blank",
+        "force_ssl": false,
+        "force_ssl_source": "",
+        "require_secure_transport": false,
+        "require_secure_transport_source": "",
+        "ssl_enforced": false,
+        "ssl_min_protocol_version": "",
+        "ssl_min_source": "user",
+        "ssl_max_protocol_version": "unrestricted",
+        "raw_parameters": [
+         {
+          "name": "ssl_min_protocol_version",
+          "value": "",
+          "source": "user",
+          "apply_method": "immediate",
+          "allowed_values": "0,1"
+         },
+         {
+          "name": "ssl_max_protocol_version",
+          "value": "",
+          "source": "",
+          "apply_method": "immediate",
+          "allowed_values": "0,1"
+         }
+        ]
+       },
+       "db_cluster_identifier": null,
+       "iam_database_authentication_enabled": null
+      },
+      {
+       "instance_id": "db-none",
+       "engine": "postgres",
+       "engine_version": "16.3",
+       "ca_certificate": "rds-ca-1",
+       "parameter_group": "none",
+       "parameter_group_sync_status": "in-sync",
+       "instance_status": "available",
+       "tls_configuration": {
+        "parameter_group_name": "none",
+        "force_ssl": false,
+        "force_ssl_source": "",
+        "require_secure_transport": false,
+        "require_secure_transport_source": "",
+        "ssl_enforced": false,
+        "ssl_min_protocol_version": "",
+        "ssl_min_source": "",
+        "ssl_max_protocol_version": "unrestricted",
+        "raw_parameters": []
+       },
+       "db_cluster_identifier": null,
+       "iam_database_authentication_enabled": null
+      },
+      {
+       "instance_id": "no-engine",
+       "engine": "",
+       "engine_version": "16.3",
+       "ca_certificate": "rds-ca-1",
+       "parameter_group": "pg",
+       "parameter_group_sync_status": "in-sync",
+       "instance_status": "available",
+       "tls_configuration": {
+        "parameter_group_name": "pg",
+        "force_ssl": true,
+        "force_ssl_source": "user",
+        "require_secure_transport": false,
+        "require_secure_transport_source": "",
+        "ssl_enforced": true,
+        "ssl_min_protocol_version": "TLSv1.2",
+        "ssl_min_source": "user",
+        "ssl_max_protocol_version": "TLSv1.3",
+        "raw_parameters": [
+         {
+          "name": "rds.force_ssl",
+          "value": "1",
+          "source": "user",
+          "apply_method": "immediate",
+          "allowed_values": "0,1"
+         },
+         {
+          "name": "ssl_min_protocol_version",
+          "value": "TLSv1.2",
+          "source": "user",
+          "apply_method": "immediate",
+          "allowed_values": "0,1"
+         },
+         {
+          "name": "ssl_max_protocol_version",
+          "value": "TLSv1.3",
+          "source": "system",
+          "apply_method": "immediate",
+          "allowed_values": "0,1"
+         }
+        ]
+       },
+       "db_cluster_identifier": null,
+       "iam_database_authentication_enabled": null
+      }
+     ],
+     "parameter_groups": [
+      {
+       "parameter_group_name": "blank",
+       "force_ssl": false,
+       "force_ssl_source": "",
+       "require_secure_transport": false,
+       "require_secure_transport_source": "",
+       "ssl_enforced": false,
+       "ssl_min_protocol_version": "",
+       "ssl_min_source": "user",
+       "ssl_max_protocol_version": "unrestricted",
+       "raw_parameters": [
+        {
+         "name": "ssl_min_protocol_version",
+         "value": "",
+         "source": "user",
+         "apply_method": "immediate",
+         "allowed_values": "0,1"
+        },
+        {
+         "name": "ssl_max_protocol_version",
+         "value": "",
+         "source": "",
+         "apply_method": "immediate",
+         "allowed_values": "0,1"
+        }
+       ]
+      },
+      {
+       "parameter_group_name": "mysql",
+       "force_ssl": false,
+       "force_ssl_source": "",
+       "require_secure_transport": true,
+       "require_secure_transport_source": "user",
+       "ssl_enforced": true,
+       "ssl_min_protocol_version": "",
+       "ssl_min_source": "",
+       "ssl_max_protocol_version": "unrestricted",
+       "raw_parameters": [
+        {
+         "name": "require_secure_transport",
+         "value": "ON",
+         "source": "user",
+         "apply_method": "immediate",
+         "allowed_values": "0,1"
+        }
+       ]
+      },
+      {
+       "parameter_group_name": "mysql-1",
+       "force_ssl": false,
+       "force_ssl_source": "user",
+       "require_secure_transport": true,
+       "require_secure_transport_source": "user",
+       "ssl_enforced": true,
+       "ssl_min_protocol_version": "",
+       "ssl_min_source": "",
+       "ssl_max_protocol_version": "unrestricted",
+       "raw_parameters": [
+        {
+         "name": "require_secure_transport",
+         "value": "1",
+         "source": "user",
+         "apply_method": "immediate",
+         "allowed_values": "0,1"
+        },
+        {
+         "name": "rds.force_ssl",
+         "value": "0",
+         "source": "user",
+         "apply_method": "immediate",
+         "allowed_values": "0,1"
+        }
+       ]
+      },
+      {
+       "parameter_group_name": "mysql-off",
+       "force_ssl": false,
+       "force_ssl_source": "",
+       "require_secure_transport": false,
+       "require_secure_transport_source": "user",
+       "ssl_enforced": false,
+       "ssl_min_protocol_version": "TLSv1",
+       "ssl_min_source": "user",
+       "ssl_max_protocol_version": "unrestricted",
+       "raw_parameters": [
+        {
+         "name": "require_secure_transport",
+         "value": "OFF",
+         "source": "user",
+         "apply_method": "immediate",
+         "allowed_values": "0,1"
+        },
+        {
+         "name": "ssl_min_protocol_version",
+         "value": "TLSv1",
+         "source": "user",
+         "apply_method": "immediate",
+         "allowed_values": "0,1"
+        }
+       ]
+      },
+      {
+       "parameter_group_name": "mysql-true",
+       "force_ssl": false,
+       "force_ssl_source": "",
+       "require_secure_transport": true,
+       "require_secure_transport_source": "user",
+       "ssl_enforced": true,
+       "ssl_min_protocol_version": "",
+       "ssl_min_source": "",
+       "ssl_max_protocol_version": "unrestricted",
+       "raw_parameters": [
+        {
+         "name": "require_secure_transport",
+         "value": "True",
+         "source": "user",
+         "apply_method": "immediate",
+         "allowed_values": "0,1"
+        }
+       ]
+      },
+      {
+       "parameter_group_name": "none",
+       "force_ssl": false,
+       "force_ssl_source": "",
+       "require_secure_transport": false,
+       "require_secure_transport_source": "",
+       "ssl_enforced": false,
+       "ssl_min_protocol_version": "",
+       "ssl_min_source": "",
+       "ssl_max_protocol_version": "unrestricted",
+       "raw_parameters": []
+      },
+      {
+       "parameter_group_name": "pg",
+       "force_ssl": true,
+       "force_ssl_source": "user",
+       "require_secure_transport": false,
+       "require_secure_transport_source": "",
+       "ssl_enforced": true,
+       "ssl_min_protocol_version": "TLSv1.2",
+       "ssl_min_source": "user",
+       "ssl_max_protocol_version": "TLSv1.3",
+       "raw_parameters": [
+        {
+         "name": "rds.force_ssl",
+         "value": "1",
+         "source": "user",
+         "apply_method": "immediate",
+         "allowed_values": "0,1"
+        },
+        {
+         "name": "ssl_min_protocol_version",
+         "value": "TLSv1.2",
+         "source": "user",
+         "apply_method": "immediate",
+         "allowed_values": "0,1"
+        },
+        {
+         "name": "ssl_max_protocol_version",
+         "value": "TLSv1.3",
+         "source": "system",
+         "apply_method": "immediate",
+         "allowed_values": "0,1"
+        }
+       ]
+      },
+      {
+       "parameter_group_name": "unset",
+       "force_ssl": false,
+       "force_ssl_source": "unknown",
+       "require_secure_transport": false,
+       "require_secure_transport_source": "unknown",
+       "ssl_enforced": false,
+       "ssl_min_protocol_version": "unknown",
+       "ssl_min_source": "unknown",
+       "ssl_max_protocol_version": "unrestricted",
+       "raw_parameters": [
+        {
+         "name": "rds.force_ssl",
+         "value": null,
+         "source": null,
+         "apply_method": null,
+         "allowed_values": null
+        },
+        {
+         "name": "require_secure_transport",
+         "value": null,
+         "source": null,
+         "apply_method": null,
+         "allowed_values": null
+        },
+        {
+         "name": "ssl_min_protocol_version",
+         "value": null,
+         "source": null,
+         "apply_method": null,
+         "allowed_values": null
+        },
+        {
+         "name": "ssl_max_protocol_version",
+         "value": null,
+         "source": null,
+         "apply_method": null,
+         "allowed_values": null
+        }
+       ]
+      }
+     ],
+     "ca_certificates": [
+      {
+       "id": "rds-ca-1",
+       "type": "CA",
+       "valid_from": "2021-01-01T00:00:00+00:00",
+       "valid_till": "2061-01-01T00:00:00+00:00"
+      },
+      {
+       "id": "bare",
+       "type": null,
+       "valid_from": null,
+       "valid_till": null
+      }
+     ],
+     "clusters": null,
+     "summary": {
+      "total_instances": 10,
+      "force_ssl_enabled": 3,
+      "require_secure_transport_enabled": 3,
+      "ssl_enforced": 6,
+      "tls_1_2_minimum_enforced": 3,
+      "parameter_groups_in_sync": 9,
+      "iam_database_authentication_enabled_instances": 1,
+      "total_clusters": null,
+      "iam_database_authentication_enabled_clusters": null
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws rds describe-db-clusters failed"
+  },
+  "requests": [
+   [
+    "rds",
+    "describe_certificates",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_parameters",
+    "us-gov-west-1",
+    {
+     "DBParameterGroupName": "blank"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_parameters",
+    "us-gov-west-1",
+    {
+     "DBParameterGroupName": "mysql"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_parameters",
+    "us-gov-west-1",
+    {
+     "DBParameterGroupName": "mysql-1"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_parameters",
+    "us-gov-west-1",
+    {
+     "DBParameterGroupName": "mysql-off"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_parameters",
+    "us-gov-west-1",
+    {
+     "DBParameterGroupName": "mysql-true"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_parameters",
+    "us-gov-west-1",
+    {
+     "DBParameterGroupName": "none"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_parameters",
+    "us-gov-west-1",
+    {
+     "DBParameterGroupName": "pg"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_parameters",
+    "us-gov-west-1",
+    {
+     "DBParameterGroupName": "unset"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "parameters_and_certificates_denied": {
+  "exit": 1,
+  "files": {
+   "aws_rds_tls_configuration_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "instances": [
+      {
+       "instance_id": "z-pg",
+       "engine": "postgres",
+       "engine_version": "16.3",
+       "ca_certificate": "rds-ca-1",
+       "parameter_group": "pg",
+       "parameter_group_sync_status": "in-sync",
+       "instance_status": "available",
+       "tls_configuration": {
+        "parameter_group_name": "pg",
+        "force_ssl": false,
+        "force_ssl_source": "",
+        "require_secure_transport": false,
+        "require_secure_transport_source": "",
+        "ssl_enforced": false,
+        "ssl_min_protocol_version": "",
+        "ssl_min_source": "",
+        "ssl_max_protocol_version": "unrestricted",
+        "raw_parameters": []
+       },
+       "db_cluster_identifier": null,
+       "iam_database_authentication_enabled": true
+      },
+      {
+       "instance_id": "db-mysql",
+       "engine": "postgres",
+       "engine_version": "16.3",
+       "ca_certificate": "rds-ca-1",
+       "parameter_group": "mysql",
+       "parameter_group_sync_status": "pending-reboot",
+       "instance_status": "available",
+       "tls_configuration": {
+        "parameter_group_name": "mysql",
+        "force_ssl": false,
+        "force_ssl_source": "",
+        "require_secure_transport": true,
+        "require_secure_transport_source": "user",
+        "ssl_enforced": true,
+        "ssl_min_protocol_version": "",
+        "ssl_min_source": "",
+        "ssl_max_protocol_version": "unrestricted",
+        "raw_parameters": [
+         {
+          "name": "require_secure_transport",
+          "value": "ON",
+          "source": "user",
+          "apply_method": "immediate",
+          "allowed_values": "0,1"
+         }
+        ]
+       },
+       "db_cluster_identifier": null,
+       "iam_database_authentication_enabled": null
+      },
+      {
+       "instance_id": "db-mysql-1",
+       "engine": "postgres",
+       "engine_version": "16.3",
+       "ca_certificate": "rds-ca-1",
+       "parameter_group": "mysql-1",
+       "parameter_group_sync_status": "in-sync",
+       "instance_status": "available",
+       "tls_configuration": {
+        "parameter_group_name": "mysql-1",
+        "force_ssl": false,
+        "force_ssl_source": "user",
+        "require_secure_transport": true,
+        "require_secure_transport_source": "user",
+        "ssl_enforced": true,
+        "ssl_min_protocol_version": "",
+        "ssl_min_source": "",
+        "ssl_max_protocol_version": "unrestricted",
+        "raw_parameters": [
+         {
+          "name": "require_secure_transport",
+          "value": "1",
+          "source": "user",
+          "apply_method": "immediate",
+          "allowed_values": "0,1"
+         },
+         {
+          "name": "rds.force_ssl",
+          "value": "0",
+          "source": "user",
+          "apply_method": "immediate",
+          "allowed_values": "0,1"
+         }
+        ]
+       },
+       "db_cluster_identifier": "c-on",
+       "iam_database_authentication_enabled": false
+      },
+      {
+       "instance_id": "db-true",
+       "engine": "postgres",
+       "engine_version": "16.3",
+       "ca_certificate": "rds-ca-1",
+       "parameter_group": "mysql-true",
+       "parameter_group_sync_status": "in-sync",
+       "instance_status": "available",
+       "tls_configuration": {
+        "parameter_group_name": "mysql-true",
+        "force_ssl": false,
+        "force_ssl_source": "",
+        "require_secure_transport": true,
+        "require_secure_transport_source": "user",
+        "ssl_enforced": true,
+        "ssl_min_protocol_version": "",
+        "ssl_min_source": "",
+        "ssl_max_protocol_version": "unrestricted",
+        "raw_parameters": [
+         {
+          "name": "require_secure_transport",
+          "value": "True",
+          "source": "user",
+          "apply_method": "immediate",
+          "allowed_values": "0,1"
+         }
+        ]
+       },
+       "db_cluster_identifier": null,
+       "iam_database_authentication_enabled": null
+      },
+      {
+       "instance_id": "db-off",
+       "engine": "postgres",
+       "engine_version": "16.3",
+       "ca_certificate": "rds-ca-1",
+       "parameter_group": "mysql-off",
+       "parameter_group_sync_status": "in-sync",
+       "instance_status": "available",
+       "tls_configuration": {
+        "parameter_group_name": "mysql-off",
+        "force_ssl": false,
+        "force_ssl_source": "",
+        "require_secure_transport": false,
+        "require_secure_transport_source": "user",
+        "ssl_enforced": false,
+        "ssl_min_protocol_version": "TLSv1",
+        "ssl_min_source": "user",
+        "ssl_max_protocol_version": "unrestricted",
+        "raw_parameters": [
+         {
+          "name": "require_secure_transport",
+          "value": "OFF",
+          "source": "user",
+          "apply_method": "immediate",
+          "allowed_values": "0,1"
+         },
+         {
+          "name": "ssl_min_protocol_version",
+          "value": "TLSv1",
+          "source": "user",
+          "apply_method": "immediate",
+          "allowed_values": "0,1"
+         }
+        ]
+       },
+       "db_cluster_identifier": null,
+       "iam_database_authentication_enabled": null
+      },
+      {
+       "instance_id": "a-pg",
+       "engine": "postgres",
+       "engine_version": "16.3",
+       "ca_certificate": "rds-ca-1",
+       "parameter_group": "pg",
+       "parameter_group_sync_status": "in-sync",
+       "instance_status": "available",
+       "tls_configuration": {
+        "parameter_group_name": "pg",
+        "force_ssl": false,
+        "force_ssl_source": "",
+        "require_secure_transport": false,
+        "require_secure_transport_source": "",
+        "ssl_enforced": false,
+        "ssl_min_protocol_version": "",
+        "ssl_min_source": "",
+        "ssl_max_protocol_version": "unrestricted",
+        "raw_parameters": []
+       },
+       "db_cluster_identifier": null,
+       "iam_database_authentication_enabled": null
+      },
+      {
+       "instance_id": "db-unset",
+       "engine": "postgres",
+       "engine_version": "16.3",
+       "ca_certificate": "rds-ca-1",
+       "parameter_group": "unset",
+       "parameter_group_sync_status": "in-sync",
+       "instance_status": "available",
+       "tls_configuration": {
+        "parameter_group_name": "unset",
+        "force_ssl": false,
+        "force_ssl_source": "unknown",
+        "require_secure_transport": false,
+        "require_secure_transport_source": "unknown",
+        "ssl_enforced": false,
+        "ssl_min_protocol_version": "unknown",
+        "ssl_min_source": "unknown",
+        "ssl_max_protocol_version": "unrestricted",
+        "raw_parameters": [
+         {
+          "name": "rds.force_ssl",
+          "value": null,
+          "source": null,
+          "apply_method": null,
+          "allowed_values": null
+         },
+         {
+          "name": "require_secure_transport",
+          "value": null,
+          "source": null,
+          "apply_method": null,
+          "allowed_values": null
+         },
+         {
+          "name": "ssl_min_protocol_version",
+          "value": null,
+          "source": null,
+          "apply_method": null,
+          "allowed_values": null
+         },
+         {
+          "name": "ssl_max_protocol_version",
+          "value": null,
+          "source": null,
+          "apply_method": null,
+          "allowed_values": null
+         }
+        ]
+       },
+       "db_cluster_identifier": null,
+       "iam_database_authentication_enabled": null
+      },
+      {
+       "instance_id": "db-blank",
+       "engine": "postgres",
+       "engine_version": "16.3",
+       "ca_certificate": "rds-ca-1",
+       "parameter_group": "blank",
+       "parameter_group_sync_status": "in-sync",
+       "instance_status": "available",
+       "tls_configuration": {
+        "parameter_group_name": "blank",
+        "force_ssl": false,
+        "force_ssl_source": "",
+        "require_secure_transport": false,
+        "require_secure_transport_source": "",
+        "ssl_enforced": false,
+        "ssl_min_protocol_version": "",
+        "ssl_min_source": "user",
+        "ssl_max_protocol_version": "unrestricted",
+        "raw_parameters": [
+         {
+          "name": "ssl_min_protocol_version",
+          "value": "",
+          "source": "user",
+          "apply_method": "immediate",
+          "allowed_values": "0,1"
+         },
+         {
+          "name": "ssl_max_protocol_version",
+          "value": "",
+          "source": "",
+          "apply_method": "immediate",
+          "allowed_values": "0,1"
+         }
+        ]
+       },
+       "db_cluster_identifier": null,
+       "iam_database_authentication_enabled": null
+      },
+      {
+       "instance_id": "db-none",
+       "engine": "postgres",
+       "engine_version": "16.3",
+       "ca_certificate": "rds-ca-1",
+       "parameter_group": "none",
+       "parameter_group_sync_status": "in-sync",
+       "instance_status": "available",
+       "tls_configuration": {
+        "parameter_group_name": "none",
+        "force_ssl": false,
+        "force_ssl_source": "",
+        "require_secure_transport": false,
+        "require_secure_transport_source": "",
+        "ssl_enforced": false,
+        "ssl_min_protocol_version": "",
+        "ssl_min_source": "",
+        "ssl_max_protocol_version": "unrestricted",
+        "raw_parameters": []
+       },
+       "db_cluster_identifier": null,
+       "iam_database_authentication_enabled": null
+      },
+      {
+       "instance_id": "no-engine",
+       "engine": "",
+       "engine_version": "16.3",
+       "ca_certificate": "rds-ca-1",
+       "parameter_group": "pg",
+       "parameter_group_sync_status": "in-sync",
+       "instance_status": "available",
+       "tls_configuration": {
+        "parameter_group_name": "pg",
+        "force_ssl": false,
+        "force_ssl_source": "",
+        "require_secure_transport": false,
+        "require_secure_transport_source": "",
+        "ssl_enforced": false,
+        "ssl_min_protocol_version": "",
+        "ssl_min_source": "",
+        "ssl_max_protocol_version": "unrestricted",
+        "raw_parameters": []
+       },
+       "db_cluster_identifier": null,
+       "iam_database_authentication_enabled": null
+      }
+     ],
+     "parameter_groups": [
+      {
+       "parameter_group_name": "blank",
+       "force_ssl": false,
+       "force_ssl_source": "",
+       "require_secure_transport": false,
+       "require_secure_transport_source": "",
+       "ssl_enforced": false,
+       "ssl_min_protocol_version": "",
+       "ssl_min_source": "user",
+       "ssl_max_protocol_version": "unrestricted",
+       "raw_parameters": [
+        {
+         "name": "ssl_min_protocol_version",
+         "value": "",
+         "source": "user",
+         "apply_method": "immediate",
+         "allowed_values": "0,1"
+        },
+        {
+         "name": "ssl_max_protocol_version",
+         "value": "",
+         "source": "",
+         "apply_method": "immediate",
+         "allowed_values": "0,1"
+        }
+       ]
+      },
+      {
+       "parameter_group_name": "mysql",
+       "force_ssl": false,
+       "force_ssl_source": "",
+       "require_secure_transport": true,
+       "require_secure_transport_source": "user",
+       "ssl_enforced": true,
+       "ssl_min_protocol_version": "",
+       "ssl_min_source": "",
+       "ssl_max_protocol_version": "unrestricted",
+       "raw_parameters": [
+        {
+         "name": "require_secure_transport",
+         "value": "ON",
+         "source": "user",
+         "apply_method": "immediate",
+         "allowed_values": "0,1"
+        }
+       ]
+      },
+      {
+       "parameter_group_name": "mysql-1",
+       "force_ssl": false,
+       "force_ssl_source": "user",
+       "require_secure_transport": true,
+       "require_secure_transport_source": "user",
+       "ssl_enforced": true,
+       "ssl_min_protocol_version": "",
+       "ssl_min_source": "",
+       "ssl_max_protocol_version": "unrestricted",
+       "raw_parameters": [
+        {
+         "name": "require_secure_transport",
+         "value": "1",
+         "source": "user",
+         "apply_method": "immediate",
+         "allowed_values": "0,1"
+        },
+        {
+         "name": "rds.force_ssl",
+         "value": "0",
+         "source": "user",
+         "apply_method": "immediate",
+         "allowed_values": "0,1"
+        }
+       ]
+      },
+      {
+       "parameter_group_name": "mysql-off",
+       "force_ssl": false,
+       "force_ssl_source": "",
+       "require_secure_transport": false,
+       "require_secure_transport_source": "user",
+       "ssl_enforced": false,
+       "ssl_min_protocol_version": "TLSv1",
+       "ssl_min_source": "user",
+       "ssl_max_protocol_version": "unrestricted",
+       "raw_parameters": [
+        {
+         "name": "require_secure_transport",
+         "value": "OFF",
+         "source": "user",
+         "apply_method": "immediate",
+         "allowed_values": "0,1"
+        },
+        {
+         "name": "ssl_min_protocol_version",
+         "value": "TLSv1",
+         "source": "user",
+         "apply_method": "immediate",
+         "allowed_values": "0,1"
+        }
+       ]
+      },
+      {
+       "parameter_group_name": "mysql-true",
+       "force_ssl": false,
+       "force_ssl_source": "",
+       "require_secure_transport": true,
+       "require_secure_transport_source": "user",
+       "ssl_enforced": true,
+       "ssl_min_protocol_version": "",
+       "ssl_min_source": "",
+       "ssl_max_protocol_version": "unrestricted",
+       "raw_parameters": [
+        {
+         "name": "require_secure_transport",
+         "value": "True",
+         "source": "user",
+         "apply_method": "immediate",
+         "allowed_values": "0,1"
+        }
+       ]
+      },
+      {
+       "parameter_group_name": "none",
+       "force_ssl": false,
+       "force_ssl_source": "",
+       "require_secure_transport": false,
+       "require_secure_transport_source": "",
+       "ssl_enforced": false,
+       "ssl_min_protocol_version": "",
+       "ssl_min_source": "",
+       "ssl_max_protocol_version": "unrestricted",
+       "raw_parameters": []
+      },
+      {
+       "parameter_group_name": "pg",
+       "force_ssl": false,
+       "force_ssl_source": "",
+       "require_secure_transport": false,
+       "require_secure_transport_source": "",
+       "ssl_enforced": false,
+       "ssl_min_protocol_version": "",
+       "ssl_min_source": "",
+       "ssl_max_protocol_version": "unrestricted",
+       "raw_parameters": []
+      },
+      {
+       "parameter_group_name": "unset",
+       "force_ssl": false,
+       "force_ssl_source": "unknown",
+       "require_secure_transport": false,
+       "require_secure_transport_source": "unknown",
+       "ssl_enforced": false,
+       "ssl_min_protocol_version": "unknown",
+       "ssl_min_source": "unknown",
+       "ssl_max_protocol_version": "unrestricted",
+       "raw_parameters": [
+        {
+         "name": "rds.force_ssl",
+         "value": null,
+         "source": null,
+         "apply_method": null,
+         "allowed_values": null
+        },
+        {
+         "name": "require_secure_transport",
+         "value": null,
+         "source": null,
+         "apply_method": null,
+         "allowed_values": null
+        },
+        {
+         "name": "ssl_min_protocol_version",
+         "value": null,
+         "source": null,
+         "apply_method": null,
+         "allowed_values": null
+        },
+        {
+         "name": "ssl_max_protocol_version",
+         "value": null,
+         "source": null,
+         "apply_method": null,
+         "allowed_values": null
+        }
+       ]
+      }
+     ],
+     "ca_certificates": [],
+     "clusters": [
+      {
+       "cluster_id": "c-on",
+       "engine": "aurora-postgresql",
+       "engine_version": "16.3",
+       "cluster_status": "available",
+       "iam_database_authentication_enabled": true
+      },
+      {
+       "cluster_id": "c-off",
+       "engine": null,
+       "engine_version": null,
+       "cluster_status": null,
+       "iam_database_authentication_enabled": false
+      },
+      {
+       "cluster_id": "c-silent",
+       "engine": null,
+       "engine_version": null,
+       "cluster_status": null,
+       "iam_database_authentication_enabled": null
+      }
+     ],
+     "summary": {
+      "total_instances": 10,
+      "force_ssl_enabled": 0,
+      "require_secure_transport_enabled": 3,
+      "ssl_enforced": 3,
+      "tls_1_2_minimum_enforced": 0,
+      "parameter_groups_in_sync": 9,
+      "iam_database_authentication_enabled_instances": 1,
+      "total_clusters": 3,
+      "iam_database_authentication_enabled_clusters": 1
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "3 AWS API failure(s); first: aws rds describe-db-parameters failed for none; aws rds describe-db-parameters failed for pg; aws rds describe-certificates failed"
+  },
+  "requests": [
+   [
+    "rds",
+    "describe_certificates",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_parameters",
+    "us-gov-west-1",
+    {
+     "DBParameterGroupName": "blank"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_parameters",
+    "us-gov-west-1",
+    {
+     "DBParameterGroupName": "mysql"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_parameters",
+    "us-gov-west-1",
+    {
+     "DBParameterGroupName": "mysql-1"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_parameters",
+    "us-gov-west-1",
+    {
+     "DBParameterGroupName": "mysql-off"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_parameters",
+    "us-gov-west-1",
+    {
+     "DBParameterGroupName": "mysql-true"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_parameters",
+    "us-gov-west-1",
+    {
+     "DBParameterGroupName": "none"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_parameters",
+    "us-gov-west-1",
+    {
+     "DBParameterGroupName": "pg"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_parameters",
+    "us-gov-west-1",
+    {
+     "DBParameterGroupName": "unset"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "clusters_second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_rds_tls_configuration_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "instances": [],
+     "parameter_groups": [],
+     "ca_certificates": [
+      {
+       "id": "rds-ca-1",
+       "type": "CA",
+       "valid_from": "2021-01-01T00:00:00+00:00",
+       "valid_till": "2061-01-01T00:00:00+00:00"
+      },
+      {
+       "id": "bare",
+       "type": null,
+       "valid_from": null,
+       "valid_till": null
+      }
+     ],
+     "clusters": null,
+     "summary": {
+      "total_instances": 0,
+      "force_ssl_enabled": 0,
+      "require_secure_transport_enabled": 0,
+      "ssl_enforced": 0,
+      "tls_1_2_minimum_enforced": 0,
+      "parameter_groups_in_sync": 0,
+      "iam_database_authentication_enabled_instances": 0,
+      "total_clusters": null,
+      "iam_database_authentication_enabled_clusters": null
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws rds describe-db-clusters failed"
+  },
+  "requests": [
+   [
+    "rds",
+    "describe_certificates",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "nothing_works": {
+  "exit": 1,
+  "files": {
+   "aws_rds_tls_configuration_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown"
+    },
+    "results": {
+     "instances": [],
+     "parameter_groups": [],
+     "ca_certificates": [],
+     "clusters": null,
+     "summary": {
+      "total_instances": 0,
+      "force_ssl_enabled": 0,
+      "require_secure_transport_enabled": 0,
+      "ssl_enforced": 0,
+      "tls_1_2_minimum_enforced": 0,
+      "parameter_groups_in_sync": 0,
+      "iam_database_authentication_enabled_instances": null,
+      "total_clusters": null,
+      "iam_database_authentication_enabled_clusters": null
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "auth_failed",
+   "error": "4 AWS API failure(s); first: aws sts get-caller-identity failed; aws rds describe-db-instances failed; aws rds describe-db-clusters failed(+1 more)"
+  },
+  "requests": [
+   [
+    "rds",
+    "describe_certificates",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_region": {
+  "exit": 1,
+  "files": {
+   "aws_rds_tls_configuration_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "instances": [],
+     "parameter_groups": [],
+     "ca_certificates": [],
+     "clusters": null,
+     "summary": {
+      "total_instances": 0,
+      "force_ssl_enabled": 0,
+      "require_secure_transport_enabled": 0,
+      "ssl_enforced": 0,
+      "tls_1_2_minimum_enforced": 0,
+      "parameter_groups_in_sync": 0,
+      "iam_database_authentication_enabled_instances": null,
+      "total_clusters": null,
+      "iam_database_authentication_enabled_clusters": null
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "3 AWS API failure(s); first: aws rds describe-db-instances failed; aws rds describe-db-clusters failed; aws rds describe-certificates failed"
+  },
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "aws-global",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

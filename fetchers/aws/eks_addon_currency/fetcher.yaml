@@ -1,5 +1,5 @@
 name: aws_eks_addon_currency
-version: 0.1.1
+version: 0.1.2
 status: beta
 description: Reports each EKS managed add-on's version against the default version for its cluster's Kubernetes version, so add-ons cannot fall behind between cluster upgrades.
 category: aws
@@ -7,8 +7,8 @@ category: aws
 supports_targets: true
 
 runtime:
-  type: bash
-  entry: fetcher.sh
+  type: python
+  entry: fetcher.py
   timeout: 900
 
 output:
@@ -56,7 +56,7 @@ evidence_set:
   reference_id: EVD-EKS-ADDON-CURRENCY
   name: EKS Add-on Version Currency
   instructions: |
-    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/eks_addon_currency/fetcher.sh
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/eks_addon_currency/fetcher.py
 
     Access: sts:GetCallerIdentity, eks:ListClusters, eks:DescribeCluster, eks:ListAddons, eks:DescribeAddon and eks:DescribeAddonVersions. Read-only; the fetcher makes no write call.
 

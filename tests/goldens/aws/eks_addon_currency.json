@@ -1,0 +1,3986 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_eks_addon_currency_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "policy": "default",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "policy": "default",
+     "addons": 0,
+     "meets_policy": 0,
+     "current": 0,
+     "behind": 0,
+     "past_threshold": 0,
+     "unavailable": 0,
+     "addons_past_threshold": [],
+     "excluded_addons": []
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "cluster_with_no_addons": {
+  "exit": 0,
+  "files": {
+   "aws_eks_addon_currency_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "policy": "default",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "policy": "default",
+     "addons": 0,
+     "meets_policy": 0,
+     "current": 0,
+     "behind": 0,
+     "past_threshold": 0,
+     "unavailable": 0,
+     "addons_past_threshold": [],
+     "excluded_addons": []
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "prod"
+    }
+   ],
+   [
+    "eks",
+    "list_addons",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_eks_addon_currency_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "policy": "default",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "policy": "default",
+     "addons": 12,
+     "meets_policy": 6,
+     "current": 5,
+     "behind": 1,
+     "past_threshold": 1,
+     "unavailable": 5,
+     "addons_past_threshold": [
+      "prod/coredns"
+     ],
+     "excluded_addons": []
+    },
+    "results": [
+     {
+      "resource": "bare/coredns",
+      "cluster": "bare",
+      "addon": "coredns",
+      "kubernetes_version": null,
+      "observed": "v1.11.1-eksbuild.4",
+      "latest_available": null,
+      "default_version": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": null,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "old/coredns",
+      "cluster": "old",
+      "addon": "coredns",
+      "kubernetes_version": "1.30",
+      "observed": "v1.11.1-eksbuild.4",
+      "latest_available": "v1.11.1-eksbuild.4",
+      "default_version": "v1.11.1-eksbuild.4",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": true,
+      "addon_status": "ACTIVE",
+      "last_modified_at": "2026-06-01T00:00:00+00:00",
+      "status": "current",
+      "excluded": false
+     },
+     {
+      "resource": "old/kube-proxy",
+      "cluster": "old",
+      "addon": "kube-proxy",
+      "kubernetes_version": "1.30",
+      "observed": "v1.30.0-eksbuild.3",
+      "latest_available": "v1.30.0-eksbuild.3",
+      "default_version": "v1.30.0-eksbuild.3",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": true,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "current",
+      "excluded": false
+     },
+     {
+      "resource": "old/plain",
+      "cluster": "old",
+      "addon": "plain",
+      "kubernetes_version": "1.30",
+      "observed": "v1.9.0-eksbuild.1",
+      "latest_available": "v1.9.0",
+      "default_version": "v1.9.0",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": true,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "current",
+      "excluded": false
+     },
+     {
+      "resource": "prod/agent",
+      "cluster": "prod",
+      "addon": "agent",
+      "kubernetes_version": "1.32",
+      "observed": "v2.0.0",
+      "latest_available": "v1.10.0-rc",
+      "default_version": "1.9.0",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": true,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "current",
+      "excluded": false
+     },
+     {
+      "resource": "prod/coredns",
+      "cluster": "prod",
+      "addon": "coredns",
+      "kubernetes_version": "1.32",
+      "observed": "v1.9.3-eksbuild.9",
+      "latest_available": "v1.11.4-eksbuild.2",
+      "default_version": "v1.11.4-eksbuild.2",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": false,
+      "addon_status": "DEGRADED",
+      "last_modified_at": null,
+      "status": "past_threshold",
+      "excluded": false
+     },
+     {
+      "resource": "prod/kube-proxy",
+      "cluster": "prod",
+      "addon": "kube-proxy",
+      "kubernetes_version": "1.32",
+      "observed": "v1.32.0-eksbuild.2",
+      "latest_available": "v1.32.0-eksbuild.9",
+      "default_version": "v1.32.0-eksbuild.1",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": true,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "behind",
+      "excluded": false
+     },
+     {
+      "resource": "prod/no-default",
+      "cluster": "prod",
+      "addon": "no-default",
+      "kubernetes_version": "1.32",
+      "observed": "v1.0.0-eksbuild.1",
+      "latest_available": "v1.0.0-eksbuild.1",
+      "default_version": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": null,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "prod/no-offers",
+      "cluster": "prod",
+      "addon": "no-offers",
+      "kubernetes_version": "1.32",
+      "observed": "v1.0.0-eksbuild.1",
+      "latest_available": null,
+      "default_version": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": null,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "prod/undescribed",
+      "cluster": "prod",
+      "addon": "undescribed",
+      "kubernetes_version": "1.32",
+      "observed": null,
+      "latest_available": "v1.0.0-eksbuild.1",
+      "default_version": "v1.0.0-eksbuild.1",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": null,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "prod/unlisted",
+      "cluster": "prod",
+      "addon": "unlisted",
+      "kubernetes_version": "1.32",
+      "observed": "v1.0.0-eksbuild.1",
+      "latest_available": null,
+      "default_version": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": null,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "prod/vpc-cni",
+      "cluster": "prod",
+      "addon": "vpc-cni",
+      "kubernetes_version": "1.32",
+      "observed": "v1.14.7-eksbuild.35",
+      "latest_available": "v1.14.7-eksbuild.35",
+      "default_version": "v1.14.7-eksbuild.35",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": true,
+      "addon_status": "ACTIVE",
+      "last_modified_at": "2026-06-01T00:00:00+00:00",
+      "status": "current",
+      "excluded": false
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "agent",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "coredns",
+     "clusterName": "bare"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "coredns",
+     "clusterName": "old"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "coredns",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "kube-proxy",
+     "clusterName": "old"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "kube-proxy",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "no-default",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "no-offers",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "plain",
+     "clusterName": "old"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "undescribed",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "unlisted",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "vpc-cni",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "agent",
+     "kubernetesVersion": "1.32"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "coredns",
+     "kubernetesVersion": "1.30"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "coredns",
+     "kubernetesVersion": "1.32"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "kube-proxy",
+     "kubernetesVersion": "1.30"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "kube-proxy",
+     "kubernetesVersion": "1.32"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "no-default",
+     "kubernetesVersion": "1.32"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "no-offers",
+     "kubernetesVersion": "1.32"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "plain",
+     "kubernetesVersion": "1.30"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "undescribed",
+     "kubernetesVersion": "1.32"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "unlisted",
+     "kubernetesVersion": "1.32"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "vpc-cni",
+     "kubernetesVersion": "1.32"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "bare"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "old"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "prod"
+    }
+   ],
+   [
+    "eks",
+    "list_addons",
+    "us-gov-west-1",
+    {
+     "clusterName": "bare"
+    }
+   ],
+   [
+    "eks",
+    "list_addons",
+    "us-gov-west-1",
+    {
+     "clusterName": "old"
+    }
+   ],
+   [
+    "eks",
+    "list_addons",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "latest_policy": {
+  "exit": 0,
+  "files": {
+   "aws_eks_addon_currency_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "policy": "latest",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "policy": "latest",
+     "addons": 12,
+     "meets_policy": 6,
+     "current": 6,
+     "behind": 0,
+     "past_threshold": 2,
+     "unavailable": 4,
+     "addons_past_threshold": [
+      "prod/coredns",
+      "prod/kube-proxy"
+     ],
+     "excluded_addons": []
+    },
+    "results": [
+     {
+      "resource": "bare/coredns",
+      "cluster": "bare",
+      "addon": "coredns",
+      "kubernetes_version": null,
+      "observed": "v1.11.1-eksbuild.4",
+      "latest_available": null,
+      "default_version": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "latest",
+      "meets_policy": null,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "old/coredns",
+      "cluster": "old",
+      "addon": "coredns",
+      "kubernetes_version": "1.30",
+      "observed": "v1.11.1-eksbuild.4",
+      "latest_available": "v1.11.1-eksbuild.4",
+      "default_version": "v1.11.1-eksbuild.4",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "latest",
+      "meets_policy": true,
+      "addon_status": "ACTIVE",
+      "last_modified_at": "2026-06-01T00:00:00+00:00",
+      "status": "current",
+      "excluded": false
+     },
+     {
+      "resource": "old/kube-proxy",
+      "cluster": "old",
+      "addon": "kube-proxy",
+      "kubernetes_version": "1.30",
+      "observed": "v1.30.0-eksbuild.3",
+      "latest_available": "v1.30.0-eksbuild.3",
+      "default_version": "v1.30.0-eksbuild.3",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "latest",
+      "meets_policy": true,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "current",
+      "excluded": false
+     },
+     {
+      "resource": "old/plain",
+      "cluster": "old",
+      "addon": "plain",
+      "kubernetes_version": "1.30",
+      "observed": "v1.9.0-eksbuild.1",
+      "latest_available": "v1.9.0",
+      "default_version": "v1.9.0",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "latest",
+      "meets_policy": true,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "current",
+      "excluded": false
+     },
+     {
+      "resource": "prod/agent",
+      "cluster": "prod",
+      "addon": "agent",
+      "kubernetes_version": "1.32",
+      "observed": "v2.0.0",
+      "latest_available": "v1.10.0-rc",
+      "default_version": "1.9.0",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "latest",
+      "meets_policy": true,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "current",
+      "excluded": false
+     },
+     {
+      "resource": "prod/coredns",
+      "cluster": "prod",
+      "addon": "coredns",
+      "kubernetes_version": "1.32",
+      "observed": "v1.9.3-eksbuild.9",
+      "latest_available": "v1.11.4-eksbuild.2",
+      "default_version": "v1.11.4-eksbuild.2",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "latest",
+      "meets_policy": false,
+      "addon_status": "DEGRADED",
+      "last_modified_at": null,
+      "status": "past_threshold",
+      "excluded": false
+     },
+     {
+      "resource": "prod/kube-proxy",
+      "cluster": "prod",
+      "addon": "kube-proxy",
+      "kubernetes_version": "1.32",
+      "observed": "v1.32.0-eksbuild.2",
+      "latest_available": "v1.32.0-eksbuild.9",
+      "default_version": "v1.32.0-eksbuild.1",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "latest",
+      "meets_policy": false,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "past_threshold",
+      "excluded": false
+     },
+     {
+      "resource": "prod/no-default",
+      "cluster": "prod",
+      "addon": "no-default",
+      "kubernetes_version": "1.32",
+      "observed": "v1.0.0-eksbuild.1",
+      "latest_available": "v1.0.0-eksbuild.1",
+      "default_version": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "latest",
+      "meets_policy": true,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "current",
+      "excluded": false
+     },
+     {
+      "resource": "prod/no-offers",
+      "cluster": "prod",
+      "addon": "no-offers",
+      "kubernetes_version": "1.32",
+      "observed": "v1.0.0-eksbuild.1",
+      "latest_available": null,
+      "default_version": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "latest",
+      "meets_policy": null,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "prod/undescribed",
+      "cluster": "prod",
+      "addon": "undescribed",
+      "kubernetes_version": "1.32",
+      "observed": null,
+      "latest_available": "v1.0.0-eksbuild.1",
+      "default_version": "v1.0.0-eksbuild.1",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "latest",
+      "meets_policy": null,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "prod/unlisted",
+      "cluster": "prod",
+      "addon": "unlisted",
+      "kubernetes_version": "1.32",
+      "observed": "v1.0.0-eksbuild.1",
+      "latest_available": null,
+      "default_version": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "latest",
+      "meets_policy": null,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "prod/vpc-cni",
+      "cluster": "prod",
+      "addon": "vpc-cni",
+      "kubernetes_version": "1.32",
+      "observed": "v1.14.7-eksbuild.35",
+      "latest_available": "v1.14.7-eksbuild.35",
+      "default_version": "v1.14.7-eksbuild.35",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "latest",
+      "meets_policy": true,
+      "addon_status": "ACTIVE",
+      "last_modified_at": "2026-06-01T00:00:00+00:00",
+      "status": "current",
+      "excluded": false
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "agent",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "coredns",
+     "clusterName": "bare"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "coredns",
+     "clusterName": "old"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "coredns",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "kube-proxy",
+     "clusterName": "old"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "kube-proxy",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "no-default",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "no-offers",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "plain",
+     "clusterName": "old"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "undescribed",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "unlisted",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "vpc-cni",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "agent",
+     "kubernetesVersion": "1.32"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "coredns",
+     "kubernetesVersion": "1.30"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "coredns",
+     "kubernetesVersion": "1.32"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "kube-proxy",
+     "kubernetesVersion": "1.30"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "kube-proxy",
+     "kubernetesVersion": "1.32"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "no-default",
+     "kubernetesVersion": "1.32"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "no-offers",
+     "kubernetesVersion": "1.32"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "plain",
+     "kubernetesVersion": "1.30"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "undescribed",
+     "kubernetesVersion": "1.32"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "unlisted",
+     "kubernetesVersion": "1.32"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "vpc-cni",
+     "kubernetesVersion": "1.32"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "bare"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "old"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "prod"
+    }
+   ],
+   [
+    "eks",
+    "list_addons",
+    "us-gov-west-1",
+    {
+     "clusterName": "bare"
+    }
+   ],
+   [
+    "eks",
+    "list_addons",
+    "us-gov-west-1",
+    {
+     "clusterName": "old"
+    }
+   ],
+   [
+    "eks",
+    "list_addons",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "empty_policy_is_the_default": {
+  "exit": 0,
+  "files": {
+   "aws_eks_addon_currency_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "policy": "default",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "policy": "default",
+     "addons": 12,
+     "meets_policy": 6,
+     "current": 5,
+     "behind": 1,
+     "past_threshold": 1,
+     "unavailable": 5,
+     "addons_past_threshold": [
+      "prod/coredns"
+     ],
+     "excluded_addons": []
+    },
+    "results": [
+     {
+      "resource": "bare/coredns",
+      "cluster": "bare",
+      "addon": "coredns",
+      "kubernetes_version": null,
+      "observed": "v1.11.1-eksbuild.4",
+      "latest_available": null,
+      "default_version": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": null,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "old/coredns",
+      "cluster": "old",
+      "addon": "coredns",
+      "kubernetes_version": "1.30",
+      "observed": "v1.11.1-eksbuild.4",
+      "latest_available": "v1.11.1-eksbuild.4",
+      "default_version": "v1.11.1-eksbuild.4",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": true,
+      "addon_status": "ACTIVE",
+      "last_modified_at": "2026-06-01T00:00:00+00:00",
+      "status": "current",
+      "excluded": false
+     },
+     {
+      "resource": "old/kube-proxy",
+      "cluster": "old",
+      "addon": "kube-proxy",
+      "kubernetes_version": "1.30",
+      "observed": "v1.30.0-eksbuild.3",
+      "latest_available": "v1.30.0-eksbuild.3",
+      "default_version": "v1.30.0-eksbuild.3",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": true,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "current",
+      "excluded": false
+     },
+     {
+      "resource": "old/plain",
+      "cluster": "old",
+      "addon": "plain",
+      "kubernetes_version": "1.30",
+      "observed": "v1.9.0-eksbuild.1",
+      "latest_available": "v1.9.0",
+      "default_version": "v1.9.0",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": true,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "current",
+      "excluded": false
+     },
+     {
+      "resource": "prod/agent",
+      "cluster": "prod",
+      "addon": "agent",
+      "kubernetes_version": "1.32",
+      "observed": "v2.0.0",
+      "latest_available": "v1.10.0-rc",
+      "default_version": "1.9.0",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": true,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "current",
+      "excluded": false
+     },
+     {
+      "resource": "prod/coredns",
+      "cluster": "prod",
+      "addon": "coredns",
+      "kubernetes_version": "1.32",
+      "observed": "v1.9.3-eksbuild.9",
+      "latest_available": "v1.11.4-eksbuild.2",
+      "default_version": "v1.11.4-eksbuild.2",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": false,
+      "addon_status": "DEGRADED",
+      "last_modified_at": null,
+      "status": "past_threshold",
+      "excluded": false
+     },
+     {
+      "resource": "prod/kube-proxy",
+      "cluster": "prod",
+      "addon": "kube-proxy",
+      "kubernetes_version": "1.32",
+      "observed": "v1.32.0-eksbuild.2",
+      "latest_available": "v1.32.0-eksbuild.9",
+      "default_version": "v1.32.0-eksbuild.1",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": true,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "behind",
+      "excluded": false
+     },
+     {
+      "resource": "prod/no-default",
+      "cluster": "prod",
+      "addon": "no-default",
+      "kubernetes_version": "1.32",
+      "observed": "v1.0.0-eksbuild.1",
+      "latest_available": "v1.0.0-eksbuild.1",
+      "default_version": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": null,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "prod/no-offers",
+      "cluster": "prod",
+      "addon": "no-offers",
+      "kubernetes_version": "1.32",
+      "observed": "v1.0.0-eksbuild.1",
+      "latest_available": null,
+      "default_version": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": null,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "prod/undescribed",
+      "cluster": "prod",
+      "addon": "undescribed",
+      "kubernetes_version": "1.32",
+      "observed": null,
+      "latest_available": "v1.0.0-eksbuild.1",
+      "default_version": "v1.0.0-eksbuild.1",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": null,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "prod/unlisted",
+      "cluster": "prod",
+      "addon": "unlisted",
+      "kubernetes_version": "1.32",
+      "observed": "v1.0.0-eksbuild.1",
+      "latest_available": null,
+      "default_version": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": null,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "prod/vpc-cni",
+      "cluster": "prod",
+      "addon": "vpc-cni",
+      "kubernetes_version": "1.32",
+      "observed": "v1.14.7-eksbuild.35",
+      "latest_available": "v1.14.7-eksbuild.35",
+      "default_version": "v1.14.7-eksbuild.35",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": true,
+      "addon_status": "ACTIVE",
+      "last_modified_at": "2026-06-01T00:00:00+00:00",
+      "status": "current",
+      "excluded": false
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "agent",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "coredns",
+     "clusterName": "bare"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "coredns",
+     "clusterName": "old"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "coredns",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "kube-proxy",
+     "clusterName": "old"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "kube-proxy",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "no-default",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "no-offers",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "plain",
+     "clusterName": "old"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "undescribed",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "unlisted",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "vpc-cni",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "agent",
+     "kubernetesVersion": "1.32"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "coredns",
+     "kubernetesVersion": "1.30"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "coredns",
+     "kubernetesVersion": "1.32"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "kube-proxy",
+     "kubernetesVersion": "1.30"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "kube-proxy",
+     "kubernetesVersion": "1.32"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "no-default",
+     "kubernetesVersion": "1.32"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "no-offers",
+     "kubernetesVersion": "1.32"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "plain",
+     "kubernetesVersion": "1.30"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "undescribed",
+     "kubernetesVersion": "1.32"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "unlisted",
+     "kubernetesVersion": "1.32"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "vpc-cni",
+     "kubernetesVersion": "1.32"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "bare"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "old"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "prod"
+    }
+   ],
+   [
+    "eks",
+    "list_addons",
+    "us-gov-west-1",
+    {
+     "clusterName": "bare"
+    }
+   ],
+   [
+    "eks",
+    "list_addons",
+    "us-gov-west-1",
+    {
+     "clusterName": "old"
+    }
+   ],
+   [
+    "eks",
+    "list_addons",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "bad_policy": {
+  "exit": 1,
+  "files": {},
+  "failure": {
+   "code": "bad_config",
+   "error": "EKS_ADDON_POLICY must be 'default' or 'latest', got 'newest'"
+  },
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "excluded": {
+  "exit": 0,
+  "files": {
+   "aws_eks_addon_currency_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "policy": "default",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "policy": "default",
+     "addons": 8,
+     "meets_policy": 4,
+     "current": 3,
+     "behind": 1,
+     "past_threshold": 0,
+     "unavailable": 4,
+     "addons_past_threshold": [],
+     "excluded_addons": [
+      "prod/coredns",
+      "prod/agent",
+      "old/coredns",
+      "bare/coredns"
+     ]
+    },
+    "results": [
+     {
+      "resource": "bare/coredns",
+      "cluster": "bare",
+      "addon": "coredns",
+      "kubernetes_version": null,
+      "observed": "v1.11.1-eksbuild.4",
+      "latest_available": null,
+      "default_version": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": null,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "unavailable",
+      "excluded": true
+     },
+     {
+      "resource": "old/coredns",
+      "cluster": "old",
+      "addon": "coredns",
+      "kubernetes_version": "1.30",
+      "observed": "v1.11.1-eksbuild.4",
+      "latest_available": "v1.11.1-eksbuild.4",
+      "default_version": "v1.11.1-eksbuild.4",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": true,
+      "addon_status": "ACTIVE",
+      "last_modified_at": "2026-06-01T00:00:00+00:00",
+      "status": "current",
+      "excluded": true
+     },
+     {
+      "resource": "old/kube-proxy",
+      "cluster": "old",
+      "addon": "kube-proxy",
+      "kubernetes_version": "1.30",
+      "observed": "v1.30.0-eksbuild.3",
+      "latest_available": "v1.30.0-eksbuild.3",
+      "default_version": "v1.30.0-eksbuild.3",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": true,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "current",
+      "excluded": false
+     },
+     {
+      "resource": "old/plain",
+      "cluster": "old",
+      "addon": "plain",
+      "kubernetes_version": "1.30",
+      "observed": "v1.9.0-eksbuild.1",
+      "latest_available": "v1.9.0",
+      "default_version": "v1.9.0",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": true,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "current",
+      "excluded": false
+     },
+     {
+      "resource": "prod/agent",
+      "cluster": "prod",
+      "addon": "agent",
+      "kubernetes_version": "1.32",
+      "observed": "v2.0.0",
+      "latest_available": "v1.10.0-rc",
+      "default_version": "1.9.0",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": true,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "current",
+      "excluded": true
+     },
+     {
+      "resource": "prod/coredns",
+      "cluster": "prod",
+      "addon": "coredns",
+      "kubernetes_version": "1.32",
+      "observed": "v1.9.3-eksbuild.9",
+      "latest_available": "v1.11.4-eksbuild.2",
+      "default_version": "v1.11.4-eksbuild.2",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": false,
+      "addon_status": "DEGRADED",
+      "last_modified_at": null,
+      "status": "past_threshold",
+      "excluded": true
+     },
+     {
+      "resource": "prod/kube-proxy",
+      "cluster": "prod",
+      "addon": "kube-proxy",
+      "kubernetes_version": "1.32",
+      "observed": "v1.32.0-eksbuild.2",
+      "latest_available": "v1.32.0-eksbuild.9",
+      "default_version": "v1.32.0-eksbuild.1",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": true,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "behind",
+      "excluded": false
+     },
+     {
+      "resource": "prod/no-default",
+      "cluster": "prod",
+      "addon": "no-default",
+      "kubernetes_version": "1.32",
+      "observed": "v1.0.0-eksbuild.1",
+      "latest_available": "v1.0.0-eksbuild.1",
+      "default_version": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": null,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "prod/no-offers",
+      "cluster": "prod",
+      "addon": "no-offers",
+      "kubernetes_version": "1.32",
+      "observed": "v1.0.0-eksbuild.1",
+      "latest_available": null,
+      "default_version": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": null,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "prod/undescribed",
+      "cluster": "prod",
+      "addon": "undescribed",
+      "kubernetes_version": "1.32",
+      "observed": null,
+      "latest_available": "v1.0.0-eksbuild.1",
+      "default_version": "v1.0.0-eksbuild.1",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": null,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "prod/unlisted",
+      "cluster": "prod",
+      "addon": "unlisted",
+      "kubernetes_version": "1.32",
+      "observed": "v1.0.0-eksbuild.1",
+      "latest_available": null,
+      "default_version": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": null,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "prod/vpc-cni",
+      "cluster": "prod",
+      "addon": "vpc-cni",
+      "kubernetes_version": "1.32",
+      "observed": "v1.14.7-eksbuild.35",
+      "latest_available": "v1.14.7-eksbuild.35",
+      "default_version": "v1.14.7-eksbuild.35",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": true,
+      "addon_status": "ACTIVE",
+      "last_modified_at": "2026-06-01T00:00:00+00:00",
+      "status": "current",
+      "excluded": false
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "agent",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "coredns",
+     "clusterName": "bare"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "coredns",
+     "clusterName": "old"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "coredns",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "kube-proxy",
+     "clusterName": "old"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "kube-proxy",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "no-default",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "no-offers",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "plain",
+     "clusterName": "old"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "undescribed",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "unlisted",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "vpc-cni",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "agent",
+     "kubernetesVersion": "1.32"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "coredns",
+     "kubernetesVersion": "1.30"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "coredns",
+     "kubernetesVersion": "1.32"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "kube-proxy",
+     "kubernetesVersion": "1.30"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "kube-proxy",
+     "kubernetesVersion": "1.32"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "no-default",
+     "kubernetesVersion": "1.32"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "no-offers",
+     "kubernetesVersion": "1.32"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "plain",
+     "kubernetesVersion": "1.30"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "undescribed",
+     "kubernetesVersion": "1.32"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "unlisted",
+     "kubernetesVersion": "1.32"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "vpc-cni",
+     "kubernetesVersion": "1.32"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "bare"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "old"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "prod"
+    }
+   ],
+   [
+    "eks",
+    "list_addons",
+    "us-gov-west-1",
+    {
+     "clusterName": "bare"
+    }
+   ],
+   [
+    "eks",
+    "list_addons",
+    "us-gov-west-1",
+    {
+     "clusterName": "old"
+    }
+   ],
+   [
+    "eks",
+    "list_addons",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "shared_lookup": {
+  "exit": 0,
+  "files": {
+   "aws_eks_addon_currency_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "policy": "default",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "policy": "default",
+     "addons": 2,
+     "meets_policy": 1,
+     "current": 1,
+     "behind": 0,
+     "past_threshold": 1,
+     "unavailable": 0,
+     "addons_past_threshold": [
+      "a/vpc-cni"
+     ],
+     "excluded_addons": []
+    },
+    "results": [
+     {
+      "resource": "a/vpc-cni",
+      "cluster": "a",
+      "addon": "vpc-cni",
+      "kubernetes_version": "1.32",
+      "observed": "v1.14.7-eksbuild.4",
+      "latest_available": "v1.14.7-eksbuild.35",
+      "default_version": "v1.14.7-eksbuild.35",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": false,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "past_threshold",
+      "excluded": false
+     },
+     {
+      "resource": "b/vpc-cni",
+      "cluster": "b",
+      "addon": "vpc-cni",
+      "kubernetes_version": "1.32",
+      "observed": "v1.14.7-eksbuild.35",
+      "latest_available": "v1.14.7-eksbuild.35",
+      "default_version": "v1.14.7-eksbuild.35",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": true,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "current",
+      "excluded": false
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "vpc-cni",
+     "clusterName": "a"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "vpc-cni",
+     "clusterName": "b"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "vpc-cni",
+     "kubernetesVersion": "1.32"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "a"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "b"
+    }
+   ],
+   [
+    "eks",
+    "list_addons",
+    "us-gov-west-1",
+    {
+     "clusterName": "a"
+    }
+   ],
+   [
+    "eks",
+    "list_addons",
+    "us-gov-west-1",
+    {
+     "clusterName": "b"
+    }
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "clusters_denied": {
+  "exit": 1,
+  "files": {
+   "aws_eks_addon_currency_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "policy": "default",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "eks:ListClusters",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the ListClusters operation: User is not authorized to perform this action"
+      }
+     ]
+    },
+    "summary": {
+     "policy": "default",
+     "addons": 0,
+     "meets_policy": 0,
+     "current": 0,
+     "behind": 0,
+     "past_threshold": 0,
+     "unavailable": 0,
+     "addons_past_threshold": [],
+     "excluded_addons": []
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws eks list-clusters failed"
+  },
+  "requests": [
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "cluster_and_addons_denied": {
+  "exit": 1,
+  "files": {
+   "aws_eks_addon_currency_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "policy": "default",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "eks:DescribeCluster",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the DescribeCluster operation: User is not authorized to perform this action"
+      },
+      {
+       "operation": "eks:ListAddons",
+       "type": "rate_limited",
+       "message": "An error occurred (Throttling) when calling the ListAddons operation: example message"
+      }
+     ]
+    },
+    "summary": {
+     "policy": "default",
+     "addons": 9,
+     "meets_policy": 0,
+     "current": 0,
+     "behind": 0,
+     "past_threshold": 0,
+     "unavailable": 9,
+     "addons_past_threshold": [],
+     "excluded_addons": []
+    },
+    "results": [
+     {
+      "resource": "bare/coredns",
+      "cluster": "bare",
+      "addon": "coredns",
+      "kubernetes_version": null,
+      "observed": "v1.11.1-eksbuild.4",
+      "latest_available": null,
+      "default_version": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": null,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "prod/agent",
+      "cluster": "prod",
+      "addon": "agent",
+      "kubernetes_version": null,
+      "observed": "v2.0.0",
+      "latest_available": null,
+      "default_version": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": null,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "prod/coredns",
+      "cluster": "prod",
+      "addon": "coredns",
+      "kubernetes_version": null,
+      "observed": "v1.9.3-eksbuild.9",
+      "latest_available": null,
+      "default_version": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": null,
+      "addon_status": "DEGRADED",
+      "last_modified_at": null,
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "prod/kube-proxy",
+      "cluster": "prod",
+      "addon": "kube-proxy",
+      "kubernetes_version": null,
+      "observed": "v1.32.0-eksbuild.2",
+      "latest_available": null,
+      "default_version": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": null,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "prod/no-default",
+      "cluster": "prod",
+      "addon": "no-default",
+      "kubernetes_version": null,
+      "observed": "v1.0.0-eksbuild.1",
+      "latest_available": null,
+      "default_version": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": null,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "prod/no-offers",
+      "cluster": "prod",
+      "addon": "no-offers",
+      "kubernetes_version": null,
+      "observed": "v1.0.0-eksbuild.1",
+      "latest_available": null,
+      "default_version": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": null,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "prod/undescribed",
+      "cluster": "prod",
+      "addon": "undescribed",
+      "kubernetes_version": null,
+      "observed": null,
+      "latest_available": null,
+      "default_version": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": null,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "prod/unlisted",
+      "cluster": "prod",
+      "addon": "unlisted",
+      "kubernetes_version": null,
+      "observed": "v1.0.0-eksbuild.1",
+      "latest_available": null,
+      "default_version": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": null,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "prod/vpc-cni",
+      "cluster": "prod",
+      "addon": "vpc-cni",
+      "kubernetes_version": null,
+      "observed": "v1.14.7-eksbuild.35",
+      "latest_available": null,
+      "default_version": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": null,
+      "addon_status": "ACTIVE",
+      "last_modified_at": "2026-06-01T00:00:00+00:00",
+      "status": "unavailable",
+      "excluded": false
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "2 AWS API failure(s); first: aws eks describe-cluster (prod) failed; aws eks list-addons (old) failed"
+  },
+  "requests": [
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "agent",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "coredns",
+     "clusterName": "bare"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "coredns",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "kube-proxy",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "no-default",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "no-offers",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "undescribed",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "unlisted",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "vpc-cni",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "bare"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "old"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "prod"
+    }
+   ],
+   [
+    "eks",
+    "list_addons",
+    "us-gov-west-1",
+    {
+     "clusterName": "bare"
+    }
+   ],
+   [
+    "eks",
+    "list_addons",
+    "us-gov-west-1",
+    {
+     "clusterName": "old"
+    }
+   ],
+   [
+    "eks",
+    "list_addons",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "addon_denied": {
+  "exit": 1,
+  "files": {
+   "aws_eks_addon_currency_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "policy": "default",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "eks:DescribeAddon",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the DescribeAddon operation: User is not authorized to perform this action"
+      }
+     ]
+    },
+    "summary": {
+     "policy": "default",
+     "addons": 12,
+     "meets_policy": 6,
+     "current": 5,
+     "behind": 1,
+     "past_threshold": 0,
+     "unavailable": 6,
+     "addons_past_threshold": [],
+     "excluded_addons": []
+    },
+    "results": [
+     {
+      "resource": "bare/coredns",
+      "cluster": "bare",
+      "addon": "coredns",
+      "kubernetes_version": null,
+      "observed": "v1.11.1-eksbuild.4",
+      "latest_available": null,
+      "default_version": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": null,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "old/coredns",
+      "cluster": "old",
+      "addon": "coredns",
+      "kubernetes_version": "1.30",
+      "observed": "v1.11.1-eksbuild.4",
+      "latest_available": "v1.11.1-eksbuild.4",
+      "default_version": "v1.11.1-eksbuild.4",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": true,
+      "addon_status": "ACTIVE",
+      "last_modified_at": "2026-06-01T00:00:00+00:00",
+      "status": "current",
+      "excluded": false
+     },
+     {
+      "resource": "old/kube-proxy",
+      "cluster": "old",
+      "addon": "kube-proxy",
+      "kubernetes_version": "1.30",
+      "observed": "v1.30.0-eksbuild.3",
+      "latest_available": "v1.30.0-eksbuild.3",
+      "default_version": "v1.30.0-eksbuild.3",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": true,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "current",
+      "excluded": false
+     },
+     {
+      "resource": "old/plain",
+      "cluster": "old",
+      "addon": "plain",
+      "kubernetes_version": "1.30",
+      "observed": "v1.9.0-eksbuild.1",
+      "latest_available": "v1.9.0",
+      "default_version": "v1.9.0",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": true,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "current",
+      "excluded": false
+     },
+     {
+      "resource": "prod/agent",
+      "cluster": "prod",
+      "addon": "agent",
+      "kubernetes_version": "1.32",
+      "observed": "v2.0.0",
+      "latest_available": "v1.10.0-rc",
+      "default_version": "1.9.0",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": true,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "current",
+      "excluded": false
+     },
+     {
+      "resource": "prod/coredns",
+      "cluster": "prod",
+      "addon": "coredns",
+      "kubernetes_version": "1.32",
+      "observed": null,
+      "latest_available": "v1.11.4-eksbuild.2",
+      "default_version": "v1.11.4-eksbuild.2",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": null,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "prod/kube-proxy",
+      "cluster": "prod",
+      "addon": "kube-proxy",
+      "kubernetes_version": "1.32",
+      "observed": "v1.32.0-eksbuild.2",
+      "latest_available": "v1.32.0-eksbuild.9",
+      "default_version": "v1.32.0-eksbuild.1",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": true,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "behind",
+      "excluded": false
+     },
+     {
+      "resource": "prod/no-default",
+      "cluster": "prod",
+      "addon": "no-default",
+      "kubernetes_version": "1.32",
+      "observed": "v1.0.0-eksbuild.1",
+      "latest_available": "v1.0.0-eksbuild.1",
+      "default_version": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": null,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "prod/no-offers",
+      "cluster": "prod",
+      "addon": "no-offers",
+      "kubernetes_version": "1.32",
+      "observed": "v1.0.0-eksbuild.1",
+      "latest_available": null,
+      "default_version": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": null,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "prod/undescribed",
+      "cluster": "prod",
+      "addon": "undescribed",
+      "kubernetes_version": "1.32",
+      "observed": null,
+      "latest_available": "v1.0.0-eksbuild.1",
+      "default_version": "v1.0.0-eksbuild.1",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": null,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "prod/unlisted",
+      "cluster": "prod",
+      "addon": "unlisted",
+      "kubernetes_version": "1.32",
+      "observed": "v1.0.0-eksbuild.1",
+      "latest_available": null,
+      "default_version": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": null,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "prod/vpc-cni",
+      "cluster": "prod",
+      "addon": "vpc-cni",
+      "kubernetes_version": "1.32",
+      "observed": "v1.14.7-eksbuild.35",
+      "latest_available": "v1.14.7-eksbuild.35",
+      "default_version": "v1.14.7-eksbuild.35",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": true,
+      "addon_status": "ACTIVE",
+      "last_modified_at": "2026-06-01T00:00:00+00:00",
+      "status": "current",
+      "excluded": false
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws eks describe-addon (prod/coredns) failed"
+  },
+  "requests": [
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "agent",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "coredns",
+     "clusterName": "bare"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "coredns",
+     "clusterName": "old"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "coredns",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "kube-proxy",
+     "clusterName": "old"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "kube-proxy",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "no-default",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "no-offers",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "plain",
+     "clusterName": "old"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "undescribed",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "unlisted",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "vpc-cni",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "agent",
+     "kubernetesVersion": "1.32"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "coredns",
+     "kubernetesVersion": "1.30"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "coredns",
+     "kubernetesVersion": "1.32"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "kube-proxy",
+     "kubernetesVersion": "1.30"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "kube-proxy",
+     "kubernetesVersion": "1.32"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "no-default",
+     "kubernetesVersion": "1.32"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "no-offers",
+     "kubernetesVersion": "1.32"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "plain",
+     "kubernetesVersion": "1.30"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "undescribed",
+     "kubernetesVersion": "1.32"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "unlisted",
+     "kubernetesVersion": "1.32"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "vpc-cni",
+     "kubernetesVersion": "1.32"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "bare"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "old"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "prod"
+    }
+   ],
+   [
+    "eks",
+    "list_addons",
+    "us-gov-west-1",
+    {
+     "clusterName": "bare"
+    }
+   ],
+   [
+    "eks",
+    "list_addons",
+    "us-gov-west-1",
+    {
+     "clusterName": "old"
+    }
+   ],
+   [
+    "eks",
+    "list_addons",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "versions_denied": {
+  "exit": 1,
+  "files": {
+   "aws_eks_addon_currency_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "policy": "default",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "eks:DescribeAddonVersions",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the DescribeAddonVersions operation: User is not authorized to perform this action"
+      },
+      {
+       "operation": "eks:DescribeAddonVersions",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the DescribeAddonVersions operation: User is not authorized to perform this action"
+      },
+      {
+       "operation": "eks:DescribeAddonVersions",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the DescribeAddonVersions operation: User is not authorized to perform this action"
+      },
+      {
+       "operation": "eks:DescribeAddonVersions",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the DescribeAddonVersions operation: User is not authorized to perform this action"
+      },
+      {
+       "operation": "eks:DescribeAddonVersions",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the DescribeAddonVersions operation: User is not authorized to perform this action"
+      },
+      {
+       "operation": "eks:DescribeAddonVersions",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the DescribeAddonVersions operation: User is not authorized to perform this action"
+      },
+      {
+       "operation": "eks:DescribeAddonVersions",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the DescribeAddonVersions operation: User is not authorized to perform this action"
+      },
+      {
+       "operation": "eks:DescribeAddonVersions",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the DescribeAddonVersions operation: User is not authorized to perform this action"
+      },
+      {
+       "operation": "eks:DescribeAddonVersions",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the DescribeAddonVersions operation: User is not authorized to perform this action"
+      },
+      {
+       "operation": "eks:DescribeAddonVersions",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the DescribeAddonVersions operation: User is not authorized to perform this action"
+      },
+      {
+       "operation": "eks:DescribeAddonVersions",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the DescribeAddonVersions operation: User is not authorized to perform this action"
+      }
+     ]
+    },
+    "summary": {
+     "policy": "default",
+     "addons": 12,
+     "meets_policy": 0,
+     "current": 0,
+     "behind": 0,
+     "past_threshold": 0,
+     "unavailable": 12,
+     "addons_past_threshold": [],
+     "excluded_addons": []
+    },
+    "results": [
+     {
+      "resource": "bare/coredns",
+      "cluster": "bare",
+      "addon": "coredns",
+      "kubernetes_version": null,
+      "observed": "v1.11.1-eksbuild.4",
+      "latest_available": null,
+      "default_version": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": null,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "old/coredns",
+      "cluster": "old",
+      "addon": "coredns",
+      "kubernetes_version": "1.30",
+      "observed": "v1.11.1-eksbuild.4",
+      "latest_available": null,
+      "default_version": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": null,
+      "addon_status": "ACTIVE",
+      "last_modified_at": "2026-06-01T00:00:00+00:00",
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "old/kube-proxy",
+      "cluster": "old",
+      "addon": "kube-proxy",
+      "kubernetes_version": "1.30",
+      "observed": "v1.30.0-eksbuild.3",
+      "latest_available": null,
+      "default_version": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": null,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "old/plain",
+      "cluster": "old",
+      "addon": "plain",
+      "kubernetes_version": "1.30",
+      "observed": "v1.9.0-eksbuild.1",
+      "latest_available": null,
+      "default_version": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": null,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "prod/agent",
+      "cluster": "prod",
+      "addon": "agent",
+      "kubernetes_version": "1.32",
+      "observed": "v2.0.0",
+      "latest_available": null,
+      "default_version": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": null,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "prod/coredns",
+      "cluster": "prod",
+      "addon": "coredns",
+      "kubernetes_version": "1.32",
+      "observed": "v1.9.3-eksbuild.9",
+      "latest_available": null,
+      "default_version": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": null,
+      "addon_status": "DEGRADED",
+      "last_modified_at": null,
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "prod/kube-proxy",
+      "cluster": "prod",
+      "addon": "kube-proxy",
+      "kubernetes_version": "1.32",
+      "observed": "v1.32.0-eksbuild.2",
+      "latest_available": null,
+      "default_version": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": null,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "prod/no-default",
+      "cluster": "prod",
+      "addon": "no-default",
+      "kubernetes_version": "1.32",
+      "observed": "v1.0.0-eksbuild.1",
+      "latest_available": null,
+      "default_version": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": null,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "prod/no-offers",
+      "cluster": "prod",
+      "addon": "no-offers",
+      "kubernetes_version": "1.32",
+      "observed": "v1.0.0-eksbuild.1",
+      "latest_available": null,
+      "default_version": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": null,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "prod/undescribed",
+      "cluster": "prod",
+      "addon": "undescribed",
+      "kubernetes_version": "1.32",
+      "observed": null,
+      "latest_available": null,
+      "default_version": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": null,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "prod/unlisted",
+      "cluster": "prod",
+      "addon": "unlisted",
+      "kubernetes_version": "1.32",
+      "observed": "v1.0.0-eksbuild.1",
+      "latest_available": null,
+      "default_version": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": null,
+      "addon_status": null,
+      "last_modified_at": null,
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "prod/vpc-cni",
+      "cluster": "prod",
+      "addon": "vpc-cni",
+      "kubernetes_version": "1.32",
+      "observed": "v1.14.7-eksbuild.35",
+      "latest_available": null,
+      "default_version": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "eks:DescribeAddonVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "policy": "default",
+      "meets_policy": null,
+      "addon_status": "ACTIVE",
+      "last_modified_at": "2026-06-01T00:00:00+00:00",
+      "status": "unavailable",
+      "excluded": false
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "11 AWS API failure(s); first: aws eks describe-addon-versions (1.32/agent) failed; aws eks describe-addon-versions (1.30/coredns) failed; aws eks describe-addon-versions (1.32/coredns) failed(+8 more)"
+  },
+  "requests": [
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "agent",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "coredns",
+     "clusterName": "bare"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "coredns",
+     "clusterName": "old"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "coredns",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "kube-proxy",
+     "clusterName": "old"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "kube-proxy",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "no-default",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "no-offers",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "plain",
+     "clusterName": "old"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "undescribed",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "unlisted",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon",
+    "us-gov-west-1",
+    {
+     "addonName": "vpc-cni",
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "agent",
+     "kubernetesVersion": "1.32"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "coredns",
+     "kubernetesVersion": "1.30"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "coredns",
+     "kubernetesVersion": "1.32"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "kube-proxy",
+     "kubernetesVersion": "1.30"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "kube-proxy",
+     "kubernetesVersion": "1.32"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "no-default",
+     "kubernetesVersion": "1.32"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "no-offers",
+     "kubernetesVersion": "1.32"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "plain",
+     "kubernetesVersion": "1.30"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "undescribed",
+     "kubernetesVersion": "1.32"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "unlisted",
+     "kubernetesVersion": "1.32"
+    }
+   ],
+   [
+    "eks",
+    "describe_addon_versions",
+    "us-gov-west-1",
+    {
+     "addonName": "vpc-cni",
+     "kubernetesVersion": "1.32"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "bare"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "old"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "prod"
+    }
+   ],
+   [
+    "eks",
+    "list_addons",
+    "us-gov-west-1",
+    {
+     "clusterName": "bare"
+    }
+   ],
+   [
+    "eks",
+    "list_addons",
+    "us-gov-west-1",
+    {
+     "clusterName": "old"
+    }
+   ],
+   [
+    "eks",
+    "list_addons",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_region": {
+  "exit": 1,
+  "files": {
+   "aws_eks_addon_currency_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "policy": "default",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "eks:ListClusters",
+       "type": "partial_failure",
+       "message": "You must specify a region."
+      }
+     ]
+    },
+    "summary": {
+     "policy": "default",
+     "addons": 0,
+     "meets_policy": 0,
+     "current": 0,
+     "behind": 0,
+     "past_threshold": 0,
+     "unavailable": 0,
+     "addons_past_threshold": [],
+     "excluded_addons": []
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: aws eks list-clusters failed"
+  },
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "aws-global",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

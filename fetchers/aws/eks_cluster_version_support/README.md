@@ -69,5 +69,5 @@ ambiguous. It belongs in its own fetcher.
 
 ```bash
 AWS_PROFILE=<profile> AWS_DEFAULT_REGION=<region> \
-  EVIDENCE_DIR=./evidence bash fetchers/aws/eks_cluster_version_support/fetcher.sh
+  EVIDENCE_DIR=./evidence python fetchers/aws/eks_cluster_version_support/fetcher.py
 ```
